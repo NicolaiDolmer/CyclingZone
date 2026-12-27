@@ -817,7 +817,6 @@
     "layer": {
       "salaryCap": "Salarisplafond",
       "signingRestriction": "Contracteerbeperking",
-      "forcedListing": "Verplichte verkoop",
       "sponsorPullout": "Sponsorterugtrekking",
       "bonusOffer": "Bonusaanbod"
     },

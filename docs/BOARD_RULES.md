@@ -306,7 +306,7 @@ grunden til at bonustilbuddets timing føles tilfældig for spillerne.
 | 1 | Sponsor-modifier | løbende | ±20 %, §2 |
 | 2 | Lønloft | tilfredshed < 40 | Loft = lønsum × 1,5, gulv 5.000. **Strammes aldrig** under en tidligere sat cap. 30 dages grace for nye managere |
 | 3 | Signerings-restriktion | < 30 | Køb over **300.000 CZ$** kræver bestyrelsens godkendelse |
-| 4 | Tvangslistning | < 15 | Beskytter højt profilerede ryttere og ryttere med stjerne-værdi. Når `rider_reputation_enabled` er `on`, læses samme optjente `riders.reputation` som rytterfladerne og stjerneprofilen; `shadow`/`off` bevarer den gamle popularitetsbeskyttelse |
+| 4 | *Fjernet* | – | Tvangslistning under 15 % er fjernet uden erstatning (ejer 27/12, #9930). Nummeret genbruges ikke, fordi databasen har gamle rækker med det. Hjælp nummererer trinnene 1-5 for spilleren |
 | 5 | Sponsor-pullout | < 10 **eller** 2× planudløb i træk under 30 % | Faktor **0,90**, stacker multiplikativt med lag 1. Varer én sæson |
 | 6 | Bonustilbud | **> 75** (strengt, `isBonusOfferEligible` afviser `satisfaction <= 75`) **og** mindst 75 % af mål nået | **200.000 CZ$**. Bestyrelsens eneste egne penge. Berettigelsen tjekkes **pr. plan**, så alle tre plantyper kan udløse tilbuddet, men højst ét pr. hold pr. sæson (`expires_at_season_id`-guard). Det accepterede ekstra-mål lægges **altid** på 1-årsplanen, uanset hvilken plan der udløste tilbuddet (`api.js:15125-15145`). **Rettet 5/9 (#3574):** ekstra-målet (`signature_rider` eller `monument_podium`, `selectBonusExtraGoal`) er en beholdning, ikke en handling — uden en baseline ville et hold der allerede kvalificerede sig (sandsynligt, da netop det er tilbuddets forudsætning) se målet opfyldt i samme sekund det blev tilføjt. Accept-routen fastfryser nu holdets stjerne-antal/podie-sum PÅ ACCEPT-TIDSPUNKTET som `baseline` på goal-objektet; `evaluateGoal`/`evaluateGoalProgress` (`boardGoals.js`) kræver NETTO +target oveni baseline for disse to typer når feltet er sat — DNA-tradition-mål af samme typer bærer aldrig `baseline` og er uændrede |
 
@@ -318,7 +318,7 @@ Et hold med `teams.parked_at` sat får ingen bestyrelsesdom og ingen konsekvense
 ugentlige kørsel efter et løb (tilfredshed, budget-modifier, løbs-events, mandat-sync,
 mid-season-checkpointets lag 2-6 og beskeder) eller ved sæson-slut. Sandheden er
 `managerParking.isParkedTeam` i begge stier; `evaluateAndApplyConsequences` afviser desuden selv
-et parkeret hold, så ingen anden kalder kan give det en konsekvens eller en tvangssalgsliste.
+et parkeret hold, så ingen anden kalder kan give det en konsekvens.
 Halvsæson-tjekket (`boardMidSeason.js`, #8099) bruger samme filter: et parkeret hold får hverken
 "Mid-season check"-beskeden eller oplåsning af den ekstraordinære forespørgsel, og mangler
 `parked_at` i opslaget, stopper kørslen uden at sende noget (fail-closed).
@@ -333,7 +333,7 @@ sæsonskiftet (ejer 13/11, #8100).
 
 **Rytteromdømme (#4956/#5828):** Ved `rider_reputation_enabled=on` viser
 rytterfladerne mindst den gamle popularitet: `max(popularity, reputation)`.
-Den aktuelle stjerneprofil, tvangslistning og nye mål bruger det samme tal.
+Den aktuelle stjerneprofil og nye mål bruger det samme tal.
 Nye `signature_rider`-mål bærer `star_score_basis: "reputation"`; eksisterende
 mål uden markøren beholder det oprindelige stjerne-kriterium ved evaluering
 og progress, også når flaget senere er on. En bonus-baseline og dens senere
@@ -385,7 +385,7 @@ mærkbar uden at indføre en ny pengestrøm, og ejer-valg 4 af 7/8 forbød netop
 | **Budget-modifier ±20 %** | **Bestyrelse** | at nå bestyrelsens mål |
 | **Sponsor-pullout −10 %** | **Bestyrelse** | at undgå at falde under 10 % tilfredshed |
 | **Bonustilbud 200.000** | **Bestyrelse** | at nå ≥ 75 % af målene med ≥ 75 % tilfredshed |
-| Lønloft, signerings-restriktion, tvangslistning | **Bestyrelse** | tilfredshed |
+| Lønloft, signerings-restriktion | **Bestyrelse** | tilfredshed |
 
 **Læseregel:** sponsoren betaler for hvad klubben **er** og hvad den **gør**. Bestyrelsen justerer
 udbetalingen efter om den **stoler på manageren**. Sponsoren kender ikke dine bestyrelsesmål;

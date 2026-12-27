@@ -173,10 +173,6 @@
           "title": "Outils d'IA et automatisation",
           "text": "Tu peux utiliser des outils d'IA et des tableurs pour analyser les coureurs et planifier ton équipe. Les enchères, les transferts, la tactique et toute autre action dans le jeu doivent être faits par toi. Les scripts, bots ou agents d'IA qui agissent sur ton compte comptent comme de la triche."
         },
-        "starProtection": {
-          "title": "Protection des coureurs stars",
-          "text": "Un coureur dont la valeur de marché est d'au moins {starValue} CZ$ compte comme une star et est protégé des ventes forcées. C'est la même valeur que celle que tu vois dans le profil du coureur."
-        },
         "noBoardForBots": {
           "title": "Équipes IA, banque et équipes gelées",
           "text": "Les équipes IA, la banque et les équipes gelées n'ont jamais accès aux fonctionnalités de la direction ; elles sont réservées aux managers. Elles ne déclenchent jamais non plus de conséquences de la direction."

@@ -3771,10 +3771,6 @@
           "srcHash": "6ccd41befe6c793c",
           "status": "reviewed"
         },
-        "consequence.layer.forcedListing": {
-          "srcHash": "61bdede9dc52fb51",
-          "status": "reviewed"
-        },
         "consequence.layer.sponsorPullout": {
           "srcHash": "368a9b36f5b74c59",
           "status": "reviewed"
@@ -3976,7 +3972,7 @@
           "status": "reviewed"
         },
         "tour.satisfaction.body": {
-          "srcHash": "6dfd46a4d43aa948",
+          "srcHash": "bf800421ec44068d",
           "status": "reviewed"
         },
         "tour.kpis.title": {
@@ -4929,18 +4925,6 @@
         },
         "consequence.layer3.describe": {
           "srcHash": "d35ce9701f155e12",
-          "status": "reviewed"
-        },
-        "consequence.layer4.label": {
-          "srcHash": "138a91cebbe07afb",
-          "status": "reviewed"
-        },
-        "consequence.layer4.describe": {
-          "srcHash": "521acad14ee9a663",
-          "status": "reviewed"
-        },
-        "consequence.layer4DefaultRider": {
-          "srcHash": "a58284cdb80a4669",
           "status": "reviewed"
         },
         "consequence.layer5.label": {
@@ -14584,7 +14568,7 @@
           "status": "reviewed"
         },
         "sections.board.whatBoard.text": {
-          "srcHash": "df7b239b5c9ec4ee",
+          "srcHash": "f3ceeefb30c5c482",
           "status": "reviewed"
         },
         "sections.board.season1Baseline.title": {
@@ -14644,7 +14628,7 @@
           "status": "reviewed"
         },
         "sections.board.consequenceTiers.title": {
-          "srcHash": "90d2e04f3e706342",
+          "srcHash": "169ec3b1058e8a20",
           "status": "reviewed"
         },
         "sections.board.consequenceTiers.rows.0.0": {
@@ -14700,34 +14684,22 @@
           "status": "reviewed"
         },
         "sections.board.consequenceTiers.rows.4.1": {
-          "srcHash": "359495e6629ca039",
-          "status": "reviewed"
-        },
-        "sections.board.consequenceTiers.rows.4.2": {
-          "srcHash": "528179e60c11a855",
-          "status": "reviewed"
-        },
-        "sections.board.consequenceTiers.rows.5.0": {
-          "srcHash": "ef2d127de37b942b",
-          "status": "reviewed"
-        },
-        "sections.board.consequenceTiers.rows.5.1": {
           "srcHash": "05d860e18ed87dd6",
           "status": "reviewed"
         },
-        "sections.board.consequenceTiers.rows.5.2": {
+        "sections.board.consequenceTiers.rows.4.2": {
           "srcHash": "4421e2e52976536f",
           "status": "reviewed"
         },
-        "sections.board.consequenceTiers.rows.6.0": {
-          "srcHash": "aeeb357ffdec9849",
+        "sections.board.consequenceTiers.rows.5.0": {
+          "srcHash": "e9c4b6cbf5801151",
           "status": "reviewed"
         },
-        "sections.board.consequenceTiers.rows.6.1": {
+        "sections.board.consequenceTiers.rows.5.1": {
           "srcHash": "d7a2fdaa6a1337bc",
           "status": "reviewed"
         },
-        "sections.board.consequenceTiers.rows.6.2": {
+        "sections.board.consequenceTiers.rows.5.2": {
           "srcHash": "0f3c0cc930927f72",
           "status": "reviewed"
         },
@@ -17584,7 +17556,7 @@
           "status": "reviewed"
         },
         "faq.boardUnsatisfiedConsequences.a": {
-          "srcHash": "a15f56521e63f2d0",
+          "srcHash": "1ad9cb10f66ce843",
           "status": "reviewed"
         },
         "faq.bonusOffer.q": {
@@ -28629,14 +28601,6 @@
         },
         "sections.fairPlay.blocks.onePerPerson.text": {
           "srcHash": "fd3277be372e6d68",
-          "status": "reviewed"
-        },
-        "sections.fairPlay.blocks.starProtection.title": {
-          "srcHash": "a832b4b16db6e16b",
-          "status": "reviewed"
-        },
-        "sections.fairPlay.blocks.starProtection.text": {
-          "srcHash": "903c40ee6af6726f",
           "status": "reviewed"
         },
         "sections.fairPlay.blocks.noBoardForBots.title": {

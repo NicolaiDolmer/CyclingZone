@@ -173,10 +173,6 @@
           "title": "AI tools & automation",
           "text": "You may use AI tools and spreadsheets to analyse riders and plan your team. Bids, transfers, tactics and every other action in the game must be made by you. Scripts, bots or AI agents that act on your account count as cheating."
         },
-        "starProtection": {
-          "title": "Star-rider protection",
-          "text": "A rider whose market value is at least {starValue} CZ$ counts as a star and is protected from forced sales. This is the same value you see in the rider's profile."
-        },
         "noBoardForBots": {
           "title": "AI, bank & frozen teams",
           "text": "AI teams, the bank and frozen teams never get board features; those are manager-only. They also never trigger board consequences."

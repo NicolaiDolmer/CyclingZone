@@ -817,7 +817,6 @@
     "layer": {
       "salaryCap": "Salary cap",
       "signingRestriction": "Signing restriction",
-      "forcedListing": "Forced listing",
       "sponsorPullout": "Sponsor pullout",
       "bonusOffer": "Bonus offer"
     },

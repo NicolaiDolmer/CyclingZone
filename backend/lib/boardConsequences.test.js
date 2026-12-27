@@ -21,11 +21,8 @@ import {
   getActiveSponsorPulloutFactor,
   getLayerLabel,
   isBonusOfferEligible,
-  markForcedListingFulfilled,
   selectBonusExtraGoal,
-  selectForcedListingRider,
 } from "./boardConsequences.js";
-import { STAR_RIDER_MARKET_VALUE } from "./economyConstants.js";
 import { createFakeSupabase } from "./testUtils/fakeSupabase.js";
 import { countTeamStarRiders } from "./boardIdentity.js";
 
@@ -33,10 +30,10 @@ import { countTeamStarRiders } from "./boardIdentity.js";
 // Constants + helpers
 // =====================================================================
 
-test("CONSEQUENCE_LAYERS maps lag 2-6 to numeric values", () => {
+test("CONSEQUENCE_LAYERS: lag 2, 3, 5 og 6 beholder deres numre; lag 4 er fjernet (#9930)", () => {
   assert.equal(CONSEQUENCE_LAYERS.SALARY_CAP, 2);
   assert.equal(CONSEQUENCE_LAYERS.SIGNING_RESTRICTION, 3);
-  assert.equal(CONSEQUENCE_LAYERS.FORCED_LISTING, 4);
+  assert.equal(Object.values(CONSEQUENCE_LAYERS).includes(4), false);
   assert.equal(CONSEQUENCE_LAYERS.SPONSOR_PULLOUT, 5);
   assert.equal(CONSEQUENCE_LAYERS.BONUS_OFFER, 6);
 });
@@ -44,82 +41,14 @@ test("CONSEQUENCE_LAYERS maps lag 2-6 to numeric values", () => {
 test("getLayerLabel returns EN labels for known lag (i18n via getLayerLabelKey)", () => {
   // #666: getLayerLabel returnerer EN; locale-rendering kommer fra getLayerLabelKey via i18n.
   assert.equal(getLayerLabel(2), "Salary cap");
-  assert.equal(getLayerLabel(4), "Forced listing");
   assert.equal(getLayerLabel(99), "Layer 99");
 });
 
 test("CONSEQUENCE_CONSTANTS lock Q-batch 1B Q11 thresholds", () => {
   assert.equal(CONSEQUENCE_CONSTANTS.SATISFACTION_THRESHOLDS.SALARY_CAP, 40);
   assert.equal(CONSEQUENCE_CONSTANTS.SATISFACTION_THRESHOLDS.SIGNING_RESTRICTION, 30);
-  assert.equal(CONSEQUENCE_CONSTANTS.SATISFACTION_THRESHOLDS.FORCED_LISTING, 15);
   assert.equal(CONSEQUENCE_CONSTANTS.SATISFACTION_THRESHOLDS.SPONSOR_PULLOUT, 10);
   assert.equal(CONSEQUENCE_CONSTANTS.SATISFACTION_THRESHOLDS.BONUS_OFFER, 75);
-});
-
-// =====================================================================
-// selectForcedListingRider — lowest market_value, protect stars
-// =====================================================================
-
-test("selectForcedListingRider picks lowest market_value among unprotected", () => {
-  const target = selectForcedListingRider([
-    { id: "r-1", market_value: 80_000, popularity: 30 },
-    { id: "r-2", market_value: 50_000, popularity: 30 },
-    { id: "r-3", market_value: 120_000, popularity: 30 },
-  ]);
-  assert.equal(target.id, "r-2");
-});
-
-test("selectForcedListingRider protects popularity >= 70", () => {
-  const target = selectForcedListingRider([
-    { id: "r-star", market_value: 20_000, popularity: 80 },
-    { id: "r-other", market_value: 60_000, popularity: 30 },
-  ]);
-  assert.equal(target.id, "r-other", "Star with low value must not be selected");
-});
-
-test("selectForcedListingRider protects market_value >= STAR_RIDER_MARKET_VALUE (#1205)", () => {
-  // Begge over tærsklen → ingen kandidat; lige under tærsklen → vælges.
-  // Referér konstanten (#1210) så re-kalibreringer ikke brækker testen.
-  const allStars = selectForcedListingRider([
-    { id: "r-star-1", market_value: STAR_RIDER_MARKET_VALUE, popularity: 30 },
-    { id: "r-star-2", market_value: STAR_RIDER_MARKET_VALUE * 2, popularity: 30 },
-  ]);
-  assert.equal(allStars, null, "Roster of only stars must not force-list anyone");
-
-  const target = selectForcedListingRider([
-    { id: "r-almost-star", market_value: STAR_RIDER_MARKET_VALUE - 1, popularity: 30 },
-    { id: "r-star", market_value: STAR_RIDER_MARKET_VALUE, popularity: 30 },
-  ]);
-  assert.equal(target.id, "r-almost-star", "Boundary: threshold is protected, threshold-1 is not");
-});
-
-test("selectForcedListingRider ignores frozen uci_points (#1101 decoupling)", () => {
-  const target = selectForcedListingRider([
-    { id: "r-frozen-uci", market_value: 20_000, popularity: 30, uci_points: 150 },
-    { id: "r-other", market_value: 60_000, popularity: 30, uci_points: 50 },
-  ]);
-  assert.equal(target.id, "r-frozen-uci", "uci_points must no longer protect");
-});
-
-test("selectForcedListingRider returns null when all riders are protected", () => {
-  const target = selectForcedListingRider([
-    { id: "r-1", market_value: 20_000, popularity: 80 },
-    { id: "r-2", market_value: STAR_RIDER_MARKET_VALUE + 1_000_000, popularity: 30 },
-  ]);
-  assert.equal(target, null);
-});
-
-test("selectForcedListingRider returns null for empty roster", () => {
-  assert.equal(selectForcedListingRider([]), null);
-  assert.equal(selectForcedListingRider(null), null);
-});
-
-test("selectForcedListingRider tie-breaks deterministically by id", () => {
-  const target = selectForcedListingRider([
-    { id: "z-rider", market_value: 50_000, popularity: 30 },
-    { id: "a-rider", market_value: 50_000, popularity: 30 },
-  ]);
-  assert.equal(target.id, "a-rider");
 });
 
 // =====================================================================
@@ -197,14 +126,6 @@ test("#5828 · bestyrelsens nye stjernescore viser mindst gammel popularitet", (
   const riders = [{ id: "high-popularity", popularity: 82, reputation: 60, uci_points: 0 }];
   assert.equal(countTeamStarRiders(riders, { reputationEnabled: true }), 1);
   assert.equal(countTeamStarRiders(riders, { reputationEnabled: false }), 0);
-});
-
-test("#5828 · tvangssalg beskytter en tidligere populær rytter efter omdømme-flip", () => {
-  const riders = [
-    { id: "popular", popularity: 82, reputation: 40, market_value: 1 },
-    { id: "other", popularity: 20, reputation: 20, market_value: 2 },
-  ];
-  assert.equal(selectForcedListingRider(riders, { reputationEnabled: true })?.id, "other");
 });
 
 // =====================================================================
@@ -443,103 +364,38 @@ test("evaluateAndApplyConsequences inserts signing_restriction at sat<30", async
   assert.ok(result.applied.find((a) => a.layer === 3));
 });
 
-test("evaluateAndApplyConsequences inserts forced_listing at sat<15 + sends notif", async () => {
-  const supabase = makeFakeSupabase({ board_consequences: [], transfer_listings: [] });
-  const notifications = [];
-  const team = {
-    id: "team-1",
-    name: "Test Team",
-    riders: [
-      { id: "r-cheap", market_value: 40_000, popularity: 30, firstname: "Cheap", lastname: "Rider", salary: 4_000 },
-      { id: "r-star", market_value: 20_000, popularity: 80, firstname: "Star", lastname: "Rider", salary: 2_000 },
-    ],
-  };
+// #9930 · Bestyrelsen sætter aldrig en rytter til salg, heller ikke under 15 %.
+for (const boardTestMode of [false, true]) {
+  test(`#9930 · tilfredshed 12 sætter ingen rytter til salg og sender ingen besked (test-mode ${boardTestMode})`, async () => {
+    const supabase = makeFakeSupabase({ board_consequences: [], transfer_listings: [] });
+    const notifications = [];
+    const team = {
+      id: "team-1",
+      name: "Test Team",
+      riders: [{ id: "r-cheap", market_value: 40_000, popularity: 30, firstname: "Cheap", lastname: "Rider", salary: 4_000 }],
+    };
 
-  await evaluateAndApplyConsequences({
-    supabase,
-    team,
-    board: makeBaseBoard(),
-    newSatisfaction: 12,
-    goalsMet: 0,
-    goalsTotal: 3,
-    planIsComplete: false,
-    seasonId: "season-1",
-    notify: (payload) => notifications.push(payload),
+    const result = await evaluateAndApplyConsequences({
+      supabase,
+      team,
+      board: makeBaseBoard(),
+      newSatisfaction: 12,
+      previousSatisfaction: 35,
+      goalsMet: 0,
+      goalsTotal: 3,
+      planIsComplete: false,
+      seasonId: "season-1",
+      boardTestMode,
+      notify: (payload) => notifications.push(payload),
+    });
+
+    assert.equal(supabase.state.transfer_listings.length, 0);
+    assert.equal(notifications.length, 0);
+    // Lønloft og købsspærre er uændrede.
+    assert.deepEqual(supabase.state.board_consequences.map((c) => c.layer).sort(), [2, 3]);
+    assert.equal([...result.applied, ...result.skipped].some((a) => a.layer === 4), false);
   });
-
-  const listing = supabase.state.transfer_listings[0];
-  assert.ok(listing);
-  assert.equal(listing.rider_id, "r-cheap");
-  assert.equal(listing.asking_price, 40_000);
-  assert.equal(listing.status, "open");
-
-  const consequence = supabase.state.board_consequences.find((c) => c.layer === 4);
-  assert.ok(consequence);
-  assert.equal(consequence.payload.rider_id, "r-cheap");
-  assert.equal(consequence.payload.listing_id, listing.id);
-
-  const notif = notifications.find((n) => n.title === "The board demands a sale");
-  assert.ok(notif);
-  assert.equal(notif.type, "board_critical");
-  // #666: metadata sikrer locale-rendering i frontend
-  assert.equal(notif.metadata?.titleCode, "notif.boardForcedListing.title");
-  assert.equal(notif.metadata?.messageCode, "notif.boardForcedListing.message");
-});
-
-test("evaluateAndApplyConsequences skips forced_listing when no eligible rider exists", async () => {
-  const supabase = makeFakeSupabase({ board_consequences: [], transfer_listings: [] });
-  const team = {
-    id: "team-1",
-    name: "All-Star Team",
-    riders: [{ id: "r-1", market_value: 200_000, popularity: 90 }],
-  };
-
-  await evaluateAndApplyConsequences({
-    supabase,
-    team,
-    board: makeBaseBoard(),
-    newSatisfaction: 12,
-    goalsMet: 0,
-    goalsTotal: 3,
-    planIsComplete: false,
-    seasonId: "season-1",
-  });
-
-  assert.equal(supabase.state.transfer_listings.length, 0);
-  assert.equal(supabase.state.board_consequences.filter((c) => c.layer === 4).length, 0);
-});
-
-// #805 · Board test-mode: lag 4/5 (reelle økonomiske konsekvenser) suppress.
-test("evaluateAndApplyConsequences suppresses forced_listing in board test-mode", async () => {
-  const supabase = makeFakeSupabase({ board_consequences: [], transfer_listings: [] });
-  const notifications = [];
-  const team = {
-    id: "team-1",
-    name: "Test Team",
-    riders: [
-      { id: "r-cheap", market_value: 40_000, popularity: 30, firstname: "Cheap", lastname: "Rider", salary: 4_000 },
-    ],
-  };
-
-  const result = await evaluateAndApplyConsequences({
-    supabase,
-    team,
-    board: makeBaseBoard(),
-    newSatisfaction: 12,
-    goalsMet: 0,
-    goalsTotal: 3,
-    planIsComplete: false,
-    seasonId: "season-1",
-    boardTestMode: true,
-    notify: (payload) => notifications.push(payload),
-  });
-
-  // Ingen reel listing, ingen lag-4-row, ingen notify (ærlig player-facing copy).
-  assert.equal(supabase.state.transfer_listings.length, 0);
-  assert.equal(supabase.state.board_consequences.filter((c) => c.layer === 4).length, 0);
-  assert.equal(notifications.length, 0);
-  assert.ok(result.skipped.some((s) => s.layer === 4 && s.reason === "test_mode_suppressed"));
-});
+}
 
 test("evaluateAndApplyConsequences suppresses sponsor_pullout in board test-mode", async () => {
   const supabase = makeFakeSupabase({ board_consequences: [] });
@@ -1192,41 +1048,19 @@ test("declineBonusOffer marks row 'declined'", async () => {
 });
 
 // =====================================================================
-// Forced listing fulfilled-flow
-// =====================================================================
-
-test("markForcedListingFulfilled marks row 'fulfilled' when listing-id matches", async () => {
-  const supabase = makeFakeSupabase({
-    board_consequences: [
-      {
-        id: "fl-1",
-        team_id: "team-1",
-        layer: 4,
-        status: "active",
-        payload: { listing_id: "listing-x", rider_id: "r-1" },
-      },
-    ],
-  });
-
-  const result = await markForcedListingFulfilled({ supabase, teamId: "team-1", listingId: "listing-x" });
-  assert.equal(result.ok, true);
-  assert.equal(supabase.state.board_consequences.find((c) => c.id === "fl-1").status, "fulfilled");
-});
-
-test("markForcedListingFulfilled returns ok=false when listing-id does not match", async () => {
-  const supabase = makeFakeSupabase({
-    board_consequences: [
-      { id: "fl-1", team_id: "team-1", layer: 4, status: "active", payload: { listing_id: "other" } },
-    ],
-  });
-
-  const result = await markForcedListingFulfilled({ supabase, teamId: "team-1", listingId: "listing-x" });
-  assert.equal(result.ok, false);
-});
-
-// =====================================================================
 // getActiveConsequencesForTeam
 // =====================================================================
+
+test("#9930 · getActiveConsequencesForTeam viser ikke et gammelt mærke fra det fjernede lag 4", async () => {
+  const supabase = makeFakeSupabase({
+    board_consequences: [
+      { id: "c-4", team_id: "team-1", layer: 4, status: "active", payload: {} },
+      { id: "c-2", team_id: "team-1", layer: 2, status: "active", payload: {} },
+    ],
+  });
+  const rows = await getActiveConsequencesForTeam(supabase, "team-1");
+  assert.deepEqual(rows.map((r) => r.id), ["c-2"]);
+});
 
 test("getActiveConsequencesForTeam returns active rows sorted by layer", async () => {
   const supabase = makeFakeSupabase({
