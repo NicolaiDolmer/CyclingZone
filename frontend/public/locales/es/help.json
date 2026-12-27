@@ -568,7 +568,7 @@
       },
       "raceCentre": {
         "title": "Centro de carreras",
-        "text": "El Centro de carreras reúne en una página todas las carreras de hoy. Primero van tus propias carreras: las carreras en directo muestran lo último y una entrada para Ver en directo, las próximas muestran una cuenta atrás y si tu alineación está lista, y las terminadas muestran el podio y tu mejor ciclista. Una franja Por las divisiones debajo muestra los resultados de hoy en otras divisiones. Lo encontrarás en el menú, en Carreras."
+        "text": "El Centro de carreras reúne todas las carreras de hoy en una página. Tu carrera en directo aparece arriba con el perfil de la etapa. En las etapas en línea también ves la distancia al pelotón y dónde están tus ciclistas. Si no hay ninguna en directo, ves tu próxima carrera y si tu alineación está lista. Después viene el resto de tu día, y las carreras terminadas muestran los tres primeros y tu mejor ciclista. En También sigues eliges qué otras divisiones ver. Abre Por las divisiones para ver todas las demás carreras de hoy."
       },
       "finalKilometre": {
         "title": "El último kilómetro",
@@ -1829,7 +1829,7 @@
       },
       "joinRaces": {
         "title": "Mi equipo juvenil no tiene plaza en un grupo. ¿Cómo participo?",
-        "text": "Abre la página del equipo sub-23 o júnior y pulsa Participar en carreras en la pestaña Participar. Siempre puedes inscribirte, y tu inscripción sigue en pie hasta que consigas una plaza o la canceles. Para conseguir una plaza necesitas al menos 6 ciclistas en ese equipo con edad para sus carreras. Los lesionados cuentan; un ciclista que se va a otro equipo, no. Ocupas la plaza de un equipo IA y empiezas con 0 puntos. Si ahora mismo no hay ninguna plaza libre, entras en la cola, y quien lleva más tiempo esperando va primero. Un equipo IA en plena carrera conserva su plaza hasta que termine. Puedes cancelar mientras esperas. Un equipo en Solo entrenar pasa a Participar en carreras cuando consigue su plaza."
+        "text": "Abre la página del equipo sub-23 o júnior y pulsa Unirse a las carreras en la pestaña Participar. Siempre puedes inscribirte, y tu inscripción sigue en pie hasta que consigas una plaza o la canceles. Para conseguir una plaza necesitas al menos 6 ciclistas en ese equipo lo bastante jóvenes para sus carreras. Los lesionados cuentan; un ciclista que se va a otro equipo, no. Ocupas la plaza de un equipo IA y empiezas con 0 puntos. Si ahora mismo no hay ninguna plaza libre, entras en la cola, y quien lleva más tiempo esperando va primero. Un equipo IA en plena carrera conserva su plaza hasta que termine. Puedes cancelar mientras esperas. Un equipo en Solo entrenar pasa a Participar en carreras cuando consigue su plaza."
       }
     },
     "facilities": {

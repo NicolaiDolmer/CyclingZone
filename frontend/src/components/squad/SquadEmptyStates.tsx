@@ -40,7 +40,8 @@ const RACE_ICON: Record<YouthRaceTab, typeof CalendarIcon> = {
 
 // #5843: noPool = holdet har ingen pulje for truppen. Samme flade og ikon, men
 // en tekst der siger hvorfor, så en tom fane kan skelnes fra "ingen løb endnu".
-export function YouthRacesEmptyState({ squad, tab, noPool = false }: { squad: YouthSquad; tab: YouthRaceTab; noPool?: boolean }) {
+// #8931: onJoin = holdet kan få en gruppe; knappen fører til fanen Deltag i stedet for roadmappen.
+export function YouthRacesEmptyState({ squad, tab, noPool = false, onJoin }: { squad: YouthSquad; tab: YouthRaceTab; noPool?: boolean; onJoin?: () => void }) {
   const { t } = useTranslation("squad");
   const Icon = RACE_ICON[tab];
   return (
@@ -48,7 +49,9 @@ export function YouthRacesEmptyState({ squad, tab, noPool = false }: { squad: Yo
       icon={<Icon size={26} aria-hidden="true" />}
       title={noPool ? t("youthRaces.noPool.title") : t("empty.races.title")}
       description={noPool ? t(`youthRaces.noPool.${squad}`) : t(`empty.races.${tab}.${squad}`)}
-      action={<Link to="/roadmap" className={SECONDARY_SM}>{t("empty.races.action")}</Link>}
+      action={noPool && onJoin
+        ? <button type="button" onClick={onJoin} className={SECONDARY_SM}>{t("join.tab")}</button>
+        : <Link to="/roadmap" className={SECONDARY_SM}>{t("empty.races.action")}</Link>}
     />
   );
 }

@@ -326,7 +326,12 @@
   },
   "seasonMatrix": {
     "legendLabel": "Celdas:",
-    "legendEmpty": "No seleccionado. Toca para seleccionar"
+    "legendEmpty": "No seleccionado. Toca para seleccionar",
+    "noProblems": {
+      "title": "No hay corredores que mostrar.",
+      "description": "“Solo problemas” muestra los corredores seleccionados en dos carreras los mismos días y los equipos demasiado grandes.",
+      "showAll": "Ver todos los corredores"
+    }
   },
   "climbList": {
     "title": "Las subidas",

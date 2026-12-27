@@ -73,11 +73,11 @@
     "items": {
       "squad": {
         "title": "Bouw je selectie",
-        "desc": "Twee koersen kunnen op dezelfde dag vallen, en een renner kan er maar één rijden. Bied op de veilingen om genoeg renners voor beide te hebben."
+        "desc": "Een renner kan geen twee koersen rijden op dezelfde koersdag. Bied op de veilingen om genoeg renners voor alle koersen te hebben."
       },
       "training": {
         "title": "Stel het trainingsplan in",
-        "desc": "Trainingsplannen horen bij één seizoen, dus het plan van vorig seizoen geldt niet meer."
+        "desc": "Je trainingsplannen van vorig seizoen zijn meegekomen. Kijk of ze nog bij je renners passen."
       },
       "board": {
         "title": "Teken je bestuursplan",

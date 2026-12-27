@@ -17,7 +17,9 @@ import type { SeatAction } from "../../data/useYouthSeat.ts";
 
 const PRIMARY = `${buttonClass({ variant: "primary", size: "sm" })} mt-4 max-sm:w-full`;
 const SECONDARY = `${buttonClass({ variant: "secondary", size: "sm" })} mt-4 max-sm:w-full`;
-const ROW = "flex items-baseline justify-between gap-3 py-2.5 text-[13px]";
+const ROW = "flex items-baseline justify-between gap-3 py-2.5 text-[13px] max-sm:min-h-11 max-sm:items-center max-sm:py-0";
+// Telefon: hele rækkens højde er link, så navnet kan rammes (MOBILE_TASTE: mindst 44 px).
+const ROW_LINK = "min-w-0 text-cz-1 hover:underline max-sm:flex max-sm:min-h-11 max-sm:items-center";
 const WAY_ICON: Record<FindWay["kind"], typeof AcademyIcon> = {
   junior: ExchangeIcon, u23: ExchangeIcon, senior: ExchangeIcon, academy: AcademyIcon, auctions: GavelIcon,
 };
@@ -66,6 +68,7 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
         )}
         {view.action === "pick" && <Link to={`/races/${races[0].id}?tab=team`} className={PRIMARY}>{t("join.action.pick")}</Link>}
         {failed && <p role="alert" className="mt-3 text-[13px] text-cz-danger">{t(`join.failed.${failed}`)}</p>}
+        <Link to="/help?section=youthSquads" className="mt-3 flex w-fit items-center text-[13px] text-cz-2 underline hover:text-cz-1 max-sm:min-h-11">{t("optOut.help")}</Link>
 
         {races.length > 0 && (
           <SubList title={t("join.races.next")}>
@@ -76,7 +79,7 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
           <SubList title={t("join.unavailable.title")}>
             {seat.unavailable.map((rider) => (
               <li key={rider.id} className={ROW}>
-                <RiderNameCell id={rider.id} name={rider.name} wrap className="text-cz-1 hover:underline" />
+                <RiderNameCell id={rider.id} name={rider.name} wrap className={ROW_LINK} />
                 <span className="text-right text-cz-2">
                   {rider.reason === "leaving" ? t("join.unavailable.leaving") : t(`join.unavailable.tooOld.${seat.squad}`)}
                 </span>
@@ -105,7 +108,7 @@ function RaceRow({ race }: { race: YouthSeat["nextRaces"][number] }) {
   const when = `${shortRaceDay(race.startsAt, i18n.language)} ${formatClock24(race.startsAt)}`;
   return (
     <li className={ROW}>
-      <Link to={`/races/${race.id}`} className="min-w-0 text-cz-1 hover:underline">{race.name}</Link>
+      <Link to={`/races/${race.id}`} className={ROW_LINK}>{race.name}</Link>
       <span className="shrink-0 text-right font-data text-xs tabular-nums text-cz-2">
         {race.stages > 1 ? `${when} · ${t("join.races.stages", { count: race.stages })}` : when}
       </span>

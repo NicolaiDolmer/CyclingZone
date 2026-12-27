@@ -19,7 +19,7 @@ export function BidRoomBlockNotice({ reason, squad = null, max = null, t, twoLin
   return (
     <div className={twoLines
       // #9329: i den fælles tabel brydes beskeden, så den ikke skubber andre kolonner ud.
-      ? "text-cz-warning bg-cz-warning-bg rounded-cz max-w-48 px-1.5 py-0.5 text-3xs leading-tight text-balance whitespace-normal"
+      ? "text-cz-warning bg-cz-warning-bg rounded-cz max-w-48 px-1.5 py-0.5 text-2xs in-data-[table-text=small]:text-3xs leading-tight text-balance whitespace-normal"
       : "text-2xs text-cz-warning bg-cz-warning-bg rounded-cz px-2 py-1 leading-snug"}>
       {t(key, { max })}
     </div>

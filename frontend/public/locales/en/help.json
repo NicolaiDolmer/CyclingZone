@@ -568,7 +568,7 @@
       },
       "raceCentre": {
         "title": "Race Centre",
-        "text": "The Race Centre gathers all of today's racing on one page. Your own races come first: live races show the latest action and a Watch live entry, upcoming races show a countdown and whether your lineup is ready, and finished races show the podium plus your best rider. An Around the divisions strip below shows today's results elsewhere. You will find it in the menu under Races."
+        "text": "The Race Centre gathers all of today's racing on one page. Your live race is at the top with the stage profile. In road stages you also see the gap to the peloton and where your riders are. With no live race, you see your next one and whether your line-up is ready. The rest of your day follows, and finished races show the top three and your best rider. Under You also follow, choose which other divisions to see. Open Around the divisions for all other races today."
       },
       "finalKilometre": {
         "title": "The Final Kilometre",

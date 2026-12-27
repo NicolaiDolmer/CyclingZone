@@ -73,11 +73,11 @@
     "items": {
       "squad": {
         "title": "Byg din trup",
-        "desc": "To løb kan køre samme dag, og en rytter kan kun køre ét af dem. Byd på auktionerne, så du har ryttere nok til begge."
+        "desc": "En rytter kan ikke køre to løb på samme løbsdag. Byd på auktionerne, så du har ryttere nok til dem alle."
       },
       "training": {
         "title": "Læg træningsplanen",
-        "desc": "Træningsplaner hører til én sæson, så sidste sæsons plan gælder ikke længere."
+        "desc": "Sidste sæsons træningsplaner er fulgt med. Se, om de stadig passer til dine ryttere."
       },
       "board": {
         "title": "Skriv under på din bestyrelsesplan",
