@@ -313,9 +313,16 @@
       "budgetMultiplier": "Budgetmultiplicator",
       "exceeds": "Overtroffen",
       "exceedsTitle": "Deze categorie scoorde boven 100%. Je hebt de verwachtingen van het bestuur hier overtroffen.",
+      "awaiting": {
+        "title": "Het plan voor seizoen {season} wacht op je handtekening",
+        "open": "De jaarvergadering is open.",
+        "days": "De jaarvergadering is open. Je hebt {days, plural, one {# dag} other {# dagen}} om te reageren.",
+        "underOneDay": "De jaarvergadering is open. Je hebt minder dan 1 dag om te reageren."
+      },
       "meetingNudge": {
         "title": "De jaarvergadering is open",
-        "subtitle": "Je bestuur heeft het bestuursplan voor volgend seizoen voorgesteld. Pas aan, vraag en teken.",
+        "subtitle": "Je bestuur heeft het plan voor seizoen {season} voorgesteld. Pas aan, vraag en teken.",
+        "subtitleNoSeason": "Je bestuur heeft een nieuw bestuursplan voorgesteld. Pas aan, vraag en teken.",
         "daysLeft": "{count, plural, one {# dag over voor automatisch tekenen} other {# dagen over voor automatisch tekenen}}",
         "cta": "Naar de jaarvergadering"
       }

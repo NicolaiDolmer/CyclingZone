@@ -378,7 +378,7 @@
     },
     "boardMandateOpened": {
       "title": "The board has called the annual meeting",
-      "message": "Your board has proposed next season's board plan. Take the time you need. You'll get a reminder before the board signs on its own.",
+      "message": "Your board has proposed a new board plan. Take the time you need. You'll get a reminder before the board signs on its own.",
       "messageWithChairman": "{chairman} has proposed your season {season} board plan. You have {days} days before the board signs on its own.",
       "messageNoChairman": "Your board has proposed your season {season} board plan. You have {days} days before the board signs on its own."
     },

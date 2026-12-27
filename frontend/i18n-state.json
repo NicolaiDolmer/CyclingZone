@@ -3260,8 +3260,8 @@
           "status": "reviewed"
         },
         "notif.boardMandateOpened.message": {
-          "srcHash": "67cfcb07e9567547",
-          "status": "reviewed"
+          "srcHash": "3957e1264d73e473",
+          "status": "machine"
         },
         "notif.boardMandateT3Reminder.title": {
           "srcHash": "a027dd43a055eb08",
@@ -10638,8 +10638,8 @@
           "status": "reviewed"
         },
         "cards.board.meetingNudge.subtitle": {
-          "srcHash": "6f8da91c5715171d",
-          "status": "reviewed"
+          "srcHash": "d351335b109a5eaa",
+          "status": "machine"
         },
         "cards.board.meetingNudge.daysLeft": {
           "srcHash": "62bda80ccad22534",
@@ -11244,6 +11244,26 @@
         "devTransition.dismiss": {
           "srcHash": "5ad3dbd1242a4cea",
           "status": "reviewed"
+        },
+        "cards.board.meetingNudge.subtitleNoSeason": {
+          "srcHash": "79bf13fb3fce898c",
+          "status": "machine"
+        },
+        "cards.board.awaiting.title": {
+          "srcHash": "639df5b1838a327e",
+          "status": "machine"
+        },
+        "cards.board.awaiting.open": {
+          "srcHash": "03f658baee7fe556",
+          "status": "machine"
+        },
+        "cards.board.awaiting.days": {
+          "srcHash": "002f3ddf5d6a4c1a",
+          "status": "machine"
+        },
+        "cards.board.awaiting.underOneDay": {
+          "srcHash": "7f783e654dae809a",
+          "status": "machine"
         }
       },
       "errors": {
@@ -33483,6 +33503,38 @@
           "srcHash": "3ac32c1b3a8c65ab",
           "status": "reviewed"
         }
+      },
+      "dashboard": {
+        "cards.board.meetingNudge.subtitle": {
+          "srcHash": "d351335b109a5eaa",
+          "status": "machine"
+        },
+        "cards.board.meetingNudge.subtitleNoSeason": {
+          "srcHash": "79bf13fb3fce898c",
+          "status": "machine"
+        },
+        "cards.board.awaiting.title": {
+          "srcHash": "639df5b1838a327e",
+          "status": "machine"
+        },
+        "cards.board.awaiting.open": {
+          "srcHash": "03f658baee7fe556",
+          "status": "machine"
+        },
+        "cards.board.awaiting.days": {
+          "srcHash": "002f3ddf5d6a4c1a",
+          "status": "machine"
+        },
+        "cards.board.awaiting.underOneDay": {
+          "srcHash": "7f783e654dae809a",
+          "status": "machine"
+        }
+      },
+      "backendMessages": {
+        "notif.boardMandateOpened.message": {
+          "srcHash": "3957e1264d73e473",
+          "status": "machine"
+        }
       }
     },
     "fr": {
@@ -33607,6 +33659,38 @@
           "srcHash": "3ac32c1b3a8c65ab",
           "status": "reviewed"
         }
+      },
+      "dashboard": {
+        "cards.board.meetingNudge.subtitle": {
+          "srcHash": "d351335b109a5eaa",
+          "status": "machine"
+        },
+        "cards.board.meetingNudge.subtitleNoSeason": {
+          "srcHash": "79bf13fb3fce898c",
+          "status": "machine"
+        },
+        "cards.board.awaiting.title": {
+          "srcHash": "639df5b1838a327e",
+          "status": "machine"
+        },
+        "cards.board.awaiting.open": {
+          "srcHash": "03f658baee7fe556",
+          "status": "machine"
+        },
+        "cards.board.awaiting.days": {
+          "srcHash": "002f3ddf5d6a4c1a",
+          "status": "machine"
+        },
+        "cards.board.awaiting.underOneDay": {
+          "srcHash": "7f783e654dae809a",
+          "status": "machine"
+        }
+      },
+      "backendMessages": {
+        "notif.boardMandateOpened.message": {
+          "srcHash": "3957e1264d73e473",
+          "status": "machine"
+        }
       }
     },
     "nl": {
@@ -33730,6 +33814,38 @@
         "api.offer_at_auto_accept_price": {
           "srcHash": "3ac32c1b3a8c65ab",
           "status": "reviewed"
+        }
+      },
+      "dashboard": {
+        "cards.board.meetingNudge.subtitle": {
+          "srcHash": "d351335b109a5eaa",
+          "status": "machine"
+        },
+        "cards.board.meetingNudge.subtitleNoSeason": {
+          "srcHash": "79bf13fb3fce898c",
+          "status": "machine"
+        },
+        "cards.board.awaiting.title": {
+          "srcHash": "639df5b1838a327e",
+          "status": "machine"
+        },
+        "cards.board.awaiting.open": {
+          "srcHash": "03f658baee7fe556",
+          "status": "machine"
+        },
+        "cards.board.awaiting.days": {
+          "srcHash": "002f3ddf5d6a4c1a",
+          "status": "machine"
+        },
+        "cards.board.awaiting.underOneDay": {
+          "srcHash": "7f783e654dae809a",
+          "status": "machine"
+        }
+      },
+      "backendMessages": {
+        "notif.boardMandateOpened.message": {
+          "srcHash": "3957e1264d73e473",
+          "status": "machine"
         }
       }
     }

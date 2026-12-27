@@ -510,6 +510,8 @@ export function useDashboardData(options: DashboardOptions) {
     refreshAfterComeback,
     optionalModulesSettled,
     annualMeeting: meetingQuery.data ?? null,
+    // #9959: the board card waits for the answer before it judges the old plan.
+    annualMeetingSettled: !viewer || meetingQuery.data !== undefined || meetingQuery.isError,
     nextStageByRace,
     squadSelectionMissingRace,
     selectionReady,
