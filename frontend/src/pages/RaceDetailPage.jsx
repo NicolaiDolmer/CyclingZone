@@ -1107,7 +1107,7 @@ export default function RaceDetailPage() {
   const heroProfile = profileByStage[heroStage] ?? null;
   // Hovedets ene guld-knap og låse-fristen (#7778 valg 8): løbets næste åbne etape.
   // stageRoles er null (henter), false (fejlede) eller svaret; kun svaret har ryttere.
-  const v6Roles = /** @type {{ riders?: any[], overrides?: any[], enabled?: boolean, start_outlook?: { starts?: boolean } | null } | null | false} */ (stageRoles);
+  const v6Roles = /** @type {{ riders?: any[], overrides?: any[], enabled?: boolean, special_roles_allowed?: boolean, start_outlook?: { starts?: boolean } | null } | null | false} */ (stageRoles);
   // #9951: et hold der ikke stiller op får ingen knap.
   const notStarting = v6Roles ? v6Roles.enabled === false || v6Roles.start_outlook?.starts === false : false;
   const v6Cta = v6 ? tacticsCta({
@@ -1508,7 +1508,7 @@ export default function RaceDetailPage() {
       stage: v6Cta.stage,
       stageRace: race.race_type === "stage_race",
       // #9951: uden de gemte planer her; RacePageV6 henter dem og sætter den endelige tilstand.
-      state: tacticsButtonState({ stage: v6Cta.stage, savedStages: null, riders: v6Roles ? (v6Roles.riders ?? []) : [], overrides: v6Roles ? (v6Roles.overrides ?? []) : [] }),
+      state: tacticsButtonState({ stage: v6Cta.stage, savedStages: null, riders: v6Roles ? (v6Roles.riders ?? []) : [], overrides: v6Roles ? (v6Roles.overrides ?? []) : [], specialRolesAllowed: v6Roles ? v6Roles.special_roles_allowed === true : false }),
       onClick: () => (v6Cta.needsRiders ? changeV2Tab("team") : openV2Tactics(v6Cta.stage)),
     } : null,
   } : null;

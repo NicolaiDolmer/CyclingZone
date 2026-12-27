@@ -271,15 +271,18 @@ export function v6PlanState({ stage, savedStages, riders, overrides }: {
  * #9951: hvad taktikknappen skal sige for etape n. Det der mangler vinder over
  * "gemt"; "loading" = gemte planer er ikke hentet (eller fejlede), så knappen
  * står neutralt og gætter aldrig.
+ * #6321: i løb med de særlige roller (`special_roles_allowed`, serverens
+ * raceAllowsCoCaptain) kan spurtkaptajnen lede holdet alene, så der mangler ingen
+ * kaptajn. Ældre løb kræver stadig en.
  */
 export type TacticsButtonState = "riders" | "captain" | "saved" | "set" | "loading";
 
-export function tacticsButtonState({ stage, savedStages, riders, overrides }: {
-  stage: number; savedStages: ReadonlySet<number> | null; riders: RoleRider[]; overrides: RoleOverride[];
+export function tacticsButtonState({ stage, savedStages, riders, overrides, specialRolesAllowed }: {
+  stage: number; savedStages: ReadonlySet<number> | null; riders: RoleRider[]; overrides: RoleOverride[]; specialRolesAllowed: boolean;
 }): TacticsButtonState {
   const lineup = lineupFor(riders, overrides, stage);
   if (lineup.length === 0) return "riders";
-  if (!lineup.some((r) => r.role === "captain")) return "captain";
+  if (!lineup.some((r) => r.role === "captain" || (specialRolesAllowed && r.role === "sprint_captain"))) return "captain";
   const plan = v6PlanState({ stage, savedStages, riders, overrides });
   if (plan === null) return "loading";
   return plan === "saved" ? "saved" : "set";

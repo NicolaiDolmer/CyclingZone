@@ -10,3 +10,7 @@ den rigtige regel (`v6PlanState`, brugt i etapestriben), så to flader svarede f
 
 **Læring:** Når en ny kilde til et valg indføres, så søg alle læsere af den gamle ("er det sat?"), ikke kun skrivestien.
 Status om "gemt" skal komme fra én regel.
+
+**Fund i review:** Første rettelse krævede rollen `captain` og viste derfor "Vælg en kaptajn" til hold, der lovligt
+ledes af en spurtkaptajn alene (#6321). Knappen følger nu serverens gate (`special_roles_allowed`). Læring: "mangler"
+skal bruge samme regel som serverens validering (`validateSelection`), ikke en kortere kopi.

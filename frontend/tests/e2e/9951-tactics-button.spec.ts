@@ -9,6 +9,7 @@ const shots = process.env.CZ_9951_SHOTS;
 const rider = (id: string, name: string, race_role: string) => ({ rider_id: id, name, race_role, form: 70, fatigue: 20, abandoned: false });
 const TEAM = [rider("r1", "Ada Pedersen", "captain"), rider("r2", "Mikkel Hansen", "helper")];
 const NO_CAPTAIN = TEAM.map((r) => ({ ...r, race_role: "helper" }));
+const SPRINTER_LEADS = [rider("r1", "Ada Pedersen", "sprint_captain"), TEAM[1]];
 
 interface Scenario {
   oneDay?: boolean;
@@ -17,11 +18,13 @@ interface Scenario {
   saved?: number[];
   ordersHang?: boolean;
   locked?: boolean;
+  /** Serverens raceAllowsCoCaptain (#6321): false = ældre løb, der kræver en kaptajn. */
+  specialRoles?: boolean;
   v6?: boolean;
   lang?: "en" | "da";
 }
 
-async function openRace(page: Page, { oneDay = false, riders = TEAM, overrides = [], saved = [], ordersHang = false, locked = false, v6 = true, lang = "da" }: Scenario) {
+async function openRace(page: Page, { oneDay = false, riders = TEAM, overrides = [], saved = [], ordersHang = false, locked = false, specialRoles = true, v6 = true, lang = "da" }: Scenario) {
   const stages = oneDay ? 1 : 3;
   const race = {
     id: RACE_ID, name: "Tour des Alpes", race_type: oneDay ? "single" : "stage_race", race_class: "OtherWorldTourA", stages,
@@ -42,7 +45,7 @@ async function openRace(page: Page, { oneDay = false, riders = TEAM, overrides =
   }))));
   await page.route(`**/api/races/${RACE_ID}/stage-roles`, (route) => json(route, {
     enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stages_completed: 0, stage_count: stages,
-    riders, overrides, start_outlook: { starts: true, min: 6, reason: null },
+    special_roles_allowed: specialRoles, riders, overrides, start_outlook: { starts: true, min: 6, reason: null },
   }));
   await page.route(`**/api/races/${RACE_ID}/team-orders**`, (route) => {
     if (ordersHang) return; // svaret kommer aldrig: knappen skal staa neutralt
@@ -77,6 +80,10 @@ const CASES: { name: string; scenario: Scenario; text: string; gold: boolean }[]
   { name: "gemt-gamle-roller", scenario: { overrides: [{ stage_number: 1, rider_id: "r2", effort: "protect", race_role: null }] }, text: "Etape 1: Taktik gemt · Ret taktik", gold: false },
   { name: "intet-gemt", scenario: {}, text: "Etape 1: Sæt taktik", gold: true },
   { name: "mangler-kaptajn", scenario: { riders: NO_CAPTAIN, saved: [1] }, text: "Etape 1: Vælg en kaptajn", gold: true },
+  { name: "spurtkaptajn-gemt", scenario: { riders: SPRINTER_LEADS, saved: [1] }, text: "Etape 1: Taktik gemt · Ret taktik", gold: false },
+  { name: "spurtkaptajn-intet-gemt", scenario: { riders: SPRINTER_LEADS }, text: "Etape 1: Sæt taktik", gold: true },
+  { name: "spurtkaptajn-endagsloeb-gemt", scenario: { oneDay: true, riders: SPRINTER_LEADS, saved: [1] }, text: "Taktik gemt · Ret taktik", gold: false },
+  { name: "spurtkaptajn-aeldre-loeb", scenario: { riders: SPRINTER_LEADS, saved: [1], specialRoles: false }, text: "Etape 1: Vælg en kaptajn", gold: true },
   { name: "mangler-ryttere", scenario: { riders: [] }, text: "Vælg ryttere", gold: true },
   { name: "henter", scenario: { ordersHang: true }, text: "Etape 1: Taktik", gold: false },
   { name: "endagsloeb-gemt", scenario: { oneDay: true, saved: [1] }, text: "Taktik gemt · Ret taktik", gold: false },
@@ -119,4 +126,10 @@ test("taktikknap (#9951): siden uden v6 bruger samme tekst", async ({ page }) =>
   await page.getByRole("tab", { name: "Etape", exact: true }).click();
   await expect(button(page).first()).toContainText("Taktik gemt · Ret taktik");
   await expect(page.getByText(/af 3 klar/)).toHaveCount(0);
+});
+
+test("taktikknap (#9951): siden uden v6 kender også spurtkaptajnen som leder", async ({ page }) => {
+  await openRace(page, { v6: false, riders: SPRINTER_LEADS, saved: [1] });
+  await page.getByRole("tab", { name: "Etape", exact: true }).click();
+  await expect(button(page).first()).toContainText("Taktik gemt · Ret taktik");
 });

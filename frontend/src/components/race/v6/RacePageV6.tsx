@@ -193,7 +193,7 @@ export default function RacePageV6(props: RacePageV6Props) {
   const lockWarning = lockWarningOn ? tTactics("hero.lockWarning") : null;
   // #9951: knappen i hovedet, nu med de gemte planer (siden selv kender dem ikke).
   const heroNow = hero.action
-    ? { ...hero, action: { ...hero.action, state: tacticsButtonState({ stage: hero.action.stage, savedStages, riders, overrides }) } }
+    ? { ...hero, action: { ...hero.action, state: tacticsButtonState({ stage: hero.action.stage, savedStages, riders, overrides, specialRolesAllowed: stageRoles ? stageRoles.special_roles_allowed === true : false }) } }
     : hero;
   const strip = v6Strip({ activeTab, isStageRace, selectedStage, tacticsStage });
   // #8253: rutekortet viser altid den valgte etapes rute (opslaget tjekker etapenummeret).

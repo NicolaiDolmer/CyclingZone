@@ -48,7 +48,7 @@ export interface StagePageV2Props {
   /** Fejl + "Try again" naar etapens resultater ikke kunne hentes; null ellers. */
   stageErrorSlot: ReactNode;
   myTeamId: string | null;
-  stageRoles: null | false | { riders?: RoleRider[]; overrides?: RoleOverride[]; enabled?: boolean; start_outlook?: { starts?: boolean } | null };
+  stageRoles: null | false | { riders?: RoleRider[]; overrides?: RoleOverride[]; enabled?: boolean; special_roles_allowed?: boolean; start_outlook?: { starts?: boolean } | null };
   careerEvents: CareerEvent[];
   /** #7330: etapens udgaaede (dnfRowsForStage) til "Your riders". */
   dnfRows?: DnfRowInput[];
@@ -156,7 +156,7 @@ export default function StagePageV2(props: StagePageV2Props) {
   // I v6-rammen ejer hovedet knappen (hideTacticsAction), saa her hentes intet.
   const savedStages = useSavedStages(raceId, hasOpenTactics && hasRiders && !hideTacticsAction, `${activeTab}-${tacticsSaves}`);
   const tacticsAction = hasOpenTactics && !hideTacticsAction ? {
-    state: tacticsButtonState({ stage: tacticsStage, savedStages, riders, overrides }),
+    state: tacticsButtonState({ stage: tacticsStage, savedStages, riders, overrides, specialRolesAllowed: stageRoles ? stageRoles.special_roles_allowed === true : false }),
     stage: isStageRace ? tacticsStage : null,
     locksAt: isStageRace && tacticsAt ? timeLabelFor(tacticsAt) : null,
     onClick: () => (hasRiders ? onOpenTactics(tacticsStage) : onChangeTab("team")),

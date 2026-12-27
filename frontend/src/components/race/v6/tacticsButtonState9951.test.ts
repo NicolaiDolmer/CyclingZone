@@ -7,7 +7,7 @@ import { canPickRidersFrom, tacticsButtonState, v6SavedStages } from "./racePage
 const team = [{ rider_id: "a", name: "A", race_role: "captain" }, { rider_id: "b", name: "B", race_role: "helper" }];
 const noCaptain = team.map((r) => ({ ...r, race_role: "helper" }));
 const state = (input: Partial<Parameters<typeof tacticsButtonState>[0]>) =>
-  tacticsButtonState({ stage: 2, savedStages: new Set<number>(), riders: team, overrides: [], ...input });
+  tacticsButtonState({ stage: 2, savedStages: new Set<number>(), riders: team, overrides: [], specialRolesAllowed: true, ...input });
 
 test("gemt plan i race_team_orders giver 'saved', ogsaa uden en eneste indsats", () => {
   assert.equal(state({ savedStages: v6SavedStages({ savedStageNumbers: [2], orders: [] }) }), "saved");
@@ -39,6 +39,16 @@ test("mangler noget vinder over gemt", () => {
 test("kaptajnen afgoeres af etapens opstilling", () => {
   assert.equal(state({ riders: noCaptain, overrides: [{ stage_number: 2, rider_id: "b", race_role: "captain" }] }), "saved");
   assert.equal(state({ overrides: [{ stage_number: 2, rider_id: "a", race_role: "helper" }] }), "captain");
+});
+
+test("#6321: en spurtkaptajn alene leder holdet, hvor loebet tillader det", () => {
+  const sprinterLeads = team.map((r) => (r.rider_id === "a" ? { ...r, race_role: "sprint_captain" } : r));
+  assert.equal(state({ riders: sprinterLeads, savedStages: new Set([2]) }), "saved");
+  assert.equal(state({ riders: sprinterLeads }), "set");
+  assert.equal(state({ riders: sprinterLeads, savedStages: null }), "loading");
+  assert.equal(state({ riders: sprinterLeads, savedStages: new Set([2]), specialRolesAllowed: false }), "captain", "aeldre loeb kraever en kaptajn");
+  assert.equal(state({ riders: noCaptain, overrides: [{ stage_number: 2, rider_id: "b", race_role: "sprint_captain" }] }), "saved", "rollen paa netop den etape taeller");
+  assert.equal(state({ riders: sprinterLeads.map((r) => ({ ...r, abandoned: r.rider_id === "a" })) }), "captain", "en udgaaet spurtkaptajn leder ingen");
 });
 
 test("'Pick riders' kun naar Hold-fanen faktisk tager imod en udtagelse", () => {
