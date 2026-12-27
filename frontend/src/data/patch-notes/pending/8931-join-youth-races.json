@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "youth_join",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "Join races",
+        "body": "Your U23 and junior teams can now join a race group during the season. Open the team's page and press Join races."
+      },
+      "da": {
+        "title": "Deltag i løb",
+        "body": "Dit U23-hold og juniorhold kan nu komme med i en løbsgruppe midt i sæsonen. Åbn holdets side, og tryk på Deltag i løb."
+      },
+      "refs": [
+        8931
+      ]
+    }
+  ]
+}
