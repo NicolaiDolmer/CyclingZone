@@ -1525,7 +1525,7 @@ export default function TrainingPage() {
         intensity={focusPanelPlan?.intensity ?? "normal"}
         trainability={focusPanelRider ? trainability[focusPanelRider.id] ?? null : null}
         assistantFocus={focusPanelRider ? smartDefaultFocus[focusPanelRider.id] ?? null : null}
-        saving={savingIds.has(focusPanelRiderId)}
+        saving={focusPanelRiderId !== null && savingIds.has(focusPanelRiderId)}
         error={planActionError?.riderId === focusPanelRiderId ? planActionError.error : null}
         onSave={handleFocusPanelSave}
         onClear={focusPanelRiderId && onProgram(focusPanelRiderId) ? null : handleFocusPanelClear}
