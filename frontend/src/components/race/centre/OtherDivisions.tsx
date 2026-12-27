@@ -24,7 +24,7 @@ export default function OtherDivisions({ races, divisions, nowMs }: { races: rea
     <details data-other-divisions open={open} className="mt-4 border-t border-cz-border pt-2" onToggle={(e) => { setOpen(e.currentTarget.open); writeOpen(e.currentTarget.open); }}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-cz-1 [&::-webkit-details-marker]:hidden">
         <ChevronRightIcon size={14} aria-hidden="true" className={`shrink-0 text-cz-2 motion-safe:transition-transform ${open ? "rotate-90" : ""}`} />
-        {t("raceCentre.divisions.title")}
+        <h3 className="m-0 text-sm font-semibold">{t("raceCentre.divisions.title")}</h3>
         <span className="font-data tabular-nums text-cz-2">{races.length}</span>
         {!open && races.some((r) => r.state === "live") && <LiveBadge />}
       </summary>

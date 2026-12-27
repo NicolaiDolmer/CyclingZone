@@ -90,6 +90,8 @@ type TableTitleBarProps = {
     placeholder?: string;
     ariaLabel?: string;
     testId?: string;
+    /** Feltet er 240 px, når der er plads, og aldrig under 192 (#9329: ranglisterne som i dag). */
+    wide?: boolean;
   } | null;
   trailing?: ReactNode;
   chips?: TitleBarChip[] | null;
@@ -396,7 +398,7 @@ export default function TableTitleBar({
         {search && (
           <>
             {!standard && phoneSearch}
-            <div className="relative hidden w-48 flex-none sm:block">
+            <div className={`relative hidden sm:block ${search.wide ? "w-60 min-w-48 shrink" : "w-48 flex-none"}`}>
               <SearchIcon
                 size={15}
                 aria-hidden="true"

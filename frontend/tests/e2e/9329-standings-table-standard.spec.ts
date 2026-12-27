@@ -338,6 +338,16 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
     await expect(page.locator("table tbody td.text-right .text-cz-accent-t")).toHaveCount(0);
   });
 
+  test("kontakten tændt: top 3 skiller sig ud uden guld, og søgefeltet er lige så bredt som i dag", async ({ page }) => {
+    await openWithSwitch(page, true, DESKTOP);
+    const colors = await page.locator("table tbody tr td:first-child button").evaluateAll((buttons) => buttons.map((b) => getComputedStyle(b).color));
+    expect(new Set(colors.slice(0, 3)).size, "1, 2 og 3 har samme farve").toBe(1);
+    expect(colors[3], "4 og ned er dæmpet").not.toBe(colors[0]);
+    await expect(page.locator("table tbody tr td:first-child button.text-cz-accent-t")).toHaveCount(0);
+    const search = await page.locator('[data-table-engine="standard"]').getByPlaceholder(/search|søg/i).boundingBox();
+    expect(search!.width).toBeGreaterThanOrEqual(239);
+  });
+
   test("telefon: D-047 som i dag, også med tændt kontakt", async ({ page }) => {
     const phoneFacts = async () => ({
       ...(await tableFacts(page)),

@@ -73,11 +73,11 @@
     "items": {
       "squad": {
         "title": "Build your squad",
-        "desc": "Two races can run on the same day, and a rider can only ride one. Bid in the auctions to get enough riders for both."
+        "desc": "A rider can't ride two races on the same race day. Bid in the auctions to get enough riders for them all."
       },
       "training": {
         "title": "Set the training plan",
-        "desc": "Training plans belong to one season, so last season's plan no longer applies."
+        "desc": "Last season's training plans came with you. Check that they still suit your riders."
       },
       "board": {
         "title": "Sign your board plan",

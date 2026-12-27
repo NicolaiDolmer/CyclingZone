@@ -148,3 +148,59 @@ test("resten af dagen: holdets egne løb først, også når et løb uden egne ry
   ]);
   assert.deepEqual(ids(day.rest), ["mangler-ryttere", "eget-koert", "alle-udgaaet", "uden-live", "uden-koert"]);
 });
+
+test("et etapeløb, der er startet uden holdets ryttere, er ikke holdets næste løb (#9723)", () => {
+  const day = build([
+    slot("startet", "17:00", { stageNumber: 5, totalStages: 8, stagesCompleted: 4 }),
+    slot("mit", "18:00", { riderIds: ["a"], entered: true }),
+  ]);
+  assert.equal(day.lead?.race.raceId, "mit");
+  assert.equal(day.rest[0].open, false, "truppen er låst, så siden beder ikke om en udtagelse");
+  assert.equal(build([slot("startet", "17:00", { stageNumber: 5, stagesCompleted: 4 })]).ownToday, false);
+});
+
+test("alle holdets ryttere er udgået: løbet er ikke længere holdets næste (#9723)", () => {
+  const day = build([slot("alle-ude", "17:00", { stageNumber: 5, stagesCompleted: 4, entered: true })]);
+  assert.equal(day.lead, null);
+  assert.equal(day.rest[0].open, false);
+  assert.equal(day.ownToday, true, "holdet havde ryttere med, så det er stadig holdets løb");
+});
+
+test("to etaper samme dag i et løb, der ikke er begyndt: der kan stadig udtages til begge", () => {
+  const two = (first: string, second: string) => build([slot("nyt", first, { totalStages: 5 }), slot("nyt", second, { stageNumber: 2, totalStages: 5 })]);
+  const before = two("17:00", "19:00");
+  assert.equal(before.lead?.race.stageNumber, 1);
+  assert.deepEqual(before.rest.map((r) => [r.stageNumber, r.open]), [[2, true]]);
+  const during = two("14:15", "19:00");
+  assert.equal(during.lead, null, "1. etape kører uden holdet, så 2. etape er lukket");
+});
+
+test("kendes gruppen ikke for alle holdets ryttere, påstås intet om feltet (#9723)", () => {
+  const groups = [{ groupId: "peloton-0", km: 80, gapS: 0, size: 100, front: true, peloton: true, mine: ["a"], riderIds: ["a"] }] as ReplayGroup[];
+  const known = (ownIds: string[], out: string[] = []) => liveGroups(groups, { isBreakaway: () => false, ownIds, outIds: new Set(out) }).pelotonKnown;
+  assert.equal(known(["a"]), true);
+  assert.equal(known(["a", "b"]), false);
+  assert.equal(known(["a", "b"], ["b"]), true, "en udgået rytter skal ikke være i en gruppe");
+});
+
+test("ingen gruppe har hul 0 mellem to målinger: den forreste vises stadig med afstand (#9723)", () => {
+  const groups = [
+    { groupId: "peloton-0", km: 39, gapS: 296, size: 161, front: false, peloton: true, mine: ["a"], riderIds: ["a"] },
+    { groupId: "breakaway-0", km: 41.6, gapS: 3, size: 7, front: false, peloton: false, mine: [], riderIds: [] },
+  ] as ReplayGroup[];
+  const live = liveGroups(groups, { isBreakaway: (g) => g.groupId.startsWith("breakaway"), ownIds: ["a"] });
+  assert.equal(live.gap?.name, "breakaway");
+  assert.equal(live.gap?.seconds, 293);
+  assert.deepEqual(live.marks.map((m) => m.name), ["breakaway", "peloton"]);
+});
+
+test("alle udgår på en etape, der stadig afspilles: løbets næste etape røber det ikke (#9723)", () => {
+  const stages = (first: string) => [
+    slot("etapeløb", first, { stageNumber: 4, totalStages: 6, stagesCompleted: 4, riderIds: ["a"], entered: true }),
+    slot("etapeløb", "17:00", { stageNumber: 5, totalStages: 6, stagesCompleted: 4, entered: true, outEarlier: [{ riderId: "a", stage: 4 }] }),
+  ];
+  const playing = build(stages("14:15"));
+  assert.deepEqual(playing.rest.map((r) => [r.stageNumber, r.open, r.riderIds]), [[5, true, ["a"]]]);
+  const after = build(stages("12:00"));
+  assert.equal(after.rest.find((r) => r.stageNumber === 5)?.open, false, "når etapen er vist færdig, må siden sige det");
+});

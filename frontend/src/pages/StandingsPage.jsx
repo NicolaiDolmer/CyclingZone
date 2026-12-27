@@ -576,7 +576,7 @@ export default function StandingsPage() {
         className={`inline-flex ${standardRows ? "h-[26px] w-[26px]" : "h-6 w-6"} shrink-0 items-center justify-center rounded-cz border font-data text-xs font-bold transition-colors
           ${isSelected
             ? "border-cz-accent/40 bg-cz-accent/10 text-cz-accent-t"
-            : "border-cz-border hover:border-cz-accent/50 hover:bg-cz-subtle " + (standardRows ? "text-cz-1" : i === 0 ? "text-cz-accent-t" : i <= 2 ? "text-cz-2" : "text-cz-3")}`}
+            : "border-cz-border hover:border-cz-accent/50 hover:bg-cz-subtle " + (standardRows ? (i <= 2 ? "text-cz-1" : "text-cz-3") : i === 0 ? "text-cz-accent-t" : i <= 2 ? "text-cz-2" : "text-cz-3")}`}
       >
         {isSelected ? <CheckIcon size={13} aria-hidden="true" /> : (i + 1)}
       </button>
@@ -896,6 +896,7 @@ export default function StandingsPage() {
       onChange: (e) => setSearch(e.target.value),
       placeholder: t("searchPlaceholder"),
       testId: "standings-search",
+      wide: true,
     },
     trailing: compareControls,
   } : null;
