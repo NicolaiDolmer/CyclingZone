@@ -37,7 +37,7 @@ hvor risikoen faktisk er forhøjet.
    procedure + smoke-tests: [`RUNBOOK_RESTORE_DRILL.md`](RUNBOOK_RESTORE_DRILL.md).
 2. Efter restore: kør post-verify (nedenfor), gen-applicér migrationer nyere end
    backuppen (`schema_migrations`-tabellen viser hvad der var applied; sammenlign
-   med `database/2026-*.sql` i git).
+   med `database/YYYY-*.sql` i git).
 3. Informér spillerne (ejeren poster selv; udkast skrives af agenten).
 
 ## Scenarie 3: Supabase utilgængelig / projekt tabt

@@ -182,7 +182,6 @@ export function consequenceTier(value, thresholds) {
   if (value == null || !Number.isFinite(Number(value))) return null;
   const v = Number(value);
   if (v < thresholds.SPONSOR_PULLOUT) return "sponsor_pullout";
-  if (v < thresholds.FORCED_LISTING) return "forced_listing";
   if (v < thresholds.SIGNING_RESTRICTION) return "signing_restriction";
   if (v < thresholds.SALARY_CAP) return "salary_cap";
   if (v > thresholds.BONUS_OFFER) return "bonus_offer";

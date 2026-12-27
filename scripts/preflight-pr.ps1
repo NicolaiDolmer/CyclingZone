@@ -360,7 +360,7 @@ try {
 
   # Spejler feature-registry-check.yml's registry-freshness (samme paths-filter).
   Write-Host "== registry-freshness (docs/FEATURE_STATUS.md i sync med registret, #4921/#7582) ==" -ForegroundColor Cyan
-  if (Test-ChangedMatch '^(docs/FEATURE_REGISTRY\.yml|docs/FEATURE_STATUS\.md|scripts/generate-feature-status\.mjs|scripts/check-feature-registry-flags|scripts/registry-migration-order|database/2026-.*\.sql|scripts/feature-registry-flag-expiry|\.github/workflows/feature-registry-check\.yml)') {
+  if (Test-ChangedMatch '^(docs/FEATURE_REGISTRY\.yml|docs/FEATURE_STATUS\.md|scripts/generate-feature-status\.mjs|scripts/check-feature-registry-flags|scripts/registry-migration-order|scripts/lib/migration-files\.mjs|database/[0-9]{4}-[^/]*\.sql|scripts/feature-registry-flag-expiry|\.github/workflows/feature-registry-check\.yml)') {
     node scripts/generate-feature-status.mjs --check
     if ($LASTEXITCODE -ne 0) {
       Write-Host "  Ret: koer 'node scripts/generate-feature-status.mjs' og commit docs/FEATURE_STATUS.md." -ForegroundColor Yellow
