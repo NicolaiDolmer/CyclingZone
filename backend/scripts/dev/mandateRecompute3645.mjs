@@ -74,7 +74,7 @@ console.log("=== #3514 mandat — ét tillidstal ud af tre tilfredsheder ===");
 console.log(APPLY ? `TILSTAND: APPLY (skriver board_profiles.${TARGET_COLUMN})` : "TILSTAND: DRY-RUN (skriver intet)");
 console.log(`Database : ${projectRef}`);
 console.log(`Vægte    : ${Object.entries(MANDATE_CONFIDENCE_WEIGHTS).map(([k, v]) => `${k} ${Math.round(v * 100)} %`).join(" · ")} (ejer-låst 7/8, renormaliseres ved manglende plan)`);
-console.log(`Tærskler : lønloft <${T.SALARY_CAP} · købsspærre <${T.SIGNING_RESTRICTION} · tvangssalg <${T.FORCED_LISTING} · sponsor-exit <${T.SPONSOR_PULLOUT} · bonus >${T.BONUS_OFFER} (uændrede)`);
+console.log(`Tærskler : lønloft <${T.SALARY_CAP} · købsspærre <${T.SIGNING_RESTRICTION} · sponsor-exit <${T.SPONSOR_PULLOUT} · bonus >${T.BONUS_OFFER} (uændrede)`);
 
 async function selectAll(table, cols, orderCol) {
   const out = [];

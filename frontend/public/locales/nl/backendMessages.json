@@ -378,7 +378,7 @@
     },
     "boardMandateOpened": {
       "title": "Het bestuur heeft de jaarvergadering bijeengeroepen",
-      "message": "Je bestuur heeft het bestuursplan voor volgend seizoen voorgesteld. Neem de tijd die je nodig hebt. Je krijgt een herinnering voordat het bestuur zelf tekent.",
+      "message": "Je bestuur heeft een nieuw bestuursplan voorgesteld. Neem de tijd die je nodig hebt. Je krijgt een herinnering voordat het bestuur zelf tekent.",
       "messageWithChairman": "{chairman} heeft je bestuursplan voor seizoen {season} voorgesteld. Je hebt {days} dagen voordat het bestuur zelf tekent.",
       "messageNoChairman": "Je bestuur heeft je bestuursplan voor seizoen {season} voorgesteld. Je hebt {days} dagen voordat het bestuur zelf tekent."
     },
@@ -817,7 +817,6 @@
     "layer": {
       "salaryCap": "Salarisplafond",
       "signingRestriction": "Contracteerbeperking",
-      "forcedListing": "Verplichte verkoop",
       "sponsorPullout": "Sponsorterugtrekking",
       "bonusOffer": "Bonusaanbod"
     },

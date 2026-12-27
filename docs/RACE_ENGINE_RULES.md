@@ -216,10 +216,20 @@ Kode: `mechanics/chaseGroup.ts` (`isBreakawayPiece`, `rejoinBreakawayPiece`, `br
 
 1. **Definition (ejer 16/6, #1021).** En udbrudssejr er en sejr fra det tidlige udbrud, der holdt hjem. Et favoritangreb fra feltet er offensiv kørsel og tæller ikke. I v4: vinderen kørte i en gruppe med udbrudsoprindelse, dannet før finale-segmentet og aldrig hentet (`groups.isBreakawayWin`, §7 række 23).
 2. **Udbrudssejre pr. terræn (ejer 16/6, research i virkelige data, #1021; justeret 22/7, #2778; spillet med siden relaunchen).** Andel af etaperne, der vindes fra udbruddet: flad 1-10 %, rullende 4-15 %, kuperet 15-45 %, bjerg (`mountain`) 15-50 %, højfjeld (`high_mountain`) 0-15 %, brosten 2-15 %. Tidskørsler har intet udbrud. Kilde i koden: `ANCHOR_BANDS.breakawayRatePerTerrain` (`backend/scripts/lib/headToHeadAnchors.js`). Kalibreringsloggen: `docs/decisions/2026-06-16-breakaway-feature-aware-log.md`.
+   **Nye mål pr. terræn og afslutning (ejer 26/12, ordret "Ja, brug målene (Anbefalet)"; ikke bygget).** Den næste regel-revision måles mod et mål for hvert terræn og hver slags afslutning (flad spurt, kort stigning, nedkørsel, mål på toppen), regnet ud fra rigtige løb. Morgenudbrud og sene angreb har hvert sit mål, og store rundtårer, ugeløb og endagsløb måles hver for sig. På kuperet skal udbruddet holde hjem sjældnere ved en flad spurt end ved både bakke, mur og nedkørsel i samme måling (ejer 19/10). Tallene står privat (`balance-internals/6912/2026-12-26-maal-terraen-og-afslutning.md`, hard rule 17). Tallene ovenfor gælder de nuværende revisioner og koden, til de nye mål er bygget ind i måleværktøjet. Mål 4 er uændret: det måler noget andet, nemlig om udbruddet er foran favoritterne.
 3. **Udbruddet holder til mål på legacy-niveau pr. vejprofil (ejer 1-2/10, #5955, #6089).** Legacy ligger tæt på virkeligheden; en ny revision må ikke gøre udbruddet markant sjældnere i mål end legacy på nogen vejprofil. Tallene pr. profil står privat (`balance-internals/6089/tal-2026-10-02.md`, hard rule 17). **Måling (ejer 10/10, #6441):** alle kaptajner tæller som favoritter, også dem der sidder i morgenudbruddet. Udbruddet er i mål foran, når dets første rytter, der ikke er kaptajn, kommer i mål før den første kaptajn (på tid), eller ingen kaptajn kommer i mål. Legacy og den nye revision måles ens. Målet er uændret; kun målingen er rettet, fordi legacy satte kaptajner i udbruddet, hvad en ny revision ikke må uden ordre. Kode: `breakawayAheadOfAllCaptains` i `backend/scripts/dev/lib/tourScorecard.mjs`; mål 4 måles som før.
 4. **Bjerg: udbruddet foran favoritterne ca. 45 % af etaperne (ejer 2/10, #6084).** Hentes udbruddet, sker det typisk på finalestigningen, og favoritgruppen ved foden af finalestigningen er ca. 15-25 ryttere.
 5. **Udbruddets størrelse pr. profil (ejer 5/10, #6201)**, se næste afsnit.
 6. **Aldrig på bekostning af:** et hold jagter aldrig sine egne (#6187), og en top-10 i klassementet får aldrig 5 minutter i et udbrud uden at feltet jagter (#5978).
+
+## Trøje i fare: hvornår et hold jager for bjerg- eller pointtrøjen (ejer 27/12, ikke bygget, [#7884](https://github.com/NicolaiDolmer/CyclingZone/issues/7884))
+
+Ejerens valg, ordret: "B: Kun når trøjen er i fare (Anbefalet)".
+
+1. **Fare på netop denne etape.** Holdet med bjerg- eller pointtrøjen jager kun for den, når en rytter foran kan overtage trøjen i dag. Det regnes ud fra stillingen før etapen, dagens point indtil nu og de point, der er tilbage at hente.
+2. **Ingen fare, ingen jagt.** Er der ingen fare, jager holdet ikke for trøjen og sparer kræfterne.
+3. **Aldrig egen rytter.** Et hold jager aldrig sin egen rytter foran, og managerens ordre vinder over holdets egen vurdering.
+4. **Rækkefølge.** Først bygges "noget at tabe" for etapen og klassementet. Trøjereglen er næste skridt, bag sin egen slukkede kontakt, og måles for sig, så virkningen på udbruddene kan ses alene. Tænding kræver ejerens særskilte ja med tal.
 
 ## Jagten under `official_times_v3`: dagens vinderkandidater jager (ejer 11/10, [#6441](https://github.com/NicolaiDolmer/CyclingZone/issues/6441))
 

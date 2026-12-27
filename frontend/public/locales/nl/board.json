@@ -13,7 +13,7 @@
     },
     "satisfaction": {
       "title": "Tevredenheid bepaalt sponsor en gevolgen",
-      "body": "Hoge tevredenheid (boven 70%) verhoogt de sponsorinkomsten. Lage tevredenheid (onder 40%) kan leiden tot salarisplafonds, contracteerbeperkingen en uiteindelijk gedwongen verkoop van renners. De progressie is geleidelijk en voorspelbaar."
+      "body": "Hoge tevredenheid (boven 70%) verhoogt de sponsorinkomsten. Lage tevredenheid (onder 40%) kan leiden tot salarisplafonds, contracteerbeperkingen en uiteindelijk tot een sponsor die zich terugtrekt. De progressie is geleidelijk en voorspelbaar."
     },
     "kpis": {
       "title": "Waarop ze beoordelen",
@@ -347,11 +347,6 @@
       "label": "Contracteerbeperking",
       "describe": "Het bestuur blokkeert alle aankopen boven {cash} tot de tevredenheid herstelt."
     },
-    "layer4": {
-      "label": "Gedwongen verkoop",
-      "describe": "Het bestuur heeft {rider} verplicht te koop gezet voor {cash}. Zoek een koper om de deal snel te sluiten."
-    },
-    "layer4DefaultRider": "een renner",
     "layer5": {
       "label": "Sponsor trekt zich terug",
       "describe": "Een hoofdsponsor heeft zich teruggetrokken. De sponsorinkomsten dalen volgend seizoen met 10%."

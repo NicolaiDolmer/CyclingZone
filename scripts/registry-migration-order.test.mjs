@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { hasMigrationChanges, migrationVerdict, verifyMigrationOrder, waitForMigration } from './registry-migration-order.mjs';
 import { evaluateFlags } from './check-feature-registry-flags.mjs';
+import { MIGRATION_GLOB } from './lib/migration-files.mjs';
 
 const workflow = readFileSync(new URL('../.github/workflows/feature-registry-check.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
@@ -18,11 +19,12 @@ const run = (overrides = {}) => ({ id: 1, head_sha: sha, head_branch: 'main', ev
 
 test('migration paths mirror the top-level auto-migrate filter', () => {
   assert.equal(hasMigrationChanges(['database/2026-11-02-seed.sql']), true);
-  for (const path of ['docs/FEATURE_REGISTRY.yml', 'database/proposals/2026-seed.sql', 'database/2025-seed.sql']) {
+  assert.equal(hasMigrationChanges(['database/2027-01-02-seed.sql']), true); // #9836
+  for (const path of ['docs/FEATURE_REGISTRY.yml', 'database/proposals/2026-seed.sql', 'database/schema.sql']) {
     assert.equal(hasMigrationChanges([path]), false);
   }
   // Both triggers must run for seed-only pushes and changes to the gate/tests.
-  assert.equal(workflow.match(/'database\/2026-\*\.sql'/g).length, 2);
+  assert.equal(workflow.split(`'database/${MIGRATION_GLOB}'`).length - 1, 2);
   assert.equal(workflow.match(/'scripts\/registry-migration-order\*'/g).length, 2);
   assert.match(workflow, /actions: read/);
   assert.match(workflow, /fetch-depth: 0/);

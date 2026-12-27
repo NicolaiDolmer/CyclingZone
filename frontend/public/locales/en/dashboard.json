@@ -313,9 +313,16 @@
       "budgetMultiplier": "Budget multiplier",
       "exceeds": "Exceeded",
       "exceedsTitle": "This category scored above 100%. You exceeded the board's expectations here.",
+      "awaiting": {
+        "title": "Your season {season} plan is waiting for your signature",
+        "open": "The annual meeting is open.",
+        "days": "The annual meeting is open. You have {days, plural, one {# day} other {# days}} to respond.",
+        "underOneDay": "The annual meeting is open. You have less than 1 day to respond."
+      },
       "meetingNudge": {
         "title": "The annual meeting is open",
-        "subtitle": "Your board has proposed next season's board plan. Adjust, request, and sign.",
+        "subtitle": "Your board has proposed the season {season} plan. Adjust, request, and sign.",
+        "subtitleNoSeason": "Your board has proposed a new board plan. Adjust, request, and sign.",
         "daysLeft": "{count, plural, one {# day left before auto-sign} other {# days left before auto-sign}}",
         "cta": "Go to the annual meeting"
       }

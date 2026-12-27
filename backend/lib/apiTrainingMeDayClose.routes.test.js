@@ -220,10 +220,10 @@ test("ingen aktiv saeson: open=false (en ukendt tilstand maa aldrig AABNE knappe
 });
 
 test("frontend behandler et manglende dayClose som den GAMLE knap", () => {
-  const useTrainingSource = readFileSync(
-    resolve(__dirname, "../../frontend/src/lib/useTraining.js"), "utf8",
+  const viewSource = readFileSync(
+    resolve(__dirname, "../../frontend/src/lib/trainingView.ts"), "utf8",
   );
-  assert.match(useTrainingSource, /setDayClose\(data\.dayClose \?\? null\)/,
+  assert.match(viewSource, /\bdayClose: data\.dayClose \?\? null\b/,
     "null = flaget er off = uaendret 'Train today'-adfaerd");
   const pageSource = readFileSync(
     resolve(__dirname, "../../frontend/src/pages/TrainingPage.jsx"), "utf8",

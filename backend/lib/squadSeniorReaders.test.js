@@ -43,6 +43,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { createTestDb, RACE_HUB_SCHEMA_FILES } from "./testdb/createTestDb.js";
 import { sanitizeForPglite } from "./testdb/sanitizeForPglite.js";
 import { distributeCompression } from "./pyramidCompression.js";
+import { isMigrationName } from "../../scripts/lib/migration-files.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const BACKEND_DIR = join(__dirname, "..");
@@ -372,7 +373,7 @@ function youthSeedStatements(sql) {
 test("#5517 seed-gate: ingen auto-migration seeder ungdomspuljer før de blokerende læsere er rettet", () => {
   const seeds = [];
   for (const file of readdirSync(DATABASE_DIR)) {
-    if (!/^2026-.*\.sql$/.test(file)) continue; // = auto-migrate.yml's glob
+    if (!isMigrationName(file)) continue; // = auto-migrate.yml's glob
     const sql = readFileSync(join(DATABASE_DIR, file), "utf8");
     if (YOUTH_MEMBERSHIP_MAINTENANCE.has(file)) {
       assert.match(sql, /CREATE OR REPLACE FUNCTION public\.replace_retired_ai_youth_group\(/);
