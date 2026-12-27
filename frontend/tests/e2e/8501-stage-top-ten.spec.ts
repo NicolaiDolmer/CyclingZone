@@ -136,7 +136,7 @@ test("telefon: Hvorfor? er mindst 44 px og gør ikke listen højere", async ({ p
   expect(await list(page).evaluate((el) => el.parentElement!.scrollHeight - el.parentElement!.clientHeight)).toBeLessThanOrEqual(1);
 });
 
-for (const width of [768, 1100, 1200, 1280]) for (const oneDay of [false, true]) {
+for (const width of [768, 1024, 1100, 1200, 1265, 1280]) for (const oneDay of [false, true]) {
   test(`${oneDay ? "endagsløb" : "etapeløb"} i smalt vindue ${width} px: navne på én linje, hele årsagen og point uden vandret rul`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openStageResults(page, { oneDay, mine: [3, 17, 102], mineOut: true });
@@ -198,13 +198,31 @@ test("endagsløb uden udgåede: holdkonkurrencen fylder spalten, og intet spring
   expect(Math.abs((await box()).width - before.width)).toBeLessThanOrEqual(20);
 });
 
-for (const width of [1280, 1366]) {
-  test(`bærbar ${width} px: holdet har sin egen kolonne, og andres rækker er én linje`, async ({ page }) => {
+// 1265 px er en skærm på 1280 px, hvor browserens rullebjælke tager 15 px; 844 px er en telefon på tværs.
+for (const width of [844, 1024, 1265, 1280, 1366]) for (const oneDay of [false, true]) {
+  test(`${oneDay ? "endagsløb" : "etapeløb"} ${width} px: holdet har sin egen kolonne, og andres rækker er én linje`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await openStageResults(page, { mine: [17], mineOut: true });
+    await openStageResults(page, { oneDay, mine: [17], mineOut: true });
     await expect(list(page).getByRole("columnheader", { name: "Hold", exact: true })).toBeVisible();
     const heights = await list(page).locator(TOP).evaluateAll((trs) => trs.map((tr) => tr.getBoundingClientRect().height));
     expect(Math.max(...heights)).toBeLessThan(42);
+    await noOverflow(page);
+  });
+}
+
+for (const width of [768, 1024, 1265, 1440]) {
+  test(`endagsløb ${width} px: listen flytter sig ikke under en søgning, og Din dag har hele navne`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStageResults(page, { oneDay: true, mine: [17, 34], mineOut: true });
+    const top = async () => (await list(page).evaluate((el) => el.getBoundingClientRect().top + window.scrollY));
+    await page.getByRole("searchbox").waitFor();
+    const before = await top();
+    await page.getByRole("searchbox").fill("Ricci");
+    await expect(page.getByText(/^Viser \d+ af \d+/)).toBeVisible();
+    expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+    const names = page.locator('[data-race-section="your_day"] li a');
+    await expect(names).toHaveCount(4);
+    expect(await names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).length)).toBe(0);
     await noOverflow(page);
   });
 }
