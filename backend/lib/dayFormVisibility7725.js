@@ -4,18 +4,37 @@
 // for den indloggede managers egne ryttere. Motoren og den gemte tidslinje er uroerte;
 // filteret sidder alene paa det der sendes ud (GET /api/races/:raceId/timeline), saa
 // alt der laeser svaret (referat, film, Hvorfor?-knappen) er daekket af det samme sted.
+//
+// Etapeplanen er privat paa samme maade: det, planen selv skriver om rytteren, og holdets valg
+// bag en linje i filmen (grunden og reaktionens art) sendes kun til holdet selv.
 
 import { captureException } from "./sentry.js";
 
-const DAY_FORM_TYPES = new Set(["day_word", "bad_day"]);
+const OWN_RIDER_TYPES = new Set(["day_word", "bad_day", "stage_plan_leg", "stage_plan_hunt_fallback", "long_attack_7884_caught"]);
 const MAX_TEAM_RIDERS_IN_RACE = 100;
 
-const isDayForm = (event) => DAY_FORM_TYPES.has(event?.type);
+const isOwnRiderOnly = (event) => OWN_RIDER_TYPES.has(event?.type);
 
-/** Fjerner dagsform-haendelser for ryttere uden for `ownRiderIds`. Alt andet er uroert. */
+/** Fjerner haendelser, der kun er for rytterens eget hold (`ownRiderIds`). Alt andet er uroert. */
 export function withOwnDayFormOnly(events, ownRiderIds) {
   if (!Array.isArray(events)) return events;
-  return events.filter((event) => !isDayForm(event) || ownRiderIds.has(event.params?.rider_id));
+  return events.filter((event) => !isOwnRiderOnly(event) || ownRiderIds.has(event.params?.rider_id));
+}
+
+/** Det i en holdhaendelse, der kun er for holdet selv. "contained" viser filmen til alle. */
+function ownTeamFields(event) {
+  if (event?.type === "own_riders_ahead") return ["reason"];
+  if (event?.type === "gc_reaction") return event.params?.reason === "contained" ? ["mode"] : ["mode", "reason"];
+  return [];
+}
+
+/** Fjerner holdets valg bag en linje for andre hold end `teamId`. Linjen selv bliver. */
+function withOwnTeamFieldsOnly(events, teamId) {
+  return events.map((event) => {
+    const hidden = ownTeamFields(event).filter((field) => event.params?.[field] !== undefined);
+    if (!hidden.length || (teamId && event.params.team_id === teamId)) return event;
+    return { ...event, params: Object.fromEntries(Object.entries(event.params).filter(([field]) => !hidden.includes(field))) };
+  });
 }
 
 /** Holdets ryttere i dette loeb: startlisten plus etapens resultat, som referatets "dine egne". */
@@ -32,12 +51,14 @@ async function loadOwnRiderIds(supabase, { raceId, stageNumber, teamId }) {
 }
 
 /**
- * Tidslinjens haendelser som denne seer maa faa dem. Ingen hold = ingen dagsform.
- * Fejler opslaget, sendes ingen dagsform: filmen virker stadig, og intet slipper ud.
+ * Tidslinjens haendelser som denne seer maa faa dem. Ingen hold = intet af det private.
+ * Fejler opslaget, sendes intet af det: filmen virker stadig, og intet slipper ud.
  */
-export async function ownDayFormEvents(supabase, { events, raceId, stageNumber, teamId }) {
-  // Etaper uden dagsform koster intet opslag.
-  if (!Array.isArray(events) || !events.some(isDayForm)) return events;
+export async function ownDayFormEvents(supabase, { events: stored, raceId, stageNumber, teamId }) {
+  if (!Array.isArray(stored)) return stored;
+  const events = stored.some((event) => ownTeamFields(event).length) ? withOwnTeamFieldsOnly(stored, teamId) : stored;
+  // Etaper uden haendelser for egne ryttere koster intet opslag.
+  if (!events.some(isOwnRiderOnly)) return events;
   if (!teamId) return withOwnDayFormOnly(events, new Set());
   try {
     return withOwnDayFormOnly(events, await loadOwnRiderIds(supabase, { raceId, stageNumber, teamId }));
