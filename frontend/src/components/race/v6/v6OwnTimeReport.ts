@@ -103,10 +103,12 @@ const IMPOSSIBLE_S = 5;
 const MARK_KM = 1;
 /** Hændelser af samme slags er én linje, når der højst er så lang tid imellem dem. */
 const SAME_LINE_S = 120;
+/** ... og når de skete højst så langt fra hinanden. Linjen siger ét sted, så det skal passe for dem alle. */
+const SAME_LINE_KM = 0.5;
 /** Det fronten selv passerer: linjens tid er frontens. */
 const FRONT_KINDS = new Set(["formed", "climb", "gcLead", "finish", "splitTime"]);
 /** Det, der sker ét sted på vejen, og som kan ske længere tilbage end de forreste. Resten er målt mellem grupper. */
-const PLACED_KINDS = new Set(["attack", "split", "dropped", "caught", "joined", "crack", "incident", "climbAttack"]);
+const PLACED_KINDS = new Set(["formed", "attack", "split", "dropped", "caught", "joined", "crack", "incident", "climbAttack"]);
 const PLACED_PHASES = new Set(["started", "dropped", "caught"]);
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -311,7 +313,7 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     for (const part of parts) {
       const key = `${part.late}-${part.line.kind === "split" && part.line.mineIds.length ? `mine-${part.reason}` : "others"}`;
       let entry = open.get(key);
-      if (!entry || part.at - entry.parts[entry.parts.length - 1].at > SAME_LINE_S) {
+      if (!entry || part.at - entry.parts[entry.parts.length - 1].at > SAME_LINE_S || entry.parts.some((p) => Math.abs(p.km - part.km) > SAME_LINE_KM + KM_EPS)) {
         entry = { id: count === 0 ? base.id : `${base.id}~${count}`, order, base, parts: [] };
         count += 1;
         open.set(key, entry);
@@ -361,7 +363,7 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     .map(({ line, place, shown }, i, all) => {
       const before = all[i - 1], joined = before?.shown === shown, placed = isPlaced(line), own = tenth(placeOf(line)), behind = tenth(shown - own);
       // Uden tid ville forskellen være filmens eget skøn.
-      const elsewhere = line.time != null && !FRONT_KINDS.has(line.kind) && behind > 0;
+      const elsewhere = line.time != null && behind > 0;
       const sameTime = joined && line.time != null && before.line.time != null && Math.round(line.time) === Math.round(before.line.time);
       return { ...line, race: { km: shown, joined, sameTime, atKm: elsewhere ? own : null, behindKm: elsewhere && placed && behind > MARK_KM ? behind : null, measured: !placed, home: place >= distanceKm - SAME_PLACE_KM } };
     });
