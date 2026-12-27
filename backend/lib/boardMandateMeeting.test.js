@@ -96,6 +96,8 @@ function makeMeetingSupabase({
           let byId = null;
           const chain = {
             eq(col, value) { if (col === "id") byId = value; return chain; },
+            // #9950 · sæsonen før planens: ingen i denne fixture (nyt hold).
+            lt: () => ({ order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }),
             order: () => chain,
             limit: () => chain,
             maybeSingle: async () => ({

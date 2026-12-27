@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Your ranking target follows your last finished season",
+        "body": "When you change focus in the annual meeting, your ranking target is now always based on your last finished season. Plans you have already signed stay as they are."
+      },
+      "da": {
+        "title": "Dit placeringsmål følger din senest afsluttede sæson",
+        "body": "Når du skifter fokus i årsmødet, regnes dit placeringsmål nu altid ud fra din senest afsluttede sæson. Planer, du allerede har skrevet under på, bliver, som de er."
+      },
+      "refs": [9950]
+    }
+  ]
+}
