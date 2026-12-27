@@ -69,13 +69,23 @@ export function listedRaces(seat: YouthSeat): SeatRace[] {
   return seat.status === "waiting" || (seat.status === "seated" && seat.trainOnly) || (seat.status === "ready" && !seat.startsNow) ? [] : seat.nextRaces;
 }
 
+/** #9955: hvor mange ryttere holdet mangler, og reglen bag. null = det er ikke derfor, holdet er uden plads. */
+export function riderShortage(seat: YouthSeat | null): { title: Sentence; needs: Sentence } | null {
+  const signedUp = seat?.status === "waiting" && seat.waitingFor === "riders";
+  if (!seat || (seat.status !== "short" && !signedUp)) return null;
+  const { squad, required, startable } = seat;
+  return {
+    title: { key: signedUp ? "join.title.signedUpShort" : "join.title.short", params: { count: required - startable } },
+    needs: { key: `join.needs.${squad}`, params: { count: startable, required } },
+  };
+}
+
 /** null = ingen fane. */
 export function joinView(seat: YouthSeat | null, { withdrawn, open, day }: ViewOptions): JoinView | null {
   if (!seat || seat.status === "closed") return null;
   const { squad, required } = seat;
-  const missing = required - seat.startable;
   const have: Sentence = { key: `join.have.${squad}`, params: { count: seat.startable } };
-  const needs: Sentence = { key: `join.needs.${squad}`, params: { count: seat.startable, required } };
+  const shortage = riderShortage(seat);
   const alsoTraining: Sentence[][] = seat.trainOnly ? [[{ key: "join.alsoTraining" }]] : [];
   const group = seat.group?.letter ?? seat.group?.name ?? "";
   const first = listedRaces(seat)[0];
@@ -90,14 +100,16 @@ export function joinView(seat: YouthSeat | null, { withdrawn, open, day }: ViewO
       if (!seat.joinedThisSeason || seat.hasRaced || (seat.trainOnly && !open)) return null;
       return { kind: "in", title: { key: "join.title.in", params: { group } }, action: first ? "pick" : null,
         text: seat.trainOnly ? [] : [first ? nextRace : [{ key: "join.noRaces" }]] };
-    case "short":
-      return { kind: "short", title: { key: "join.title.short", params: { count: missing } }, action: "join",
+    case "short": {
+      const { title, needs } = shortage!;
+      return { kind: "short", title, action: "join",
         text: [[needs], [{ key: "join.signUp.short", params: { required } }], ...alsoTraining] };
+    }
     case "waiting": {
       const { raceName, until } = seat.wait ?? {};
-      if (seat.waitingFor === "riders") {
-        return { kind: "waiting", title: { key: "join.title.signedUpShort", params: { count: missing } }, action: "withdraw",
-          text: [[needs], [{ key: "join.waiting.riders", params: { required } }], ...alsoTraining] };
+      if (shortage) {
+        return { kind: "waiting", title: shortage.title, action: "withdraw",
+          text: [[shortage.needs], [{ key: "join.waiting.riders", params: { required } }], ...alsoTraining] };
       }
       // Pladserne gives efter ventetid, så ingen sætning lover en bestemt plads.
       const why: Sentence = seat.waitingFor === "places" ? { key: "join.waiting.places", params: { count: seat.wait?.ahead ?? 0 } }

@@ -18,10 +18,11 @@ import { useYouthStandings } from "./useYouthStandings.ts";
 import { groupLetter, hasYouthResults, poolForTeam } from "../../lib/youthRankingsClient.ts";
 import { youthRacesHref } from "./youthRoutes.ts";
 import type { YouthSquad } from "../../lib/youthSquadPages.ts";
+import { riderShortage, type YouthSeat } from "./youthJoinModel.ts";
 
 const SECONDARY_SM = `${buttonClass({ variant: "secondary", size: "sm" })} inline-flex`;
 
-export default function YouthStandingsTab({ squad, myTeamId }: { squad: YouthSquad; myTeamId: string | null }) {
+export default function YouthStandingsTab({ squad, myTeamId, seat = null }: { squad: YouthSquad; myTeamId: string | null; seat?: YouthSeat | null }) {
   const { t } = useTranslation("squad");
   const { status, pools, reload } = useYouthStandings(squad);
 
@@ -44,11 +45,12 @@ export default function YouthStandingsTab({ squad, myTeamId }: { squad: YouthSqu
   const own = poolForTeam(pools, myTeamId);
   const allGroups = youthRacesHref(squad);
   if (!own) {
+    const needs = riderShortage(seat)?.needs; // #9955
     return (
       <EmptyState
         icon={<PodiumIcon size={26} aria-hidden="true" />}
         title={t("standings.noGroup.title")}
-        description={t(`standings.noGroup.description.${squad}`)}
+        description={[t(`standings.noGroup.description.${squad}`), ...(needs ? [t(needs.key, needs.params ?? {})] : [])].join(" ")}
         action={<Link to={allGroups} className={SECONDARY_SM}>{t("standings.allGroups")}</Link>}
       />
     );

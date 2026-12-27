@@ -3584,7 +3584,7 @@
           "status": "reviewed"
         },
         "notif.transfer.swapCompleted.message": {
-          "srcHash": "4eec8ba506e55f50",
+          "srcHash": "d58b477df55bf33e",
           "status": "reviewed"
         },
         "notif.transfer.swapCompleted.messageDeferred": {
@@ -3818,6 +3818,34 @@
         "sponsor.explanation.variable": {
           "srcHash": "1c08c07849c54bbb",
           "status": "reviewed"
+        },
+        "notif.riderArrived.messageSenior": {
+          "srcHash": "b65e97159d1598e1",
+          "status": "machine"
+        },
+        "notif.riderArrived.messageU23": {
+          "srcHash": "2892b0f6ad830bdb",
+          "status": "machine"
+        },
+        "notif.riderArrived.messageJunior": {
+          "srcHash": "f5722c2e90f69013",
+          "status": "machine"
+        },
+        "notif.transfer.completed.messageBuyer": {
+          "srcHash": "432829474f2a2995",
+          "status": "machine"
+        },
+        "notif.transfer.completed.messageBuyerDeferred": {
+          "srcHash": "e875bd54cd2bc439",
+          "status": "machine"
+        },
+        "notif.auction.wonMessage": {
+          "srcHash": "bc9cfef395cae1ff",
+          "status": "machine"
+        },
+        "notif.auction.wonMessageDeferred": {
+          "srcHash": "dda8ed0b6c1cda30",
+          "status": "machine"
         }
       },
       "banners": {

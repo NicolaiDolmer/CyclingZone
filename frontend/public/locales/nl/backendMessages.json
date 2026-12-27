@@ -501,7 +501,9 @@
       "completed": {
         "title": "Transfer afgerond!",
         "message": "{riderName} wisselt van team voor {price} CZ$",
-        "messageDeferred": "{riderName} is verhandeld voor {price} CZ$. Hij wisselt van team zodra zijn lopende etappekoers is afgelopen."
+        "messageDeferred": "{riderName} is verhandeld voor {price} CZ$. Hij wisselt van team zodra zijn lopende etappekoers is afgelopen.",
+        "messageBuyer": "{riderName} zit nu in je seniorenploeg voor {price} CZ$",
+        "messageBuyerDeferred": "{riderName} is gekocht voor {price} CZ$. Hij komt bij je seniorenploeg zodra zijn lopende etappekoers is afgelopen."
       },
       "issue": {
         "title": "Transfer geannuleerd",
@@ -544,7 +546,7 @@
       },
       "swapCompleted": {
         "title": "Ruil afgerond!",
-        "message": "{offeredName} <-> {requestedName} zijn nu van team gewisseld",
+        "message": "{offeredName} <-> {requestedName} zijn nu van team gewisseld. Beiden zitten in hun nieuwe seniorenploeg",
         "messageDeferred": "{offeredName} <-> {requestedName} zijn geruild. De renners wisselen van team zodra hun lopende etappekoers is afgelopen."
       },
       "swapCancelledStale": {
@@ -650,8 +652,8 @@
     },
     "auction": {
       "wonTitle": "Je hebt de veiling gewonnen",
-      "wonMessage": "{rider} zit nu in je team voor {price} CZ$",
-      "wonMessageDeferred": "{rider} is gekocht voor {price} CZ$. Hij komt bij je team zodra zijn lopende etappekoers is afgelopen.",
+      "wonMessage": "{rider} zit nu in je seniorenploeg voor {price} CZ$",
+      "wonMessageDeferred": "{rider} is gekocht voor {price} CZ$. Hij komt bij je seniorenploeg zodra zijn lopende etappekoers is afgelopen.",
       "wonMessageJunior": "{rider} zit nu in je juniorenploeg voor {price} CZ$",
       "wonMessageU23": "{rider} zit nu in je U23-ploeg voor {price} CZ$",
       "wonMessageDeferredJunior": "{rider} is gekocht voor {price} CZ$. Hij komt bij je juniorenploeg zodra zijn lopende etappekoers klaar is.",
@@ -731,7 +733,10 @@
     },
     "riderArrived": {
       "title": "De renner is aangekomen",
-      "message": "{riderName} heeft zich bij je team aangesloten. {reason, select, tourFinished {{raceName} is afgelopen.} tourFinishedUnnamed {Zijn etappekoers is afgelopen.} dealCompleted {Zijn deal is nu afgerond.} other {}}"
+      "message": "{riderName} heeft zich bij je team aangesloten. {reason, select, tourFinished {{raceName} is afgelopen.} tourFinishedUnnamed {Zijn etappekoers is afgelopen.} dealCompleted {Zijn deal is nu afgerond.} other {}}",
+      "messageSenior": "{riderName} zit nu in je seniorenploeg. {reason, select, tourFinished {{raceName} is afgelopen.} tourFinishedUnnamed {Zijn etappekoers is afgelopen.} dealCompleted {Zijn deal is nu afgerond.} other {}}",
+      "messageU23": "{riderName} zit nu in je U23-ploeg. {reason, select, tourFinished {{raceName} is afgelopen.} tourFinishedUnnamed {Zijn etappekoers is afgelopen.} dealCompleted {Zijn deal is nu afgerond.} other {}}",
+      "messageJunior": "{riderName} zit nu in je juniorenploeg. {reason, select, tourFinished {{raceName} is afgelopen.} tourFinishedUnnamed {Zijn etappekoers is afgelopen.} dealCompleted {Zijn deal is nu afgerond.} other {}}"
     },
     "riderReleasePending": {
       "title": "Vrijgave aangevraagd",

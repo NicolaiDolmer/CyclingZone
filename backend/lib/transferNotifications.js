@@ -238,17 +238,26 @@ export function buildTransferStaleCancelledNotification({ riderName, riderId }) 
   };
 }
 
-export function buildTransferCompletedNotification({ riderName, price, deferred, riderId }) {
+// #9955: køberens besked siger, at rytteren er på seniorholdet; et køb lander altid dér (seniorSquadPatch).
+/** @param {{ riderName: string, price: number, deferred: boolean, riderId: string, forBuyer?: boolean }} args */
+export function buildTransferCompletedNotification({ riderName, price, deferred, riderId, forBuyer = false }) {
+  const code = forBuyer
+    ? (deferred ? "messageBuyerDeferred" : "messageBuyer")
+    : (deferred ? "messageDeferred" : "message");
   return {
     type: "transfer_offer_accepted",
     title: "Transfer completed!",
-    message: deferred
-      ? `${riderName} was traded for ${price.toLocaleString("en-US")} CZ$ — they change teams once their ongoing stage race finishes.`
-      : `${riderName} switches teams for ${price.toLocaleString("en-US")} CZ$`,
+    message: forBuyer
+      ? (deferred
+        ? `${riderName} is bought for ${price.toLocaleString("en-US")} CZ$. He joins your senior team once his ongoing stage race is finished.`
+        : `${riderName} is now on your senior team for ${price.toLocaleString("en-US")} CZ$`)
+      : deferred
+        ? `${riderName} was traded for ${price.toLocaleString("en-US")} CZ$ — they change teams once their ongoing stage race finishes.`
+        : `${riderName} switches teams for ${price.toLocaleString("en-US")} CZ$`,
     metadata: withRider({
       titleCode: "notif.transfer.completed.title",
       titleParams: {},
-      messageCode: deferred ? "notif.transfer.completed.messageDeferred" : "notif.transfer.completed.message",
+      messageCode: `notif.transfer.completed.${code}`,
       messageParams: { riderName, price },
     }, riderId),
   };

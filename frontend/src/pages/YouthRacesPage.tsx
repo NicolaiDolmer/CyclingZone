@@ -20,7 +20,7 @@
 //
 // Hard rule 31: nye frontend-filer skrives i .ts/.tsx.
 import { useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { SkeletonLines } from "../components/ui/index.js";
 import { buttonClass } from "../components/ui/buttonStyles.js";
@@ -29,7 +29,9 @@ import { YouthRacesEmptyState } from "../components/squad/SquadEmptyStates.tsx";
 import YouthStandingsTable from "../components/squad/YouthStandingsTable.tsx";
 import YouthRacesTab from "../components/squad/YouthRacesTab.tsx";
 import { useOwnTeamId, useYouthStandings } from "../components/squad/useYouthStandings.ts";
-import { youthRacesHref, youthRacesPoolFromSearch, youthRacesSquadFromSearch } from "../components/squad/youthRoutes.ts";
+import { riderShortage } from "../components/squad/youthJoinModel.ts";
+import { useYouthSeat } from "../data/useYouthSeat.ts";
+import { youthJoinHref, youthRacesHref, youthRacesPoolFromSearch, youthRacesSquadFromSearch } from "../components/squad/youthRoutes.ts";
 import { groupLetter, hasYouthResults, poolForTeam, type YouthStandingsPool } from "../lib/youthRankingsClient.ts";
 import { YOUTH_SQUADS, isYouthSquad, type YouthSquad } from "../lib/youthSquadPages.ts";
 
@@ -48,6 +50,8 @@ function YouthRacesView({ squad, initialPool }: { squad: YouthSquad; initialPool
   const navigate = useNavigate();
   const myTeamId = useOwnTeamId();
   const { status, pools, reload } = useYouthStandings(squad);
+  const { seat, holdPage } = useYouthSeat(squad);
+  const needs = riderShortage(seat)?.needs;
   const [tab, setTab] = useState<RacesTabKey>("standings");
   const [pickedPool, setPickedPool] = useState<number | null>(initialPool);
 
@@ -83,6 +87,13 @@ function YouthRacesView({ squad, initialPool }: { squad: YouthSquad; initialPool
         </TabList>
       </Tabs>
 
+      {/* #9955: holdet er uden gruppe, fordi det mangler ryttere. Kalender og Resultater siger det selv. */}
+      {tab === "standings" && needs && (
+        <p data-testid="youth-races-short" className="mb-3 text-[13px] text-cz-2">
+          {t(needs.key, needs.params ?? {})}{" "}
+          <Link to={youthJoinHref(squad)} className="inline-flex items-center text-cz-2 underline hover:text-cz-1 max-sm:min-h-11">{t("join.tab")}</Link>
+        </p>
+      )}
       {tab === "standings" && (
         <StandingsBody
           squad={squad}
@@ -97,7 +108,9 @@ function YouthRacesView({ squad, initialPool }: { squad: YouthSquad; initialPool
           onRetry={() => { void reload(); }}
         />
       )}
-      {(tab === "calendar" || tab === "results") && <YouthRacesTab squad={squad} tab={tab} />}
+      {(tab === "calendar" || tab === "results") && (holdPage
+        ? <SkeletonLines lines={6} />
+        : <YouthRacesTab squad={squad} tab={tab} seat={seat} />)}
     </div>
   );
 }

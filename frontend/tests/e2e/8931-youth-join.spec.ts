@@ -208,6 +208,36 @@ test("#8931 Kalender uden en gruppe fører til Deltag", async ({ page }) => {
   await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "ready");
 });
 
+test("#9955 Kalender: et hold, der mangler ryttere, kan se hvor mange, og knappen fører til Deltag", async ({ page }) => {
+  await openSquad(page, "junior", { state: "short", calls: [] });
+  await tabs(page).nth(2).click();
+  const empty = page.getByTestId("youth-races-no-pool");
+  await expect(empty).toContainText(/You need 2 more riders|Du mangler 2 ryttere/);
+  await expect(empty).toContainText(/Du har 4\.|You have 4\./);
+  await empty.getByRole("button", { name: /^(Join|Deltag)$/ }).click();
+  await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "short");
+});
+
+test("#9955 siden Ungdomsløb siger det samme og fører til Deltag, og et hold, der ikke mangler nogen, ser intet nyt", async ({ page }) => {
+  const mock: SeatMock = { state: "short", calls: [] };
+  await openSquad(page, "junior", mock);
+  await page.goto("/youth-races?squad=junior");
+  const line = page.getByTestId("youth-races-short");
+  await expect(line).toContainText(/Du har 4\.|You have 4\./);
+  await tabs(page).nth(1).click();
+  const empty = page.getByTestId("youth-races-no-pool");
+  await expect(empty).toContainText(/You need 2 more riders|Du mangler 2 ryttere/);
+  await empty.getByRole("link", { name: /^(Join|Deltag)$/ }).click();
+  await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "short");
+  mock.state = "ready";
+  await page.goto("/youth-races?squad=junior");
+  await expect(page.getByTestId("youth-races-junior")).toBeVisible();
+  await tabs(page).nth(1).click();
+  await expect(page.getByTestId("youth-races-no-pool")).toContainText(/No youth group for your team yet|Dit hold har ingen ungdomsgruppe endnu/);
+  await tabs(page).first().click();
+  await expect(line).toHaveCount(0);
+});
+
 test("#8931 telefon: løbene kan rammes med en finger", async ({ page }) => {
   await openSquad(page, "junior", { state: "ready", calls: [] });
   const race = page.getByTestId("youth-join").getByRole("link", { name: "De Vlaamse Ronde" });

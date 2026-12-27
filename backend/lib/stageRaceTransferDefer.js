@@ -306,6 +306,14 @@ export async function shouldDeferTeamChange(supabase, riderIds) {
   return inActive.length > 0;
 }
 
+// #9955: ankomstbeskeden siger, hvilken trup rytteren er på. Egne nøgler pr. trup, fordi beskeder,
+// der allerede ligger i en indbakke, kun har de gamle felter.
+const ARRIVED_MESSAGE_CODES = new Map([
+  ["senior", "notif.riderArrived.messageSenior"],
+  ["u23", "notif.riderArrived.messageU23"],
+  ["junior", "notif.riderArrived.messageJunior"],
+]);
+
 /**
  * Flush ÉN parkeret rytter: pending_team_id → team_id, hvis den fortsat peger
  * hvor kalderen læste den (TOCTOU/idempotency-guard). Delt kerne for BÅDE
@@ -317,7 +325,7 @@ export async function shouldDeferTeamChange(supabase, riderIds) {
  * der lod Vasco Fernandes hænge parkeret 22/6→4/8, #3330).
  *
  * @param {object} supabase
- * @param {{ id: string, firstname?: string, lastname?: string, pending_team_id: string }} rider
+ * @param {{ id: string, firstname?: string, lastname?: string, pending_team_id: string, squad?: string|null }} rider
  * @param {{ notifyTeamOwner: Function, flushedAt: string, arrival: { reason: "tourFinished" | "tourFinishedUnnamed" | "dealCompleted", raceName?: string } }} opts
  *   flushedAt: ISO-timestamp skrevet til acquired_at. arrival: ANKOMST-konteksten
  *   som noegle-parametre (notif.riderArrived.message, #6801), ikke en faerdig sætning.
@@ -373,7 +381,7 @@ export async function flushParkedRider(supabase, rider, { notifyTeamOwner, flush
   // #6801: noegle + parametre; arrival = { reason, raceName? } i stedet for en dansk sætning.
   const notice = buildKeyedNotification({
     titleCode: "notif.riderArrived.title",
-    messageCode: "notif.riderArrived.message",
+    messageCode: ARRIVED_MESSAGE_CODES.get(rider.squad) ?? "notif.riderArrived.message",
     messageParams: { riderName, reason: arrival?.reason ?? "other", raceName: arrival?.raceName ?? "" },
     metadata: { riderId: rider.id },
   });
@@ -418,7 +426,7 @@ export async function flushDeferredTransfersForRace(supabase, race, { notifyTeam
 
   const { data: parked, error: pErr } = await supabase
     .from("riders")
-    .select("id, firstname, lastname, pending_team_id")
+    .select("id, firstname, lastname, pending_team_id, squad")
     .in("id", riderIds)
     .not("pending_team_id", "is", null);
   if (pErr) throw new Error(`flushDeferredTransfersForRace: parked riders lookup failed: ${pErr.message}`);
