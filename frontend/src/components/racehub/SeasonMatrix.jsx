@@ -57,6 +57,7 @@ const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
 //   embedded             skjuler matrixens egen linse-raekke og overskrift; overskrifter uden versaler
 //   onOpenRace(raceId)   loebsdag-knapperne aabner loebet i stedet for dags-boardet
 //   renderGrid(cells)    et andet gitter i stedet for matrixen (Rutematch): samme kladde, popover og "Gem plan"
+//   noProblemsNote       staar i stedet for gitteret, naar "Kun problemer" ikke har en eneste rytter at vise
 //   onData(snapshot)     loeb og ryttere til visningens Rutematch-linse (ingen ekstra hentning)
 // #8848 (kun indlejret): gitteret aabner ved i dag, linjen under matrixen naevner sidens "mangler en
 // trup" (needSquadCount, samme tal som sidehovedet), og rollebogstaverne forklares paa fladen.
@@ -64,9 +65,9 @@ const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
  * @param {{ seasonNumber?: number, onOpenDay?: (date: string) => void, onDirtyChange?: (dirty: boolean) => void, onSaved?: () => void,
  *   lens?: string, problemsOnly?: boolean, embedded?: boolean, onOpenRace?: (raceId: string) => void,
  *   onData?: (snapshot: any) => void, needSquadCount?: number | null, injuredIn?: (race: any, riderIds: string[]) => number, injuryNote?: (riderId: string) => string | null, readOnlyText?: string,
- *   renderGrid?: (cells: any) => any }} props
+ *   renderGrid?: (cells: any) => any, noProblemsNote?: any }} props
  */
-export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuredIn, injuryNote, readOnlyText, renderGrid }) {
+export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuredIn, injuryNote, readOnlyText, renderGrid, noProblemsNote }) {
   const { t, i18n } = useTranslation("races");
   const [data, setData] = useState(/** @type {any} */ (null));
   const [loading, setLoading] = useState(true);
@@ -336,6 +337,10 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
   const mobileWindow = mobileRaceWindow(dayColumns, selectedMobileRace?.id, mobileStart);
   const visibleRiders = riders.filter((r) => !problemsOnly || problems.affectedRiderIds.has(r.id) || races.some((race) => problems.affectedRaceIds.has(race.id) && roleOf(draftByRace.get(race.id), r.id) != null));
 
+  // Uden noProblemsNote (den gamle side) staar det tomme gitter som foer. Efter en fejlet gemning bliver
+  // gitteret ogsaa, saa loebet med fejlen er markeret.
+  const noProblemRiders = !!noProblemsNote && problemsOnly && riders.length > 0 && problems.count === 0 && !saveError;
+
   function setRaceDraft(raceId, updater) {
     setDraftByRace((prev) => {
       const next = new Map(prev);
@@ -395,7 +400,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
   const legendRoles = embedded
     ? rolesInMatrix(races.flatMap((race) => visibleRiders.map((r) => roleOf(draftByRace.get(race.id), r.id))), Object.keys(ROLE_LETTER))
     : [];
-  const phoneLegend = mobileView && !renderGrid && !readOnly && !selectedMobileRace?.lineupLocked;
+  const phoneLegend = mobileView && !renderGrid && !noProblemRiders && !readOnly && !selectedMobileRace?.lineupLocked;
   // #8419: i en saeson, der kun kan ses, og i et laast loeb lover cellerne ikke, at man kan tilfoeje eller skifte.
   const isFixed = (race) => readOnly || !!race.lineupLocked;
   const cellTitle = (rider, race, role) => (isFixed(race)
@@ -467,7 +472,8 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
       {/* #5124, ejerens A-go 28/9: mobil beholder rytter × løbsdag, men ét løb
           og tre løbsdage ad gangen. Dato og game_day vises hver for sig.
           Samme draft, popover og Save plan bruges på begge layouts. */}
-      {renderGrid?.({
+      {/* Skjult og ikke fjernet, saa Rutematch beholder sin plads og sit valgte loeb. */}
+      {renderGrid && <div hidden={noProblemRiders}>{renderGrid({
         roleOf: (raceId, riderId) => roleOf(draftByRace.get(raceId), riderId),
         roleLetter: (role) => ROLE_LETTER[role],
         roleLabel: (role) => t(`tacticsOrders.roleLabel.${role}`),
@@ -483,8 +489,9 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
         open: openCellPopover,
         // "Kun problemer": de samme ryttere som i matrixen.
         visibleRiderIds: new Set(visibleRiders.map((r) => r.id)),
-      })}
-      {mobileView && !renderGrid && (
+      })}</div>}
+      {noProblemRiders && noProblemsNote}
+      {mobileView && !renderGrid && !noProblemRiders && (
       <div data-testid="season-matrix-mobile" className="sm:hidden rounded-cz border border-cz-border bg-cz-card min-w-0">
         <div className="px-3 py-3 border-b border-cz-border space-y-2">
           <label htmlFor="season-matrix-mobile-race" className={`block text-2xs ${capsClass} text-cz-3`}>
@@ -576,7 +583,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
 
       {/* Flag off/ikke-beta: den fulde tabel paa ALLE bredder, praecis som foer
           #5124 (sticky navnekolonne + kontaineret vandret scroll, #1146). */}
-      <div ref={desktopRef} hidden={!!renderGrid} data-testid="season-matrix-desktop" className={`${mobileView ? "hidden sm:block " : ""}rounded-cz border border-cz-border bg-cz-card overflow-x-auto`}>
+      <div ref={desktopRef} hidden={!!renderGrid || noProblemRiders} data-testid="season-matrix-desktop" className={`${noProblemRiders ? "hidden " : mobileView ? "hidden sm:block " : ""}rounded-cz border border-cz-border bg-cz-card overflow-x-auto`}>
         <table
           data-sort-exempt="rytter x loebsdag-gitter, ikke en sorterbar liste"
           className="border-collapse"

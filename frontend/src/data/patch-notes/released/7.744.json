@@ -1,0 +1,25 @@
+{
+  "version": "7.744",
+  "date": "2026-12-27",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "race_centre_v2_9723",
+      "topic": "Race Centre",
+      "area": "races",
+      "en": {
+        "title": "Your race first in the Race Centre",
+        "body": "The Race Centre now opens on your own race: live with the stage profile, the gap to the peloton and where your riders are, or your next race and whether your line-up is ready. The rest of your day follows. Choose which other divisions to follow, or open Around the divisions for today's other races."
+      },
+      "da": {
+        "title": "Dit løb først i Løbscentret",
+        "body": "Løbscentret åbner nu på dit eget løb: live med etapens profil, afstanden til feltet og hvor dine ryttere er, eller dit næste løb og om din opstilling er klar. Derefter kommer resten af din dag. Vælg, hvilke andre divisioner du vil følge, eller åbn Rundt i divisionerne for dagens øvrige løb."
+      },
+      "refs": [
+        9723
+      ]
+    }
+  ]
+}

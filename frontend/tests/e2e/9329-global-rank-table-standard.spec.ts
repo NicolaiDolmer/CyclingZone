@@ -257,6 +257,15 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     await expect(page.getByRole("combobox", { name: /Division/i }), "slukket kontakt: vælgeren står over tabellen som før").toHaveCount(1);
   });
 
+  test("kontakten tændt: top 3 skiller sig ud uden guld, og søgefeltet er lige så bredt som i dag", async ({ page }) => {
+    await openWithSwitch(page, true, DESKTOP);
+    const colors = await page.locator("table tbody tr[data-row-index] td:first-child span.font-bold").evaluateAll((spans) => spans.map((s) => getComputedStyle(s).color));
+    expect(new Set(colors.slice(0, 3)).size, "1, 2 og 3 har samme farve").toBe(1);
+    expect(colors[3], "4 og ned er dæmpet").not.toBe(colors[0]);
+    await expect(page.locator("table tbody tr td:first-child .text-cz-accent-t")).toHaveCount(0);
+    expect((await page.getByTestId("global-rank-search").boundingBox())!.width).toBeGreaterThanOrEqual(239);
+  });
+
   test("kontakten tændt ved 1024 px (valg A, #9447): hele pointtallet og hele navnet står i rammen, og overskriften står fast ved rul", async ({ page }) => {
     await openWithSwitch(page, true, NARROW);
     const before = await page.evaluate(() => {

@@ -106,6 +106,7 @@ function legacyColumns(storage, columns) {
   const hidden = readLegacyStats(storage, columns);
   return hidden?.size ? hidden : null;
 }
+legacyColumns.scope = readLegacyStats.scope;
 
 // #1777: aktiv fane lever i URL'en (?tab=) så browser-back fra en rytter-profil
 // lander tilbage på den fane manageren stod på — ikke altid "Min situation".
@@ -2009,6 +2010,9 @@ function AuctionsContent(props) {
             // Ejer 23/12: kolonnerne bruger pladsen først; er den for lille, står lange navne på to linjer.
             shrink: true,
             fitText: true,
+            // Alle evner vises fra start og ruller, som i dag. De gør ikke navne og beløb mindre;
+            // det sker kun, når de øvrige kolonner heller ikke kan være i rammen.
+            scrollGroup: "abilities",
             // 1024 px med Live bud åbent: også dér står status, pris og tid i egne kolonner.
             frameMin: 440,
           }}
@@ -2037,7 +2041,8 @@ function AuctionsContent(props) {
         )}
       </div>
       {showFeed && (
-        <div>
+        // #9329: siden ruller, ikke tabellen, så Live bud bliver stående ved siden af listen.
+        <div className={tableEngine.standard ? "lg:sticky lg:top-4 lg:self-start" : ""}>
           <AuctionsSidebarFeed
             events={feedEvents}
             auctionsById={auctionsById}
