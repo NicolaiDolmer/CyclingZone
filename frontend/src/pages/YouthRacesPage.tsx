@@ -51,6 +51,10 @@ function YouthRacesView({ squad, initialPool }: { squad: YouthSquad; initialPool
   const myTeamId = useOwnTeamId();
   const { status, pools, reload } = useYouthStandings(squad);
   const { seat, holdPage } = useYouthSeat(squad);
+  // Er siden først vist, går den aldrig tilbage til at vente på pladsen (som på holdets egen side).
+  const [shown, setShown] = useState(false);
+  if (!shown && status !== "loading" && !holdPage) setShown(true);
+  const waiting = holdPage && !shown;
   const [tab, setTab] = useState<RacesTabKey>("standings");
   const [pickedPool, setPickedPool] = useState<number | null>(initialPool);
 
@@ -89,7 +93,7 @@ function YouthRacesView({ squad, initialPool }: { squad: YouthSquad; initialPool
       {tab === "standings" && (
         <StandingsBody
           squad={squad}
-          status={holdPage ? "loading" : status}
+          status={waiting ? "loading" : status}
           seat={seat}
           pools={pools}
           myTeamId={myTeamId}
@@ -101,7 +105,7 @@ function YouthRacesView({ squad, initialPool }: { squad: YouthSquad; initialPool
           onRetry={() => { void reload(); }}
         />
       )}
-      {(tab === "calendar" || tab === "results") && (holdPage
+      {(tab === "calendar" || tab === "results") && (waiting
         ? <SkeletonLines lines={6} />
         : <YouthRacesTab squad={squad} tab={tab} seat={seat} />)}
     </div>
@@ -158,10 +162,10 @@ function StandingsBody({ squad, seat, status, pools, myTeamId, pickedPool, onPic
   return (
     <>
       {short && (
-        <p data-testid="youth-races-short" className="mb-3 text-[13px] text-cz-2">
+        <p data-testid="youth-races-short" className="mb-[13px] text-[13px] text-cz-2">
           <span className="font-medium text-cz-1">{t(short.title.key, short.title.params ?? {})}.</span>{" "}
           {t(short.needs.key, short.needs.params ?? {})}{" "}
-          <Link to={youthJoinHref(squad)} className="inline-block text-cz-2 underline hover:text-cz-1 max-sm:-my-3 max-sm:py-3">{t("join.tab")}</Link>
+          <Link to={youthJoinHref(squad)} className="inline-block text-cz-2 underline hover:text-cz-1 max-sm:-my-[13px] max-sm:py-[13px]">{t("join.tab")}</Link>
         </p>
       )}
       <YouthStandingsTable

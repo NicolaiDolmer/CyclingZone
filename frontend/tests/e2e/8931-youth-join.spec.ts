@@ -228,6 +228,16 @@ test("#9955 Stilling før sæsonens første løb: manglen vises også dér, og k
   await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "short");
 });
 
+test("#9955 Stilling, når andre hold har kørt løb: titlen siger, hvor mange holdet mangler", async ({ page }) => {
+  await openSquad(page, "junior", { state: "short", calls: [] });
+  const row = { season_id: "s", squad: "junior", league_division_id: 911, team_id: "another-team", rank_in_pool: 1, total_points: 30, wins: 1, podiums: 1, races: 1 };
+  await page.route("**/api/rankings/youth/standings**", (route: Route) => route.request().method() === "OPTIONS"
+    ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, { data: [row] }));
+  await tabs(page).filter({ hasText: /^(Standings|Stilling)$/ }).click();
+  await expect(page.getByText(/^(You need 2 more riders|Du mangler 2 ryttere)$/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /^(All groups|Alle grupper)$/ })).toBeVisible();
+});
+
 test("#9955 siden Ungdomsløb siger det samme og fører til Deltag, og et hold, der ikke mangler nogen, ser intet nyt", async ({ page }) => {
   const mock: SeatMock = { state: "short", calls: [] };
   await openSquad(page, "junior", mock);

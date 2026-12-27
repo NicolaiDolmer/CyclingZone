@@ -40,8 +40,8 @@ export default function YouthStandingsTab({ squad, myTeamId, seat = null }: { sq
       />
     );
   }
-  const needs = riderShortage(seat)?.needs; // #9955
-  if (status !== "ready" || !hasYouthResults(pools)) return <YouthRacesEmptyState squad={squad} tab="standings" noPool={needs != null} seat={seat} />;
+  const short = riderShortage(seat); // #9955
+  if (status !== "ready" || !hasYouthResults(pools)) return <YouthRacesEmptyState squad={squad} tab="standings" noPool={short != null} seat={seat} />;
 
   const own = poolForTeam(pools, myTeamId);
   const allGroups = youthRacesHref(squad);
@@ -49,8 +49,8 @@ export default function YouthStandingsTab({ squad, myTeamId, seat = null }: { sq
     return (
       <EmptyState
         icon={<PodiumIcon size={26} aria-hidden="true" />}
-        title={t("standings.noGroup.title")}
-        description={[t(`standings.noGroup.description.${squad}`), ...(needs ? [t(needs.key, needs.params ?? {})] : [])].join(" ")}
+        title={short ? t(short.title.key, short.title.params ?? {}) : t("standings.noGroup.title")}
+        description={[t(`standings.noGroup.description.${squad}`), ...(short ? [t(short.needs.key, short.needs.params ?? {})] : [])].join(" ")}
         action={<Link to={allGroups} className={SECONDARY_SM}>{t("standings.allGroups")}</Link>}
       />
     );
