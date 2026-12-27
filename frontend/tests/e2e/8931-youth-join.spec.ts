@@ -220,6 +220,8 @@ test("#9955 Kalender: et hold, der mangler ryttere, kan se hvor mange, og knappe
 
 test("#9955 Stilling før sæsonens første løb: manglen vises også dér, og knappen fører til Deltag", async ({ page }) => {
   await openSquad(page, "junior", { state: "short", calls: [] });
+  await page.route("**/api/rankings/youth/standings**", (route: Route) => route.request().method() === "OPTIONS"
+    ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, { data: [] }));
   await tabs(page).filter({ hasText: /^(Standings|Stilling)$/ }).click();
   await expect(page.getByText(/You need 2 more riders|Du mangler 2 ryttere/)).toBeVisible();
   await page.getByRole("link", { name: /^(Join|Deltag)$/ }).click();

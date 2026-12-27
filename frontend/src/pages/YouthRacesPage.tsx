@@ -141,8 +141,8 @@ function StandingsBody({ squad, seat, status, pools, myTeamId, pickedPool, onPic
     );
   }
   // #9955: er holdet uden gruppe, fordi det mangler ryttere, siger siden det.
-  const needs = riderShortage(seat)?.needs;
-  const empty = <YouthRacesEmptyState squad={squad} tab="standings" noPool={needs != null} seat={seat} />;
+  const short = riderShortage(seat);
+  const empty = <YouthRacesEmptyState squad={squad} tab="standings" noPool={short != null} seat={seat} />;
   if (status !== "ready" || !hasYouthResults(pools)) return empty;
 
   // Kun rigtige grupper i vælgeren; hold uden gruppe (serverens egen
@@ -157,10 +157,11 @@ function StandingsBody({ squad, seat, status, pools, myTeamId, pickedPool, onPic
   const name = poolName(selected, t);
   return (
     <>
-      {needs && (
+      {short && (
         <p data-testid="youth-races-short" className="mb-3 text-[13px] text-cz-2">
-          {t(needs.key, needs.params ?? {})}{" "}
-          <Link to={youthJoinHref(squad)} className="inline-flex items-center text-cz-2 underline hover:text-cz-1 max-sm:min-h-11">{t("join.tab")}</Link>
+          <span className="font-medium text-cz-1">{t(short.title.key, short.title.params ?? {})}.</span>{" "}
+          {t(short.needs.key, short.needs.params ?? {})}{" "}
+          <Link to={youthJoinHref(squad)} className="inline-block text-cz-2 underline hover:text-cz-1 max-sm:-my-3 max-sm:py-3">{t("join.tab")}</Link>
         </p>
       )}
       <YouthStandingsTable
