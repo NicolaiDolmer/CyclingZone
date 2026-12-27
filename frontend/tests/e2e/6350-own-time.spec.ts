@@ -148,7 +148,8 @@ test("#6350: two groups split at the same place, and each is told at its own tim
   const second = lineAt(rows, "km 58", "Calder");
   const marked = groups.and(page.locator('[aria-current="true"]'));
   await slider.fill("50"); // udbruddet er på km 50, feltet er to minutter efter
-  await expect(rows.filter({ hasText: /North|Calder/ })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "North" })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "Calder" })).toHaveCount(1); // kun da Calders gruppe delte sig ved km 20
   await slider.fill("52");
   await expect(first).toContainText("1:17:02");
   await expect(first.locator("[data-film-behind]")).toHaveText("1.4 km behind the front of the race");
@@ -389,22 +390,24 @@ test("#6350: with the switch off, Play at the finish starts over as today, also 
   await expect(held).toHaveCount(0);
 });
 
-test("#6350: a tap shows the message's own time, also when the front's clock at that place is a little later", async ({ page }) => {
-  // Loggen skriver indhentningen kl. 1:44:57, men fronten passerer først km 70 kl. 1:45:00. Imens bliver Sorel sat af North.
+test("#6350: a message never carries an earlier time than the front has at that kilometre, and a tap shows the same time", async ({ page }) => {
+  // Loggen skriver indhentningen kl. 1:44:57, men fronten passerer først km 70 kl. 1:45:00. Linjen siger 1:45:00, så tiden aldrig går tilbage.
+  // Sorel bliver sat af North kl. 1:44:59 og er derfor ikke længere i gruppen.
   const caught: Event[] = [
     { km: 70, type: "breakaway_caught", params: { group_id: "breakaway-0", rider_ids: ["r0", "r1"], chase_group_id: "peloton-0", exact_km: 70, exact_time: 6297 } },
     { km: 70, type: "peloton_splits", params: { group_id: "gruppetto-1003", source_group_id: "gruppetto-1000", rider_ids: ["r4"], cause: "climb_deficit", gap_seconds: 5, exact_km: 69, exact_time: 6299 } },
     { km: 70, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 70, exact_time: 6300 } },
   ];
   const { slider, film, rows, groups } = await openFilm(page, mistvale(twoPlaces(caught)));
-  const line = lineAt(rows, "km 70", "1:44:57");
+  const line = lineAt(rows, "km 70", "1:45:00");
   await slider.fill("70");
   await expect(film).toContainText("km 70 · 1:45:00");
-  await expect(groups.filter({ hasText: "North, Sorel" })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "1:44:57" })).toHaveCount(0);
+  await expect(line).toHaveCount(1);
   await line.click();
-  await expect(film).toContainText("km 70 · 1:44:57");
+  await expect(film).toContainText("km 70 · 1:45:00");
   await expect(line).toHaveAttribute("aria-current", "step");
-  await expect(groups.filter({ hasText: "North, Sorel" })).toHaveCount(1);
+  await expect(groups.filter({ hasText: "North, Sorel" })).toHaveCount(0);
 });
 
 test("#6350: a message without a time of its own follows the kilometre and shows no time", async ({ page }) => {
