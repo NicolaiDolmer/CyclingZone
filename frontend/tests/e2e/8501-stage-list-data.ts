@@ -17,7 +17,9 @@ export interface StageListScene {
   /** Endagsløb med klassementsrækker alene (ingen etaperækker). */
   gcOnly?: boolean;
   tab?: string;
-  lang?: "da" | "en";
+  lang?: "da" | "en" | "es";
+  /** Årsagen til, at din første udgåede ikke kom i mål. */
+  outKind?: string;
   storyFails?: boolean;
 }
 
@@ -37,7 +39,7 @@ function build(scene: StageListScene) {
   };
   const field = Array.from({ length: FINISHERS }, (_, i) => rider(i + 1, mine.includes(i + 1)));
   const out = [
-    { r: rider(144, !!scene.mineOut), kind: "time_limit" },
+    { r: rider(144, !!scene.mineOut), kind: scene.outKind ?? "time_limit" },
     { r: rider(145, false), kind: "crash" },
     ...(scene.mineOut ? [{ r: rider(146, true), kind: "injury" }] : []),
   ];

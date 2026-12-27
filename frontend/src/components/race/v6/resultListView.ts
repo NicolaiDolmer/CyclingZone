@@ -40,20 +40,26 @@ export function resultListView<R extends ResultsControlsRow, D extends ResultsCo
   return { rows: rows.slice(0, limit), dnfRows: [], ownRows, ownDnfRows, collapsed: true, collapsible };
 }
 
+/** Hvor egne etapeplaceringer står: samlet i listen, eller i kortet "Din dag" øverst eller nederst i spalten. */
+export type OwnRidersPlace = "list" | "top" | "bottom";
+
 /**
- * Står egne ryttere samlet på skærmen i etapens liste? Ellers viser siden kortet "Din dag",
- * så egne placeringer aldrig er sværere at finde, når hele listen, et filter eller et hold er valgt.
+ * Kortet "Din dag" vises, når etapens liste ikke selv har egne ryttere samlet, så de aldrig er sværere
+ * at finde: øverst ved hele feltet eller et andet hold, nederst under en søgning, så intet andet flytter sig.
  */
-export function ownRidersAtHand<R extends ResultsControlsRow, D>(
-  { view, allRows, ownTeamId, filtering, chosenTeamId, limit = RESULT_TOP_COUNT }:
-  { view: ResultListView<R, D>; allRows: readonly R[]; ownTeamId: string | number | null | undefined; filtering: boolean; chosenTeamId: string | number | null | undefined; limit?: number },
-): boolean {
-  if (ownTeamId == null) return true;
-  if (filtering) return false;
-  if (chosenTeamId != null) return String(chosenTeamId) === String(ownTeamId);
-  if (view.collapsed || !view.collapsible) return true;
-  const own = (row: ResultsControlsRow) => rowTeamId(row) === String(ownTeamId);
-  return allRows.some(own) && !allRows.slice(limit).some(own) && !(view.dnfRows as readonly ResultsControlsRow[]).some(own);
+export function ownRidersPlace<R extends ResultsControlsRow, D extends ResultsControlsRow>(
+  { allRows, dnfRows, ownTeamId, expanded, filtering, chosenTeamId, limit = RESULT_TOP_COUNT }:
+  { allRows: readonly R[]; dnfRows: readonly D[]; ownTeamId: string | number | null | undefined; expanded: boolean; filtering: boolean; chosenTeamId: string | number | null | undefined; limit?: number },
+): OwnRidersPlace {
+  if (ownTeamId == null) return "list";
+  if (chosenTeamId != null) return String(chosenTeamId) !== String(ownTeamId) ? "top" : filtering ? "bottom" : "list";
+  const full = resultListView({ rows: allRows, dnfRows, ownTeamId, expanded, filtering: false, limit });
+  if (!full.collapsed && full.collapsible) {
+    const own = (row: ResultsControlsRow) => rowTeamId(row) === String(ownTeamId);
+    const allAtTop = allRows.some(own) && !allRows.slice(limit).some(own) && !dnfRows.some(own);
+    if (!allAtTop) return "top";
+  }
+  return filtering ? "bottom" : "list";
 }
 
 /** Navnet i to dele, så flaget følger første ord og DIG-mærket sidste ord, når et langt navn bryder. */

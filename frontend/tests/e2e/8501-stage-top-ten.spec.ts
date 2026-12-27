@@ -121,6 +121,7 @@ test("telefon: hele listen kan også skjules fra toppen", async ({ page }) => {
   await expect(list(page).locator(TOP)).toHaveCount(FINISHERS + 2);
   await page.getByRole("button", { name: "Skjul", exact: true }).first().click();
   await expect(list(page).locator(TOP)).toHaveCount(10);
+  await expect(showAll(page)).toBeFocused();
 });
 
 test("telefon: Hvorfor? er mindst 44 px og gør ikke listen højere", async ({ page }) => {
@@ -133,6 +134,28 @@ test("telefon: Hvorfor? er mindst 44 px og gør ikke listen højere", async ({ p
     expect(box.width).toBeGreaterThanOrEqual(44);
   }
   expect(await list(page).evaluate((el) => el.parentElement!.scrollHeight - el.parentElement!.clientHeight)).toBeLessThanOrEqual(1);
+});
+
+for (const width of [768, 1100, 1200, 1280]) {
+  test(`smalt vindue ${width} px: navne på én linje, hele årsagen og point uden vandret rul`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const oneDay of [false, true]) {
+      await openStageResults(page, { oneDay, mine: [3, 17, 102], mineOut: true });
+      await expect(list(page).locator(OWN)).toHaveCount(4);
+      await noOverflow(page);
+      const heights = await list(page).locator("tr:has(td) td:nth-child(2) a:first-of-type").evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height));
+      expect(Math.max(...heights)).toBeLessThan(32);
+    }
+  });
+}
+
+test("telefon på spansk: den længste årsag rammer aldrig knappen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await openStageResults(page, { mine: [17], mineOut: true, lang: "es", outKind: "withdrawal" });
+  const row = list(page).locator("[data-own-rows] [data-dnf]");
+  const reason = (await row.getByText(/^Se bajó/).filter({ visible: true }).boundingBox())!;
+  const button = (await row.getByRole("button").boundingBox())!;
+  expect(reason.x + reason.width).toBeLessThanOrEqual(button.x + 6);
 });
 
 const yourDay = (page: Page) => page.getByRole("heading", { name: "Din dag", exact: true });
