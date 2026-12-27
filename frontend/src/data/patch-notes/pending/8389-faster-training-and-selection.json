@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training and race selection open faster",
+        "body": "You wait much less when you open Training or pick riders for a race. The numbers and the rules are the same."
+      },
+      "da": {
+        "title": "Træning og løbsudtagelse åbner hurtigere",
+        "body": "Du venter meget kortere, når du åbner Træning eller vælger ryttere til et løb. Tallene og reglerne er de samme."
+      },
+      "refs": [8389, 9392]
+    }
+  ]
+}
