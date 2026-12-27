@@ -48,6 +48,24 @@ test("samme fødselstal giver altid samme fødsel, og en fødsel, der allerede p
   assert.ok(kept > 0, "ingen fødsel passede i forvejen, så prøven viser intet");
 });
 
+test("et talent, der får en anden fødsel, beholder sit niveau", () => {
+  const sum = (abilities: Record<string, number>): number => Object.values(abilities).reduce((a, b) => a + b, 0);
+  const rng = makeBirthRng(77);
+  let [chosenGap, firstGap, changed] = [0, 0, 0];
+  for (const { seed, ...born } of [...everyBirth(), ...everyBirth().map((birth) => ({ ...birth, seed: birth.seed ^ 0x5bd1e995 }))]) {
+    const chosen = academyBirthSeed({ seed: seed >>> 0, ...born });
+    if (chosen === seed >>> 0) continue;
+    let first = 0;
+    do first = Math.floor(rng() * 4294967296) >>> 0; while (!fitsBornType(abilitiesAtBirth(first, born), born, true, { ceilingTies: true }));
+    const target = sum(abilitiesAtBirth(seed >>> 0, born));
+    chosenGap += Math.abs(sum(abilitiesAtBirth(chosen, born)) - target);
+    firstGap += Math.abs(sum(abilitiesAtBirth(first, born)) - target);
+    changed++;
+  }
+  assert.ok(changed > 20, "for få talenter fik en anden fødsel til at vise noget");
+  assert.ok(chosenGap < firstGap / 2, `afstand ${chosenGap / changed} mod ${firstGap / changed} for en tilfældig fødsel, der passer`);
+});
+
 test("akademiets kuld følger reglen, og fødselstallet i databasen giver de samme evner igen", () => {
   for (let seed = 1; seed <= 12; seed++) {
     for (const { archetypeDraw, birthAbilities, rider } of generateAcademyCandidates({ rng: makeBirthRng(seed), referenceYear: 2032, existingNames: new Set() })) {

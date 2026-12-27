@@ -7,12 +7,12 @@
       "topic": "Academy",
       "area": "academy",
       "en": {
-        "title": "New talents are best at their own type",
-        "body": "New academy talents are now always best at what they were born as. A new sprinter, for example, has sprint, acceleration or positioning as the best ability. Riders already in the game do not change."
+        "title": "New talents fit their type from the start",
+        "body": "New academy talents no longer start with an ability higher than the ones that matter most for their type. For a new sprinter, that means sprint, acceleration and positioning. Riders already in the game do not change."
       },
       "da": {
-        "title": "Nye talenter er bedst til deres egen type",
-        "body": "Nye talenter i akademiet er nu altid bedst til det, de er født som. En ny sprinter har for eksempel sprint, acceleration eller positionering som sin bedste evne. Ryttere, der allerede er i spillet, ændrer sig ikke."
+        "title": "Nye talenter passer til deres type fra start",
+        "body": "Nye talenter i akademiet starter ikke længere med en evne, der er højere end dem, der betyder mest for deres type. For en ny sprinter er det sprint, acceleration og positionering. Ryttere, der allerede er i spillet, ændrer sig ikke."
       },
       "refs": [
         9868

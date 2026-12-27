@@ -35,7 +35,7 @@ Finder du en påstand her uden kilde, så stol ikke på den — verificér den o
 | `lib/aiTeamGenerator.js` | AI-fyld-politik ([#1688](https://github.com/NicolaiDolmer/CyclingZone/issues/1688)) | produktion |
 | `lib/aiTeamNames.js` | AI-holdenes navne | produktion |
 | `lib/academyGenerator.js` | ungdomskandidater til akademiet ([#1308](https://github.com/NicolaiDolmer/CyclingZone/issues/1308)); genbruger generatorens PRNG og navne-logik | produktion |
-| `lib/bornToType9868.ts` | reglen om, at en ung rytter er bedst til det, han er født som (#9835, #9868) |
+| `lib/bornToType9868.ts` | reglen om, at en ung rytter er bedst til det, han er født som (#9835, #9868), se §8b6 | produktion |
 | `lib/juniorCohort9835.ts` + `lib/riderNations/` | juniorer uden hold, landelisten og navnetraditionerne ([#9835](https://github.com/NicolaiDolmer/CyclingZone/issues/9835), [#8746](https://github.com/NicolaiDolmer/CyclingZone/issues/8746)), se §8b5 | produktion, køres i hånden |
 | `lib/riderTypes.js` + `riderTypesBaseline*.json` | **klassifikation**, ikke skabelse: udleder type af `ability_caps` | derive-kæden |
 | `lib/riderValuationModelV4.json` | værdimodellen der prissætter en nyskabt rytter | produktion, se §5 |
@@ -323,7 +323,7 @@ S5-rettelsen til #6668: `--lift-existing` afgrænser både nye kuld og eksistere
 | Type | Fast andel pr. type efter `DEFAULT_DISTRIBUTION`. Typerne deles ud fra det største talent til det mindste i en rækkefølge, hvor hvert udsnit følger andelene, så hver type får sin del af både store og små talenter (`balancedSequence`) |
 | Potentiale | Den aftalte fordeling fra #6110/#8521 (private tal) som faste antal pr. trin. `base_talent` og `talent_ceiling` er spredt jævnt over trinnets interval |
 | Startevner | Ungdomsbåndet (§8b, markør-tier `youth`) uændret. Hver rytter får den af flere fødsler, der ligger på dens plads i rækken, og pladserne er jævnt fordelt. Kuldet får båndets egen fordeling uden at svinge fra kuld til kuld |
-| Bedst til sin type (ejer 24/12) | En svag 16-årig starter under skalaens bund, så alle evner kan ende på 1, også typens egen. Derfor bruges kun en fødsel, der passer til typen (`typicalBirthSeed`): typens vigtigste evne er over bunden, ingen evne uden for typens tre vigtigste er lige så høj som den bedste af dem, og bedste rolle er typen selv. For langt de fleste er typens vigtigste evne også den højeste. Rytteren får den fødsel, der ligger tættest på dens startniveau, så niveauet er uændret. Båndet er ikke ændret, og reglen gælder kun dette kuld, ikke akademiet |
+| Bedst til sin type (ejer 24/12) | En svag 16-årig starter under skalaens bund, så alle evner kan ende på 1, også typens egen. Derfor bruges kun en fødsel, der passer til typen (`typicalBirthSeed`): typens vigtigste evne er over bunden, ingen evne uden for typens tre vigtigste er lige så høj som den bedste af dem, og bedste rolle er typen selv. For langt de fleste er typens vigtigste evne også den højeste. Rytteren får den fødsel, der ligger tættest på dens startniveau, så niveauet er uændret. Båndet er ikke ændret. Akademiet har samme regel med lidt mere plads på loftet (§8b6) |
 | Alder | Givet antal pr. alder, fordelt lige inden for hver type. Kun juniorernes alder i den aktive sæson |
 | Land | `lib/riderNations/riderNations.ts`. Landene fra `cyclingNationWeights.js` beholder deres vægt, og de nye er små. Antallet pr. land er det hele tal lige under eller over det forventede, så et lille land har en chance, der svarer til vægten. Et land kommer først på listen, når dets navne er gennemgået (alle 95 er det 23/12 2026) |
 | Navn | Fornavn og efternavn kommer fra samme tradition (fx flamsk eller vallonsk i Belgien) og deles ud som et spil kort. Er et navn taget, trækker kun den ene rytter om (#9659). Aldrig et ekstra bogstav i midten, aldrig det samme navn i to former (Søren Sørensen), aldrig et navn fra `knownNames.ts` (kendte ryttere og andre kendte personer), højst 25 tegn |
@@ -335,10 +335,10 @@ Navnelisterne i `lib/riderNations/names/` bruges kun af dette kuld. Akademiet og
 
 ### 8b6. Nye talenter er bedst til deres type ([#9868](https://github.com/NicolaiDolmer/CyclingZone/issues/9868), ejer 27/12)
 
-Reglen gælder alle ryttere, som `generateAcademyCandidates` føder med egne priorer: akademiets optag, ugens ungdomshold, bestyrelsens gave og de ungdomsryttere til computerhold, der bruger samme generator. Ryttere, der allerede findes, ændres ikke.
+Reglen gælder nye talenter, som `generateAcademyCandidates` føder med egne priorer: akademiets optag, ugens ungdomshold og bestyrelsens gave. Ryttere, der allerede findes, ændres ikke. Computerholdenes ungdomsryttere er ikke sikret: `youthSeasonRiders8931.ts` og `generateYouthSquadsS4.js` begynder med samme generator, men vælger fødslen om bagefter.
 
-- Typens vigtigste evne er aldrig i bund, en af typens tre vigtigste evner er den højeste, og den bedste rolle er typen selv. På ungdomsbåndets loft må andre evner stå lige med typens egen.
-- Passer fødslen allerede, bliver den stående. Ellers vælger `academyBirthSeed` det fødselstal, der giver den rytter, som ligner mest. Evnerne rettes aldrig bagefter, så `archetype_draw.birth` altid giver dem igen (§8b).
+- Typens vigtigste evne er aldrig i bund, ingen anden evne er højere end typens tre vigtigste, og den bedste rolle er typen selv. På ungdomsbåndets loft må andre evner stå lige med typens egen. For de fleste skal typens vigtigste evne selv være den højeste.
+- Passer fødslen allerede til det hele, bliver den stående. Ellers vælger `academyBirthSeed` det fødselstal, der giver den rytter, som ligner mest. Evnerne rettes aldrig bagefter, så `archetype_draw.birth` altid giver dem igen (§8b).
 - Søgningen har sin egen strøm ud fra fødselstallet. Navn, land, alder, potentiale, type og krop er derfor præcis som uden reglen. `academyAgeFocusDraw.test.js` og `academyGenerator.test.js` låser det.
 - Juniorerne uden hold (§8b5) bruger samme fil, men en strammere regel uden lige evner på loftet.
 
