@@ -419,6 +419,7 @@ import {
   getNegotiationState,
   acceptOffer,
   acceptOfferImmediately,
+  ensureSponsorForReturningTeam,
   loadSeasonStageCounts,
   loadDivisionStanding,
 } from "../lib/sponsorContractsService.js";
@@ -16467,6 +16468,8 @@ router.post("/admin/teams/:teamId/unfreeze", requireAdmin, adminWriteLimiter, as
     if (updateErr) throw updateErr;
     // #6773: et optøet hold får et mandat for den aktive sæson (kaster aldrig).
     await ensureMandateForReturningTeam(supabase, { teamId });
+    // #3316: og en sponsoraftale, så det får løbspenge (kaster aldrig).
+    await ensureSponsorForReturningTeam({ supabase, teamId });
 
     await supabase.from("admin_log").insert({
       admin_user_id: req.user.id,
