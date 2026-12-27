@@ -66,6 +66,8 @@ export default function RaceSelectionPanel({
   selectedStageBucket = null,
   selectedStageProfileType = null,
   selectedStageFinaleType = null,
+  // #9951: udtagelsen er gemt (manuelt eller af assistenten).
+  onSaved = /** @type {Function | undefined} */ (undefined),
 }) {
   const { t, i18n } = useTranslation("races");
   // #3809: fulde evne-navne til kolonne-tooltips (samme mønster som TeamPage's
@@ -537,6 +539,7 @@ export default function RaceSelectionPanel({
         return;
       }
       setStatus("saved");
+      onSaved?.();
       // #9181: dashboardets huskede "udtagelse mangler" er forældet efter et gem.
       forgetSquadCtaHint();
       // #5159 (CodeRabbit 11/9): kladden ER nu serverens, saa reload-porten skal
@@ -592,6 +595,7 @@ export default function RaceSelectionPanel({
       if (isStale(gen)) return;
       if (!res.ok) { setAutoStatus("error"); return; } // dækker også limited/unauthorized
       dropDraft();
+      onSaved?.();
       // #5222 (CodeRabbit-opfoelger fra #5206): loadSelection() kan fejle (auth,
       // HTTP, parse, netvaerk) EFTER en lykkedes server-mutation. dropDraft()
       // ovenfor har allerede glemt udkastet og aabnet reload-porten, saa uden

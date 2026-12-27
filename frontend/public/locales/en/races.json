@@ -287,9 +287,6 @@
       "empty": "You have no riders in this race."
     },
     "cta": {
-      "setTactics": "Set tactics for stage {number} · {done} of {total} done",
-      "setTacticsLocks": "Set tactics for stage {number} · {done} of {total} done · locks {time}",
-      "setTacticsOneDay": "Set tactics · {done} of {total} done",
       "fullResult": "Full result"
     },
     "favourites": {
@@ -2480,5 +2477,14 @@
     "long": "Very tired, and this stage suits him poorly. He could miss the time limit. Put him on Grupetto or Ride in easy, and don't give him a harder job the same day.",
     "outShort": "Too tired",
     "outLong": "Outside the time limit. He was very tired, and the stage suited him poorly."
+  },
+  "tacticsButton": {
+    "set": "Set tactics",
+    "saved": "Tactics saved · Edit tactics",
+    "captain": "Pick a captain",
+    "riders": "Pick riders",
+    "loading": "Tactics",
+    "forStage": "Stage {number}: {label}",
+    "locks": "{label} · locks {time}"
   }
 }
