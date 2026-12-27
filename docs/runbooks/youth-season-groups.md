@@ -72,7 +72,7 @@ Bruges, når pladserne til managere er ved at slippe op. Kræver ejerens ja. Kom
 
 Kør den, når dagens sidste ungdomsløb er slut. Begynder et af gruppens løb mellem prøvekørslen og skrivningen, bliver det også taget ud. Koden ændrer sig ikke af det. Tæl efter med forespørgslen ovenfor.
 
-Afbrydes kørslen, er gruppen urørt. Lav en ny prøvekørsel, og få et nyt ja. De ryttere, der blev færdige, tæller med, og de halvfærdige tælles aldrig med.
+Afbrydes kørslen, er gruppen urørt. Lav en ny prøvekørsel, og få et nyt ja. De ryttere, der blev færdige, tæller med. De påbegyndte gøres færdige i næste kørsel, så der ikke laves nye i deres sted; prøvekørslen skriver, hvor mange det er. Det virker også fra en anden maskine.
 
 Stopper den med `teams_changed`, `team_cannot_start`, `group_not_empty` eller `groups_changing`, har noget ændret sig imens. Gruppen er urørt. Lav en ny prøvekørsel. `no_races_left` betyder, at gruppen ikke har flere løb i sæsonen; vent til sæsonskiftet.
 
