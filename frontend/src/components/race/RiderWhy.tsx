@@ -27,7 +27,7 @@ function usePlaceText() {
 export type RiderWhyPlace = "name" | "time" | "out" | "under";
 const IN_LIST = "relative flex-none rounded-cz px-1.5 text-xs font-semibold text-cz-accent-t hover:underline";
 const IN_LIST_PLACE: Record<RiderWhyPlace, string> = {
-  name: "-my-2 hidden min-h-9 items-center @2xl/results:inline-flex pointer-coarse:-my-3 pointer-coarse:min-h-11",
+  name: "-my-2 hidden min-h-11 items-center @2xl/results:inline-flex",
   time: "-mt-4 -mb-2.5 -me-1.5 ms-auto flex min-w-11 justify-end pt-[18px] pb-2.5 font-sans @2xl/results:hidden",
   out: "-my-2 -me-1.5 ms-auto flex min-h-11 min-w-11 items-center justify-end @2xl/results:hidden",
   under: "-my-2.5 -ms-1.5 flex min-h-11 min-w-11 items-center @2xl/results:hidden",

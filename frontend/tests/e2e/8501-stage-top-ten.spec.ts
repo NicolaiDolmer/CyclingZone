@@ -136,16 +136,14 @@ test("telefon: Hvorfor? er mindst 44 px og gør ikke listen højere", async ({ p
   expect(await list(page).evaluate((el) => el.parentElement!.scrollHeight - el.parentElement!.clientHeight)).toBeLessThanOrEqual(1);
 });
 
-for (const width of [768, 1100, 1200, 1280]) {
-  test(`smalt vindue ${width} px: navne på én linje, hele årsagen og point uden vandret rul`, async ({ page }) => {
+for (const width of [768, 1100, 1200, 1280]) for (const oneDay of [false, true]) {
+  test(`${oneDay ? "endagsløb" : "etapeløb"} i smalt vindue ${width} px: navne på én linje, hele årsagen og point uden vandret rul`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    for (const oneDay of [false, true]) {
-      await openStageResults(page, { oneDay, mine: [3, 17, 102], mineOut: true });
-      await expect(list(page).locator(OWN)).toHaveCount(4);
-      await noOverflow(page);
-      const heights = await list(page).locator("tr:has(td) td:nth-child(2) a:first-of-type").evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height));
-      expect(Math.max(...heights)).toBeLessThan(32);
-    }
+    await openStageResults(page, { oneDay, mine: [3, 17, 102], mineOut: true });
+    await expect(list(page).locator(OWN)).toHaveCount(4);
+    await noOverflow(page);
+    const heights = await list(page).locator("tr:has(td) td:nth-child(2) a:first-of-type").evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height));
+    expect(Math.max(...heights)).toBeLessThan(32);
   });
 }
 
@@ -156,6 +154,39 @@ test("telefon på spansk: den længste årsag rammer aldrig knappen", async ({ p
   const reason = (await row.getByText(/^Se bajó/).filter({ visible: true }).boundingBox())!;
   const button = (await row.getByRole("button").boundingBox())!;
   expect(reason.x + reason.width).toBeLessThanOrEqual(button.x + 6);
+});
+
+test("telefon: egne udgåede har holdnavnet med, som resten af listen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openStageResults(page, { mine: [17], mineOut: true });
+  for (const sel of ["[data-dnf]", "[data-dns]"]) {
+    await expect(list(page).locator(`[data-own-rows] ${sel}`).getByText("E2E Racing", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  }
+});
+
+test("computer: Hvorfor? kan rammes i 44 px højde i hver af dine rækker", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openStageResults(page, { mine: [17, 34, 58], mineOut: true });
+  const buttons = list(page).getByRole("button", { name: /^Hvorfor/ });
+  await expect(buttons).toHaveCount(4);
+  for (const button of await buttons.all()) {
+    await button.scrollIntoViewIfNeeded();
+    const hit = await button.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      let n = 0;
+      for (let y = Math.floor(b.top) - 4; y < b.bottom + 4; y += 1) if (el.contains(document.elementFromPoint(b.left + b.width / 2, y))) n += 1;
+      return n;
+    });
+    expect(hit).toBeGreaterThanOrEqual(43);
+  }
+});
+
+test("endagsløb uden udgåede: ingen tom spalte ved siden af listen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openStageResults(page, { oneDay: true, mine: [17], noOut: true });
+  await expect(list(page).locator(OWN)).toHaveCount(1);
+  const share = await list(page).evaluate((el) => el.getBoundingClientRect().width / document.querySelector("#race-results-anchor")!.getBoundingClientRect().width);
+  expect(share).toBeGreaterThan(0.9);
 });
 
 const yourDay = (page: Page) => page.getByRole("heading", { name: "Din dag", exact: true });

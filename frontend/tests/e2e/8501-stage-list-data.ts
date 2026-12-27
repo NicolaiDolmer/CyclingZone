@@ -21,6 +21,8 @@ export interface StageListScene {
   /** Årsagen til, at din første udgåede ikke kom i mål. */
   outKind?: string;
   storyFails?: boolean;
+  /** Alle kom i mål. */
+  noOut?: boolean;
 }
 
 const FIRST = ["Ada", "Bo", "Carl", "Dario", "Emil", "Finn", "Gustav", "Hugo", "Ivan", "Jonas", "Karl", "Luca", "Mads", "Nils", "Oskar"];
@@ -56,7 +58,7 @@ function build(scene: StageListScene) {
     ...["points", "mountain", "young"].flatMap((type) => (scene.oneDay ? [] : field.slice(0, 12).map((r, i) => row(type, r, i)))),
     team(RIVAL_TEAM.id, RIVAL_TEAM.name, 0), team(TEST_TEAM.id, TEST_TEAM.name, 1),
   ];
-  const incidents = out.map(({ r, kind }, i) => ({ id: `inc-${i}`, race_id: RACE_ID, stage_number: 1, rider_id: r.id, kind, outcome: "abandon", time_loss_seconds: null, rider: r }));
+  const incidents = (scene.noOut ? [] : out).map(({ r, kind }, i) => ({ id: `inc-${i}`, race_id: RACE_ID, stage_number: 1, rider_id: r.id, kind, outcome: "abandon", time_loss_seconds: null, rider: r }));
   const events = [
     { km: 0, type: "stage_start", params: { exact_km: 0, exact_time: 0, distance_km: 178, field_count: 145, profile_type: "hilly" } },
     { km: 178, type: "outside_time_limit", params: { rider_ids: ["r-144"], fatigue_rider_ids: ["r-144"] } },

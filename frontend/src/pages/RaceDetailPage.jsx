@@ -988,7 +988,7 @@ export default function RaceDetailPage() {
   const oneDayFinishRows = finalByType.gc?.length ? finalByType.gc : results.filter(r => r.result_type === "stage").sort(byRank);
   // #7778/#7865: holdvælgeren i tabellens hoved; knappen "Mit hold" og vælgeren er ét valg.
   const v6TeamFilterSelect = <TeamFilterSelect value={teamFilter} onChange={setTeamFilter} teamOptions={teamOptions} hasMyTeam={myTeamId != null} t={t}
-    className="[@media(max-width:640px),(pointer:coarse)]:min-h-11" />;
+    className="max-sm:max-w-[min(100%,14rem)] [@media(max-width:640px),(pointer:coarse)]:min-h-11" />;
   const v6SharedMine = { on: mineOnlyFromTeamFilter(teamFilter), set: (on) => setTeamFilter(teamFilterAfterMineToggle(teamFilter, on)) };
 
   // #2081 code-review: samme TeamFilterSelect-wiring optrådte identisk i både
@@ -1364,8 +1364,8 @@ export default function RaceDetailPage() {
               (også udgåede), søgning og filtre. Ruten står øverst i samme bredde som før. */}
           {tab === "results" && hasAnyResults && !isStageRace && v6OneDay && (
             <div id="race-results-anchor" className="@container scroll-mt-4">
-              <div className="grid grid-cols-1 gap-[14px] items-start @min-[45rem]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] @4xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] @4xl:grid-rows-[auto_1fr]">
-                <div className="min-w-0 @min-[45rem]:col-span-2 @4xl:col-span-1">
+              <div className="grid grid-cols-1 gap-[14px] items-start @min-[45rem]:not-has-[>[data-side]:empty]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] @4xl:not-has-[>[data-side]:empty]:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] @4xl:not-has-[>[data-side]:empty]:grid-rows-[auto_1fr]">
+                <div className="min-w-0 col-span-full @4xl:col-span-1">
                   <StageProfileSlot profile={profileByStage[1]} passages={passages} tier="compact" hasClassifications={false} />
                 </div>
                 <div className="min-w-0 flex flex-col gap-[14px] @4xl:col-start-1 @4xl:row-start-2">
@@ -1391,7 +1391,8 @@ export default function RaceDetailPage() {
                     <ResultTable title={t("detail.classification.team")} rows={filterRowsByTeam(finalByType.team)} highlightWinner highlightTeamId={resolvedTeamFilter} myOwnTeamId={myTeamId} />
                   )}
                 </div>
-                <div className="min-w-0 flex flex-col gap-[14px] @4xl:col-start-2 @4xl:row-start-1 @4xl:row-span-2">
+                {/* Uden udgåede, forklaringer og Din dag er spalten tom, og så får listen hele bredden. */}
+                <div data-side="" className="min-w-0 flex flex-col gap-[14px] empty:hidden @4xl:col-start-2 @4xl:row-start-1 @4xl:row-span-2">
                   {oneDayOwnPlace === "top" && v6OneDay.yourDay}
                   <WhyPanel moments={moments} stageNumber={1} mode="full" riderNameById={riderNameById} t={t} />
                   <DnfSection incidents={incidents} scopeType="overall" raceType={race.race_type} t={t} />
@@ -2785,7 +2786,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
               {isMine && <YouBadge t={t} />}
             </span>}
           </RiderLink></BesideName>
-          {searchable ? <NameSubline teamId={d.team_id} teamName={showTeamCol && !(isMine && view?.collapsed) ? teamName : null} reason={trailingCols > 0 ? reason : null} /> : showTeamCol && teamName && (
+          {searchable ? <NameSubline teamId={d.team_id} teamName={showTeamCol ? teamName : null} reason={trailingCols > 0 ? reason : null} /> : showTeamCol && teamName && (
             <span className="mt-0.5 block max-w-[11rem] truncate text-xs text-cz-3 sm:hidden" title={teamName}>
               <TeamLink id={d.team_id} className="hover:text-cz-accent-t transition-colors">{teamName}</TeamLink>
             </span>
@@ -2835,7 +2836,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
         title={title}
         // #7778: v6 sætter holdfilteret i tabellens hoved (ingen løsreven række over listen).
         action={headerControl
-          ? <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">{headerControl}{showAllButton}{hideAtTop}</span>
+          ? <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">{headerControl}{showAllButton}{hideAtTop}</span>
           : showAllButton}
       />
       {/* #7865: står også, når et aktivt Mit hold-valg tømmer listen, så det kan slås fra igen. */}
