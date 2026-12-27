@@ -21,9 +21,9 @@ export function lensShowsMatrix(lens: SeasonLens): boolean {
   return lens === "entries" || lens === "load";
 }
 
-/** "Kun problemer" handler om udtagelserne, saa knappen hoerer til de to matrix-linser. */
+/** "Kun problemer" handler om udtagelserne: alle linser undtagen Form viser dem. */
 export function lensUsesProblemsFilter(lens: SeasonLens): boolean {
-  return lensShowsMatrix(lens);
+  return lens !== "form";
 }
 
 /** Matrixens egen linse for en matrix-linse ("entries" er standard for de andre). */
@@ -220,11 +220,12 @@ export function firstRaceFromToday(
 }
 
 /**
- * #8848 (TASTE P11, én sandhed): linjen under matrixen maa ikke sige "Ingen problemer", mens
- * sidehovedet melder loeb uden fuld trup. Siden giver sit eget tal (samme regel som sidehovedet),
- * og linjen naevner begge dele. `needSquad` undefined = den gamle side, uaendret.
+ * #8848 (TASTE P11, én sandhed): linjen under matrixen maa ikke sige "Ingen problemer", mens den viste saeson
+ * har loeb uden fuld trup. Tallet er alle kommende loeb i saesonen (tidslinjens regel), og linjen naevner begge
+ * dele. `needSquad` undefined = den gamle side, uaendret; null = saesonen kan kun ses, saa linjen er tom.
  */
-export function matrixFooterParts(conflicts: number, needSquad: number | undefined): Array<"needSquad" | "problems"> | "none" {
+export function matrixFooterParts(conflicts: number, needSquad: number | null | undefined): Array<"needSquad" | "problems"> | "none" | "hidden" {
+  if (needSquad === null) return "hidden";
   const parts: Array<"needSquad" | "problems"> = [];
   if ((needSquad ?? 0) > 0) parts.push("needSquad");
   if (conflicts > 0) parts.push("problems");

@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Season flow",
         "steps": [
-          "Admin closes the transfer window and starts a new season.",
+          "At the season change, the season ends and the next one opens right after.",
           "At season start: pending transfers are processed, sponsor money is paid out first, then loan interest and salaries are deducted (each salary is frozen at signing and does not change until you sign or extend again).",
           "Races are run by the Cycling Zone race engine, which simulates each stage and writes the results automatically.",
           "At season end: points are tallied, division bonus is paid out, promotion/relegation is decided (every season), and board plans are evaluated. Salaries and interest are no longer deducted at season end. They moved to the next season's start (v3.78)."
@@ -568,7 +568,7 @@
       },
       "raceCentre": {
         "title": "Race Centre",
-        "text": "The Race Centre gathers all of today's racing on one page. Your own races come first: live races show the latest action and a Watch live entry, upcoming races show a countdown and whether your lineup is ready, and finished races show the podium plus your best rider. An Around the divisions strip below shows today's results elsewhere. You will find it in the menu under Races."
+        "text": "The Race Centre gathers all of today's racing on one page. Your live race is at the top with the stage profile. In road stages you also see the gap to the peloton and where your riders are. With no live race, you see your next one and whether your line-up is ready. The rest of your day follows, and finished races show the top three and your best rider. Under You also follow, choose which other divisions to see. Open Around the divisions for all other races today."
       },
       "finalKilometre": {
         "title": "The Final Kilometre",
@@ -1677,7 +1677,7 @@
           ],
           [
             "Season started",
-            "Admin has started a new season"
+            "A new season has started"
           ],
           [
             "Results approved",
@@ -1938,11 +1938,11 @@
       },
       "oppositeOrders": {
         "title": "Orders that pull opposite ways",
-        "text": "A rider cannot get two orders that pull opposite ways on the same stage. In a stage plan he rides one task at a time, and a plan that starts with Go in the break cannot switch to Sprint train later. In races on older rules, where there is no stage plan, four combinations are blocked: Grupetto with Try the break, Grupetto with Sprint train, Work with Try the break for a domestique or breakaway hunter, and Sprint train with Try the break. The choice that would clash is greyed out, with a short line saying why. An order saved before this rule can always be switched off, so you choose which one stays. Sprint train only counts when a rider on your team has the Sprinter role on the stage, and never for that rider."
+        "text": "A rider cannot get two orders that pull opposite ways on the same stage. In a stage plan he rides one task at a time, and a plan that starts with Go in the break cannot switch to Lead-out later. In races on older rules, where there is no stage plan, four combinations are blocked: Grupetto with Try the break, Grupetto with Lead-out, Work with Try the break for a domestique or breakaway hunter, and Lead-out with Try the break. The choice that would clash is greyed out, with a short line saying why. An order saved before this rule can always be switched off, so you choose which one stays. A lead-out is when your helpers ride in front of the sprinter and bring him up to the sprint. Lead-out only counts when a rider on your team has the Sprinter role on the stage, and never for that rider."
       },
       "effortSteps": {
         "title": "Effort steps",
-        "text": "On the tactics page you pick Easy, Normal or Hard for each rider. On a road stage that gives him a task that fits his role. Easy is Stay sheltered for everyone: he sits in and saves his legs for the days that count. Normal is Keep the leader up front for a domestique or luxury helper, Go in the break for a breakaway hunter and Ride for a result for the rest. Hard is Set the tempo for a domestique or luxury helper, Follow the moves for a captain, shared captain or sprinter, who then tries to go with the attacks, and Attack for a breakaway hunter or a rider on free role. Attack is the hardest task of all. Open a rider's orders to give him other tasks or switch along the way. A harder choice always costs more fatigue than an easier one, no matter how strong the rider is. Grupetto is a task anyone but your captain and shared captain can get: the rider rides it home in the back group and never earns a result of his own. He never goes in the break, and what he saves depends on the stage: little on a flat day, the most in the mountains. Stay sheltered, Keep the leader up front, Set the tempo, Sprint train, Grupetto and Ride in easy never attack on a descent. Give Ride in easy to your captain or shared captain and a line warns you: he eases off in the finale and can lose time in the overall. The choice is still yours. On an individual time trial each rider rides alone. Easy is Ride easy, which saves his legs for the days that count. Normal is his normal race. Hard is All out, the hardest day on his legs."
+        "text": "On the tactics page you pick Easy, Normal or Hard for each rider. On a road stage that gives him a task that fits his role. Easy is Stay sheltered for everyone: he sits in and saves his legs for the days that count. Normal is Keep the leader up front for a domestique or luxury helper, Go in the break for a breakaway hunter and Ride for a result for the rest. Hard is Set the tempo for a domestique or luxury helper, Follow the moves for a captain, shared captain or sprinter, who then tries to go with the attacks, and Attack for a breakaway hunter or a rider on free role. Attack is the hardest task of all. Open a rider's orders to give him other tasks or switch along the way. A harder choice always costs more fatigue than an easier one, no matter how strong the rider is. Grupetto is a task anyone but your captain and shared captain can get: the rider rides it home in the back group and never earns a result of his own. He never goes in the break, and what he saves depends on the stage: little on a flat day, the most in the mountains. Stay sheltered, Keep the leader up front, Set the tempo, Lead-out, Grupetto and Ride in easy never attack on a descent. Give Ride in easy to your captain or shared captain and a line warns you: he eases off in the finale and can lose time in the overall. The choice is still yours. On an individual time trial each rider rides alone. Easy is Ride easy, which saves his legs for the days that count. Normal is his normal race. Hard is All out, the hardest day on his legs."
       },
       "teamPlans": {
         "title": "Team plans and price words",
@@ -1950,7 +1950,7 @@
       },
       "taskPrices": {
         "title": "What each task costs",
-        "text": "In races with a stage plan, every task shows its price word in the plan and in the list of tasks, so you see the price before you pick. The word is a price for the legs, never a number. Easy: Grupetto, Stay sheltered and Ride in easy. Medium: Keep the leader up front, Ride for a result and Sprint train. Hard: Set the tempo, Follow the moves, Go in the break, and Go for sprint points or Go for KOM points when the race has them. Very hard: Attack. When a plan switches task along the way, each step shows its own word. A stronger rider does not move a task to an easier word. The same word, in the same colour, shows everywhere an order has a price: the effort steps in a time trial and in races without a stage plan (Grupetto and Ride easy: Easy, Normal: Medium, the work step: Hard, All out: Very hard), the Try the break (Hard) and Sprint train (Medium) buttons, and the team's answer to the break. There the word is the price for the riders who chase: Chase is Hard, because every rider who is not a leader pulls; Read the race is Medium, because the team only works when the race calls for it, such as a break that threatens its leader; Leave the chase to others is Easy, because the team keeps out of the chase."
+        "text": "In races with a stage plan, every task shows its price word in the plan and in the list of tasks, so you see the price before you pick. The word is a price for the legs, never a number. Easy: Grupetto, Stay sheltered and Ride in easy. Medium: Keep the leader up front, Ride for a result and Lead-out. Hard: Set the tempo, Follow the moves, Go in the break, and Go for sprint points or Go for KOM points when the race has them. Very hard: Attack. When a plan switches task along the way, each step shows its own word. A stronger rider does not move a task to an easier word. The same word, in the same colour, shows everywhere an order has a price: the effort steps in a time trial and in races without a stage plan (Grupetto and Ride easy: Easy, Normal: Medium, the work step: Hard, All out: Very hard), the Try the break (Hard) and Lead-out (Medium) buttons, and the team's answer to the break. There the word is the price for the riders who chase: Chase is Hard, because every rider who is not a leader pulls; Read the race is Medium, because the team only works when the race calls for it, such as a break that threatens its leader; Leave the chase to others is Easy, because the team keeps out of the chase."
       },
       "jerseyHunt": {
         "title": "Jersey hunt: sprint points and KOM points",
@@ -1983,6 +1983,10 @@
       "scouting": {
         "title": "Scouting other divisions",
         "text": "Switch the race hub to 'My division' or 'Other divisions' to browse any pool's upcoming start lists, read-only. Start lists open seven days before each race and show gross squads only (which riders a team has entered), so you can size up the expected field. Roles, form and fatigue stay hidden, and races further out stay locked until their start list opens."
+      },
+      "scoutingNewPlanning": {
+        "title": "Scouting other divisions",
+        "text": "Open a race on the planning page and choose Start lists to see who is riding. Other divisions takes you to any pool's upcoming start lists, read-only. Start lists open seven days before each race and show gross squads only (which riders a team has entered), so you can size up the expected field. Roles, form and fatigue stay hidden, and races further out stay locked until their start list opens."
       },
       "spoilerShield": {
         "title": "Spoiler shield",
@@ -2028,7 +2032,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "What is the Season Planner?",
-      "a": "The Season Planner is where you plan form peaks for your whole squad. You find it as Form under Season on the planning page: one row per rider, with a dropdown where you pick the race he peaks for. On a computer, the curve above the list shows the same plan, and you can drag on it. Form is earned through training in the lead-up, so a peak you prepare for pays off more than one you leave to chance. Each rider can peak for up to two races a season, and the target race must be in your division's calendar."
+      "a": "The Season Planner is where you plan form peaks for your whole squad. You find it as Form under Season on the planning page: one row per rider, with a dropdown where you pick the race he peaks for. On a computer, switch from Squad to Season to see the same plan as a curve you can drag on. Form is earned through training in the lead-up, so a peak you prepare for pays off more than one you leave to chance. Each rider can peak for up to two races a season, and the target race must be in your division's calendar."
     },
     "peakWhatItDoes": {
       "q": "What does a peak do?",
@@ -2548,7 +2552,7 @@
     },
     "sprintCaptainRoleFaq": {
       "q": "I have two sprinters: one has the Captain role, the other has the Sprinter role. Which one does my team actually work for?",
-      "a": "It's decided per stage by the terrain, not by preference: on flat stages your helpers' support goes to the Sprinter (falling back to the Captain if you haven't set a Sprinter for that race), and on every other stage type (rolling, hilly, mountain, high mountain, time trial, cobbles, classic), it goes to the Captain, if you have picked one. In short, when you have both: Captain is your protected rider everywhere except flat stages; Sprinter is protected specifically on flat, bunch-sprint stages. In races on the newest rules, you can also pick a Sprinter and no Captain. The Sprinter is then the team's leader and gets your helpers' support. Set both if you want a genuine two-pronged sprint-and-GC team: they never compete for the same helpers on the same stage. If nobody has the Sprinter role, a Captain who is a sprinter type gets the sprint train on flat stages: your helpers ride in it, unless you pick the train riders yourself for that stage."
+      "a": "It's decided per stage by the terrain, not by preference: on flat stages your helpers' support goes to the Sprinter (falling back to the Captain if you haven't set a Sprinter for that race), and on every other stage type (rolling, hilly, mountain, high mountain, time trial, cobbles, classic), it goes to the Captain, if you have picked one. In short, when you have both: Captain is your protected rider everywhere except flat stages; Sprinter is protected specifically on flat, bunch-sprint stages. In races on the newest rules, you can also pick a Sprinter and no Captain. The Sprinter is then the team's leader and gets your helpers' support. Set both if you want a genuine two-pronged sprint-and-GC team: they never compete for the same helpers on the same stage. If nobody has the Sprinter role, a Captain who is a sprinter type gets the lead-out train on flat stages: your helpers ride in it, unless you pick the train riders yourself for that stage."
     },
     "forumFaq": {
       "q": "What is the Forum?",

@@ -624,9 +624,11 @@ test("#9684 PG17: no deadlock while old and new workers keep taking the stage fr
 
 // While the race row is being replaced, PostgreSQL can lock an old version of it and wait for the new
 // one, even with SKIP LOCKED. That takes a transaction that ends within a few microseconds, so the
-// loops run inside the database: the crowd above met it about once a minute on GitHub, this one does in seconds.
-async function hammer(t, migration, ms, enough) {
-  const { db, connect } = await openClaimDb(t, { migration });
+// loops run inside the database, thousands of times a second. Whether they meet it is still luck: on the
+// first version it took one second on one machine and more than a minute on another. So this only looks
+// for a deadlock that must not be there; the controls below show the two causes in a fixed order.
+async function hammer(t, ms, enough) {
+  const { db, connect } = await openClaimDb(t);
   await addRace(db);
   await claimStage(db);
   const lease = await leaseOf(db);
@@ -644,7 +646,7 @@ async function hammer(t, migration, ms, enough) {
     + forAWhile("owner_step", `PERFORM set_config('request.headers','${tag}',true); PERFORM 1 FROM races WHERE id='${RACE}' FOR UPDATE; INSERT INTO race_incidents(race_id) VALUES('${RACE}'); ROLLBACK;`)
     + forAWhile("owner_renew", `PERFORM stage_claim_write_9684('${RACE}',0,'${lease}','renew','{}'); ROLLBACK;`));
   const codes = {}, names = {}, through = new Set();
-  const running = during(ms, () => enough(codes, through));
+  const running = during(ms, () => enough(through));
   await Promise.all(["other_write", "other_write", "old_takeover", "owner_write", "owner_step", "owner_renew"].map(async name => {
     const worker = await connect();
     names[await one(worker, "SELECT pg_backend_pid()")] = name;
@@ -662,14 +664,58 @@ async function hammer(t, migration, ms, enough) {
 }
 
 test("#9684 PG17: an old takeover never waits for a worker that waits for it", native, async t => {
-  const { deadlocks, rounds } = await hammer(t, undefined, 12_000, (_, through) => through.size === 5);
+  const { deadlocks, rounds } = await hammer(t, 12_000, through => through.size === 5);
   assert.deepEqual(deadlocks, []);
   assert.equal(rounds.length, 5, "every kind of worker got through");
 });
 
-test("#9684 PG17: control, the first version of the claim deadlocks in the same way", native, async t => {
-  const { deadlocks } = await hammer(t, await file(MIGRATION), 1_000, codes => Object.keys(codes).some(key => key.endsWith("40P01")));
-  assert.notDeepEqual(deadlocks, []);
+// The first cause, without the luck: SKIP LOCKED waits every time here, as PostgreSQL makes it do in the
+// rare moment, and each step begins when the step before is known to be waiting.
+async function takeoverMeetsOwner(t, sql) {
+  const waits = sql.replaceAll("FOR UPDATE SKIP LOCKED", "FOR UPDATE");
+  assert.notEqual(waits, sql);
+  const { db, connect } = await openClaimDb(t, { migration: waits });
+  await addRace(db);
+  await claimStage(db);
+  const lease = await leaseOf(db);
+  await expire(db);
+  const [owner, old] = [await connect(), await connect()];
+  const pid = await one(old, "SELECT pg_backend_pid()");
+  await tagged(owner, lease);
+  await owner.exec("SELECT 1 FROM races FOR UPDATE");
+  // The old takeover has the claim in its hands and asks for the race.
+  const takeover = oldSteal(old).then(({ rows }) => rows.length, error => error.code);
+  await waitsForLock(db, pid);
+  // The owner has the race and asks for the claim.
+  const write = await owner.query("INSERT INTO race_incidents(race_id) VALUES($1)", [RACE]).then(() => "written", error => error.code);
+  await owner.exec(write === "written" ? "COMMIT" : "ROLLBACK");
+  return { write, takeover: await takeover };
+}
+
+test("#9684 PG17: control, the first version deadlocks when SKIP LOCKED waits", native, async t => {
+  const outcome = await takeoverMeetsOwner(t, await file(MIGRATION));
+  // PostgreSQL chooses which of the two it stops.
+  assert.equal(Object.values(outcome).filter(code => code === "40P01").length, 1, JSON.stringify(outcome));
+});
+
+test("#9684 PG17: no deadlock even when SKIP LOCKED waits", native, async t => {
+  // The owner stops at once instead of waiting, and the takeover goes through.
+  assert.deepEqual(await takeoverMeetsOwner(t, await file(MIGRATION) + await file(NO_DEADLOCK)), { write: "P9684", takeover: 1 });
+});
+
+// The second cause: a guarded write could lock an old version of the race while it was being replaced.
+test("#9684 PG17: nobody replaces the race during a guarded write, as they could in the first version", native, async t => {
+  for (const [name, migration, expected] of [["the first version", await file(MIGRATION), "replaced"], ["now", undefined, "55P03"]]) await t.test(name, async t => {
+    const { db, connect } = await openClaimDb(t, { migration });
+    await addRace(db);
+    await claimStage(db);
+    const [owner, other] = [await connect(), await connect()];
+    await tagged(owner, await leaseOf(db));
+    await owner.query("INSERT INTO race_incidents(race_id) VALUES($1)", [RACE]);
+    await other.exec("SET lock_timeout = '500ms'");
+    assert.equal(await other.exec("UPDATE races SET stages=stages").then(() => "replaced", error => error.code), expected);
+    await owner.exec("COMMIT");
+  });
 });
 
 test("#9684 PG17: control, the same crowd finds the deadlock when the claim is locked before the race", native, async t => {

@@ -239,6 +239,10 @@ test("#8419: Hjaelp foelger kontakten til den nye planlaegningsside", () => {
   const on = { ...ALL_OFF, planning_workbench: true, planning_v2_default_8419: true };
   assert.equal(isHelpBlockVisible("raceSelection", "seasonOverview", ALL_OFF), true);
   assert.equal(isHelpBlockVisible("raceSelection", "seasonOverview", on), false);
+  assert.equal(isHelpBlockVisible("raceSelection", "scouting", ALL_OFF), true);
+  assert.equal(isHelpBlockVisible("raceSelection", "scoutingNewPlanning", ALL_OFF), false);
+  assert.equal(isHelpBlockVisible("raceSelection", "scouting", on), false);
+  assert.equal(isHelpBlockVisible("raceSelection", "scoutingNewPlanning", on), true);
   assert.equal(sectionDefsBlockFlags().find((b) => b.id === "planningPage")?.flag, "planning_workbench");
   for (const id of ["seasonPlanner", "peakPayback", "raceSignupFaq", "overlappingRaces"]) {
     assert.equal(isHelpFaqVisible(id, ALL_OFF), true, id);

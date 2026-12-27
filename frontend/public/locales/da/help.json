@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Sæsonforløb",
         "steps": [
-          "Admin lukker transfervinduet og starter ny sæson.",
+          "Ved sæsonskiftet slutter sæsonen, og den næste åbner lige efter.",
           "Ved sæsonstart: ventende transfers behandles, sponsorpenge udbetales først, dernæst trækkes lånerenter og lønninger (hver løn er frosset ved signering og ændrer sig ikke før du skriver under eller forlænger igen).",
           "Løb afvikles af Cycling Zones race-motor, der simulerer hver etape og skriver resultaterne automatisk.",
           "Ved sæsonafslutning: point tælles op, divisionsbonus udbetales, op/nedrykning afgøres (hver sæson), og bestyrelsesplaner evalueres. Løn og renter trækkes IKKE ved sæsonslut længere. Det er flyttet til næste sæsons start (v3.78)."
@@ -567,8 +567,8 @@
         "text": "Løb afvikles af Cycling Zones race-motor. Den simulerer hver etape ud fra rytternes evner, form og taktik, og skriver derefter stillingen og præmiepengene automatisk. Præmiepengene lander på dit holds balance, så snart et løb er finaliseret. Du kan følge alle resultater under Resultater > Overblik, hvor fanen Seneste viser de løb der er kørt færdigt i din division. Mens et etapeløb er i gang, viser løbssiden også den fulde løbende stilling efter hver kørt etape: GC, point, bjerg, ungdom og hold. Slut-GC er altid summen af de publicerede etape-gaps, så du selv kan regne efter. Du får en in-app-notifikation efter hver etape du deltager i, ikke kun den sidste, så et flerdages-løb aldrig går i stå."
       },
       "raceCentre": {
-        "title": "Race Centre",
-        "text": "Race Centre samler alle dagens løb på én side. Dine egne løb står øverst: live-løb viser seneste aktion og en Watch live-indgang, kommende løb viser nedtælling og om din opstilling er klar, og færdige løb viser podiet plus din bedste rytter. Striben Around the divisions nedenunder viser dagens resultater andre steder. Du finder siden i menuen under løb."
+        "title": "Løbscenter",
+        "text": "Løbscentret samler alle dagens løb på én side. Dit live-løb står øverst med etapens profil. På etaper med samlet start ser du også afstanden til feltet, og hvor dine ryttere er. Er der intet live, ser du dit næste løb, og om din opstilling er klar. Derefter kommer resten af din dag, og kørte løb viser top 3 og din bedste rytter. Under Du følger også vælger du, hvilke andre divisioner du vil se. Åbn Rundt i divisionerne for alle dagens øvrige løb."
       },
       "finalKilometre": {
         "title": "Den sidste kilometer",
@@ -1677,7 +1677,7 @@
           ],
           [
             "Sæson startet",
-            "Admin har startet en ny sæson"
+            "En ny sæson er startet"
           ],
           [
             "Resultater godkendt",
@@ -1938,11 +1938,11 @@
       },
       "oppositeOrders": {
         "title": "Ordrer der trækker hver sin vej",
-        "text": "En rytter kan ikke få to ordrer, der trækker hver sin vej, på samme etape. I en etapeplan kører han én opgave ad gangen, og en plan, der starter med Gå i udbrud, kan ikke skifte til Sprinttog senere. I løb på ældre regler, hvor der ikke er en etapeplan, er fire kombinationer spærret: Grupetto med Forsøg udbrud, Grupetto med Sprint-tog, Arbejd med Forsøg udbrud for en hjælper eller udbrudsjæger, og Sprint-tog med Forsøg udbrud. Det valg, der ville støde sammen, er gråt, med en kort linje om hvorfor. En ordre, der blev gemt før reglen, kan altid slås fra, så du selv vælger, hvilken der bliver. Sprint-tog tæller kun, når en rytter på dit hold har rollen Sprinter på etapen, og aldrig for den rytter selv."
+        "text": "En rytter kan ikke få to ordrer, der trækker hver sin vej, på samme etape. I en etapeplan kører han én opgave ad gangen, og en plan, der starter med Gå i udbrud, kan ikke skifte til Leadout senere. I løb på ældre regler, hvor der ikke er en etapeplan, er fire kombinationer spærret: Grupetto med Forsøg udbrud, Grupetto med Leadout, Arbejd med Forsøg udbrud for en hjælper eller udbrudsjæger, og Leadout med Forsøg udbrud. Det valg, der ville støde sammen, er gråt, med en kort linje om hvorfor. En ordre, der blev gemt før reglen, kan altid slås fra, så du selv vælger, hvilken der bliver. Et leadout er, når dine hjælpere kører foran sprinteren og trækker ham op til spurten. Leadout tæller kun, når en rytter på dit hold har rollen Sprinter på etapen, og aldrig for den rytter selv."
       },
       "effortSteps": {
         "title": "Indsatstrin",
-        "text": "På taktiksiden vælger du Let, Normal eller Hård for hver rytter. På en almindelig etape får han så en opgave, der passer til hans rolle. Let er Bliv i læ for alle: han ligger i feltet og sparer benene til de dage, der tæller. Normal er Hold lederen fremme for en hjælper eller luksushjælper, Gå i udbrud for en udbrudsjæger og Kør for resultat for resten. Hård er Kør tempo for en hjælper eller luksushjælper, Følg angrebene for en kaptajn, delt kaptajn eller sprinter, som så prøver at gå med, når andre angriber, og Angrib for en udbrudsjæger eller en rytter i fri rolle. Angrib er den hårdeste opgave af alle. Åbn en rytters ordrer for at give ham andre opgaver eller skifte undervejs. Et hårdere valg koster altid mere træthed end et lettere, uanset hvor stærk rytteren er. Grupetto er en opgave, som alle andre end kaptajnen og den delte kaptajn kan få: rytteren kører den hjem i bagerste gruppe og får aldrig et resultat af egen kraft. Han går aldrig i udbrud, og hvor meget han sparer, afhænger af etapen: lidt på en flad dag, mest i bjergene. Bliv i læ, Hold lederen fremme, Kør tempo, Sprinttog, Grupetto og Kør roligt i mål angriber aldrig på en nedkørsel. Giver du din kaptajn eller den delte kaptajn Kør roligt i mål, står der en linje under ham: han kører roligt i finalen og kan miste tid i klassementet. Valget er stadig dit. På en enkeltstart kører hver rytter alene. Let er Kør roligt, der sparer benene til de dage, der tæller. Normal er hans normale løb. Hård er Alt ud, den hårdeste dag i benene."
+        "text": "På taktiksiden vælger du Let, Normal eller Hård for hver rytter. På en almindelig etape får han så en opgave, der passer til hans rolle. Let er Bliv i læ for alle: han ligger i feltet og sparer benene til de dage, der tæller. Normal er Hold lederen fremme for en hjælper eller luksushjælper, Gå i udbrud for en udbrudsjæger og Kør for resultat for resten. Hård er Kør tempo for en hjælper eller luksushjælper, Følg angrebene for en kaptajn, delt kaptajn eller sprinter, som så prøver at gå med, når andre angriber, og Angrib for en udbrudsjæger eller en rytter i fri rolle. Angrib er den hårdeste opgave af alle. Åbn en rytters ordrer for at give ham andre opgaver eller skifte undervejs. Et hårdere valg koster altid mere træthed end et lettere, uanset hvor stærk rytteren er. Grupetto er en opgave, som alle andre end kaptajnen og den delte kaptajn kan få: rytteren kører den hjem i bagerste gruppe og får aldrig et resultat af egen kraft. Han går aldrig i udbrud, og hvor meget han sparer, afhænger af etapen: lidt på en flad dag, mest i bjergene. Bliv i læ, Hold lederen fremme, Kør tempo, Leadout, Grupetto og Kør roligt i mål angriber aldrig på en nedkørsel. Giver du din kaptajn eller den delte kaptajn Kør roligt i mål, står der en linje under ham: han kører roligt i finalen og kan miste tid i klassementet. Valget er stadig dit. På en enkeltstart kører hver rytter alene. Let er Kør roligt, der sparer benene til de dage, der tæller. Normal er hans normale løb. Hård er Alt ud, den hårdeste dag i benene."
       },
       "teamPlans": {
         "title": "Holdplaner og prisord",
@@ -1950,7 +1950,7 @@
       },
       "taskPrices": {
         "title": "Hvad hver opgave koster",
-        "text": "I løb med etapeplan viser hver opgave sit prisord i planen og i listen over opgaver, så du ser prisen, før du vælger. Ordet er en pris for benene, aldrig et tal. Let: Grupetto, Bliv i læ og Kør roligt i mål. Middel: Hold lederen fremme, Kør for resultat og Sprinttog. Hård: Kør tempo, Følg angrebene, Gå i udbrud, og Hent point i spurterne eller Hent bjergpoint, når løbet har dem. Meget hård: Angrib. Skifter planen opgave undervejs, viser hvert led sit eget ord. En stærkere rytter flytter ikke en opgave til et lettere ord. Samme ord i samme farve står alle steder, hvor en ordre har en pris: indsatstrinnene på en enkeltstart og i løb uden etapeplan (Grupetto og Kør roligt: Let, Normal: Middel, arbejdstrinnet: Hård, Alt ud: Meget hård), knapperne Forsøg udbrud (Hård) og Sprint-tog (Middel) og holdets svar på udbruddet. Dér er ordet prisen for de ryttere, der jager: Jag er Hård, fordi alle ryttere, der ikke er ledere, trækker; Vurder undervejs er Middel, fordi holdet kun arbejder, når løbet kræver det, fx et udbrud der truer lederen; Overlad jagten til andre er Let, fordi holdet holder sig ude af jagten."
+        "text": "I løb med etapeplan viser hver opgave sit prisord i planen og i listen over opgaver, så du ser prisen, før du vælger. Ordet er en pris for benene, aldrig et tal. Let: Grupetto, Bliv i læ og Kør roligt i mål. Middel: Hold lederen fremme, Kør for resultat og Leadout. Hård: Kør tempo, Følg angrebene, Gå i udbrud, og Hent point i spurterne eller Hent bjergpoint, når løbet har dem. Meget hård: Angrib. Skifter planen opgave undervejs, viser hvert led sit eget ord. En stærkere rytter flytter ikke en opgave til et lettere ord. Samme ord i samme farve står alle steder, hvor en ordre har en pris: indsatstrinnene på en enkeltstart og i løb uden etapeplan (Grupetto og Kør roligt: Let, Normal: Middel, arbejdstrinnet: Hård, Alt ud: Meget hård), knapperne Forsøg udbrud (Hård) og Leadout (Middel) og holdets svar på udbruddet. Dér er ordet prisen for de ryttere, der jager: Jag er Hård, fordi alle ryttere, der ikke er ledere, trækker; Vurder undervejs er Middel, fordi holdet kun arbejder, når løbet kræver det, fx et udbrud der truer lederen; Overlad jagten til andre er Let, fordi holdet holder sig ude af jagten."
       },
       "jerseyHunt": {
         "title": "Trøjejagt: Hent point og Hent bjergpoint",
@@ -1983,6 +1983,10 @@
       "scouting": {
         "title": "Scout andre divisioner",
         "text": "Skift race hub'en til 'Min division' eller 'Andre divisioner' for at se enhver puljes kommende startlister, skrivebeskyttet. Startlister åbner syv dage før hvert løb og viser kun bruttotrupper (hvilke ryttere et hold har meldt til), så du kan vurdere det forventede felt. Roller, form og træthed forbliver skjult, og løb længere ude er låst, indtil deres startliste åbner."
+      },
+      "scoutingNewPlanning": {
+        "title": "Scout andre divisioner",
+        "text": "Åbn et løb på planlægningssiden, og vælg Startlister for at se, hvem der kører. Andre divisioner fører dig til enhver puljes kommende startlister, som kun kan ses. Startlister åbner syv dage før hvert løb og viser kun bruttotrupper (hvilke ryttere et hold har meldt til), så du kan vurdere det forventede felt. Roller, form og træthed forbliver skjult, og løb længere ude er låst, indtil deres startliste åbner."
       },
       "spoilerShield": {
         "title": "Spoiler-skjold",
@@ -2028,7 +2032,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "Hvad er Sæsonplanlæggeren?",
-      "a": "Sæsonplanlæggeren er hvor du planlægger form-toppe for hele holdet. Du finder den som Form under Sæson på planlægningssiden: én række pr. rytter, med en menu hvor du vælger det løb han skal peake til. På computer viser kurven over listen den samme plan, og du kan trække i den. Form tjenes gennem træning i optakten, så en peak du forbereder giver mere end en du overlader til tilfældet. Hver rytter kan peake mod op til to løb pr. sæson, og mål-løbet skal være i din divisions kalender."
+      "a": "Sæsonplanlæggeren er hvor du planlægger form-toppe for hele holdet. Du finder den som Form under Sæson på planlægningssiden: én række pr. rytter, med en menu hvor du vælger det løb han skal peake til. På computer kan du skifte fra Trup til Sæson og se den samme plan som en kurve, du kan trække i. Form tjenes gennem træning i optakten, så en peak du forbereder giver mere end en du overlader til tilfældet. Hver rytter kan peake mod op til to løb pr. sæson, og mål-løbet skal være i din divisions kalender."
     },
     "peakWhatItDoes": {
       "q": "Hvad gør en peak?",
@@ -2548,7 +2552,7 @@
     },
     "sprintCaptainRoleFaq": {
       "q": "Jeg har to sprintere: den ene har rollen Kaptajn, den anden har rollen Sprinter. Hvem arbejder holdet reelt for?",
-      "a": "Det afgøres pr. etape af terrænet, ikke af hvem du helst vil beskytte den dag: på flade etaper går hjælpernes støtte til sprinteren (eller til kaptajnen, hvis du ikke har sat en sprinter til det løb), og på alle andre etapetyper (bølget, kuperet, bjerge, højbjerge, enkeltstart, brosten, klassiker) går den til kaptajnen, når du har valgt en. Kort sagt, når du har begge: kaptajnen er din beskyttede rytter overalt undtagen på flade etaper; sprinteren er specifikt beskyttet på flade spurt-etaper. I løb på de nyeste regler kan du også nøjes med en Sprinter og ingen kaptajn. Så er Sprinteren holdets leder og får hjælpernes støtte. Sæt begge, hvis du vil køre et reelt to-sporet sprint-og-GC-hold: de konkurrerer aldrig om de samme hjælpere på samme etape. Har ingen rollen Sprinter, får en kaptajn, der er sprintertype, sprint-toget på flade etaper: dine hjælpere kører i det, medmindre du selv vælger togets ryttere til etapen."
+      "a": "Det afgøres pr. etape af terrænet, ikke af hvem du helst vil beskytte den dag: på flade etaper går hjælpernes støtte til sprinteren (eller til kaptajnen, hvis du ikke har sat en sprinter til det løb), og på alle andre etapetyper (bølget, kuperet, bjerge, højbjerge, enkeltstart, brosten, klassiker) går den til kaptajnen, når du har valgt en. Kort sagt, når du har begge: kaptajnen er din beskyttede rytter overalt undtagen på flade etaper; sprinteren er specifikt beskyttet på flade spurt-etaper. I løb på de nyeste regler kan du også nøjes med en Sprinter og ingen kaptajn. Så er Sprinteren holdets leder og får hjælpernes støtte. Sæt begge, hvis du vil køre et reelt to-sporet sprint-og-GC-hold: de konkurrerer aldrig om de samme hjælpere på samme etape. Har ingen rollen Sprinter, får en kaptajn, der er sprintertype, leadout-toget på flade etaper: dine hjælpere kører i det, medmindre du selv vælger togets ryttere til etapen."
     },
     "forumFaq": {
       "q": "Hvad er Forummet?",

@@ -28,6 +28,8 @@ export interface SeasonRace {
   sizeMax: number;
   /** Holdet blev taget af startlisten ved start (#6740). Serveren melder ogsaa loebet som afmeldt. */
   didNotStart?: boolean;
+  /** Etapeloebets hviledage (loebsdage uden etape). */
+  restGameDays?: number[];
 }
 
 export interface SeasonEntry {
@@ -160,6 +162,77 @@ export function gameDaysOnDate(dates: Map<number, string>, date: string): string
   return days.length ? gameDaySpan(days[0], days[days.length - 1]) : null;
 }
 
+/** Ryttere, spilleren selv har sat i et loeb, eller hvis loeb er laast: "rytter:loeb". */
+export type HardBindings = ReadonlySet<string>;
+export const bindingKey = (riderId: string, raceId: string) => `${riderId}:${raceId}`;
+
+/**
+ * Dags-tavlens regel (GET /api/races/distribution): kun en rytter, spilleren selv har udtaget, og en rytter i et
+ * laast loeb er bundet. Har assistenten sat ham dér, flytter serveren ham ved gem. Null = svaret kan ikke bruges.
+ */
+export function hardBindingsFrom(board: any): Set<string> | null {
+  if (!board || !Array.isArray(board.columns) || !board.externalBindings || typeof board.externalBindings !== "object") return null;
+  const out = new Set<string>();
+  for (const [riderId, races] of Object.entries(board.externalBindings)) {
+    for (const race of (races as Array<{ id: string }>) ?? []) out.add(bindingKey(riderId, race.id));
+  }
+  for (const col of board.columns) {
+    if (col.withdrawn) continue;
+    const picked: string[] = col.selection?.rider_ids ?? [];
+    for (const riderId of col.lineup_locked ? picked : col.selection?.manual_rider_ids ?? picked) out.add(bindingKey(riderId, col.id));
+  }
+  return out;
+}
+
+/**
+ * De bundne ryttere, der kan vaelges her: assistenten har sat dem i ét aabent loeb, og intet andet holder dem.
+ * Staar rytteren i flere loeb paa disse dage, er han laast: serveren frigiver kun det foerste (mapRiderBindingDetails)
+ * og afviser saa gemmet.
+ */
+export function movableRiders(args: {
+  race: SeasonRace;
+  bound: Array<{ rider_id: string; bound_race_id?: string | null }>;
+  races: SeasonRace[];
+  entries: SeasonEntry[];
+  hard: HardBindings | null | undefined;
+  withdrawn?: Set<string>;
+  locks?: TrainNowLocks;
+}): Set<string> {
+  const { race, bound, races, entries, hard, withdrawn = new Set<string>(), locks = {} } = args;
+  if (!hard || withdrawn.has(race.id)) return new Set();
+  const byId = new Map(races.map((r) => [r.id, r]));
+  const entered = new Set(entries.map((e) => bindingKey(e.riderId, e.raceId)));
+  const overlapping = races.filter((r) => sharesRaceDays(race, r));
+  const free = (riderId: string, raceId: string | null | undefined) => {
+    const other = raceId ? byId.get(raceId) : undefined;
+    return !!other && !isRacePast(other) && !other.lineupLocked && !withdrawn.has(other.id)
+      && entered.has(bindingKey(riderId, other.id)) && !(locks[other.id]?.riderIds ?? []).includes(riderId);
+  };
+  const out = new Set(bound.map((b) => b.rider_id));
+  for (const b of bound) if (!free(b.rider_id, b.bound_race_id)) out.delete(b.rider_id);
+  const holds = overlapping.filter((r) => !isRacePast(r) && !withdrawn.has(r.id));
+  for (const riderId of out) {
+    if (overlapping.some((r) => hard.has(bindingKey(riderId, r.id)))) out.delete(riderId);
+    else if (holds.filter((r) => entered.has(bindingKey(riderId, r.id))).length > 1) out.delete(riderId);
+  }
+  return out;
+}
+
+/** Efter et gem: de gemte ryttere er flyttet hertil, saa de er ikke laengere bundet i et andet loeb. */
+export function withoutMoved<T extends { rider_id: string }>(bound: T[] | undefined, savedIds: readonly string[]): T[] {
+  return (bound ?? []).filter((b) => !savedIds.includes(b.rider_id));
+}
+
+/** Efter et gem: de gemte ryttere er taget ud af de andre aabne loeb paa samme loebsdage (serveren har flyttet dem). */
+export function releaseMoved(entries: SeasonEntry[], raceId: string, riderIds: string[], races: SeasonRace[], withdrawn: Set<string> = new Set()): SeasonEntry[] {
+  const race = races.find((r) => r.id === raceId);
+  if (!race || !riderIds.length) return entries;
+  const others = new Set(overlappingRaces(race, races, withdrawn).filter((r) => !r.lineupLocked).map((r) => r.id));
+  const moved = new Set(riderIds);
+  const next = entries.filter((e) => !(others.has(e.raceId) && moved.has(e.riderId)));
+  return next.length === entries.length ? entries : next;
+}
+
 // ── Loeb: overlap, status, uger ─────────────────────────────────────────────
 
 /** Et loeb er forbi, naar det ikke laengere er planlagt (kørende loeb er stadig "scheduled"). */
@@ -189,16 +262,64 @@ export interface Readiness {
   picked: number;
   target: number;
   missing: number;
+  /** Udtagne, der er skadet, naar loebet starter. De er ikke talt med i `picked`. */
+  injured?: number;
 }
 
-/** "Klar" = fuld trup (samme kontrakt som Dashboard-nudgen og Race Hub: valgte >= size.max). */
-export function raceReadiness(race: SeasonRace, picked: number, withdrawn: Set<string> = new Set()): Readiness {
+/**
+ * "Klar" = fuld trup (samme kontrakt som Dashboard-nudgen og Race Hub: valgte >= size.max). En udtaget rytter,
+ * der er skadet, naar loebet starter, koerer ikke, saa han fylder ingen plads. Et laast loeb taeller som det staar.
+ */
+export function raceReadiness(race: SeasonRace, selected: number, withdrawn: Set<string> = new Set(), injured = 0): Readiness {
   const target = Math.max(0, Number(race.sizeMax) || 0);
+  const out = race.lineupLocked ? 0 : Math.min(Math.max(0, injured), selected);
+  const picked = selected - out;
   const missing = Math.max(0, target - picked);
-  if (race.didNotStart) return { state: "didNotStart", picked, target, missing };
-  if (withdrawn.has(race.id)) return { state: "withdrawn", picked, target, missing };
-  if (race.lineupLocked) return { state: "locked", picked, target, missing };
-  return { state: missing === 0 && target > 0 ? "ready" : "missing", picked, target, missing };
+  const rest = { picked, target, missing, ...(out > 0 ? { injured: out } : {}) };
+  if (race.didNotStart) return { state: "didNotStart", ...rest };
+  if (withdrawn.has(race.id)) return { state: "withdrawn", ...rest };
+  if (race.lineupLocked) return { state: "locked", ...rest };
+  return { state: missing === 0 && target > 0 ? "ready" : "missing", ...rest };
+}
+
+/** Er rytteren stadig skadet paa loebets foerste dag? */
+const injuredOn = (until: string | null | undefined, start: string | null | undefined): boolean => !!until && !!start && until.slice(0, 10) >= start;
+
+/** Hvor mange af de udtagne er skadet, naar loebet starter: samme regel for listen, tavlen, matrixen og det aabne loeb. */
+export function injuredAmong(riderIds: readonly string[], start: string | null | undefined, details: ReadonlyMap<string, { injuredUntil: string | null }> | null | undefined): number {
+  return details?.size ? riderIds.filter((id) => injuredOn(details.get(id)?.injuredUntil, start)).length : 0;
+}
+
+/** Udtagne pr. loeb, der stadig er skadet paa loebets foerste dag (serverens regel: ogsaa selve slutdagen er han ude). */
+export function injuredCounts(
+  entries: SeasonEntry[],
+  races: Array<Pick<SeasonRace, "id" | "gameDayStart">>,
+  dates: Map<number, string>,
+  details: ReadonlyMap<string, { injuredUntil: string | null }> | null | undefined,
+  today: string,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!details?.size) return out;
+  const startOf = new Map(races.map((r) => [r.id, dates.get(r.gameDayStart) ?? today]));
+  for (const e of entries ?? []) {
+    if (injuredOn(details.get(e.riderId)?.injuredUntil, startOf.get(e.raceId))) out.set(e.raceId, (out.get(e.raceId) ?? 0) + 1);
+  }
+  return out;
+}
+
+/** Kommende loeb, og hvor mange af dem der mangler en fuld trup. `running` er dem, holdet koerer (ikke afmeldte). */
+export function squadNeed(
+  races: SeasonRace[],
+  ctx: { counts: Map<string, number>; injured?: Map<string, number>; withdrawn?: Set<string>; dates?: Map<number, string>; until?: string },
+): { races: number; running: number; need: number } {
+  const states = races
+    .filter((r) => !isRacePast(r) && (ctx.until == null || (ctx.dates?.get(r.gameDayStart) ?? "9999") <= ctx.until))
+    .map((r) => raceReadiness(r, ctx.counts.get(r.id) ?? 0, ctx.withdrawn, ctx.injured?.get(r.id) ?? 0).state);
+  return {
+    races: states.length,
+    running: states.filter((s) => s !== "withdrawn" && s !== "didNotStart").length,
+    need: states.filter((s) => s === "missing").length,
+  };
 }
 
 export interface WeekGroup {
@@ -639,7 +760,8 @@ export function scopeRaces(
   const editable = [...open].sort(byCalendar).filter((r) => !r.lineupLocked && !ctx.withdrawn.has(r.id));
   const next = editable[0];
   if (scope === "missing") {
-    // Det foerste loeb, der mangler ryttere. Er det selve "naeste loeb", er omfanget tomt: det staar der allerede.
+    // Det foerste loeb med tomme pladser, samme regel som actionTargets: en skadet rytters plads er ikke
+    // tom, saa assistenten kan ikke fylde den. Er det selve "naeste loeb", er omfanget tomt: det staar der allerede.
     const missing = ctx.counts ? editable.find((r) => raceReadiness(r, ctx.counts?.get(r.id) ?? 0, ctx.withdrawn).missing > 0) : undefined;
     return missing && missing !== next ? [missing] : [];
   }
@@ -761,6 +883,15 @@ export function proposalsToDraft(
 }
 
 /**
+ * Udtagelsen for ét loeb, som kladden viser den og et Gem sender den. En rydning baerer altid spillerens
+ * maerke (#9504), ogsaa naar loebet gemmes for sig: uden det maa assistenten fylde loebet igen.
+ */
+export function draftSelection(view: SeasonEntry[], raceId: string, kind: BulkKind): Selection {
+  const squad = selectionFromEntries(view.filter((e) => e.raceId === raceId));
+  return kind === "clear" ? clearSquad(squad, squad.riderIds) : squad;
+}
+
+/**
  * Det et Gem af kladden SENDER: masse-gemmets aendringer (assistent og rydning) og afmeldingerne,
  * plus pr. loeb den udtagelse serveren gemmer. Svaret afstemmes mod dette oejebliksbillede.
  */
@@ -778,8 +909,7 @@ export function draftSubmission(
       withdrawIds.push(raceId);
       continue;
     }
-    const squad = selectionFromEntries(view.filter((e) => e.raceId === raceId));
-    const sel = kind === "clear" ? clearSquad(squad, squad.riderIds) : squad; // #9504: tom = ryddet af spilleren
+    const sel = draftSelection(view, raceId, kind);
     selections.set(raceId, sel);
     changes.push({ raceId, ...toPutBody(sel, sel.luxuryHelperId != null) });
   }
@@ -1042,6 +1172,8 @@ export interface SquadRow {
   trainNowLocked: boolean;
   /** Navnet paa det overlappende loeb rytteren er udtaget til. */
   busyIn: string | null;
+  /** Assistenten har sat ham i `busyIn`: han kan vaelges her og flyttes ved gem. */
+  movable?: boolean;
   rating: number | null;
   ratingRole: string | null;
   form: number | null;
@@ -1120,11 +1252,13 @@ export function buildSquadRows(
   payload: SelectionPayload,
   stageTypes: string[],
   bestRole: (flat: Record<string, unknown>) => { rating: number | null; role: string | null },
+  movableIds: ReadonlySet<string> = new Set(),
 ): SquadRow[] {
   const bound = new Map((payload.bound_riders ?? []).map((b) => [b.rider_id, b.bound_race_name ?? ""]));
   const locked = new Set(payload.trainNowLock?.riderIds ?? []);
   return (payload.riders ?? []).map((r) => {
     const busyIn = bound.has(r.id) ? bound.get(r.id) || "-" : null;
+    const movable = busyIn != null && movableIds.has(r.id);
     const trainNowLocked = locked.has(r.id);
     const injured = r.injured === true;
     const overAge = r.overAge === true;
@@ -1133,12 +1267,13 @@ export function buildSquadRows(
     return {
       id: r.id,
       name: r.name,
-      selectable: !injured && !overAge && !outgoing && !busyIn && !trainNowLocked,
+      selectable: !injured && !overAge && !outgoing && (!busyIn || movable) && !trainNowLocked,
       injured,
       overAge,
       outgoing,
       trainNowLocked,
       busyIn,
+      ...(movable ? { movable } : {}),
       rating: best?.rating ?? null,
       ratingRole: best?.role ?? null,
       type: r.primaryType ?? null,
@@ -1314,7 +1449,8 @@ export function suggestSquad(args: {
   // Ryttere laast af Train now kan hverken tages ind eller ud (serveren afviser begge): de bliver.
   const lockedIds = lockedPicks(rows, args.current);
   const pool = rows
-    .filter((r) => r.selectable)
+    // En rytter, der staar i et andet loeb, flyttes kun, naar spilleren selv vaelger ham.
+    .filter((r) => r.selectable && !r.movable)
     .sort((a, b) => (b.routeMatch ?? -1) - (a.routeMatch ?? -1) || (b.form ?? -1) - (a.form ?? -1) || a.id.localeCompare(b.id))
     .slice(0, Math.max(0, max - lockedIds.length));
   const riderIds = [...lockedIds, ...pool.map((r) => r.id)];
@@ -1384,7 +1520,7 @@ export function copySquadFrom(args: {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const lockedIds = lockedPicks(rows, args.current);
   const candidates = source.filter((e) => !lockedIds.includes(e.riderId));
-  const kept = candidates.filter((e) => byId.get(e.riderId)?.selectable).slice(0, Math.max(0, max - lockedIds.length));
+  const kept = candidates.filter((e) => byId.get(e.riderId)?.selectable && !byId.get(e.riderId)?.movable).slice(0, Math.max(0, max - lockedIds.length));
   let sel: Selection = { ...EMPTY_SELECTION, riderIds: [...lockedIds, ...kept.map((e) => e.riderId)], freeRoleIds: [] };
   if (args.current) {
     for (const id of lockedIds) {

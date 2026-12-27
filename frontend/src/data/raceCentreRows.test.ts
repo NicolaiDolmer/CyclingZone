@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { joinSlots, NO_ROWS, nonStarters, parseSelection, ridingDivisions, toSlot, type RaceRow } from "./raceCentreRows.ts";
 
-const race = (over: Partial<RaceRow> = {}): RaceRow => ({ id: "r", name: "Løb", stages: 3, stages_completed: 1, status: "scheduled", league_division_id: 2, squad: null, ...over });
+const race = (over: Partial<RaceRow> = {}): RaceRow => ({ id: "r", name: "Løb", stages: 3, stages_completed: 1, status: "scheduled", race_type: "stage_race", league_division_id: 2, squad: null, ...over });
 const row = { race_id: "r", stage_number: 2, scheduled_at: "2026-08-17T14:15:00Z" };
 
 test("en trup, der kun træner, giver ingen løb i holdets dag", () => {
@@ -28,6 +28,7 @@ test("ude før etapen: væk fra holdet; udgået under etapen: står der endnu, s
     abandons: [out("a", 1, "crash"), out("b", 2, "illness"), out("c", 2, "crash"), out("d", 3, "crash"), out("e", 1, "crash", "x")],
   };
   assert.deepEqual(toSlot(row, race(), own).riderIds, ["c", "d", "e"]);
+  assert.deepEqual(toSlot(row, race(), own).outEarlier, [{ riderId: "a", stage: 1 }], "udgået på en tidligere etape; syg før start er ikke en hemmelighed");
 });
 
 test("skadet ved start på 1. etape: ikke med; styrtet undervejs: står der endnu", () => {
@@ -70,7 +71,8 @@ test("en etape uden sit løb udelades i stedet for at stå uden navn", () => {
 });
 
 test("udtagelsen: antal og mål, og null når den ikke kan aflæses", () => {
-  assert.deepEqual(parseSelection({ enabled: true, size: { min: 3, max: 4 }, selection: { rider_ids: ["a", "b", "c", "d"] } }), { selected: 4, max: 4, complete: true, absence: null });
+  assert.deepEqual(parseSelection({ enabled: true, size: { min: 3, max: 4 }, selection: { rider_ids: ["a", "b", "c", "d"] } }), { selected: 4, max: 4, complete: true, absence: null, locked: false });
+  assert.equal(parseSelection({ enabled: true, lineup_locked: true, size: { max: 7 }, selection: null })?.locked, true);
   assert.equal(parseSelection({ enabled: true, size: { min: 3, max: 4 }, selection: null })?.complete, false);
   assert.equal(parseSelection({ enabled: false, size: { max: 4 } }), null);
   assert.equal(parseSelection({}), null);

@@ -24,14 +24,12 @@ import RaceLevelBadge from "../RaceLevelBadge.tsx";
 import { asStory, castFrom, formatClock, isTimeTrialStory, namesList, replayGroupsAt, wholeStageFrames, type RaceStory, type ReplayGroup, type StorySnapshot } from "../stagePageV2/raceStoryModel.ts";
 import { Section } from "../stagePageV2/ui.ts";
 import LeadProfile from "./LeadProfile.tsx";
+import { LiveBadge, LiveMeter, STORY_RETRY } from "./LiveProgress.tsx";
 import { useStageProfile, type CentreDivision } from "../../../data/raceCentreData.ts";
 import { liveGroups, type CentreRace, type SelectionStatus } from "./raceCentreModel.ts";
-import { raceAction, raceHref, raceMeta, startText } from "./raceCentreText.ts";
+import { NAME_LINK, raceAction, raceHref, raceMeta, startsOnOwnToday, startText } from "./raceCentreText.ts";
 
 const riderOutBy = riderOutByJs as unknown as (story: RaceStory, at: StorySnapshot) => (riderId: string, km: number) => boolean;
-/** Resultatet skrives lidt før historien, så en manglende historie hentes igen: tæt i tre minutter,
- * derefter én gang i minuttet, så længe løbet er live. */
-const STORY_RETRY = { everyMs: 15_000, times: 12, thenEveryMs: 60_000 };
 /** Holdets egne ryttere nævnes alle: der er højst en løbstrup. */
 const NAMES_SHOWN = 8;
 
@@ -43,7 +41,7 @@ function Heading({ race, divisions, badge, aside, action }: Omit<Shared, "nowMs"
     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1 basis-60">
         <div className="flex flex-wrap items-center gap-2">{badge}<RaceLevelBadge squad={race.squad} /></div>
-        <h2 className="m-0 mt-2 text-xl font-semibold text-cz-1 wrap-anywhere">{race.raceName}</h2>
+        <h2 className="m-0 mt-2 text-xl font-semibold text-cz-1 wrap-anywhere"><Link to={raceHref(race)} className={`inline-block ${NAME_LINK}`}>{race.raceName}</Link></h2>
         <p className="m-0 mt-1 text-[13px] text-cz-2">{raceMeta(race, divisions, t)}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 max-sm:w-full max-sm:justify-between">{aside}{action}</div>
@@ -92,39 +90,46 @@ export function LiveRace({ race, divisions, nowMs }: Shared) {
     const outIds = new Set(race.riderIds.filter((id) => isOut(id, km)));
     const morning = morningFromStory(story);
     const isBreakaway = (g: ReplayGroup) => g.groupId.startsWith("breakaway") && splitBreakawayRiders(g.riderIds, morning).label !== "group_ahead";
-    return { ...liveGroups(replayGroupsAt(story, frames, km, cast), { isBreakaway, outIds }), out: [...outIds] };
+    return { ...liveGroups(replayGroupsAt(story, frames, km, cast), { isBreakaway, outIds, ownIds: race.riderIds }), out: [...outIds] };
   }, [story, km, timeTrial, frames, cast, race.riderIds]);
 
   const event = km == null ? null : latestFilmEvent(honest, km);
   const described = event ? describeEvent(event, { riderNameById: names }) : null;
   const list = (ids: string[]) => namesList(ids, cast, NAMES_SHOWN) || t("stagePageV2.story.group.riders", { count: ids.length });
   const kmText = (value: number) => formatNumber(Math.round(value * 10) / 10, { maximumFractionDigits: 1 });
-  const elsewhere = live?.pelotonKnown
+  // Hvem der er udgået, ved vi, også når feltet er kørt i stykker: de må ikke stå som kørende igen.
+  const riding = live ? race.riderIds.filter((id) => !live.out.includes(id)) : race.riderIds;
+  const elsewhere = live
     ? [
-        live.ahead.length > 0 && t("raceCentre.v2.riders.ahead", { names: list(live.ahead) }),
-        live.behind.length > 0 && t("raceCentre.v2.riders.behind", { names: list(live.behind) }),
+        !live.pelotonKnown && live.out.length > 0 && riding.length > 0 && list(riding),
+        live.pelotonKnown && live.ahead.length > 0 && t("raceCentre.v2.riders.ahead", { names: list(live.ahead) }),
+        live.pelotonKnown && live.behind.length > 0 && t("raceCentre.v2.riders.behind", { names: list(live.behind) }),
         live.out.length > 0 && t("raceCentre.v2.riders.out", { names: list(live.out) }),
       ].filter((line): line is string => Boolean(line))
     : [];
 
   return (
-    <section aria-label={race.raceName}><Section>
+    <section aria-label={race.raceName}><Section className="border-cz-danger/40!">
       <Heading
         race={race} divisions={divisions}
-        badge={<Badge tone="danger" icon={<span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />}>{t("raceCentre.state.live")}</Badge>}
-        aside={km != null && distanceKm && !timeTrial
-          ? <p data-km-to-go className="m-0 font-data text-xl font-bold tabular-nums text-cz-1">{t("raceCentre.v2.kmToGo", { km: formatNumber(Math.max(0, Math.round(distanceKm - km))) })}</p>
-          : <p className="m-0 font-data text-sm tabular-nums text-cz-2">{startText(race.scheduledMs, nowMs, t)}</p>}
+        badge={<LiveBadge />}
+        aside={(
+          <div>
+            {km != null && distanceKm && !timeTrial && <p data-km-to-go className="m-0 font-data text-xl font-bold tabular-nums text-cz-1">{t("raceCentre.v2.kmToGo", { km: formatNumber(Math.max(0, Math.round(distanceKm - km))) })}</p>}
+            <p className="m-0 mt-0.5 text-[13px] tabular-nums text-cz-2">{startText(race.scheduledMs, nowMs, t)}</p>
+          </div>
+        )}
         action={<Link to={raceHref(race)} className={buttonClass()}><PlayIcon size={14} aria-hidden="true" />{t("raceCentre.action.watchLive")}</Link>}
       />
       <LeadProfile profile={profile} progressKm={timeTrial ? null : km} marks={live?.marks} />
-      {live?.gap && (
-        <p data-gap className="m-0 mt-3 text-sm tabular-nums text-cz-1">
-          {t(`raceCentre.v2.gap.${live.gap.name}${live.gap.km == null ? "" : "Km"}`, { gap: formatClock(live.gap.seconds), km: live.gap.km == null ? "" : kmText(live.gap.km) })}
-        </p>
-      )}
-      {!described && !loading && <p className="m-0 mt-3 text-sm text-cz-1">{t("raceCentre.card.liveNoFilm")}</p>}
-      <dl className="m-0 mt-4 grid gap-4 border-t border-cz-border pt-4 sm:grid-cols-3">
+      <LiveMeter race={race} nowMs={nowMs} className="mt-4" />
+      {/* Én linje med fast plads, så kortet ikke hopper, når historien kommer. */}
+      <p className="m-0 mt-3 min-h-5 text-sm tabular-nums text-cz-1">
+        {live?.gap ? (
+          <span data-gap>{t(`raceCentre.v2.gap.${live.gap.name}${live.gap.km == null ? "" : "Km"}`, { gap: formatClock(live.gap.seconds), km: live.gap.km == null ? "" : kmText(live.gap.km) })}</span>
+        ) : !described && !loading ? t("raceCentre.card.liveNoFilm") : null}
+      </p>
+      <dl className={`m-0 mt-4 grid content-start gap-4 border-t border-cz-border pt-4 sm:min-h-16 sm:grid-cols-3 ${loading ? "max-sm:min-h-44" : ""}`}>
         <Field title={t("raceCentre.v2.riders.title")}>
           {elsewhere.length ? elsewhere.map((line) => <span key={line} className="block">{line}</span>)
             : live?.pelotonKnown && live.inPeloton.length ? t("raceCentre.v2.riders.allInPeloton")
@@ -158,9 +163,10 @@ export function NoRaceToday() {
 export function NextRace({ race, divisions, nowMs, selection, today }: Shared & { selection: SelectionStatus | null | undefined; today: boolean }) {
   const { t } = useTranslation("races");
   const profile = useStageProfile(race.raceId, race.stageNumber);
+  const action = raceAction(race, true, selection, t);
   return (
     <section aria-label={race.raceName}><Section>
-      {!today && <NoRaceToday />}
+      {!today && !startsOnOwnToday(race.scheduledMs, nowMs) && <NoRaceToday />}
       <Heading
         race={race} divisions={divisions}
         badge={<Badge icon={<ClockIcon size={12} aria-hidden="true" />}>{t("raceCentre.state.upcoming")}</Badge>}
@@ -171,7 +177,9 @@ export function NextRace({ race, divisions, nowMs, selection, today }: Shared & 
           </div>
         )}
         action={today
-          ? <Link to={raceHref(race)} className={buttonClass({ variant: "secondary" })}>{raceAction(race, true, selection, t)}</Link>
+          ? action === undefined
+            ? <span aria-hidden="true" className={`invisible ${buttonClass({ variant: "secondary" })}`}>{t("raceCentre.action.reviewTactics")}</span>
+            : <Link to={raceHref(race)} className={buttonClass({ variant: "secondary" })}>{action}</Link>
           : <Link to="/planning" className={buttonClass({ variant: "secondary" })}>{t("raceCentre.v2.openPlanning")}</Link>}
       />
       <LeadProfile profile={profile} />

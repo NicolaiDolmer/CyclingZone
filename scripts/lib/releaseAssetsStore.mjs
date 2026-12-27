@@ -129,6 +129,10 @@ export function isStrictProductionBuild(env = process.env) {
  *   { kind: "supabase", url, key }      prod-bucketen
  *   { kind: "none", reason }            intet lager: spring over
  *
+ * SUPABASE_SECRET_KEY læses først: det er den nøgle, Supabase-koblingen hos
+ * Vercel selv holder opdateret. En nøgle, der er rettet i hånden i et af de
+ * andre felter, slår ikke igennem i et byg.
+ *
  * Nøglen logges aldrig og indgår aldrig i en fejlbesked.
  */
 export function resolveStoreConfig(env = process.env) {
@@ -139,9 +143,9 @@ export function resolveStoreConfig(env = process.env) {
     return { kind: "none", reason: "CZ_RELEASE_ASSETS_DISABLE=1" };
   }
   const url = env.CZ_RELEASE_ASSETS_SUPABASE_URL || env.SUPABASE_URL || env.VITE_SUPABASE_URL || "";
-  const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || "";
+  const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || "";
   if (!url || !key) {
-    const missing = [!url && "SUPABASE_URL", !key && "SUPABASE_SERVICE_ROLE_KEY"].filter(Boolean).join(" + ");
+    const missing = [!url && "SUPABASE_URL", !key && "SUPABASE_SECRET_KEY"].filter(Boolean).join(" + ");
     return { kind: "none", reason: `${missing} mangler i miljøet` };
   }
   return { kind: "supabase", url: url.replace(/\/+$/, ""), key };

@@ -17,6 +17,7 @@ const PROD_LIKE = Object.freeze({
   PATH: "/usr/bin",
   CZ_RELEASE_ASSETS_SUPABASE_URL: "https://rigtigt-projekt.supabase.co",
   SUPABASE_URL: "https://rigtigt-projekt.supabase.co",
+  SUPABASE_SECRET_KEY: "rigtig-hemmelig-noegle",
   SUPABASE_SERVICE_ROLE_KEY: "rigtig-servicenoegle",
   CZ_RELEASE_ASSETS_UPLOAD: "1",
   SENTRY_AUTH_TOKEN: "rigtigt-token",

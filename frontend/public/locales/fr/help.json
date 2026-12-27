@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Déroulement de la saison",
         "steps": [
-          "L'admin ferme la période des transferts et lance une nouvelle saison.",
+          "Au changement de saison, la saison se termine et la suivante s'ouvre juste après.",
           "Au début de la saison : les transferts en attente sont traités, l'argent du sponsor est versé en premier, puis les intérêts d'emprunt et les salaires sont déduits (chaque salaire est figé à la signature et ne change pas tant que tu ne signes ou ne prolonges pas à nouveau).",
           "Les courses sont simulées par le moteur de course de Cycling Zone, qui simule chaque étape et écrit automatiquement les résultats.",
           "À la fin de la saison : les points sont comptés, la prime de division est versée, la promotion/relégation est décidée (chaque saison), et les plans de la direction sont évalués. Les salaires et les intérêts ne sont plus déduits en fin de saison. Ils ont été déplacés au début de la saison suivante (v3.78)."
@@ -568,7 +568,7 @@
       },
       "raceCentre": {
         "title": "Centre des courses",
-        "text": "Le Centre des courses rassemble toutes les courses du jour sur une seule page. Tes propres courses viennent en premier : les courses en direct montrent la dernière action et une entrée Regarder en direct, les courses à venir montrent un compte à rebours et si ta composition est prête, et les courses terminées montrent le podium plus ton meilleur coureur. Un bandeau Autour des divisions en dessous montre les résultats du jour ailleurs. Tu le trouveras dans le menu sous Courses."
+        "text": "Le Centre des courses rassemble toutes les courses du jour sur une seule page. Ta course en direct est en haut avec le profil de l'étape. Sur les étapes en ligne, tu vois aussi l'écart avec le peloton et la position de tes coureurs. Sans course en direct, tu vois ta prochaine course et si ta composition est prête. Vient ensuite le reste de ta journée, et les courses terminées montrent les trois premiers et ton meilleur coureur. Sous Tu suis aussi, choisis les autres divisions à voir. Ouvre Autour des divisions pour toutes les autres courses du jour."
       },
       "finalKilometre": {
         "title": "Le dernier kilomètre",
@@ -1677,7 +1677,7 @@
           ],
           [
             "Saison commencée",
-            "L'admin a lancé une nouvelle saison"
+            "Une nouvelle saison a commencé"
           ],
           [
             "Résultats validés",
@@ -1938,7 +1938,7 @@
       },
       "oppositeOrders": {
         "title": "Des ordres qui tirent en sens inverse",
-        "text": "Un coureur ne peut pas recevoir deux ordres qui tirent en sens inverse sur la même étape. Dans un plan d'étape, il fait une tâche à la fois, et un plan qui commence par Prendre l'échappée ne peut pas passer à Train de sprint plus tard. Dans les courses aux anciennes règles, où il n'y a pas de plan d'étape, quatre combinaisons sont bloquées : Autobus avec Tenter l'échappée, Autobus avec Train de sprint, Travailler avec Tenter l'échappée pour un équipier ou un chasseur d'échappée, et Train de sprint avec Tenter l'échappée. Le choix qui entrerait en conflit est grisé, avec une courte ligne qui dit pourquoi. Un ordre enregistré avant cette règle peut toujours être désactivé, c'est donc toi qui choisis lequel reste. Train de sprint ne compte que si un coureur de ton équipe a le rôle Sprinteur sur l'étape, et jamais pour ce coureur."
+        "text": "Un coureur ne peut pas recevoir deux ordres qui tirent en sens inverse sur la même étape. Dans un plan d'étape, il fait une tâche à la fois, et un plan qui commence par Prendre l'échappée ne peut pas passer à Train de sprint plus tard. Dans les courses aux anciennes règles, où il n'y a pas de plan d'étape, quatre combinaisons sont bloquées : Autobus avec Tenter l'échappée, Autobus avec Train de sprint, Travailler avec Tenter l'échappée pour un équipier ou un chasseur d'échappée, et Train de sprint avec Tenter l'échappée. Le choix qui entrerait en conflit est grisé, avec une courte ligne qui dit pourquoi. Un ordre enregistré avant cette règle peut toujours être désactivé, c'est donc toi qui choisis lequel reste. Un train de sprint, ce sont tes équipiers qui roulent devant le sprinteur et l'emmènent jusqu'au sprint. Train de sprint ne compte que si un coureur de ton équipe a le rôle Sprinteur sur l'étape, et jamais pour ce coureur."
       },
       "effortSteps": {
         "title": "Paliers d'effort",
@@ -1984,6 +1984,10 @@
         "title": "Observer les autres divisions",
         "text": "Passe le hub des courses sur “Ma division” ou “Autres divisions” pour parcourir en lecture seule les prochaines listes de départ de n'importe quel groupe. Les listes de départ ouvrent sept jours avant chaque course et n'affichent que les effectifs bruts (quels coureurs une équipe a engagés), tu peux donc évaluer le peloton attendu. Les rôles, la forme et la fatigue restent masqués, et les courses plus éloignées restent verrouillées jusqu'à l'ouverture de leur liste de départ."
       },
+      "scoutingNewPlanning": {
+        "title": "Observer les autres divisions",
+        "text": "Ouvre une course sur la page de planification et choisis Listes de départ pour voir qui court. Autres divisions t'emmène vers les prochaines listes de départ de n'importe quel groupe, en lecture seule. Les listes de départ ouvrent sept jours avant chaque course et n'affichent que les effectifs bruts (quels coureurs une équipe a engagés), tu peux donc évaluer le peloton attendu. Les rôles, la forme et la fatigue restent masqués, et les courses plus éloignées restent verrouillées jusqu'à l'ouverture de leur liste de départ."
+      },
       "spoilerShield": {
         "title": "Bouclier anti-spoiler",
         "text": "Le bouclier anti-spoiler garde les vainqueurs et les classements hors de tes notifications jusqu'à ce que tu décides de regarder. Active-le dans Paramètres, sous Notifications, dans la carte Résultats et spoilers (Bouclier anti-spoiler pour toutes les courses). Il est désactivé par défaut. Avec le bouclier activé, la boîte de réception, la cloche et les notifications du navigateur disent seulement qu'une étape est terminée. Elles ne nomment ni vainqueur ni place. La nouvelle page de course ajoute un interrupteur pour chaque course et y masque le résultat jusqu'à ce que tu appuies sur Afficher les résultats. Tant que la nouvelle page de course n'est pas activée pour toi, la page de course affiche le résultat comme avant."
@@ -2028,7 +2032,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "Qu'est-ce que le planificateur de saison ?",
-      "a": "Le planificateur de saison est l'endroit où tu planifies les pics de forme de tout ton effectif. Tu le trouves sous Forme dans Saison sur la page de planification : une ligne par coureur, avec une liste déroulante où tu choisis la course pour laquelle il a son pic. Sur ordinateur, la courbe au-dessus de la liste montre le même plan, et tu peux la faire glisser. La forme se gagne par l'entraînement lors de la préparation, un pic que tu prépares rapporte donc plus qu'un pic laissé au hasard. Chaque coureur peut avoir un pic pour jusqu'à deux courses par saison, et la course cible doit être dans le calendrier de ta division."
+      "a": "Le planificateur de saison est l'endroit où tu planifies les pics de forme de tout ton effectif. Tu le trouves sous Forme dans Saison sur la page de planification : une ligne par coureur, avec une liste déroulante où tu choisis la course pour laquelle il a son pic. Sur ordinateur, passe d'Effectif à Saison pour voir le même plan sous forme de courbe, que tu peux faire glisser. La forme se gagne par l'entraînement lors de la préparation, un pic que tu prépares rapporte donc plus qu'un pic laissé au hasard. Chaque coureur peut avoir un pic pour jusqu'à deux courses par saison, et la course cible doit être dans le calendrier de ta division."
     },
     "peakWhatItDoes": {
       "q": "À quoi sert un pic ?",

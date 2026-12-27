@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Seizoensverloop",
         "steps": [
-          "De beheerder sluit de transferperiode en start een nieuw seizoen.",
+          "Bij de seizoenswissel eindigt het seizoen en gaat het volgende meteen daarna open.",
           "Bij de seizoensstart: lopende transfers worden verwerkt, sponsorgeld wordt als eerste uitbetaald, daarna worden leningrente en salarissen afgeschreven (elk salaris wordt bij het tekenen vastgezet en verandert niet tot je opnieuw tekent of verlengt).",
           "Koersen worden gereden door de koersmotor van Cycling Zone, die elke etappe simuleert en de uitslagen automatisch wegschrijft.",
           "Aan het einde van het seizoen: punten worden opgeteld, de divisiebonus wordt uitbetaald, promotie/degradatie wordt bepaald (elk seizoen) en bestuursplannen worden beoordeeld. Salarissen en rente worden niet meer aan het einde van het seizoen afgeschreven. Die zijn verplaatst naar de start van het volgende seizoen (v3.78)."
@@ -568,7 +568,7 @@
       },
       "raceCentre": {
         "title": "Koerscentrum",
-        "text": "Het Koerscentrum verzamelt alle koersen van vandaag op één pagina. Je eigen koersen komen eerst: live koersen tonen de laatste actie en een ingang Live kijken, komende koersen tonen een aftelling en of je opstelling klaar is, en afgelopen koersen tonen het podium plus je beste renner. Een strook Rond de divisies eronder toont de uitslagen van vandaag elders. Je vindt het in het menu onder Koersen."
+        "text": "Het Koerscentrum verzamelt alle koersen van vandaag op één pagina. Je live koers staat bovenaan met het etappeprofiel. In ritten in lijn zie je ook het verschil met het peloton en waar je renners rijden. Is er geen koers live, dan zie je je volgende koers en of je opstelling klaar is. Daarna volgt de rest van je dag, en afgelopen koersen tonen de top drie en je beste renner. Onder Je volgt ook kies je welke andere divisies je wilt zien. Open Rond de divisies voor alle andere koersen van vandaag."
       },
       "finalKilometre": {
         "title": "De laatste kilometer",
@@ -1677,7 +1677,7 @@
           ],
           [
             "Seizoen begonnen",
-            "De beheerder heeft een nieuw seizoen gestart"
+            "Er is een nieuw seizoen gestart"
           ],
           [
             "Uitslagen goedgekeurd",
@@ -1829,7 +1829,7 @@
       },
       "joinRaces": {
         "title": "Mijn jeugdteam heeft geen plek in een groep. Hoe doe ik mee?",
-        "text": "Open de pagina van het U23-team of Juniorenteam en druk op Deelnemen aan koersen op het tabblad Deelnemen. Je kunt je altijd inschrijven, en je inschrijving blijft staan tot je een plek krijgt of annuleert. Voor een plek heb je minstens 6 renners in dat team nodig die jong genoeg zijn voor zijn koersen. Geblesseerde renners tellen mee, een renner die naar een ander team vertrekt niet. Je neemt de plek van een AI-team over en begint met 0 punten. Is er nu geen plek vrij, dan kom je in de rij, en wie het langst wacht gaat voor. Een AI-team dat midden in een koers zit, houdt zijn plek tot de koers klaar is. Je kunt annuleren terwijl je wacht. Een team op Alleen trainen gaat naar Aan koersen deelnemen zodra het zijn plek krijgt."
+        "text": "Open de pagina van het U23-team of Juniorenteam en druk op Deelnemen aan koersen op het tabblad Deelnemen. Je kunt je altijd inschrijven, en je inschrijving blijft staan tot je een plek krijgt of annuleert. Voor een plek heb je minstens 6 renners in dat team nodig die jong genoeg zijn voor zijn koersen. Geblesseerde renners tellen mee, een renner die naar een ander team vertrekt, niet. Je neemt de plek van een AI-team over en begint met 0 punten. Is er nu geen plek vrij, dan kom je in de rij, en wie het langst wacht gaat voor. Een AI-team dat midden in een koers zit, houdt zijn plek tot de koers klaar is. Je kunt annuleren terwijl je wacht. Een team op Alleen trainen gaat naar Aan koersen deelnemen zodra het zijn plek krijgt."
       }
     },
     "facilities": {
@@ -1938,7 +1938,7 @@
       },
       "oppositeOrders": {
         "title": "Orders die tegen elkaar in gaan",
-        "text": "Een renner kan op dezelfde etappe geen twee orders krijgen die tegen elkaar in gaan. In een etappeplan doet hij één taak tegelijk, en een plan dat begint met Mee in de vlucht kan later niet overschakelen op Sprinttrein. In koersen met oudere regels, waar geen etappeplan is, zijn vier combinaties geblokkeerd: Grupetto met Probeer de ontsnapping, Grupetto met Sprinttrein, Werken met Probeer de ontsnapping voor een knecht of ontsnappingsjager, en Sprinttrein met Probeer de ontsnapping. De keuze die zou botsen is grijs, met een korte regel waarom. Een order die vóór deze regel is opgeslagen, kun je altijd uitzetten, zodat jij kiest welke blijft. Sprinttrein telt alleen als een renner van je ploeg de rol Sprinter op de etappe heeft, en nooit voor die renner zelf."
+        "text": "Een renner kan op dezelfde etappe geen twee orders krijgen die tegen elkaar in gaan. In een etappeplan doet hij één taak tegelijk, en een plan dat begint met Mee in de vlucht kan later niet overschakelen op Sprinttrein. In koersen met oudere regels, waar geen etappeplan is, zijn vier combinaties geblokkeerd: Grupetto met Probeer de ontsnapping, Grupetto met Sprinttrein, Werken met Probeer de ontsnapping voor een knecht of ontsnappingsjager, en Sprinttrein met Probeer de ontsnapping. De keuze die zou botsen is grijs, met een korte regel waarom. Een order die vóór deze regel is opgeslagen, kun je altijd uitzetten, zodat jij kiest welke blijft. Bij een sprinttrein rijden je knechten voor de sprinter en brengen ze hem naar de sprint. Sprinttrein telt alleen als een renner van je ploeg de rol Sprinter op de etappe heeft, en nooit voor die renner zelf."
       },
       "effortSteps": {
         "title": "Inspanningstrappen",
@@ -1984,6 +1984,10 @@
         "title": "Andere divisies scouten",
         "text": "Zet het koershub op 'Mijn divisie' of 'Andere divisies' om de komende startlijsten van elke poule te bekijken, alleen-lezen. Startlijsten openen zeven dagen voor elke koers en tonen alleen brutoselecties (welke renners een team heeft ingeschreven), zodat je het verwachte veld kunt inschatten. Rollen, vorm en vermoeidheid blijven verborgen, en koersen verder weg blijven vergrendeld tot hun startlijst opent."
       },
+      "scoutingNewPlanning": {
+        "title": "Andere divisies scouten",
+        "text": "Open een koers op de planningspagina en kies Startlijsten om te zien wie er rijdt. Andere divisies brengt je naar de komende startlijsten van elke poule, alleen-lezen. Startlijsten openen zeven dagen voor elke koers en tonen alleen brutoselecties (welke renners een team heeft ingeschreven), zodat je het verwachte veld kunt inschatten. Rollen, vorm en vermoeidheid blijven verborgen, en koersen verder weg blijven vergrendeld tot hun startlijst opent."
+      },
       "spoilerShield": {
         "title": "Spoilerschild",
         "text": "Het spoilerschild houdt winnaars en plaatsen buiten je meldingen, tot jij zelf wilt kijken. Zet het aan in Instellingen, onder Meldingen, in de kaart Uitslagen en spoilers (Spoilerschild voor alle koersen). Het staat standaard uit. Met het schild aan zeggen de inbox, de bel en browsermeldingen alleen dat een etappe gereden is. Ze noemen geen winnaar en geen plaats. De nieuwe koerspagina krijgt een schakelaar voor elke koers en verbergt daar de uitslag tot je op Toon uitslagen drukt. Zolang de nieuwe koerspagina niet voor jou aanstaat, toont de koerspagina de uitslag zoals voorheen."
@@ -2028,7 +2032,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "Wat is de Seizoensplanner?",
-      "a": "In de Seizoensplanner plan je formpieken voor je hele selectie. Je vindt hem als Vorm onder Seizoen op de planningspagina: één rij per renner, met een dropdown waarin je kiest voor welke koers hij piekt. Op de computer toont de curve boven de lijst hetzelfde plan, en je kunt erin slepen. Vorm wordt verdiend met training in de voorbereiding, dus een piek waar je je op voorbereidt, loont meer dan een piek die je aan het toeval overlaat. Elke renner kan per seizoen voor maximaal twee koersen pieken, en de doelkoers moet in de kalender van je divisie staan."
+      "a": "In de Seizoensplanner plan je formpieken voor je hele selectie. Je vindt hem als Vorm onder Seizoen op de planningspagina: één rij per renner, met een dropdown waarin je kiest voor welke koers hij piekt. Schakel op een computer van Selectie naar Seizoen om hetzelfde plan als een curve te zien waarin je kunt slepen. Vorm wordt verdiend met training in de voorbereiding, dus een piek waar je je op voorbereidt, loont meer dan een piek die je aan het toeval overlaat. Elke renner kan per seizoen voor maximaal twee koersen pieken, en de doelkoers moet in de kalender van je divisie staan."
     },
     "peakWhatItDoes": {
       "q": "Wat doet een piek?",

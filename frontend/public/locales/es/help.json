@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Desarrollo de la temporada",
         "steps": [
-          "El administrador cierra el mercado de fichajes y empieza una nueva temporada.",
+          "En el cambio de temporada, la temporada termina y la siguiente se abre justo después.",
           "Al inicio de la temporada: se procesan los fichajes pendientes, primero se paga el dinero del patrocinio, luego se descuentan los intereses de los préstamos y los salarios (cada salario se fija al firmar y no cambia hasta que vuelvas a firmar o ampliar).",
           "Las carreras las ejecuta el motor de carreras de Cycling Zone, que simula cada etapa y escribe los resultados automáticamente.",
           "Al final de la temporada: se suman los puntos, se paga el bonus de división, se decide el ascenso/descenso (cada temporada) y se evalúan los planes de la directiva. Los salarios y los intereses ya no se descuentan al final de la temporada. Pasaron al inicio de la temporada siguiente (v3.78)."
@@ -568,7 +568,7 @@
       },
       "raceCentre": {
         "title": "Centro de carreras",
-        "text": "El Centro de carreras reúne en una página todas las carreras de hoy. Primero van tus propias carreras: las carreras en directo muestran lo último y una entrada para Ver en directo, las próximas muestran una cuenta atrás y si tu alineación está lista, y las terminadas muestran el podio y tu mejor ciclista. Una franja Por las divisiones debajo muestra los resultados de hoy en otras divisiones. Lo encontrarás en el menú, en Carreras."
+        "text": "El Centro de carreras reúne todas las carreras de hoy en una página. Tu carrera en directo aparece arriba con el perfil de la etapa. En las etapas en línea también ves la distancia al pelotón y dónde están tus ciclistas. Si no hay ninguna en directo, ves tu próxima carrera y si tu alineación está lista. Después viene el resto de tu día, y las carreras terminadas muestran los tres primeros y tu mejor ciclista. En También sigues eliges qué otras divisiones ver. Abre Por las divisiones para ver todas las demás carreras de hoy."
       },
       "finalKilometre": {
         "title": "El último kilómetro",
@@ -1677,7 +1677,7 @@
           ],
           [
             "Temporada iniciada",
-            "El administrador ha empezado una nueva temporada"
+            "Ha empezado una nueva temporada"
           ],
           [
             "Resultados aprobados",
@@ -1829,7 +1829,7 @@
       },
       "joinRaces": {
         "title": "Mi equipo juvenil no tiene plaza en un grupo. ¿Cómo participo?",
-        "text": "Abre la página del equipo sub-23 o júnior y pulsa Participar en carreras en la pestaña Participar. Siempre puedes inscribirte, y tu inscripción sigue en pie hasta que consigas una plaza o la canceles. Para conseguir una plaza necesitas al menos 6 ciclistas en ese equipo con edad para sus carreras. Los lesionados cuentan; un ciclista que se va a otro equipo, no. Ocupas la plaza de un equipo IA y empiezas con 0 puntos. Si ahora mismo no hay ninguna plaza libre, entras en la cola, y quien lleva más tiempo esperando va primero. Un equipo IA en plena carrera conserva su plaza hasta que termine. Puedes cancelar mientras esperas. Un equipo en Solo entrenar pasa a Participar en carreras cuando consigue su plaza."
+        "text": "Abre la página del equipo sub-23 o júnior y pulsa Unirse a las carreras en la pestaña Participar. Siempre puedes inscribirte, y tu inscripción sigue en pie hasta que consigas una plaza o la canceles. Para conseguir una plaza necesitas al menos 6 ciclistas en ese equipo lo bastante jóvenes para sus carreras. Los lesionados cuentan; un ciclista que se va a otro equipo, no. Ocupas la plaza de un equipo IA y empiezas con 0 puntos. Si ahora mismo no hay ninguna plaza libre, entras en la cola, y quien lleva más tiempo esperando va primero. Un equipo IA en plena carrera conserva su plaza hasta que termine. Puedes cancelar mientras esperas. Un equipo en Solo entrenar pasa a Participar en carreras cuando consigue su plaza."
       }
     },
     "facilities": {
@@ -1938,7 +1938,7 @@
       },
       "oppositeOrders": {
         "title": "Órdenes que tiran en sentidos opuestos",
-        "text": "Un corredor no puede recibir dos órdenes que tiran en sentidos opuestos en la misma etapa. En un plan de etapa hace una tarea cada vez, y un plan que empieza con Meterse en la fuga no puede cambiar a Tren de sprint más tarde. En las carreras con reglas anteriores, donde no hay plan de etapa, hay cuatro combinaciones bloqueadas: Grupeto con Intentar la escapada, Grupeto con Tren de sprint, Trabajar con Intentar la escapada para un gregario o un cazador de escapadas, y Tren de sprint con Intentar la escapada. La opción que chocaría aparece en gris, con una línea corta que explica por qué. Una orden guardada antes de esta regla siempre se puede desactivar, así que tú eliges cuál se queda. Tren de sprint solo cuenta cuando un ciclista de tu equipo tiene el rol Sprinter en la etapa, y nunca para ese ciclista."
+        "text": "Un corredor no puede recibir dos órdenes que tiran en sentidos opuestos en la misma etapa. En un plan de etapa hace una tarea cada vez, y un plan que empieza con Meterse en la fuga no puede cambiar a Tren de sprint más tarde. En las carreras con reglas anteriores, donde no hay plan de etapa, hay cuatro combinaciones bloqueadas: Grupeto con Intentar la escapada, Grupeto con Tren de sprint, Trabajar con Intentar la escapada para un gregario o un cazador de escapadas, y Tren de sprint con Intentar la escapada. La opción que chocaría aparece en gris, con una línea corta que explica por qué. Una orden guardada antes de esta regla siempre se puede desactivar, así que tú eliges cuál se queda. Un tren de sprint es cuando tus gregarios van delante del sprinter y lo llevan hasta el sprint. Tren de sprint solo cuenta cuando un ciclista de tu equipo tiene el rol Sprinter en la etapa, y nunca para ese ciclista."
       },
       "effortSteps": {
         "title": "Escalones de esfuerzo",
@@ -1984,6 +1984,10 @@
         "title": "Ojear otras divisiones",
         "text": "Cambia el centro de carreras a “Mi división” u “Otras divisiones” para explorar las listas de salida próximas de cualquier grupo, en modo solo lectura. Las listas de salida se abren siete días antes de cada carrera y solo muestran plantillas en bruto (qué ciclistas ha inscrito un equipo), para que puedas calcular el pelotón esperado. Los roles, la forma y la fatiga siguen ocultos, y las carreras más lejanas siguen bloqueadas hasta que se abre su lista de salida."
       },
+      "scoutingNewPlanning": {
+        "title": "Ojear otras divisiones",
+        "text": "Abre una carrera en la página de planificación y elige Listas de salida para ver quién corre. Otras divisiones te lleva a las próximas listas de salida de cualquier grupo, en modo solo lectura. Las listas de salida se abren siete días antes de cada carrera y solo muestran plantillas en bruto (qué ciclistas ha inscrito un equipo), para que puedas calcular el pelotón esperado. Los roles, la forma y la fatiga siguen ocultos, y las carreras más lejanas siguen bloqueadas hasta que se abre su lista de salida."
+      },
       "spoilerShield": {
         "title": "Escudo anti-spoiler",
         "text": "El escudo anti-spoiler deja fuera de tus avisos a los ganadores y las clasificaciones hasta que tú decidas mirar. Actívalo en Ajustes, en Notificaciones, en la tarjeta Resultados y spoilers (Escudo anti-spoiler en todas las carreras). Viene desactivado de serie. Con el escudo activado, la bandeja, la campana y las notificaciones del navegador solo dicen que una etapa ha terminado. No nombran ni al ganador ni la posición. La nueva página de carrera añade un interruptor para cada carrera y oculta ahí el resultado hasta que pulses Mostrar resultados. Mientras la nueva página de carrera no esté activada para ti, la página de carrera muestra el resultado como antes."
@@ -2028,7 +2032,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "¿Qué es el Planificador de temporada?",
-      "a": "El Planificador de temporada es donde planificas los picos de forma de toda tu plantilla. Lo encuentras como Forma en Temporada en la página de planificación: una fila por ciclista, con un desplegable donde eliges la carrera para la que alcanza su pico. En el ordenador, la curva sobre la lista muestra el mismo plan y puedes arrastrar en ella. La forma se gana entrenando en la preparación, así que un pico para el que te preparas rinde más que uno que dejas al azar. Cada ciclista puede alcanzar su pico para hasta dos carreras por temporada, y la carrera objetivo debe estar en el calendario de tu división."
+      "a": "El Planificador de temporada es donde planificas los picos de forma de toda tu plantilla. Lo encuentras como Forma en Temporada en la página de planificación: una fila por ciclista, con un desplegable donde eliges la carrera para la que alcanza su pico. En un ordenador, cambia de Plantilla a Temporada para ver el mismo plan como una curva en la que puedes arrastrar. La forma se gana entrenando en la preparación, así que un pico para el que te preparas rinde más que uno que dejas al azar. Cada ciclista puede alcanzar su pico para hasta dos carreras por temporada, y la carrera objetivo debe estar en el calendario de tu división."
     },
     "peakWhatItDoes": {
       "q": "¿Qué hace un pico?",

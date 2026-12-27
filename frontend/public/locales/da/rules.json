@@ -99,7 +99,7 @@
       "blocks": {
         "contractInherited": {
           "title": "Kontrakter følger med uændret",
-          "text": "Når en rytter skifter hold (ved transfer, bytte eller auktionssalg) overtager køberen den eksisterende kontrakt uændret. Løn og kontraktlængde genberegnes aldrig ved en handel."
+          "text": "Når en rytter skifter hold (ved transfer, bytte eller auktionssalg) overtager køberen den eksisterende kontrakt uændret. Løn og kontraktlængde genberegnes aldrig ved en handel. Der er én undtagelse. Udløber hans kontrakt ved sæsonskiftet, mens han er på auktion, giver vinderen ham en ny kontrakt."
         },
         "loansCount": {
           "title": "Lån tæller med i loftet",
@@ -136,8 +136,8 @@
           "text": "Op- og nedrykning er aktiv fra sæson {firstPromotionSeason}. Ved slutningen af hver sæson derfra rykker de øverste hold i hver division op, og de nederste hold rykker ned."
         },
         "transition": {
-          "title": "Manuelt sæsonskift",
-          "text": "At gå til en ny sæson er en bevidst manuel admin-handling, aldrig en automatisk cron. Vindue-luk, final whistle og trup-tjek forbliver automatiske."
+          "title": "Sæsonskift",
+          "text": "Ved sæsonskiftet slutter én sæson, og den næste åbner lige efter. Fra seks dage før kan du se dag og tidspunkt på Dashboard og i kalenderen under Planlægning."
         }
       }
     },

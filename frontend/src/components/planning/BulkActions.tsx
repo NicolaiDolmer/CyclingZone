@@ -348,12 +348,12 @@ export function BulkRowMark({ kind }: { kind: BulkKind | null }) {
 }
 
 /** Det aabne loeb er i kladden: truppen herunder er den gemte, indtil Gem. */
-export function BulkOpenRaceNote({ kind }: { kind: BulkKind | null }) {
+export function BulkOpenRaceNote({ kind, own = false }: { kind: BulkKind | null; own?: boolean }) {
   const { t } = useTranslation("planning");
   if (!kind) return null;
   return (
     <p className="mb-2 rounded-cz border border-cz-border bg-cz-card px-4 py-2 text-xs text-cz-2" data-testid="planning-bulk-open-note">
-      {t(`bulk.draft.open.${kind}`)}
+      {t(own && kind !== "withdraw" ? "bulk.draft.open.own" : `bulk.draft.open.${kind}`)}
     </p>
   );
 }

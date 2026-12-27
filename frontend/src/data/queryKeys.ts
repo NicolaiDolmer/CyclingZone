@@ -79,6 +79,7 @@ export const queryKeys = Object.freeze({
     ownRows: team("race-centre:own-rows"),
     trainOnly: team("race-centre:train-only"),
     next: team("race-centre:next"),
+    results: team("race-centre:results"),
   }),
   squad: Object.freeze({
     riders: team("squad:riders"),

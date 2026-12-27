@@ -21,6 +21,7 @@ test("defaultSortDir: tekst/kategori asc, numerisk desc", () => {
   assert.equal(defaultSortDir("firstname"), "asc");
   assert.equal(defaultSortDir("nationality_code"), "asc");
   assert.equal(defaultSortDir("primary_type"), "asc");
+  assert.equal(defaultSortDir("bidStatus"), "asc"); // #9329: Status på Auktioner er tekst
   assert.equal(defaultSortDir("value"), "desc");
   assert.equal(defaultSortDir("birthdate"), "desc");
 });
