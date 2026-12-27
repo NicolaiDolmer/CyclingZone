@@ -4,16 +4,16 @@
 // dagens løb og holdets egne ryttere samtidig. Udtagelse, etapeprofil og næste løb
 // hentes bagefter og kun, når de vises. Det samme gælder top 3 og holdets egne placeringer,
 // som kun hentes for løb, der er afsluttet for spilleren.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase.ts";
 import { copenhagenDayKey, copenhagenDayRange } from "../lib/raceCentre.js";
-import { planRaceResultQueries } from "../lib/raceWinnerResultType.ts";
+import { isStageRaceType, planRaceResultQueries, type RaceResultType } from "../lib/raceWinnerResultType.ts";
 import { readAll } from "../lib/readAll.ts";
 import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
 import { STAGE_PROFILE_COLUMNS } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 import type { StageProfile } from "../components/race/stagePageV2/stagePageV2Model.ts";
-import { squadOf, waitingRaceIds, type CentreRace, type CentreSlot, type ResultAnswer, type ResultRow, type SelectionStatus, type SquadKey } from "../components/race/centre/raceCentreModel.ts";
+import { canRide, raceKey, squadOf, stageResult, waitingRaceIds, type CentreRace, type CentreSlot, type ResultAnswer, type ResultRow, type SelectionStatus, type SquadKey, type StageResult } from "../components/race/centre/raceCentreModel.ts";
 import { joinSlots, NO_ROWS, parseSelection, nonStarters, ridingDivisions, toSlot, type EntryRow, type IncidentRow, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
 import { sameScopePlaceholder } from "./dashboardQueryPolicy.ts";
 import { queryKeys } from "./queryKeys.ts";
@@ -22,7 +22,7 @@ import type { DataRuntime, DataScope } from "./queryRuntime.ts";
 import { apiRead, useDataScope } from "./useDataScope.ts";
 
 const RACE_COLUMNS = "id, name, stages, stages_completed, status, race_type, league_division_id, squad";
-/** Så mange kommende etaper ses igennem efter det første løb, holdet ikke har meldt fra til. */
+/** Så mange kommende etaper læses ad gangen, til et løb, holdet kan køre med i, er fundet. */
 const NEXT_LOOKAHEAD = 60;
 /** Så længe efter en start hentes holdets ryttere igen: assistenten kan fylde op, og en syg kan blive hjemme. */
 const START_WINDOW_MS = 10 * 60_000;
@@ -46,6 +46,7 @@ function fenced<T>(runtime: DataRuntime, scope: DataScope, read: (signal: AbortS
 }
 
 const NO_SQUADS: string[] = [];
+const YOUTH_SQUADS: string[] = ["u23", "junior"];
 const NO_DIVISIONS: CentreDivision[] = [];
 /** Holdets egne ryttere, udgåede og afmeldinger i netop disse etapers løb. En udtagelse bliver
  * stående, når rytteren udgår eller ikke starter, så de læses for sig, og kun i løb, der er begyndt. */
@@ -99,7 +100,7 @@ async function readDivisions(signal: AbortSignal): Promise<CentreDivision[]> {
 export type DayState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; slots: CentreSlot[]; divisions: CentreDivision[]; ownDivisionIds: number[] };
+  | { status: "ready"; slots: CentreSlot[]; divisions: CentreDivision[]; divisionsFailed: boolean; ownDivisionIds: number[] };
 
 export function useCentreDay(nowMs: number): { day: DayState; reload: () => void } {
   const { runtime, scope, team, bootstrapLoading, error: teamError } = useDataScope();
@@ -165,23 +166,26 @@ export function useCentreDay(nowMs: number): { day: DayState; reload: () => void
 
   const noTeam = !bootstrapLoading && teamRow === null && !teamError;
   const ownRows = noTeam ? NO_ROWS : own.data;
-  // Mangler listen over divisioner eller træningsvalget, vises dagens løb alligevel: kun divisionens
-  // navn mangler, og en ungdomstrup, der kun træner, kan have løb stående.
+  // Mangler listen over divisioner eller træningsvalget, vises dagens løb alligevel. Uden listen siger
+  // siden det og kan prøve igen. Uden træningsvalget regnes en ungdomstrup kun som kørende i de løb,
+  // hvor den har ryttere: ellers kunne en trup, der kun træner, blive bedt om at udtage.
   const gaveUp = (q: { isError: boolean; isFetching: boolean }) => q.isError && !q.isFetching;
+  const divisionsFailed = divisions.data === undefined && gaveUp(divisions);
   const divisionRows = divisions.data ?? (gaveUp(divisions) ? NO_DIVISIONS : undefined);
-  const squads = noTeam ? NO_SQUADS : trainOnly.data ?? (gaveUp(trainOnly) ? NO_SQUADS : undefined);
+  const squads = noTeam ? NO_SQUADS : trainOnly.data ?? (gaveUp(trainOnly) ? YOUTH_SQUADS : undefined);
   const failed = Boolean(teamError) || [schedule, races, own].some((q) => q.isError && q.data === undefined && !q.isFetching);
   const day = useMemo((): DayState => {
     if (schedule.data && divisionRows && races.data && ownRows && squads) {
       return {
         status: "ready",
         divisions: divisionRows,
+        divisionsFailed,
         ownDivisionIds: ridingDivisions(teamRow, squads),
         slots: joinSlots(schedule.data, races.data, ownRows),
       };
     }
     return { status: failed ? "error" : "loading" };
-  }, [schedule.data, divisionRows, races.data, ownRows, squads, teamRow, failed]);
+  }, [schedule.data, divisionRows, divisionsFailed, races.data, ownRows, squads, teamRow, failed]);
 
   // Ved midnat hentes en ny dag. Den gamle bliver stående, til den nye er klar, så siden ikke
   // tømmes, og en åben vælger ikke lukkes. Kun for den samme konto.
@@ -199,7 +203,7 @@ export function useCentreDay(nowMs: number): { day: DayState; reload: () => void
 export type NextRaceState = { status: "loading" | "error" | "none" } | { status: "ready"; slot: CentreSlot };
 
 /** Holdets næste løb efter nu. Spørges der kun til, når dagen ikke har flere løb. */
-export function useNextOwnRace(divisionIds: readonly number[], enabled: boolean): { next: NextRaceState; reload: () => void } {
+export function useNextOwnRace(divisionIds: readonly number[], enabled: boolean, nowMs: number): { next: NextRaceState; reload: () => void } {
   const { runtime, scope, team } = useDataScope();
   const teamId = (team as TeamRow | null)?.id ?? null;
   const possible = teamId !== null && divisionIds.length > 0;
@@ -208,20 +212,31 @@ export function useNextOwnRace(divisionIds: readonly number[], enabled: boolean)
     queryKey: queryKeys.raceCentre.next(scope, divisionIds.join(",")),
     enabled: enabled && possible,
     queryFn: fenced(runtime, scope, async (signal): Promise<CentreSlot | null> => {
-      const rows = rowsOf<SlotRow & { race: RaceRow }>(await supabase.from("race_stage_schedule")
-        .select(`race_id, stage_number, scheduled_at, race:races!inner(${RACE_COLUMNS})`)
-        .in("race.league_division_id", [...divisionIds])
-        .gt("scheduled_at", new Date().toISOString())
-        .order("scheduled_at")
-        .limit(NEXT_LOOKAHEAD)
-        .abortSignal(signal));
-      // 0: alle etaper her er kommende, så ingen 1. etape er begyndt.
-      const own = await readOwnRows(teamId ?? "", rows, 0, signal);
-      return rows.map((r) => toSlot(r, r.race, own)).find((s) => !s.absence && !s.cancelled) ?? null;
+      const after = new Date().toISOString();
+      for (let from = 0; ; from += NEXT_LOOKAHEAD) {
+        const rows = rowsOf<SlotRow & { race: RaceRow }>(await supabase.from("race_stage_schedule")
+          .select(`race_id, stage_number, scheduled_at, race:races!inner(${RACE_COLUMNS})`)
+          .in("race.league_division_id", [...divisionIds])
+          .gt("scheduled_at", after)
+          .order("scheduled_at").order("race_id").order("stage_number")
+          .range(from, from + NEXT_LOOKAHEAD - 1)
+          .abortSignal(signal));
+        // 0: alle etaper her er kommende, så ingen 1. etape er begyndt.
+        const own = await readOwnRows(teamId ?? "", rows, 0, signal);
+        const slots = rows.map((r) => toSlot(r, r.race, own));
+        // Er løbets 1. etape ikke begyndt, kommer den før de andre og bliver selv fundet først.
+        const found = slots.find((s) => canRide(s, [], 0));
+        if (found) return found;
+        if (rows.length < NEXT_LOOKAHEAD) return null;
+      }
     }),
   }, runtime.client);
+  // En fane kan stå åben, til det fundne løb er begyndt: så er det ikke længere det næste.
+  const passed = query.data != null && query.data.scheduledMs <= nowMs;
+  const { refetch } = query;
+  useEffect(() => { if (enabled && passed) void refetch(); }, [enabled, passed, refetch]);
   const next: NextRaceState = !possible ? { status: "none" }
-    : query.data ? { status: "ready", slot: query.data }
+    : query.data && !passed ? { status: "ready", slot: query.data }
     : query.data === null ? { status: "none" }
     : { status: query.isError && !query.isFetching ? "error" : "loading" };
   return { next, reload: () => void query.refetch() };
@@ -252,33 +267,60 @@ export function useSelectionStatuses(raceIds: readonly string[]): ReadonlyMap<st
   }));
 }
 
-/** Top 3 og holdets egne placeringer i de viste, afsluttede etaper. undefined = hentes stadig, null = fejl.
- * Ændrer listen sig, bliver de kendte resultater stående, både mens det nye svar hentes, og hvis det fejler. */
-export function useStageResults(races: readonly CentreRace[]): { rows: readonly ResultRow[] | null | undefined; teamId: string | null; answer: ResultAnswer } {
-  const { runtime, scope, team } = useDataScope();
-  const teamId = (team as TeamRow | null)?.id ?? null;
-  const finished = races.filter((r) => r.state === "finished");
+interface GroupResults { rows: readonly ResultRow[]; answer: ResultAnswer; reload: () => void }
+
+/** Resultaterne for enten etapeløb eller endagsløb. Hver har sit eget svar, så en fejl i det ene ikke skjuler det andet. */
+function useGroupResults(finished: readonly CentreRace[], resultType: RaceResultType, teamId: string | null): GroupResults {
+  const { runtime, scope } = useDataScope();
+  const own = finished.filter((r) => isStageRaceType(r.raceType) === (resultType === "stage"));
+  const group = planRaceResultQueries(own)[0];
+  // Nøglen er parrene løb:etape. Løb og etapenumre hver for sig er de samme, når et løbs næste etape slutter
+  // med et nummer, et andet løb allerede har kørt, og så blev resultatet aldrig hentet.
+  const stageKey = own.map(raceKey).sort().join(",");
   const query = useQuery({
     ...queryOptions("live"),
-    queryKey: queryKeys.raceCentre.results(scope, finished.map((r) => `${r.raceId}:${r.stageNumber}`).sort().join(",")),
-    enabled: scope.ready && scope.viewerId !== null && finished.length > 0,
+    queryKey: queryKeys.raceCentre.results(scope, `${resultType}:${stageKey}`),
+    enabled: scope.ready && scope.viewerId !== null && group !== undefined,
     placeholderData: sameScopePlaceholder(scope),
     queryFn: fenced(runtime, scope, async (signal): Promise<ResultRow[]> => {
+      if (!group) return [];
       // Alle løb krydses med alle etapenumre, så svaret kan passere 1.000 rækker: læs side for side.
-      const answers = await Promise.all(planRaceResultQueries(finished).map((group) => readAll<ResultRow>(() => {
+      return readAll<ResultRow>(() => {
         const read = supabase.from("race_results").select("id, race_id, stage_number, result_type, rank, rider_id, rider_name, team_id")
           .in("race_id", group.raceIds).in("stage_number", group.stageNumbers).eq("result_type", group.resultType);
         return (teamId ? read.or(`rank.lte.3,team_id.eq.${teamId}`) : read.lte("rank", 3)).abortSignal(signal);
-      })));
-      return answers.flat();
+      });
     }),
   }, runtime.client);
-  if (query.data) return { rows: query.data, teamId, answer: query.isPlaceholderData ? "updating" : "ready" };
-  if (!query.isError) return { rows: undefined, teamId, answer: "updating" };
+  const reload = () => void query.refetch();
+  if (!group) return { rows: [], reload, answer: "ready" };
+  if (query.data) return { rows: query.data, reload, answer: query.isPlaceholderData ? "updating" : "ready" };
+  if (!query.isError) return { rows: [], reload, answer: "updating" };
   // Svaret fejlede: det, spilleren allerede har fået, bliver stående. Samme etape kan ligge i flere svar.
   const known = new Map(runtime.client.getQueriesData<ResultRow[]>({ queryKey: queryKeys.raceCentre.results(scope) })
     .flatMap(([, rows]) => rows ?? []).map((r) => [[r.race_id, r.stage_number, r.result_type, r.rank, r.rider_id].join(":"), r]));
-  return { rows: known.size > 0 ? [...known.values()] : null, teamId, answer: "failed" };
+  return { rows: [...known.values()], reload, answer: "failed" };
+}
+
+/** Top 3 og holdets egne placeringer i de viste, afsluttede etaper. `resultOf`: undefined = hentes stadig, null = fejl.
+ * Ændrer listen sig, bliver de kendte resultater stående, både mens det nye svar hentes, og hvis det fejler. */
+export function useStageResults(races: readonly CentreRace[]): { resultOf: (race: CentreRace) => StageResult | null | undefined; settled: boolean; failed: boolean; reload: () => void } {
+  const { team } = useDataScope();
+  const teamId = (team as TeamRow | null)?.id ?? null;
+  const finished = races.filter((r) => r.state === "finished");
+  const stages = useGroupResults(finished, "stage", teamId);
+  const oneDay = useGroupResults(finished, "gc", teamId);
+  const resultOf = (race: CentreRace) => {
+    const { rows, answer } = isStageRaceType(race.raceType) ? stages : oneDay;
+    return stageResult(rows, race, teamId, answer);
+  };
+  const results = finished.map(resultOf);
+  return {
+    resultOf,
+    settled: !results.includes(undefined),
+    failed: results.includes(null),
+    reload: () => { for (const group of [stages, oneDay]) if (group.answer === "failed") group.reload(); },
+  };
 }
 
 /** Etapens profil. undefined = hentes stadig, null = ingen profil. */
