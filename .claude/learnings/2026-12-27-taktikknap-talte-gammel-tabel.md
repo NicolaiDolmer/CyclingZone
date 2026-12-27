@@ -18,3 +18,7 @@ skal bruge samme regel som serverens validering (`validateSelection`), ikke en k
 **Ejer 27/12:** et hold, der ikke stiller op, får knappen "Vælg ryttere" til Hold, så længe udtagelsen er åben. Første
 udgave fjernede knappen og regnede frameldte som lukket, selv om panelet og `PUT /selection` lader dem melde sig til
 igen før låsning (#7153). Læring: reglen for "er der noget at gøre" skal læses i skrivestien, ikke gættes af tilstanden.
+
+**Fund i kontrol:** "Vælg ryttere" førte til et slukket panel, når "Træn nu" havde låst alle ryttere, for den lås ligger pr.
+rytter (`trainNowLock`) og ikke i `lineup_locked`. Knappen kræver nu mindst én rytter, der kan vælges til eller fra.
+Læring: spejl panelets regel for det enkelte felt, ikke kun panelets overordnede låse.

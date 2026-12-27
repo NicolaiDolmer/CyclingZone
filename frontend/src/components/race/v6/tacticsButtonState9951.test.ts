@@ -63,6 +63,20 @@ test("'Pick riders' kun naar Hold-fanen faktisk tager imod en udtagelse", () => 
   assert.equal(canPickRidersFrom({ ...open, withdrawn: true }), true, "et frameldt hold kan melde sig til igen foer laasning (#7153)");
 });
 
+test("'Pick riders' kun naar mindst een rytter kan vaelges til eller fra i panelet", () => {
+  const riders = [{ id: "a" }, { id: "b" }];
+  const open = { enabled: true, eligible: true, withdrawn: true, did_not_start: false, lineup_locked: false, race: { status: "scheduled" }, riders, trainNowLock: { riderIds: [] as string[] } };
+  assert.equal(canPickRidersFrom(open), true);
+  assert.equal(canPickRidersFrom({ ...open, trainNowLock: { riderIds: ["a"] } }), true, "en fri rytter er nok");
+  const allLocked = { ...open, trainNowLock: { riderIds: ["a", "b"] } };
+  assert.equal(canPickRidersFrom(allLocked), false, "Traen nu laaste alle, frameldt");
+  assert.equal(canPickRidersFrom({ ...allLocked, withdrawn: false, selection: { rider_ids: ["a"] } }), false, "Traen nu laaste alle, for faa ryttere");
+  const restBlocked = { ...open, riders: [{ id: "a", injured: true }, { id: "b" }, { id: "c", overAge: true }, { id: "d" }], bound_riders: [{ rider_id: "b" }], trainNowLock: { riderIds: ["d"] } };
+  assert.equal(canPickRidersFrom(restBlocked), false, "skadet, optaget, for gammel eller laast: intet felt er aktivt");
+  assert.equal(canPickRidersFrom({ ...restBlocked, withdrawn: false, selection: { rider_ids: ["a"] } }), true, "en udtaget, skadet rytter kan tages ud");
+  assert.equal(canPickRidersFrom({ ...restBlocked, selection: { rider_ids: ["a"] } }), false, "et frameldt hold begynder med tom udtagelse");
+});
+
 // ── Ejer 27/12: stiller holdet ikke op, foerer knappen til Hold, hvor man kan komme med i loebet ──
 
 const BEFORE = Date.parse("2026-11-12T09:00:00.000Z");

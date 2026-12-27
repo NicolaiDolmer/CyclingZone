@@ -326,14 +326,22 @@ export function tacticsButtonState({ stage, savedStages, riders, overrides, spec
  * (GET /selection), så "Pick riders" aldrig fører hen til et låst eller tomt panel.
  * Et frameldt hold kan melde sig til igen dér, indtil udtagelsen låser (#7153); et hold,
  * der ikke kom til start, kan ikke.
+ * Mindst én rytter skal kunne vælges til eller fra (samme regel som panelets felter): har
+ * "Træn nu" låst alle (#6139), er hele panelet slukket, selv om udtagelsen ikke er låst endnu.
  */
 export function canPickRidersFrom(body: unknown): boolean {
   const b = body as {
     enabled?: boolean; eligible?: boolean; did_not_start?: boolean; lineup_locked?: boolean;
-    race?: { status?: string } | null; riders?: unknown[];
+    race?: { status?: string } | null; withdrawn?: boolean;
+    riders?: { id: string; injured?: boolean; overAge?: boolean }[];
+    selection?: { rider_ids?: string[] } | null; bound_riders?: { rider_id: string }[]; trainNowLock?: { riderIds?: string[] } | null;
   } | null | undefined;
-  return b?.enabled === true && b.eligible !== false && !b.did_not_start && !b.lineup_locked
-    && b.race?.status === "scheduled" && (b.riders?.length ?? 0) > 0;
+  if (b?.enabled !== true || b.eligible === false || b.did_not_start || b.lineup_locked || b.race?.status !== "scheduled") return false;
+  const locked = new Set(b.trainNowLock?.riderIds);
+  const bound = new Set(b.bound_riders?.map((r) => r.rider_id));
+  // Et frameldt hold begynder med en tom udtagelse i panelet.
+  const picked = new Set(b.withdrawn ? [] : b.selection?.rider_ids);
+  return (b.riders ?? []).some((r) => !locked.has(r.id) && (picked.has(r.id) || (!r.injured && !r.overAge && !bound.has(r.id))));
 }
 
 /** Cellens fodlinje: kørt (vinder og egen plads), på vejen, eller planens tilstand. */

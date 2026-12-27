@@ -25,13 +25,15 @@ interface Scenario {
   specialRoles?: boolean;
   /** Holdet stiller ikke op (serverens start_outlook). */
   notStarting?: "below_min" | "withdrawn" | "did_not_start";
+  /** Ryttere, som Traen nu har laast (serverens trainNowLock). */
+  trainedNow?: string[];
   /** Kaldes, naar siden spoerger udtagelsen; et loefte holder svaret tilbage. */
   onSelection?: () => void | Promise<void>;
   v6?: boolean;
   lang?: "en" | "da";
 }
 
-async function openRace(page: Page, { oneDay = false, riders = TEAM, overrides = [], saved = [], ordersHang = false, locked = false, started = false, specialRoles = true, notStarting, onSelection, v6 = true, lang = "da" }: Scenario) {
+async function openRace(page: Page, { oneDay = false, riders = TEAM, overrides = [], saved = [], ordersHang = false, locked = false, started = false, specialRoles = true, notStarting, trainedNow = [], onSelection, v6 = true, lang = "da" }: Scenario) {
   const stages = oneDay ? 1 : 3;
   const race = {
     id: RACE_ID, name: "Tour des Alpes", race_type: oneDay ? "single" : "stage_race", race_class: "OtherWorldTourA", stages,
@@ -65,6 +67,7 @@ async function openRace(page: Page, { oneDay = false, riders = TEAM, overrides =
     await onSelection?.();
     return json(route, {
       enabled: true, eligible: true, withdrawn: notStarting === "withdrawn" || notStarting === "did_not_start", did_not_start: notStarting === "did_not_start", lineup_locked: locked || started, race, size: { min: 6, max: 7 }, availableCount: 6,
+      trainNowLock: { riderIds: trainedNow, pressedAt: trainedNow.length ? "2099-06-30T07:00:00Z" : null },
       selection: notStarting ? { rider_ids: ["a", "b"], captain_id: "a", sprint_captain_id: null, hunter_id: null, is_auto_filled: false } : null,
       riders: (notStarting === "below_min" ? SQUAD.slice(0, 4) : SQUAD).map((id, i) => ({ id, name: notStarting && i < 2 ? TEAM[i].name : `Rytter ${id.toUpperCase()}`, suitability: 50, stageSuitability: numbers.map(() => 50), form: 60, fatigue: 10, injured: false })),
     });
@@ -168,6 +171,32 @@ test("taktikknap (#9951): frameldt og laast har ingen knap, men stadig laasetide
   await page.waitForLoadState("networkidle");
   await expect(button(page)).toHaveCount(0);
   await shoot(page, "laast");
+});
+
+// Traen nu laaser rytterne foer udtagelsen laaser: er alle laast, er hele panelet slukket.
+for (const [name, notStarting] of [["for-faa-ryttere", "below_min"], ["frameldt", "withdrawn"]] as const) {
+  for (const v6 of [true, false]) {
+    test(`taktikknap (#9951): ${name}, alle laast af Traen nu, har ingen knap${v6 ? "" : " (uden v6)"}`, async ({ page }) => {
+      const answered = page.waitForResponse((res) => res.url().includes(`/api/races/${RACE_ID}/selection`));
+      await openRace(page, { notStarting, trainedNow: SQUAD, v6 });
+      if (!v6) await page.getByRole("tab", { name: "Etape", exact: true }).click();
+      await (await answered).finished();
+      await page.waitForLoadState("networkidle");
+      await expect(button(page)).toHaveCount(0);
+      if (v6) await shoot(page, `traen-nu-${name}`);
+      await page.getByRole("tab", { name: "Hold", exact: true }).click();
+      const boxes = page.getByTestId("race-selection-panel").getByRole("checkbox");
+      await expect(boxes.first()).toBeVisible();
+      await expect(boxes.and(page.locator(":enabled"))).toHaveCount(0);
+    });
+  }
+}
+
+test("taktikknap (#9951): Traen nu laaste kun nogle, saa knappen er der stadig", async ({ page }) => {
+  await openRace(page, { notStarting: "withdrawn", trainedNow: SQUAD.slice(0, 5) });
+  await expect(button(page)).toHaveText("Vælg ryttere");
+  await button(page).click();
+  await expect(page.getByTestId("race-selection-panel").getByRole("checkbox", { name: "Rytter F" })).toBeEnabled();
 });
 
 test("taktikknap (#9951): holdet startede ikke, saa der er ingen knap", async ({ page }) => {
