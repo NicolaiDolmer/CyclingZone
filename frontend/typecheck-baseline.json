@@ -1111,9 +1111,6 @@
     "TS2339": 1,
     "TS2345": 4
   },
-  "src/hooks/useStageRoles.js": {
-    "TS2345": 4
-  },
   "src/hooks/useStageTimeline.js": {
     "TS2339": 4,
     "TS2353": 1,
@@ -2160,7 +2157,7 @@
   },
   "src/pages/RaceDetailPage.jsx": {
     "TS2322": 10,
-    "TS2339": 16,
+    "TS2339": 15,
     "TS2345": 16,
     "TS2353": 2,
     "TS2739": 1,

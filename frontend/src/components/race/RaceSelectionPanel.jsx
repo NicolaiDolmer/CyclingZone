@@ -65,7 +65,7 @@ export default function RaceSelectionPanel({
   selectedStageProfileType = null,
   selectedStageFinaleType = null,
   // #9951: udtagelsen er gemt (manuelt eller af assistenten).
-  onSaved = /** @type {(() => void) | undefined} */ (undefined),
+  onSaved = /** @type {Function | undefined} */ (undefined),
 }) {
   const { t, i18n } = useTranslation("races");
   // #3809: fulde evne-navne til kolonne-tooltips (samme mønster som TeamPage's

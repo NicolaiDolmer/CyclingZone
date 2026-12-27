@@ -19,7 +19,7 @@ import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + c
 const API = import.meta.env.VITE_API_URL;
 
 export function useStageRoles(raceId, { skip = false } = {}) {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(/** @type {any} */ (null));
 
   const load = useCallback(async () => {
     const headers = await authHeaders({ json: false });
