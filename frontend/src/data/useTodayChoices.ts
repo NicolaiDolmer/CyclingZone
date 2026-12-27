@@ -5,7 +5,6 @@
 // (docs/FRONTEND_DATA_RULES.md), så hooken holder selv svaret; kaldene bor her, så siden ikke selv henter.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authHeaders } from "../lib/supabase.ts";
-import { apiFetch } from "../lib/apiFetch.ts";
 import { planSaveFetch } from "../lib/planSaveFetch.ts";
 import { saveResultOf } from "../lib/previousDateSettling.ts";
 import type { RecentOverride } from "../components/training/r5/dayOverrideModel.ts";
@@ -43,7 +42,8 @@ export function useTodayChoices({ forecastDate }: { forecastDate: string | null 
     const mine = ++version.current;
     const headers = await authHeaders();
     if (!headers) return;
-    const res = await apiFetch(API, { headers }, SOURCE);
+    // Samme tidsgrænse som et gem: hentningen kan ske inde i et gem og må ikke holde køen (#8389).
+    const res = await planSaveFetch(API, { headers }, SOURCE);
     if (mine !== version.current) return;
     const data = res.data as Answer;
     if (!res.ok || typeof data?.enabled !== "boolean") {

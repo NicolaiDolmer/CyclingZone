@@ -26,5 +26,8 @@ test("a save without an answer ends as a network error, and the next save goes t
 test("every save in the shared queue has the time limit", () => {
   const training = readFileSync(new URL("./useTraining.js", import.meta.url), "utf8");
   assert.equal(training.match(/planSaveFetch\(`\$\{API\}\/api\/training\/(\$\{riderId\}|bulk)`/g)?.length, 3);
-  assert.match(readFileSync(new URL("../data/useTodayChoices.ts", import.meta.url), "utf8"), /planSaveFetch\(API, \{\s+method: write/);
+  // Today's choices are also read again inside a save, so that read has the limit too.
+  const choices = readFileSync(new URL("../data/useTodayChoices.ts", import.meta.url), "utf8");
+  assert.equal(choices.match(/planSaveFetch\(API, /g)?.length, 2);
+  assert.doesNotMatch(choices, /apiFetch\(/);
 });
