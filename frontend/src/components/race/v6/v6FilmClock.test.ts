@@ -1040,12 +1040,27 @@ for (const [what, riders, outcome] of [["styrter", ["a"], "time_loss"], ["udgår
       ...riders.map((rider_id) => ({ km: 65, type: "incident", params: { rider_id, kind: "crash", outcome, time_loss_seconds: 40, exact_km: 65 } })),
       ...(outcome === "time_loss" ? [gap(70, "solo-m10-1-0", 28)] : []), gap(70, "solo-2", 380), gap(80, "solo-2", 360), gap(90, "solo-2", 340), END];
     const { clock } = clockOf(events);
-    for (const km of [71, 75, 85, 95]) {
+    // Udgår de, står de selv forrest til næste måling. Styrter en, der kører alene, fører gruppen bagved med det samme.
+    for (const km of [...(outcome === "time_loss" ? [66, 68] : []), 71, 75, 85, 95]) {
       const front = clock.groupsAt(clock.timeAt(km), cast()).filter((g) => g.front);
       assert.deepEqual(front.map((g) => [g.groupId, g.gapS]), [["peloton-0", 0]], `km ${km}`);
     }
   });
 }
+
+test("hentes en skjult fører midt på et stykke, fører gruppen bagved først fra det sted", () => {
+  // Som i prøven med den tavse log, men udbruddet bliver hentet ved km 80 uden at være målt igen.
+  const merged = (km: number, group_id: string, into_group_id: string, rider_ids: string[], behind: number): V6ClockEvent =>
+    ({ km, type: "group_merged", params: { group_id, into_group_id, rider_ids, exact_km: km, exact_time: km * 90 + behind } });
+  const events: V6ClockEvent[] = [START, put(20, "chase-1", "peloton-0", ["c", "d"], 300, 40), put(20, "solo-2", "peloton-0", ["e"], 400, 40), formed(30, "breakaway-0", ["a", "b"]),
+    gap(40, "breakaway-0", 0), gap(40, "peloton-0", 100), gap(40, "chase-1", 300), gap(40, "solo-2", 400), merged(45, "chase-1", "peloton-0", ["a", "b", "c", "d"], 100),
+    gap(60, "breakaway-0", 0), gap(60, "peloton-0", 50), gap(60, "solo-2", 400), gap(70, "solo-2", 420), merged(80, "breakaway-0", "peloton-0", ["a", "b"], 0), gap(90, "solo-2", 400), END];
+  const { clock } = clockOf(events);
+  const row = at(clock, clock.timeAt(75) + 20).get("peloton-0");
+  assert.equal(row?.front, false);
+  assert.ok((row?.gapS ?? 0) > 10, `${row?.gapS}`);
+  assert.equal(at(clock, clock.timeAt(85)).get("peloton-0")?.front, true);
+});
 
 test("kommer alle samlet i mål, er gruppen stadig den forreste, når uret er gået videre", () => {
   const events: V6ClockEvent[] = [START, formed(10, "breakaway-0", ["a", "b"]), gap(40, "breakaway-0", 0), gap(40, "peloton-0", 100),

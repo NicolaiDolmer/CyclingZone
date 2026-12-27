@@ -219,6 +219,8 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   // Historien lader en unavngiven rest blive tilbage, når loggens samling ikke nævner alle. Måler loggen
   // aldrig gruppen igen, er den gået op i den anden.
   const lives = (id: string, km: number) => times.passages.get(id)?.some((p) => p.km > km + SAME_PLACE_KM);
+  /** Mangler gruppen hos historien, er den der kun, hvis loggen nævner den igen. Styrter eller udgår de sidste i den, opløser motoren den uden et ord. */
+  const isNamedAfter = (id: string, km: number) => lives(id, km) || times.merges.some((m) => m.id === id && m.km > km + EPS);
   const spans = (story.group_spans ?? []).filter((s) => s.to_km == null || s.to_km >= s.from_km - EPS).map((s) => {
     const end = times.merges.find((m) => m.id === s.group_id && m.km >= s.from_km - EPS && m.km < D - SAME_PLACE_KM && !lives(m.id, m.km));
     return end && (s.to_km == null || s.to_km > end.km + SAME_PLACE_KM) ? { ...s, to_km: round2(end.km), into_group_id: end.into } : s;
@@ -298,9 +300,7 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
       // ved det forrige eller har hentet den, også når historien har flyttet rytterne ud af den, eller den nærmeste.
       const quiet = [...gaps.keys()].filter((t) => !isHere(t.id)).sort((x, y) => (gaps.get(x) as number) - (gaps.get(y) as number));
       const same = trackOf(ledBy?.id ?? null, km, true);
-      // Skjult er han kun, hvis loggen nævner gruppen igen. Styrter eller udgår de sidste i den, opløser motoren den uden et ord.
-      const again = same != null && (lives(same.id, km) || times.merges.some((m) => m.id === same.id && m.km > km + EPS));
-      const unseen = again && alive.includes(same) && !present.includes(same) && !crashed(same, km) ? same : null;
+      const unseen = same && isNamedAfter(same.id, km) && alive.includes(same) && !present.includes(same) && !crashed(same, km) ? same : null;
       first = fresh.find((t) => t.attack || t.from < EPS) ?? quiet.find((t) => t === same) ?? unseen ?? quiet[0] ?? null;
       // Historien kan have både den, der fører, og en gruppe, der er gået op i den. Så er de samme sted.
       if (first) for (const track of [first, ...gaps.keys()]) if (isSame(track.id, first.id)) gaps.set(track, 0);
@@ -555,7 +555,8 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   const knowsLeader = (time: number, nearest: number, shown: readonly Track[]) => {
     const km = kmAt(time), next = measures.findIndex((m) => m.km > km + EPS);
     const before = measures[(next < 0 ? measures.length : next) - 1], after = measures[next];
-    const isHidden = (t: Track | null | undefined) => t != null && !shown.includes(t) && t.from < km + EPS && (t.start ?? -Infinity) < time - TIME_EPS && (t.to ?? Infinity) > km + EPS;
+    const isHidden = (t: Track | null | undefined) => t != null && !shown.includes(t) && t.from < km + EPS && (t.start ?? -Infinity) < time - TIME_EPS && (t.to ?? Infinity) > km + EPS
+      && isNamedAfter(t.id, Math.min(km, (D as number) - 2 * SAME_PLACE_KM)); // på stregen gælder det, der blev skrevet lige før
     // På stregen deler historien grupperne efter ankomst. Dér er den, der er kommet i mål sammen med vinderen, stadig den første.
     if (isHidden(before?.first) && (nearest >= 0.5 || km < (D as number) - SAME_PLACE_KM)) return false;
     return nearest < 0.5 || (!isHidden(after?.first) && [before, after].every((m) => !m || m.first));
