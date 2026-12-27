@@ -68,7 +68,7 @@ test("Training duration: dates before the switch, or with the switch off, run fr
   // En ugyldig kontakt må aldrig give et gættet tal, og den må ikke skjule uafsluttede hold.
   const unknown = trainingSettlementSeconds({ ...evening, midnightFrom: "i morgen" });
   assert.equal(unknown, null);
-  assert.equal(classifyTraining({ tickDate: "d", total: 130, complete: 120, durationSeconds: unknown }).level, "RØD");
+  assert.equal(classifyTraining({ tickDate: "d", total: 20, complete: 10, durationSeconds: unknown }).level, "RØD");
 });
 
 test("Deploy verify: latest completed main run decides", () => {
