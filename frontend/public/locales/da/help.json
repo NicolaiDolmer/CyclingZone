@@ -567,8 +567,8 @@
         "text": "Løb afvikles af Cycling Zones race-motor. Den simulerer hver etape ud fra rytternes evner, form og taktik, og skriver derefter stillingen og præmiepengene automatisk. Præmiepengene lander på dit holds balance, så snart et løb er finaliseret. Du kan følge alle resultater under Resultater > Overblik, hvor fanen Seneste viser de løb der er kørt færdigt i din division. Mens et etapeløb er i gang, viser løbssiden også den fulde løbende stilling efter hver kørt etape: GC, point, bjerg, ungdom og hold. Slut-GC er altid summen af de publicerede etape-gaps, så du selv kan regne efter. Du får en in-app-notifikation efter hver etape du deltager i, ikke kun den sidste, så et flerdages-løb aldrig går i stå."
       },
       "raceCentre": {
-        "title": "Race Centre",
-        "text": "Race Centre samler alle dagens løb på én side. Dine egne løb står øverst: live-løb viser seneste aktion og en Watch live-indgang, kommende løb viser nedtælling og om din opstilling er klar, og færdige løb viser podiet plus din bedste rytter. Striben Around the divisions nedenunder viser dagens resultater andre steder. Du finder siden i menuen under løb."
+        "title": "Løbscenter",
+        "text": "Løbscentret samler alle dagens løb på én side. Dit live-løb står øverst med etapens profil. På etaper med samlet start ser du også afstanden til feltet, og hvor dine ryttere er. Er der intet live, ser du dit næste løb, og om din opstilling er klar. Derefter kommer resten af din dag, og kørte løb viser top 3 og din bedste rytter. Under Du følger også vælger du, hvilke andre divisioner du vil se. Åbn Rundt i divisionerne for alle dagens øvrige løb."
       },
       "finalKilometre": {
         "title": "Den sidste kilometer",

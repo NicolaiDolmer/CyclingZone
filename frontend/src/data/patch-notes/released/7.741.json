@@ -1,4 +1,6 @@
 {
+  "version": "7.741",
+  "date": "2026-12-26",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Træning fra løb tæller også på sæsonens sidste dag",
         "body": "Rytterne får nu deres træning fra et løb kort efter etapen på alle løbsdage, også når sæsonen skifter samme dag. En fri rytter, du henter senere på dagen, bliver stadig trænet."
       },
-      "refs": [9935]
+      "refs": [
+        9935
+      ]
     }
   ]
 }

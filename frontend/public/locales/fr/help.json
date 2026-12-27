@@ -568,7 +568,7 @@
       },
       "raceCentre": {
         "title": "Centre des courses",
-        "text": "Le Centre des courses rassemble toutes les courses du jour sur une seule page. Tes propres courses viennent en premier : les courses en direct montrent la dernière action et une entrée Regarder en direct, les courses à venir montrent un compte à rebours et si ta composition est prête, et les courses terminées montrent le podium plus ton meilleur coureur. Un bandeau Autour des divisions en dessous montre les résultats du jour ailleurs. Tu le trouveras dans le menu sous Courses."
+        "text": "Le Centre des courses rassemble toutes les courses du jour sur une seule page. Ta course en direct est en haut avec le profil de l'étape. Sur les étapes en ligne, tu vois aussi l'écart avec le peloton et la position de tes coureurs. Sans course en direct, tu vois ta prochaine course et si ta composition est prête. Vient ensuite le reste de ta journée, et les courses terminées montrent les trois premiers et ton meilleur coureur. Sous Tu suis aussi, choisis les autres divisions à voir. Ouvre Autour des divisions pour toutes les autres courses du jour."
       },
       "finalKilometre": {
         "title": "Le dernier kilomètre",

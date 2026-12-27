@@ -73,11 +73,11 @@
     "items": {
       "squad": {
         "title": "Monta tu plantilla",
-        "desc": "Dos carreras pueden disputarse el mismo día, y un ciclista solo puede correr una. Puja en las subastas para tener ciclistas suficientes para ambas."
+        "desc": "Un ciclista no puede correr dos carreras en el mismo día de carrera. Puja en las subastas para tener ciclistas suficientes para todas."
       },
       "training": {
         "title": "Define el plan de entrenamiento",
-        "desc": "Los planes de entrenamiento pertenecen a una temporada, así que el plan de la temporada pasada ya no se aplica."
+        "desc": "Los planes de entrenamiento de la temporada pasada siguen contigo. Comprueba que aún les van bien a tus ciclistas."
       },
       "board": {
         "title": "Firma tu plan de la directiva",

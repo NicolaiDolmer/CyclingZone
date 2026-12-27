@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { parseBoughtKnowledgeSwitch } from '../backend/lib/boughtRiderKnowledge8024.js';
 import { parseRegistry } from './generate-feature-status.mjs';
-import { evaluateProduction, readConfig } from './check-feature-registry-prod.mjs';
+import { evaluateProduction, OWN_FORMATS, readConfig } from './check-feature-registry-prod.mjs';
 
 test('old #8614 note-only contact is checked against production', () => {
   const entries = parseRegistry(readFileSync(new URL('../docs/FEATURE_REGISTRY.yml', import.meta.url), 'utf8'));
@@ -94,4 +95,97 @@ test('dormant note-only keys in the actual registry flag an invalid row', () => 
     { key: 'long_attack_7884', value: null },
   ]);
   assert.deepEqual(rows.map(({ id, level }) => [id, level]), ids.map(id => [id, 'FAIL']));
+});
+
+// #8505: denne kontakt er gemt som objekt og gjorde kontrollen rød hver nat fra 19/12.
+const BOUGHT = 'bought_keeps_knowledge_8024';
+const SWITCHED_ON = { mode: 'on', from: '2026-12-19T15:57:52Z' };
+const SWITCHED_OFF = { mode: 'off', from: null };
+const bought = (state, note = `Tændt 19/12; nøgle ${BOUGHT} (mode on).`) => ({ id: 'bought', state, note });
+const judgeBought = (entry, value) => evaluateProduction([entry], [{ key: BOUGHT, value }]);
+
+test('the { mode, from } switch is read and judged against the state like any other contact', () => {
+  const level = (state, value) => judgeBought(bought(state), value).map(r => r.level);
+  assert.deepEqual(level('live', SWITCHED_ON), ['OK']);
+  assert.deepEqual(level('building', SWITCHED_OFF), ['OK']);
+  assert.deepEqual(level('live', SWITCHED_OFF), ['FAIL'], 'live, men slukket');
+  assert.deepEqual(level('building', SWITCHED_ON), ['FAIL'], 'ikke live, men tændt');
+  assert.deepEqual(level('beta', SWITCHED_ON), ['FAIL'], 'beta, men tændt for alle');
+  assert.equal(judgeBought(bought('live', `${BOUGHT}=off`), SWITCHED_ON)[0].level, 'FAIL', 'noten siger slukket');
+});
+
+const UNREADABLE = [
+  {}, { mode: 'on' }, { mode: 'on', from: null }, { mode: 'on', from: 'snart' }, { mode: 'on', from: 5 },
+  { mode: 'ON', from: SWITCHED_ON.from }, { mode: true, from: SWITCHED_ON.from }, { mode: 'clear' }, { mode: null },
+  { state: 'on' }, [SWITCHED_ON], ['on'], null, 1, 'paused', 'on', true,
+];
+
+test('an unreadable contact still fails, and every other mismatch is reported in the same run', () => {
+  const others = [
+    { id: 'half-lit', state: 'beta', flag: 'half_lit' },
+    { id: 'dark', state: 'live', note: 'kontakt dark_page' },
+    { id: 'gone', state: 'live', flag: 'gone_key' },
+    { id: 'fine', state: 'live', flag: 'fine_page' },
+  ];
+  for (const value of UNREADABLE) {
+    const label = JSON.stringify(value);
+    const rows = evaluateProduction([bought('live'), ...others], [
+      { key: BOUGHT, value }, { key: 'half_lit', value: 'on' }, { key: 'dark_page', value: 'off' }, { key: 'fine_page', value: 'on' },
+    ]);
+    assert.deepEqual(rows.map(r => [r.id, r.level]), [
+      ['bought', 'FAIL'], ['half-lit', 'FAIL'], ['dark', 'FAIL'], ['gone', 'FAIL'], ['fine', 'OK'],
+    ], label);
+    assert.match(rows[0].reason, /unsupported production value/, label);
+    assert.equal(parseBoughtKnowledgeSwitch(value).on, false, `spillet læser ${label} som slukket`);
+  }
+  assert.equal(parseBoughtKnowledgeSwitch(SWITCHED_ON).on, true);
+});
+
+test('the object format is only accepted for its own key', () => {
+  // Spillets fælles læser (evaluateFlagStage) kender ikke objekter, så en anden kontakt i det format er slukket.
+  for (const value of [SWITCHED_ON, SWITCHED_OFF]) {
+    for (const entry of [{ id: 'x', state: 'live', flag: 'flag_x' }, { id: 'x', state: 'building', flag: 'flag_x' }, { id: 'x', state: 'live', note: 'kontakt flag_x' }]) {
+      const [row] = evaluateProduction([entry], [{ key: 'flag_x', value }]);
+      assert.equal(row.level, 'FAIL');
+      assert.match(row.reason, /unsupported production value/);
+    }
+  }
+});
+
+test('a structured flag with an unreadable value fails whatever the state', () => {
+  for (const state of ['live', 'beta', 'building', 'dormant']) {
+    for (const value of ['paused', null, { mode: 'clear' }, ['on'], 1]) {
+      const [row] = evaluateProduction([{ id: 'x', state, flag: 'flag_x' }], [{ key: 'flag_x', value }]);
+      assert.equal(row.level, 'FAIL', `${state} ${JSON.stringify(value)}`);
+      assert.match(row.reason, /unsupported production value/);
+    }
+  }
+  // 'admin' er kun et kendt trin for nøglerne i stageFlagCatalog.js: ikke tændt for spillerne.
+  const admin = (flag, state) => evaluateProduction([{ id: 'nav', state, flag }], [{ key: flag, value: 'admin' }])[0].level;
+  assert.deepEqual(['dormant', 'live', 'beta'].map(state => admin('phone_nav_9465', state)), ['OK', 'FAIL', 'FAIL']);
+  assert.equal(admin('flag_x', 'dormant'), 'FAIL');
+});
+
+test('the injury reset has three names for "on"; every other value fails', () => {
+  const key = 'season_injury_reset_mode';
+  const judge = (state, value) => evaluateProduction([{ id: 'heal', state, flag: key }], [{ key, value }])[0];
+  assert.deepEqual(['clear', 'cap', 'light', 'off'].map(value => [judge('live', value).level, judge('building', value).level]),
+    [['OK', 'FAIL'], ['OK', 'FAIL'], ['OK', 'FAIL'], ['FAIL', 'OK']]);
+  assert.match(judge('building', 'clear').reason, /flaget er taendt/);
+  for (const value of ['on', 'Clear', true, null, 'toString', ['clear']]) {
+    assert.match(judge('building', value).reason, /unsupported production value/, String(value));
+  }
+  const code = readFileSync(new URL('../backend/lib/seasonInjuryReset.js', import.meta.url), 'utf8');
+  const modes = [...code.match(/const VALID_MODES = new Set\(\[([^\]]*)\]\)/)[1].matchAll(/"([^"]+)"/g)].map(m => m[1]);
+  assert.ok(modes.length > 1);
+  assert.deepEqual(modes.filter(mode => !OWN_FORMATS[key](mode)), [], 'spillet har en værdi, kontrollen ikke kender');
+});
+
+test('a contact with its own format is checked even when a note only mentions it', () => {
+  for (const [key, on, bad] of [[BOUGHT, SWITCHED_ON, { mode: 'clear' }], ['season_injury_reset_mode', 'clear', 'on']]) {
+    const levels = value => evaluateProduction([{ id: 'm', state: 'building', note: `Bygger på ${key} og price_model.` }],
+      [{ key, value }, { key: 'price_model', value: { weight: 1 } }]).map(r => [r.flag, r.level]);
+    assert.deepEqual(levels(on), [[key, 'FAIL']]);
+    assert.deepEqual(levels(bad), [[key, 'FAIL']]);
+  }
 });

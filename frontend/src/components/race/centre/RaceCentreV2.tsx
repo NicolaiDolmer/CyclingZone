@@ -33,8 +33,8 @@ function NoNextRace({ title, onRetry }: { title: string; onRetry?: () => void })
   );
 }
 
-function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
-  ownDivisions: number[]; slots: CentreSlot[]; divisions: CentreDivision[]; nowMs: number;
+function CentreBody({ ownDivisions, slots, divisions, divisionsFailed, nowMs, onReload }: {
+  ownDivisions: number[]; slots: CentreSlot[]; divisions: CentreDivision[]; divisionsFailed: boolean; nowMs: number; onReload: () => void;
 }) {
   const { t } = useTranslation("races");
   const [stored, , saveState] = useUiPref("race_centre_divisions", "");
@@ -47,11 +47,11 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
     () => buildCentreDay(slots, { nowMs, ownDivisionIds, followedIds: followed }),
     [slots, nowMs, ownDivisionIds, followed],
   );
-  const { next, reload: reloadNext } = useNextOwnRace(ownDivisions, day.lead === null);
-  const nextRace: CentreRace | null = next.status === "ready" ? { ...next.slot, state: "upcoming", riding: next.slot.riderIds.length > 0 } : null;
+  const { next, reload: reloadNext } = useNextOwnRace(ownDivisions, day.lead === null, nowMs);
+  const nextRace: CentreRace | null = next.status === "ready" ? { ...next.slot, state: "upcoming", riding: next.slot.riderIds.length > 0, open: true } : null;
   const lead = day.lead?.race ?? nextRace;
   const selections = useSelectionStatuses(
-    [lead, ...day.rest].filter((r): r is CentreRace => r?.state === "upcoming" && !r.absence).map((r) => r.raceId),
+    [lead, ...day.rest].filter((r): r is CentreRace => r?.open === true).map((r) => r.raceId),
   );
 
   // Kun divisioner, der kan vælges til og fra: holdets egen eller en nedlagt division tæller ikke
@@ -62,12 +62,16 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
   // der kan flytte sig, uanset hvad svaret er. Derefter bliver siden stående, når noget hentes igen.
   const results = useStageResults(day.rest);
   const known = next.status !== "loading" || day.lead !== null;
-  const complete = known && (results.rows !== undefined || !day.rest.some((r) => r.state === "finished"));
+  const complete = known && results.settled;
   const [shown, setShown] = useState(false);
   if (complete && !shown) setShown(true);
 
+  // Kontoens valg eller listen over divisioner kunne ikke hentes. Siges også, når browserens egen kopi
+  // af valget vises: den kan være gammel.
+  const followFailed = prefStatus === "failed" || divisionsFailed;
+
   // Kører holdet slet ikke i dag, er det divisionens løb og ikke "dine": så står divisionens navn over dem.
-  const restTitle = day.rest.some((r) => r.state === "live" || r.state === "upcoming") ? t("raceCentre.v2.rest.title") : t("raceCentre.yours.title");
+  const restTitle = day.rest.some((r) => r.state === "live" || r.open) ? t("raceCentre.v2.rest.title") : t("raceCentre.yours.title");
   const restDivisions = [...new Set(day.rest.map((r) => divisionLabel(divisions.find((d) => d.id === r.divisionId)?.label)))].filter(Boolean).join(" · ");
 
   if (!shown) return <PageLoader />;
@@ -95,16 +99,21 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
           )}
         />
         {!picking && <NotSaved saveState={saveState} />}
+        {followFailed && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-3 text-sm text-cz-1">
+            <span>{t("raceCentre.v2.follow.loadError")}</span>
+            <button type="button" className="min-h-11 underline underline-offset-2" onClick={() => { if (prefStatus === "failed") reloadPrefs(); if (divisionsFailed) onReload(); }}>{t("raceCentre.error.retry")}</button>
+          </div>
+        )}
+        {/* Til kontoens valg er hentet, ved vi ikke, hvilken liste et løb hører til: så flytter intet sig bagefter. */}
+        {prefStatus === "loading" && !stored ? <SkeletonLines lines={2} /> : <>
         {day.followed.length > 0
           ? <RaceRows races={day.followed} divisions={divisions} own={false} nowMs={nowMs} />
           : followsAny ? <p className="m-0 text-sm text-cz-2">{t("raceCentre.v2.follow.noneToday")}</p>
-          : prefStatus === "failed" ? (
-            <div role="alert" className="flex flex-wrap items-center gap-x-3 text-sm text-cz-1">
-              <span>{t("raceCentre.v2.follow.loadError")}</span>
-              <button type="button" className="min-h-11 underline underline-offset-2" onClick={reloadPrefs}>{t("raceCentre.error.retry")}</button>
-            </div>
-          ) : <p className="m-0 min-h-5 text-sm text-cz-2">{prefStatus === "ready" && choices.length > 0 ? t("raceCentre.v2.follow.empty") : null}</p>}
+          : followFailed ? null
+          : <p className="m-0 min-h-5 text-sm text-cz-2">{prefStatus === "ready" && choices.length > 0 ? t("raceCentre.v2.follow.empty") : null}</p>}
         {day.others.length > 0 && <OtherDivisions races={day.others} divisions={divisions} nowMs={nowMs} />}
+        </>}
       </Section>
       {picking && (
         <Suspense fallback={null}>
@@ -133,7 +142,7 @@ export default function RaceCentreV2() {
         : day.status === "error" ? (
           <ErrorState title={t("raceCentre.error.title")} description={t("raceCentre.error.body")}
             action={<Button size="sm" variant="secondary" onClick={reload}>{t("raceCentre.error.retry")}</Button>} />
-        ) : <CentreBody ownDivisions={day.ownDivisionIds} slots={day.slots} divisions={day.divisions} nowMs={nowMs} />}
+        ) : <CentreBody ownDivisions={day.ownDivisionIds} slots={day.slots} divisions={day.divisions} divisionsFailed={day.divisionsFailed} nowMs={nowMs} onReload={reload} />}
     </div>
   );
 }

@@ -30,7 +30,7 @@ test("alle computerkolonner følger den gamle tabel, også uden egne opslag og a
       const columns = inStandardOrder(standardMarketColumns([...current, { key: "ratingPotential", mobileOnly: true }]));
       assert.deepEqual(columnProblems(columns), []);
       assert.deepEqual(columns.map(c => c.key), current.map(c => c.key));
-      assert.deepEqual([...parseHidden("", choiceColumns(columns))], ["seller", "listed"]);
+      assert.deepEqual([...parseHidden("", choiceColumns(columns))], []);
     }
   }
 });
@@ -79,7 +79,7 @@ test("alle valg gemt før ændringen viser præcis de samme kolonner som før", 
 });
 
 test("uden et gemt valg gælder den nye standard", () => {
-  assert.deepEqual(now(""), ["seller", "listed"]);
+  assert.deepEqual(now(""), []);
   assert.equal(roleShown(""), true);
 });
 
@@ -93,18 +93,23 @@ test("et klik i et gammelt valg ændrer kun den ene kolonne, også når alt slå
   assert.deepEqual(now(back), []);
   assert.deepEqual(now(click("age", "seller", true)).sort(), ["age", "seller"]);
   assert.equal(roleShown(click("age", "bestRole", false)), true);
-  // I den nye standard: Sælger slås til, Alder fra, og begge dele holder.
-  const seller = click("", "seller", false);
-  assert.deepEqual(now(seller), ["listed"]);
-  assert.deepEqual(now(click(seller, "age", true)).sort(), ["age", "listed"]);
-  const all = click(click("", "seller", false), "listed", false);
-  assert.deepEqual(now(all), []);
-  assert.deepEqual(now(click(all, "bestRole", true)), []);
+  // I den nye standard: Sælger slås fra, Alder også, og begge dele holder.
+  const seller = click("", "seller", true);
+  assert.deepEqual(now(seller), ["seller"]);
+  assert.deepEqual(now(click(seller, "age", true)).sort(), ["age", "seller"]);
+  assert.deepEqual(now(click(seller, "bestRole", true)), ["seller"]);
 });
 
-test("et flyt i den nye standard tænder ikke Sælger og Til salg", () => {
+test("et valg fra 24-26/12, hvor Sælger og Til salg var skjult fra start, viser dem nu", () => {
+  for (const [text, hidden] of [["age,std.2", ["age"]], ["+seller,std.2", []], ["+seller,+listed,salary,std.2", ["salary"]]] as const) {
+    assert.deepEqual(now(text), hidden, text);
+    assert.equal(roleShown(text), true);
+  }
+});
+
+test("et flyt i den nye standard skjuler ingen kolonner", () => {
   const order = markStandard("price,age", false, choices);
-  assert.deepEqual(now("", order), ["seller", "listed"]);
+  assert.deepEqual(now("", order), []);
   assert.deepEqual(now("", markStandard("", true, choices)), []);
   assert.ok(serializeHidden(new Set(keys), choices).length + 3 <= UI_PREF_STRING_MAX);
 });
@@ -159,7 +164,7 @@ test("et klik, før kontoens valg er hentet, laver ikke et gammelt valg om", asy
     assert.equal(roleShown(...run2), false);
   }
   // Har kontoen intet valg, gælder den nye standard.
-  assert.deepEqual([...now(...(await run({}, hide("salary"))))].sort(), ["listed", "salary", "seller"]);
+  assert.deepEqual([...now(...(await run({}, hide("salary"))))].sort(), ["salary"]);
 });
 
 test("enhedens evnevalg: alle evner er ikke et valg; skjulte evner bevarer det, spilleren så før", () => {
@@ -188,5 +193,5 @@ test("har et andet faneblad nulstillet, tager dette faneblad ikke det gamle valg
   await store.ensureLoaded();
   Object.assign(account, { [HIDDEN]: "", [ORDER]: "" });
   await store.update(HIDDEN, hiddenUpdate(["salary"], true, choices, ORDER));
-  assert.deepEqual([...now(account[HIDDEN] ?? "", account[ORDER] ?? "")].sort(), ["listed", "salary", "seller"]);
+  assert.deepEqual([...now(account[HIDDEN] ?? "", account[ORDER] ?? "")].sort(), ["salary"]);
 });

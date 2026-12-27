@@ -26,7 +26,9 @@ export function auctionPhoneOrder(selected = readMobileColumnKeys(LEGACY_AUCTION
     .filter(c => c.key !== "action")
     .map(({ key }) => key === "ratingPotential" ? "rating" : key === "bidTime" ? "highestBid" : key);
 }
-const defaultAbilities = new Set(["climbing", "tempo", "punch"]);
+// Ejer 26/12: alle evner vises fra start, som i dag. Før var det kun disse tre, så et valg, en
+// spiller gemte dengang, læses stadig sådan (`wasHidden`).
+const firstAbilities = new Set(["climbing", "tempo", "punch"]);
 
 const columns = {
   nation: { slot: "nation", group: "rider", sortKey: "nationality_code" },
@@ -55,7 +57,7 @@ export function standardAuctionColumns(source: StandardColumn[]): StandardColumn
     ...col,
     sheetLabel: col.mobileLabel ?? col.header,
     ...(columns[col.key as keyof typeof columns] ?? {
-      slot: "abilities", group: "abilities", phoneHeader: col.mobileLabel, defaultHidden: !defaultAbilities.has(col.key),
+      slot: "abilities", group: "abilities", phoneHeader: col.mobileLabel, wasHidden: !firstAbilities.has(col.key),
     }),
   }));
 }
