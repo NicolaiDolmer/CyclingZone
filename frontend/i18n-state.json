@@ -29035,30 +29035,6 @@
           "srcHash": "ad325b3758e42990",
           "status": "reviewed"
         },
-        "winners.transfer.title": {
-          "srcHash": "75cf3189afd4152d",
-          "status": "reviewed"
-        },
-        "winners.transfer.fallback": {
-          "srcHash": "dde8bef78cbb7206",
-          "status": "reviewed"
-        },
-        "winners.transfer.empty": {
-          "srcHash": "5790cdee24f3eac5",
-          "status": "reviewed"
-        },
-        "winners.active.title": {
-          "srcHash": "202997c941cad8e4",
-          "status": "reviewed"
-        },
-        "winners.active.secondary": {
-          "srcHash": "833db94a48d871f6",
-          "status": "reviewed"
-        },
-        "winners.active.empty": {
-          "srcHash": "4c83697de7ebc8da",
-          "status": "reviewed"
-        },
         "winners.stageKing.title": {
           "srcHash": "506b6b2e80e71952",
           "status": "reviewed"
@@ -29183,6 +29159,10 @@
           "srcHash": "2dc25ed8a4c2fe82",
           "status": "reviewed"
         },
+        "recap.rankLineNoSize": {
+          "srcHash": "8a52c688c748d475",
+          "status": "reviewed"
+        },
         "recap.movement.promoted": {
           "srcHash": "5305b93be88eee20",
           "status": "reviewed"
@@ -29261,6 +29241,10 @@
         },
         "recap.shareCardMeta": {
           "srcHash": "8e6bfe88edc483e3",
+          "status": "reviewed"
+        },
+        "recap.shareCardMetaNoSize": {
+          "srcHash": "e38e38f461f1bb55",
           "status": "reviewed"
         },
         "documentary.heading": {

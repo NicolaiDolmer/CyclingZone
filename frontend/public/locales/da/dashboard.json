@@ -101,7 +101,7 @@
       "relegated": "Rykket ned",
       "maintained": "Holdt division {division}"
     },
-    "rankLine": "Du blev nr. {rank} af {size} i division {division}",
+    "rankLine": "Du blev nr. {rank} af {size} i Division {division}",
     "boardConfidence": "Bestyrelsens tillid {percent} %",
     "statsLine": "{points} point · {wins, plural, one {# sejr} other {# sejre}}",
     "cta": "Se din sæson-opsummering",

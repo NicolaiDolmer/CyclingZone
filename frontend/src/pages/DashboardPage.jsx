@@ -1045,6 +1045,7 @@ export default function DashboardPage() {
             nextSeasonNumber={seasonInfo?.number}
             division={completedSeasonRecap.division}
             divisionSize={completedSeasonRecap.divisionSize}
+            groupName={completedSeasonRecap.groupName}
             rank={completedSeasonRecap.rank}
             movement={completedSeasonRecap.movement}
             points={completedSeasonRecap.points}
