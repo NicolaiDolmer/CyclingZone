@@ -26,9 +26,11 @@
 // Vagten er tavs, til det, den venter paa, er faerdigt; saa melder den "kan fortsaette
 // nu". Uden begrundelse melder den efter 24 timer. Den beder aldrig om at spoerge ejeren.
 //
-// Overset udlaegning (#8665, ejer 24/12 "Kun give besked"): har Railway ikke registreret det
-// merge, toget er laast paa, melder vagten det straks til merge-sessionen og een gang pr. merge
-// paa samlelisten #9056. Den udlaegger aldrig noget; det kraever ejerens ja.
+// Overset udlaegning (#8665, ejer 24/12 "Kun give besked"): har main serveraendringer, som
+// Railway ikke har registreret efter DEPLOY_GRACE_MS, melder vagten det til merge-sessionen og
+// een gang paa samlelisten #9056. Beviset er Railways egne deployments, ikke togets laas: laasen
+// haeves af et senere commit uden backend, selv om aendringen stadig mangler. Vagten udlaegger
+// aldrig noget; det kraever ejerens ja.
 //
 // CLI (til Stop-hooken; exit altid 0):
 //   node scripts/merge-guard.mjs hook-lines [--file <sti>] [--now-epoch <sek>]
@@ -69,6 +71,11 @@ export const LIVE_LOOKUP_TIMEOUT_MS = 5_000;
 export const HOLD_LABEL = 'hold';
 /** Samlelisten for advarsler, der ikke rammer spillerne (#9031, docs/OWNER_ALERT_ROUTING.md). */
 export const DIGEST_ISSUE = 9056;
+/**
+ * Saa laenge maa Railway vaere om at registrere en serveraendring, foer den er overset.
+ * Maalt 20/12-27/12: 111 af 112 kom inden for 5 min; den sidste var netop natten til 23/12 (9 timer).
+ */
+export const DEPLOY_GRACE_MS = 20 * 60_000;
 
 export const REASON = Object.freeze({
   DRAFT: 'kladde',
@@ -289,21 +296,21 @@ export function nextGuardState(prev, findings, { now = new Date(), openNumbers =
 }
 
 /**
- * #8665: det merge, Railway har overset, eller null. `deploy` er togets svar
- * ({ action, headSha, runId }), mens det er laast, og null naar main er verificeret.
- * Beskeden bliver staaende, til laasen haeves, eller Railway har faaet netop det merge
- * ('rerun' for samme SHA). `digest` = kommentaren paa samlelisten er skrevet.
+ * #8665: serveraendringer paa main, som Railway ikke har registreret, eller null.
+ * `gap` = { from: nyeste SHA hos Railway, head: main }, false = Railway er med, og
+ * null/undefined = ukendt (saa bevares det, vi vidste). `digest` = skrevet paa samlelisten.
  */
-export function nextMissedDeploy(prev, deploy, now) {
-  if (!deploy) return null;
-  const same = Boolean(prev) && prev.headSha === deploy.headSha;
-  if (deploy.action === 'missed') return same ? prev : { headSha: deploy.headSha, runId: deploy.runId, since: now.toISOString(), digest: false };
-  return same && deploy.action === 'rerun' ? null : prev ?? null;
+export function nextMissedDeploy(prev, gap, now) {
+  if (gap === false) return null;
+  if (!gap || prev?.from === gap.from) return prev ?? null;
+  return { from: gap.from, head: gap.head, since: now.toISOString(), digest: false };
 }
 
-export function missedDeployDigest({ headSha, runId }, repo) {
-  return ['<!-- owner-alert-digest -->', `**merge-tog** · Railway overså ${sha7(headSha)} på main`, '',
-    `Ændringen er ikke lagt ud på serveren, og merge-toget står stille. Den lægges kun ud igen efter ejerens ja. Genkør derefter Deploy verify: https://github.com/${repo}/actions/runs/${runId}`].join('\n');
+const missedDue = (m, now) => Boolean(m) && now - Date.parse(m.since) >= DEPLOY_GRACE_MS;
+
+export function missedDeployDigest({ from, head }, repo) {
+  return ['<!-- owner-alert-digest -->', `**merge-tog** · Railway har overset serverændringer på main (${sha7(head)})`, '',
+    `Railway har intet registreret siden ${sha7(from)}, så ændringerne er ikke lagt ud. De lægges kun ud igen efter ejerens ja. Genkør derefter Deploy verify. Forskellen: https://github.com/${repo}/compare/${from}...${head}`].join('\n');
 }
 
 function isDue(entry, now) {
@@ -319,7 +326,7 @@ export function withAlerts(state) {
   const stalled = Object.values(state.entries ?? {})
     .filter((e) => isDue(e, now))
     .map(alertFor);
-  const missed = state.deployMissed ? [{ ...state.deployMissed, reason: REASON.DEPLOY_MISSED }] : [];
+  const missed = missedDue(state.deployMissed, now) ? [{ ...state.deployMissed, reason: REASON.DEPLOY_MISSED }] : [];
   state.alerts = [...missed, ...[...Object.values(state.reopenFailed ?? {}), ...stalled].sort((a, b) => a.pr - b.pr)];
   return state;
 }
@@ -329,7 +336,7 @@ const clean = (s, max = 80) => String(s ?? '').replace(/[\t\r\n]+/g, ' ').replac
 
 export function alertLine(a) {
   const since = Number.isFinite(Date.parse(a?.since)) ? COPENHAGEN.format(new Date(a.since)) : '?';
-  if (a?.reason === REASON.DEPLOY_MISSED) return `MERGE-VAGT: Railway har ikke registreret ${sha7(a.headSha)} paa main (set ${since}). Aendringen er ikke lagt ud, og merge-toget er laast. Forslag: laeg den ud igen, men kun efter ejerens ja, og genkoer derefter Deploy verify (run ${a.runId}).`;
+  if (a?.reason === REASON.DEPLOY_MISSED) return `MERGE-VAGT: Railway har intet registreret siden ${sha7(a.from)}, selv om main (${sha7(a.head)}) har serveraendringer (set ${since}). De er ikke lagt ud. Forslag: tjek Railway, laeg kun ud igen efter ejerens ja, og genkoer derefter Deploy verify.`;
   const detail = a?.detail ? `: ${clean(a.detail, 120)}` : '';
   if (HOLD_REASONS.has(a?.reason)) return `MERGE-VAGT: #${a?.pr} "${clean(a?.title)}" har staaet paa hold siden ${since}, ${a?.label}${detail}. Forslag: ${a?.suggestion ?? ''}.`;
   return `MERGE-VAGT: #${a?.pr} "${clean(a?.title)}" har ejerens markoer, men staar stille siden ${since} (${a?.label ?? a?.reason}${detail}; ${a?.runs ?? '?'} koersler i traek). Forslag: ${a?.suggestion ?? ''}.`;
@@ -361,7 +368,7 @@ export function hookLines(state, { now = new Date(), viewer = {}, seen = new Set
   const updated = Date.parse(String(state?.updatedAt ?? ''));
   if (!Number.isFinite(updated) || now.getTime() - updated > HOOK_MAX_AGE_MS) return [];
   const fresh = visibleAlerts(Array.isArray(state?.alerts) ? state.alerts : [], viewer)
-    .map((a) => ({ a, key: `merge-guard:${a?.pr ?? sha7(a?.headSha)}:${a?.reason}:${a?.since}`.replace(/\s+/g, '') }))
+    .map((a) => ({ a, key: `merge-guard:${a?.pr ?? sha7(a?.from)}:${a?.reason}:${a?.since}`.replace(/\s+/g, '') }))
     .filter(({ key }) => !seen.has(key));
   if (!fresh.length) return [];
   const numbers = fresh.map(({ a }) => a.pr).filter(Number.isSafeInteger);
@@ -468,7 +475,7 @@ export function restartPr(number, { repo, gh = defaultGh }) {
  * Een vagt-koersel efter auto-togets vurdering. Fail-soft: fejl logges, toget koerer videre.
  * Dry-run: klassificerer og logger, men genstarter intet og skriver ingen tilstand.
  */
-export function runMergeGuard({ evaluations, repo, repoRoot, now = new Date(), dryRun = false, deploy = null, gh = defaultGh, file = null, log = () => {} }) {
+export function runMergeGuard({ evaluations, repo, repoRoot, now = new Date(), dryRun = false, deployGap = null, gh = defaultGh, file = null, log = () => {} }) {
   const stateFile = file ?? join(repoRoot, GUARD_RELATIVE);
   const prev = readGuardState(stateFile);
   const ciFacts = {};
@@ -488,12 +495,18 @@ export function runMergeGuard({ evaluations, repo, repoRoot, now = new Date(), d
   for (const f of findings) log(`  vagt: #${f.pr} har ejer-markoer, men er ikke klar: ${LABEL[f.reason] ?? f.reason}${f.detail ? ` (${f.detail})` : ''}.`);
   const state = nextGuardState(prev, findings, { now, openNumbers: (evaluations ?? []).map((e) => e?.number) });
   state.repo = repo;
-  const missed = nextMissedDeploy(prev?.deployMissed, deploy, now);
+  const missed = nextMissedDeploy(prev?.deployMissed, deployGap, now);
   if (missed) {
     state.deployMissed = missed;
     withAlerts(state);
-    if (!dryRun && !missed.digest) {
-      missed.digest = gh(['issue', 'comment', String(DIGEST_ISSUE), '--repo', repo, '--body', missedDeployDigest(missed, repo)]).status === 0;
+    if (!dryRun && !missed.digest && missedDue(missed, now.getTime())) {
+      // Kvitteringen gemmes foerst: kan den ikke gemmes, skrives intet, for ellers kom
+      // kommentaren igen ved hver koersel. Fejler kommentaren, proeves den naeste gang.
+      try {
+        missed.digest = true;
+        writeGuardState(stateFile, state);
+        missed.digest = gh(['issue', 'comment', String(DIGEST_ISSUE), '--repo', repo, '--body', missedDeployDigest(missed, repo)]).status === 0;
+      } catch { missed.digest = false; }
       log(`  vagt: overset udlaegning ${missed.digest ? 'er skrevet' : 'kunne ikke skrives'} paa samlelisten #${DIGEST_ISSUE}.`);
     }
   }

@@ -8,7 +8,7 @@
 |---|---|
 | Workflows og scripts (GitHub Actions) | Kommentar med skjult markør `<!-- owner-alert-digest -->` på digest-issuet **#9056** (må ikke lukkes). |
 | Backend (Railway, intet GitHub-token) | Logline `[ops-digest] ...`; Railway-logvagten (`railway-log-watch`, tærskel 1) samler den i sit daglige issue (`claude:todo`). |
-| Lokalt merge-tog | STALL-linjen i konsollen plus kommentar på #9056. Har Railway overset et merge, får merge-sessionen også linjen fra merge-vagten (#8665). |
+| Lokalt merge-tog | STALL-linjen i konsollen plus kommentar på #9056. Har main serverændringer, som Railway ikke har registreret efter 20 minutter, får merge-sessionen også linjen fra merge-vagten (#8665). |
 
 **Sessionsstart:** hooken `scripts/hooks/session-owner-alert-digest.sh` viser digest-kommentarerne fra de seneste 48 timer ("EJER-ADVARSLER"), ved siden af ISSUE-FLOW. Intet nyt hook-system.
 
