@@ -21,30 +21,28 @@ const API = import.meta.env.VITE_API_URL;
 export function useStageRoles(raceId, { skip = false } = {}) {
   const [data, setData] = useState(/** @type {any} */ (null));
 
-  const load = useCallback(async () => {
-    const headers = await authHeaders({ json: false });
-    if (!headers) { setData(false); return; }
+  // Svaret, eller false når det ikke kunne hentes (dækker også limited/unauthorized/networkError).
+  const read = useCallback(async () => {
     try {
+      const headers = await authHeaders({ json: false });
+      if (!headers) return false;
       const res = await apiFetch(`${API}/api/races/${raceId}/stage-roles`, { headers });
-      if (!res.ok) { setData(false); return; } // dækker også limited/unauthorized/networkError
-      setData(res.data);
+      return res.ok ? res.data : false;
     } catch {
-      setData(false);
+      return false;
     }
   }, [raceId]);
+
+  const load = useCallback(async () => { setData(await read()); }, [read]);
 
   // #9951: stille genhentning efter et gem (roller eller udtagelse). Det kendte svar står,
   // indtil der kommer et nyt; en fejl rører intet. Et svar til et andet løb kasseres.
   const raceRef = useRef(raceId);
   useEffect(() => { raceRef.current = raceId; }, [raceId]);
   const refresh = useCallback(async () => {
-    try {
-      const headers = await authHeaders({ json: false });
-      if (!headers) return;
-      const res = await apiFetch(`${API}/api/races/${raceId}/stage-roles`, { headers });
-      if (res.ok && res.data && raceRef.current === raceId) setData(res.data);
-    } catch { /* catch-ok: det kendte svar står */ }
-  }, [raceId]);
+    const next = await read();
+    if (next && raceRef.current === raceId) setData(next);
+  }, [raceId, read]);
 
   useEffect(() => {
     if (skip) return;

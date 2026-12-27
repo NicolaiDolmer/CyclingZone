@@ -61,7 +61,7 @@ import {
   racePhase,
 } from "../lib/racePageTabs.js";
 import { useStageRoles } from "../hooks/useStageRoles.js";
-import { useCanPickRiders } from "../hooks/useTacticsButton9951.ts";
+import { useCanPickRiders } from "../data/useCanPickRiders.ts";
 import { activeRiders } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { useStageTimeline } from "../hooks/useStageTimeline.js";
 import { historyForStage, participationForResult, participationFlagsForResult, breakawayMarkerEntries, withFinishSafetyNet } from "../lib/raceParticipationMarkers.ts";
