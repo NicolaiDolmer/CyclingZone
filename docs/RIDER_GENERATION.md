@@ -35,6 +35,7 @@ Finder du en påstand her uden kilde, så stol ikke på den — verificér den o
 | `lib/aiTeamGenerator.js` | AI-fyld-politik ([#1688](https://github.com/NicolaiDolmer/CyclingZone/issues/1688)) | produktion |
 | `lib/aiTeamNames.js` | AI-holdenes navne | produktion |
 | `lib/academyGenerator.js` | ungdomskandidater til akademiet ([#1308](https://github.com/NicolaiDolmer/CyclingZone/issues/1308)); genbruger generatorens PRNG og navne-logik | produktion |
+| `lib/bornToType9868.ts` | reglen om, at en ung rytter er bedst til det, han er født som (#9835, #9868) |
 | `lib/juniorCohort9835.ts` + `lib/riderNations/` | juniorer uden hold, landelisten og navnetraditionerne ([#9835](https://github.com/NicolaiDolmer/CyclingZone/issues/9835), [#8746](https://github.com/NicolaiDolmer/CyclingZone/issues/8746)), se §8b5 | produktion, køres i hånden |
 | `lib/riderTypes.js` + `riderTypesBaseline*.json` | **klassifikation**, ikke skabelse: udleder type af `ability_caps` | derive-kæden |
 | `lib/riderValuationModelV4.json` | værdimodellen der prissætter en nyskabt rytter | produktion, se §5 |
@@ -331,6 +332,15 @@ S5-rettelsen til #6668: `--lift-existing` afgrænser både nye kuld og eksistere
 | Skrivning | Første trin læser kun og lægger færdige rækker i `balance-internals/` med et sha256-mærke. Andet trin kræver `--owner-go` og mærket og opretter præcis den fil. Rækkerne har faste id'er, så en afbrudt skrivning kan gøres færdig, og en rytter, der er købt imens, røres ikke. De ryttere, der allerede er oprettet, får deres evner først, også når et navn i resten er taget imens. Før den første rytter låses `--run` til listens mærke med én række i `private_config`, så to lister med samme `--run` aldrig begge kan blive skrevet, heller ikke på samme tid |
 
 Navnelisterne i `lib/riderNations/names/` bruges kun af dette kuld. Akademiet og de andre veje bruger stadig §2, indtil ejeren har set dem dér (#8746).
+
+### 8b6. Nye talenter er bedst til deres type ([#9868](https://github.com/NicolaiDolmer/CyclingZone/issues/9868), ejer 27/12)
+
+Reglen gælder alle ryttere, som `generateAcademyCandidates` føder med egne priorer: akademiets optag, ugens ungdomshold, bestyrelsens gave og de ungdomsryttere til computerhold, der bruger samme generator. Ryttere, der allerede findes, ændres ikke.
+
+- Typens vigtigste evne er aldrig i bund, en af typens tre vigtigste evner er den højeste, og den bedste rolle er typen selv. På ungdomsbåndets loft må andre evner stå lige med typens egen.
+- Passer fødslen allerede, bliver den stående. Ellers vælger `academyBirthSeed` det fødselstal, der giver den rytter, som ligner mest. Evnerne rettes aldrig bagefter, så `archetype_draw.birth` altid giver dem igen (§8b).
+- Søgningen har sin egen strøm ud fra fødselstallet. Navn, land, alder, potentiale, type og krop er derfor præcis som uden reglen. `academyAgeFocusDraw.test.js` og `academyGenerator.test.js` låser det.
+- Juniorerne uden hold (§8b5) bruger samme fil, men en strammere regel uden lige evner på loftet.
 
 ## 8c. Den synlige test af generatoren ([#5283](https://github.com/NicolaiDolmer/CyclingZone/issues/5283))
 

@@ -15,33 +15,21 @@
 import { createHash } from "node:crypto";
 
 import { ARCHETYPE_TYPES, DEFAULT_DISTRIBUTION, drawSecondaryArchetype } from "./archetypeDistribution.js";
+import { abilitiesAtBirth, closestBirth, drawSeed, fitsBornType, ONE_IN_OTHER_CORE, type Born } from "./bornToType9868.ts";
 import { gaussian } from "./fictionalRiderGenerator.js";
 import { academyStarWeights, anchorFor, STAR_STEPS, validatePotentialPParams } from "./potentialP6110.js";
-import { bestRoleForAbilities } from "./riderBestRoleCache.js";
-import { drawYouthBirthAbilities, makeBirthRng, makeYouthBirthMarker } from "./riderBirthPriors.js";
+import { makeYouthBirthMarker } from "./riderBirthPriors.js";
 import { balancedSequence, quota, shuffled, systematicCounts, type Rng } from "./riderNations/balancedDraw.ts";
 import { dealNames } from "./riderNations/nameDealer.ts";
 import type { NameTradition } from "./riderNations/nameTradition.ts";
 import type { RiderNation } from "./riderNations/riderNations.ts";
 import { seasonReferenceYear } from "./riderSeasonAge.js";
-import { RIDER_TYPES } from "./riderTypes.js";
 import { SQUAD_MAX_AGE } from "./squads.js";
-import { DISPLAY_RECIPES, roleOutputRaw } from "./weights/displayRecipes.js";
 
 const YOUNGEST = 16;
 /** Fødsler pr. rytter at vælge imellem. Rytteren får den, der ligger på hans plads i rækken. */
 const BIRTHS_PER_RIDER = 9;
-/** Så mange fødsler prøves der, før den, der ligger tættest på rytterens startniveau, bliver valgt. */
-const BIRTHS_TRIED = 3_000;
-/** Er en fødsel så tæt på (i ratingpoint), stopper søgningen. */
-const CLOSE_ENOUGH = 0.75;
-const MAX_BIRTHS = 50_000;
-/** Hos én ud af så mange må typens anden eller tredje evne være den højeste. */
-const ONE_IN_OTHER_CORE = 6;
 const GOLDEN_RATIO = 0.6180339887498949;
-const CLASSIFIER_WEIGHTS = Object.fromEntries(
-  (RIDER_TYPES as readonly { key: string; weights: object }[]).map((type) => [type.key, type.weights]),
-);
 
 export type PotentialPParams = ReturnType<typeof validatePotentialPParams>;
 
@@ -197,14 +185,6 @@ function drawHomes(nations: readonly RiderNation[], n: number, stream: (purpose:
   }), rng);
 }
 
-interface Born { readonly age: number; readonly potentiale: number; readonly primary: string; readonly secondary: string }
-
-const abilitiesAtBirth = (seed: number, { age, potentiale, primary, secondary }: Born): Record<string, number> => drawYouthBirthAbilities({
-  rng: makeBirthRng(seed), age, potentiale, archetype: primary, secondaryArchetype: secondary, classifierWeightsByType: CLASSIFIER_WEIGHTS,
-}) as Record<string, number>;
-
-const drawSeed = (rng: Rng): number => Math.floor(rng() * 4294967296) >>> 0;
-
 /**
  * Fødslen, der giver rytteren hans plads i rækken af startniveauer (0 er den svageste af flere mulige, 1 den
  * stærkeste). Pladserne er jævnt fordelt, så kuldet får spillets egen fordeling uden at svinge fra kuld til kuld.
@@ -219,13 +199,6 @@ function birthSeed({ rng, level, ...born }: Born & { rng: Rng; level: number }):
   return births[Math.floor(level * births.length)]!.seed;
 }
 
-/** Typens tre vigtigste evner, den vigtigste først, som spillet selv vægter dem i ratingen. */
-export function coreAbilities(type: string): string[] {
-  const recipe = (DISPLAY_RECIPES as readonly { key: string; weights: Record<string, number> }[]).find(({ key }) => key === type);
-  if (!recipe) throw new Error(`Ukendt ryttertype: ${type}`);
-  return Object.entries(recipe.weights).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([ability]) => ability);
-}
-
 /** Skal rytter nummer `place` af sin type have typens vigtigste evne som sin højeste? Det skal fem af seks. */
 export const isSignaturePlace = (place: number): boolean => place % ONE_IN_OTHER_CORE !== 0;
 
@@ -235,28 +208,7 @@ export const isSignaturePlace = (place: number): boolean => place % ONE_IN_OTHER
  * hans bedste rolle er typen selv. Med `signature` er typens vigtigste evne også alene om at være den højeste.
  */
 export function typicalBirthSeed({ rng, like, signature, ...born }: Born & { rng: Rng; like: number; signature: boolean }): number {
-  const core = coreAbilities(born.primary);
-  const level = (abilities: Record<string, number>) =>
-    ({ abilities, best: Math.max(...Object.values(abilities)), rating: roleOutputRaw(abilities, born.primary) as number });
-  const measure = (seed: number) => ({ seed, ...level(abilitiesAtBirth(seed, born)) });
-  const fits = ({ abilities, best }: ReturnType<typeof measure>): boolean => {
-    const highest = Object.keys(abilities).filter((ability) => abilities[ability] === best);
-    return abilities[core[0]!]! >= 2
-      && highest.every((ability) => (signature ? ability === core[0] : core.includes(ability)))
-      && bestRoleForAbilities(abilities, { primaryType: born.primary, secondaryType: born.secondary }).best_role === born.primary;
-  };
-  // Den svageste, reglen tillader: 2 i den vigtigste evne og 1 i resten. Lavere kan ingen komme.
-  const target = measure(like);
-  const weakest = level(Object.fromEntries(Object.keys(target.abilities).map((ability) => [ability, ability === core[0] ? 2 : 1])));
-  const [rating, best] = [Math.max(target.rating, weakest.rating), Math.max(target.best, weakest.best)];
-  const distance = (birth: typeof target): number => Math.abs(birth.rating - rating) + Math.abs(birth.best - best) / 2;
-  let closest: { seed: number; distance: number } | undefined;
-  for (let tried = 0; tried < (closest ? BIRTHS_TRIED : MAX_BIRTHS); tried++) {
-    const birth = measure(drawSeed(rng));
-    if (!fits(birth) || (closest && distance(birth) >= closest.distance)) continue;
-    closest = { seed: birth.seed, distance: distance(birth) };
-    if (closest.distance <= CLOSE_ENOUGH) break;
-  }
-  if (!closest) throw new Error(`Ingen fødsel passer til typen ${born.primary}`);
-  return closest.seed;
+  const seed = closestBirth({ rng, like, born, fits: (abilities) => fitsBornType(abilities, born, signature) });
+  if (seed === null) throw new Error(`Ingen fødsel passer til typen ${born.primary}`);
+  return seed;
 }
