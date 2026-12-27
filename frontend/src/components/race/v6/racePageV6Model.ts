@@ -46,12 +46,47 @@ export function v6TabButtonFor(tab: RacePageV6Tab): RacePageV6Tab {
   return tab === "results" ? "stage" : tab;
 }
 
+/** Det knappen læser af serverens stage-roles-svar. null = henter, false = fejlede. */
+export type TacticsStageRoles = {
+  enabled?: boolean; stages_completed?: number | null; riders?: RoleRider[] | null; start_outlook?: { starts?: boolean } | null;
+} | null | false | undefined;
+
+/**
+ * #9951: mangler holdet ryttere for at stille op? Enten er ingen udtaget, eller også siger
+ * serverens start_outlook, at holdet ikke starter (for få ryttere eller frameldt).
+ * Kun så spørges udtagelsen, om den stadig kan ændres; et kørt løb spørges aldrig.
+ */
+export function lacksRiders(stageRoles: TacticsStageRoles): boolean {
+  if (!stageRoles || (stageRoles.stages_completed ?? 0) > 0) return false;
+  return activeRiders(stageRoles.riders ?? []).length === 0
+    || (stageRoles.enabled !== false && stageRoles.start_outlook?.starts === false);
+}
+
+/**
+ * #9951: hvor taktikknappen fører hen, ens på løbssiden og etapesiden.
+ * "riders" = fanen Hold, hvor holdet kan komme med i løbet (ejer 27/12). Udtagelsen låser ved
+ * første etapes start, så derefter er der ingen vej ind, uanset hvad `canPickRiders` svarede før.
+ * null = ingen knap: der er intet at gøre, eller svaret kendes ikke endnu.
+ */
+export function tacticsEntry({ stageRoles, canPickRiders = false, raceFinished, stagesCompleted, schedule, nowMs }: {
+  stageRoles: TacticsStageRoles; canPickRiders?: boolean; raceFinished: boolean; stagesCompleted: number; schedule: ScheduleRow[]; nowMs: number;
+}): "tactics" | "riders" | null {
+  if (!stageRoles || raceFinished) return null;
+  if (lacksRiders(stageRoles)) {
+    const firstStart = scheduleFor(schedule, 1);
+    const locked = stagesCompleted > 0 || (firstStart !== null && firstStart.getTime() <= nowMs);
+    return canPickRiders && !locked ? "riders" : null;
+  }
+  const canRace = stageRoles.enabled !== false && stageRoles.start_outlook?.starts !== false;
+  return canRace && activeRiders(stageRoles.riders ?? []).length > 0 ? "tactics" : null;
+}
+
 export interface TacticsCta {
   /** Etapen knappen åbner Taktik på. */
   stage: number;
   /** Etapens start (= låsetid); null når skemaet ikke kender den. */
   locksAt: Date | null;
-  /** #9951: holdet har ingen ryttere i løbet og kan stadig vælge dem (knappen fører til Hold). */
+  /** #9951: holdet mangler ryttere og kan stadig vælge dem (knappen fører til Hold). */
   needsRiders: boolean;
 }
 
@@ -60,22 +95,20 @@ export interface TacticsCta {
  * #7865: hovedet er løbets, ikke den valgte etapes, så det står stille, når man
  * klikker i etapestriben. Den åbne etape er den første ukørte etape, der ikke er
  * startet (en etape på vejen er låst; så er den næste åben). Kun mens løbet ikke
- * er slut og holdet har ryttere i løbet, eller (#9951) stadig kan vælge dem.
- * Et hold der ikke stiller op (serverens start_outlook) får ingen knap: Taktik
- * viser dér kun beskeden, så der er intet at gøre.
+ * er slut, og holdet har noget at gøre dér (#9951: tacticsEntry).
  */
 export function tacticsCta({
-  stagesCompleted, totalStages, raceFinished, schedule, riders, nowMs, canPickRiders = false, notStarting = false,
+  stagesCompleted, totalStages, raceFinished, schedule, stageRoles, nowMs, canPickRiders = false,
 }: {
   stagesCompleted: number; totalStages: number; raceFinished: boolean;
-  schedule: ScheduleRow[]; riders: RoleRider[]; nowMs: number; canPickRiders?: boolean; notStarting?: boolean;
+  schedule: ScheduleRow[]; stageRoles: TacticsStageRoles; nowMs: number; canPickRiders?: boolean;
 }): TacticsCta | null {
-  const needsRiders = activeRiders(riders).length === 0;
-  if (raceFinished || (needsRiders ? !canPickRiders : notStarting)) return null;
+  const entry = tacticsEntry({ stageRoles, canPickRiders, raceFinished, stagesCompleted, schedule, nowMs });
+  if (entry === null) return null;
   for (let stage = stagesCompleted + 1; stage <= totalStages; stage++) {
     const locksAt = scheduleFor(schedule, stage);
     if (locksAt !== null && locksAt.getTime() <= nowMs) continue;
-    return { stage, locksAt, needsRiders };
+    return { stage, locksAt, needsRiders: entry === "riders" };
   }
   return null;
 }
@@ -291,13 +324,15 @@ export function tacticsButtonState({ stage, savedStages, riders, overrides, spec
 /**
  * #9951: kan holdet udtage ryttere på fanen Hold? Samme gates som panelet dér
  * (GET /selection), så "Pick riders" aldrig fører hen til et låst eller tomt panel.
+ * Et frameldt hold kan melde sig til igen dér, indtil udtagelsen låser (#7153); et hold,
+ * der ikke kom til start, kan ikke.
  */
 export function canPickRidersFrom(body: unknown): boolean {
   const b = body as {
-    enabled?: boolean; eligible?: boolean; withdrawn?: boolean; did_not_start?: boolean; lineup_locked?: boolean;
+    enabled?: boolean; eligible?: boolean; did_not_start?: boolean; lineup_locked?: boolean;
     race?: { status?: string } | null; riders?: unknown[];
   } | null | undefined;
-  return b?.enabled === true && b.eligible !== false && !b.withdrawn && !b.did_not_start && !b.lineup_locked
+  return b?.enabled === true && b.eligible !== false && !b.did_not_start && !b.lineup_locked
     && b.race?.status === "scheduled" && (b.riders?.length ?? 0) > 0;
 }
 

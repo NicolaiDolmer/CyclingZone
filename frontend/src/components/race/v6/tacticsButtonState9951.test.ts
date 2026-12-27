@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { canPickRidersFrom, tacticsButtonState, v6SavedStages } from "./racePageV6Model.ts";
+import { canPickRidersFrom, lacksRiders, tacticsButtonState, tacticsCta, tacticsEntry, v6SavedStages } from "./racePageV6Model.ts";
 
 const team = [{ rider_id: "a", name: "A", race_role: "captain" }, { rider_id: "b", name: "B", race_role: "helper" }];
 const noCaptain = team.map((r) => ({ ...r, race_role: "helper" }));
@@ -55,8 +55,65 @@ test("'Pick riders' kun naar Hold-fanen faktisk tager imod en udtagelse", () => 
   const open = { enabled: true, eligible: true, withdrawn: false, did_not_start: false, lineup_locked: false, race: { status: "scheduled" }, riders: [{ id: "a" }] };
   assert.equal(canPickRidersFrom(open), true);
   for (const closed of [
-    { enabled: false }, { eligible: false }, { withdrawn: true }, { did_not_start: true }, { lineup_locked: true },
+    { enabled: false }, { eligible: false }, { lineup_locked: true },
+    { withdrawn: true, lineup_locked: true }, { withdrawn: true, did_not_start: true },
     { race: { status: "completed" } }, { riders: [] },
   ]) assert.equal(canPickRidersFrom({ ...open, ...closed }), false, JSON.stringify(closed));
   assert.equal(canPickRidersFrom(null), false);
+  assert.equal(canPickRidersFrom({ ...open, withdrawn: true }), true, "et frameldt hold kan melde sig til igen foer laasning (#7153)");
+});
+
+// ── Ejer 27/12: stiller holdet ikke op, foerer knappen til Hold, hvor man kan komme med i loebet ──
+
+const BEFORE = Date.parse("2026-11-12T09:00:00.000Z");
+const AFTER_START = Date.parse("2026-11-12T12:00:00.000Z");
+const race = {
+  stagesCompleted: 0, totalStages: 2, raceFinished: false, nowMs: BEFORE,
+  schedule: [{ stage_number: 1, scheduled_at: "2026-11-12T10:00:00.000Z" }, { stage_number: 2, scheduled_at: "2026-11-13T10:00:00.000Z" }],
+};
+const outlook = (starts: boolean) => ({ enabled: true, stages_completed: 0, riders: team, start_outlook: { starts } });
+const selection = { enabled: true, eligible: true, withdrawn: false, did_not_start: false, lineup_locked: false, race: { status: "scheduled" }, riders: [{ id: "a" }] };
+/** Knappen, som siden regner den: udtagelsen spoerges kun, naar holdet mangler ryttere. */
+const cta = (stageRoles: Parameters<typeof lacksRiders>[0], body: unknown, over: Partial<typeof race> = {}) =>
+  tacticsCta({ ...race, ...over, stageRoles, canPickRiders: lacksRiders(stageRoles) && canPickRidersFrom(body) });
+
+test("for faa ryttere: knappen foerer til Hold", () => {
+  assert.deepEqual(cta(outlook(false), selection), { stage: 1, locksAt: new Date("2026-11-12T10:00:00.000Z"), needsRiders: true });
+});
+
+test("frameldt foer laasning: knappen foerer til Hold", () => {
+  assert.equal(cta(outlook(false), { ...selection, withdrawn: true })?.needsRiders, true);
+});
+
+test("frameldt efter laasning: ingen knap", () => {
+  assert.equal(cta(outlook(false), { ...selection, withdrawn: true, lineup_locked: true }), null);
+});
+
+test("startede ikke: ingen knap, heller ikke paa en senere aaben etape", () => {
+  assert.equal(cta(outlook(false), { ...selection, withdrawn: true, did_not_start: true }), null);
+  const ridden = { ...outlook(false), stages_completed: 1 };
+  assert.equal(lacksRiders(ridden), false, "et koert loeb spoerges ikke");
+  assert.equal(tacticsCta({ ...race, stagesCompleted: 1, nowMs: AFTER_START, stageRoles: ridden, canPickRiders: true }), null);
+});
+
+test("panelet uden ryttere: ingen knap", () => {
+  assert.equal(cta(outlook(false), { ...selection, riders: [] }), null);
+});
+
+test("stiller op: uaendret taktikknap, og udtagelsen spoerges ikke", () => {
+  assert.equal(lacksRiders(outlook(true)), false);
+  assert.equal(lacksRiders({ riders: team }), false, "uden start_outlook antages holdet at starte");
+  assert.equal(cta(outlook(true), selection)?.needsRiders, false);
+});
+
+test("svaret hentes: ingen knap der gaetter", () => {
+  assert.equal(cta(outlook(false), null), null);
+  for (const pending of [null, false] as const) {
+    assert.equal(lacksRiders(pending), false);
+    assert.equal(tacticsEntry({ ...race, stageRoles: pending, canPickRiders: true }), null);
+  }
+});
+
+test("etape 1 er startet, mens siden stod aaben: et gammelt ja giver ingen knap", () => {
+  assert.equal(tacticsCta({ ...race, nowMs: AFTER_START, stageRoles: outlook(false), canPickRiders: true }), null);
 });

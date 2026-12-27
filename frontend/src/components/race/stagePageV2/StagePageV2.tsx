@@ -8,11 +8,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  activeRiders, myBestByStage, resolveV2Tab, scheduleFor, STAGE_PAGE_V2_TABS, stagePhase,
+  myBestByStage, resolveV2Tab, scheduleFor, STAGE_PAGE_V2_TABS, stagePhase,
   type DnfRowInput, type ResultRow, type RoleOverride, type RoleRider, type ScheduleRow, type StagePageV2Tab, type StageProfile,
 } from "./stagePageV2Model.ts";
 import { useSavedStages } from "../../../hooks/useTacticsButton9951.ts";
-import { tacticsButtonState } from "../v6/racePageV6Model.ts";
+import { tacticsButtonState, tacticsEntry } from "../v6/racePageV6Model.ts";
 import { V6TacticsSavedContext } from "../v6/v6TacticsSaved.ts";
 import StageStripV2, { type StripStage } from "./StageStripV2.tsx";
 import StageTabV2 from "./StageTabV2.tsx";
@@ -48,14 +48,14 @@ export interface StagePageV2Props {
   /** Fejl + "Try again" naar etapens resultater ikke kunne hentes; null ellers. */
   stageErrorSlot: ReactNode;
   myTeamId: string | null;
-  stageRoles: null | false | { riders?: RoleRider[]; overrides?: RoleOverride[]; enabled?: boolean; special_roles_allowed?: boolean; start_outlook?: { starts?: boolean } | null };
+  stageRoles: null | false | { riders?: RoleRider[]; overrides?: RoleOverride[]; enabled?: boolean; special_roles_allowed?: boolean; stages_completed?: number | null; start_outlook?: { starts?: boolean } | null };
   careerEvents: CareerEvent[];
   /** #7330: etapens udgaaede (dnfRowsForStage) til "Your riders". */
   dnfRows?: DnfRowInput[];
   standingsSlot: ReactNode;
   teamSlot: ReactNode;
   tacticsSlot: ReactNode;
-  /** #9951: ingen ryttere i løbet, men de kan stadig udtages på Hold. */
+  /** #9951: holdet mangler ryttere, men de kan stadig udtages på Hold. */
   canPickRiders?: boolean;
   /** #9951: roller eller udtagelse er gemt; siden henter dem igen. */
   onRolesChanged?: () => void;
@@ -145,21 +145,20 @@ export default function StagePageV2(props: StagePageV2Props) {
   const tacticsStage = phase === "before" ? selectedStage : selectedStage + 1;
   const tacticsAt = scheduleFor(schedule, tacticsStage);
   const started = tacticsAt !== null && tacticsAt.getTime() <= nowMs;
-  // Kun ryttere der stadig er i loebet: er hele holdet udgaaet, er der ingen taktik at saette.
-  // #9951: uden ryttere staar knappen kun, naar de stadig kan udtages; et hold der ikke stiller op faar ingen.
-  const hasRiders = activeRiders(riders).length > 0;
-  const notStarting = stageRoles ? stageRoles.enabled === false || stageRoles.start_outlook?.starts === false : false;
-  const hasOpenTactics = !raceFinished && !started && tacticsStage <= totalStages && tacticsStage > stagesCompleted
-    && (hasRiders ? !notStarting : canPickRiders);
+  // #9951: samme regel som loebssidens hoved (tacticsEntry): taktik, udtagelsen paa Hold eller ingen knap.
+  const stageOpen = !started && tacticsStage <= totalStages && tacticsStage > stagesCompleted;
+  const entry = stageOpen ? tacticsEntry({ stageRoles, canPickRiders, raceFinished, stagesCompleted, schedule, nowMs }) : null;
+  // Udtagelsen gaelder hele loebet og laaser ved foerste start, ikke ved den valgte etapes.
+  const buttonLocksAt = entry === "riders" ? scheduleFor(schedule, 1) : tacticsAt;
   const [tacticsSaves, setTacticsSaves] = useState(0);
   const onTacticsSaved = useCallback(() => { setTacticsSaves((n) => n + 1); onRolesChanged?.(); }, [onRolesChanged]);
   // I v6-rammen ejer hovedet knappen (hideTacticsAction), saa her hentes intet.
-  const savedStages = useSavedStages(raceId, hasOpenTactics && hasRiders && !hideTacticsAction, `${activeTab}-${tacticsSaves}`);
-  const tacticsAction = hasOpenTactics && !hideTacticsAction ? {
-    state: tacticsButtonState({ stage: tacticsStage, savedStages, riders, overrides, specialRolesAllowed: stageRoles ? stageRoles.special_roles_allowed === true : false }),
+  const savedStages = useSavedStages(raceId, entry === "tactics" && !hideTacticsAction, `${activeTab}-${tacticsSaves}`);
+  const tacticsAction = entry !== null && !hideTacticsAction ? {
+    state: entry === "riders" ? "riders" as const : tacticsButtonState({ stage: tacticsStage, savedStages, riders, overrides, specialRolesAllowed: stageRoles ? stageRoles.special_roles_allowed === true : false }),
     stage: isStageRace ? tacticsStage : null,
-    locksAt: isStageRace && tacticsAt ? timeLabelFor(tacticsAt) : null,
-    onClick: () => (hasRiders ? onOpenTactics(tacticsStage) : onChangeTab("team")),
+    locksAt: isStageRace && buttonLocksAt ? timeLabelFor(buttonLocksAt) : null,
+    onClick: () => (entry === "riders" ? onChangeTab("team") : onOpenTactics(tacticsStage)),
   } : null;
 
   return (

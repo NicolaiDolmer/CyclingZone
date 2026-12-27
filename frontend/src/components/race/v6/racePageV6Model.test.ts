@@ -63,7 +63,7 @@ const schedule = [
   { stage_number: 1, scheduled_at: "2026-11-12T10:00:00.000Z" },
   { stage_number: 2, scheduled_at: "2026-11-13T10:00:00.000Z" },
 ];
-const base = { stagesCompleted: 1, totalStages: 3, raceFinished: false, schedule, riders, overrides: [], nowMs: Date.parse("2026-11-12T18:00:00.000Z") };
+const base = { stagesCompleted: 1, totalStages: 3, raceFinished: false, schedule, stageRoles: { riders }, nowMs: Date.parse("2026-11-12T18:00:00.000Z") };
 
 test("efter en koert etape peger knappen paa naeste etape med dens laasetid", () => {
   const cta = tacticsCta(base);
@@ -74,17 +74,17 @@ test("efter en koert etape peger knappen paa naeste etape med dens laasetid", ()
 
 test("ingen knap naar loebet er slut, holdet er udgaaet eller alle etaper er koert", () => {
   assert.equal(tacticsCta({ ...base, raceFinished: true }), null);
-  assert.equal(tacticsCta({ ...base, riders: riders.map((r) => ({ ...r, abandoned: true })) }), null);
+  assert.equal(tacticsCta({ ...base, stageRoles: { riders: riders.map((r) => ({ ...r, abandoned: true })) } }), null);
   assert.equal(tacticsCta({ ...base, stagesCompleted: 3 }), null);
 });
 
 test("#9951: uden ryttere staar knappen kun, naar holdet stadig kan vaelge dem", () => {
-  const empty = { ...base, riders: [] };
+  const empty = { ...base, stagesCompleted: 0, stageRoles: { riders: [] }, nowMs: Date.parse("2026-11-12T09:00:00.000Z") };
   assert.equal(tacticsCta(empty), null);
   assert.equal(tacticsCta({ ...empty, canPickRiders: true })?.needsRiders, true);
   assert.equal(tacticsCta({ ...empty, canPickRiders: true, raceFinished: true }), null);
   assert.equal(tacticsCta({ ...empty, canPickRiders: true, stagesCompleted: 3 }), null, "alle etaper laast");
-  assert.equal(tacticsCta({ ...base, notStarting: true }), null, "holdet stiller ikke op: intet at goere paa Taktik");
+  assert.equal(tacticsCta({ ...empty, canPickRiders: true, nowMs: base.nowMs }), null, "etape 1 er startet: udtagelsen er laast, ogsaa selv om etape 2 er aaben");
 });
 
 test("#7865: en etape paa vejen er laast; knappen peger saa paa den naeste aabne etape", () => {

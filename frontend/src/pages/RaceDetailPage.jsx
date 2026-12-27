@@ -62,7 +62,6 @@ import {
 } from "../lib/racePageTabs.js";
 import { useStageRoles } from "../hooks/useStageRoles.js";
 import { useCanPickRiders } from "../data/useCanPickRiders.ts";
-import { activeRiders } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { useStageTimeline } from "../hooks/useStageTimeline.js";
 import { historyForStage, participationForResult, participationFlagsForResult, breakawayMarkerEntries, withFinishSafetyNet } from "../lib/raceParticipationMarkers.ts";
 import { raceHasYouthClassification, withoutHiddenYouthClassification, isHiddenYouthCareerEvent } from "../lib/youthClassification.ts";
@@ -89,7 +88,7 @@ import { planningPath } from "../lib/planningBackLink.ts";
 import { defaultStage, resolveV2Tab, todaysStages } from "../components/race/stagePageV2/stagePageV2Model.ts"; // #6570
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts"; // #6570
 import { useRacePageV6Enabled } from "../components/race/v6/racePageV6Flag.ts"; // #7778
-import { resolveV6Tab, tacticsButtonState, tacticsCta, v6Overall, v6WhenLabel } from "../components/race/v6/racePageV6Model.ts"; // #7778
+import { lacksRiders, resolveV6Tab, tacticsButtonState, tacticsCta, v6Overall, v6WhenLabel } from "../components/race/v6/racePageV6Model.ts"; // #7778
 import V6RaceHeroCard, { V6_STRIP_RESERVED_CLASS } from "../components/race/v6/V6RaceHeroCard.tsx"; // #7778 udgave E
 import { EMPTY_RESULTS_CONTROLS, effectiveNation, filterResultRows, isFiltering, mineOnlyFromTeamFilter, resultNations, sharedMineControls, teamFilterAfterMineToggle } from "../components/race/v6/resultsControlsModel.ts"; // #7860 #7865 #7862
 import { getCountryName } from "../lib/countryUtils.js"; // #7862: nationsfilter og søgning på nation
@@ -472,8 +471,8 @@ export default function RaceDetailPage() {
   // stage-roles-svar. Hentes ÉN gang her og sendes ned, i stedet for ét kald pr.
   // fane-skift. Hooken svarer null (henter) / false (fejlede) / objekt.
   const { data: stageRoles, reload: reloadStageRoles, refresh: refreshStageRoles } = useStageRoles(raceId);
-  // #9951: uden ryttere spørges udtagelsen, om de stadig kan vælges (den kender selv låsen).
-  const canPickRiders = useCanPickRiders(raceId, stageRoles ? !stageRoles.stages_completed && activeRiders(stageRoles.riders ?? []).length === 0 : false);
+  // #9951: mangler holdet ryttere, spørges udtagelsen, om de stadig kan vælges (den kender selv låsen).
+  const canPickRiders = useCanPickRiders(raceId, lacksRiders(stageRoles));
   // #7778: v6-rammen (bred side, Resultater først for en kørt etape). Slukket = siden som i dag.
   const v6 = useRacePageV6Enabled();
 
@@ -1108,17 +1107,14 @@ export default function RaceDetailPage() {
   // Hovedets ene guld-knap og låse-fristen (#7778 valg 8): løbets næste åbne etape.
   // stageRoles er null (henter), false (fejlede) eller svaret; kun svaret har ryttere.
   const v6Roles = /** @type {{ riders?: any[], overrides?: any[], enabled?: boolean, special_roles_allowed?: boolean, start_outlook?: { starts?: boolean } | null } | null | false} */ (stageRoles);
-  // #9951: et hold der ikke stiller op får ingen knap.
-  const notStarting = v6Roles ? v6Roles.enabled === false || v6Roles.start_outlook?.starts === false : false;
   const v6Cta = v6 ? tacticsCta({
     stagesCompleted: ridden,
     totalStages,
     raceFinished: phase === "after",
     schedule,
-    riders: v6Roles ? (v6Roles.riders ?? []) : [],
+    stageRoles: v6Roles,
     nowMs,
     canPickRiders,
-    notStarting,
   }) : null;
 
   // Holdets egne tal i hero'en. `stageRoles` kan være null (henter) eller false
@@ -1508,7 +1504,7 @@ export default function RaceDetailPage() {
       stage: v6Cta.stage,
       stageRace: race.race_type === "stage_race",
       // #9951: uden de gemte planer her; RacePageV6 henter dem og sætter den endelige tilstand.
-      state: tacticsButtonState({ stage: v6Cta.stage, savedStages: null, riders: v6Roles ? (v6Roles.riders ?? []) : [], overrides: v6Roles ? (v6Roles.overrides ?? []) : [], specialRolesAllowed: v6Roles ? v6Roles.special_roles_allowed === true : false }),
+      state: v6Cta.needsRiders ? "riders" : tacticsButtonState({ stage: v6Cta.stage, savedStages: null, riders: v6Roles ? (v6Roles.riders ?? []) : [], overrides: v6Roles ? (v6Roles.overrides ?? []) : [], specialRolesAllowed: v6Roles ? v6Roles.special_roles_allowed === true : false }),
       onClick: () => (v6Cta.needsRiders ? changeV2Tab("team") : openV2Tactics(v6Cta.stage)),
     } : null,
   } : null;

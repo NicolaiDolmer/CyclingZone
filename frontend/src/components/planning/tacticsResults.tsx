@@ -147,7 +147,7 @@ export function TacticsLockLine({ total, isStageRace, stagesCompleted, raceFinis
   }, []);
   const riders = stages?.riders ?? [];
   const overrides = stages?.overrides ?? [];
-  const next = stages?.teamOrders ? tacticsCta({ stagesCompleted, totalStages: Math.max(1, total), raceFinished, schedule: stages.schedule, riders, nowMs }) : null;
+  const next = stages?.teamOrders ? tacticsCta({ stagesCompleted, totalStages: Math.max(1, total), raceFinished, schedule: stages.schedule, stageRoles: { riders }, nowMs }) : null;
   const locksAt = next?.locksAt ?? null;
   const parts = locksAt ? countdownParts(locksAt.getTime() - nowMs) : null;
   const countdown = parts

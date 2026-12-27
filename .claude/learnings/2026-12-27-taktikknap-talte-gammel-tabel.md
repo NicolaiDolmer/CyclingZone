@@ -14,3 +14,7 @@ Status om "gemt" skal komme fra én regel.
 **Fund i review:** Første rettelse krævede rollen `captain` og viste derfor "Vælg en kaptajn" til hold, der lovligt
 ledes af en spurtkaptajn alene (#6321). Knappen følger nu serverens gate (`special_roles_allowed`). Læring: "mangler"
 skal bruge samme regel som serverens validering (`validateSelection`), ikke en kortere kopi.
+
+**Ejer 27/12:** et hold, der ikke stiller op, får knappen "Vælg ryttere" til Hold, så længe udtagelsen er åben. Første
+udgave fjernede knappen og regnede frameldte som lukket, selv om panelet og `PUT /selection` lader dem melde sig til
+igen før låsning (#7153). Læring: reglen for "er der noget at gøre" skal læses i skrivestien, ikke gættes af tilstanden.

@@ -132,7 +132,7 @@ export default function RacePageV6(props: RacePageV6Props) {
 
   // #7865: Taktik-fanens etape. Siden ejer den seneste eksplicitte navigation (striben
   // og hovedets guld-knap går samme vej) og glemmer den, når fanen forlades.
-  const openTactics = tacticsCta({ stagesCompleted, totalStages, raceFinished, schedule, riders, nowMs });
+  const openTactics = tacticsCta({ stagesCompleted, totalStages, raceFinished, schedule, stageRoles: { riders }, nowMs });
   // #8800: en valgt etape der kan få taktik åbner fanen på sig selv (intet hop til guld-knappens).
   const selectedOpen = v6StageOpenForTactics({ stage: selectedStage, stagesCompleted, totalStages, raceFinished, schedule, nowMs });
   const tacticsStage = v6TacticsStage({ requested: tacticsStageRequest, ctaStage: openTactics?.stage, selectedStage, selectedOpen });
@@ -185,14 +185,15 @@ export default function RacePageV6(props: RacePageV6Props) {
   }), [totalStages, stagesCompleted, raceFinished, schedule, nowMs, profileByStage, winners, bestByStage, riders, overrides, savedStages, whenLabelFor, timeLabelFor, spoilerVisible]);
   // #7865 (punkt 2): én etapestribe. På Taktik styrer den editoren (som ingen egen vælger har).
   // #7866 (ejer 5/12): 30 min før låsning, kun når den åbne etape står "Ikke gemt" (ingen gemt plan, ingen kaptajn).
-  const lockWarningOn = openTactics != null && showLockWarning({
+  // #9951: fører knappen til Hold, er det rytterne der mangler, ikke planen.
+  const lockWarningOn = openTactics != null && hero.action?.state !== "riders" && showLockWarning({
     locksAt: openTactics.locksAt, nowMs,
     planState: v6PlanState({ stage: openTactics.stage, savedStages, riders, overrides }),
   });
   const { t: tTactics } = useTranslation("tactics", { useSuspense: false });
   const lockWarning = lockWarningOn ? tTactics("hero.lockWarning") : null;
   // #9951: knappen i hovedet, nu med de gemte planer (siden selv kender dem ikke).
-  const heroNow = hero.action
+  const heroNow = hero.action && hero.action.state !== "riders"
     ? { ...hero, action: { ...hero.action, state: tacticsButtonState({ stage: hero.action.stage, savedStages, riders, overrides, specialRolesAllowed: stageRoles ? stageRoles.special_roles_allowed === true : false }) } }
     : hero;
   const strip = v6Strip({ activeTab, isStageRace, selectedStage, tacticsStage });
