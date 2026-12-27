@@ -81,7 +81,7 @@ import {
 import DashboardCustomizeMenu from "../components/DashboardCustomizeMenu";
 import AnnualMeetingNudgeCard from "../components/AnnualMeetingNudgeCard"; // #4557 S-M2d
 import { daysUntil } from "./annualMeeting/meetingFormat";
-import { resolveBoardAwaitingSignature } from "../lib/boardAwaitingSignature.js"; // #9959
+import { resolveBoardAwaitingSignature } from "../lib/boardAwaitingSignature.ts"; // #9959
 import GlobalRankWidget from "../components/GlobalRankWidget";
 import SeasonStartGuideCard from "../components/SeasonStartGuideCard";
 import {

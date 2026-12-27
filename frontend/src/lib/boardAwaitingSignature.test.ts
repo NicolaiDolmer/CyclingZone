@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveBoardAwaitingSignature } from "./boardAwaitingSignature.js";
+import { resolveBoardAwaitingSignature } from "./boardAwaitingSignature.ts";
 
 const NOW = Date.parse("2027-01-01T12:00:00Z");
 const HOUR = 60 * 60 * 1000;
-const meeting = (hoursLeft, seasonNumber = 7) => ({
+const meeting = (hoursLeft: number | null, seasonNumber: number | null = 7) => ({
   mandate: { seasonNumber, deadlineAt: hoursLeft == null ? null : new Date(NOW + hoursLeft * HOUR).toISOString() },
 });
-const resolve = (p) => resolveBoardAwaitingSignature({ nowMs: NOW, ...p });
+const resolve = (p: Parameters<typeof resolveBoardAwaitingSignature>[0]) => resolveBoardAwaitingSignature({ nowMs: NOW, ...p });
 
 test("open meeting after an expired plan: waiting for signature, days rounded up", () => {
   assert.deepEqual(
