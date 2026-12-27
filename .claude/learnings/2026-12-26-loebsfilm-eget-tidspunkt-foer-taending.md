@@ -22,6 +22,8 @@ Fundet af uafhængige læsere, mens kontakten `film_own_time_6350` var slukket. 
 - Mangler der meldinger efter vinderen, går Afspil videre fra melding til melding. Derefter starter den forfra som før.
 - Har loggen selv skrevet gruppens afstand, gælder den, også når historien ikke har gruppen. Er den, der fører, ikke på
   listen, står ingen anden som forrest.
+- Det gælder kun, når loggen nævner den manglende gruppe igen. Styrter eller udgår de sidste i den, opløser motoren den
+  uden et ord, og så er det gruppen bagved, der fører.
 - Holder et angreb hjem, står rytterens egen måltid på linjen, ikke tiden for gruppen bagved.
 
 ## Forhindret-fremover

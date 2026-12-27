@@ -1032,6 +1032,21 @@ test("tier loggen om en skjult fører, overtager gruppen bagved ikke føringen",
   }
 });
 
+for (const [what, riders, outcome] of [["styrter", ["a"], "time_loss"], ["udgår", ["a"], "abandoned"], ["udgår begge", ["a", "b"], "abandoned"]] as const) {
+  test(`${what} de forreste, fører gruppen bagved`, () => {
+    // Motoren opløser den tomme gruppe uden at skrive en samling, og den nye forreste gruppe skriver ingen afstand.
+    const events: V6ClockEvent[] = [START, put(20, "solo-2", "peloton-0", ["e"], 400, 40), formed(30, "breakaway-0", [...riders]),
+      gap(40, "breakaway-0", 0), gap(40, "peloton-0", 60), gap(40, "solo-2", 400), gap(60, "breakaway-0", 0), gap(60, "peloton-0", 12), gap(60, "solo-2", 400),
+      ...riders.map((rider_id) => ({ km: 65, type: "incident", params: { rider_id, kind: "crash", outcome, time_loss_seconds: 40, exact_km: 65 } })),
+      ...(outcome === "time_loss" ? [gap(70, "solo-m10-1-0", 28)] : []), gap(70, "solo-2", 380), gap(80, "solo-2", 360), gap(90, "solo-2", 340), END];
+    const { clock } = clockOf(events);
+    for (const km of [71, 75, 85, 95]) {
+      const front = clock.groupsAt(clock.timeAt(km), cast()).filter((g) => g.front);
+      assert.deepEqual(front.map((g) => [g.groupId, g.gapS]), [["peloton-0", 0]], `km ${km}`);
+    }
+  });
+}
+
 test("kommer alle samlet i mål, er gruppen stadig den forreste, når uret er gået videre", () => {
   const events: V6ClockEvent[] = [START, formed(10, "breakaway-0", ["a", "b"]), gap(40, "breakaway-0", 0), gap(40, "peloton-0", 100),
     { km: 60, type: "group_merged", params: { group_id: "breakaway-0", into_group_id: "peloton-0", rider_ids: ["a", "b"], exact_km: 60, exact_time: 60 * 90 } },

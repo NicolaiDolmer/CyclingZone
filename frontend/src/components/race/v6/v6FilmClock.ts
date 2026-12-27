@@ -298,7 +298,9 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
       // ved det forrige eller har hentet den, også når historien har flyttet rytterne ud af den, eller den nærmeste.
       const quiet = [...gaps.keys()].filter((t) => !isHere(t.id)).sort((x, y) => (gaps.get(x) as number) - (gaps.get(y) as number));
       const same = trackOf(ledBy?.id ?? null, km, true);
-      const unseen = same && alive.includes(same) && !present.includes(same) && !crashed(same, km) ? same : null;
+      // Skjult er han kun, hvis loggen nævner gruppen igen. Styrter eller udgår de sidste i den, opløser motoren den uden et ord.
+      const again = same != null && (lives(same.id, km) || times.merges.some((m) => m.id === same.id && m.km > km + EPS));
+      const unseen = again && alive.includes(same) && !present.includes(same) && !crashed(same, km) ? same : null;
       first = fresh.find((t) => t.attack || t.from < EPS) ?? quiet.find((t) => t === same) ?? unseen ?? quiet[0] ?? null;
       // Historien kan have både den, der fører, og en gruppe, der er gået op i den. Så er de samme sted.
       if (first) for (const track of [first, ...gaps.keys()]) if (isSame(track.id, first.id)) gaps.set(track, 0);
