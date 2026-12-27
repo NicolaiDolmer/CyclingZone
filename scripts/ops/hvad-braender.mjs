@@ -110,13 +110,21 @@ export function classifyTraining({ tickDate, total, complete, durationSeconds })
 /**
  * Afregningens varighed i sekunder, eller null når datoen ingen kørsler har. Tider er epoch-sekunder.
  * Start = kl. 24, når datoen afregnes ved midnat (`training_midnight_from`), ellers det seneste af
- * dagens sidste etape og kl. 20 (sweep-reglen, TRAINING_RULES §13.3). Slut = sidste træningskørsel
- * (`training_day_runs.created_at`). Brug aldrig `training_date_work.updated_at` som slut: den er
+ * dagens sidste etape og kl. 20 (sweep-reglen, TRAINING_RULES §13.3). Slut = det seneste af sidste
+ * oprettede kørsel (`training_day_runs.created_at`) og sidste rytterkvittering
+ * (`training_rider_ticks.settled_at`): en kørsel, der allerede fandtes, får ikke ny created_at, når
+ * natten afregner resten af holdet. Brug aldrig `training_date_work.updated_at` som slut: den er
  * stemplet med kørslens starttid og viste 14.425 s hver aften (#5911).
  */
 export function trainingSettlementSeconds({ tickDate, midnightFrom, lastStageAt, eveningAt, midnightAt, lastRunAt }) {
-  const atMidnight = isMidnightSettledDate(tickDate, parseTrainingMidnightFrom(midnightFrom));
   if (lastRunAt == null) return null;
+  let atMidnight;
+  try {
+    atMidnight = isMidnightSettledDate(tickDate, parseTrainingMidnightFrom(midnightFrom));
+  } catch {
+    // catch-ok: ugyldig kontakt giver ukendt varighed ("?"), men må ikke skjule uafsluttede hold i samme række.
+    return null;
+  }
   const start = atMidnight ? midnightAt : Math.max(eveningAt, lastStageAt ?? eveningAt);
   return Math.max(0, Math.round(lastRunAt - start));
 }
@@ -288,7 +296,10 @@ export async function main(argv = process.argv.slice(2)) {
            (select extract(epoch from max(scheduled_at)) from race_stage_schedule where (scheduled_at at time zone 'Europe/Copenhagen')::date = '${yesterday}'),
            extract(epoch from '${yesterday} 20:00'::timestamp at time zone 'Europe/Copenhagen'),
            extract(epoch from ('${yesterday}'::date + 1)::timestamp at time zone 'Europe/Copenhagen'),
-           (select extract(epoch from max(created_at)) from training_day_runs where tick_date='${yesterday}')
+           (select extract(epoch from greatest(
+             (select max(created_at) from training_day_runs where tick_date='${yesterday}'),
+             (select max(t.settled_at) from training_date_work d join training_rider_ticks t
+                on t.team_id=d.team_id and t.season_id=d.season_id and t.tick_date=d.tick_date where d.tick_date='${yesterday}'))))
          from training_date_work w where w.tick_date='${yesterday}'`);
       const epoch = (value) => (value === "" ? null : Number(value));
       const durationSeconds = trainingSettlementSeconds({
