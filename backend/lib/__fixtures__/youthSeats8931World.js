@@ -15,7 +15,7 @@ export const RACE = { a1: id(601), a2: id(602), b1: id(603), b2: id(604), d1: id
 export async function migrate(db) {
   await migrateSeason(db);
   await db.exec("ALTER TABLE public.teams ADD COLUMN IF NOT EXISTS retired_at timestamptz, ADD COLUMN IF NOT EXISTS pending_removal_at timestamptz;");
-  for (const file of ["2026-10-01-5944-youth-race-opt-out.sql", "2026-12-24-8931-youth-seat-requests.sql", "2026-12-27-8931-youth-seat-standing.sql", "2026-12-29-8931-youth-seat-auto-join.sql"]) await db.exec(await source(file));
+  for (const file of ["2026-10-01-5944-youth-race-opt-out.sql", "2026-12-24-8931-youth-seat-requests.sql", "2026-12-27-8931-youth-seat-standing.sql", "2026-12-29-8931-youth-seat-auto-join.sql", "2026-12-30-8931-youth-seat-last-choice.sql"]) await db.exec(await source(file));
 }
 
 export async function addRiders(db, t, count, { squad = "junior", from = 1, birthdate = "2014-05-05" } = {}) {
@@ -66,6 +66,7 @@ export const REQUEST = "SELECT public.request_youth_seat($1,$2,$3,$4,$5,$6,$7) A
 export const AUTO_REQUEST = "SELECT public.auto_request_youth_seat($1,$2,$3,$4,$5,$6,$7) AS r";
 export const requestArgs = (t, { squad = "junior", now = NOW, order = [] } = {}) => [team(t), squad, now, MIN, FLOOR[squad], SIZE, order];
 export const request = async (db, t, options) => (await db.query(REQUEST, requestArgs(t, options))).rows[0].r;
+export const autoRequest = async (db, t, options) => (await db.query(AUTO_REQUEST, requestArgs(t, options))).rows[0].r;
 export const withdraw = async (db, t, { squad = "junior", now = NOW } = {}) =>
   (await db.query("SELECT public.withdraw_youth_seat($1,$2,$3) AS r", [team(t), squad, now])).rows[0].r;
 export const waiting = async (db) =>

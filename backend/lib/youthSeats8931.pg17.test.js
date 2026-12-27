@@ -191,6 +191,31 @@ test("automatisk tilmelding, mens Kun træning gemmes: valget står, uanset hvem
   assert.equal(await trainOnly(db, 5), true);
 }));
 
+test("køen, mens et ventende hold gemmer Kun træning: valget står, og holdet får ingen plads", { skip }, (t) => withWorld(t, async ({ db, connect, blocked }) => {
+  await db.query("INSERT INTO public.youth_seat_requests(team_id,squad,season_id,created_at) VALUES ($1,'junior',$2,$3)", [team(4), S7, NOW]);
+  const [open] = await waiting(db);
+  const a = await connect(), b = await connect();
+  await a.query("BEGIN");
+  await a.query("INSERT INTO public.team_youth_race_opt_outs(team_id,squad) VALUES ($1,'junior')", [team(4)]);
+  const settling = b.query(SETTLE, settleArgs(open));
+  await blocked();
+  await a.query("COMMIT");
+  assert.deepEqual((await settling).rows[0].r, { status: "withdrawn", reason: "train_only" });
+  assert.deepEqual([await trainOnly(db, 4), (await group(db, A)).includes(4)], [true, false]);
+}));
+
+test("automatisk tilmelding, mens manageren fortryder: holdet tilmeldes ikke igen", { skip }, (t) => withWorld(t, async ({ db, connect, blocked }) => {
+  await db.query("INSERT INTO public.youth_seat_requests(team_id,squad,season_id,created_at) VALUES ($1,'junior',$2,$3)", [team(4), S7, NOW]);
+  const a = await connect(), b = await connect();
+  await a.query("BEGIN");
+  await a.query("SELECT public.withdraw_youth_seat($1,'junior',$2)", [team(4), NOW]);
+  const joining = b.query(AUTO_REQUEST, requestArgs(4));
+  await blocked();
+  await a.query("COMMIT");
+  assert.deepEqual((await joining).rows[0].r, { status: "skipped", reason: "withdrawn" });
+  assert.deepEqual((await requests(db)).map((r) => r.status), ["withdrawn"]);
+}));
+
 test("en afbrydelse midt i skiftet efterlader intet halvt", { skip }, (t) => withWorld(t, async ({ db, connect }) => {
   await setTrainOnly(db, 4); await enter(db, RACE.a2, 12);
   const a = await connect();
