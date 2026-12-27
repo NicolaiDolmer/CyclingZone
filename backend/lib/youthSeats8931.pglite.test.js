@@ -7,6 +7,8 @@ import {
   A, B, C, D, FLOOR, MID, MIN, NOW, RACE, S6, S7, addRace, addRiders, autoRequest, enter, entered, finishRace, group, migrate, request, requests, rider,
   seed, setTrainOnly, settle, startRace, startable, team, trainOnly, waiting, withdraw,
 } from "./__fixtures__/youthSeats8931World.js";
+import { pgSupabase } from "./testdb/pgSupabase.ts";
+import { setTeamSquadTrainOnly } from "./youthRaceOptOut.ts";
 
 let db;
 const closing = [];
@@ -298,6 +300,19 @@ test("Kun træning fra før tilmeldingen, der slås fra og til igen i ventetiden
   await setTrainOnly(db, 4);
   await finishRace(db, RACE.a1);
   assert.equal((await settle(db, (await waiting(db))[0], { now: "2027-01-02T19:00:00Z" })).status, "withdrawn");
+  assert.equal(await trainOnly(db, 4), true);
+});
+
+test("Kun træning, valgt igen i ventetiden af et hold, der allerede stod på det, er et nej", async () => {
+  const choose = (at) => setTeamSquadTrainOnly(pgSupabase(db),
+    { team: { id: team(4), u23_league_division_id: null, junior_league_division_id: null }, squad: "junior", trainOnly: true, clock: () => new Date(at) });
+  await choose(NOW);
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  await choose("2027-01-01T13:00:00Z");
+  await finishRace(db, RACE.a1);
+  const [open] = await waiting(db);
+  assert.deepEqual(await settle(db, open, { now: "2027-01-02T19:00:00Z" }), { status: "withdrawn", reason: "train_only" });
   assert.equal(await trainOnly(db, 4), true);
 });
 

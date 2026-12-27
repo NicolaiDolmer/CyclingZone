@@ -22,3 +22,8 @@ Prøver for begge rækkefølger, for samtidige valg på en rigtig PostgreSQL 17 
 ## Læring
 Når to valg kan ophæve hinanden, skal rækkefølgen gemmes sammen med det ene og læses under samme lås som
 skrivningen. Sammenlign ikke tider fra to ure.
+
+## Opfølgning 27/12
+Kontrollen af #9947 fandt ét tilfælde til: Stod truppen allerede på "Kun træning", og blev valget sendt igen i
+ventetiden, beholdt rækken sit gamle tidspunkt, så køen så det som valget fra før tilmeldingen. Nu får hvert
+valg sit eget tidspunkt. Læring: når "samme værdi igen" også er et valg, må skrivningen ikke springes over.
