@@ -4,6 +4,35 @@
 // og afgør movement + highlights. seasonRecapCopy.js (samme mappe) ejer TONE/TEKST-
 // nøgler ud fra movement; DENNE fil ejer DATAEN movement/highlights bygges af — samme
 // adskillelse som seasonHonours.js (data) vs. dets forbrugere (tekst i komponenten).
+import { divisionLabel } from "./divisionLabel.ts";
+
+/**
+ * #9957 · Holdene i samme gruppe som ét hold i DEN sæson, rækkerne er fra
+ * (season_standings, aldrig holdets nuværende pulje efter op-/nedrykning).
+ * Samme nøgle som rangen beregnes på: puljen, ellers divisionen. AI-hold tæller
+ * med, for de indgår også i rank_in_division.
+ *
+ * @param {Array<{division?:number|null, league_division_id?:number|null}>} rows
+ * @param {{division?:number|null, league_division_id?:number|null}} own
+ */
+export function finishedGroupRows(rows, own) {
+  const pool = own?.league_division_id ?? null;
+  return (rows || []).filter((row) => (pool === null
+    ? row.league_division_id == null && row.division === own?.division
+    : row.league_division_id === pool));
+}
+
+/**
+ * #9957 · Gruppens navn til "i Division {division}": "2 A" ud fra puljens label.
+ * Uden label bruges divisionsnummeret.
+ *
+ * @param {string|null|undefined} label  league_divisions.label
+ * @param {number|null|undefined} division
+ * @returns {string}
+ */
+export function finishedGroupName(label, division) {
+  return divisionLabel(label)?.replace(/^Division\s+/, "") || String(division);
+}
 
 /**
  * #9461 · Holdenes pointkurver: ét punkt pr. løb holdet har resultater i, med

@@ -43,8 +43,6 @@
   },
   "winners": {
     "prize": { "title": "Leader des gains", "secondary": "+{amount} gagnés", "empty": "Pas encore de gains" },
-    "transfer": { "title": "Plus gros transfert", "fallback": "Transfert", "empty": "Aucun transfert" },
-    "active": { "title": "Le plus actif", "secondary": "{count} transferts", "empty": "Aucun accord" },
     "stageKing": { "title": "Roi des étapes", "secondary": "{count, plural, one {# victoire d'étape} other {# victoires d'étape}}", "empty": "Aucune étape courue" },
     "classicKing": { "title": "Victoires en classiques", "secondary": "{count, plural, one {# victoire en classique} other {# victoires en classiques}}" }
   },

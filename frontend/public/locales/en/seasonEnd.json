@@ -43,8 +43,6 @@
   },
   "winners": {
     "prize": { "title": "Prize leader", "secondary": "+{amount} earned", "empty": "No prizes yet" },
-    "transfer": { "title": "Biggest transfer", "fallback": "Transfer", "empty": "No transfers" },
-    "active": { "title": "Most active", "secondary": "{count} transfers", "empty": "No deals" },
     "stageKing": { "title": "Stage king", "secondary": "{count, plural, one {# stage win} other {# stage wins}}", "empty": "No stages raced" },
     "classicKing": { "title": "Classic wins", "secondary": "{count, plural, one {# classic win} other {# classic wins}}" }
   },

@@ -47,16 +47,6 @@
       "secondary": "+{amount} verdiend",
       "empty": "Nog geen prijzen"
     },
-    "transfer": {
-      "title": "Grootste transfer",
-      "fallback": "Transfer",
-      "empty": "Geen transfers"
-    },
-    "active": {
-      "title": "Meest actief",
-      "secondary": "{count} transfers",
-      "empty": "Geen deals"
-    },
     "stageKing": {
       "title": "Etappekoning",
       "secondary": "{count, plural, one {# etappezege} other {# etappezeges}}",

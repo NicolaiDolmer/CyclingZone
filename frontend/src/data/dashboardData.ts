@@ -13,7 +13,7 @@ import { poolStageTotals, deriveRaceStatus } from "../lib/raceHubLogic.js";
 import { withActiveSeniorPools } from "../lib/seniorScope.ts";
 import { teamNudgeCandidates } from "../lib/dashboardNextRace.ts";
 import { isSquadSelectionMissing } from "../lib/raceSquadSelectionStatus.js";
-import { resolveSeasonMovement } from "../lib/seasonRecapData.js";
+import { finishedGroupName, resolveSeasonMovement } from "../lib/seasonRecapData.js";
 import { fetchBoardMeeting } from "../pages/annualMeeting/meetingApi.js";
 import { privateKey, viewerKey, type DataRuntime, type DataScope } from "./queryRuntime.ts";
 import { useDataScope, scopedHeaders } from "./useDataScope.ts";
@@ -387,13 +387,19 @@ export function useDashboardData(options: DashboardOptions) {
         .eq("status", "completed").order("number", { ascending: false }).limit(1).abortSignal(signal).maybeSingle();
       if (!completedSeason || completedSeason.number !== active.number - 1) return null;
       const { data: standingsRow } = await supabase.from("season_standings")
-        .select("division, rank_in_division, total_points, stage_wins")
+        .select("division, league_division_id, rank_in_division, total_points, stage_wins")
         .eq("team_id", ownTeam.id).eq("season_id", completedSeason.id).abortSignal(signal).maybeSingle();
       if (!standingsRow) return null;
-      const { data: divTeams } = await supabase.from("season_standings")
-        .select("team_id, team:team_id(is_ai, is_test_account, is_frozen)")
-        .eq("season_id", completedSeason.id).eq("division", standingsRow.division).abortSignal(signal);
-      const divisionSize = (divTeams || []).filter((row: Row) => !row.team?.is_ai && !row.team?.is_test_account && !row.team?.is_frozen).length;
+      // #9957: the group the team raced in THAT season (AI teams included, as in the rank).
+      const poolId = standingsRow.league_division_id;
+      const groupTeams = supabase.from("season_standings").select("team_id").eq("season_id", completedSeason.id);
+      const { data: groupRows } = await (poolId != null
+        ? groupTeams.eq("league_division_id", poolId)
+        : groupTeams.eq("division", standingsRow.division).is("league_division_id", null)).abortSignal(signal);
+      const divisionSize = groupRows?.length || null;
+      const { data: pool } = poolId != null
+        ? await supabase.from("league_divisions").select("label").eq("id", poolId).abortSignal(signal).maybeSingle()
+        : { data: null };
       const { data: nextRow } = await supabase.from("season_standings").select("division")
         .eq("team_id", ownTeam.id).eq("season_id", active.id).abortSignal(signal).maybeSingle();
       runtime.assertReadCurrent(scope, revision);
@@ -402,6 +408,7 @@ export function useDashboardData(options: DashboardOptions) {
         seasonNumber: completedSeason.number,
         division: standingsRow.division,
         divisionSize,
+        groupName: finishedGroupName(pool?.label, standingsRow.division),
         rank: standingsRow.rank_in_division,
         movement: resolveSeasonMovement({
           finishedDivision: standingsRow.division,

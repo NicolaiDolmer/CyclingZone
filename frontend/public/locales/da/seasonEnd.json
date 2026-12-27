@@ -43,8 +43,6 @@
   },
   "winners": {
     "prize": { "title": "Præmie-leader", "secondary": "+{amount} tjent", "empty": "Ingen præmier endnu" },
-    "transfer": { "title": "Største transfer", "fallback": "Transfer", "empty": "Ingen transfers" },
-    "active": { "title": "Mest aktive", "secondary": "{count} transfers", "empty": "Ingen handler" },
     "stageKing": { "title": "Stage-king", "secondary": "{count, plural, one {# etapesejr} other {# etapesejre}}", "empty": "Ingen etaper kørt" },
     "classicKing": { "title": "Klassikersejre", "secondary": "{count, plural, one {# klassikersejr} other {# klassikersejre}}" }
   },
@@ -86,7 +84,7 @@
       "prize": "Præmie vundet",
       "classicWins": "Klassikersejre"
     },
-    "rankLine": "#{rank} af {size} i division {division}",
+    "rankLine": "#{rank} af {size} i Division {division}",
     "movement": {
       "promoted": "Rykket op",
       "relegated": "Rykket ned",

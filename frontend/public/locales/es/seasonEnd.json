@@ -47,16 +47,6 @@
       "secondary": "+{amount} ganados",
       "empty": "Aún no hay premios"
     },
-    "transfer": {
-      "title": "Mayor fichaje",
-      "fallback": "Fichaje",
-      "empty": "Sin fichajes"
-    },
-    "active": {
-      "title": "Más activo",
-      "secondary": "{count} fichajes",
-      "empty": "Sin tratos"
-    },
     "stageKing": {
       "title": "Rey de las etapas",
       "secondary": "{count, plural, one {# victoria de etapa} other {# victorias de etapa}}",

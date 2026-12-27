@@ -29051,30 +29051,6 @@
           "srcHash": "ad325b3758e42990",
           "status": "reviewed"
         },
-        "winners.transfer.title": {
-          "srcHash": "75cf3189afd4152d",
-          "status": "reviewed"
-        },
-        "winners.transfer.fallback": {
-          "srcHash": "dde8bef78cbb7206",
-          "status": "reviewed"
-        },
-        "winners.transfer.empty": {
-          "srcHash": "5790cdee24f3eac5",
-          "status": "reviewed"
-        },
-        "winners.active.title": {
-          "srcHash": "202997c941cad8e4",
-          "status": "reviewed"
-        },
-        "winners.active.secondary": {
-          "srcHash": "833db94a48d871f6",
-          "status": "reviewed"
-        },
-        "winners.active.empty": {
-          "srcHash": "4c83697de7ebc8da",
-          "status": "reviewed"
-        },
         "winners.stageKing.title": {
           "srcHash": "506b6b2e80e71952",
           "status": "reviewed"
