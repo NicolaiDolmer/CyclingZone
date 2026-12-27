@@ -8,6 +8,10 @@ const list = (page: Page) => page.locator("table[data-sort-exempt^=Loebsresultat
 const ranks = (page: Page, sel: string) => list(page).locator(sel).evaluateAll((trs) => trs.map((tr) => tr.querySelector("td")?.textContent ?? ""));
 const TOP = "tbody:not([data-own-rows]) tr";
 const OWN = "[data-own-rows] tr:has(td)";
+// Endagsløb på computer (fra 1024 px) har egne ryttere i "Din dag" i højre spalte. Listens egen blok prøves under grænsen.
+const belowSideColumn = async (page: Page, oneDay: boolean) => {
+  if (oneDay && page.viewportSize()!.width >= 1024) await page.setViewportSize({ width: 900, height: 900 });
+};
 const showAll = (page: Page) => page.getByRole("button", { name: /^Vis alle \d+/ });
 const noOverflow = async (page: Page) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -18,6 +22,7 @@ for (const oneDay of [false, true]) {
   const kind = oneDay ? "endagsløb" : "etapeløb";
 
   test(`${kind}: top 10, dine ryttere, udgåede med årsag, Vis alle og søgning`, async ({ page }) => {
+    await belowSideColumn(page, oneDay);
     await openStageResults(page, { oneDay, mine: [3, 17, 102], mineOut: true });
     await expect(list(page).locator(OWN)).toHaveCount(4);
     expect(await ranks(page, TOP)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
@@ -65,6 +70,7 @@ for (const oneDay of [false, true]) {
   });
 
   test(`${kind}: ingen egne ryttere giver linjen i listen`, async ({ page }) => {
+    await belowSideColumn(page, oneDay);
     await openStageResults(page, { oneDay, mine: [] });
     await expect(list(page).locator("[data-own-rows]")).toContainText("Ingen af dine ryttere er med i resultatet.");
     await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(0);
@@ -140,7 +146,8 @@ for (const width of [768, 1024, 1100, 1200, 1265, 1280]) for (const oneDay of [f
   test(`${oneDay ? "endagsløb" : "etapeløb"} i smalt vindue ${width} px: navne på én linje, hele årsagen og point uden vandret rul`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openStageResults(page, { oneDay, mine: [3, 17, 102], mineOut: true });
-    await expect(list(page).locator(OWN)).toHaveCount(4);
+    await expect(list(page).locator(TOP)).toHaveCount(10);
+    await expect(list(page).locator(OWN)).toHaveCount(oneDay && width >= 1024 ? 0 : 4);
     await noOverflow(page);
     const heights = await list(page).locator("tr:has(td) td:nth-child(2) a:first-of-type").evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height));
     expect(Math.max(...heights)).toBeLessThan(32);
@@ -181,22 +188,80 @@ test("computer: Hvorfor? kan rammes i 44 px højde i hver af dine rækker", asyn
   }
 });
 
-test("endagsløb uden udgåede: holdkonkurrencen fylder spalten, og intet springer ved søgning og Vis alle", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openStageResults(page, { oneDay: true, mine: [17], noOut: true });
-  await expect(list(page).locator(OWN)).toHaveCount(1);
-  const box = async () => { const b = (await list(page).boundingBox())!; return { x: b.x, width: b.width }; };
-  const before = await box();
-  const team = (await page.getByRole("heading", { name: "Holdkonkurrence" }).boundingBox())!;
-  expect(team.x).toBeGreaterThan(before.x + before.width);
-  await page.getByRole("searchbox").fill("Ricci");
-  await expect(yourDay(page)).toBeVisible();
-  expect(await box()).toEqual(before);
-  await page.getByRole("searchbox").fill("");
-  await showAll(page).click();
-  await expect(yourDay(page)).toBeVisible();
-  expect(Math.abs((await box()).width - before.width)).toBeLessThanOrEqual(20);
-});
+for (const width of [1024, 1160, 1280, 1440]) {
+  test(`endagsløb ${width} px: Din dag står øverst i højre spalte, og listen har kun top 10`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStageResults(page, { oneDay: true, mine: [3, 17, 102], mineOut: true });
+    const day = page.locator('[data-race-section="your_day"]');
+    await expect(day).toHaveCount(1);
+    await expect(day.getByRole("listitem")).toHaveCount(5);
+    await expect(list(page).locator(TOP)).toHaveCount(10);
+    await expect(list(page).locator("[data-own-rows]")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Hvorfor/ })).toHaveCount(4);
+    await noOverflow(page);
+    const top = async (name: string) => (await page.getByRole("heading", { name, exact: true }).boundingBox())!;
+    const [mine, team, out, result] = [await top("Din dag"), await top("Holdkonkurrence"), await top("Udgåede"), (await list(page).boundingBox())!];
+    for (const box of [mine, team, out]) expect(box.x).toBeGreaterThan(result.x + result.width);
+    expect(mine.y).toBeLessThan(team.y);
+    expect(team.y).toBeLessThan(out.y);
+    // Samme sted og samme bredde under en søgning og med hele listen åben.
+    await page.getByRole("searchbox").fill("Ricci");
+    await expect(page.getByText(/^Viser \d+ af \d+/)).toBeVisible();
+    expect(await top("Din dag")).toEqual(mine);
+    expect((await list(page).boundingBox())!.x).toBe(result.x);
+    await page.getByRole("searchbox").fill("");
+    await showAll(page).click();
+    await expect(day.getByRole("listitem")).toHaveCount(5);
+    expect((await top("Din dag")).x).toBe(mine.x);
+  });
+
+  test(`endagsløb ${width} px: Tab følger det viste, først listen og så højre spalte oppefra`, async ({ page, browserName }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStageResults(page, { oneDay: true, mine: [3, 17], mineOut: true });
+    await expect(page.locator('[data-race-section="your_day"]').getByRole("button")).toHaveCount(3);
+    await page.getByRole("searchbox").focus();
+    const seen: Array<{ inList: boolean; section: string; y: number }> = [];
+    for (let n = 0; n < 60; n += 1) {
+      await page.keyboard.press("Tab");
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement!;
+        if (!el.closest("#race-results-anchor")) return null;
+        let card = el.parentElement!;
+        while (!card.querySelector("h2, h3")) card = card.parentElement!;
+        const section = card.querySelector("h2, h3")!.textContent!.trim();
+        return { inList: section === "Resultat", section, y: card.getBoundingClientRect().top + window.scrollY };
+      });
+      if (!stop) break;
+      seen.push(stop);
+    }
+    const right = seen.filter((stop) => !stop.inList);
+    expect(right.map((stop) => stop.section).filter((name, i, all) => name !== all[i - 1])).toEqual(expect.arrayContaining(browserName === "webkit" ? ["Din dag"] : ["Din dag", "Holdkonkurrence"])); // Safari springer links over med Tab
+    expect(seen.findIndex((stop) => !stop.inList)).toBeGreaterThan(seen.filter((stop) => stop.inList).length - 1);
+    for (let i = 1; i < right.length; i += 1) expect(right[i].y).toBeGreaterThanOrEqual(right[i - 1].y);
+  });
+}
+
+for (const width of [390, 768, 1024, 1265, 1440]) for (const oneDay of [false, true]) {
+  test(`${oneDay ? "endagsløb" : "etapeløb"} ${width} px: listen hopper ikke, når søgefelterne er hentet`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let held = 0;
+    await page.route(/V6ResultsControls[^/]*\.js/, async (route) => { held += 1; await gate; await route.continue(); });
+    await openStageResults(page, { oneDay, mine: [17], mineOut: true });
+    await expect(list(page).locator(TOP)).toHaveCount(10);
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+    // Afstanden fra holdvælgeren i kortets hoved, så anden indlæsning højere oppe på siden ikke tæller med.
+    const teams = page.getByRole("combobox").filter({ hasText: "Alle hold" }).first();
+    const select = await teams.elementHandle();
+    const gap = () => list(page).evaluate((el, from) => el.getBoundingClientRect().top - from!.getBoundingClientRect().top, select);
+    const before = await gap();
+    expect(held).toBeGreaterThan(0);
+    release();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    expect(Math.abs((await gap()) - before)).toBeLessThanOrEqual(1);
+  });
+}
 
 // 1265 px er en skærm på 1280 px, hvor browserens rullebjælke tager 15 px; 844 px er en telefon på tværs.
 for (const width of [844, 1024, 1265, 1280, 1366]) for (const oneDay of [false, true]) {
@@ -262,6 +327,7 @@ test("Vis alle huskes til næste gang, og egne placeringer står så i Din dag",
 
 for (const oneDay of [false, true]) {
   test(`${oneDay ? "endagsløb" : "etapeløb"}: med et andet hold eller en søgning står egne placeringer i Din dag`, async ({ page }) => {
+    await belowSideColumn(page, oneDay);
     await openStageResults(page, { oneDay, mine: [3, 17] });
     await expect(list(page).locator(OWN)).toHaveCount(1);
     const day = page.locator('[data-race-section="your_day"]');
@@ -289,7 +355,7 @@ test("Samlet har også top 10 og dine ryttere, men Hvorfor? hører til etapen", 
 
 test("endagsløb med klassementsrækker alene har stadig Hvorfor?", async ({ page }) => {
   await openStageResults(page, { oneDay: true, gcOnly: true, mine: [17] });
-  await expect(list(page).locator(OWN).getByRole("button", { name: /^Hvorfor/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Hvorfor/ })).toHaveCount(1);
 });
 
 test("kan historien ikke hentes, står listen uden Hvorfor?", async ({ page }) => {

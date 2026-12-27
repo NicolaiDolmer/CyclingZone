@@ -75,7 +75,7 @@ export default function V6ResultsControls({ state, onChange, hasMyTeam, shown, t
           value={state.nation ?? "all"}
           onChange={(e) => onChange({ ...state, nation: e.target.value })}
           aria-label={t("raceResultsV6.nation")}
-          className={`max-w-56 cursor-pointer rounded-cz border px-3 py-2 text-sm font-medium transition-colors focus:outline-hidden focus:ring-1 focus:ring-cz-accent ${TOUCH} ${
+          className={`max-w-56 cursor-pointer rounded-cz border px-3 py-2 text-sm font-medium transition-colors focus:outline-hidden focus:ring-1 focus:ring-cz-accent ${TOUCH} [@media(max-width:640px),(pointer:coarse)]:h-11 ${
             (state.nation ?? "all") !== "all" ? "border-cz-accent/30 bg-cz-accent/10 text-cz-accent-t" : "border-cz-border bg-cz-card text-cz-2"
           }`}
         >

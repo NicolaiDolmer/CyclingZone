@@ -34,7 +34,7 @@ const IN_LIST_PLACE: Record<RiderWhyPlace, string> = {
 };
 
 /** Knappen "Hvorfor?"; `place` = den står i resultatlisten. */
-export function RiderWhyButton({ open, panelId, name, onToggle, place }: { open: boolean; panelId: string; name: string; onToggle: () => void; place?: RiderWhyPlace }) {
+export function RiderWhyButton({ open, panelId, name, onToggle, place, stacked = false }: { open: boolean; panelId: string; name: string; onToggle: () => void; place?: RiderWhyPlace; /** Under tiden i en smal spalte: fladen går op over tiden, så rækken ikke bliver højere. */ stacked?: boolean }) {
   const { t } = useTranslation("races");
   return (
     <button
@@ -43,7 +43,7 @@ export function RiderWhyButton({ open, panelId, name, onToggle, place }: { open:
       aria-controls={panelId}
       aria-label={t("stagePageV2.why.buttonAria", { name })}
       onClick={onToggle}
-      className={place ? `${IN_LIST} ${IN_LIST_PLACE[place]}` : "min-h-11 min-w-11 flex-none rounded-cz px-1.5 font-data sm:min-w-0 text-xs font-semibold text-cz-accent-t hover:underline"}
+      className={place ? `${IN_LIST} ${IN_LIST_PLACE[place]}` : `min-h-11 min-w-11 flex-none rounded-cz px-1.5 font-data sm:min-w-0 text-xs font-semibold text-cz-accent-t hover:underline${stacked ? " lg:@max-[19rem]:relative lg:@max-[19rem]:-mt-5 lg:@max-[19rem]:pt-5 lg:@max-[19rem]:text-end" : ""}`}
     >
       {place ? t("stagePageV2.why.button") : (
         <>
