@@ -1,4 +1,6 @@
 {
+  "version": "7.744",
+  "date": "2026-12-27",
   "changes": [
     {
       "category": "new",
@@ -15,7 +17,9 @@
         "title": "Dit løb først i Løbscentret",
         "body": "Løbscentret åbner nu på dit eget løb: live med etapens profil, afstanden til feltet og hvor dine ryttere er, eller dit næste løb og om din opstilling er klar. Derefter kommer resten af din dag. Vælg, hvilke andre divisioner du vil følge, eller åbn Rundt i divisionerne for dagens øvrige løb."
       },
-      "refs": [9723]
+      "refs": [
+        9723
+      ]
     }
   ]
 }
