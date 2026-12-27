@@ -45,7 +45,9 @@ export async function fetchTeamOrders({ raceId }) {
     const body = res.data || {};
     throw new Error(body.error || `team_orders_fetch_failed_${res.status}`);
   }
-  const body = /** @type {Record<string, any>} */ (res.data ?? {}); // #7003: checkJs kender ikke svarets form
+  const body = /** @type {Record<string, any> | null} */ (res.data); // #7003: checkJs kender ikke svarets form
+  // #9933: serveren sender altid listen (tom, når intet er gemt). Et svar uden den er ikke "ingen ordrer".
+  if (!body || !Array.isArray(body.orders)) throw new Error("team_orders_fetch_failed_body");
   return {
     stages: body.stages ?? [],
     stageCount: body.stage_count ?? (body.stages?.length ?? 0),
@@ -55,7 +57,7 @@ export async function fetchTeamOrders({ raceId }) {
     defaultOrder: body.default_order ?? null,
     // #6462: serverens svar for loebets revision (toget kun standard paa flade etaper).
     sprintTrainFlatOnly: body.sprint_train_flat_only === true,
-    orders: body.orders ?? [],
+    orders: body.orders,
     effortKeys: body.valid_efforts ?? null,
     stagePlanEnabled: body.stage_plan_enabled === true, // #7003
     atomicStageSave: body.atomic_stage_save === true,

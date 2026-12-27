@@ -1,7 +1,7 @@
 // #8931 "Deltag": hvornår fanen vises, og hvad den siger i hver tilstand.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasNoPlace, joinView, listedRaces, parseYouthSeat, tookEffect, waysToFind, type YouthSeat } from "./youthJoinModel.ts";
+import { canChooseRaces, hasNoPlace, joinView, listedRaces, parseYouthSeat, tookEffect, waysToFind, type YouthSeat } from "./youthJoinModel.ts";
 
 const RACES = [
   { id: "r1", name: "De Vlaamse Ronde", stages: 1, startsAt: "2026-12-31T18:20:00Z" },
@@ -13,7 +13,7 @@ const seat = (over: Partial<YouthSeat> = {}): YouthSeat => ({
   nextRaces: RACES, wait: null, unavailable: [], joinedThisSeason: false, hasRaced: false, ...over,
 });
 const day = (iso: string) => iso.slice(0, 10);
-const view = (over: Partial<YouthSeat> = {}, withdrawn = false) => joinView(seat(over), { withdrawn, day });
+const view = (over: Partial<YouthSeat> = {}, withdrawn = false, open = false) => joinView(seat(over), { withdrawn, open, day });
 const keys = (v: ReturnType<typeof view>) => v?.text.map((line) => line.map((s) => s.key));
 
 test("svaret læses kun, når serveren siger, at Deltag er åben, og tilstanden er kendt", () => {
@@ -90,6 +90,9 @@ test("er med: udtag ryttere til første løb, indtil det første løb er kørt",
   assert.deepEqual([view({ ...mine, nextRaces: [] })?.action, keys(view({ ...mine, nextRaces: [] }))], [null, [["join.noRaces"]]]);
   assert.equal(view({ ...mine, hasRaced: true }), null);
   assert.equal(view({ ...mine, trainOnly: true }), null, "valgt Kun træning bagefter");
+  const stays = view({ ...mine, trainOnly: true }, false, true);
+  assert.deepEqual([stays?.kind, stays?.action, keys(stays)], ["in", null, []], "en åben fane forsvinder ikke under manageren");
+  assert.deepEqual(listedRaces(seat({ ...mine, trainOnly: true })), []);
   assert.equal(view({ status: "seated" }), null, "holdet havde pladsen fra sæsonstart");
   assert.equal(view({ status: "closed" }), null);
 });
@@ -121,4 +124,16 @@ test("vejene til flere ryttere: kun dem, der findes, og auktioner altid", () => 
   assert.deepEqual(ways("junior", { junior: 0, u23: 1, senior: 0, offers: 3 }), [["u23", "/squads/u23", 1], ["academy", "/academy", 3], ["auctions", "/auctions", null]]);
   assert.deepEqual(ways("u23", { junior: 4, u23: 0, senior: 2, offers: 0 }), [["junior", "/squads/junior", 4], ["senior", "/team", 2], ["auctions", "/auctions", null]]);
   assert.deepEqual(ways("junior", null), [["auctions", "/auctions", null]]);
+});
+
+test("løbsvalget er der som i dag, undtagen mens holdet venter: der er Fortryd vejen ud", () => {
+  assert.equal(canChooseRaces(null), true);
+  for (const status of ["ready", "short", "full", "preparing", "seated", "closed"] as const) assert.equal(canChooseRaces(seat({ status })), true, status);
+  assert.equal(canChooseRaces(seat({ status: "waiting" })), false);
+});
+
+test("et ventende hold på Kun træning kan se, at det skifter til Kør løb", () => {
+  assert.deepEqual(keys(view({ status: "waiting", trainOnly: true })), [["join.waiting.notFree"], ["join.alsoTraining"]]);
+  assert.deepEqual(keys(view({ status: "waiting", waitingFor: "riders", startable: 4, trainOnly: true })),
+    [["join.needs.junior"], ["join.waiting.riders"], ["join.alsoTraining"]]);
 });

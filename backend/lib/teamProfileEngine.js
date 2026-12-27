@@ -15,7 +15,7 @@ import { ensureMidSeasonSponsor } from "./midSeasonSponsor.js";
 import { ensureMandateForTeamFormation } from "./boardMandateEngine.js";
 import { YOUTH_POOL_SQUADS, YOUTH_GROUP_TIER, YOUTH_GROUP_SIZE, pickYouthGroupForNewTeam } from "./youthPoolAssignment.js";
 import { loadStartableYouthCountsForTeam, newTeamSeatDecision } from "./youthSeatPlan.js";
-import { isYouthJoinOpen } from "./youthJoinFlag.ts"; // #8931
+import { isYouthJoinRunning } from "./youthJoinFlag.ts"; // #8931
 import { joinYouthGroupsForTeam } from "./youthSeats.ts"; // #8931
 import {
   INITIAL_BALANCE,
@@ -519,12 +519,13 @@ async function evictAiIfGroupIsFull({ supabase, squad, group }) {
 // MIN_RACE_ENTRIES løbsberettigede i truppen får ingen plads, og intet AI-hold
 // viger for det.
 /**
- * @param {{ supabase?: any, team?: any, loadStartable?: (args: { supabase: any, teamId: string }) => Promise<{ u23: number, junior: number }>, now?: Date }} [args]
+ * @param {{ supabase?: any, team?: any, loadStartable?: (args: { supabase: any, teamId: string }) => Promise<{ u23: number, junior: number }>, now?: Date, wait?: (ms: number) => Promise<void> }} [args]
  */
-export async function assignYouthGroupsForNewTeam({ supabase, team, loadStartable = loadStartableYouthCountsForTeam, now = new Date() } = {}) {
+export async function assignYouthGroupsForNewTeam({ supabase, team, loadStartable = loadStartableYouthCountsForTeam, now = new Date(), wait } = {}) {
   if (!team?.id) return { assigned: {} };
   // #8931: med "Deltag" tændt er der kun én vej til en ungdomsplads, så et hold aldrig springer køen over.
-  if (await isYouthJoinOpen(supabase, { engineWrite: true })) return joinYouthGroupsForTeam({ supabase, team, now });
+  // Kan kontakten ikke læses efter flere forsøg, gives ingen plads her (kalderen melder fejlen og går videre).
+  if (await isYouthJoinRunning(supabase, { wait })) return joinYouthGroupsForTeam({ supabase, team, now });
   /** @type {Record<string, any>} */
   const assigned = {};
   /** @type {{ u23: number, junior: number } | null} */

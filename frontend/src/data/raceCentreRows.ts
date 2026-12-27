@@ -5,7 +5,7 @@ import { squadOf, type Absence, type CentreSlot, type SelectionStatus } from "..
 
 export interface TeamRow { id: string; league_division_id?: number | null; u23_league_division_id?: number | null; junior_league_division_id?: number | null }
 export interface SlotRow { race_id: string; stage_number: number; scheduled_at: string }
-export interface RaceRow { id: string; name: string; stages: number | null; stages_completed: number | null; status: string | null; league_division_id: number | null; squad: string | null }
+export interface RaceRow { id: string; name: string; stages: number | null; stages_completed: number | null; status: string | null; race_type: string | null; league_division_id: number | null; squad: string | null }
 /** En rytter, der er ude af løbet. injury/illness = stillede ikke til start på etapen. */
 export interface AbandonRow { race_id: string; rider_id: string; stage_number: number; kind: string | null }
 export interface OwnRows { riders: Array<{ race_id: string; rider_id: string }>; abandons: AbandonRow[]; withdrawals: Array<{ race_id: string; withdrawn_reason: string | null }> }
@@ -46,10 +46,16 @@ export function toSlot(row: SlotRow, race: RaceRow, own: OwnRows): CentreSlot {
   const withdrawal = own.withdrawals.find((w) => w.race_id === race.id);
   const absence: Absence | null = withdrawal ? (withdrawal.withdrawn_reason === "did_not_start" ? "didNotStart" : "withdrawn") : null;
   const stagesCompleted = race.stages_completed ?? 0;
-  const out = new Set(own.abandons.filter((a) => a.race_id === race.id && outBeforeStage(a, row.stage_number)).map((a) => a.rider_id));
+  const abandons = own.abandons.filter((a) => a.race_id === race.id && outBeforeStage(a, row.stage_number));
+  const out = new Set(abandons.map((a) => a.rider_id));
+  const entered = new Set(own.riders.filter((e) => e.race_id === race.id).map((e) => e.rider_id));
+  // Den, der ikke stillede til start, er ude, uanset hvad der afspilles.
+  const outEarlier = abandons.filter((a) => entered.has(a.rider_id) && a.stage_number < row.stage_number && a.kind !== "injury" && a.kind !== "illness")
+    .map((a) => ({ riderId: a.rider_id, stage: a.stage_number }));
   return {
     raceId: race.id,
     raceName: race.name,
+    raceType: race.race_type,
     stageNumber: row.stage_number,
     totalStages: race.stages ?? 1,
     stagesCompleted,
@@ -58,6 +64,8 @@ export function toSlot(row: SlotRow, race: RaceRow, own: OwnRows): CentreSlot {
     divisionId: race.league_division_id,
     cancelled: race.status === "completed" && stagesCompleted < row.stage_number,
     riderIds: own.riders.filter((e) => e.race_id === race.id && !out.has(e.rider_id)).map((e) => e.rider_id),
+    entered: entered.size > 0,
+    outEarlier,
     absence,
   };
 }
@@ -83,7 +91,7 @@ export function ridingDivisions(team: TeamRow | null, trainOnly: readonly string
 }
 
 interface SelectionBody {
-  enabled?: boolean; withdrawn?: boolean; did_not_start?: boolean;
+  enabled?: boolean; lineup_locked?: boolean; withdrawn?: boolean; did_not_start?: boolean;
   size?: { max?: number }; selection?: { rider_ids?: string[] } | null;
 }
 
@@ -95,6 +103,7 @@ export function parseSelection(value: unknown): SelectionStatus | null {
   return {
     selected: body.selection?.rider_ids?.length ?? 0,
     max,
+    locked: body.lineup_locked === true,
     complete: !isSquadSelectionMissing(body),
     absence: body.did_not_start === true ? "didNotStart" : body.withdrawn === true ? "withdrawn" : null,
   };

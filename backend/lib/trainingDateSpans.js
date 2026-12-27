@@ -215,7 +215,7 @@ export function gameDaySpansByDivision(
         throw new TrainingDateSpanError({ divisionId, droppedGameDays: perDateSkippedGameDays, stagedGameDays });
       }
     }
-    const core = uncappedCore.slice(perDateExcess);
+    let core = uncappedCore.slice(perDateExcess);
 
     // Forlaengelsen (saesonens sidste loebsdato). `Number(null)` er 0, ikke NaN — derfor
     // det eksplicitte null-tjek, ogsaa her. Kun FREM: en akse-ende der ligger foer dagens
@@ -233,6 +233,16 @@ export function gameDaySpansByDivision(
     // loftet gaelder ogsaa her, saa forlaengelsen aldrig kan give datoen flere
     // traeningsdage end dato-kontrakten.
     const extensionRoom = Number.isFinite(maxPerDate) ? Math.min(maxCatchUp, maxPerDate) : maxCatchUp;
+    // #9935: en division aabnet midt i saesonen, hvis foerste loeb ligger paa saesonens sidste dato.
+    // Loftet har allerede skaaret i dage FOER divisionen fandtes, og de maa ikke fortraenge datoens
+    // sidste dag: ellers faar holdet andre fem loebsdage end alle andre, og en rytter koebt fra en
+    // anden division har allerede traenet den foerste af dem. Vinduet flyttes frem til aksens ende,
+    // men aldrig forbi en af dagens etaper.
+    const lead = core.length + extension.length - extensionRoom;
+    if (prior === NO_PRIOR_GAME_DAY && perDateExcess > 0 && lead > 0 && lead < core.length && core[lead] <= todaysDays[0]) {
+      perDateSkippedGameDays.push(...core.slice(0, lead));
+      core = core.slice(lead);
+    }
     const extensionFits = core.length + extension.length <= extensionRoom;
     const full = extensionFits ? [...core, ...extension] : core;
     const droppedExtensionGameDays = extensionFits ? [] : extension;

@@ -15,7 +15,7 @@ const OLD = { withTeams: id(601), empty: id(602) };
 const MANAGERS = 20, TEAMS = 130, JUNIOR_READY = 94, U23_READY = 119;
 
 const LATER = ["2026-09-15-5268-mental-abilities.sql", "2026-09-25-4620-youth-season-standings.sql", "2026-10-01-5944-youth-race-opt-out.sql"];
-const SEATS = ["2026-12-24-8931-youth-seat-requests.sql", "2026-12-27-8931-youth-seat-standing.sql"]; // "Deltag": planen læser, hvem der venter
+const SEATS = ["2026-12-24-8931-youth-seat-requests.sql", "2026-12-27-8931-youth-seat-standing.sql", "2026-12-29-8931-youth-seat-auto-join.sql", "2026-12-30-8931-youth-seat-last-choice.sql"]; // "Deltag": planen læser, hvem der venter
 
 async function world(t) {
   const db = await openPglite(t, { now: NOW });
@@ -118,7 +118,8 @@ test("hele vejen: plan, kode og skrivning giver grupperne, også efter en opgive
 test("et hold på Kun træning, der venter i juniorkøen, får sin juniorplads i omlægningen, men ingen U23-plads", async (t) => {
   const db = await world(t), trainer = team(MANAGERS);
   await db.query("INSERT INTO public.app_config(key,value) VALUES ('youth_join','\"on\"'::jsonb)");
-  await db.query("INSERT INTO public.youth_seat_requests(team_id,squad,season_id,status,created_at) VALUES ($1,'junior',$2,'waiting',$3)", [trainer, S6, NOW]);
+  await db.query(`INSERT INTO public.youth_seat_requests(team_id,squad,season_id,status,created_at,train_only_since)
+    SELECT $1,'junior',$2,'waiting',$3,created_at FROM public.team_youth_race_opt_outs WHERE team_id=$1 AND squad='junior'`, [trainer, S6, NOW]); // som request_youth_seat
   const built = await build(db);
   assert.deepEqual(built.violations, []);
   await startRun({ supabase: client(db), built, approve: built.code, now });
