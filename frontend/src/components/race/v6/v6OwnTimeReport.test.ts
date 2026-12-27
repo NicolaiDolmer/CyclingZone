@@ -97,7 +97,7 @@ test("grupper med samme årsag inden for to minutter er én linje, der vokser", 
 });
 
 test("et tryk på en samlet linje viser alle de grupper, linjen fortalte om", () => {
-  // Fronten er på km 65 kl. 5850. Loggen har stemplet de to delinger lige før, den sidste først.
+  // Fronten er på km 65 kl. 5850. Loggen har stemplet de to delinger lige før, den sidste først. Linjen siger, hvornår løbet er der.
   const split = (group: string, rider: string, exact_km: number, exact_time: number): V6ClockEvent => ({ km: 80, type: "peloton_splits", params: { group_id: group, source_group_id: "peloton-0", rider_ids: [rider], cause: "climb_deficit", gap_seconds: 10, exact_km, exact_time } });
   const log = (first: V6ClockEvent, second: V6ClockEvent): V6ClockEvent[] => [
     { km: 0, type: "stage_start", params: { field_count: 20, distance_km: 100, profile_type: "mountain", exact_km: 0, exact_time: 0 } },
@@ -107,7 +107,7 @@ test("et tryk på en samlet linje viser alle de grupper, linjen fortalte om", ()
     { km: 100, type: "finish", params: { exact_km: 100, exact_time: 9000 } },
   ];
   for (const [name, events, time] of [
-    ["samme sted", log(split("g-1", "p1", 65, 5849), split("g-2", "p2", 65, 5846)), 5849],
+    ["samme sted", log(split("g-1", "p1", 65, 5849), split("g-2", "p2", 65, 5846)), 5850],
     // Er den senere delt før den tidligere, modsiger loggen sig selv, og så står der ingen tid.
     ["loggen modsiger sig selv", log(split("g-1", "p1", 64.99, 5849.05), split("g-2", "p2", 65, 5846)), null],
   ] as const) {
@@ -771,4 +771,36 @@ test("kun det, der sker ét sted på vejen, siger, hvor langt bagude det var: en
   assert.deepEqual([behind.get("held"), behind.get("checkpoint")], [null, null]);
   // Hos de forreste, og op til en kilometer efter dem, står der intet.
   assert.equal(only(reportOf(twoPlaces()).report.at(100, Infinity), "formed")[0].race.behindKm, null);
+});
+
+/** Løsthængende angrebslinjer på det samme løb: kun sted og tid betyder noget. */
+const attacksAt = (...told: { phase: AttackStoryLine["phase"]; km: number; time: number | null; known_time?: number }[]) => {
+  const { clock } = reportOf(twoPlaces());
+  const lines = told.map((t, i) => ({ id: `a${i}`, kind: "attackStory", kmTo: null, rider_ids: ["p5"], mineIds: [], ...t }) as unknown as AttackStoryLine);
+  return v6OwnTimeReport(lines, clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);
+};
+
+test("en linje uden tid siger ikke, hvor langt bagude det var: afstanden ville være filmens eget skøn", () => {
+  // Gruppens egne målinger modsiger loggens tid. Filmen skønner, at den er der ti minutter efter fronten.
+  const film = reportOf(twoPlaces({ second: { exact_time: 4550 } }), ["p5"]);
+  const [line] = only(film.report.at(100, Infinity), "split").filter((l) => l.km === 50 && l.mineIds.length);
+  assert.equal(line.time, null);
+  assert.ok(film.report.film(line).km - 50 > 1, "prøven har en front, der er langt fremme");
+  assert.equal(line.race.behindKm, null);
+});
+
+test("tiden går heller ikke tilbage, når loggen er et par sekunder foran fronten: den er tidligst, når fronten er der", () => {
+  const lines = attacksAt({ phase: "started", km: 54.94, time: 4953 }, { phase: "started", km: 55.06, time: 4951 });
+  assert.deepEqual(lines.map((l) => l.race.km), [55, 55.1]);
+  assert.ok((lines[1].time as number) >= (lines[0].time as number), `${lines.map((l) => l.time)}`);
+});
+
+test("i mål står linjerne efter den tid, de viser, også når den enes afstand først blev kendt senere", () => {
+  const lines = attacksAt({ phase: "caught", km: 100, time: 9115 }, { phase: "held", km: 100, time: 9100, known_time: 9130 });
+  assert.deepEqual(lines.map((l) => l.time), [9100, 9115]);
+});
+
+test("sker to ting samme sted i samme sekund, er tiden den samme. Ellers har hver linje sin", () => {
+  const lines = attacksAt({ phase: "started", km: 55, time: 4950 }, { phase: "started", km: 55, time: 4950.2 }, { phase: "started", km: 55, time: 4953 });
+  assert.deepEqual(lines.map((l) => [l.race.joined, l.race.sameTime]), [[false, false], [true, true], [true, false]]);
 });

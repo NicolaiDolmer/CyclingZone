@@ -322,7 +322,8 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
   const told = ({ id, base }: Entry, known: Part[]): Told => {
     const latest = known[known.length - 1];
     // Loggen kan stemple den seneste lidt før en af de andre. Linjens tid er den, hvor alle er sket, så et tryk viser dem alle.
-    const all = latest.known == null ? null : Math.max(...known.map((p) => p.known ?? -Infinity));
+    // Den kan også være et par sekunder foran fronten. Løbet er tidligst på stedet, når fronten er der (`at`).
+    const all = latest.known == null ? null : Math.max(...known.map((p) => p.at));
     const home = base.kind === "attackStory" && base.phase === "held" && latest.km >= distanceKm - 0.01 ? base.time : null;
     const seen = { id, time: latest.time == null ? null : home ?? all ?? latest.time, known: all, latest: ridersOf(latest.line), alone: known.length === 1 && latest.alone,
       reason: known.every((p) => p.reason === latest.reason) ? latest.reason : null };
@@ -356,7 +357,7 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     .map(({ line, place, shown }, i, all) => {
       const before = all[i - 1], joined = before?.shown === shown, behind = place - placeOf(line);
       const sameTime = joined && line.time != null && before.line.time != null && Math.round(line.time) === Math.round(before.line.time);
-      return { ...line, race: { km: shown, joined, sameTime, behindKm: isPlaced(line) && behind > MARK_KM ? tenth(behind) : null, home: place >= distanceKm - SAME_PLACE_KM } };
+      return { ...line, race: { km: shown, joined, sameTime, behindKm: line.time != null && isPlaced(line) && behind > MARK_KM ? tenth(behind) : null, home: place >= distanceKm - SAME_PLACE_KM } };
     });
 
   return {
