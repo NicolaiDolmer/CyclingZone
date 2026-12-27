@@ -169,9 +169,10 @@ function opensTable(text, source) {
   if (/\bALTER\s+POLICY\b[\s\S]*\bON\s+(?:public\.)?"?race_stage_timelines\b/i.test(text)) return 'en aendret regel paa race_stage_timelines skal skrives som DROP og CREATE';
   if (policy && !/\bFOR\s+(INSERT|UPDATE|DELETE)\b/i.test(policy[1])) return 'en laeseregel aabner race_stage_timelines for klienten';
   if (/\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:MATERIALIZED\s+)?VIEW\b/i.test(text) && table(text)) return `en visning over ${table(text)} gaar uden om adgangen`;
-  if (/\b(CREATE|ALTER)\s+PUBLICATION\b/i.test(text) && (table(text) || /\bALL\s+TABLES\b|\bTABLES\s+IN\s+SCHEMA\b/i.test(text))) return 'realtime sender race_entries eller race_stage_timelines til klienten';
+  if (/\b(CREATE|ALTER)\s+PUBLICATION\b/i.test(text) && !/\bPUBLICATION\s+\S+\s+DROP\b/i.test(text) && (table(text) || /\bALL\s+TABLES\b|\bTABLES\s+IN\s+SCHEMA\b/i.test(text))) return 'realtime sender race_entries eller race_stage_timelines til klienten';
   // En ny tabel i public kan laeses af klienten, indtil den lukkes. Det gaelder ogsaa en kopi.
-  const copy = text.match(/\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?"?(\w+)"?\s+AS\b/i)
+  const copy = text.match(/\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?public"?\.)?"?(\w+)"?\s*(?:\([\w\s",]*\)\s*)?(?:WITH\s*\([^)]*\)\s*)?AS\b/i)
+    ?? text.match(/\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?public"?\.)?"?(\w+)"?\s*\(\s*LIKE\b/i)
     ?? text.match(/\bSELECT\b[^;]*?\bINTO\s+(?:TABLE\s+)?public\.(\w+)\s+FROM\b/i);
   if (copy && table(text) && !new RegExp(`\\bREVOKE\\s+(?:ALL|SELECT)\\b[^;]*\\b${copy[1]}\\b[^;]*\\bauthenticated\\b|\\b${copy[1]}"?\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY`, 'i').test(source)) {
     return `kopien ${copy[1]} af ${table(text)} kan laeses af klienten; luk den i samme fil`;
@@ -181,8 +182,11 @@ function opensTable(text, source) {
 
 export function scanMigration(file, source) {
   if (KNOWN_FILES.has(basename(file))) return [];
-  return splitStatements(source).flatMap(({ text, line }) => {
-    const message = opensTable(text, source);
+  const statements = splitStatements(source);
+  // Uden kommentarer: en REVOKE, der er slaaet fra, lukker ingen kopi.
+  const code = statements.map(({ text }) => text).join(';\n');
+  return statements.flatMap(({ text, line }) => {
+    const message = opensTable(text, code);
     return message ? [{ file, line, message }] : [];
   });
 }

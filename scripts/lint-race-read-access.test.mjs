@@ -68,6 +68,12 @@ test('en migration maa ikke aabne tabellerne igen', () => {
     'CREATE TABLE public.backup_x AS SELECT * FROM public.race_entries;',
     'CREATE TABLE IF NOT EXISTS backup_y AS TABLE race_stage_timelines;',
     'SELECT * INTO public.backup_z FROM public.race_entries;',
+    'CREATE TABLE "public"."backup_q" AS SELECT * FROM public.race_entries;',
+    'CREATE TABLE backup_c (a, b) AS SELECT race_id, race_role FROM race_entries;',
+    'CREATE TABLE backup_w WITH (fillfactor = 90) AS SELECT * FROM race_entries;',
+    'CREATE TABLE backup_l (LIKE public.race_entries INCLUDING ALL);',
+    `CREATE TABLE public.backup_k AS SELECT * FROM public.race_entries;
+-- REVOKE ALL ON public.backup_k FROM anon, authenticated;`,
     `DO $$ BEGIN EXECUTE format('GRANT SELECT ON public.%I TO authenticated', 'race_entries'); END $$;`,
   ]) assert.equal(migration(sql).length, 1, sql);
 });
@@ -82,6 +88,7 @@ test('en migration maa give de aabne felter, serverens adgang og regler for skri
     'CREATE VIEW public.andet AS SELECT id FROM public.races;',
     'CREATE TABLE public.backup_x AS SELECT * FROM public.race_entries; REVOKE ALL ON public.backup_x FROM anon, authenticated;',
     'CREATE TABLE public.backup_x AS SELECT * FROM public.race_entries; ALTER TABLE public.backup_x ENABLE ROW LEVEL SECURITY;',
+    'ALTER PUBLICATION supabase_realtime DROP TABLE public.race_entries;',
     'CREATE TEMP TABLE kopi AS SELECT * FROM public.race_entries;',
     '-- GRANT SELECT ON public.race_entries TO authenticated;\nSELECT 1;',
   ]) assert.deepEqual(migration(sql), [], sql);
