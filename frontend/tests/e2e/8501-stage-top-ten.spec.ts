@@ -163,6 +163,26 @@ test("telefon på spansk: den længste årsag rammer aldrig knappen", async ({ p
   expect(reason.x + reason.width).toBeLessThanOrEqual(button.x + 6);
 });
 
+// Mit hold tømmer listen for tider og point, når alle egne er udgået. Knappen står så ved årsagen i stedet for i tidskolonnen.
+for (const oneDay of [false, true]) for (const width of [390, 600, 768, 900]) {
+  test(`${oneDay ? "endagsløb" : "etapeløb"} ${width} px: Mit hold har Hvorfor?, også når alle dine ryttere udgik`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openStageResults(page, { oneDay, mine: [], mineOut: true });
+    await page.getByRole("button", { name: "Mit hold", exact: true }).click();
+    await expect.poll(() => ranks(page, "tbody tr")).toEqual(["DNF", "DNS"]);
+    const row = list(page).locator("[data-dnf]");
+    const why = row.getByRole("button", { name: /^Hvorfor/ });
+    await expect(why).toHaveCount(1);
+    const box = (await why.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const reason = (await row.getByText(/^Uden for tidsgrænsen/).filter({ visible: true }).boundingBox())!;
+    expect(reason.x + reason.width <= box.x + 6 || reason.y >= box.y + box.height - 12).toBe(true);
+    await why.click();
+    await expect(why).toHaveAttribute("aria-expanded", "true");
+    await noOverflow(page);
+  });
+}
+
 test("telefon: egne udgåede har holdnavnet med, som resten af listen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openStageResults(page, { mine: [17], mineOut: true });

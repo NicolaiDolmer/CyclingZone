@@ -2813,7 +2813,8 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
             </span>
           )}
           </div>
-          {trailingCols === 0 && <span className="mt-0.5 block text-xs text-cz-3">{reason}</span>}
+          {/* Ingen tider eller point (fx Mit hold, når alle dine udgik): knappen står ved årsagen. */}
+          {trailingCols === 0 && <span className="mt-0.5 flex items-center justify-between gap-x-2 text-xs text-cz-3"><span>{reason}</span>{why?.button("out")}</span>}
         </td>
         {showTeamCol && (
           <td className={`hidden ${wideCell} ps-1 pe-2 sm:px-2 py-2 text-cz-3 text-xs whitespace-nowrap ${teamText}`}>
