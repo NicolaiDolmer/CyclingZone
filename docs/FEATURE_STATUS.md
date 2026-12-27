@@ -44,13 +44,12 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## squad
 
-**live:** Empty pages with real content (`empty-states-9447`) 2026-12-26 · Keyboard shortcuts (`keyboard-shortcuts-6915`) 2026-12-23 · Page titles that match the menu (`titles-tabcounts-9447`) 2026-12-26
+**live:** Empty pages with real content (`empty-states-9447`) 2026-12-26 · Keyboard shortcuts (`keyboard-shortcuts-6915`) 2026-12-23 · Shared table (`table-foundation-9329`) 2026-12-27 · Page titles that match the menu (`titles-tabcounts-9447`) 2026-12-26
 
 **arkiv:** `champion-jerseys` · `contracts` · `rider-compare-and-watchlist` · `rider-hover-card` · `rider-rating-best-role-display` · `sentence-case-labels` · `squad-management` · `talent-marks` · `youth-squad-pages`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Shared table (`table-foundation-9329`)|beta|`table_rider_database_9329`|-|#9329|2026-12-25|Holdprofilen er tændt for alle 25/12 (ejer-ja); syv tabeller er i beta, Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js).|
 |Phone navigation (`phone-navigation-9465`)|dormant|`phone_nav_9465`|[doc](design/TASTE.md)|#9465|2026-12-22|Trin 1. Slukket; ejeren tænder den: først admin (kun ham), så beta, så on.|
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[doc](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data. Mangler #5348 og #5349.|
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[doc](RIDER_GENERATION.md)|#8696|2026-11-25|Eksisterende ryttere ændres ikke.|
@@ -73,9 +72,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## academy
 
-**live:** A bought rider keeps your knowledge, own riders cannot be scouted (`bought-rider-knowledge-8024`) 2026-12-19
-
-**arkiv:** `academy` · `academy-intake-pull` · `academy-page-v2-8081` · `academy-pull-reminder` · `academy-sunday-drip` · `intake-offer-expiry` · `scout-per-staff-capacity` · `scout-queue` · `scout-system` · `scouting-v2` · `promotion-pending`
+**arkiv:** `academy` · `academy-intake-pull` · `academy-page-v2-8081` · `academy-pull-reminder` · `academy-sunday-drip` · `bought-rider-knowledge-8024` · `intake-offer-expiry` · `scout-per-staff-capacity` · `scout-queue` · `scout-system` · `scouting-v2` · `promotion-pending`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
