@@ -309,8 +309,8 @@ export function nextMissedDeploy(prev, gap, now) {
 const missedDue = (m, now) => Boolean(m) && now - Date.parse(m.since) >= DEPLOY_GRACE_MS;
 
 export function missedDeployDigest({ from, head }, repo) {
-  return ['<!-- owner-alert-digest -->', `**merge-tog** · Railway har overset serverændringer på main (${sha7(head)})`, '',
-    `Railway har intet registreret siden ${sha7(from)}, så ændringerne er ikke lagt ud. De lægges kun ud igen efter ejerens ja. Genkør derefter Deploy verify. Forskellen: https://github.com/${repo}/compare/${from}...${head}`].join('\n');
+  return ['<!-- owner-alert-digest -->', `**merge-tog** · serverændringer på main (${sha7(head)}) er ikke lagt ud`, '',
+    `Railways nyeste udlægning er ${sha7(from)}. Enten har Railway overset ændringerne, eller også er en ældre udgave lagt ud igen. De lægges kun ud efter ejerens ja. Genkør derefter Deploy verify. Forskellen: https://github.com/${repo}/compare/${from}...${head}`].join('\n');
 }
 
 function isDue(entry, now) {
@@ -336,7 +336,7 @@ const clean = (s, max = 80) => String(s ?? '').replace(/[\t\r\n]+/g, ' ').replac
 
 export function alertLine(a) {
   const since = Number.isFinite(Date.parse(a?.since)) ? COPENHAGEN.format(new Date(a.since)) : '?';
-  if (a?.reason === REASON.DEPLOY_MISSED) return `MERGE-VAGT: Railway har intet registreret siden ${sha7(a.from)}, selv om main (${sha7(a.head)}) har serveraendringer (set ${since}). De er ikke lagt ud. Forslag: tjek Railway, laeg kun ud igen efter ejerens ja, og genkoer derefter Deploy verify.`;
+  if (a?.reason === REASON.DEPLOY_MISSED) return `MERGE-VAGT: Railways nyeste udlaegning er ${sha7(a.from)}, men main (${sha7(a.head)}) har nyere serveraendringer (set ${since}). De er ikke lagt ud. Forslag: tjek Railway, laeg kun ud igen efter ejerens ja, og genkoer derefter Deploy verify.`;
   const detail = a?.detail ? `: ${clean(a.detail, 120)}` : '';
   if (HOLD_REASONS.has(a?.reason)) return `MERGE-VAGT: #${a?.pr} "${clean(a?.title)}" har staaet paa hold siden ${since}, ${a?.label}${detail}. Forslag: ${a?.suggestion ?? ''}.`;
   return `MERGE-VAGT: #${a?.pr} "${clean(a?.title)}" har ejerens markoer, men staar stille siden ${since} (${a?.label ?? a?.reason}${detail}; ${a?.runs ?? '?'} koersler i traek). Forslag: ${a?.suggestion ?? ''}.`;

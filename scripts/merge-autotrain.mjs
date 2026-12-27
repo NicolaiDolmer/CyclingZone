@@ -905,7 +905,7 @@ export function fetchDeployGap({ repo, affected, gh = runGhRaw }) {
     const diff = json(`repos/${repo}/compare/${from}...main`);
     if (!Array.isArray(diff?.files) || !Array.isArray(diff?.commits)) return null;
     if (!diff.files.length) return false;
-    if (deployImpact(diff.files.map((f) => f?.filename), affected).needRailway) return { from, head: String(diff.commits.at(-1)?.sha ?? 'main') };
+    if (deployImpact(diff.files.flatMap((f) => (f?.previous_filename ? [f.filename, f.previous_filename] : [f?.filename])), affected).needRailway) return { from, head: String(diff.commits.at(-1)?.sha ?? 'main') };
     return diff.files.length < 300 ? false : null;
   } catch {
     return null;

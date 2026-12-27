@@ -54,6 +54,8 @@ describe('merge-vagt: Railway har overset en serveraendring (#8665)', () => {
       `repos/o/r/compare/${FROM}...main`,
     ]);
     assert.equal(ask({ diff: diff('frontend/src/App.jsx', 'docs/NOW.md') }).result, false);
+    const moved = { files: [{ filename: 'docs/old.js', previous_filename: 'backend/old.js' }], commits: [{ sha: HEAD }] };
+    assert.deepEqual(ask({ diff: moved }).result, gap(), 'flyttet ud af backend');
     assert.equal(ask({ diff: { files: [], commits: [] } }).result, false, 'Railway har main');
     assert.equal(ask({ diff: diff(...docs) }).result, null, 'afkortet liste');
     assert.deepEqual(ask({ diff: diff(...docs.slice(1), 'backend/server.js') }).result, gap());
@@ -114,7 +116,7 @@ describe('merge-vagt: Railway har overset en serveraendring (#8665)', () => {
     const [line, ...rest] = lines(merge);
     assert.deepEqual(rest, []);
     const [key, text] = line.split('\t');
-    assert.match(text, /siden aaaaaaa, selv om main \(bbbbbbb\)/);
+    assert.match(text, /nyeste udlaegning er aaaaaaa, men main \(bbbbbbb\)/);
     assert.match(text, /kun ud igen efter ejerens ja/);
     assert.doesNotMatch(line, /undefined|null|NaN/);
     assert.deepEqual(lines(merge, new Set([key])), [], 'een gang pr. session');
