@@ -1110,13 +1110,13 @@ bestyrelses-notifikationer (`.claude/learnings/2026-08-03-ai-rider-recovery-filt
 Målt i `app_config` 30/8. De øvrige `season_form_reset_*`-parametre står også i `app_config`
 og blev sidst rørt 3/8.
 
-**Skader (#5865, bygget, SLUKKET):** `seasonInjuryReset.js` bag `season_injury_reset_mode`
-= **`off`** (nuværende adfærd: en aktiv skade eller sygdom løber uændret ind i den nye sæson).
+**Skader (#5865, TÆNDT, ejer-ja 19/11):** `seasonInjuryReset.js` bag `season_injury_reset_mode`
+= **`clear`**. Med `off` løber en aktiv skade eller sygdom uændret ind i den nye sæson.
 Modes: `clear` (alle forsvinder, også skadefelter efter en udløbet skade), `cap` (afkortes til `season_injury_reset_cap_days` dage efter
 skiftet), `light` (kun skader inden for `season_injury_reset_light_max_days` dage forsvinder).
 Dagene regnes fra den nye sæsons `start_date` (skiftets dato). Rører kun skade-kolonnerne,
-er idempotent, og springes over hvis den nye sæson allerede har kørt løbsdage. Ejeren vælger
-mode; design: [2026-11-16-5865](design/reviews/2026-11-16-5865-skader-ved-saesonskiftet.md).
+er idempotent, og springes over hvis den nye sæson allerede har kørt løbsdage. Ejeren valgte
+`clear`; design: [2026-11-16-5865](design/reviews/2026-11-16-5865-skader-ved-saesonskiftet.md).
 
 Bemærk at de to blev bevidst adskilt: `seasonFatigueReset` rører **ikke** form, fordi
 `nextForm` kobler form til træthed, og en reset der skrev begge ville flytte to
@@ -1838,9 +1838,9 @@ Kontakt `training_day_override_8592` (off | beta | on), seedet off; tænding er 
 - **Prognoser:** `GET /forecast` og `GET /forecast/week` får datoens valg (`dateOverride` pr. rytter i dag, `dayOverrides` pr. dag i ugen) og regner med samme forrang.
 - **Kontakten off:** motoren er bit-identisk med en frossen kopi af merge-basen (`backend/lib/trainingDayOverride8592.golden.json`), og API'et afviser skrivning med 409 `feature_disabled`.
 
-### 13.13 Gradvis aldring: ét point ad gangen gennem sæsonen (#8531; bag slukket kontakt)
+### 13.13 Gradvis aldring: ét point ad gangen gennem sæsonen (#8531)
 
-Kontakt `gradual_aging_8531` (kun `on` tænder), seedet off; tænding er ejer-only og skal ske før sæsonskiftet. Ejerbeslutninger 16/12 og 22/12 på #8531. Kode: `backend/lib/gradualAging8531.ts`, `database/2026-12-22-8531-gradual-aging.sql`.
+Kontakt `gradual_aging_8531` (kun `on` tænder), tændt 26/12 før skiftet til sæson 7. En ændring er ejer-only. Ejerbeslutninger 16/12 og 22/12 på #8531. Kode: `backend/lib/gradualAging8531.ts`, `database/2026-12-22-8531-gradual-aging.sql`.
 
 - **Skiftet:** samme beregning som før. Faldet gemmes i `rider_aging_plan` (ét point pr. række) i samme transaktion som rytterens udviklingslog; evnerne røres ikke. Lofter, pension og varsler er uændrede. Det gælder alle ryttere ens, også på AI-hold og uden kontrakt (ejer 23/12). Kun ryttere, der går på pension i skiftet, får hele faldet straks.
 - **Fordelingen:** fast pr. rytter og sæson, jævnt over sæsonens løbsdatoer undtagen den sidste. Planen følger rytteren ved salg, frigivelse og kontrakt.
