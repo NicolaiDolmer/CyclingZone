@@ -138,9 +138,7 @@ test("#2490 sæsonens første faste valg gemmes midt i en kontrol: det er ikke e
 
 test("#2490 mange gemmer, mens kontrollen kører: ingen fastlåsning, og historien ender, hvor spillet er", options, async (t) => {
   const { db, session } = await world(t);
-  // Kendt hul (#2490): gemmes sæsonens allerførste faste valg midt i en kontrol, melder kontrollen et hul, der ikke er
-  // der. Det rettes i en ny migration med sin egen prøve og skal være inde, før rider_history_2490 tændes. Her er
-  // sæsonen i gang, og begge ryttere har et valg.
+  // Sæsonen er i gang, og begge ryttere har et valg. Sæsonens allerførste valg midt i en kontrol har sin egen prøve ovenfor.
   await chooseFixed(db, [ANNA, BO], "start", "hard");
   const writers = await Promise.all(Array.from({ length: 6 }, session));
   const checker = await session();
