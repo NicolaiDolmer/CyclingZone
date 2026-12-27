@@ -142,8 +142,9 @@ function paragraphOpening({ teamName, seasonNumber, standing }, lang, variant) {
 function paragraphSignings({ signings }, lang, variant) {
   if (!signings?.length) {
     return lang === "da"
-      ? "Ingen store indkøb i denne sæson. Truppen, der startede året, sluttede det også."
-      : "No marquee signings this season. The squad that started the year finished it.";
+      // #9957: facts kender kun køb, så teksten må ikke påstå noget om salg.
+      ? "Ingen store indkøb i denne sæson."
+      : "No marquee signings this season.";
   }
   const [first, second] = signings;
   const firstAmt = formatAmount(first.amount, lang);

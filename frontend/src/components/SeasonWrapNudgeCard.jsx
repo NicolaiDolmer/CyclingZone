@@ -69,6 +69,7 @@ export default function SeasonWrapNudgeCard({
   nextSeasonNumber,
   division,
   divisionSize,
+  groupName = undefined,
   rank,
   movement = null,
   points = 0,
@@ -135,7 +136,7 @@ export default function SeasonWrapNudgeCard({
         <ZonePill tone={movementTone(movement)}>{movementLabel}</ZonePill>
         {rank != null && divisionSize != null && (
           <span className="text-[13px] text-cz-2">
-            {t("seasonWrap.rankLine", { rank, size: divisionSize, division })}
+            {t("seasonWrap.rankLine", { rank, size: divisionSize, division: groupName ?? division })}
           </span>
         )}
       </div>
