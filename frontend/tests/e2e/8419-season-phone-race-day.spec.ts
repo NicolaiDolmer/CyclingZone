@@ -7,6 +7,14 @@ import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED } from "../../src/preview/
 const oneDay = PLANNING_SEASON_SEED.races.find((r) => r.status !== "completed" && r.gameDayStart === r.gameDayEnd)!;
 const stageRace = PLANNING_SEASON_SEED.races.find((r) => r.gameDayEnd - r.gameDayStart >= 2)!;
 
+// Et etapeløb med trecifrede løbsdage: det bredeste, kolonnerne kan få.
+const late = { ...stageRace, gameDayStart: 120, gameDayEnd: 122, restGameDays: [], status: "scheduled", stagesCompleted: 0 };
+const lateSeason = {
+  ...PLANNING_SEASON_SEED,
+  races: PLANNING_SEASON_SEED.races.map((r) => (r.id === late.id ? late : r)),
+  dayDates: [...PLANNING_SEASON_SEED.dayDates.filter((d) => d.gameDay < 120), ...[120, 121, 122].map((gameDay) => ({ gameDay, date: "2026-12-30" }))],
+};
+
 async function open(page: Page, path: string, season: unknown = PLANNING_SEASON_SEED, newPage = true) {
   await installNetworkMocks(page);
   await stabilizePage(page);
@@ -39,12 +47,7 @@ test("Sæson på telefon og løbet selv viser samme løbsdag", async ({ page, is
 test("etapeløb på 360 px: alle løbsdage kan læses, også trecifrede", async ({ page, isMobile }) => {
   test.skip(!isMobile, "dagstallet findes kun i telefonens matrix");
   await page.setViewportSize({ width: 360, height: 780 });
-  const late = { ...stageRace, gameDayStart: 120, gameDayEnd: 122, restGameDays: [], status: "scheduled", stagesCompleted: 0 };
-  await open(page, "/planning/workbench?mode=season", {
-    ...PLANNING_SEASON_SEED,
-    races: PLANNING_SEASON_SEED.races.map((r) => (r.id === late.id ? late : r)),
-    dayDates: [...PLANNING_SEASON_SEED.dayDates.filter((d) => d.gameDay < 120), ...[120, 121, 122].map((gameDay) => ({ gameDay, date: "2026-12-30" }))],
-  });
+  await open(page, "/planning/workbench?mode=season", lateSeason);
   const matrix = page.getByTestId("season-matrix-mobile");
   await matrix.locator("select").selectOption(late.id);
   await matrix.evaluate((el) => el.scrollIntoView({ block: "start" }));
@@ -65,3 +68,28 @@ test("dagens knap på den gamle side nævner sæsonens løbsdag, ikke etapens nu
   await expect.poll(() => matrix.locator('thead button[title^="Løbsdag "]').evaluateAll((els) =>
     Math.min(...els.map((el) => Number(el.getAttribute("title")!.match(/\d+/)![0]))))).toBe(first + 1);
 });
+
+for (const lang of ["en", "da", "es", "fr", "nl"]) {
+  test(`den gamle side på 360 px: løbsdagen kan læses på ${lang}`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, "dagstallet findes kun i telefonens matrix");
+    await page.setViewportSize({ width: 360, height: 780 });
+    await open(page, "/planning?view=season", lateSeason, false);
+    await page.evaluate((l) => sessionStorage.setItem("e2e_lang", l), lang);
+    await page.reload();
+    const matrix = page.getByTestId("season-matrix-mobile");
+    await matrix.locator("select").selectOption(late.id);
+    const days = matrix.locator("thead button span.tabular-nums");
+    for (const n of [121, 122, 123]) await expect(days.filter({ hasText: String(n) })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    await matrix.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await page.evaluate(() => window.scrollBy(0, -80));
+    await page.screenshot({ path: evidenceShotPath(`pr-screens/8419-season-phone-race-day/gammel-${lang}.png`) });
+    // Ingen dag må række ud over sin egen kolonne og ind i naboens.
+    const out = await matrix.locator("thead th").evaluateAll((els) => els.filter((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5 || el.scrollWidth > el.clientWidth;
+    }).map((el) => el.textContent));
+    expect(out).toEqual([]);
+  });
+}
