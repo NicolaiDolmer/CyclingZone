@@ -889,6 +889,29 @@ export function healPendingDeploy({ repo, verified, dryRun = false, log = () => 
   return action;
 }
 
+/**
+ * #8665: har main serveraendringer, som Railway aldrig har registreret? { from, head }, false
+ * (Railway er med) eller null (ukendt: gh fejlede, eller GitHub afkortede fillisten ved 300).
+ */
+export function fetchDeployGap({ repo, affected, gh = runGhRaw }) {
+  const json = (path) => {
+    const res = gh(['api', path]);
+    return res.status === 0 ? JSON.parse(res.stdout || 'null') : null;
+  };
+  try {
+    const rows = json(`repos/${repo}/deployments?environment=${encodeURIComponent(RAILWAY_ENVIRONMENT)}&per_page=1`);
+    const from = Array.isArray(rows) ? rows[0]?.sha : null;
+    if (!/^[0-9a-f]{40}$/i.test(String(from))) return null;
+    const diff = json(`repos/${repo}/compare/${from}...main`);
+    if (!Array.isArray(diff?.files) || !Array.isArray(diff?.commits)) return null;
+    if (!diff.files.length) return false;
+    if (deployImpact(diff.files.flatMap((f) => (f?.previous_filename ? [f.filename, f.previous_filename] : [f?.filename])), affected).needRailway) return { from, head: String(diff.commits.at(-1)?.sha ?? 'main') };
+    return diff.files.length < 300 ? false : null;
+  } catch {
+    return null;
+  }
+}
+
 function defaultCheckMain({ repo }) {
   const head = runGhRaw(['api', `repos/${repo}/commits/main`, '--jq', '.sha']);
   if (head.status !== 0) return { ok: false, reason: 'main-HEAD kunne ikke hentes' };
@@ -976,6 +999,7 @@ export async function run({
   runQueue = defaultRunQueue,
   checkMain = defaultCheckMain,
   healDeploy = healPendingDeploy,
+  findGap = () => null, // CLI'en giver fetchDeployGap; tests roerer ikke netvaerket
   blockFile = null,
   guard = runMergeGuard,
   notifyStalls = runStallComments,
@@ -1024,7 +1048,7 @@ export async function run({
   log(`  ${evaluations.length} aabne PR'er vurderet, ${evaluations.filter((x) => x.ready).length} klar.`);
   for (const e of evaluations.filter((x) => x.ready)) log(`  #${e.number} klar: ${e.reason}${e.classification ? ` [${e.classification}]` : ''}`);
   // Merge-vagten (#8331): PR'er med ejer-markoer der staar stille; fail-soft.
-  try { guard({ evaluations, repo: opts.repo, repoRoot, now, dryRun: opts.dryRun, log }); } catch (err) { log(`  MERGE-VAGT fejlede (${err?.message ?? err}).`); }
+  try { guard({ evaluations, repo: opts.repo, repoRoot, now, dryRun: opts.dryRun, deployGap: findGap({ repo: opts.repo, affected }), log }); } catch (err) { log(`  MERGE-VAGT fejlede (${err?.message ?? err}).`); }
   try { notifyStalls({ evaluations, repo: opts.repo, repoRoot, now, dryRun: opts.dryRun, log }); }
   catch { log('  Stilstandsbeskeder kunne ikke afstemmes.'); }
   // Gen-bestilling af Codex-review paa et flyttet hoved (#7654); fail-soft, flytter aldrig en markoer.
@@ -1127,7 +1151,7 @@ export async function run({
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   try {
-    await run();
+    await run({ findGap: fetchDeployGap });
   } catch (err) {
     process.stdout.write(`merge-auto-tog ADVARSEL: uventet fejl: ${err?.message ?? err}\n`);
   }

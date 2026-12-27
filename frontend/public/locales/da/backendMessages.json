@@ -378,7 +378,7 @@
     },
     "boardMandateOpened": {
       "title": "Bestyrelsen har indkaldt til årsmøde",
-      "message": "Din bestyrelse har foreslået næste sæsons bestyrelsesplan. Tag den tid du har brug for. Du får en påmindelse, før bestyrelsen underskriver selv.",
+      "message": "Din bestyrelse har foreslået en ny bestyrelsesplan. Tag den tid du har brug for. Du får en påmindelse, før bestyrelsen underskriver selv.",
       "messageWithChairman": "{chairman} har foreslået din bestyrelsesplan for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under.",
       "messageNoChairman": "Din bestyrelse har foreslået din bestyrelsesplan for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under."
     },
@@ -822,7 +822,6 @@
     "layer": {
       "salaryCap": "Lønloft",
       "signingRestriction": "Underskriv-restriktion",
-      "forcedListing": "Tvunget salg",
       "sponsorPullout": "Sponsor-pull-out",
       "bonusOffer": "Bonus-tilbud"
     },

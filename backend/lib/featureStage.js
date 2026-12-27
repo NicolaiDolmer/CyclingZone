@@ -119,6 +119,10 @@ function mapFor(store, client) {
   return m;
 }
 
+let clearedCount = 0;
+/** #8389: tæller op, hver gang kontakterne er glemt. En side, der har hentet dem samlet, spørger så igen. */
+export const flagCacheClears = () => clearedCount;
+
 async function queryFlagValue(supabase, key) {
   try {
     const { data, error } = await supabase
@@ -200,6 +204,7 @@ export async function readFlagStage(supabase, key, { fresh = false, strict = fal
  * @param {{ client?: object, key?: string }} [opts]
  */
 export function clearFlagStageCache({ client, key } = {}) {
+  clearedCount += 1;
   // #8143 (H): den delte hukommelse glemmer altid samme nøgle (eller alt).
   forgetSharedConfig(client ? key : undefined);
   if (!client) {
