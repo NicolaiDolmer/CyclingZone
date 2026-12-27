@@ -137,8 +137,9 @@ export function resolveBoardRequest({ board, requestType, team, standing, contex
   const riderPool = Array.isArray(team?.riders) ? team.riders : [];
   // #9950 · Årsmødet sender den afsluttede sæson med til nye mål. Bestyrelsens side
   // sender intet og regner på den igangværende som før.
-  const goalTeam = context.goalTeam ?? team;
-  const goalStanding = "goalStanding" in context ? context.goalStanding : standing;
+  const meeting = /** @type {{ goalTeam?: any, goalStanding?: any }} */ (context);
+  const goalTeam = meeting.goalTeam ?? team;
+  const goalStanding = "goalStanding" in meeting ? meeting.goalStanding : standing;
   const currentGoals = goals.map((goal) => addGoalMetadata({ ...goal }));
   const goalChanges = [];
   let updatedGoals = currentGoals;
