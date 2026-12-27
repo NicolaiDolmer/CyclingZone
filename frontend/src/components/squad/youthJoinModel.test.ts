@@ -150,3 +150,16 @@ test("#9955 mangler ryttere: de andre faner siger det samme som Deltag, og kun n
     assert.equal(riderShortage(other), null);
   }
 });
+
+test("#9955 er tallet lavere end truppen, siger sætningen hvorfor: på vej væk, for gammel eller begge", () => {
+  const out = (reason: "leaving" | "too_old", n: number) => Array.from({ length: n }, (_, i) => ({ id: `${reason}-${i}`, name: "X", reason }));
+  const needs = (unavailable: YouthSeat["unavailable"], over: Partial<YouthSeat> = {}) =>
+    riderShortage(seat({ status: "short", startable: 4, unavailable, ...over }))?.needs;
+  assert.deepEqual(needs([]), { key: "join.needs.junior", params: { count: 4, required: 6 } });
+  assert.deepEqual(needs(out("leaving", 1)), { key: "join.needsFewer.junior.leaving", params: { count: 4, required: 6, leaving: 1, tooOld: 0 } });
+  assert.deepEqual(needs(out("too_old", 2), { squad: "u23" }), { key: "join.needsFewer.u23.tooOld", params: { count: 4, required: 6, leaving: 0, tooOld: 2 } });
+  assert.deepEqual(needs([...out("leaving", 2), ...out("too_old", 1)]),
+    { key: "join.needsFewer.junior.both", params: { count: 4, required: 6, leaving: 2, tooOld: 1 } });
+  // Tallet står også på Deltag, når holdet har ryttere nok.
+  assert.deepEqual(view({ unavailable: out("leaving", 1) })?.text[0][0], { key: "join.haveFewer.junior.leaving", params: { count: 7, leaving: 1, tooOld: 0 } });
+});

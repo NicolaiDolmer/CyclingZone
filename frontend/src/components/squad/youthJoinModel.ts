@@ -69,14 +69,24 @@ export function listedRaces(seat: YouthSeat): SeatRace[] {
   return seat.status === "waiting" || (seat.status === "seated" && seat.trainOnly) || (seat.status === "ready" && !seat.startsNow) ? [] : seat.nextRaces;
 }
 
+/** Sætningen med holdets antal. Er det lavere end antallet i truppen, siger den også hvorfor (#9955). */
+function countSentence(kind: "needs" | "have", { squad, required, startable, unavailable }: YouthSeat): Sentence {
+  const params = { count: startable, ...(kind === "needs" ? { required } : {}) };
+  if (!unavailable.length) return { key: `join.${kind}.${squad}`, params };
+  const leaving = unavailable.filter((r) => r.reason === "leaving").length;
+  const tooOld = unavailable.length - leaving;
+  const why = leaving && tooOld ? "both" : leaving ? "leaving" : "tooOld";
+  return { key: `join.${kind}Fewer.${squad}.${why}`, params: { ...params, leaving, tooOld } };
+}
+
 /** #9955: hvor mange ryttere holdet mangler, og reglen bag. null = det er ikke derfor, holdet er uden plads. */
 export function riderShortage(seat: YouthSeat | null): { title: Sentence; needs: Sentence } | null {
   const signedUp = seat?.status === "waiting" && seat.waitingFor === "riders";
   if (!seat || (seat.status !== "short" && !signedUp)) return null;
-  const { squad, required, startable } = seat;
+  const { required, startable } = seat;
   return {
     title: { key: signedUp ? "join.title.signedUpShort" : "join.title.short", params: { count: required - startable } },
-    needs: { key: `join.needs.${squad}`, params: { count: startable, required } },
+    needs: countSentence("needs", seat),
   };
 }
 
@@ -84,7 +94,7 @@ export function riderShortage(seat: YouthSeat | null): { title: Sentence; needs:
 export function joinView(seat: YouthSeat | null, { withdrawn, open, day }: ViewOptions): JoinView | null {
   if (!seat || seat.status === "closed") return null;
   const { squad, required } = seat;
-  const have: Sentence = { key: `join.have.${squad}`, params: { count: seat.startable } };
+  const have = countSentence("have", seat);
   const shortage = riderShortage(seat);
   const alsoTraining: Sentence[][] = seat.trainOnly ? [[{ key: "join.alsoTraining" }]] : [];
   const group = seat.group?.letter ?? seat.group?.name ?? "";
