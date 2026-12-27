@@ -285,6 +285,7 @@ test("rigtig scanning: de kendte laesninger uden for backend/ er fundet", () => 
   assert.ok(hit("docs/GAME_INVARIANTS.md"));
   // Kode uden for backend/, som en backend-test importerer.
   assert.ok(hit("scripts/lint-finance-types.mjs"));
+  assert.ok(hit("scripts/season-rehearsal/inner/resume.mjs"));
 });
 
 test("rigtig scanning: rene ops-filer er ikke relevante", () => {

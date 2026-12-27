@@ -282,6 +282,7 @@ export const ALWAYS_RELEVANT_PREFIXES = Object.freeze([
   // Koeres i backend-tests-jobbet (ci.yml), ikke af npm test.
   "scripts/trainingRecovery5928",
   "scripts/preflight-season-cutover",
+  "scripts/season-rehearsal/",
 ]);
 const ANY_TEST_FILE_RE = /\.test\.(?:js|mjs|cjs|ts|jsx|tsx)$/;
 const CODE_EXT_RE = /\.(?:js|mjs|cjs|ts|jsx|tsx)$/;

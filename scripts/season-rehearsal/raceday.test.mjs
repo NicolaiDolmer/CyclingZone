@@ -129,7 +129,7 @@ test('a rider sold or signed after the step: both must be trained by the night, 
       if (fault === 'again' && sweeps === 5) await db.query(`UPDATE rider_condition SET form = form + 1 WHERE rider_id = '${id(31)}'`);
       if (fault === 'sold' && sweeps === 1) await db.query(`DELETE FROM training_rider_ticks WHERE rider_id = '${id(11)}' AND game_day = 139`);
     };
-    return reported((report) => late(db, sweep, report));
+    return reported((report) => late(db, sweep, report, Date.parse('2026-12-26T23:05:05Z')));
   };
   assert.deepEqual(await run(), { K20: 0, K21: 0, K22: 0, K24: 0 });
   const hole = await run('hole');

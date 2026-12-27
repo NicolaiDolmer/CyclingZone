@@ -216,6 +216,13 @@ jobs:
         if: matrix.shard == 2
         run: node --test --test-reporter=spec ../scripts/preflight-season-cutover.test.mjs
 
+      # #9935/#9615: generalproevens kontroller mod PGlite. Ligger i scripts/ og kraever
+      # backend-deps; rehearsal.test.mjs koerer i ops-script-tests. Listen er en glob,
+      # saa en ny proevefil ikke kan ligge ukoert.
+      - name: Test season rehearsal controls (#9935, #9615)
+        if: matrix.shard == 2
+        run: node --test --test-reporter=spec "../scripts/season-rehearsal/*.test.mjs"
+
       - name: Check out the pre-cutover main reference (#9302)
         if: matrix.shard == 2
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

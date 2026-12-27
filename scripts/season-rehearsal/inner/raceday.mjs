@@ -142,7 +142,7 @@ async function gameSweep(supabase) {
   const { runTrainingDayCloseSweep } = await import('/app/backend/lib/trainingDayCloseTrigger.js');
   return () => runTrainingDayCloseSweep({ supabase, now: new Date() });
 }
-export async function late(db, sweepOnce, report = result) {
+export async function late(db, sweepOnce, report = result, now = Date.now()) {
   const [seller, buyer] = await db.query(`SELECT w.team_id AS id FROM training_date_work w JOIN teams t ON t.id = w.team_id WHERE ${ON_DATE('w')} AND w.status IN ('pending', 'partial') AND ${MANAGER} AND t.parked_at IS NULL
     AND EXISTS (SELECT 1 FROM riders r WHERE r.team_id = t.id AND NOT r.is_retired AND r.contract_end_season > 6 AND r.id = ANY(w.expected_rider_ids)) ORDER BY 1 LIMIT 2`);
   const [sold] = await db.query(`SELECT r.id FROM riders r JOIN training_date_work w ON w.team_id = r.team_id AND ${ON_DATE('w')} WHERE r.team_id = $1 AND NOT r.is_retired AND r.contract_end_season > 6
@@ -151,7 +151,7 @@ export async function late(db, sweepOnce, report = result) {
     WHERE r.team_id IS NULL AND NOT r.is_retired AND r.squad = 'senior' AND NOT r.is_academy AND NOT EXISTS (SELECT 1 FROM training_date_work w WHERE w.season_id = '${S6}' AND w.expected_rider_ids @> ARRAY[r.id])
       AND NOT EXISTS (SELECT 1 FROM training_race_loads l WHERE l.rider_id = r.id AND ${ON_DATE('l')}) ORDER BY r.id LIMIT 1`);
   await db.query('BEGIN; SET LOCAL session_replication_role = replica');
-  for (const { id } of [sold, free]) await db.query('UPDATE riders SET team_id = $2, acquired_at = $3, contract_end_season = GREATEST(COALESCE(contract_end_season, 0), 8) WHERE id = $1', [id, buyer.id, new Date(Date.now() - 6 * 3600_000).toISOString()]);
+  for (const { id } of [sold, free]) await db.query('UPDATE riders SET team_id = $2, acquired_at = $3, contract_end_season = GREATEST(COALESCE(contract_end_season, 0), 8) WHERE id = $1', [id, buyer.id, new Date(now - 6 * 3600_000).toISOString()]);
   await db.query('COMMIT');
   const sweep = async () => { for (let round = 0; round < 4; round += 1) console.log('late sweep', await sweepOnce()); };
   await sweep();

@@ -18,6 +18,7 @@ const controls = (n, args = [], more = {}) => node(check('V', n), 'checks', args
 const digest = (n, part, name, area = 'season', more = {}) => node(check('R', n), 'digest', [`--part=${part}`, `--name=${name}`, `--area=${area}`], HOUR / 2, more);
 const flip = (n, key, value) => node(check('O', n), 'switch', [`--key=${key}`, `--value=${value}`], 120);
 const races = (n, track, more = {}) => node(check('J', n), 'races', [`--track=${track}`], HOUR / 2, more);
+const resume = (id, part, args = [], more = {}) => node(id, 'resume', [`--part=${part}`, ...args], HOUR / 2, more);
 const auctions = (letter, n, part, more = {}) => node(check(letter, n), 'auctions', [`--part=${part}`], HOUR / 2, more);
 const calendar = (n) => ['senior', 'u23', 'junior'].map((squad) => node(check('O', n), 'calendar', [`--squad=${squad}`], HOUR));
 
@@ -41,6 +42,18 @@ const raceProof = (letter, n, part) => node(check(letter, n), 'raceday', [`--par
 const prepare = [
   { op: 'migrate', check: 'O01' }, clock(2, AFTERNOON), { op: 'clock-proof', check: 'U01' }, snapshot(3, 'raw'),
   ...calendar(4), node('O05', 'settle', [], HOUR), ...raceDay(7), snapshot(6, 'base'),
+];
+
+// RS (#9615): a stage stopped right after its result is saved. It needs races and no cutover, so it has a preparation of its own,
+// and runs on a copy of any day in the season. The clock only goes forward: a dead worker's claim on a stage runs out after 15 minutes.
+const RESUME = 'race_stage_atomic_resume_9615';
+const withoutCutover = [{ op: 'migrate', check: 'O01' }, wait(2, 1), { op: 'clock-proof', check: 'U01' }, resume('O03', 'ready', ['--at=middle']), snapshot(4, 'base')];
+const whole = (n, id, name) => [flip(n, RESUME, 'on'), resume(id, 'stage', ['--switch=on']), digest(n, 'save', name, 'races')];
+const stoppedStage = (n, from, value, name = null) => [
+  fresh(n, from, goOn), { ...flip(n, RESUME, value), ...goOn },
+  resume(check('L', n), 'stage', [`--switch=${value}`, `--kill=rpc:apply_stage_result${value === 'on' ? '_with_finalize_9615' : ''}`], { exit: 137, ...goOn }),
+  resume(check('V', n), 'stopped', [`--switch=${value}`], goOn), wait(n, 16, goOn), resume(check('U', n), 'resume', [`--switch=${value}`], goOn),
+  ...(name ? [digest(n, 'compare', name, 'races', goOn)] : []),
 ];
 
 // S3 alone. On, and the preparation ends here if the game does not see both as on. The proof ends each case, on what its last cutover left.
@@ -67,7 +80,7 @@ const STOPS = ['phase:standings', 'phase:movement', 'phase:season_end', 'phase:s
   'phase:sponsor_objectives', 'middle:season_end', AGING, 'middle:movement'];
 
 export const scenarios = {
-  prepare, switchesOn, switchesProof,
+  prepare, prepares: { RS: withoutCutover }, switchesOn, switchesProof,
   cases: {
     P0: [
       clock(1, '2026-12-26T15:59:00Z'), { op: 'clock-proof', check: 'U01' },
@@ -138,12 +151,19 @@ export const scenarios = {
       ...freshAt(11, RACE_DAY, 'opened'), flip(11, 'rider_track_8737', 'on'), races(11, 'on', goOn), digest(11, 'compare', 'races', 'races', goOn),
       ...freshAt(12, OPENING), flip(12, 'rider_track_8737', 'on'), cutover(12), controls(12, [], goOn), digest(12, 'compare', 'off'),
     ],
+    // A stage in the middle of the race: whole, stopped with the switch on, and stopped with it off, where the timeline must be missing.
+    // Then the last stage, where the race is finished too: whole, and stopped with the switch on.
+    RS: [
+      ...whole(10, 'J10', 'middle'), ...stoppedStage(11, 'base', 'on', 'middle'), ...stoppedStage(12, 'base', 'off'),
+      fresh(13, 'base', goOn), resume('O13', 'ready', ['--at=last']), snapshot(13, 'last'), ...whole(13, 'J11', 'last'), ...stoppedStage(14, 'last', 'on', 'last'),
+    ],
   },
 };
 
 export const text = () => {
   const steps = (list) => `[\n${list.map((step) => `      ${JSON.stringify(step)}`).join(',\n')}\n    ]`;
-  return `{\n${['prepare', 'switchesOn', 'switchesProof'].map((name) => `  "${name}": ${steps(scenarios[name])},\n`).join('')}  "cases": {\n${Object.entries(scenarios.cases).map(([name, list]) => `    "${name}": ${steps(list)}`).join(',\n')}\n  }\n}\n`;
+  const own = Object.entries(scenarios.prepares).map(([name, list]) => `    "${name}": ${steps(list)}`).join(',\n');
+  return `{\n${['prepare', 'switchesOn', 'switchesProof'].map((name) => `  "${name}": ${steps(scenarios[name])},\n`).join('')}  "prepares": {\n${own}\n  },\n  "cases": {\n${Object.entries(scenarios.cases).map(([name, list]) => `    "${name}": ${steps(list)}`).join(',\n')}\n  }\n}\n`;
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
