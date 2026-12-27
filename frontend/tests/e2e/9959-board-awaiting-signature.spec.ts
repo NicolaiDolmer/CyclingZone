@@ -3,6 +3,9 @@ import { installBoardStatusMock, installNetworkMocks, json, login, makeBoardStat
 
 // #9959: mens årsmødet er åbent, siger bestyrelseskortet at planen venter på underskrift
 // og viser ikke den gamle plans dom. Uden åbent årsmøde er kortet uændret.
+// Browserens ur står stille, og fristen regnes ud fra samme tidspunkt (AGENTS 16).
+const NOW = new Date("2026-12-27T12:00:00Z");
+
 const category = (key: string, label: string, score_pct: number) => ({ key, label, score: score_pct / 100, score_pct });
 const EXPIRED_STATUS = makeBoardStatus({
   plans: {
@@ -26,6 +29,7 @@ const EXPIRED_STATUS = makeBoardStatus({
 });
 
 async function openDashboard(page: any, meeting: unknown) {
+  await page.clock.setFixedTime(NOW);
   await installNetworkMocks(page);
   await stabilizePage(page);
   await installBoardStatusMock(page, EXPIRED_STATUS);
@@ -35,7 +39,7 @@ async function openDashboard(page: any, meeting: unknown) {
 }
 
 test("åbent årsmøde: planen venter på underskrift, og de gamle tal er skjult (#9959)", async ({ page }) => {
-  const deadlineAt = new Date(Date.now() + 4.5 * 24 * 60 * 60 * 1000).toISOString();
+  const deadlineAt = new Date(NOW.getTime() + 4.5 * 24 * 60 * 60 * 1000).toISOString();
   const card = await openDashboard(page, { available: true, mandate: { id: "m1", seasonNumber: 7, deadlineAt } });
   await expect(card.getByText("Planen for sæson 7 venter på din underskrift")).toBeVisible();
   await expect(card.getByText("Årsmødet er åbent. Du har 5 dage til at svare.")).toBeVisible();
