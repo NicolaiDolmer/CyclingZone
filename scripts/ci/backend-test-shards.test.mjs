@@ -538,3 +538,10 @@ test("needs-backend: en aendret tidsliste udloeser backend-testene", () => {
   assert.ok(relevanceOf("scripts/ci/backend-test-durations.json", []));
   assert.ok(relevanceOf("scripts/ci/backend-test-assign.mjs", []));
 });
+
+test("assignShards: en enkelt lang fil taeller dobbelt, saa dens del faar faerre andre filer (#8505)", () => {
+  const files = { "lib/lang.test.js": 240_000, ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`lib/k${i}.test.js`, 60_000])) };
+  const [first, second] = assignShards(Object.keys(files), TIMES(files), 2);
+  assert.deepEqual([first.length, second.length], [3, 10]);
+  assert.ok(first.includes("lib/lang.test.js"));
+});

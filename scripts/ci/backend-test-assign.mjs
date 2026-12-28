@@ -53,6 +53,18 @@ export function parseShardSpec(spec) {
 export const timeOf = (durations, file) => (Object.hasOwn(durations.files, file) ? durations.files[file] : durations.defaultMs);
 
 /**
+ * Belastningen af en fil. node:test koerer filerne i navneorden, saa en enkelt lang fil
+ * starter ofte til sidst, mens de andre arbejdere staar stille (#8505: del 4/7 tog 10,2 min
+ * mod 4-7 i de andre, fordi tierCalendarMaterializer.test.js alene tog 4,5). En fil over
+ * LONG_FILE_MS taeller derfor dobbelt, saa dens del faar faerre andre filer.
+ */
+export const LONG_FILE_MS = 120_000;
+export function loadOf(durations, file) {
+  const ms = timeOf(durations, file);
+  return ms > LONG_FILE_MS ? ms * 2 : ms;
+}
+
+/**
  * Simpel, deterministisk fordeling: tungeste fil foerst (ved lige tid: navn),
  * hver fil til den del med mindst belastning (ved lighed: laveste delnummer).
  * Delenes ekstra CI-trin (overheadMs) er med i belastningen fra start. Hver fil
@@ -71,7 +83,7 @@ export function assignShards(files, durations, total = SHARD_TOTAL) {
     let best = 0;
     for (let i = 1; i < total; i += 1) if (load[i] < load[best]) best = i;
     parts[best].push(file);
-    load[best] += timeOf(durations, file);
+    load[best] += loadOf(durations, file);
   }
   return parts.map((part) => part.sort());
 }
