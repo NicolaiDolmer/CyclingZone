@@ -75,12 +75,13 @@ const NONE: readonly AttackFact[] = [];
 export function useAttackFacts8045(timeline: unknown, profile: { climbs?: unknown; distance_km?: number | null } | null | undefined): readonly AttackFact[] {
   const on = useAttackStory8045Enabled();
   // Svarene bruger filmens tekster, så de gives først, når teksterne er hentet. Slukket hentes intet.
-  const { ready } = useTranslation(on ? "raceFilm" : "races");
+  const { i18n, ready } = useTranslation(on ? "raceFilm" : "races");
+  const texts = ready && i18n.exists("raceFilm:why.attackFailed"); // `ready` er også sand, når hentningen fejlede: så bliver dagens svar stående
   return useMemo(() => {
     const log = timeline as { events?: unknown[] | null; timeline_version?: number | null } | null | undefined;
-    if (!on || !ready || !log?.events) return NONE;
+    if (!on || !texts || !log?.events) return NONE;
     return climbAttackFacts8045(log.events, { timelineVersion: log.timeline_version ?? null, climbs: Array.isArray(profile?.climbs) ? profile.climbs : null, distanceKm: profile?.distance_km ?? null }) as AttackFact[];
-  }, [on, ready, timeline, profile]);
+  }, [on, texts, timeline, profile]);
 }
 
 interface ClimbLike { name?: string | null; crest_km?: number | string | null; length_km?: number | string | null }

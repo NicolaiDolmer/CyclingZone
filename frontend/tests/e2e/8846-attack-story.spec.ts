@@ -407,7 +407,7 @@ for (const on of [false, true]) test(`#8045: the catch says why, and never that 
   await shot(page, info.project.name, on ? "caught-why" : "caught-off");
 });
 
-test("#8045: Why? never shows a raw key while the film's texts are still on their way", async ({ page }) => {
+for (const missing of [false, true]) test(`#8045: Why? never shows a raw key while the film's texts are ${missing ? "missing for good" : "still on their way"}`, async ({ page }) => {
   // r5 er spillerens egen rytter: ordren viser et forsøg ved foden, men han kom aldrig fri.
   const own = [
     start, { type: "stage_plan_leg", km: 80, params: { rider_id: "r5", task: "attack", exact_km: 80 } },
@@ -419,7 +419,7 @@ test("#8045: Why? never shows a raw key while the film's texts are still on thei
   const raw: string[] = [];
   let send = () => {}, asked = false;
   const held = new Promise<void>((resolve) => { send = resolve; });
-  await page.route("**/locales/*/raceFilm.json*", async (route) => { asked = true; await held; await route.continue(); });
+  await page.route("**/locales/*/raceFilm.json*", async (route) => { asked = true; await held; await (missing ? route.fulfill({ status: 404, body: "" }) : route.continue()); });
   await openFilm(page, true, "light", own, "original", undefined, { rider_why_button: true }, false);
   await page.getByText("Results · placings").click();
   const why = page.getByRole("button", { name: /^Why/ }).first();
@@ -427,8 +427,14 @@ test("#8045: Why? never shows a raw key while the film's texts are still on thei
   const watch = async () => { raw.push(...(await page.locator("body").innerText()).match(/(raceFilm:|why\.|tactics\.)\S+/g) ?? []); };
   await watch();
   expect(asked).toBe(true);
+  const answered = page.waitForResponse((r) => r.url().includes("raceFilm.json"));
   send();
-  await expect(page.getByText("He tried to attack on Mistvale Pass but could not get clear")).toBeVisible();
+  if (missing) {
+    // Uden filmens tekster bliver dagens svar stående.
+    await answered;
+    await page.waitForTimeout(500);
+    await expect(page.getByText(/^He (went|rode|gave)/)).toBeVisible();
+  } else await expect(page.getByText("He tried to attack on Mistvale Pass but could not get clear")).toBeVisible();
   await watch();
   expect(raw).toEqual([]);
 });
