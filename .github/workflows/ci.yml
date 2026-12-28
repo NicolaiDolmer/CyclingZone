@@ -31,6 +31,8 @@ permissions:
 env:
   DOTNET_MultiCoreJitMinNumCpus: '7fffffff'
 
+# Hvert job har en tidsgraense (#8505): et job, der haenger (27/12 tre gange, op til 85 min i checkout),
+# bliver roedt i stedet for at holde PR'en gul. Graensen er mindst 1,6 gange det laengste maalte.
 jobs:
   # Kun en enkelt, verificeret nummerering må undlade den tunge main-CI.
   # Commitbeskeden bruges til at finde kandidater, og selve Git-diffet
@@ -38,6 +40,7 @@ jobs:
   patch-notes-mode:
     if: "${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(patch-notes): nummerer ') }}"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       numbering_only: ${{ steps.classify.outputs.numbering_only }}
     steps:
@@ -66,6 +69,7 @@ jobs:
     needs: patch-notes-mode
     if: needs.patch-notes-mode.outputs.numbering_only == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -80,9 +84,9 @@ jobs:
 
   # #7582 (CI-hastighed del 2, punkt 4+5): backend-tests er delt i tre:
   #   backend-changes     afgoer om PR'en kan paavirke backend-testene
-  #   backend-test-shard  koerer testene i 5 parallelle dele, fordelt efter maalt tid (#6864)
+  #   backend-test-shard  koerer testene i 7 parallelle dele, fordelt efter maalt tid (#6864)
   #   backend-tests       samle-jobbet med det PAAKRAEVEDE check-navn
-  # Samle-jobbet er kun groent naar (a) alle 5 dele er groenne OG hver backend-
+  # Samle-jobbet er kun groent naar (a) alle 7 dele er groenne OG hver backend-
   # testfil koerte i praecis een del (talt mod hele listen, se job-summary),
   # eller (b) backend-changes har afgjort at PR'en ikke kan paavirke testene.
   # Almindelige main-pushes og merge_group koerer fuldt. Afgoerelsen og tallene
@@ -91,6 +95,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       # contents: read til checkout (scanneren laeser backend-koden), og
       # pull-requests: read til PR'ens filliste. Job-level permissions
@@ -151,17 +156,18 @@ jobs:
           record "$RESULT" "diff mod PR #$PR_NUMBER ($FILE_COUNT filer)"
 
   backend-test-shard:
-    name: backend-test-shard ${{ matrix.shard }}/5
+    name: backend-test-shard ${{ matrix.shard }}/7
     needs: backend-changes
     if: ${{ !cancelled() && needs.backend-changes.result == 'success' && needs.backend-changes.outputs.backend == 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     strategy:
       # Alle dele koerer til ende, saa en roed koersel viser alle fejl.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     env:
       SUPABASE_URL: https://example.supabase.co
       SUPABASE_SERVICE_KEY: test-service-key
@@ -192,7 +198,7 @@ jobs:
       # run-tests.js koerer kun denne dels filer, fordelt efter maalt koeretid
       # (scripts/ci/backend-test-durations.json, #6864). Den ekstra reporter skriver
       # hver koert testfil til $BACKEND_TEST_FILE_LOG, som samle-jobbet taeller.
-      - name: Run backend tests (del ${{ matrix.shard }}/5)
+      - name: Run backend tests (del ${{ matrix.shard }}/7)
         # runner.temp findes kun paa step-niveau, ikke i job-env.
         env:
           BACKEND_TEST_FILE_LOG: ${{ runner.temp }}/backend-test-files/shard-${{ matrix.shard }}.txt
@@ -201,7 +207,7 @@ jobs:
           : > "$BACKEND_TEST_FILE_LOG"
           npm test -- --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=../scripts/ci/backend-test-shards.mjs --test-reporter-destination=stdout \
-            --backend-shard=${{ matrix.shard }}/5
+            --backend-shard=${{ matrix.shard }}/7
 
       # #5928: offline recovery replay drives the real training engine; a new
       # engine read without a snapshot table failed unnoticed outside CI (12/10).
@@ -396,6 +402,7 @@ jobs:
     # (#8802), der ikke kan merges og faar en fuld koersel ved ready_for_review.
     if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -465,6 +472,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     env:
@@ -739,6 +747,7 @@ jobs:
     needs: [patch-notes-mode, frontend-build-variants]
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions: {}
     steps:
       - name: Require all frontend build variants
@@ -759,6 +768,7 @@ jobs:
   marketing-changes:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       # contents: read - #5424: push/merge_group-grenen kalder GitHubs
       # compare-API (repos/.../compare/BASE...HEAD), som kraever contents-
@@ -886,6 +896,7 @@ jobs:
     needs: marketing-changes
     if: needs.marketing-changes.outputs.marketing == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     defaults:
@@ -1096,6 +1107,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -1124,6 +1136,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #4505 (udskilt fra #4330): saml de ti IKKE-required, lette statiske
@@ -1487,6 +1500,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #5092: scripts/monday-numbers.test.mjs fandtes, men koerte ingen steder i
@@ -1604,6 +1618,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #401 migration-drift guard: NEW database/YYYY-*.sql migrations must use
@@ -1680,6 +1695,7 @@ jobs:
   workflow-output-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #4463 forward-guard: en vagt der gaar GROEN uden at maale noget. Nat-vagten
@@ -1717,6 +1733,7 @@ jobs:
   dependabot-exceptions-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #4551 forward-guard (ejer-direktiv 1/9): "en undtagelse uden udløb er en
@@ -1750,6 +1767,7 @@ jobs:
   postgrest-cap-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod PostgREST 1000-rækkers-cap-trunkering. Samme bug
@@ -1778,6 +1796,7 @@ jobs:
   maybesingle-unique-scope-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod .maybeSingle()-kald der ikke daekker tabellens fulde
@@ -1809,6 +1828,7 @@ jobs:
   getuser-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod getUser()→null-deref-crashklassen (#1792, Sentry
@@ -1837,6 +1857,7 @@ jobs:
   rankings-fetch-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod rangliste perf-regressionen (#2196 Del 2). #2175 (Del 1)
@@ -1865,6 +1886,7 @@ jobs:
   riders-column-grant-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod #2238 (rytter-siden tom for alle brugere): riders +
@@ -1896,6 +1918,7 @@ jobs:
   swallowed-catch-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod NYE svaltede catch-blokke (#2395 del 2). En catch der
@@ -1925,6 +1948,7 @@ jobs:
   silent-mutation-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod NYE tavse fejl fra de 6 feedback-kontrakt-hooks (#2465).
@@ -1952,6 +1976,7 @@ jobs:
   finance-type-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod #2948-bug-klassen (#1463/#1465-twin): en finance_transactions.type
@@ -1987,6 +2012,7 @@ jobs:
   dropped-supabase-error-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod NYE droppede Supabase-errors (#2897, rodårsagen bag #2861).
@@ -2025,6 +2051,7 @@ jobs:
   calendar-invariant-ci-gate:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #4123 — kalender-invarianterne + den gyldne S3-kalender-diff som eget, synligt
