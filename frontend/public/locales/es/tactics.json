@@ -242,14 +242,14 @@
     "undo": "Deshacer",
     "discard": "Descartar",
     "discardTactics": "Descartar táctica",
-    "discarded": "{count, plural, one {Etapa {stages} descartada} other {Etapas {stages} descartadas}}",
+    "discarded": "{count, plural, one {Descartado: etapa {stages}} other {Descartado: etapas {stages}}}",
     "discardedOneDay": "Táctica descartada",
-    "discardedShort": "Descartado",
     "again": {
       "own": "Pulsa otra vez para recuperar sus propias órdenes",
       "team": "Pulsa otra vez para seguir el plan del equipo",
       "role": "Pulsa otra vez para correr según su rol",
       "normal": "Pulsa otra vez para pasar a Normal"
-    }
+    },
+    "scope": "{count, plural, one {Etapa {stages}} other {Etapas {stages}}}"
   }
 }

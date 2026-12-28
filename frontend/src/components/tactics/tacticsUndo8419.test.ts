@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyQuickEffort } from "./quickEffort8356.ts";
@@ -138,4 +139,12 @@ test("etaperne i beskeden", () => {
   assert.equal(stageListText([1], " og "), "1");
   assert.equal(stageListText([1, 3], " og "), "1 og 3");
   assert.equal(stageListText([1, 3, 4], " og "), "1, 3 og 4");
+});
+
+test("ordene for Kassér og Fortryd siger ikke, at etapen er aflyst eller ignoreret", () => {
+  const words = (lang: string) => JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/tactics.json`, import.meta.url), "utf8")).undo;
+  const done = (u: Record<string, string>) => [u.discard, u.discardTactics, u.discarded, u.discardedOneDay].join(" ");
+  assert.equal(words("fr").undo, "Annuler");
+  assert.doesNotMatch(done(words("fr")), /annul|abandon|undefined/i);
+  assert.doesNotMatch(done(words("nl")), /neger|undefined/i);
 });

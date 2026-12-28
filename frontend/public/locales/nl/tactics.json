@@ -240,16 +240,16 @@
     },
     "doneShort": "{count} teruggezet",
     "undo": "Ongedaan maken",
-    "discard": "Negeren",
-    "discardTactics": "Tactiek negeren",
-    "discarded": "{count, plural, one {Etappe {stages} genegeerd} other {Etappes {stages} genegeerd}}",
-    "discardedOneDay": "Tactiek genegeerd",
-    "discardedShort": "Genegeerd",
+    "discard": "Wissen",
+    "discardTactics": "Wijzigingen wissen",
+    "discarded": "{count, plural, one {Wijzigingen gewist: etappe {stages}} other {Wijzigingen gewist: etappes {stages}}}",
+    "discardedOneDay": "Wijzigingen gewist",
     "again": {
       "own": "Druk nog eens om zijn eigen orders terug te halen",
       "team": "Druk nog eens om het teamplan te volgen",
       "role": "Druk nog eens om op zijn rol te rijden",
       "normal": "Druk nog eens om naar Normaal te gaan"
-    }
+    },
+    "scope": "{count, plural, one {Etappe {stages}} other {Etappes {stages}}}"
   }
 }

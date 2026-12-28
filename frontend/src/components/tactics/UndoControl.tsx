@@ -1,7 +1,7 @@
 // #8419 · Handlingen og dens Fortryd på samme plads (ejer 28/12, tegning 1e). Efter trykket står der
 // kort, hvad der skete, og fokus går til Fortryd. Et dobbelttryk rammer aldrig både handlingen og Fortryd.
 // 44 px trykflade på telefon, understreget tekst, ingen ny guldknap.
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "../race/stagePageV2/ui.ts";
 import { DOUBLE_PRESS_MS } from "./tacticsUndo8419.ts";
 
@@ -10,6 +10,8 @@ export interface UndoState {
   action: string | null;
   /** Kortere ord til telefonen, hvor pladsen siger, hvad det gælder. */
   actionShort?: string | null;
+  /** Hvad handlingen gælder, vist før trykket, hvor ordet er kort (fx "Etape 1 og 3"). */
+  scope?: string | null;
   /** Hvad der lige er sket (null = intet at fortryde), og en kort udgave til telefonen. */
   done: string | null;
   doneShort: string | null;
@@ -21,26 +23,26 @@ export interface UndoState {
   onUndo: () => void;
 }
 
-/** Trykkene i én kontrol: et tryk lige efter det forrige tæller ikke, heller ikke en tast, der holdes nede. */
+/** Trykkene i én kontrol: et tryk på det samme lige efter det forrige tæller ikke, heller ikke en tast, der holdes nede. */
 export function useSinglePress() {
   const last = useRef(Number.NEGATIVE_INFINITY);
-  return (run: () => void, guarded = true) => {
+  const where = useRef<string | null>(null);
+  return (run: () => void, on = "") => {
     const now = performance.now();
-    const tooSoon = now - last.current < DOUBLE_PRESS_MS;
+    const again = where.current === on && now - last.current < DOUBLE_PRESS_MS;
     last.current = now;
-    if (!guarded || !tooSoon) run();
+    where.current = on;
+    if (!again) run();
   };
 }
 
 const LINK = "rounded-cz text-left text-xs font-medium text-cz-1 underline decoration-cz-border-strong underline-offset-4 hover:decoration-current disabled:cursor-not-allowed disabled:opacity-50";
 
-export default function UndoControl({ state, look, short = false, badge = null, testId }: {
+export default function UndoControl({ state, look, short = false, testId }: {
   state: UndoState;
-  /** inline = i en linje · button = som Kassér i Trup · stacked = under mærket ved telefonens Gem. */
-  look: "inline" | "button" | "stacked";
+  /** inline = i en linje · button = som Kassér i Trup · bar = i telefonens linje med Gem: beskeden står på sin egen linje over knapperne. */
+  look: "inline" | "button" | "bar";
   short?: boolean;
-  /** Mærket over ordet (stacked), fx "Ikke gemt". */
-  badge?: ReactNode;
   testId: string;
 }) {
   const box = useRef<HTMLSpanElement>(null);
@@ -53,15 +55,10 @@ export default function UndoControl({ state, look, short = false, badge = null, 
     if (button?.getClientRects().length) button.focus({ preventScroll: true });
   }, [state.moves]);
   const text = short ? state.doneShort : state.done;
-  const stacked = look === "stacked";
-  // Hele feltet er trykfladen, så ordet kan stå tæt på mærket og stadig rammes med en finger.
-  const link = stacked
-    ? `${LINK} leading-5 before:absolute before:-inset-x-1 before:inset-y-0 before:content-['']`
-    : `${LINK} leading-4 [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:min-w-11`;
+  const link = `${LINK} leading-4 [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:min-w-11`;
   return (
-    <span ref={box} data-testid={testId} onMouseDown={(e) => { if (e.detail > 1) e.preventDefault(); /* dobbelttrykket må ikke tage fokus fra Fortryd */ }} className={stacked ? "relative flex min-h-11 min-w-11 flex-col items-start justify-center" : "inline-flex min-w-0 items-center gap-x-3"}>
-      {!state.done && badge}
-      <span role="status" className={`min-w-0 text-xs text-cz-2 ${state.done ? "" : "sr-only"}`}>
+    <span ref={box} data-testid={testId} onMouseDown={(e) => { if (e.detail > 1) e.preventDefault(); /* dobbelttrykket må ikke tage fokus fra Fortryd */ }} className={look === "bar" ? "contents" : "inline-flex min-w-0 items-center gap-x-3"}>
+      <span role="status" className={`min-w-0 text-xs text-cz-2 ${state.done ? (look === "bar" ? "w-full" : "") : "sr-only"}`}>
         {text && (short && state.done !== text ? <><span aria-hidden="true">{text}</span><span className="sr-only">{state.done}</span></> : text)}
       </span>
       {state.done ? (

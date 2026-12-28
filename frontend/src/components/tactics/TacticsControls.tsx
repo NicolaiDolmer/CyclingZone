@@ -44,7 +44,7 @@ export function LevelSegmented({ label, value, labelFor, disabled, onPick, fill 
           aria-pressed={value === l}
           disabled={disabled}
           title={value === l && again ? again : undefined}
-          onClick={() => press(() => onPick(l), value === l)}
+          onClick={() => press(() => onPick(l), l)}
           className={`border-s border-cz-border px-2 py-1 text-xs whitespace-nowrap transition-colors duration-150 first:border-s-0 disabled:cursor-not-allowed disabled:opacity-60 [@media(max-width:640px),(pointer:coarse)]:min-h-11 ${fill ? "min-w-0 flex-1" : ""} ${
             value === l ? "bg-cz-accent/10 font-semibold text-cz-accent-t" : "font-medium text-cz-2 hover:text-cz-1"
           }`}

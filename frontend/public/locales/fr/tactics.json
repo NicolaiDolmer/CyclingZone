@@ -239,17 +239,17 @@
       "normal": "{count, plural, one {# coureur mis en Normal} other {# coureurs mis en Normal}}"
     },
     "doneShort": "{count} remis",
-    "undo": "Rétablir",
-    "discard": "Annuler",
-    "discardTactics": "Annuler la tactique",
-    "discarded": "{count, plural, one {Étape {stages} annulée} other {Étapes {stages} annulées}}",
-    "discardedOneDay": "Tactique annulée",
-    "discardedShort": "Annulé",
+    "undo": "Annuler",
+    "discard": "Effacer",
+    "discardTactics": "Effacer les modifications",
+    "discarded": "{count, plural, one {Modifications effacées : étape {stages}} other {Modifications effacées : étapes {stages}}}",
+    "discardedOneDay": "Modifications effacées",
     "again": {
       "own": "Appuie encore pour retrouver ses propres consignes",
       "team": "Appuie encore pour suivre le plan d'équipe",
       "role": "Appuie encore pour courir selon son rôle",
       "normal": "Appuie encore pour passer en Normal"
-    }
+    },
+    "scope": "{count, plural, one {Étape {stages}} other {Étapes {stages}}}"
   }
 }

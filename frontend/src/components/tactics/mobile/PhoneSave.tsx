@@ -37,20 +37,21 @@ export function PhoneSaveLine({ save, withStatus = false }: { save: PhoneSaveSta
     : save.badge === "unsaved" || save.badge === "problem"
       ? <StatusBadge state="closing">{save.badgeLabels.notSaved}</StatusBadge>
       : null;
-  // Kassér står under mærket, så Gem er lige så stor som før. I rytterens ark står den ikke: den gælder hele holdet.
+  // Mærket og etaperne, Kassér gælder, står på linjen over. Så er kun ordet trykflade, og Gem er mindst lige så bred som uden.
+  // I rytterens ark står den ikke: den gælder hele holdet.
   const discard = !withStatus && save.discard && (save.discard.done || (badge && save.discard.action)) ? { ...save.discard, action: save.discard.actionShort ?? save.discard.action } : null;
   return (
     <div data-tactics-phone-save className="flex flex-col gap-2">
       {/* Ved fejl, delvist gem eller konflikt står forklaringen og genvejene her, ikke bag arket. */}
       {withStatus && save.badge === "problem" && save.statusLine && <div className="min-w-0 text-xs text-cz-2">{save.statusLine}</div>}
-      <div className="flex items-center gap-3">
-        {discard ? (
-          <span className="grid shrink-0">
-            {/* Mærkets bredde holdes, så Gem ikke flytter sig, når der er kasseret. */}
-            <span aria-hidden="true" className="invisible h-0 overflow-hidden"><StatusBadge state="closing">{save.badgeLabels.notSaved}</StatusBadge></span>
-            <UndoControl state={discard} look="stacked" short badge={badge} testId="tactics-discard-phone" />
+      <div className={discard ? "flex flex-wrap items-center gap-x-6 gap-y-1" : "flex items-center gap-3"}>
+        {badge && !discard?.done && (
+          <span className={discard ? "flex w-full min-w-0 items-center gap-2" : "shrink-0"}>
+            {badge}
+            {discard?.scope && <span className="min-w-0 text-xs text-cz-2">{discard.scope}</span>}
           </span>
-        ) : badge && <span className="shrink-0">{badge}</span>}
+        )}
+        {discard && <UndoControl state={discard} look="bar" short testId="tactics-discard-phone" />}
         <Button variant="primary" size="md" disabled={save.saveDisabled} onClick={save.onSave} className="min-h-11 flex-1">
           {save.saveLabel}
         </Button>

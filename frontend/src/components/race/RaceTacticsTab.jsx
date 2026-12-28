@@ -159,7 +159,7 @@ import {
   partChoices, partTaskChoices, partTasks, preservesHuntAndDropped, routeParts, setPartTask, todayTasks, withLockedRiders,
 } from "../tactics/tacticsV6cModel.ts";
 import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
-import { memoryHolds, rememberEffort, stageListText as joinStages, teamPlanBehindEfforts, withoutEffort } from "../tactics/tacticsUndo8419.ts"; // #8419
+import { canPressAgain, memoryHolds, rememberEffort, stageListText as joinStages, teamPlanBehindEfforts, withoutEffort } from "../tactics/tacticsUndo8419.ts"; // #8419
 import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
 import { allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasLeader5574, hasOwnRace5574, orderWithoutOwnRace5574, ownRaceClosedByFill5574, setOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
 import { attackPlaceKey7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
@@ -478,6 +478,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const unsureSave = useRef(false);
   useEffect(() => { if (status === "error" || status === "partial") unsureSave.current = true; else if (status === "saved") unsureSave.current = false; }, [status]);
   const [undoNote, setUndoNote] = useState(/** @type {any} */ (null));
+  const [discarding, setDiscarding] = useState(false); // Kassér henter det gemte: intet bliver gemt imens
   const [undoMoves, setUndoMoves] = useState({ reset: 0, discard: 0 }); // tæller op, så fokus følger med til Fortryd
   const [readyChoice, setReadyChoice] = useState(/** @type {import("./tacticsReady7864.ts").TeamPlanChoice | null} */ (null));
   const [bulkDrafts, setBulkDrafts] = useState(/** @type {Record<number, number>} */ ({})); // destination -> original source
@@ -849,7 +850,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       const before = status;
       setReloadFailed(false);
       setStatus("saving");
+      setDiscarding(true);
       const fresh = await load();
+      setDiscarding(false);
       if (!fresh) { setReloadFailed(true); setStatus(before); return; }
       saved = /** @type {Exclude<typeof fresh, boolean>} */ (fresh);
       stages = stages.filter((sn) => !savedAsDrafted(sn, fresh)); // nåede gemmet frem, er etapen ikke kasseret
@@ -1714,7 +1717,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const row = orderByRider.get(id);
         const memory = effortMemory[whenId] ?? null;
         const lostOwn = memoryHolds(memory, row) && (memory.own || !!memory.draft);
-        const back = row && planEditable(rider) && (level || lostOwn)
+        // Egne ordrer, der bare lyser som et af de tre valg, må hverken tryk igen eller "sæt alle tilbage" slette.
+        const removable = row && (lostOwn || (level && canPressAgain({ memory, row, team: medium, role, route: planRoute, level })));
+        const back = row && removable && planEditable(rider)
           ? withoutEffort({ memory, row, team: medium, hasTeamPlan: !!activePlan, role, route: planRoute, places: places7884, roleDefault: roleDefaultFor(defaultOrderForStage(orders, stageProfileType), id) })
           : null;
         if (back && !lockedSet.has(id)) effortBack.push(back);
@@ -1806,6 +1811,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           onLevel: null,
           onQuickEffort: (picked) => {
             // #8419: et nyt tryk på det samme valg fjerner det (også når valget gav holdets plan og derfor ikke lyser).
+            if (level === picked && !back) return;
             if (back && (level === picked || (lostOwn && memory.pick === picked))) { putRidersBack([back]); return; }
             const next = quickPlans.get(picked)?.legs;
             if (!editable || !next) return;
@@ -1948,12 +1954,15 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       onAction: () => resetEfforts({ back: effortBack, normal: effortToNormal, kind: backKind }),
     };
     const discardNote = note?.action === "discard" ? note : null;
+    const discardedText = !discardNote || isOneDay ? tt("undo.discardedOneDay") : tt("undo.discarded", { count: discardNote.stages.length, stages: joinStages(discardNote.stages, t("intention.listAnd")) });
+    const unsavedStages = [...new Set([...manualDraftStages, ...Object.keys(bulkDrafts).map(Number)])].sort((a, b) => a - b);
     const discardUndo = stageLocked ? null : {
       ...undoShared, moves: undoMoves.discard,
       action: dirty && status !== "conflict" ? tt("undo.discardTactics") : null,
       actionShort: tt("undo.discard"),
-      done: discardNote ? (isOneDay ? tt("undo.discardedOneDay") : tt("undo.discarded", { count: discardNote.stages.length, stages: joinStages(discardNote.stages, t("intention.listAnd")) })) : null,
-      doneShort: discardNote ? tt("undo.discardedShort") : null,
+      scope: isOneDay || !unsavedStages.length ? null : tt("undo.scope", { count: unsavedStages.length, stages: joinStages(unsavedStages, t("intention.listAnd")) }),
+      done: discardNote ? discardedText : null,
+      doneShort: discardNote ? discardedText : null,
     };
     const badge = saveBadge({ status: /** @type {import("../tactics/tacticsPanelModel.ts").TacticsSaveStatus} */ (status), dirty });
     // Hvad de kører, hvis intet mere gemmes: det viste, det sidst gemte, eller (uden gemt taktik på etapen) efter deres rolle.
@@ -2115,7 +2124,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           statusLine,
           copyLabel: nextStage != null ? t("intention.copyToStage", { number: nextStage }) : null,
           onCopy: copyToNextStage,
-          saveLabel: saving
+          saveLabel: saving && !discarding
             ? t("intention.saving")
             : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : Object.keys(bulkDrafts).length ? t("tacticsOrders.save") : isOneDay
               ? t("intention.saveRaceDay")

@@ -242,14 +242,14 @@
     "undo": "Undo",
     "discard": "Discard",
     "discardTactics": "Discard tactics",
-    "discarded": "{count, plural, one {Stage {stages} discarded} other {Stages {stages} discarded}}",
+    "discarded": "{count, plural, one {Discarded: stage {stages}} other {Discarded: stages {stages}}}",
     "discardedOneDay": "Tactics discarded",
-    "discardedShort": "Discarded",
     "again": {
       "own": "Press again to get his own orders back",
       "team": "Press again to follow the team plan",
       "role": "Press again to ride on his role",
       "normal": "Press again to go to Normal"
-    }
+    },
+    "scope": "{count, plural, one {Stage {stages}} other {Stages {stages}}}"
   }
 }

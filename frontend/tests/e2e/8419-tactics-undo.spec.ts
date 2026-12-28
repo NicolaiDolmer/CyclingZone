@@ -169,11 +169,11 @@ test("rytterens egne ordrer kommer tilbage, til der er gemt", async ({ page }) =
   await step(page, id, EASY).click();
   expect(await row(page, id).innerText()).toBe(before);
   await expect(saveButton(page)).toBeDisabled();
-  // Efter Gem er de gamle ordrer væk: han kører efter sin rolle.
+  // Efter Gem huskes de gamle ordrer ikke. Planen har stadig hans egen afslutning, så et nyt tryk må ikke slette den.
   await step(page, id, HARD).click();
   await saveButton(page).click();
   await expect(saveButton(page)).toBeDisabled();
-  await expect(step(page, id, HARD)).toHaveAttribute("title", /rolle/);
+  await expect(step(page, id, HARD)).not.toHaveAttribute("title", /igen/);
 });
 
 test("en plan, rollen har skjult, er der stadig efter tryk igen og rollen tilbage", async ({ page }) => {
@@ -200,6 +200,7 @@ test("en plan, rollen har skjult, er der stadig efter tryk igen og rollen tilbag
   await expect(saveButton(page)).toBeDisabled();
   // Også når rollen skiftes tilbage før det andet tryk.
   await pickRole("Hjælper", /^Fri rolle/);
+  await pause(page);
   await step(page, id, EASY).click();
   await pickRole("Fri rolle", /^Hjælper/);
   await pause(page);
@@ -243,12 +244,12 @@ test("Kassér gælder alle ugemte etaper, og Fortryd henter dem igen", async ({ 
   await pickStage(page, 2);
   await step(page, id, HARD).click();
   await discard(page).getByRole("button", { name: phone() ? "Kassér" : "Kassér taktik" }).dblclick();
-  await expect(discard(page).getByRole("status")).toContainText("Etape 1 og 2 kasseret");
+  await expect(discard(page).getByRole("status")).toContainText("Kasseret: etape 1 og 2");
   await pressed(step(page, id, HARD), false);
   await expect(saveButton(page)).toBeDisabled();
   const undo = discard(page).getByRole("button", { name: "Fortryd" });
   await expect(undo).toBeFocused();
-  if (phone()) { const now = await gem(); expect(Math.abs(now.width - one.width)).toBeLessThanOrEqual(1); expect(now.height).toBe(empty.height); expect(now.height).toBe(one.height); }
+  if (phone()) { const now = await gem(); expect(now.height).toBe(empty.height); expect(now.height).toBe(one.height); }
   await pause(page);
   await undo.click();
   await pressed(step(page, id, HARD), true);
@@ -304,6 +305,109 @@ test("nåede et usikkert gem frem, står der ikke kasseret", async ({ page }) =>
   await expect(saveButton(page)).toBeDisabled();
   await pressed(step(page, id, EASY), true);
   await expect(page.getByText(/kasseret/i).filter({ visible: true })).toHaveCount(0);
+});
+
+const plansFor = (riders: Array<{ rider_id: string }>, id: string, plan: unknown) => ({ breakaway_stance: "neutral", riders: riders.map((r) => ({ rider_id: r.rider_id, plan: r.rider_id === id ? plan : null })) });
+
+test("gemte egne ordrer, der lyser som Let, kan ikke forsvinde ved et tryk på Let", async ({ page }) => {
+  const { state, riders } = await setup(page, RACE);
+  const id = riders[1].rider_id, easy = step(page, id, EASY);
+  state.orders.set(1, plansFor(riders, id, [{ task: "stay_sheltered" }, { task: "ride_in", from: { at: "final_km" } }]));
+  await openBench(page);
+  const before = await row(page, id).innerText();
+  await pressed(easy, true);
+  await easy.click();
+  await pressed(easy, true);
+  expect(await row(page, id).innerText()).toBe(before);
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(easy).not.toHaveAttribute("title", /igen/);
+  // "Sæt alle tilbage" fjerner kun valg, knapperne har sat, ikke hans egne ordrer.
+  await expect(reset(page).getByRole("button")).toHaveCount(0);
+  await step(page, riders[2].rider_id, HARD).click();
+  await reset(page).getByRole("button").click();
+  await pressed(step(page, riders[2].rider_id, HARD), false);
+  expect(await row(page, id).innerText()).toBe(before);
+  await expect(saveButton(page)).toBeDisabled();
+});
+
+test("et gemt valg, som knappen selv har sat, kan stadig fjernes", async ({ page }) => {
+  const { riders } = await setup(page, RACE);
+  await openBench(page);
+  const easy = step(page, riders[1].rider_id, EASY);
+  await easy.click();
+  await saveButton(page).click();
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(easy).toHaveAttribute("title", /rolle/);
+  await pause(page);
+  await easy.click();
+  await pressed(easy, false);
+});
+
+test("et dobbelttryk på et valg, der ikke tænder, er også kun ét valg", async ({ page }) => {
+  const { state, riders } = await setup(page, RACE);
+  const id = riders[1].rider_id, normal = step(page, id, 1);
+  state.orders.set(1, plansFor(riders, id, [{ task: "stay_sheltered" }, { task: "tempo", from: { at: "final_km" } }]));
+  await openBench(page);
+  const before = await row(page, id).innerText();
+  await normal.dblclick();
+  await pressed(normal, false); // Normal er netop det, rollen kører
+  expect(await row(page, id).innerText()).not.toBe(before);
+  await pause(page);
+  await normal.click();
+  expect(await row(page, id).innerText()).toBe(before);
+});
+
+test("telefon: kun ordet Kassér kan trykkes, og det står ikke op ad Gem", async ({ page }) => {
+  test.skip(!phone());
+  const { riders } = await setup(page, RACE);
+  await openBench(page);
+  const id = riders[1].rider_id;
+  await step(page, id, EASY).click();
+  const button = discard(page).getByRole("button", { name: "Kassér", exact: true });
+  const word = (await button.boundingBox())!, gem = (await saveButton(page).boundingBox())!;
+  expect(word.width).toBeGreaterThanOrEqual(44);
+  expect(word.height).toBeGreaterThanOrEqual(44);
+  const mark = (await page.locator("[data-tactics-phone-save]").getByText("Ikke gemt", { exact: true }).filter({ visible: true }).first().boundingBox())!;
+  await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+  for (const dx of [2, 8, 14]) await page.mouse.click(gem.x - dx, gem.y + gem.height / 2);
+  await pressed(step(page, id, EASY), true);
+  expect(gem.x - (word.x + word.width), "afstand til Gem").toBeGreaterThanOrEqual(24);
+  const bar = (await page.locator("[data-tactics-phone-save]").filter({ visible: true }).first().boundingBox())!;
+  expect(gem.width, "Gem er mindst lige så bred som med mærket ved siden af").toBeGreaterThanOrEqual(bar.width - mark.width - 12);
+});
+
+test("telefon: man kan se, at Kassér gælder flere etaper", async ({ page }) => {
+  test.skip(!phone());
+  const { riders } = await setup(page, RACE);
+  await openBench(page);
+  await step(page, riders[1].rider_id, EASY).click();
+  await pickStage(page, 2);
+  await step(page, riders[1].rider_id, HARD).click();
+  await expect(page.locator("[data-tactics-phone-save]").getByText("Etape 1 og 2", { exact: true }).filter({ visible: true })).toBeVisible(); // før trykket
+  await discard(page).getByRole("button", { name: "Kassér", exact: true }).click();
+  const seen = discard(page).getByText("Kasseret: etape 1 og 2", { exact: true });
+  await expect(seen).toBeVisible();
+  expect((await seen.boundingBox())!.width).toBeGreaterThan(60); // ikke kun til skærmlæsere
+});
+
+test("Kassér efter et fejlet gem viser ikke Gemmer på Gem-knappen", async ({ page }) => {
+  const { state, riders } = await setup(page, RACE);
+  await openRacePage(page);
+  await step(page, riders[1].rider_id, EASY).click();
+  state.failPut = true;
+  const gem = tab(page).getByRole("button", { name: /^(Gem etape 1|Gemmer)/ }).filter({ visible: true }).first();
+  await gem.click();
+  await expect(discard(page).getByRole("button", { name: /^Kassér/ })).toBeEnabled({ timeout: 15000 });
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route(`**/api/races/${RACE}/stage-roles`, async (route) => { await held; await route.fallback(); });
+  const read = page.waitForRequest((r) => r.method() === "GET" && r.url().includes("/stage-roles"));
+  await discard(page).getByRole("button", { name: /^Kassér/ }).click();
+  await read;
+  await expect(gem).toBeDisabled();
+  await expect(gem).toHaveText("Gem etape 1");
+  answer();
+  await expect(discard(page).getByRole("status")).toContainText("Kasseret: etape 1");
 });
 
 test("linjen ved Gem siger, hvad de kører, hvis man ikke gemmer", async ({ page }) => {
@@ -364,7 +468,7 @@ test("er et gem usikkert, hentes det gemte, før der står kasseret", async ({ p
   const read = page.waitForRequest((r) => r.method() === "GET" && r.url().includes("/team-orders"));
   await discard(page).getByRole("button", { name: /^Kassér/ }).click();
   await read;
-  await expect(discard(page).getByRole("status")).toContainText("Etape 1 kasseret");
+  await expect(discard(page).getByRole("status")).toContainText("Kasseret: etape 1");
   await pressed(step(page, id, EASY), false);
 });
 
@@ -384,7 +488,7 @@ test("en ændring efter et usikkert gem: Kassér henter stadig det gemte, og For
   const read = page.waitForRequest((r) => r.method() === "GET" && r.url().includes("/team-orders"));
   await discard(page).getByRole("button", { name: /^Kassér/ }).click();
   await read;
-  await expect(discard(page).getByRole("status")).toContainText("Etape 1 kasseret");
+  await expect(discard(page).getByRole("status")).toContainText("Kasseret: etape 1");
   await pressed(step(page, riders[2].rider_id, EASY), true);
   await expect(saveButton(page)).toBeDisabled();
   await pause(page);

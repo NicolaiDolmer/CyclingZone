@@ -7,6 +7,7 @@
 // - Huskes fra det første tryk og på tværs af skift mellem de tre valg.
 // - Har rytteren skiftet rolle imens, hentes hans egne ordrer kun, når den nye rolle må køre dem.
 // - Ellers følger han holdets plan; uden holdplan kører han efter sin rolle.
+// - Et tryk igen må aldrig slette egne ordrer: uden hukommelse virker det kun på netop den plan, knappen selv sætter.
 // - Et angrebssted, spilleren har valgt efter trykket, bliver stående.
 import { IF_CAPTAIN_DROPPED_FIELD } from "./ifCaptainDropped5574.ts";
 import { clearRiderPlan, TERMINAL_TASKS, validateStagePlanLegs, type StagePlanLeg, type StagePlanRole, type StagePlanRoute } from "../race/StagePlanModel.ts";
@@ -44,6 +45,13 @@ const key = (legs: readonly StagePlanLeg[] | null) => JSON.stringify(legs);
 /** Er rytterens plan stadig netop den, hans sidste tryk gav? */
 export function memoryHolds(memory: EffortMemory | null | undefined, row: UndoRider | null | undefined): memory is EffortMemory {
   return !!memory && key(bare(row)) === memory.result;
+}
+
+/** Må et tryk på det valg, der lyser, fjerne det? Kun når rækken fra før er husket, eller planen er netop knappens egen. */
+export function canPressAgain({ memory, row, team, role, route, level }: {
+  memory: EffortMemory | null | undefined; row: UndoRider; team: readonly StagePlanLeg[] | null; role: StagePlanRole; route: StagePlanRoute; level: QuickEffort;
+}): boolean {
+  return memoryHolds(memory, row) || key(bare(row)) === key(applyQuickEffort(team, role, level, route).legs);
 }
 
 /** Det, der skal huskes efter et tryk. Null = han havde kun et af de tre valg, så der er intet at hente. */

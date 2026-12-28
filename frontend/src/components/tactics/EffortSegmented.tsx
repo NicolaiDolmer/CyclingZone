@@ -43,8 +43,8 @@ export default function EffortSegmented({ label, steps, value, labelFor, describ
     <Segmented
       label={label}
       value={value ?? ""}
-      onChange={(next) => { if (!disabled) press(() => onPick(next), false); }}
-      onActive={again && !disabled ? (step) => press(() => onPick(step)) : undefined}
+      onChange={(next) => { if (!disabled) press(() => onPick(next), next); }}
+      onActive={again && !disabled ? (step) => press(() => onPick(step), step) : undefined}
       options={options}
       className={`max-w-full ${fill ? "flex w-full [&>button]:min-w-0 [&>button]:flex-1 [&>button]:px-1 [&>button]:leading-tight" : "[&>button]:whitespace-nowrap [&>button]:px-2"}`}
     />

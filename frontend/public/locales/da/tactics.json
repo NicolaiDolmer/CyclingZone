@@ -242,14 +242,14 @@
     "undo": "Fortryd",
     "discard": "Kassér",
     "discardTactics": "Kassér taktik",
-    "discarded": "Etape {stages} kasseret",
+    "discarded": "Kasseret: etape {stages}",
     "discardedOneDay": "Taktik kasseret",
-    "discardedShort": "Kasseret",
     "again": {
       "own": "Tryk igen for at få hans egne ordrer tilbage",
       "team": "Tryk igen for at følge holdets plan",
       "role": "Tryk igen for at køre efter hans rolle",
       "normal": "Tryk igen for at gå til Normal"
-    }
+    },
+    "scope": "Etape {stages}"
   }
 }
