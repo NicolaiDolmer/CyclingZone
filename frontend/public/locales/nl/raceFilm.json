@@ -41,6 +41,7 @@
   "attackStory": {
     "aRider": "Een renner",
     "lastClimb": "de laatste klim",
+    "climb": "de klim",
     "names": {
       "list": "{list} en {last}",
       "more": "{list} en {count, plural, one {# ander} other {# anderen}}"
@@ -58,8 +59,8 @@
         "many": "het peloton"
       },
       "breakaway": {
-        "one": "de vlucht",
-        "many": "de vlucht"
+        "one": "de ontsnapping",
+        "many": "de ontsnapping"
       },
       "group": {
         "one": "zijn groep",
@@ -69,7 +70,7 @@
         "one": "de eerste achtervolgers",
         "many": "de eerste achtervolgers"
       },
-      "named": "de groep met {names}"
+      "named": "de groep rond {names}"
     },
     "started": {
       "one": "{rider} valt aan op {climb}!",
@@ -84,6 +85,24 @@
         "one": "{rider} probeert aan te vallen, maar komt niet weg.",
         "many": "{riders} proberen aan te vallen, maar komen niet weg."
       }
+    },
+    "partly": {
+      "one": "{rider} rijdt op {climb} weg van de meesten in de groep, maar niet van iedereen.",
+      "many": "{riders} rijden op {climb} weg van de meesten in de groep, maar niet van iedereen."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} kraakt op {climb} en moet lossen.",
+        "many": "{riders} kraken op {climb} en moeten lossen."
+      },
+      "only": {
+        "one": "{rider} kraakt op {climb}.",
+        "many": "{riders} kraken op {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} heeft {gap} gewonnen in de afdaling.",
+      "many": "{riders} hebben {gap} gewonnen in de afdaling."
     },
     "away": {
       "one": "{rider} is weg uit {group}.",
@@ -112,12 +131,12 @@
       "many": "{riders} zijn overgestoken naar {group}."
     },
     "caught": {
-      "one": "{rider} is ingelopen door {group}.",
-      "many": "{riders} zijn ingelopen door {group}."
+      "one": "{rider} is ingehaald door {group}.",
+      "many": "{riders} zijn ingehaald door {group}."
     },
     "caughtFinish": {
-      "one": "{rider} wordt vlak voor de finish ingelopen door {group}.",
-      "many": "{riders} worden vlak voor de finish ingelopen door {group}."
+      "one": "{rider} wordt vlak voor de finish ingehaald door {group}.",
+      "many": "{riders} worden vlak voor de finish ingehaald door {group}."
     },
     "caughtWhy": {
       "alone": "Hij reed alleen tegen een grote groep.",

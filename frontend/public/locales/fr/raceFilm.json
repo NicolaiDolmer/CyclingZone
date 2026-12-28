@@ -41,6 +41,7 @@
   "attackStory": {
     "aRider": "Un coureur",
     "lastClimb": "la dernière montée",
+    "climb": "l'ascension",
     "names": {
       "list": "{list} et {last}",
       "more": "{list} et {count, plural, one {# autre} other {# autres}}"
@@ -69,7 +70,7 @@
         "one": "les premiers poursuivants",
         "many": "les premiers poursuivants"
       },
-      "named": "le groupe avec {names}"
+      "named": "le groupe {names}"
     },
     "started": {
       "one": "{rider} attaque dans {climb} !",
@@ -84,6 +85,24 @@
         "one": "{rider} tente d'attaquer, mais ne parvient pas à se détacher.",
         "many": "{riders} tentent d'attaquer, mais ne parviennent pas à se détacher."
       }
+    },
+    "partly": {
+      "one": "{rider} distance la plupart du groupe dans {climb}, mais pas tout le monde.",
+      "many": "{riders} distancent la plupart du groupe dans {climb}, mais pas tout le monde."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} craque dans {climb} et est lâché.",
+        "many": "{riders} craquent dans {climb} et sont lâchés."
+      },
+      "only": {
+        "one": "{rider} craque dans {climb}.",
+        "many": "{riders} craquent dans {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} a gagné {gap} dans la descente.",
+      "many": "{riders} ont gagné {gap} dans la descente."
     },
     "away": {
       "one": "{rider} a lâché {group}.",

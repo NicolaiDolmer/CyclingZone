@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { attackStory8045, attackStoryLines8045, earlyAttackLines8045, failedClimbAttacks8045, gapParts8045, lastClimb8045, provenClimbGains8045 } from "./raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, climbAttackOutcomes8045, descentGains8045, earlyAttackLines8045, failedClimbAttacks8045, gapParts8045, lastClimb8045, provenClimbGains8045 } from "./raceAttackStory8045.js";
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./raceAttackStory8045.fixture.json", import.meta.url), "utf8"));
 
@@ -1285,4 +1285,44 @@ test("#8045: ryttere, der prøver og mislykkes samme sted, bliver én linje", ()
   assert.deepEqual(lines.map((l) => [l.phase, l.km, l.time, l.rider_ids]), [["failed", 90, null, ["r1", "r2", "r3"]]]);
   assert.deepEqual(failedClimbAttacks8045(null), []);
   assert.deepEqual(failedClimbAttacks8045(events, { timelineVersion: 1, climbs: GAIN_CLIMBS }), []);
+});
+
+// Ejeren 28/12: filmen må ikke fortælle mindre end i dag. Det delvise angreb, knækket og gevinsten på en nedkørsel har hver sin linje.
+const outcomes = (events) => climbAttackOutcomes8045(
+  [{ km: 0, type: "stage_start", params: { distance_km: 100, field_count: 12 } }, ...events], { timelineVersion: 2, climbs: GAIN_CLIMBS })
+  .map((e) => [e.phase, e.rider_id, e.km, e.time, e.cause ?? null]);
+
+test("#8045: kørte han fra de fleste, men ikke fra alle, står det ved toppen", () => {
+  const ride = legEvent(50, "r1"), gain = gainEvent("r1");
+  const top = [gain.params.exact_km ?? gain.km, gain.params.exact_time ?? null];
+  assert.deepEqual(outcomes([ride, splitEvent(93, ["r5", "r6"]), splitEvent(97, ["r9"], { gap_seconds: -20 }), gain]), [["partly", "r1", ...top, null]]);
+  assert.deepEqual(outcomes([ride, splitEvent(93, ["r5", "r6"]), gain]), [], "kom ingen fra ham, har filmen linjen om vundet tid");
+  assert.deepEqual(outcomes([legEvent(50, "r1", "ride_for_result"), splitEvent(93, ["r5", "r6"]), splitEvent(97, ["r9"], { gap_seconds: -20 }), gain]), [], "uden angreb som opgave er det ikke et angreb");
+  assert.deepEqual(failed([ride, splitEvent(93, ["r5", "r6"]), splitEvent(97, ["r9"], { gap_seconds: -20 }), gain]), [], "og det er ikke mislykket");
+});
+
+test("#8045: et knæk bliver fortalt, og kun som sat, når loggen siger det", () => {
+  assert.deepEqual(outcomes([crackEvent("r1"), splitEvent(98, ["r1"])]), [["cracked", "r1", 96, 8096, "dropped"]], "sat et andet sted end knækket");
+  assert.deepEqual(outcomes([{ ...splitEvent(60, ["r1"], { gap_seconds: -20 }), km: 60 }, crackEvent("r1")]), [["cracked", "r1", 96, 8096, null]], "alene i front og aldrig sat");
+  // Angrebets forløb siger allerede, at han ikke havde mere at give.
+  assert.deepEqual(outcomes([crackEvent("r1"), { ...splitEvent(96, ["r1"]), params: { ...splitEvent(96, ["r1"]).params, exact_time: 8096 } }]), []);
+  const lines = attackStoryLines8045(climbAttackOutcomes8045([{ km: 0, type: "stage_start", params: { distance_km: 100, field_count: 12 } }, crackEvent("r1"), crackEvent("r2")], { timelineVersion: 2, climbs: GAIN_CLIMBS }));
+  assert.deepEqual(lines.map((l) => [l.phase, l.rider_ids.join()]), [["cracked", "r1,r2"]], "samme sted og samme tid er én linje");
+});
+
+test("#8045: gevinsten på en nedkørsel står ved næste målested med gruppens egen tid", () => {
+  const attack = { type: "finale_attack", km: 40, params: { direction: "descent", group_id: "attack-1", rider_ids: ["a", "b"], gained_seconds: 19.6, exact_km: 38, exact_time: 3800 } };
+  const gains = (...log) => descentGains8045([{ type: "stage_start", km: 0, params: { distance_km: 100, field_count: 20 } }, attack, ...log], { timelineVersion: 2 })
+    .map((l) => [l.phase, l.km, l.time, l.gap_seconds, l.rider_ids.join(), l.start_km]);
+  const row = (time) => [["gained", 40, time, 20, "a,b", 38]];
+  assert.deepEqual(gains(...measured(40, 4000, { "attack-1": 90, "break-1": 0 })), row(4090), "de er selv målt dér");
+  assert.deepEqual(gains(...measured(40, 4000, { "peloton-0": 55 })), row(4000), "alle de målte er bagved, så de fører");
+  // Er de samlet igen før målestedet, er det dét, angrebet gav. Kender loggen ikke deres plads, siger filmen ikke hvornår.
+  assert.deepEqual(gains(joined(39, 3900, "attack-1", "peloton-0", ["a", "b"]), ...measured(40, 4000, { "peloton-0": 0 })), []);
+  assert.deepEqual(gains(...measured(40, 4000, { "break-1": 0, "peloton-0": 30 })), row(null));
+  assert.deepEqual(gains(), row(null));
+  assert.deepEqual(descentGains8045([{ ...attack, params: { ...attack.params, gained_seconds: 0.4 } }], { timelineVersion: 2 }), []);
+  assert.deepEqual(descentGains8045([{ ...attack, params: { ...attack.params, kind: "late_attack", direction: undefined } }], { timelineVersion: 2 }), [], "et sent angreb har sit eget forløb");
+  assert.deepEqual(descentGains8045([attack], { timelineVersion: 1 }), []);
+  assert.deepEqual(descentGains8045(null), []);
 });

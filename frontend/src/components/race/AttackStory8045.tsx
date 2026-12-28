@@ -6,14 +6,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { attackStory8045, attackStoryLines8045, earlyAttackLines8045, failedClimbAttacks8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, climbAttackOutcomes8045, descentGains8045, earlyAttackLines8045, failedClimbAttacks8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
 import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, knownByRank, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
 
 export const ATTACK_STORY_8045_FLAG_KEY = "attack_story_8045";
 
-export type AttackStoryPhase = "started" | "away" | "checkpoint" | "bridged" | "caught" | "dropped" | "held" | "level" | "failed";
+export type AttackStoryPhase = "started" | "away" | "checkpoint" | "bridged" | "caught" | "dropped" | "held" | "level" | "failed" | "partly" | "cracked" | "gained";
 export type AttackStoryGroup = "peloton" | "breakaway" | "group" | "chasers";
 
 export interface AttackStoryLine {
@@ -34,7 +34,7 @@ export interface AttackStoryLine {
   /** Hvem loggen ved sidder i gruppen, når den ikke har et eget navn som feltet eller udbruddet. */
   group_rider_ids?: string[] | null;
   group_size?: number | null;
-  cause: "cracked" | "out_of_strength" | "outpaced" | null;
+  cause: "cracked" | "out_of_strength" | "outpaced" | "dropped" | null;
   at: "top" | "finish" | null;
   gap_seconds: number | null;
   trend: "growing" | "shrinking" | "steady" | null;
@@ -129,7 +129,8 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
   onGroups?: (frame: AttackGroupFrame) => void;
 } = {}): AttackStoryLine[] {
   const read = { timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null };
-  const entries = [...attackStory8045(events as unknown[] ?? [], { ...read, onGroups: opts.onGroups }), ...failedClimbAttacks8045(events as unknown[] ?? [], read)];
+  const entries = [...attackStory8045(events as unknown[] ?? [], { ...read, onGroups: opts.onGroups }), ...failedClimbAttacks8045(events as unknown[] ?? [], read),
+    ...climbAttackOutcomes8045(events as unknown[] ?? [], read)];
   return (attackStoryLines8045(entries) as Omit<AttackStoryLine, "mineIds">[]).map((line) => ({
     ...line,
     mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)),
@@ -137,7 +138,7 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
 }
 
 /** Afstanden undervejs og udfaldet for de tidlige angreb, som filmen allerede har en linje om. Den siger, hvem der angreb,
- * så uden den er der intet at følge. Står indhentningen der også allerede, nævner linjen kun dem, den mangler. */
+ * så uden den er der intet at følge. Er afstanden aldrig målt, står det, angrebet på nedkørslen gav, for enden af den. Står indhentningen der også allerede, nævner linjen kun dem, den mangler. */
 export function earlyAttackFilmLines(events: readonly unknown[] | null | undefined, shown: readonly StoryLine[], opts: {
   timelineVersion?: number | null;
   climbs?: readonly ClimbLike[] | null;
@@ -149,8 +150,14 @@ export function earlyAttackFilmLines(events: readonly unknown[] | null | undefin
   const entries = attackStory8045(events as unknown[] ?? [], {
     timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null, early: true,
   });
-  return (earlyAttackLines8045(entries) as Array<Omit<AttackStoryLine, "mineIds"> & { start_km: number }>)
-    .filter((line) => attacks.some((a) => Math.abs(a.km - line.start_km) < 0.051 && line.rider_ids.every((id) => a.riderIds.includes(id))))
+  type EarlyLine = Omit<AttackStoryLine, "mineIds"> & { start_km: number };
+  const named = (line: EarlyLine) => line.rider_ids.filter((id) => attacks.some((a) => Math.abs(a.km - line.start_km) < 0.051 && a.riderIds.includes(id)));
+  const early = (earlyAttackLines8045(entries) as EarlyLine[]).filter((line) => attacks.some((a) => Math.abs(a.km - line.start_km) < 0.051 && line.rider_ids.every((id) => a.riderIds.includes(id))));
+  const gains = (descentGains8045(events as unknown[] ?? [], { timelineVersion: opts.timelineVersion ?? null }) as EarlyLine[])
+    // Linjen om angrebet nævner ikke ryttere, der er udgået. Så gør denne det heller ikke.
+    .map((gain) => ({ ...gain, rider_ids: named(gain) }))
+    .filter((gain) => gain.rider_ids.length > 0 && !early.some((line) => line.gap_seconds != null && Math.abs(line.start_km - gain.start_km) < 0.051 && line.rider_ids.some((id) => gain.rider_ids.includes(id))));
+  return [...early, ...gains]
     .map((line) => {
       if (line.phase !== "caught") return line;
       const told = shown.filter((l) => (l.kind === "caught" || l.kind === "joined") && line.km >= l.km - 0.051 && line.km <= (l.kmTo ?? l.km) + 0.051);
@@ -405,13 +412,14 @@ export function attackStoryCopyKey(line: Pick<AttackStoryLine, "phase" | "cause"
     case "dropped": return `${base}.dropped.${line.cause ?? "outpaced"}.${n}`;
     case "held": return `${base}.held.${line.at ?? "finish"}.${n}`;
     case "failed": return `${base}.failed.${line.climb_name ? "climb" : "road"}.${n}`;
+    case "cracked": return `${base}.cracked.${line.cause === "dropped" ? "dropped" : "only"}.${n}`;
     case "level": return `${base}.level.${line.at ?? "finish"}.${n}`;
     case "caught": return `${base}.${line.at === "finish" ? "caughtFinish" : "caught"}.${n}`;
     default: return `${base}.${line.phase}.${n}`;
   }
 }
 
-/** "gruppen med Costa og Ruiz": de samme to navne som i filmens gruppeliste, så spilleren kan finde gruppen dér. */
+/** "gruppen omkring Costa og Ruiz": de samme to navne som i filmens gruppeliste, så spilleren kan finde gruppen dér. */
 function groupText(line: AttackStoryLine, cast: StoryCast, t: TFunction): string {
   if (!line.group) return "";
   const ids = line.group === "group" ? (line.group_rider_ids ?? []).filter((id) => !line.rider_ids.includes(id)) : [];
@@ -435,7 +443,7 @@ export function attackStoryText(line: AttackStoryLine, cast: StoryCast, t: TFunc
   const text = t(attackStoryCopyKey(line), {
     rider: many ? "" : riderNames(line.rider_ids, cast, t),
     riders: t("stagePageV2.story.group.riders", { count: line.rider_ids.length }),
-    climb: line.climb_name ?? "",
+    climb: line.climb_name ?? t("raceFilm:attackStory.climb"),
     group,
     gap: line.gap_seconds != null ? gapWords(line.gap_seconds, t) : "",
   });
@@ -454,14 +462,12 @@ export default function AttackStoryReportLine({ line, current, cast, kmLabel, on
   const { t } = useTranslation(["races", "raceFilm"]);
   const { shown, rest } = participants(line.rider_ids, cast.mine);
   const many = line.rider_ids.length > 1;
+  // Mærket "Dig" står lige efter sætningen, som på filmens andre linjer. I navnelisten er dine egne fremhævet med skriften.
   const rider = (id: string) => {
     const team = cast.teamOf?.(id);
     return (
       <span key={id} className="flex flex-wrap items-baseline gap-x-1.5">
-        {many && <span>{cast.nameOf(id) || t("raceFilm:attackStory.aRider")}</span>}
-        {cast.mine.has(id) && (
-          <span className={OWN_MARK_8045}>{t("stagePageV2.story.you")}</span>
-        )}
+        {many && <span className={cast.mine.has(id) ? "font-semibold" : undefined}>{cast.nameOf(id) || t("raceFilm:attackStory.aRider")}</span>}
         {team && <span className="text-xs text-cz-2">{team}</span>}
       </span>
     );
@@ -481,6 +487,7 @@ export default function AttackStoryReportLine({ line, current, cast, kmLabel, on
         </span>
         <span className="text-sm text-cz-1 [overflow-wrap:anywhere]">
           {attackStoryText(line, cast, t)}
+          {line.mineIds.length > 0 && <>{" "}<span className={OWN_MARK_8045}>{t("stagePageV2.story.you")}</span></>}
           {shown.map(rider)}
         </span>
       </button>

@@ -39,8 +39,9 @@
     "crackedNamed": "{rider} se rompe en {climb} y se descuelga."
   },
   "attackStory": {
-    "aRider": "Un corredor",
+    "aRider": "Un ciclista",
     "lastClimb": "la última subida",
+    "climb": "la subida",
     "names": {
       "list": "{list} y {last}",
       "more": "{list} y {count, plural, one {# más} other {# más}}"
@@ -58,8 +59,8 @@
         "many": "el pelotón"
       },
       "breakaway": {
-        "one": "la fuga",
-        "many": "la fuga"
+        "one": "la escapada",
+        "many": "la escapada"
       },
       "group": {
         "one": "su grupo",
@@ -69,7 +70,7 @@
         "one": "los primeros perseguidores",
         "many": "los primeros perseguidores"
       },
-      "named": "el grupo con {names}"
+      "named": "el grupo de {names}"
     },
     "started": {
       "one": "¡{rider} ataca en {climb}!",
@@ -84,6 +85,24 @@
         "one": "{rider} intenta atacar, pero no consigue irse.",
         "many": "{riders} intentan atacar, pero no consiguen irse."
       }
+    },
+    "partly": {
+      "one": "{rider} deja atrás a la mayoría del grupo en {climb}, pero no a todos.",
+      "many": "{riders} dejan atrás a la mayoría del grupo en {climb}, pero no a todos."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} se rompe en {climb} y se descuelga.",
+        "many": "{riders} se rompen en {climb} y se descuelgan."
+      },
+      "only": {
+        "one": "{rider} se rompe en {climb}.",
+        "many": "{riders} se rompen en {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} ha ganado {gap} en el descenso.",
+      "many": "{riders} han ganado {gap} en el descenso."
     },
     "away": {
       "one": "{rider} ha abierto hueco con {group}.",
@@ -121,7 +140,7 @@
     },
     "caughtWhy": {
       "alone": "Iba solo contra un grupo grande.",
-      "few": "El grupo de delante solo tenía {count} corredores contra un grupo grande."
+      "few": "El grupo de delante solo tenía {count} ciclistas contra un grupo grande."
     },
     "dropped": {
       "cracked": {

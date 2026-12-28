@@ -41,6 +41,7 @@
   "attackStory": {
     "aRider": "A rider",
     "lastClimb": "the final climb",
+    "climb": "the climb",
     "names": {
       "list": "{list} and {last}",
       "more": "{list} and {count, plural, one {# other} other {# others}}"
@@ -69,7 +70,7 @@
         "one": "the nearest chasers",
         "many": "the nearest chasers"
       },
-      "named": "the group with {names}"
+      "named": "the {names} group"
     },
     "started": {
       "one": "{rider} attacks on {climb}!",
@@ -84,6 +85,24 @@
         "one": "{rider} tries to attack, but cannot get clear.",
         "many": "{riders} try to attack, but cannot get clear."
       }
+    },
+    "partly": {
+      "one": "{rider} rides away from most of the group on {climb}, but not everyone.",
+      "many": "{riders} ride away from most of the group on {climb}, but not everyone."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} cracks on {climb} and is dropped.",
+        "many": "{riders} crack on {climb} and are dropped."
+      },
+      "only": {
+        "one": "{rider} cracks on {climb}.",
+        "many": "{riders} crack on {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} has gained {gap} on the descent.",
+      "many": "{riders} have gained {gap} on the descent."
     },
     "away": {
       "one": "{rider} has gone clear of {group}.",

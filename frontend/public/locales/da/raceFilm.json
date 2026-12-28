@@ -41,6 +41,7 @@
   "attackStory": {
     "aRider": "En rytter",
     "lastClimb": "den sidste stigning",
+    "climb": "stigningen",
     "names": {
       "list": "{list} og {last}",
       "more": "{list} og {count, plural, one {# anden} other {# andre}}"
@@ -69,7 +70,7 @@
         "one": "de nærmeste forfølgere",
         "many": "de nærmeste forfølgere"
       },
-      "named": "gruppen med {names}"
+      "named": "gruppen omkring {names}"
     },
     "started": {
       "one": "{rider} angriber på {climb}!",
@@ -84,6 +85,24 @@
         "one": "{rider} prøver at angribe, men kommer ikke fri.",
         "many": "{riders} prøver at angribe, men kommer ikke fri."
       }
+    },
+    "partly": {
+      "one": "{rider} kører fra de fleste i gruppen på {climb}, men ikke fra alle.",
+      "many": "{riders} kører fra de fleste i gruppen på {climb}, men ikke fra alle."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} knækker på {climb} og bliver sat.",
+        "many": "{riders} knækker på {climb} og bliver sat."
+      },
+      "only": {
+        "one": "{rider} knækker på {climb}.",
+        "many": "{riders} knækker på {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} har taget {gap} på nedkørslen.",
+      "many": "{riders} har taget {gap} på nedkørslen."
     },
     "away": {
       "one": "{rider} er kørt fra {group}.",

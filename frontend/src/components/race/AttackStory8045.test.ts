@@ -56,7 +56,7 @@ async function i18nFor(lng: string) {
 }
 
 const PHASES: Array<Record<string, unknown>> = [
-  { phase: "started" }, { phase: "failed", climb_name: "Côte" }, { phase: "failed" }, { phase: "away" }, { phase: "bridged" }, { phase: "caught" }, { phase: "caught", at: "finish" },
+  { phase: "started" }, { phase: "failed", climb_name: "Côte" }, { phase: "failed" }, { phase: "partly" }, { phase: "partly", climb_name: "Côte" }, { phase: "cracked" }, { phase: "cracked", cause: "dropped" }, { phase: "gained" }, { phase: "away" }, { phase: "bridged" }, { phase: "caught" }, { phase: "caught", at: "finish" },
   ...["first", "growing", "shrinking", "steady"].map((trend) => ({ phase: "checkpoint", trend: trend === "first" ? null : trend })),
   ...["cracked", "out_of_strength", "outpaced"].map((cause) => ({ phase: "dropped", cause })),
   ...["top", "finish"].flatMap((at) => [{ phase: "held", at }, { phase: "level", at }]),
@@ -146,14 +146,14 @@ test("#8045: jager en gruppe uden eget navn, siger linjen, hvem der sidder i den
   const da = (await i18nFor("da")).getFixedT("da");
   const en = (await i18nFor("en")).getFixedT("en");
   // De to bedst placerede, som i filmens gruppeliste, uanset loggens rækkefølge.
-  assert.equal(attackStoryText(line(["e", "c", "b"], 3), cast, da), "Whitfield er hentet af gruppen med Ramírez og Pereira.");
-  assert.equal(attackStoryText(line(["e", "c", "b"], 3), cast, en), "Whitfield has been caught by the group with Ramírez and Pereira.");
+  assert.equal(attackStoryText(line(["e", "c", "b"], 3), cast, da), "Whitfield er hentet af gruppen omkring Ramírez og Pereira.");
+  assert.equal(attackStoryText(line(["e", "c", "b"], 3), cast, en), "Whitfield has been caught by the Ramírez and Pereira group.");
   assert.equal(attackStoryText(line(["b", "c"], 2, { phase: "checkpoint", gap_seconds: 48, trend: "growing" }), cast, da),
-    "Whitfield er nu 48 sekunder foran gruppen med Ramírez og Pereira og vinder stadig tid.");
+    "Whitfield er nu 48 sekunder foran gruppen omkring Ramírez og Pereira og vinder stadig tid.");
   // Én rytter alene er ingen gruppe. Kender loggen kun ét navn ud af flere, er det stadig en gruppe.
   assert.equal(attackStoryText(line(["b"], 1), cast, da), "Whitfield er hentet af Ramírez.");
-  assert.equal(attackStoryText(line(["b"], 7), cast, da), "Whitfield er hentet af gruppen med Ramírez.");
-  assert.equal(attackStoryText(line(["b"], 1, { phase: "dropped", cause: "outpaced" }), cast, da), "Whitfield kan ikke følge tempoet i gruppen med Ramírez.");
+  assert.equal(attackStoryText(line(["b"], 7), cast, da), "Whitfield er hentet af gruppen omkring Ramírez.");
+  assert.equal(attackStoryText(line(["b"], 1, { phase: "dropped", cause: "outpaced" }), cast, da), "Whitfield kan ikke følge tempoet i gruppen omkring Ramírez.");
   // Uden navne, eller når det kun er ham selv, er teksten som før.
   for (const ids of [null, [], ["a"], ["ukendt"]]) assert.equal(attackStoryText(line(ids, 7), cast, da), "Whitfield er hentet af sin gruppe.");
   for (const lng of LANGS) {
@@ -161,7 +161,7 @@ test("#8045: jager en gruppe uden eget navn, siger linjen, hvem der sidder i den
     for (const p of PHASES) {
       const text = attackStoryText(line(["b", "c"], 2, { gap_seconds: 45, climb_name: "X", ...p }), cast, t);
       assert.doesNotMatch(text, /attackStory|\{|\}/, `${lng}: ${text}`);
-      if (p.phase !== "started" && p.phase !== "failed") assert.match(text, /Ramírez \S+ Pereira/, `${lng}: ${text}`);
+      if (!["started", "failed", "partly", "cracked", "gained"].includes(p.phase as string)) assert.match(text, /Ramírez \S+ Pereira/, `${lng}: ${text}`);
     }
   }
 });
@@ -643,8 +643,8 @@ test("#8846: den fulde kilde fra #8812 har ikke et offentligt startstempel på s
   const events = ATTACK_STORY_8045_EVENTS;
   assert.ok(events.some((e) => e.type === "finale_attack" && e.params.kind === "stage_decided"));
   const lines = attackStoryFilmLines(events, { timelineVersion: 2, climbs: ATTACK_STORY_8045_PROFILE.climbs, distanceKm: ATTACK_STORY_8045_PROFILE.distance_km });
-  // Ingen kom fri, så forsøgene står som mislykkede og aldrig som et angreb, der gav et hul.
-  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), [["failed", null], ["failed", null], ["dropped", "out_of_strength"]]);
+  // Ingen kom helt fri. Forsøgene står som mislykkede eller som delvist lykkede, aldrig som et angreb, der gav et hul.
+  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), [["failed", null], ["failed", null], ["dropped", "out_of_strength"], ["partly", null], ["partly", null]]);
 });
 
 test("#8846: det samme dokumenterede split står kun én gang uden at skjule et andet", () => {
@@ -708,4 +708,36 @@ test("#8045: et forsøg uden hul står i referatet som mislykket, på alle sprog
   assert.equal(attackStoryText(one, cast, da), "Whitfield prøver at angribe på Col Test, men kommer ikke fri.");
   assert.equal(attackStoryText({ ...one, climb_name: null }, cast, da), "Whitfield prøver at angribe, men kommer ikke fri.");
   assert.equal(attackStoryText(one, cast, (await i18nFor("en")).getFixedT("en", "races")), "Whitfield tries to attack on Col Test, but cannot get clear.");
+});
+
+test("#8045: et angreb, der kun delvist lykkedes, et knæk og gevinsten på en nedkørsel står i filmen", async () => {
+  const da = (await i18nFor("da")).getFixedT("da", "races");
+  const at = (type: string, km: number, params: Record<string, unknown>) => ({ type, km, params: { exact_km: km, exact_time: km * 100, ...params } });
+  const start = at("stage_start", 0, { distance_km: 100, field_count: 12 });
+  const split = (km: number, ids: string[], gap: number) => at("peloton_splits", km, { source_group_id: "peloton-0", group_id: `g-${ids[0]}`, rider_ids: ids, cause: "climb_deficit", gap_seconds: gap });
+  const opts = { timelineVersion: 2, climbs: [{ name: "Col Test", crest_km: 90, length_km: 10 }], distanceKm: 100, mine: cast.mine };
+  const told = (...log: unknown[]) => attackStoryFilmLines([start, ...log], opts).filter((l) => l.rider_ids.includes("a")).map((l) => [l.km, attackStoryText(l, cast, da)]);
+  const ride = at("stage_plan_leg", 50, { rider_id: "a", leg: 1, task: "attack" });
+  assert.deepEqual(told(ride, split(83, ["b", "c"], 20), split(87, ["d"], -15), at("all_out_gain", 90, { rider_id: "a" })),
+    [[90, "Whitfield kører fra de fleste i gruppen på Col Test, men ikke fra alle."]]);
+  assert.deepEqual(told(at("all_out_cracked", 86, { rider_id: "a" }), split(88, ["a"], 20)), [[86, "Whitfield knækker på Col Test og bliver sat."]]);
+
+  const descent = at("finale_attack", 40, { direction: "descent", rider_ids: ["a"], group_id: "g-1", gained_seconds: 12, exact_km: 38, exact_time: 3800 });
+  const shown = [{ kind: "attack", km: 38, kmTo: null, riderIds: ["a"] }];
+  const early = (...log: unknown[]) => mod.earlyAttackFilmLines([start, descent, ...log], shown as never, opts).map((l) => [l.km, l.mineIds.length, attackStoryText(l, cast, da)]);
+  assert.deepEqual(early(), [[40, 0, "Whitfield har taget 12 sekunder på nedkørslen."]]);
+  assert.deepEqual(mod.earlyAttackFilmLines([start, descent], [], opts), [], "uden linjen om angrebet er der intet at følge");
+  const pair = { ...descent, params: { ...descent.params, rider_ids: ["a", "b"] } };
+  assert.deepEqual(mod.earlyAttackFilmLines([start, pair], shown as never, opts).map((l) => l.rider_ids), [["a"]], "b er udgået og nævnes ikke i linjen om angrebet");
+  const measured = [at("gap_update", 60, { group_id: "g-1", gap_seconds: 0 }), at("gap_update", 60, { group_id: "peloton-0", gap_seconds: 30, exact_time: 6030 })];
+  assert.deepEqual(early(...measured).map(([km]) => km), [60], "den målte afstand siger det allerede");
+});
+
+test("#8045: mærket Dig står lige efter sætningen og kun én gang, også når flere angriber", async () => {
+  const i18n = await i18nFor("da");
+  const line = { id: "x", kind: "attackStory", phase: "caught", km: 60, kmTo: null, span: false, time: 6000, rider_ids: ["b", "m", "a"], mineIds: ["m"], climb_name: null, group: "peloton", cause: null, at: null, gap_seconds: null, trend: null, outnumbered: null };
+  const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(AttackStoryReportLine, { line: line as never, current: false, cast, kmLabel: "km 60", onJump() {} })));
+  assert.match(html, /3 ryttere er hentet af feltet\. <span[^>]*>Dig<\/span><span/);
+  assert.equal(html.match(/>Dig</g)?.length, 1);
+  assert.match(html, /<span class="font-semibold">Maes<\/span>/);
 });

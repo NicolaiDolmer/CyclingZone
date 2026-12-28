@@ -50,6 +50,14 @@ Private kalibreringstal (tuning, tærskler, knæk-risiko) står ikke her. Alle t
 * **Kun ved et angreb, filmen allerede viser** (`earlyAttackFilmLines`), og er en rytters indhentning allerede fortalt dér, nævnes han ikke igen.
 * **Målt på 785 etaper:** 412 får nye linjer, typisk tre. Ingen linje forsvinder. Med kontakten slukket er filmen ens på dem alle.
 
+### Tilføjet 28/12 (#8045): intet må mangle i forhold til i dag
+
+* **Gevinsten på en nedkørsel har sin egen linje.** Angreb og gevinst står stadig aldrig i samme linje. Er afstanden ikke målt senere, siger filmen for enden af nedkørslen, hvad angrebet gav (`descentGains8045`). Blev gruppen hentet samme sted, som den angreb, gav angrebet intet, og så står der ingen gevinst. Dagens film skriver en alligevel.
+* **Et angreb, der kun delvist lykkedes, står ved toppen** (`climbAttackOutcomes8045`): rytteren kørte fra de fleste i sin gruppe, men ikke fra alle. Før stod der intet.
+* **Et knæk på stigningen bliver altid fortalt.** Siger angrebets forløb det ikke, kommer linjen fra dagens film. »Bliver sat« står kun, når loggen viser, at han blev sat.
+* **Mærket »Dig« har ét sted:** lige efter sætningen, også når linjen har en navneliste under sig.
+* **Hvorfor?** i resultatlisten bruger de samme mislykkede angreb som Din dag og Taktik, så siden aldrig siger to ting.
+
 ## Kort konklusion (oprindelig måling)
 
 1. Motoren afgør i dag den afgørende stigning **i ét stykke, ved toppen**. En delt stigning (#7383) får én selektion på halen for hele stigningen (`segmentLoop.ts:1174-1184`, `adapters/finalKmBoundary7383.ts:13-24`). Der findes derfor ingen motor-tilstand "midt på stigningen efter angrebet", og dermed intet sandt "15 s foran ... nu 45 s foran" at fortælle i dag.
