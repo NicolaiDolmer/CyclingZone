@@ -43,7 +43,7 @@ const COLUMNS = {
   pending_rider_releases: `id uuid,rider_id uuid,team_id uuid,race_id uuid,fee bigint,ordered_at ${TS},ordered_by uuid,status,executed_at ${TS}`,
   users: "id uuid,role,is_beta_tester boolean",
 };
-const FK = { races: "race_id" };
+const FK = { races: "race_id", seasons: "season_id" };
 const FUNCTIONS = [
   ["training_runs_from_ticks_6490", "2026-11-15-6490-training-history-runs.sql"],
   ["training_history_runs", "2026-11-15-6490-training-history-runs.sql"],
