@@ -212,18 +212,26 @@
     "all": {
       "team": "Set all back to the team plan",
       "role": "Set all back to their role",
+      "mixed": "Clear all choices",
+      "normal": "Set all to Normal"
+    },
+    "allShort": {
+      "team": "Set all back to the team plan",
+      "role": "Set all back to their role",
+      "mixed": "Clear all choices",
       "normal": "Set all to Normal"
     },
     "done": {
       "team": "{count, plural, one {# rider set back to the team plan} other {# riders set back to the team plan}}",
       "role": "{count, plural, one {# rider set back to his role} other {# riders set back to their role}}",
+      "mixed": "{count, plural, one {Choice cleared for # rider} other {Choices cleared for # riders}}",
       "normal": "{count, plural, one {# rider set to Normal} other {# riders set to Normal}}"
     },
     "doneShort": "{count} set back",
     "undo": "Undo",
     "discard": "Discard",
     "discardTactics": "Discard tactics",
-    "discarded": "Stage {stages} discarded",
+    "discarded": "{count, plural, one {Stage {stages} discarded} other {Stages {stages} discarded}}",
     "discardedOneDay": "Tactics discarded",
     "discardedShort": "Discarded",
     "again": {

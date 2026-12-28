@@ -212,18 +212,26 @@
     "all": {
       "team": "Volver todos al plan",
       "role": "Volver todos a su rol",
+      "mixed": "Quitar todas las elecciones",
       "normal": "Poner todos en Normal"
+    },
+    "allShort": {
+      "team": "Todos al plan",
+      "role": "Todos a su rol",
+      "mixed": "Quitar elecciones",
+      "normal": "Todos en Normal"
     },
     "done": {
       "team": "{count, plural, one {# corredor vuelve al plan del equipo} other {# corredores vuelven al plan del equipo}}",
       "role": "{count, plural, one {# corredor vuelve a su rol} other {# corredores vuelven a su rol}}",
+      "mixed": "{count, plural, one {Elección quitada a # corredor} other {Elecciones quitadas a # corredores}}",
       "normal": "{count, plural, one {# corredor en Normal} other {# corredores en Normal}}"
     },
     "doneShort": "{count} de vuelta",
     "undo": "Deshacer",
     "discard": "Descartar",
     "discardTactics": "Descartar táctica",
-    "discarded": "Etapa {stages} descartada",
+    "discarded": "{count, plural, one {Etapa {stages} descartada} other {Etapas {stages} descartadas}}",
     "discardedOneDay": "Táctica descartada",
     "discardedShort": "Descartado",
     "again": {

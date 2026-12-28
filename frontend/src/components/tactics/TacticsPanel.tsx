@@ -89,9 +89,9 @@ function SaveBadge({ badge, labels }: { badge: TacticsSaveBadge; labels: Tactics
 export default function TacticsPanel({ route, teamPlan, title, actions = null, note = null, team, teamNote = null, board, legend = null, footer, reset = null, discard: discardState = null, onDiscard, phone = null }: TacticsPanelProps) {
   const discard: UndoState | null = discardState && onDiscard ? { ...discardState, onAction: onDiscard } : null;
   const undoHost = useTacticsUndoHost();
-  const onNote = undoHost?.onNote, discarded = !!discard?.done;
-  useEffect(() => { onNote?.(discarded); }, [onNote, discarded]);
-  useEffect(() => () => onNote?.(false), [onNote]);
+  const onNote = undoHost?.onNote, shownNote = discard?.done ? "discard" as const : reset?.done ? "reset" as const : null;
+  useEffect(() => { onNote?.(shownNote); }, [onNote, shownNote]);
+  useEffect(() => () => onNote?.(null), [onNote]);
   const discardControl = discard && <UndoControl state={discard} look="button" testId="tactics-discard" />;
   // #8419: på planlægningssiden står status ved hovedets gem-knap; her i bunden kun, når ingen har bedt om den.
   const statusSlot = useTacticsStatusSlot();
@@ -154,12 +154,13 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
               {!(statusAtSave && footer.badge === "problem") && <div className="min-w-0">{footer.statusLine}</div>}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {/* Yderst til venstre: Kopiér og Gem står, hvor de stod, når Kassér kommer frem. */}
+              {(!undoHost || undoHost.inPanel) && !undoHost?.slot && discardControl && <div className={`order-2 sm:order-1 ${phone ? HIDE_ON_PHONE : ""}`}>{discardControl}</div>}
               {footer.copyLabel && (
                 <Button variant="secondary" size="sm" disabled={footer.busy} onClick={footer.onCopy} className="order-2 w-full sm:order-1 sm:w-auto">
                   {footer.copyLabel}
                 </Button>
               )}
-              {!undoHost && discardControl && <div className={`order-2 sm:order-1 ${phone ? HIDE_ON_PHONE : ""}`}>{discardControl}</div>}
               <Button variant="primary" size="sm" disabled={footer.saveDisabled} onClick={footer.onSave} className={`order-1 w-full sm:order-2 sm:w-auto ${phone ? HIDE_ON_PHONE : ""}`}>
                 {footer.saveLabel}
               </Button>

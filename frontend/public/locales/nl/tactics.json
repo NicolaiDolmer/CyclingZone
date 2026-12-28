@@ -212,18 +212,26 @@
     "all": {
       "team": "Alles terug naar plan",
       "role": "Alles terug naar rol",
+      "mixed": "Alle keuzes wissen",
+      "normal": "Alles op Normaal"
+    },
+    "allShort": {
+      "team": "Alles terug naar plan",
+      "role": "Alles terug naar rol",
+      "mixed": "Keuzes wissen",
       "normal": "Alles op Normaal"
     },
     "done": {
       "team": "{count, plural, one {# renner terug naar het teamplan} other {# renners terug naar het teamplan}}",
       "role": "{count, plural, one {# renner terug naar zijn rol} other {# renners terug naar hun rol}}",
+      "mixed": "{count, plural, one {Keuze gewist voor # renner} other {Keuzes gewist voor # renners}}",
       "normal": "{count, plural, one {# renner op Normaal} other {# renners op Normaal}}"
     },
     "doneShort": "{count} teruggezet",
     "undo": "Ongedaan maken",
     "discard": "Negeren",
     "discardTactics": "Tactiek negeren",
-    "discarded": "Etappe {stages} genegeerd",
+    "discarded": "{count, plural, one {Etappe {stages} genegeerd} other {Etappes {stages} genegeerd}}",
     "discardedOneDay": "Tactiek genegeerd",
     "discardedShort": "Genegeerd",
     "again": {

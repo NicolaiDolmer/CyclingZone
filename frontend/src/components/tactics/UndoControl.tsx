@@ -15,7 +15,7 @@ export interface UndoState {
   doneShort: string | null;
   undoLabel: string;
   disabled: boolean;
-  /** Tæller op ved hvert tryk, så fokus kan følge med. */
+  /** Tæller op ved hvert tryk i netop denne kontrol, så fokus kan følge med. */
   moves: number;
   onAction: () => void;
   onUndo: () => void;
@@ -59,7 +59,7 @@ export default function UndoControl({ state, look, short = false, badge = null, 
     ? `${LINK} leading-5 before:absolute before:-inset-x-1 before:inset-y-0 before:content-['']`
     : `${LINK} leading-4 [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:min-w-11`;
   return (
-    <span ref={box} data-testid={testId} className={stacked ? "relative flex min-h-11 min-w-11 flex-col items-start justify-center" : "inline-flex min-w-0 items-center gap-x-3"}>
+    <span ref={box} data-testid={testId} onMouseDown={(e) => { if (e.detail > 1) e.preventDefault(); /* dobbelttrykket må ikke tage fokus fra Fortryd */ }} className={stacked ? "relative flex min-h-11 min-w-11 flex-col items-start justify-center" : "inline-flex min-w-0 items-center gap-x-3"}>
       {!state.done && badge}
       <span role="status" className={`min-w-0 text-xs text-cz-2 ${state.done ? "" : "sr-only"}`}>
         {text && (short && state.done !== text ? <><span aria-hidden="true">{text}</span><span className="sr-only">{state.done}</span></> : text)}

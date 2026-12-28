@@ -12,7 +12,7 @@ const team = legs({ task: "tempo" });
 const rider = (plan: unknown, extra = {}): UndoRider => ({ rider_id: "a", effort: "normal", plan, ...extra });
 const press = (memory: ReturnType<typeof rememberEffort>, before: UndoRider, pick: "easy" | "normal" | "hard", shown: "easy" | "normal" | "hard" | null, role: StagePlanRole = "helper", wanted: readonly string[] | null = null) => {
   const after = { ...before, plan: applyQuickEffort((before.plan as StagePlanLeg[] | null) ?? team, role, pick, route).legs };
-  return { after, memory: rememberEffort({ memory, before, after, shown, team, role, wanted, pick }) };
+  return { after, memory: rememberEffort({ memory, before, after, shown, team, role, route, wanted, pick }) };
 };
 const undo = (memory: ReturnType<typeof rememberEffort>, row: UndoRider, over = {}) =>
   withoutEffort({ memory, row, team, hasTeamPlan: true, role: "helper", route, places: null, roleDefault: { effort: "normal", try_break: false, leadout: false }, ...over });
@@ -45,6 +45,14 @@ test("efter Gem (ingen hukommelse) følger han holdets plan, uden holdplan sin r
 
 test("havde han allerede et af de tre valg, er der intet at hente", () => {
   assert.equal(press(null, rider(legs({ task: "stay_sheltered" })), "hard", "easy").memory, null);
+});
+
+test("egne ordrer, der lyser som Let, er stadig hans egne: slutningen går ikke tabt", () => {
+  const calm = legs({ task: "stay_sheltered" }, { task: "ride_in", from: { at: "final_km" } });
+  const one = press(null, rider(calm), "hard", "easy");
+  const back = undo(one.memory, one.after);
+  assert.equal(back.back, "own");
+  assert.deepEqual(back.row.plan, calm);
 });
 
 test("rolleskift: egne ordrer hentes kun, når den nye rolle må køre dem", () => {

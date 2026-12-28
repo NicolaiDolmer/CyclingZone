@@ -212,11 +212,19 @@
     "all": {
       "team": "Sæt alle tilbage til holdets plan",
       "role": "Sæt alle tilbage til deres rolle",
+      "mixed": "Fjern alle valg",
+      "normal": "Sæt alle til Normal"
+    },
+    "allShort": {
+      "team": "Sæt alle tilbage til holdets plan",
+      "role": "Sæt alle tilbage til deres rolle",
+      "mixed": "Fjern alle valg",
       "normal": "Sæt alle til Normal"
     },
     "done": {
       "team": "{count, plural, one {# rytter sat tilbage til holdets plan} other {# ryttere sat tilbage til holdets plan}}",
       "role": "{count, plural, one {# rytter sat tilbage til sin rolle} other {# ryttere sat tilbage til deres rolle}}",
+      "mixed": "{count, plural, one {Valget er fjernet for # rytter} other {Valget er fjernet for # ryttere}}",
       "normal": "{count, plural, one {# rytter sat til Normal} other {# ryttere sat til Normal}}"
     },
     "doneShort": "{count} sat tilbage",

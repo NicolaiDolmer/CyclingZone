@@ -328,7 +328,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // genindlaesnings-spaerrer (Saeson, dags-tavlen, en dialog) er ikke denne flades aendringer.
   const tacticsDirtyRef = useRef(false);
   const [tacticsDirty, setTacticsDirtyState] = useState(false);
-  const [tacticsUndoShown, setTacticsUndoShown] = useState(false); // #8419: "Kasseret · Fortryd" staar ved Gem
+  const [tacticsUndoShown, setTacticsUndoShown] = useState<"discard" | "reset" | null>(null); // #8419: hvilken Fortryd der staar fremme i Taktik
   const setTacticsDirty = useCallback((value: boolean) => {
     tacticsDirtyRef.current = value;
     setTacticsDirtyState(value);
@@ -925,7 +925,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   ) : null;
   // Paa computer staar Kassér og Gem fast nederst, naar hovedets knapper er rullet ud af syne (der er altid
   // kun ét saet at se). Telefonen har sin egen faste gem-linje.
-  const stickyBar = !inSheet && headOut && view !== "peak" && !!primaryButton && ((view === "tactics" ? dirty : squadUnsaved) || tacticsCanSave || (view === "tactics" && (tacticsDirty || tacticsUndoShown)));
+  const stickyBar = !inSheet && headOut && view !== "peak" && !!primaryButton && ((view === "tactics" ? dirty : squadUnsaved) || tacticsCanSave || (view === "tactics" && (tacticsDirty || tacticsUndoShown === "discard")));
   const squadTools = view === "squad" && !readOnly;
   const headHasActions = squadTools || (!inSheet && !!primaryButton) || (dirty && !readOnly) || (view === "peak" && peak.checked.size > 0);
 
@@ -964,8 +964,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
   // #8419: Kassér taktik staar ved den samme gem-knap. Paa telefonen staar den i panelets egen bjaelke.
   const [undoSlot, setUndoSlot] = useState<HTMLElement | null>(null);
-  const undoHost = useMemo(() => (inSheet ? undefined : { slot: undoSlot, onNote: setTacticsUndoShown }), [inSheet, undoSlot]);
-  const undoPlace = !inSheet && view === "tactics" && !tacticsSquadFirst ? <span ref={setUndoSlot} className="contents" /> : null;
+  const undoHost = useMemo(() => ({ slot: undoSlot, inPanel: inSheet, onNote: setTacticsUndoShown }), [inSheet, undoSlot]);
+  // Er truppen ogsaa ugemt, bliver Fortryd staaende, selv om taktikken nu er som gemt.
+  const undoPlace = view === "tactics" && (tacticsSquadFirst ? tacticsUndoShown === "discard" : !inSheet) ? <span ref={setUndoSlot} className="contents" /> : null;
   // Telefonen: i Taktik er panelets egen bjaelke (med maerket) den ene gem-bjaelke; vores staar kun, naar truppen skal gemmes foerst.
   const panelSaves = inSheet && view === "tactics" && !tacticsSquadFirst;
   const matchSelect =
@@ -1148,7 +1149,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               onSaved={onTacticsSaved}
               isStageRace={race.stages > 1}
               // En taktik-kladde holder fanen synlig, saa den kan gemmes foer truppen.
-              squadDirty={dirty && !tacticsCanSave}
+              squadDirty={dirty && !tacticsCanSave && !tacticsUndoShown}
               savedCount={saved.riderIds.length}
               squadVersion={squadVersion}
               onShowSquad={() => onView?.("squad")}
@@ -1410,6 +1411,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       {inSheet && primaryButton && !panelSaves && (
         <div className={`sticky z-sticky ${onPage ? "bottom-[var(--cz-mobile-nav-offset,0px)]" : "bottom-0"} border-t border-cz-border bg-cz-card px-3 py-2`} data-testid="planning-sheet-save">
           {blockReason && <p className="mb-1.5 text-xs text-cz-danger">{blockReason}</p>}
+          {undoPlace && <div className="mb-1.5">{undoPlace}</div>}
           <div className="flex items-center gap-2">
             {view !== "peak" && discardButton}
             <div className="min-w-0 flex-1">{primaryButton}</div>

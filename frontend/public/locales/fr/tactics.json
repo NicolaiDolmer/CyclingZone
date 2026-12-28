@@ -212,18 +212,26 @@
     "all": {
       "team": "Tout remettre au plan",
       "role": "Tout remettre au rôle",
+      "mixed": "Effacer tous les choix",
       "normal": "Tout mettre en Normal"
+    },
+    "allShort": {
+      "team": "Tout au plan",
+      "role": "Tout au rôle",
+      "mixed": "Effacer les choix",
+      "normal": "Tout en Normal"
     },
     "done": {
       "team": "{count, plural, one {# coureur remis au plan d'équipe} other {# coureurs remis au plan d'équipe}}",
       "role": "{count, plural, one {# coureur remis à son rôle} other {# coureurs remis à leur rôle}}",
+      "mixed": "{count, plural, one {Choix effacé pour # coureur} other {Choix effacés pour # coureurs}}",
       "normal": "{count, plural, one {# coureur mis en Normal} other {# coureurs mis en Normal}}"
     },
     "doneShort": "{count, plural, one {# remis} other {# remis}}",
     "undo": "Rétablir",
     "discard": "Annuler",
     "discardTactics": "Annuler la tactique",
-    "discarded": "Étape {stages} annulée",
+    "discarded": "{count, plural, one {Étape {stages} annulée} other {Étapes {stages} annulées}}",
     "discardedOneDay": "Tactique annulée",
     "discardedShort": "Annulé",
     "again": {

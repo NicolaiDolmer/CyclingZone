@@ -1203,7 +1203,7 @@
     "roleFree": "Rol libre",
     "notSetNote": "Sin fijar significa que corre con lo predeterminado de su rol.",
     "roleDefault": "Predeterminado del rol · normal",
-    "listAnd": "y",
+    "listAnd": " y ",
     "roleDefaultTag": "Predeterminado del rol",
     "nothingSet": "Nada fijado. Corre con su rol.",
     "setIntention": "Fijar intención",

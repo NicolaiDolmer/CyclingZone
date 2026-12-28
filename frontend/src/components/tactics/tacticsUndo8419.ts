@@ -43,8 +43,8 @@ export function memoryHolds(memory: EffortMemory | null | undefined, row: UndoRi
   return !!memory && key(bare(row)) === memory.result;
 }
 
-/** Det, der skal huskes efter et tryk. Null = han havde allerede et af de tre valg, så der er intet at hente. */
-export function rememberEffort({ memory, before, after, shown, team, role, wanted, pick }: {
+/** Det, der skal huskes efter et tryk. Null = han havde kun et af de tre valg, så der er intet at hente. */
+export function rememberEffort({ memory, before, after, shown, team, role, route, wanted, pick }: {
   memory: EffortMemory | null | undefined;
   before: UndoRider;
   after: UndoRider;
@@ -52,13 +52,15 @@ export function rememberEffort({ memory, before, after, shown, team, role, wante
   shown: QuickEffort | null;
   team: readonly StagePlanLeg[] | null;
   role: StagePlanRole;
+  route: StagePlanRoute;
   wanted: readonly string[] | null;
   pick: QuickEffort;
 }): EffortMemory | null {
   const mark = { pick, result: key(bare(after)), place: attackPlaceKey7884(legsOf(after)) };
   if (memoryHolds(memory, before)) return { ...memory, ...mark, place: attackPlaceKey7884(legsOf(before)) === memory.place ? mark.place : memory.place };
-  if (shown) return null;
   const legs = bare(before);
+  // Egne ordrer kan også lyse som Let, Normal eller Hård (fx i læ og roligt i mål): så er de stadig hans egne.
+  if (shown && key(legs) === key(applyQuickEffort(team, role, shown, route).legs)) return null;
   return { row: before, role, own: legs !== null && key(legs) !== key(team ? [...team] : null), team: key(team ? [...team] : null), wanted, ...mark };
 }
 

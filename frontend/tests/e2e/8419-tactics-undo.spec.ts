@@ -17,7 +17,7 @@ async function setup(page: Page, raceId: string, { lang = "", ready = true, role
     const r = sel.riders.find((x: { id: string }) => x.id === id)!;
     return { rider_id: id, name: r.name, race_role: i === 0 ? "captain" : "helper", abandoned: false, form: r.form, fatigue: r.fatigue, stage_fit: Object.fromEntries(r.stageSuitability.map((v: number, s: number) => [s + 1, v])) };
   });
-  const state = { roles, orders: new Map<number, any>(orders), marks: new Set<number>(), calls: [] as any[], failPut };
+  const state = { roles, orders: new Map<number, any>(orders), marks: new Set<number>(), calls: [] as any[], failPut, loseAnswer: false };
   const on = (pattern: string, handle: (route: Route, url: URL) => unknown) => page.route(pattern, async (route) => {
     const q = route.request();
     if (q.method() === "OPTIONS") await route.fulfill({ status: 204, headers: corsHeaders(q) });
@@ -51,6 +51,7 @@ async function setup(page: Page, raceId: string, { lang = "", ready = true, role
       const body = q.postDataJSON();
       state.calls.push({ kind: "orders", stage, body });
       state.orders.set(stage, body); state.marks.add(stage);
+      if (state.loseAnswer) return route.abort();
       return json(route, { ok: true, order: body });
     }
     return json(route, {
@@ -93,7 +94,9 @@ const discard = (page: Page) => page.getByTestId(phone() ? "tactics-discard-phon
 const saveButton = (page: Page) => page.getByTestId("planning-tactics-save").filter({ visible: true }).or(page.locator("[data-tactics-phone-save] button.bg-cz-accent").filter({ visible: true })).first();
 /** Længere fra hinanden end et dobbelttryk. */
 const pause = (page: Page) => page.waitForTimeout(450);
-const pickStage = async (page: Page, n: number) => { const line = page.getByTestId("planning-stage-line").filter({ visible: true }).first(); for (let i = 1; i < n; i++) await line.getByRole("button").last().click(); };
+/** Rækkens plads i panelet (siden må gerne rulle). */
+const placeOf = async (page: Page, id: string) => Math.round((await row(page, id).boundingBox())!.y - (await tab(page).boundingBox())!.y);
+const pickStage = async (page: Page, n: number) => { for (let i = 1; i < n; i++) await page.getByTestId("planning-stage-line").filter({ visible: true }).first().getByRole("button", { name: "Næste etape" }).click(); };
 
 test("tryk igen fjerner valget; et dobbelttryk er ét valg, og fokus bliver", async ({ page }) => {
   const { riders } = await setup(page, RACE);
@@ -140,10 +143,10 @@ test("sæt alle tilbage og Fortryd; låste ryttere røres ikke", async ({ page }
   await openBench(page);
   const [a, b] = [riders[1].rider_id, riders[2].rider_id];
   await expect(reset(page).getByRole("button")).toHaveCount(0);
-  const top = (await row(page, a).boundingBox())!.y;
+  const top = await placeOf(page, a);
   await step(page, a, EASY).click();
   await step(page, b, HARD).click();
-  expect((await row(page, a).boundingBox())!.y).toBe(top); // rytterne står, hvor de stod
+  expect(await placeOf(page, a)).toBe(top); // rytterne står, hvor de stod
   const all = reset(page).getByRole("button", { name: "Sæt alle tilbage til deres rolle" });
   await all.dblclick(); // rammer ikke også Fortryd
   await pressed(step(page, a, EASY), false);
@@ -175,7 +178,7 @@ test("Kassér gælder alle ugemte etaper, og Fortryd henter dem igen", async ({ 
   await expect(saveButton(page)).toBeDisabled();
   const undo = discard(page).getByRole("button", { name: "Fortryd" });
   await expect(undo).toBeFocused();
-  if (phone()) { const now = await gem(); expect(Math.abs(now.width - one.width)).toBeLessThanOrEqual(1); expect(now.y).toBe(one.y); expect(now.y).toBe(empty.y); }
+  if (phone()) { const now = await gem(); expect(Math.abs(now.width - one.width)).toBeLessThanOrEqual(1); expect(now.height).toBe(empty.height); expect(now.height).toBe(one.height); }
   await pause(page);
   await undo.click();
   await pressed(step(page, id, HARD), true);
@@ -185,7 +188,7 @@ test("Kassér gælder alle ugemte etaper, og Fortryd henter dem igen", async ({ 
   expect(new Set(state.calls.filter((c) => c.kind === "orders").map((c) => c.stage))).toEqual(new Set([1, 2]));
 });
 
-test("beskeden forsvinder ved næste valg og ved et etapeskift", async ({ page }) => {
+test("Kassér kan fortrydes fra en anden etape; et nyt valg fjerner beskeden", async ({ page }) => {
   const { riders } = await setup(page, RACE);
   await openBench(page);
   const id = riders[1].rider_id;
@@ -193,7 +196,44 @@ test("beskeden forsvinder ved næste valg og ved et etapeskift", async ({ page }
   await discard(page).getByRole("button").click();
   await expect(discard(page).getByRole("button", { name: "Fortryd" })).toBeVisible();
   await pickStage(page, 2);
+  await pause(page);
+  await discard(page).getByRole("button", { name: "Fortryd" }).click();
+  await page.getByTestId("planning-stage-line").filter({ visible: true }).first().getByRole("button", { name: "Forrige etape" }).click();
+  await pressed(step(page, id, EASY), true);
+  await pause(page);
+  await discard(page).getByRole("button").click();
+  await step(page, id, HARD).click();
   await expect(page.getByRole("button", { name: "Fortryd" }).filter({ visible: true })).toHaveCount(0);
+});
+
+test("et mislykket gem glemmer ikke rytterens egne ordrer", async ({ page }) => {
+  const { state, riders } = await setup(page, RACE);
+  await openBench(page);
+  const id = riders[1].rider_id;
+  await step(page, id, EASY).click();
+  await saveButton(page).click();
+  await expect(saveButton(page)).toBeDisabled();
+  await step(page, id, HARD).click();
+  await pause(page);
+  state.failPut = true;
+  await saveButton(page).click();
+  await expect(discard(page).getByRole("button", { name: /^Kassér/ })).toBeEnabled({ timeout: 15000 });
+  await step(page, id, HARD).click();
+  await pressed(step(page, id, HARD), false);
+});
+
+test("nåede et usikkert gem frem, står der ikke kasseret", async ({ page }) => {
+  const { state, riders } = await setup(page, RACE);
+  await openBench(page);
+  const id = riders[1].rider_id;
+  await step(page, id, EASY).click();
+  state.loseAnswer = true;
+  await saveButton(page).click();
+  await expect(discard(page).getByRole("button", { name: /^Kassér/ })).toBeEnabled({ timeout: 15000 });
+  await discard(page).getByRole("button", { name: /^Kassér/ }).click();
+  await expect(saveButton(page)).toBeDisabled();
+  await pressed(step(page, id, EASY), true);
+  await expect(page.getByText(/kasseret/i).filter({ visible: true })).toHaveCount(0);
 });
 
 test("tidskørsel: tryk igen giver Normal, og Normal kan ikke fjernes", async ({ page }) => {
@@ -219,7 +259,7 @@ test("holdplanen huskes, når de fleste har eget valg og siden hentes igen", asy
   const { riders } = await setup(page, RACE);
   await openBench(page);
   if (phone()) await page.getByTestId("tactics-phone-plan-field").click();
-  await page.locator('[data-testid^="team-plan-"]:not([disabled])').filter({ visible: true }).first().click();
+  await page.locator('button[data-testid^="team-plan-"]:not([disabled]):not([data-testid="team-plan-same-type"])').filter({ visible: true }).first().click();
   if (phone()) await page.keyboard.press("Escape");
   for (const r of riders.slice(2)) if ((await step(page, r.rider_id, EASY).isEnabled())) await step(page, r.rider_id, EASY).click();
   await expect(reset(page).getByRole("button")).toHaveText("Sæt alle tilbage til holdets plan");
@@ -284,7 +324,7 @@ for (const lang of LANGS) test(`${lang}: intet er skåret af, og rækken er ikke
       await page.getByTestId("tactics-phone-sort").filter({ visible: true }).click();
       await page.getByRole("menuitemradio").nth(1).click();
     }
-    const y = (await row(page, id).boundingBox())!.y;
+    const y = await placeOf(page, id);
     await step(page, id, EASY).click();
     const box = page.getByTestId(/^tactics-reset/).filter({ visible: true }).first();
     const button = box.getByRole("button");
@@ -292,7 +332,7 @@ for (const lang of LANGS) test(`${lang}: intet er skåret af, og rækken er ikke
     const fits = await button.evaluate((el) => ({ cut: el.scrollWidth > el.clientWidth + 1, lines: Math.round((() => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().height; })() / 16) }));
     expect(fits.cut, `${lang} ${width}`).toBe(false);
     expect(fits.lines, `${lang} ${width}`).toBeLessThanOrEqual(2);
-    expect((await row(page, id).boundingBox())!.y, `${lang} ${width} rækken flyttede sig`).toBe(y);
+    expect(await placeOf(page, id), `${lang} ${width} rækken flyttede sig`).toBe(y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1), `${lang} ${width} side`).toBe(false);
     await pause(page);
     await step(page, id, EASY).click();

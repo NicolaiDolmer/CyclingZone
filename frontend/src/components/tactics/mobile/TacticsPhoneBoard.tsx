@@ -215,7 +215,7 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders, reset =
   return (
     <div data-tactics-phone className="flex flex-col gap-2">
       <div className="flex items-center justify-end gap-3">
-        {reset && <div className="min-w-0 flex-1"><UndoControl state={reset} look="inline" short testId="tactics-reset-phone" /></div>}
+        {reset && <div className="min-w-0 flex-1"><UndoControl state={{ ...reset, action: reset.actionShort ?? reset.action }} look="inline" short testId="tactics-reset-phone" /></div>}
         <div className="shrink-0"><SortMenu value={sort} onPick={setSort} /></div>
       </div>
       {allOrders && partLabels.length > 0 && (
