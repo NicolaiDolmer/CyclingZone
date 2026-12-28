@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Youth teams",
+      "area": "academy",
+      "en": {
+        "title": "See how many riders your youth team is missing",
+        "body": "If your U23 or junior team has too few riders for a group, its calendar, results and standings now show how many you have and how many you need. The Youth races page shows it too. When a rider joins you after an auction, a transfer or a stage race, the message says which team he is on."
+      },
+      "da": {
+        "title": "Se, hvor mange ryttere dit ungdomshold mangler",
+        "body": "Har dit U23- eller juniorhold for få ryttere til en gruppe, viser holdets kalender, resultater og stilling nu, hvor mange du har, og hvor mange du skal bruge. Siden Ungdomsløb viser det også. Når en rytter kommer til dig efter en auktion, en handel eller et etapeløb, siger beskeden, hvilket hold han er på."
+      },
+      "refs": [
+        9955
+      ]
+    }
+  ]
+}

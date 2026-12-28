@@ -29,7 +29,7 @@ test("fallback-teksten er UDLEDT af noeglen, ikke en parallel streng", () => {
   const payload = buildKeyedNotification(AUCTION_WON);
   assert.equal(payload.title, translate("notif.auction.wonTitle", {}, { language: "en" }));
   assert.equal(payload.message, translate("notif.auction.wonMessage", AUCTION_WON.messageParams, { language: "en" }));
-  assert.equal(payload.message, "Tadej P is now on your team for 1200 CZ$");
+  assert.equal(payload.message, "Tadej P is now on your senior team for 1200 CZ$");
 });
 
 test("noeglerne kan rendres i hvert bundlet sprog — ingen af dem giver bare noeglen tilbage", () => {
@@ -71,7 +71,7 @@ test("notifyUserWithKeys sender noegle, parametre OG fallback videre til notifyU
   assert.equal(sent.type, "auction_won");
   assert.equal(sent.relatedId, "a1");
   assert.equal(sent.title, "You won the auction");
-  assert.equal(sent.message, "Tadej P is now on your team for 1200 CZ$");
+  assert.equal(sent.message, "Tadej P is now on your senior team for 1200 CZ$");
   assert.equal(sent.metadata.messageCode, "notif.auction.wonMessage");
   assert.equal(sent.metadata.riderId, "r1");
   assert.deepEqual(res, { delivered: true, deduped: false });
