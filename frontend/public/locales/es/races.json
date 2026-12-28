@@ -51,6 +51,23 @@
       "openStage": "Ver la etapa"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "label": "Si el jefe de filas se descuelga",
+        "own": "Correr su propia carrera",
+        "dropped": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} ya se había descolgado. Corrió su propia carrera desde el km {km}.",
+        "captainOut": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} abandonó. Corrió su propia carrera desde el km {km}.",
+        "captainOutLate": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} abandonó demasiado cerca de meta.{plan, select, yes { Siguió el plan.} other {}}",
+        "captainBack": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} volvió en el km {km}.{plan, select, yes { Siguió el plan otra vez.} other {}}",
+        "ownDropped": "Se descolgó en el km {km}.{plan, select, yes { Siguió el plan otra vez.} other {}}",
+        "helpedFrom": "Ayudó a {name} desde el km {km}.",
+        "notDropped": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} no se descolgó.{plan, select, yes { Siguió el plan.} other {}}",
+        "helperDropped": "Fue él quien se descolgó.{plan, select, yes { Siguió el plan.} other {}}",
+        "helperAway": "Iba por delante en una escapada o un ataque.{plan, select, yes { Siguió el plan.} other {}}",
+        "tooLate": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} se descolgó demasiado cerca de meta.{plan, select, yes { Siguió el plan.} other {}}",
+        "helped": "Ayudó a {name} en lugar del {lead, select, sprinter {Sprinter} other {jefe de filas}}.",
+        "captainChasing": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} volvía al grupo tras un percance.{plan, select, yes { Siguió el plan.} other {}}",
+        "noCaptain": "El equipo no tenía jefe de filas.{plan, select, yes { Siguió el plan.} other {}}"
+      },
       "title": "Tu plan frente a lo que pasó",
       "metaStage": "Etapa {number}",
       "metaRace": "La carrera",

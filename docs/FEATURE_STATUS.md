@@ -16,6 +16,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Long descent chase cap (`race-descent-regroup-cap-7644`)|dormant|`descent_regroup_cap_7644`|[doc](RACE_ENGINE_RULES.md)|#7644|2026-11-04|Slukket; tændes af ejeren.|
 |One team holds a harmless mountain breakaway (`race-breakaway-hold-6912`)|building|`breakaway_hold_6912`|[doc](RACE_ENGINE_RULES.md)|#6912|2026-12-23|Slukket.|
 |The captain sprints when the stage suits him (`race-captain-bunch-sprint-9895`)|building|`captain_bunch_sprint_9895`|[doc](RACE_ENGINE_RULES.md)|#9895|2026-12-26|Slukket.|
+|If the captain is dropped (`race-if-captain-dropped-5574`)|building|`helper_if_captain_dropped_5574`|[doc](RACE_ENGINE_RULES.md)|#5574|2026-12-26|Slukket.|
 |Attack on a chosen climb (`race-long-attack-7884`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7884|2026-11-26|Nøgle long_attack_7884 (off).|
 |Atomic stage write and resume checkpoint (`race-stage-atomic-resume`)|building|-|[doc](GAME_INVARIANTS.md)|#9615|2026-12-21|race_stage_atomic_resume_9615 (off). Kræver ejer-ja.|
 |Own claim for every attempt at a stage (`race-stage-claim-lease`)|building|-|[doc](GAME_INVARIANTS.md)|#9684|2026-12-24|Miljøvariabel CZ_STAGE_CLAIM_9684, off. Kræver migrationen og ejer-ja.|
