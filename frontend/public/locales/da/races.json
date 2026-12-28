@@ -68,6 +68,8 @@
         "attackFoot": "Angriber ved foden af sidste stigning",
         "attackFootNamed": "Angriber ved foden af {climb}",
         "attackHeld": "Holder angrebet til toppen",
+        "attackFailed": "Prøver at angribe, men kommer ikke fri",
+        "attackFailedNamed": "Prøver at angribe på {climb}, men kommer ikke fri",
         "attackCracked": "Løber tør efter angrebet og bliver sat"
       }
     }
@@ -466,6 +468,7 @@
         "crack": "Han sprak{where} og mistede kontakten til fronten",
         "allOut": "Han kørte alt ud{where} og kørte sig tom",
         "allOutGain": "Han kørte alt ud{where} og vandt tid",
+        "attackFailed": "Han prøvede at angribe{where}, men kom ikke fri",
         "crashLoss": "Han tabte tid i et styrt{where}",
         "mechanicalLoss": "Han tabte tid på en defekt{where}",
         "incidentLoss": "Han tabte tid på et uheld{where}",

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { asStory, castFrom } from "../stagePageV2/raceStoryModel.ts";
 import { sortedClimbs, yourDay, type DnfRowInput, type ResultRow, type RoleRider, type StageProfile } from "../stagePageV2/stagePageV2Model.ts";
 import { Flag, RiderLink, Section, SectionHeader, SkeletonLines } from "../stagePageV2/ui.ts";
+import { useFailedAttacks8045 } from "../AttackStory8045.tsx"; // #8045
 import { RiderWhyButton, RiderWhyLine } from "../RiderWhy.tsx";
 import { useStageTimeline } from "../../../hooks/useStageTimeline.js";
 import { stageRouteMatch } from "../../../lib/lineupInsight.js";
@@ -46,9 +47,10 @@ export default function V6YourDay({ results, stageNumber, myTeamId, dnfRows, loa
     [riders, stageNumber, ranAt, nowMs],
   );
   const outRows = useMemo<DnfRowInput[]>(() => withTimeLimitFatigue(dnfRows, events), [dnfRows, events]);
+  const failedAttacks = useFailedAttacks8045(whyEnabled ? timeline : null, profile);
   const why = useMemo(
-    () => buildV6RowWhy({ enabled: whyEnabled, storyError, storyLoading, events, story, climbs, cast, routeFits }),
-    [whyEnabled, storyError, storyLoading, events, story, climbs, cast, routeFits],
+    () => buildV6RowWhy({ enabled: whyEnabled, storyError, storyLoading, events, story, climbs, cast, routeFits, failedAttacks }),
+    [whyEnabled, storyError, storyLoading, events, story, climbs, cast, routeFits, failedAttacks],
   );
   const mine = loaded ? yourDay(results, stageNumber, myTeamId, "stage", outRows).mine : [];
   return (

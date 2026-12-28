@@ -14,15 +14,16 @@ export interface V6RowWhyInput {
   climbs: RiderWhyInput["climbs"];
   cast: RiderWhyInput["cast"];
   routeFits: RiderWhyInput["routeFits"];
+  failedAttacks?: RiderWhyInput["failedAttacks"];
 }
 
 /** null = ingen knap på rækkerne (kontakten slukket eller historien kan ikke hentes). */
 export function buildV6RowWhy(input: V6RowWhyInput): RowWhy | null {
   if (!input.enabled || input.storyError) return null;
-  const { events, story, climbs, cast, routeFits } = input;
+  const { events, story, climbs, cast, routeFits, failedAttacks } = input;
   return {
     loading: input.storyLoading,
-    forRow: (r) => (r.status === "dns" ? null : riderWhy({ riderId: r.riderId, rank: r.rank, status: r.status, reasonKey: r.reasonKey, events, story, climbs, cast, routeFits })),
+    forRow: (r) => (r.status === "dns" ? null : riderWhy({ riderId: r.riderId, rank: r.rank, status: r.status, reasonKey: r.reasonKey, events, story, climbs, cast, routeFits, failedAttacks })),
   };
 }
 

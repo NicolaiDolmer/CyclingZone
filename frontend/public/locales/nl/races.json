@@ -68,6 +68,8 @@
         "attackFoot": "Valt aan aan de voet van de laatste klim",
         "attackFootNamed": "Valt aan aan de voet van {climb}",
         "attackHeld": "Houdt de aanval vol tot de top",
+        "attackFailed": "Probeert aan te vallen, maar komt niet weg",
+        "attackFailedNamed": "Probeert aan te vallen op {climb}, maar komt niet weg",
         "attackCracked": "Raakt leeg na de aanval en wordt gelost"
       }
     }
@@ -485,6 +487,7 @@
         "crack": "Hij knapte{where} en verloor het contact met de kop",
         "allOut": "Hij ging volle bak{where} en reed zich leeg",
         "allOutGain": "Hij ging volle bak{where} en won tijd",
+        "attackFailed": "Hij probeerde aan te vallen{where}, maar kwam niet weg",
         "crashLoss": "Hij verloor tijd door een val{where}",
         "mechanicalLoss": "Hij verloor tijd door pech{where}",
         "incidentLoss": "Hij verloor tijd door een incident{where}",

@@ -68,6 +68,8 @@
         "attackFoot": "Ataca al pie de la última subida",
         "attackFootNamed": "Ataca al pie de {climb}",
         "attackHeld": "Mantiene el ataque hasta la cima",
+        "attackFailed": "Intenta atacar, pero no consigue irse",
+        "attackFailedNamed": "Intenta atacar en {climb}, pero no consigue irse",
         "attackCracked": "Se vacía tras el ataque y se descuelga"
       }
     }
@@ -485,6 +487,7 @@
         "crack": "Flaqueó{where} y perdió el contacto con la cabeza",
         "allOut": "Lo dio todo{where} y se quedó vacío",
         "allOutGain": "Lo dio todo{where} y ganó tiempo",
+        "attackFailed": "Intentó atacar{where}, pero no consiguió irse",
         "crashLoss": "Perdió tiempo en una caída{where}",
         "mechanicalLoss": "Perdió tiempo por una avería{where}",
         "incidentLoss": "Perdió tiempo por un percance{where}",

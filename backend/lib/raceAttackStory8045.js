@@ -926,7 +926,7 @@ export function failedClimbAttacks8045(events, opts = {}) {
     if (before.size(before.groupOf(id)) < 2) continue;
     const { mostly, beaten, size } = climbResult(events, id, km, top, fieldCount);
     if (mostly || (!beaten && e.type === "all_out_gain" && size < 2)) continue;
-    out.push({ rider_id: id, phase: "failed", km, time: null, climb_name: climb.name });
+    out.push({ rider_id: id, phase: "failed", km, top_km: top, time: null, climb_name: climb.name });
   }
   return out;
 }

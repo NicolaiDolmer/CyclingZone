@@ -125,6 +125,15 @@ test("en rytter der vandt tid paa stigningen, forklares ikke med dagens form ale
   assert.equal(why.lead, "badDayFatigue");
 });
 
+test("#8045: siger filmen, at angrebet ikke lykkedes, siger begrundelsen aldrig, at han vandt tid", () => {
+  const finish = finishAt(100, [["breakaway-0", ["w"], 0, false], ["solo-1", ["a"], 300, false], ["peloton-0", ["c"], 400, true, 15]]);
+  const story = storyOf([moment("all_out_gain", 80, { rider_id: "a" })], finish);
+  const why = riderWhy(input("a", 3, [], story, { failedAttacks: [{ rider_id: "a", top_km: 80 }] }));
+  assert.equal(why.main, "attackFailed");
+  assert.deepEqual(why.where, { kind: "climb", name: "Col Test" });
+  assert.equal(riderWhy(input("a", 3, [], story, { failedAttacks: [{ rider_id: "c", top_km: 80 }, { rider_id: "a", top_km: 40 }] })).main, "allOutGain");
+});
+
 test("udbruddet der holdt hjem, og feltet bag det", () => {
   const finish = finishAt(100, [["breakaway-0", ["a"], 0, false], ["peloton-0", ["c"], 200, true, 15]]);
   const breakaway = { morning_rider_ids: ["a"], outcomes: { a: "survived" as const } };

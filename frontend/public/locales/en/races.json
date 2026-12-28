@@ -68,6 +68,8 @@
         "attackFoot": "Attacks at the foot of the last climb",
         "attackFootNamed": "Attacks at the foot of {climb}",
         "attackHeld": "Holds the attack to the top",
+        "attackFailed": "Tries to attack, but cannot get clear",
+        "attackFailedNamed": "Tries to attack on {climb}, but cannot get clear",
         "attackCracked": "Runs empty after the attack and is dropped"
       }
     }
@@ -466,6 +468,7 @@
         "crack": "He cracked{where} and lost contact with the front",
         "allOut": "He went all out{where} and ran empty",
         "allOutGain": "He went all out{where} and gained time",
+        "attackFailed": "He tried to attack{where} but could not get clear",
         "crashLoss": "He lost time in a crash{where}",
         "mechanicalLoss": "He lost time to a mechanical{where}",
         "incidentLoss": "He lost time to an incident{where}",

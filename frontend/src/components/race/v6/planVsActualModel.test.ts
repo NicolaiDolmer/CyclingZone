@@ -78,6 +78,21 @@ test("angreb paa en topankomst staar som to linjer i rigtig raekkefoelge, aldrig
   for (const line of attack.lines) assert.ok(!("km_span" in line), "ingen interval");
 });
 
+test("#8045: siger filmen, at angrebet ikke lykkedes, siger taktikfanen det samme og aldrig, at det holdt", () => {
+  const failedAttacks = [{ rider_id: "b", km: 142, top_km: 150, climb_name: "Col Test" }];
+  const b = byId(planVsActual(input({ failedAttacks }))).get("b")!;
+  assert.deepEqual(b.steps[1].lines, [{ key: "racePageV6.tacticsAfter.line.attackFailedNamed", params: { climb: "Col Test" }, km: 142 }]);
+  assert.equal(b.steps[1].mark, "differs");
+  const unnamed = byId(planVsActual(input({ failedAttacks: [{ ...failedAttacks[0], climb_name: null }] }))).get("b")!;
+  assert.deepEqual(unnamed.steps[1].lines, [{ key: "racePageV6.tacticsAfter.line.attackFailed", km: 142 }]);
+  for (const other of [{ ...failedAttacks[0], rider_id: "x" }, { ...failedAttacks[0], top_km: 90 }]) {
+    assert.equal(byId(planVsActual(input({ failedAttacks: [other] }))).get("b")!.steps[1].mark, "seen", "kun hans eget angreb på den stigning");
+  }
+  const cracked = input().events.map((e) => (e.type === "all_out_gain" ? { ...e, type: "all_out_cracked" } : e));
+  const c = byId(planVsActual(input({ events: cracked, failedAttacks }))).get("b")!;
+  assert.equal(c.steps[1].lines.at(-1)?.key, "racePageV6.tacticsAfter.line.attackCracked", "blev han sat, siger linjen det i forvejen");
+});
+
 test("et angreb der knaekker er gult, ikke en samlet dom over dagen", () => {
   const events = input().events.map((e) => (e.type === "all_out_gain" ? { ...e, type: "all_out_cracked" } : e));
   const b = byId(planVsActual(input({ events }))).get("b")!;

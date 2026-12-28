@@ -225,6 +225,8 @@ Ejerens valg: "Skriv, at det mislykkes", for alle ryttere. Fasen `failed` siger,
 
 En rytter, der aldrig blev sat og kørte fra flere af sin gruppe, end der kørte fra ham, får ikke linjen: han kom fri af de fleste, så "kommer ikke fri" ville være forkert.
 
+Taktikfanen og Hvorfor? på løbssiden læser samme liste (`useFailedAttacks8045`), når kontakten er tændt. Så siger de også, at angrebet ikke lykkedes, og aldrig "holder angrebet til toppen" eller "vandt tid" om det samme forsøg.
+
 ## 6. Byggeplan i små PR'er
 
 1. **PR 1, golden + måling (ingen adfærd):** frys golden pr. løbsgruppe, RNG-træk-tæller, ydelsesmåling pr. etape. Ren test-PR.

@@ -3,7 +3,7 @@
 // holder. Hver linje står på det sted (og med den løbstid), hvor motoren skrev den.
 // Kilde: backend/lib/raceAttackStory8045.js (ren læser af løbsloggen, intet opfundet).
 // Bag kontakten attack_story_8045 (seedet off): slukket viser filmen dagens angrebslinjer.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { attackStory8045, attackStoryLines8045, earlyAttackLines8045, failedClimbAttacks8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
@@ -62,6 +62,22 @@ export function useAttackStory8045Enabled(): boolean {
     return () => { alive = false; };
   }, []);
   return enabled;
+}
+
+/** Et angreb, der ikke lykkedes. `top_km` er stedet for motorens egen hændelse. */
+export interface FailedAttack { rider_id: string; km: number; top_km: number; climb_name: string | null }
+const NONE: readonly FailedAttack[] = [];
+
+/** Filmens angreb, der ikke lykkedes, til taktikfanen og Hvorfor?, så siden aldrig siger to ting. Slukket = ingen. */
+export function useFailedAttacks8045(timeline: unknown, profile: { climbs?: unknown; distance_km?: number | null } | null | undefined): readonly FailedAttack[] {
+  const on = useAttackStory8045Enabled();
+  return useMemo(() => {
+    const log = timeline as { events?: unknown[] | null; timeline_version?: number | null } | null | undefined;
+    if (!on || !log?.events) return NONE;
+    return failedClimbAttacks8045(log.events, {
+      timelineVersion: log.timeline_version ?? null, climbs: Array.isArray(profile?.climbs) ? profile.climbs : null, distanceKm: profile?.distance_km ?? null,
+    }) as FailedAttack[];
+  }, [on, timeline, profile]);
 }
 
 interface ClimbLike { name?: string | null; crest_km?: number | string | null; length_km?: number | string | null }
