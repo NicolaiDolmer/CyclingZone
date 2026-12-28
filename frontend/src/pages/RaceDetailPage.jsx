@@ -307,6 +307,7 @@ function MarkerTip({ label, className = "", children }) {
 
 // #1499 Deskriptiv udbruds-markør: vises kun for ryttere der var i (morgen-)udbruddet.
 // #6185: holdt hjem = accent-flag; indhentet = dæmpet flag; sat af = rød pil ned.
+/** @param {{ result: any, t: any, history?: any }} props */
 function BreakawayMarker({ result, t, history = null }) {
   const participation = participationForResult(result, history);
   if (!participation) return null;
