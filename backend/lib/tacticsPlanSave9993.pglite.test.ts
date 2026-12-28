@@ -121,11 +121,26 @@ test('#9993 PG: kun ordrer virker; en tom ordreliste og en ugyldig etape afvises
  }finally{await db.close();}
 });
 
-test('#9993 PG: serverens kald uden tidspunkt bruger databasens ur',async()=>{
+test('#9993 PG: låsen falder præcis ved starttidspunktet',async()=>{
  const {db,save,stored}=await fixture();try{
-  await db.exec("UPDATE race_stage_schedule SET scheduled_at=clock_timestamp()+interval '1 day'");
+  await db.exec("UPDATE race_stage_schedule SET scheduled_at='2026-11-11T10:00:01Z' WHERE stage_number=1; UPDATE race_stage_schedule SET scheduled_at='2026-11-11T10:00:00Z' WHERE stage_number=2;");
+  assert.deepEqual(await save([rolePlan(1)],[orderPlan(1,roles('helper'))]),{orders:[1]});
+  const before=await stored();
+  await assert.rejects(save([rolePlan(3)],[orderPlan(2)]),{message:'team_orders_stage_locked',status:409});
+  await assert.rejects(save([rolePlan(2)],[orderPlan(3)]),{message:'stage_roles_stage_locked',status:409});
+  assert.deepEqual(await stored(),before);
+ }finally{await db.close();}
+});
+
+test('#9993 et gem uden tidspunkt sender p_now=null, og databasen bruger sit eget ur',async()=>{
+ const sent:Array<Record<string,unknown>>=[];
+ const supabase={rpc:async(_name:string,args:Record<string,unknown>)=>{sent.push(args);return {data:{roles:[],orders:[1]},error:null};}};
+ for(const at of [null,now])await writeTacticsPlan9993({supabase,teamId:team,raceId:race,rolePlans:[],orderPlans:[orderPlan(1)],now:at});
+ assert.deepEqual(sent.map(args=>args.p_now),[null,now.toISOString()]);
+ // Etaperne ligger i år 2000 og 2100, så udfaldet ikke afhænger af, hvornår prøven kører.
+ const {db,save,stored}=await fixture();try{
+  await db.exec("UPDATE race_stage_schedule SET scheduled_at='2100-01-01T00:00:00Z'; UPDATE race_stage_schedule SET scheduled_at='2000-01-01T00:00:00Z' WHERE stage_number=2;");
   assert.deepEqual(await save([rolePlan(1)],[orderPlan(1,roles('helper'))],null),{orders:[1]});
-  await db.exec("UPDATE race_stage_schedule SET scheduled_at=clock_timestamp()-interval '1 second' WHERE stage_number=2");
   const before=await stored();
   await assert.rejects(save([rolePlan(3)],[orderPlan(2)],null),{message:'team_orders_stage_locked',status:409});
   assert.deepEqual(await stored(),before);
