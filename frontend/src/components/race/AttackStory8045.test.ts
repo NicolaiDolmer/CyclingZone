@@ -20,6 +20,7 @@ import { I18nextProvider } from "react-i18next";
 
 const STUB_PREFIX = "cz-stub:";
 const STUBS: Array<{ name: string; match: RegExp; source: string }> = [
+  { name: "v2ui", match: /\/stagePageV2\/ui\.ts$/, source: "export const SkeletonLines = () => null;" },
   { name: "flags", match: /\/playerFeatureFlags(\.[jt]s)?$/, source: "export const fetchPlayerFeatureFlags = () => new Promise(() => {});" },
 ];
 const loader = registerHooks({
@@ -40,6 +41,7 @@ const loader = registerHooks({
   },
 });
 const mod = await import("./AttackStory8045.tsx");
+const { RiderWhyLine } = await import("./RiderWhy.tsx");
 loader.deregister();
 const { default: AttackStoryReportLine, attackStoryCopyKey, attackStoryFilmLines, attackStoryText, gapWords, riderNames, reportLinesWithAttackStory } = mod;
 
@@ -754,4 +756,34 @@ test("#8045: mærket Dig står lige efter sætningen og kun én gang, også når
   assert.match(html, /3 ryttere er hentet af feltet\. <span[^>]*>Dig<\/span><span/);
   assert.equal(html.match(/>Dig</g)?.length, 1);
   assert.match(html, /<span class="font-semibold">Maes<\/span>/);
+});
+
+test("#8045 · the new Tactics and Why? sentences live with the film's texts, never in the first download", () => {
+  const TACTICS = ["attackOn", "attackOnNamed", "attackPartly", "attackCrackedOnly", "attackFailed", "attackFailedNamed", "attackCaught"];
+  for (const lang of ["en", "da", "fr", "es", "nl"]) {
+    const read = (ns: string) => JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/${ns}.json`, import.meta.url), "utf8"));
+    const film = read("raceFilm"), races = read("races");
+    for (const key of TACTICS) {
+      assert.ok(film.tactics?.[key], `${lang}: raceFilm:tactics.${key}`);
+      assert.equal(races.racePageV6.tacticsAfter.line[key], undefined, `${lang}: ${key} must not be in races`);
+    }
+    for (const key of ["attackFailed", "attackPartly"]) {
+      assert.match(film.why?.[key] ?? "", /\{where\}/, `${lang}: raceFilm:why.${key}`);
+      assert.equal(races.stagePageV2.why.main[key], undefined, `${lang}: ${key} must not be in races`);
+    }
+  }
+});
+
+test("#8045 · Why? shows the two film answers as sentences in every language, never as a raw key", async () => {
+  for (const lng of ["en", "da", "fr", "es", "nl"]) {
+    const i18n = await i18nFor(lng);
+    for (const main of ["attackFailed", "attackPartly"] as const) {
+      const why = { main, where: { kind: "none" }, lead: null, leadWhere: { kind: "none" }, companions: null } as unknown as Parameters<typeof RiderWhyLine>[0]["why"];
+      const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(RiderWhyLine, { id: "w", why })));
+      const text = html.replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'").trim();
+      const said = locale(lng, "raceFilm").why[main].replace("{where}", "");
+      assert.ok(text.includes(said), `${lng} ${main}: ${text}`);
+      assert.doesNotMatch(text, /raceFilm|stagePageV2|why\./);
+    }
+  }
 });

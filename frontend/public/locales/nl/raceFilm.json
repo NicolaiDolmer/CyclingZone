@@ -177,6 +177,19 @@
       }
     }
   },
+  "tactics": {
+    "attackOn": "Valt aan op de klim",
+    "attackOnNamed": "Valt aan op {climb}",
+    "attackPartly": "Rijdt weg van de meesten in de groep, maar niet van iedereen",
+    "attackCrackedOnly": "Raakt leeg na de aanval",
+    "attackFailed": "Probeert aan te vallen, maar komt niet weg",
+    "attackFailedNamed": "Probeert aan te vallen op {climb}, maar komt niet weg",
+    "attackCaught": "De aanval wordt ingehaald"
+  },
+  "why": {
+    "attackFailed": "Hij probeerde aan te vallen{where}, maar kwam niet weg",
+    "attackPartly": "Hij viel aan{where} en reed weg van de meesten in de groep, maar niet van iedereen"
+  },
   "none": "Deze etappe heeft geen koersfilm. De volledige uitslag staat bij Uitslagen.",
   "error": "De koersfilm kon niet worden geladen. De volledige uitslag staat bij Uitslagen."
 }

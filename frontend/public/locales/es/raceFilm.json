@@ -177,6 +177,19 @@
       }
     }
   },
+  "tactics": {
+    "attackOn": "Ataca en la subida",
+    "attackOnNamed": "Ataca en {climb}",
+    "attackPartly": "Deja atrás a la mayoría del grupo, pero no a todos",
+    "attackCrackedOnly": "Se vacía tras el ataque",
+    "attackFailed": "Intenta atacar, pero no consigue irse",
+    "attackFailedNamed": "Intenta atacar en {climb}, pero no consigue irse",
+    "attackCaught": "Es alcanzado tras el ataque"
+  },
+  "why": {
+    "attackFailed": "Intentó atacar{where}, pero no consiguió irse",
+    "attackPartly": "Atacó{where} y dejó atrás a la mayoría del grupo, pero no a todos"
+  },
   "none": "Esta etapa no tiene película de la carrera. El resultado completo está en Resultados.",
   "error": "No se pudo cargar la película de la carrera. El resultado completo está en Resultados."
 }

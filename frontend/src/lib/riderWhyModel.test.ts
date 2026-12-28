@@ -261,9 +261,11 @@ test("teksten baerer aldrig tal, og hvert udfald har en saetning paa alle sprog"
   assert.ok(mains.length > 20 && leads.length > 5);
   for (const lang of ["en", "da", "fr", "es", "nl"]) {
     const why = locale(lang);
-    assert.deepEqual(Object.keys(why.main).sort(), [...mains].sort(), lang);
+    // #8045: de to svar fra filmens udfald ligger i filmens namespace, så de ikke fylder i første indlæsning.
+    const film = JSON.parse(readFileSync(new URL(`../../public/locales/${lang}/raceFilm.json`, import.meta.url), "utf8")).why;
+    assert.deepEqual([...Object.keys(why.main), ...Object.keys(film)].sort(), [...mains].sort(), lang);
     assert.deepEqual(Object.keys(why.lead).sort(), [...leads].sort(), lang);
-    for (const text of [...Object.values(why.main), ...Object.values(why.lead), ...Object.values(why.where), why.attackedWith, why.attackedWithMore] as string[]) {
+    for (const text of [...Object.values(why.main), ...Object.values(film), ...Object.values(why.lead), ...Object.values(why.where), why.attackedWith, why.attackedWithMore] as string[]) {
       assert.doesNotMatch(text, /\d|\{\{/, `${lang}: ${text}`);
       assert.doesNotMatch(text, /\{(km|gap|time|seconds|rank)\b/, `${lang}: ${text}`);
     }

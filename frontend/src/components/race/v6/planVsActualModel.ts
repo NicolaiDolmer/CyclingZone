@@ -90,6 +90,8 @@ type RawEvent = { type?: string; km?: number; params?: Rec | null } & Rec;
 
 const LEADER_ROLES = ["captain", "co_captain", "sprint_captain"];
 const CLIMB_ATTACKS = new Set(["all_out_gain", "all_out_cracked"]);
+/** Teksterne, der kun bruges med filmens udfald (#8045). De ligger i filmens namespace, så de ikke fylder i første indlæsning. */
+const FILM_LINES = new Set(["attackOn", "attackPartly", "attackCrackedOnly", "attackFailed", "attackCaught"]);
 
 const OUTCOME_TO_MARK: Record<string, StepMark> = {
   done: "seen",
@@ -144,8 +146,10 @@ const SAME_PLACE_KM = 0.051;
  * `within` afgør om linjen hører til trinnet (efter motorens eget stempel).
  */
 function climbAttackLines(shown: readonly SpanTimelineEvent[], riderId: string, within: (km: number) => boolean, facts: readonly AttackFact[] = []): { lines: StepLine[]; held: boolean | null } | null {
-  const line = (key: string, km: number | null, climb?: string | null): StepLine => (climb
-    ? { key: `racePageV6.tacticsAfter.line.${key}Named`, params: { climb }, km } : { key: `racePageV6.tacticsAfter.line.${key}`, km });
+  const line = (key: string, km: number | null, climb?: string | null): StepLine => {
+    const base = FILM_LINES.has(key) ? "raceFilm:tactics" : "racePageV6.tacticsAfter.line";
+    return climb ? { key: `${base}.${key}Named`, params: { climb }, km } : { key: `${base}.${key}`, km };
+  };
   const mine = shown.filter((e) => CLIMB_ATTACKS.has(e.type ?? "") && str(e.params?.rider_id) === riderId);
   const lines: StepLine[] = [];
   let held: boolean | null = null;

@@ -68,13 +68,6 @@
         "attackFoot": "Attacks at the foot of the last climb",
         "attackFootNamed": "Attacks at the foot of {climb}",
         "attackHeld": "Holds the attack to the top",
-        "attackOn": "Attacks on the climb",
-        "attackOnNamed": "Attacks on {climb}",
-        "attackPartly": "Rides away from most of the group, but not everyone",
-        "attackCrackedOnly": "Runs empty after the attack",
-        "attackFailed": "Tries to attack, but cannot get clear",
-        "attackFailedNamed": "Tries to attack on {climb}, but cannot get clear",
-        "attackCaught": "The attack is caught",
         "attackCracked": "Runs empty after the attack and is dropped"
       }
     }
@@ -470,8 +463,6 @@
         "crack": "He cracked{where} and lost contact with the front",
         "allOut": "He went all out{where} and ran empty",
         "allOutGain": "He went all out{where} and gained time",
-        "attackFailed": "He tried to attack{where} but could not get clear",
-        "attackPartly": "He attacked{where} and rode away from most of the group, but not everyone",
         "crashLoss": "He lost time in a crash{where}",
         "mechanicalLoss": "He lost time to a mechanical{where}",
         "incidentLoss": "He lost time to an incident{where}",
@@ -1488,46 +1479,6 @@
       "jerseyShortcutAction": "Make captain",
       "jerseyShortcutSaving": "Saving…",
       "jerseyShortcutError": "Could not save. Try again."
-    },
-    "overview": {
-      "gap": "Gap",
-      "latest": "Latest from the road",
-      "whereYouStand": "Where you stand",
-      "whereYouStandHelp": "General classification after stage {done}. Stage {running} is still on the road.",
-      "whereYouStandHelpOneDay": "The race is on the road.",
-      "noStandingsYet": "No classification yet. It shows up when the first stage is in.",
-      "topOf": "Top 6 of {count}",
-      "today": "Today · stage {number}",
-      "howItEnded": "How it ended",
-      "howItEndedHelp": "Final general classification.",
-      "otherClassifications": "Points, mountains and team classifications are in Results.",
-      "openResults": "Open results",
-      "latestStageResultHint": "See who won stage {number} and how it played out.",
-      "latestStageResultCta": "Stage {number} result",
-      "raceIsDone": "Nothing left to set. The race is done.",
-      "beforeFlag": "Before the flag",
-      "beforeFlagHelp": "What is still open on this race.",
-      "nextDecision": "Your next decision",
-      "nextDecisionHelp": "The stages you can still set tactics for.",
-      "stageTactics": "Stage {number} tactics",
-      "raceDayTactics": "Race day tactics",
-      "somethingSet": "Set",
-      "nothingSet": "Nothing set",
-      "nothingLeft": "Nothing left to set on this race.",
-      "nothingSetNote": "Nothing set means they ride their roles.",
-      "setStageTactics": "Set stage {number} tactics",
-      "setRaceDayTactics": "Set race day tactics",
-      "check": {
-        "teamPicked": "Team picked",
-        "rolesSet": "Roles set for the race",
-        "firstStage": "Tactics for stage 1",
-        "laterStages": "Stages {from}–{to}"
-      },
-      "checkValue": {
-        "picked": "{count, plural, one {# rider} other {# riders}}",
-        "rolesDone": "Captain set",
-        "laterStages": "Open until each stage locks"
-      }
     }
   },
   "strategy": {

@@ -68,13 +68,6 @@
         "attackFoot": "Valt aan aan de voet van de laatste klim",
         "attackFootNamed": "Valt aan aan de voet van {climb}",
         "attackHeld": "Houdt de aanval vol tot de top",
-        "attackOn": "Valt aan op de klim",
-        "attackOnNamed": "Valt aan op {climb}",
-        "attackPartly": "Rijdt weg van de meesten in de groep, maar niet van iedereen",
-        "attackCrackedOnly": "Raakt leeg na de aanval",
-        "attackFailed": "Probeert aan te vallen, maar komt niet weg",
-        "attackFailedNamed": "Probeert aan te vallen op {climb}, maar komt niet weg",
-        "attackCaught": "De aanval wordt ingehaald",
         "attackCracked": "Raakt leeg na de aanval en wordt gelost"
       }
     }
@@ -489,8 +482,6 @@
         "crack": "Hij knapte{where} en verloor het contact met de kop",
         "allOut": "Hij ging volle bak{where} en reed zich leeg",
         "allOutGain": "Hij ging volle bak{where} en won tijd",
-        "attackFailed": "Hij probeerde aan te vallen{where}, maar kwam niet weg",
-        "attackPartly": "Hij viel aan{where} en reed weg van de meesten in de groep, maar niet van iedereen",
         "crashLoss": "Hij verloor tijd door een val{where}",
         "mechanicalLoss": "Hij verloor tijd door pech{where}",
         "incidentLoss": "Hij verloor tijd door een incident{where}",
@@ -1507,46 +1498,6 @@
       "jerseyShortcutAction": "Kopman maken",
       "jerseyShortcutSaving": "Opslaan…",
       "jerseyShortcutError": "Opslaan is niet gelukt. Probeer het opnieuw."
-    },
-    "overview": {
-      "gap": "Achterstand",
-      "latest": "Het laatste van onderweg",
-      "whereYouStand": "Waar je staat",
-      "whereYouStandHelp": "Algemeen klassement na etappe {done}. Etappe {running} is nog onderweg.",
-      "whereYouStandHelpOneDay": "De koers is onderweg.",
-      "noStandingsYet": "Nog geen klassement. Het verschijnt zodra de eerste etappe binnen is.",
-      "topOf": "Top 6 van {count}",
-      "today": "Vandaag · etappe {number}",
-      "howItEnded": "Hoe het afliep",
-      "howItEndedHelp": "Eindstand van het algemeen klassement.",
-      "otherClassifications": "Punten-, berg- en ploegenklassementen staan bij Uitslagen.",
-      "openResults": "Uitslagen openen",
-      "latestStageResultHint": "Zie wie etappe {number} won en hoe het verliep.",
-      "latestStageResultCta": "Uitslag etappe {number}",
-      "raceIsDone": "Er valt niets meer in te stellen. De koers is afgelopen.",
-      "beforeFlag": "Voor de vlag valt",
-      "beforeFlagHelp": "Wat er nog openstaat voor deze koers.",
-      "nextDecision": "Je volgende beslissing",
-      "nextDecisionHelp": "De etappes waarvoor je nog tactiek kunt instellen.",
-      "stageTactics": "Tactiek etappe {number}",
-      "raceDayTactics": "Tactiek koersdag",
-      "somethingSet": "Ingesteld",
-      "nothingSet": "Niets ingesteld",
-      "nothingLeft": "Er valt niets meer in te stellen voor deze koers.",
-      "nothingSetNote": "Niets ingesteld betekent dat ze hun rollen rijden.",
-      "setStageTactics": "Tactiek voor etappe {number} instellen",
-      "setRaceDayTactics": "Tactiek voor de koersdag instellen",
-      "check": {
-        "teamPicked": "Team gekozen",
-        "rolesSet": "Rollen ingesteld voor de koers",
-        "firstStage": "Tactiek voor etappe 1",
-        "laterStages": "Etappes {from}–{to}"
-      },
-      "checkValue": {
-        "picked": "{count, plural, one {# renner} other {# renners}}",
-        "rolesDone": "Kopman ingesteld",
-        "laterStages": "Open tot elke etappe vergrendelt"
-      }
     }
   },
   "strategy": {

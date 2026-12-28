@@ -177,6 +177,19 @@
       }
     }
   },
+  "tactics": {
+    "attackOn": "Attacks on the climb",
+    "attackOnNamed": "Attacks on {climb}",
+    "attackPartly": "Rides away from most of the group, but not everyone",
+    "attackCrackedOnly": "Runs empty after the attack",
+    "attackFailed": "Tries to attack, but cannot get clear",
+    "attackFailedNamed": "Tries to attack on {climb}, but cannot get clear",
+    "attackCaught": "The attack is caught"
+  },
+  "why": {
+    "attackFailed": "He tried to attack{where} but could not get clear",
+    "attackPartly": "He attacked{where} and rode away from most of the group, but not everyone"
+  },
   "none": "This stage has no race film. The full result is in Results.",
   "error": "The race film could not be loaded. The full result is in Results."
 }

@@ -177,6 +177,19 @@
       }
     }
   },
+  "tactics": {
+    "attackOn": "Angriber på stigningen",
+    "attackOnNamed": "Angriber på {climb}",
+    "attackPartly": "Kører fra de fleste i gruppen, men ikke fra alle",
+    "attackCrackedOnly": "Løber tør efter angrebet",
+    "attackFailed": "Prøver at angribe, men kommer ikke fri",
+    "attackFailedNamed": "Prøver at angribe på {climb}, men kommer ikke fri",
+    "attackCaught": "Angrebet bliver hentet"
+  },
+  "why": {
+    "attackFailed": "Han prøvede at angribe{where}, men kom ikke fri",
+    "attackPartly": "Han angreb{where} og kørte fra de fleste i gruppen, men ikke fra alle"
+  },
   "none": "Etapen har ingen løbsfilm. Hele resultatet står under Resultater.",
   "error": "Løbsfilmen kunne ikke hentes. Hele resultatet står under Resultater."
 }

@@ -74,11 +74,13 @@ const NONE: readonly AttackFact[] = [];
 /** Filmens udfald på stigningerne, til taktikfanen og Hvorfor?, så siden aldrig siger to ting. Slukket = ingen. */
 export function useAttackFacts8045(timeline: unknown, profile: { climbs?: unknown; distance_km?: number | null } | null | undefined): readonly AttackFact[] {
   const on = useAttackStory8045Enabled();
+  // Svarene bruger filmens tekster, så de gives først, når teksterne er hentet. Slukket hentes intet.
+  const { ready } = useTranslation(on ? "raceFilm" : "races");
   return useMemo(() => {
     const log = timeline as { events?: unknown[] | null; timeline_version?: number | null } | null | undefined;
-    if (!on || !log?.events) return NONE;
+    if (!on || !ready || !log?.events) return NONE;
     return climbAttackFacts8045(log.events, { timelineVersion: log.timeline_version ?? null, climbs: Array.isArray(profile?.climbs) ? profile.climbs : null, distanceKm: profile?.distance_km ?? null }) as AttackFact[];
-  }, [on, timeline, profile]);
+  }, [on, ready, timeline, profile]);
 }
 
 interface ClimbLike { name?: string | null; crest_km?: number | string | null; length_km?: number | string | null }

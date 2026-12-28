@@ -61,7 +61,9 @@ export function RiderWhyLine({ id, why, inList = false }: { id: string; why: Rid
   const placeText = usePlaceText();
   let body = <SkeletonLines lines={1} />;
   if (why) {
-    const main = t(`stagePageV2.why.main.${why.main}`, { where: placeText(why.where) });
+    // #8045: de to svar, der kun kommer fra filmens udfald, ligger i filmens namespace (hentet i useAttackFacts8045).
+    const film = why.main === "attackFailed" || why.main === "attackPartly";
+    const main = t(film ? `raceFilm:why.${why.main}` : `stagePageV2.why.main.${why.main}`, { where: placeText(why.where) });
     const lead = why.lead ? t(`stagePageV2.why.lead.${why.lead}`, { where: placeText(why.leadWhere) }) : null;
     const told = lead ? t("stagePageV2.why.withLead", { main, lead }) : t("stagePageV2.why.alone", { main });
     const companions = why.companions

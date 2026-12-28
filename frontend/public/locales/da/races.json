@@ -68,13 +68,6 @@
         "attackFoot": "Angriber ved foden af sidste stigning",
         "attackFootNamed": "Angriber ved foden af {climb}",
         "attackHeld": "Holder angrebet til toppen",
-        "attackOn": "Angriber på stigningen",
-        "attackOnNamed": "Angriber på {climb}",
-        "attackPartly": "Kører fra de fleste i gruppen, men ikke fra alle",
-        "attackCrackedOnly": "Løber tør efter angrebet",
-        "attackFailed": "Prøver at angribe, men kommer ikke fri",
-        "attackFailedNamed": "Prøver at angribe på {climb}, men kommer ikke fri",
-        "attackCaught": "Angrebet bliver hentet",
         "attackCracked": "Løber tør efter angrebet og bliver sat"
       }
     }
@@ -470,8 +463,6 @@
         "crack": "Han sprak{where} og mistede kontakten til fronten",
         "allOut": "Han kørte alt ud{where} og kørte sig tom",
         "allOutGain": "Han kørte alt ud{where} og vandt tid",
-        "attackFailed": "Han prøvede at angribe{where}, men kom ikke fri",
-        "attackPartly": "Han angreb{where} og kørte fra de fleste i gruppen, men ikke fra alle",
         "crashLoss": "Han tabte tid i et styrt{where}",
         "mechanicalLoss": "Han tabte tid på en defekt{where}",
         "incidentLoss": "Han tabte tid på et uheld{where}",
@@ -1488,46 +1479,6 @@
       "jerseyShortcutAction": "Gør til kaptajn",
       "jerseyShortcutSaving": "Gemmer…",
       "jerseyShortcutError": "Kunne ikke gemme. Prøv igen."
-    },
-    "overview": {
-      "gap": "Tid",
-      "latest": "Seneste fra vejen",
-      "whereYouStand": "Sådan står du",
-      "whereYouStandHelp": "Samlet stilling efter etape {done}. Etape {running} kører stadig.",
-      "whereYouStandHelpOneDay": "Løbet kører.",
-      "noStandingsYet": "Ingen stilling endnu. Den dukker op, når første etape er kørt.",
-      "topOf": "Top 6 af {count}",
-      "today": "I dag · etape {number}",
-      "howItEnded": "Sådan endte det",
-      "howItEndedHelp": "Endeligt samlet klassement.",
-      "otherClassifications": "Point-, bjerg- og holdklassement ligger under Resultater.",
-      "openResults": "Åbn resultater",
-      "latestStageResultHint": "Se hvem der vandt etape {number}, og hvordan den forløb.",
-      "latestStageResultCta": "Resultat af etape {number}",
-      "raceIsDone": "Der er ikke mere at sætte. Løbet er kørt.",
-      "beforeFlag": "Før flaget",
-      "beforeFlagHelp": "Hvad der stadig står åbent i det her løb.",
-      "nextDecision": "Dit næste valg",
-      "nextDecisionHelp": "De etaper, du stadig kan sætte taktik på.",
-      "stageTactics": "Taktik til etape {number}",
-      "raceDayTactics": "Taktik til løbsdagen",
-      "somethingSet": "Sat",
-      "nothingSet": "Intet valgt",
-      "nothingLeft": "Der er ikke mere at sætte i det her løb.",
-      "nothingSetNote": "Intet valgt betyder, at de kører deres roller.",
-      "setStageTactics": "Sæt taktik til etape {number}",
-      "setRaceDayTactics": "Sæt taktik til løbsdagen",
-      "check": {
-        "teamPicked": "Hold udtaget",
-        "rolesSet": "Roller sat for løbet",
-        "firstStage": "Taktik til etape 1",
-        "laterStages": "Etape {from}–{to}"
-      },
-      "checkValue": {
-        "picked": "{count, plural, one {# rytter} other {# ryttere}}",
-        "rolesDone": "Kaptajn sat",
-        "laterStages": "Åbne indtil hver etape låser"
-      }
     }
   },
   "strategy": {

@@ -177,6 +177,19 @@
       }
     }
   },
+  "tactics": {
+    "attackOn": "Attaque dans la montée",
+    "attackOnNamed": "Attaque dans {climb}",
+    "attackPartly": "Distance la plupart du groupe, mais pas tout le monde",
+    "attackCrackedOnly": "Se vide après l'attaque",
+    "attackFailed": "Tente d'attaquer, mais ne parvient pas à se détacher",
+    "attackFailedNamed": "Tente d'attaquer dans {climb}, mais ne parvient pas à se détacher",
+    "attackCaught": "Est repris après l'attaque"
+  },
+  "why": {
+    "attackFailed": "Il a tenté d'attaquer{where} mais n'est pas parvenu à se détacher",
+    "attackPartly": "Il a attaqué{where} et a distancé la plupart du groupe, mais pas tout le monde"
+  },
   "none": "Cette étape n'a pas de film de la course. Le résultat complet est dans Résultats.",
   "error": "Le film de la course n'a pas pu être chargé. Le résultat complet est dans Résultats."
 }
