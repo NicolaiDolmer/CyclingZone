@@ -14,6 +14,9 @@ async function prepare(page: Page) {
   await page.route("**/auth/v1/token?**", (route: Route) => json(route, {
     access_token: TOKEN, token_type: "bearer", expires_in: 3600, refresh_token: "e2e-refresh-token", user: TEST_USER,
   }));
+  // Et svar med alt slukket deles ikke, så prøven har én kontakt tændt som i spillet.
+  await page.route("**/api/display-flags", (route: Route) => (
+    route.request().method() === "GET" ? json(route, { youth_squad_pages: true }) : route.fallback()));
   await page.route("**/api/presence", (route: Route) => (
     route.request().method() === "POST" ? json(route, { ok: true, online_count: 3 }) : route.fallback()));
 }
