@@ -197,6 +197,7 @@ function fetchStageResultRows(raceId, stageNumber) {
 // kategoriserede stigninger (det gør ægte klassikere også — Koppenberg, Poggio),
 // men der må ikke stå point på spil. Backendens racePassages.js gater allerede
 // korrekt på isStageRace; det var kun fladen der lovede noget den ikke indfrier.
+/** @param {{ profile: any, stageLabel?: any, passages: any, tier: any, hasClassifications?: boolean }} props */
 function StageProfileSlot({ profile, stageLabel, passages, tier, hasClassifications = true }) {
   if (hasRouteData(profile)) {
     return <StageProfileCard profile={profile} stageLabel={stageLabel} passages={passages} tier={tier} hasClassifications={hasClassifications} />;
@@ -2585,10 +2586,12 @@ function V6ResultsControlsSpace() {
 }
 
 /** #8501: "Hvorfor?" lige efter navnet på computer, uden for navnets link, så rækken forbliver én linje. */
+/** @param {{ after?: import("react").ReactNode, children: import("react").ReactNode }} props */
 function BesideName({ after = null, children }) {
   return after ? <div className="@2xl/results:flex @2xl/results:items-center @2xl/results:gap-x-1"><div className="min-w-0">{children}</div>{after}</div> : children;
 }
 
+/** @param {{ teamId?: string | null, teamName?: string | null, reason?: string | null, button?: import("react").ReactNode }} props */
 function NameSubline({ teamId = null, teamName = null, reason = null, button = null }) {
   if (!teamName && !reason && !button) return null;
   return (
@@ -2622,7 +2625,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
   const [openAlways, setOpenAlways] = useUiPref("race_results_all", false, searchable);
   const expanded = searchable ? openAlways : openHere;
   const setExpanded = searchable ? setOpenAlways : setOpenHere;
-  const listToggleRef = useRef(null);
+  const listToggleRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
   // #7860: søgning og "Mit hold" kun i v6 (searchable). Uden filter er listen uændret;
   // kolonnerne afgøres af hele listen, så de ikke hopper mens man søger.
   // #7865: med sharedMine er "Mit hold" holdvælgerens valg (ét valg, ikke to filtre).
@@ -2931,8 +2934,8 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
                       {isRiderList ? t("stagePageV2.yourDay.yourRiders") : t("detail.teamFilter.mine")}
                     </th>
                   </tr>
-                  {view.ownRows.map(resultRow)}
-                  {view.ownDnfRows.map(dnfRow)}
+                  {view?.ownRows.map(resultRow)}
+                  {view?.ownDnfRows.map(dnfRow)}
                   {noOwnRiders && (
                     <tr><td colSpan={allCols} className="ps-3 pe-3 sm:px-4 py-2.5 text-sm text-cz-3">{t("stagePageV2.yourDay.noRiders")}</td></tr>
                   )}
