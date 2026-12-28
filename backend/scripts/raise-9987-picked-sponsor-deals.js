@@ -33,7 +33,7 @@ import { isDeepStrictEqual, parseArgs } from "node:util";
 
 import { renownTarget } from "../lib/renownEngine.js";
 import { generateOffers, FULL_CALENDAR_DAYS } from "../lib/sponsorOffers.js";
-import { fetchAllRows } from "../lib/supabasePagination.js";
+import { readAll } from "../lib/readAll.ts";
 
 const pricesOf = (row) => ({
   guaranteed_base: row.guaranteed_base,
@@ -152,17 +152,15 @@ async function loadInputs(supabase, seasonNumber) {
   if (lastCompleted?.status !== "completed" || running?.status !== "active") {
     throw new Error("Scriptet må kun køre, mens sæsonen før den nye aftale er i gang");
   }
-  const standings = await fetchAllRows(() => supabase
+  const standings = await readAll(() => supabase
     .from("season_standings")
     .select("id, team_id, division, rank_in_division, total_points")
-    .eq("season_id", lastCompleted.id)
-    .order("id"));
-  const contracts = await fetchAllRows(() => supabase
+    .eq("season_id", lastCompleted.id));
+  const contracts = await readAll(() => supabase
     .from("sponsor_contracts")
     .select("*")
     .eq("status", "pending")
-    .eq("start_season", seasonNumber)
-    .order("id"));
+    .eq("start_season", seasonNumber));
   const days = Number(running.race_days_total);
   return { standings, contracts, calendarDays: days > 0 ? days : FULL_CALENDAR_DAYS };
 }
