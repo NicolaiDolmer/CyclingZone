@@ -14,7 +14,8 @@ const belowSideColumn = async (page: Page, oneDay: boolean) => {
 };
 const showAll = (page: Page) => page.getByRole("button", { name: /^Vis alle \d+/ });
 const noOverflow = async (page: Page) => {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  // Safari måler siden for bred i under 0,1 sekund, når vinduet skifter størrelse.
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   expect(await list(page).evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
 };
 
