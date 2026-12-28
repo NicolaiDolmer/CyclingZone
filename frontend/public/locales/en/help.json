@@ -52,7 +52,7 @@
       },
       "whatBoard": {
         "title": "What does the board do?",
-        "text": "The board sets targets for your team and follows your season live: satisfaction now updates after every race weekend (it moves at most 5 points per weekend) towards what a full season evaluation would give. Satisfaction determines your sponsor modifier, i.e. how much of the sponsor income gets paid out, and the modifier follows satisfaction live. Hard consequences (salary cap, signing restriction, forced sale) are only evaluated at two predictable checkpoints: mid-season and season end. You cannot be fired; consequences are graduated and always predictable. You can follow this race by race in the plan details on the Board page, where a weekend-by-weekend history shows whether satisfaction went up or down and which goal area drove it."
+        "text": "The board sets targets for your team and follows your season live: satisfaction now updates after every race weekend (it moves at most 5 points per weekend) towards what a full season evaluation would give. Satisfaction determines your sponsor modifier, i.e. how much of the sponsor income gets paid out, and the modifier follows satisfaction live. Hard consequences (salary cap, signing restriction, sponsor pullout) are only evaluated at two predictable checkpoints: mid-season and season end. You cannot be fired; consequences are graduated and always predictable. You can follow this race by race in the plan details on the Board page, where a weekend-by-weekend history shows whether satisfaction went up or down and which goal area drove it."
       },
       "season1Baseline": {
         "title": "Your board is open from day one",
@@ -75,7 +75,7 @@
         "text": "When your team is created you pick one of 5 club DNA archetypes before the board is assembled: Scandinavian development team, Italian classics traditionalist, Sprint-focused commercial, French climber heritage, British all-rounder. DNA affects three things: (1) 5-year plans get an extra tradition target (e.g. a podium in a classic, incl. Monuments, for italian_classics), (2) targets matching DNA priorities get boosted satisfaction bonus and penalty, (3) board members and future chairman swaps tip towards matching archetypes. You can still change your DNA until your first season ends; after that it's locked in. Switching re-assigns your board members and target weighting."
       },
       "consequenceTiers": {
-        "title": "Consequence tiers (6 layers)",
+        "title": "Consequence tiers (5 layers)",
         "rows": [
           [
             "Layer",
@@ -99,16 +99,11 @@
           ],
           [
             "4",
-            "Satisfaction <15%",
-            "Forced sale: your lowest-value rider is listed automatically. High-profile riders and riders with very high market value are protected."
-          ],
-          [
-            "5",
             "<10% or 2× plan expiry below 30%",
             "Sponsor pullout: −10% sponsor for one season"
           ],
           [
-            "6 (positive)",
+            "5 (positive)",
             ">75% satisfaction + ≥75% targets met",
             "Bonus offer: +200K for one extra target"
           ]
@@ -568,7 +563,7 @@
       },
       "raceCentre": {
         "title": "Race Centre",
-        "text": "The Race Centre gathers all of today's racing on one page. Your own races come first: live races show the latest action and a Watch live entry, upcoming races show a countdown and whether your lineup is ready, and finished races show the podium plus your best rider. An Around the divisions strip below shows today's results elsewhere. You will find it in the menu under Races."
+        "text": "The Race Centre gathers all of today's racing on one page. Your live race is at the top with the stage profile. In road stages you also see the gap to the peloton and where your riders are. With no live race, you see your next one and whether your line-up is ready. The rest of your day follows, and finished races show the top three and your best rider. Under You also follow, choose which other divisions to see. Open Around the divisions for all other races today."
       },
       "finalKilometre": {
         "title": "The Final Kilometre",
@@ -2388,7 +2383,7 @@
     },
     "boardUnsatisfiedConsequences": {
       "q": "What happens when the board is very unhappy, can I be fired?",
-      "a": "You cannot be fired. As satisfaction falls, the board responds gradually: first with a salary cap, then restrictions on signings, a forced sale, and pressure on the sponsor deal. A forced sale lists your lowest-value unprotected rider at market value. High-profile riders and riders with very high market value are protected. You can see active consequences on the Board page, and serious changes send you a notification. If satisfaction rises again, the lighter restrictions are lifted."
+      "a": "You cannot be fired. As satisfaction falls, the board responds gradually: first with a salary cap, then restrictions on signings, and pressure on the sponsor deal. Low satisfaction never forces you to sell a rider. You can see active consequences on the Board page, and serious changes send you a notification. If satisfaction rises again, the lighter restrictions are lifted."
     },
     "bonusOffer": {
       "q": "What is the bonus offer I just got from the board?",

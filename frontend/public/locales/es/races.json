@@ -14,7 +14,7 @@
       "team": "Equipo",
       "start": "Lista de salida"
     },
-    "mode": { "aria": "Vista de la etapa", "story": "Historia · película y crónica", "results": "Resultados · lista completa" },
+    "mode": { "aria": "Vista de la etapa", "story": "Historia · película y crónica", "results": "Resultados · puestos" },
     "hero": {
       "stageLocks": "La etapa {number} se cierra a las {time} · {countdown}",
       "locks": "Se cierra a las {time} · {countdown}",
@@ -309,9 +309,6 @@
       "empty": "No tienes ciclistas en esta carrera."
     },
     "cta": {
-      "setTactics": "Fijar tácticas para la etapa {number} · {done} de {total} hechas",
-      "setTacticsLocks": "Fijar tácticas para la etapa {number} · {done} de {total} hechas · se bloquea {time}",
-      "setTacticsOneDay": "Fijar tácticas · {done} de {total} hechas",
       "fullResult": "Resultado completo"
     },
     "favourites": {
@@ -606,8 +603,7 @@
       "riderLabel": "Ciclista",
       "earlier": "Antes",
       "later": "Después",
-      "windowStatus": "Días {first}-{last} de {total}",
-      "gameDay": "Día {day}"
+      "windowStatus": "Días {first}-{last} de {total}"
     },
     "lens": {
       "entries": "Inscripciones",
@@ -2503,5 +2499,14 @@
     "long": "Está muy cansado y esta etapa no le va bien. Podría quedar fuera de control. Ponlo en Grupeta o Llegar tranquilo a meta, y no le des una tarea más dura el mismo día.",
     "outShort": "Demasiado cansado",
     "outLong": "Fuera de control. Estaba muy cansado y la etapa no le iba bien."
+  },
+  "tacticsButton": {
+    "set": "Fijar tácticas",
+    "saved": "Tácticas guardadas · Editar tácticas",
+    "captain": "Elige un jefe de filas",
+    "riders": "Elige corredores",
+    "loading": "Tácticas",
+    "forStage": "Etapa {number}: {label}",
+    "locks": "{label} · se bloquea {time}"
   }
 }

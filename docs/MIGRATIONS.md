@@ -1,6 +1,6 @@
 # Migrations — idempotency rule (#401)
 
-> Forward-state of prod is **replayed** from `database/2026-*.sql` by
+> Forward-state of prod is **replayed** from `database/YYYY-*.sql` by
 > [`.github/workflows/auto-migrate.yml`](../.github/workflows/auto-migrate.yml)
 > (applied files tracked in the `schema_migrations` table). Every new migration
 > must be **idempotent**: re-running it is a no-op, not an error.
@@ -27,7 +27,7 @@ disaster-recovery snapshots** — they are kept, not replaced by this rule.
 
 ## The rule
 
-Every `CREATE …` / `ALTER … ADD …` in a new `database/2026-*.sql` migration must
+Every `CREATE …` / `ALTER … ADD …` in a new `database/YYYY-*.sql` migration must
 carry an idempotency guard. The CI guard
 [`scripts/lint-migration-idempotency.mjs`](../scripts/lint-migration-idempotency.mjs)
 enforces it (job `migration-idempotency` in `ci.yml`, and at commit time via
@@ -133,7 +133,7 @@ to migrations and index builds, and a burst of failed consent saves to a
 REVOKE/GRANT window. The CI guard
 [`scripts/lint-migration-locks.mjs`](../scripts/lint-migration-locks.mjs)
 (same job as the idempotency guard) enforces four rules on new
-`database/2026-*.sql` files:
+`database/YYYY-*.sql` files:
 
 | Rule | Requirement |
 |------|-------------|
@@ -154,7 +154,7 @@ to list raw findings).
 ## Local commands
 
 ```bash
-npm run lint:migrations        # run the guard over database/2026-*.sql
+npm run lint:migrations        # run the guard over database/YYYY-*.sql
 npm run test:lint-migrations   # unit tests for the guard
 ```
 

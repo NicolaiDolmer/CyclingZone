@@ -238,8 +238,10 @@ export async function setTeamSquadTrainOnly(
   // Raekken foerst: fra dette oejeblik afviser manuel tilmelding og assistenten
   // springer truppen over, saa en samtidig sweep ikke kan skrive nye raekker ind
   // i et loeb vi rydder lige nedenfor.
+  // #8931: hvert valg faar sit eget created_at, ogsaa naar truppen allerede staar paa "Train only".
+  // Koeen (settle_youth_seat) kan kun dér se, at valget er nyere end tilmeldingen.
   const { error: upsertError } = (await supabase.from(YOUTH_RACE_OPT_OUT_TABLE)
-    .upsert({ team_id: team.id, squad }, { onConflict: "team_id,squad", ignoreDuplicates: true })) as Result<unknown>;
+    .upsert({ team_id: team.id, squad, created_at: clock().toISOString() }, { onConflict: "team_id,squad" })) as Result<unknown>;
   if (upsertError) {
     if (isMissingOptOutTable(upsertError)) throw unavailable();
     throw new Error(`${YOUTH_RACE_OPT_OUT_TABLE} upsert: ${upsertError.message}`);

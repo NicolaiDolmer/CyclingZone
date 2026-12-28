@@ -46,14 +46,14 @@ export function rowDetail(race: CentreRace, own: boolean, selection: SelectionSt
   if (!own || race.state === "cancelled") return null;
   const absence = race.absence ?? selection?.absence;
   if (absence) return t(`racehub.status.${absence}`);
-  if (race.state !== "upcoming") return race.riding ? null : t("raceCentre.v2.notRiding");
+  if (!race.open) return race.riding ? null : t("raceCentre.v2.notRiding");
   if (selection === undefined) return undefined;
   if (selection === null) return t("raceCentre.card.lineupUnknown");
   return t(selection.complete ? "raceCentre.card.lineupReady" : "raceCentre.card.lineupIncomplete", { selected: selection.selected, max: selection.max });
 }
 
 /** Løb uden egne ryttere har en stille indgang (ejer-valg 1A). */
-export const isQuiet = (race: CentreRace, own: boolean): boolean => !own || (race.state !== "upcoming" && race.riderIds.length === 0);
+export const isQuiet = (race: CentreRace, own: boolean): boolean => !own || (!race.open && race.riderIds.length === 0);
 
 /** Løbets navn er et link som på det gamle Løbscenter; mindst 44 px højt på touch uden at fylde mere. */
 export const NAME_LINK = "hover:text-cz-accent-t pointer-coarse:-my-3 pointer-coarse:py-3";
@@ -62,7 +62,7 @@ export const NAME_LINK = "hover:text-cz-accent-t pointer-coarse:-my-3 pointer-co
 export function raceAction(race: CentreRace, own: boolean, selection: SelectionStatus | null | undefined, t: TFunction): string | undefined {
   if (race.state === "finished") return t("raceCentre.action.fullResult");
   if (race.state === "live") return t(isQuiet(race, own) ? "raceCentre.action.viewRace" : "raceCentre.action.watchLive");
-  if (race.state === "cancelled" || !own || race.absence || selection?.absence) return t("raceCentre.action.viewRace");
+  if (!race.open || !own || selection?.absence) return t("raceCentre.action.viewRace");
   if (selection === undefined) return undefined;
-  return t(selection && !selection.complete ? "raceCentre.v2.pickRiders" : "raceCentre.action.reviewTactics");
+  return t(selection && !selection.complete && !selection.locked ? "raceCentre.v2.pickRiders" : "raceCentre.action.reviewTactics");
 }

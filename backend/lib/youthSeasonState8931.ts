@@ -157,8 +157,8 @@ export async function loadYouthSeasonState({ supabase, targetSeason, now = new D
   const today: string = copenhagenDateString(now);
   const from = (table: string, columns: string) => (supabase.from(table) as Filterable).select(columns);
   // Et hold kan have valgt "Train only" for begge trupper, så holdet er kun en entydig nøgle pr. trup.
-  const optOutsFor = (squad: YouthSquad) => readAll<{ team_id: string; squad: string }>(
-    () => from("team_youth_race_opt_outs", "team_id, squad").eq("squad", squad), { key: "team_id" });
+  const optOutsFor = (squad: YouthSquad) => readAll<{ team_id: string; squad: string; created_at: string | null }>(
+    () => from("team_youth_race_opt_outs", "team_id, squad, created_at").eq("squad", squad), { key: "team_id" });
   const withQueue = targetSeason >= FIRST_SEASON_WITH_QUEUE || await isYouthJoinOpen(supabase, { engineWrite: true });
   const [seasons, pools, teams, riders, injured, leaving, standings, signUps, ...optOuts] = await Promise.all([
     readAll<{ id: string; number: number; status: string }>(() => from("seasons", "id, number, status")),
@@ -168,7 +168,7 @@ export async function loadYouthSeasonState({ supabase, targetSeason, now = new D
     readAll<{ rider_id: string }>(() => from("rider_condition", "rider_id").gte("injured_until", today), { key: "rider_id" }),
     readAll<{ id: string; rider_id: string }>(() => from(PENDING_RELEASES_TABLE, "id, rider_id").eq("status", "pending")),
     readAll<StandingRow>(() => from("youth_season_standings", "id, team_id, squad, season_id, total_points, races")),
-    withQueue ? readAll<{ id: string; team_id: string; squad: string }>(() => from("youth_seat_requests", "id, team_id, squad").eq("status", "waiting")) : [],
+    withQueue ? readAll<{ id: string; team_id: string; squad: string; train_only_since: string | null }>(() => from("youth_seat_requests", "id, team_id, squad, train_only_since").eq("status", "waiting")) : [],
     ...YOUTH_PLAN_SQUADS.map(optOutsFor),
   ]);
   const active = seasons.filter((s) => s.status === "active");
@@ -178,13 +178,18 @@ export async function loadYouthSeasonState({ supabase, targetSeason, now = new D
     throw new Error(`Sæson ${activeSeason} er aktiv; grupper til sæson ${targetSeason} kan kun planlægges lige før eller efter skiftet`);
   }
   // Har manageren trykket "Deltag", vil holdet køre løb, selv om truppen endnu står på "Train only" (ejer 23/12).
-  const signedUp = new Set(signUps.map((r) => `${r.team_id}|${r.squad}`));
+  // Er "Train only" valgt efter tilmeldingen, er det et nej, som i settle_youth_seat.
+  const signedUp = new Map(signUps.map((r) => [`${r.team_id}|${r.squad}`, r.train_only_since ?? null]));
+  const laterYes = (o: { team_id: string; squad: string; created_at: string | null }) => {
+    const key = `${o.team_id}|${o.squad}`;
+    return signedUp.has(key) && signedUp.get(key) === (o.created_at ?? null);
+  };
   return {
     today, activeSeason, targetSeason, teams, riders, standings,
     seasonNumberById: new Map(seasons.map((s) => [s.id, Number(s.number)])),
     pools: pools.map((p) => ({ id: p.id, index: p.pool_index, squad: p.squad })),
     injuredIds: new Set(injured.map((r) => r.rider_id)),
     leavingIds: new Set(leaving.map((r) => r.rider_id)),
-    trainOnly: new Set(optOuts.flat().map((o) => `${o.team_id}|${o.squad}`).filter((key) => !signedUp.has(key))),
+    trainOnly: new Set(optOuts.flat().filter((o) => !laterYes(o)).map((o) => `${o.team_id}|${o.squad}`)),
   };
 }

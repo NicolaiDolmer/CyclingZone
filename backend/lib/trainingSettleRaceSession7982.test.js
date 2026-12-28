@@ -459,12 +459,13 @@ describe("delkoerslen", () => {
     assert.equal(out.skipped, "daily_training_off");
   });
 
-  test("saesonens sidste dato og en dato efter saesonen afregnes ikke her", async () => {
+  test("#9935: saesonens sidste dato afregnes som alle andre; en dato efter saesonen afregnes ikke her", async () => {
     const season = { id: "S", number: 5, end_date: "2026-12-20", status: "active" };
     const supabase = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: season, error: null }) }) }) }) };
     const base = { supabase, isEnabled: async () => true, isDailyTraining: async () => true, isConditionPerDate: async () => true, loadContext: async () => { throw new Error("must not load"); } };
-    assert.equal((await runRaceSessionSettlement({ ...base, now: new Date("2026-12-20T15:00:00Z"), loadFinalDate: async () => "2026-12-20" })).skipped, "final_season_date");
-    assert.equal((await runRaceSessionSettlement({ ...base, now: new Date("2026-12-21T15:00:00Z"), loadFinalDate: async () => "2026-12-20" })).skipped, "after_season_end");
+    // Saesonens sidste dato er 20/12: konteksten laeses, og intet springes over (ejer 26/12).
+    await assert.rejects(runRaceSessionSettlement({ ...base, now: new Date("2026-12-20T15:00:00Z") }), /must not load/);
+    assert.equal((await runRaceSessionSettlement({ ...base, now: new Date("2026-12-21T15:00:00Z") })).skipped, "after_season_end");
   });
 
   test("et holds fejl stopper ikke de andre og kastes aldrig", async () => {
@@ -474,7 +475,7 @@ describe("delkoerslen", () => {
     const fake = fakeWithRaceSessionRule(state);
     let calls = 0;
     const out = await runRaceSessionSettlement({ supabase: fake.supabase, now: STAGE_DONE_AT, logger: { error() {} },
-      loadDaySpans: async () => new Map(), loadFinalDate: async () => "2026-12-20",
+      loadDaySpans: async () => new Map(),
       loadContext: async () => ({ ...(await (await import("./trainingSettleRaceSession7982.facit.test.js")).contextOf(state)()),
         riders: state.riders.map((r, i) => ({ ...r, team_id: i === 2 ? "00000000-0000-4000-8000-000000000003" : r.team_id })) }),
       runDay: async () => { calls++; if (calls === 1) throw new Error("boom"); return { alreadyRan: false }; } });
@@ -557,12 +558,15 @@ describe("krogen i lukningens start", () => {
   test("startes kun med afviklede etaper, aldrig oven i sig selv, og kaster aldrig", async () => {
     __resetRaceSessionSettlementForTests();
     assert.equal(startRaceSessionSettlementAfterStages({ supabase: { from() {} }, stagesRan: 0, run: async () => ({}) }), null);
-    let release;
-    const p = startRaceSessionSettlementAfterStages({ supabase: { from() {} }, stagesRan: 1, logger: { log() {}, error() {} }, run: () => new Promise((r) => { release = r; }) });
+    let release, runs = 0;
+    const p = startRaceSessionSettlementAfterStages({ supabase: { from() {} }, stagesRan: 1, logger: { log() {}, error() {} },
+      run: () => (++runs > 1 ? Promise.resolve({ ran: true, settled: 2, failed: 0 }) : new Promise((r) => { release = r; })) });
     assert.ok(p);
     await new Promise((r) => setImmediate(r));
     assert.equal(startRaceSessionSettlementAfterStages({ supabase: { from() {} }, stagesRan: 1, run: async () => ({}) }), null, "overlap-vagt");
-    release({ ran: true, settled: 1, failed: 0 }); await p;
+    release({ ran: true, settled: 1, failed: 0 });
+    assert.equal((await p).settled, 2, "#9935: etaper, der blev faerdige imens, afregnes bagefter");
+    assert.equal(runs, 2, "og kun een gang til");
     const errors = [];
     const failing = await startRaceSessionSettlementAfterStages({ supabase: { from() {} }, stagesRan: 1, logger: { log() {}, error: (...a) => errors.push(a) }, run: async () => { throw new Error("db down"); } });
     assert.equal(failing, null); assert.equal(errors.length, 1);

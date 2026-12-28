@@ -60,7 +60,7 @@ export default function V6YourDay({ results, stageNumber, myTeamId, dnfRows, loa
         {!loaded ? <SkeletonLines lines={4} /> : !mine.length ? (
           <p className="m-0 border-t border-cz-border py-2.5 text-sm text-cz-3">{t("stagePageV2.yourDay.noRiders")}</p>
         ) : (
-          <ul className="m-0 p-0">
+          <ul className="@container m-0 p-0">
             {mine.map((r) => {
               const rowWhy = why?.forRow(r) ?? null;
               const panelId = `${panelBase}-${r.key}`;
@@ -72,11 +72,14 @@ export default function V6YourDay({ results, stageNumber, myTeamId, dnfRows, loa
                 </span>
                 {r.nation && <Flag code={r.nation} className="flex-none" />}
                 <span className="min-w-0 flex-1 py-1.5">
-                  <RiderLink id={r.riderId} className="block truncate text-sm font-semibold text-cz-1 hover:text-cz-accent-t">{r.name}</RiderLink>
-                  {r.status && r.reasonKey && <span className="block truncate text-xs text-cz-3">{t(`detail.incidents.${r.reasonKey}`)}</span>}
+                  <RiderLink id={r.riderId} className="block truncate text-sm font-semibold text-cz-1 hover:text-cz-accent-t lg:@max-[19rem]:whitespace-normal lg:@max-[19rem]:[overflow-wrap:anywhere]">{r.name}</RiderLink>
+                  {r.status && r.reasonKey && <span className="block truncate text-xs text-cz-3 lg:@max-[19rem]:whitespace-normal">{t(`detail.incidents.${r.reasonKey}`)}</span>}
                 </span>
-                {!r.status && <span className="w-16 flex-none text-right font-data text-xs tabular-nums text-cz-2">{r.gap ?? ""}</span>}
-                {rowWhy && <RiderWhyButton open={openKey === r.key} panelId={panelId} name={r.name} onToggle={() => setOpenKey(openKey === r.key ? null : r.key)} />}
+                {/* I en smal spalte (endagsløb ved ca. 1024 px) står Hvorfor? under tiden, så navnet kan læses. */}
+                <span className="contents lg:@max-[19rem]:flex lg:@max-[19rem]:flex-none lg:@max-[19rem]:flex-col lg:@max-[19rem]:items-end">
+                {!r.status && <span className="w-16 flex-none text-right font-data text-xs tabular-nums text-cz-2 lg:@max-[19rem]:pt-1 lg:@max-[19rem]:pr-1.5">{r.gap ?? ""}</span>}
+                {rowWhy && <RiderWhyButton open={openKey === r.key} panelId={panelId} name={r.name} stacked={!r.status} onToggle={() => setOpenKey(openKey === r.key ? null : r.key)} />}
+                </span>
                 {rowWhy && openKey === r.key && <RiderWhyLine id={panelId} why={why?.loading ? null : rowWhy} />}
               </li>
               );

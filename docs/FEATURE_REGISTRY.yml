@@ -832,16 +832,14 @@ features:
     area: market
     title_en: Auctions across season change
     title_da: Auktioner kører hen over sæsonskiftet
-    state: building
+    state: live
     flag: auctions_cross_season_8875
     # Databasen afviser den sammen med auction_no_fall_9390: 9390 udskyder loennen for et hold, der foerer en
     # auktion, saa ens hold behandles forskelligt.
     ssot: docs/TRANSFER_MARKET_RULES.md
     epic: 8875
-    verified: 2026-12-22
-    decision: ejer-beslutning
-    decide_by: 2026-12-26
-    note: "Slukket."
+    verified: 2026-12-26
+    note: "On for alle før sæsonskiftet 26/12 (ejer-ja)."
 
   - id: settle-race-session-after-stage
     area: training
@@ -926,15 +924,13 @@ features:
     area: squad
     title_en: "Shared table"
     title_da: "Fælles tabel"
-    state: beta
+    state: live
     flag: table_rider_database_9329
     epic: 9329
-    verified: 2026-12-25
-    note: "Holdprofilen er tændt for alle 25/12 (ejer-ja); syv tabeller er i beta, Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
+    verified: 2026-12-27
+    note: "On for alle: holdprofilen 25/12 og de syv store tabeller 27/12 (ejer-ja 26/12). Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
     roadmap_en: "Tables that are easier to read: on a computer, the big tables share one look, show more rows and let you choose your columns."
     roadmap_da: "Tabeller, der er nemmere at læse: på en computer ligner de store tabeller hinanden, viser flere rækker og lader dig selv vælge kolonner."
-    decision: ejer-beslutning
-    decide_by: 2027-01-31
 
   - id: phone-navigation-9465
     area: squad
@@ -953,15 +949,13 @@ features:
     area: squad
     title_en: Page titles that match the menu
     title_da: Sidetitler som menuen
-    state: beta
+    state: live
     flag: titles_tabcounts_9447
     epic: 9447
-    verified: 2026-12-25
-    note: "Beta fra 25/12 (ejer-ja). Kun titler; fanetal, Dashboard, Mit Hold, U23 og Junior som i dag (ejer 25/12)."
+    verified: 2026-12-26
+    note: "On for alle (ejer-ja). Beta fra 25/12. Kun titler; fanetal, Dashboard, Mit Hold, U23 og Junior som før (ejer 25/12)."
     roadmap_en: "Page titles that match the menu: a page now has the same name at the top as in the menu, such as Watchlist."
     roadmap_da: "Sidetitler som i menuen: en side har nu samme navn øverst som i menuen, for eksempel Ønskeliste."
-    decision: ejer-beslutning
-    decide_by: 2027-01-31
 
   - id: keyboard-shortcuts-6915
     area: squad
@@ -979,15 +973,13 @@ features:
     area: squad
     title_en: Empty pages with real content
     title_da: Tomme sider med rigtigt indhold
-    state: beta
+    state: live
     flag: empty_states_9447
     epic: 9447
-    verified: 2026-12-25
-    note: "Beta fra 25/12 (ejer-ja). Ønskeliste, Transfers og rytterdatabasen."
+    verified: 2026-12-26
+    note: "On for alle (ejer-ja). Beta fra 25/12. Ønskeliste, Transfers og rytterdatabasen."
     roadmap_en: "Empty pages that help you: an empty watchlist shows riders on auction now, and Sent offers shows riders other teams have for sale."
     roadmap_da: "Tomme sider, der hjælper dig: en tom ønskeliste viser ryttere på auktion lige nu, og Sendte tilbud viser ryttere, som andre hold har til salg."
-    decision: ejer-beslutning
-    decide_by: 2027-01-31
 
   - id: contracts
     area: squad
@@ -1064,14 +1056,12 @@ features:
     area: squad
     title_en: Join the youth races
     title_da: Deltag i ungdomsløb
-    state: building
+    state: live
     flag: youth_join
     ssot: docs/YOUTH_RULES.md
     epic: 8931
-    verified: 2026-12-23
-    note: 'Slukket. Siden er bygget; ejeren ser den før tænding.'
-    decision: goer-faerdigt
-    decide_by: 2027-01-04
+    verified: 2026-12-27
+    note: 'On for alle 27/12 (ejer-ja).'
 
   - id: rider-primary-type-from-distribution
     area: squad
@@ -1184,14 +1174,11 @@ features:
     area: training
     title_en: Injuries heal over the off-season
     title_da: Skader heler i sæsonpausen
-    state: building
-    flag: season_injury_reset_mode
+    state: live
     ssot: docs/TRAINING_RULES.md
     epic: 5865
-    verified: 2026-11-25
-    note: "clear i prod siden 25/11."
-    decision: goer-faerdigt
-    decide_by: 2026-11-28
+    verified: 2026-12-26
+    note: "Ejer-ja 19/11. Kontakt season_injury_reset_mode står på clear (cap og light er de andre tændte valg)."
 
   - id: training-programs
     area: training
@@ -1753,13 +1740,12 @@ features:
     area: training
     title_en: Gradual aging
     title_da: Gradvis aldring
-    state: building
+    state: live
+    flag: gradual_aging_8531
     ssot: docs/TRAINING_RULES.md
     epic: 8531
-    verified: 2026-12-22
-    note: "Nøgle gradual_aging_8531, off. Tændes før skiftet 26/12 kl. 17 efter ejer-ja, ellers sker aldringen på én gang som før."
-    decision: taend
-    decide_by: 2026-12-26
+    verified: 2026-12-26
+    note: "On siden 26/12, før sæsonskiftet (ejer-ja)."
 
   - id: rider-history
     area: training
@@ -2186,13 +2172,11 @@ features:
     area: race-day
     title_en: New Race Centre with your live race first
     title_da: Nyt Løbscenter med dit løb først
-    state: building
+    state: live
+    flag: race_centre_v2_9723
     epic: 9723
-    verified: 2026-12-22
-    # Fuld note: Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs.
-    note: "race_centre_v2_9723 (off)."
-    decision: ejer-beslutning
-    decide_by: 2026-12-29
+    verified: 2026-12-27
+    note: "On for alle 27/12 efter ejer-ja (#9942). Divisionsvalget gemmes i user_ui_prefs."
 
   - id: discord-player-dm-switch
     area: ops

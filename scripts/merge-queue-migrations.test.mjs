@@ -88,6 +88,8 @@ test('negative control detects a disabled real train-closure migration gate', ()
 test('real PR planning classifies SQL, renames and unknown or incomplete file lists', () => {
   for (const [rows, changedFiles, expected] of [
     [['database/2026-11-02-seed.sql'], 1, true],
+    [['database/2027-01-02-seed.sql'], 1, true], // #9836
+    [['database/schema.sql'], 1, false],
     [['docs/internal.md'], 1, false],
     [['database/manual/2026-11-02-private.sql'], 1, false],
     [['docs/moved.sql\tdatabase/2026-11-02-old.sql'], 1, true],

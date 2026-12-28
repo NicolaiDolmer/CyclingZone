@@ -14,7 +14,7 @@
       "team": "Équipe",
       "start": "Liste de départ"
     },
-    "mode": { "aria": "Vue de l'étape", "story": "Récit · film et compte rendu", "results": "Résultats · liste complète" },
+    "mode": { "aria": "Vue de l'étape", "story": "Récit · film et compte rendu", "results": "Résultats · classement" },
     "hero": {
       "stageLocks": "L'étape {number} se verrouille à {time} · {countdown}",
       "locks": "Se verrouille à {time} · {countdown}",
@@ -309,9 +309,6 @@
       "empty": "Tu n'as aucun coureur dans cette course."
     },
     "cta": {
-      "setTactics": "Fixer la tactique de l'étape {number} · {done} sur {total} faits",
-      "setTacticsLocks": "Fixer la tactique de l'étape {number} · {done} sur {total} faits · verrouillage {time}",
-      "setTacticsOneDay": "Fixer la tactique · {done} sur {total} faits",
       "fullResult": "Résultat complet"
     },
     "favourites": {
@@ -606,8 +603,7 @@
       "riderLabel": "Coureur",
       "earlier": "Plus tôt",
       "later": "Plus tard",
-      "windowStatus": "Jours {first}-{last} sur {total}",
-      "gameDay": "Jour {day}"
+      "windowStatus": "Jours {first}-{last} sur {total}"
     },
     "lens": {
       "entries": "Engagements",
@@ -2503,5 +2499,14 @@
     "long": "Il est très fatigué et cette étape ne lui convient pas. Il pourrait finir hors délai. Mets-le sur Gruppetto ou Rentrer tranquillement, et ne lui donne pas de tâche plus dure le même jour.",
     "outShort": "Trop fatigué",
     "outLong": "Hors délai. Il était très fatigué et l'étape ne lui convenait pas."
+  },
+  "tacticsButton": {
+    "set": "Fixer la tactique",
+    "saved": "Tactique enregistrée · Modifier la tactique",
+    "captain": "Choisir un leader",
+    "riders": "Choisir les coureurs",
+    "loading": "Tactique",
+    "forStage": "Étape {number} : {label}",
+    "locks": "{label} · verrouillage {time}"
   }
 }

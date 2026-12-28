@@ -326,7 +326,12 @@
   },
   "seasonMatrix": {
     "legendLabel": "Cellen:",
-    "legendEmpty": "Niet geselecteerd. Tik om te selecteren"
+    "legendEmpty": "Niet geselecteerd. Tik om te selecteren",
+    "noProblems": {
+      "title": "Geen renners om te tonen.",
+      "description": "“Alleen problemen” toont renners die voor twee koersen op dezelfde dagen zijn geselecteerd en selecties die te groot zijn.",
+      "showAll": "Alle renners tonen"
+    }
   },
   "climbList": {
     "title": "De beklimmingen",

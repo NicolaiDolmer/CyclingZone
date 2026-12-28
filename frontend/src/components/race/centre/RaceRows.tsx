@@ -8,7 +8,7 @@ import RaceLevelBadge from "../RaceLevelBadge.tsx";
 import { useStageResults, type CentreDivision } from "../../../data/raceCentreData.ts";
 import LiveRowLine, { LiveBadge } from "./LiveProgress.tsx";
 import RowResult from "./RowResult.tsx";
-import { raceKey, stageResult, type CentreRace, type SelectionStatus } from "./raceCentreModel.ts";
+import { raceKey, type CentreRace, type SelectionStatus } from "./raceCentreModel.ts";
 import { clockTime, isQuiet, NAME_LINK, raceAction, raceHref, raceMeta, rowDetail, rowState } from "./raceCentreText.ts";
 
 export default function RaceRows({ races, divisions, own, selections, nowMs }: {
@@ -19,8 +19,15 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
   nowMs: number;
 }) {
   const { t } = useTranslation("races");
-  const { rows, teamId, answer } = useStageResults(races);
+  const { resultOf, failed, reload } = useStageResults(races);
   return (
+    <>
+    {failed && (
+      <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-3 text-sm text-cz-1">
+        <span>{t("detail.loadError.stageMessage")}</span>
+        <button type="button" className="min-h-11 underline underline-offset-2" onClick={reload}>{t("raceCentre.error.retry")}</button>
+      </div>
+    )}
     <ul className="m-0 list-none p-0">
       {races.map((race) => {
         const selection = selections?.get(race.raceId);
@@ -29,7 +36,7 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
         const quiet = isQuiet(race, own);
         const stateMark = race.state === "live" ? <LiveBadge /> : state;
         const action = raceAction(race, own, selection, t);
-        const result = race.state === "finished" ? rows && stageResult(rows, race, teamId, answer) : null;
+        const result = race.state === "finished" ? resultOf(race) : null;
         // Løbsfilmen har egen knap på holdets kørte løb, medmindre vi ved, at der intet resultat er.
         const film = race.state === "finished" && race.entered && result?.podium.length !== 0;
         const link = action !== undefined && <Link to={raceHref(race)} aria-label={`${action}: ${race.raceName}`} className={`justify-self-end ${buttonClass({ variant: quiet || race.state === "finished" ? "ghost" : "secondary", size: "sm" })}`}>{race.state === "live" && !quiet && <PlayIcon size={14} aria-hidden="true" />}{action}</Link>;
@@ -74,5 +81,6 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
         );
       })}
     </ul>
+    </>
   );
 }
