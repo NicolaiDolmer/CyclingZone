@@ -1601,7 +1601,7 @@ test("#1995: confirmTransferOffer parkerer holdskiftet (Model B) når rytteren e
   const done = notifs.filter((n) => n[2] === "Transfer completed!");
   assert.equal(done.length, 2, "begge ejere notificeres ved bekræftelsen");
   assert.match(done[0][3], /stage race/, "beskeden forklarer at skiftet sker efter løbet");
-  assert.equal(done[0][5]?.messageCode, "notif.transfer.completed.messageDeferred", "deferred locale-kode medsendes");
+  assert.equal(done[0][5]?.messageCode, "notif.transfer.completed.messageBuyerDeferred", "deferred locale-kode medsendes");
 });
 
 test("#1995: rytter i endnu-ikke-startet etapeløb (stages_completed=0) skifter straks", async () => {
