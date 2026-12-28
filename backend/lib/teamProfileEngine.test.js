@@ -1954,6 +1954,21 @@ test("#9920 det andet samtidige kald venter på det første i stedet for at fejl
   assert.equal(signup.waits.length, 3);
 });
 
+test("#9920 fejler genlæsningen efter ventetiden, svares der stadig med holdet", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const signup = pendingSignup9920();
+  await signup.supabase.rpc("smart_signup_bootstrap", { p_token: "anden-server", p_action: "claim" });
+  const from = signup.supabase.from;
+  signup.onWait(async () => {
+    await signup.supabase.rpc("smart_signup_bootstrap", { p_token: "anden-server", p_action: "complete" });
+    const failed = { select: () => failed, eq: () => failed, limit: async () => ({ data: null, error: { message: "read failed" } }) };
+    signup.supabase.from = (table) => (table === "teams" ? failed : from(table));
+  });
+  const result = await signup.request();
+  assert.deepEqual([result.created, result.team.id, result.team.smart_signup_bootstrap_pending], [false, "placed-team", false]);
+  assert.equal(log.mock.calls.length, 1, "læsefejlen er ikke tavs");
+});
+
 test("#9920 fejler det første kald, gør det ventende kald holdet færdigt", async () => {
   const signup = pendingSignup9920();
   let fail, reserved;

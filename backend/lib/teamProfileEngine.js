@@ -905,7 +905,16 @@ export async function upsertOwnTeamProfile({
     // Only the request that completed provisioning runs the route's creation hooks.
     created = outcome.ran === true;
     // Var det et andet kald, er holdet læst før det blev færdigt: læs det igen.
-    const finished = created ? null : await fetchTeamByUserId({ supabase, userId });
+    // Holdet er oprettet, så en fejl her må ikke blive til et fejlsvar.
+    let finished = null;
+    if (!created) {
+      try {
+        finished = await fetchTeamByUserId({ supabase, userId });
+      } catch (readError) {
+        console.error("[team-signup] reread after wait failed (non-fatal):", readError?.message || readError);
+        sentryCapture(readError, { tags: { component: "team-signup-reread" } });
+      }
+    }
     team = { ...(finished ?? team), smart_signup_bootstrap_pending: false };
   } else if (created) {
     await finishNewTeam();
