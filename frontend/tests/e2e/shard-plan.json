@@ -51,13 +51,17 @@
     "24/12: en enkelt lane (10 min 45 s) faeldede #9784 uden en fejlet test.",
     "desktop-chromium og mobile-webkit loeftet til 6 som anbefalet. Proeverne deles i",
     "alfabetisk orden, saa 6 laner samlede ALLE 9329-tabelproever i lane 3;",
-    "table-legibility.spec.ts (7-9 min i alt) hedder derfor ikke laengere 9329-."
+    "table-legibility.spec.ts (7-9 min i alt) hedder derfor ikke laengere 9329-.",
+    "28/12 (#8505): foerste lane i mobile-chromium tog 9,2 min i median (9 koersler)",
+    "og holdt hele tjekket oppe. Med 5 laner tog lane 2 stadig 9,5 min (#9983), fordi",
+    "de tunge tabelproever ligger samlet i alfabetet; loeftet til 6. desktop-chromium",
+    "lane 3 tog 8,9 min; loeftet til 7."
   ],
   "targetSecondsPerShard": 360,
   "ceilingSecondsPerShard": 600,
   "projects": [
-    { "project": "desktop-chromium", "browser": "chromium", "shards": 6 },
-    { "project": "mobile-chromium", "browser": "chromium", "shards": 4 },
+    { "project": "desktop-chromium", "browser": "chromium", "shards": 7 },
+    { "project": "mobile-chromium", "browser": "chromium", "shards": 6 },
     { "project": "mobile-webkit", "browser": "webkit", "shards": 6 }
   ]
 }
