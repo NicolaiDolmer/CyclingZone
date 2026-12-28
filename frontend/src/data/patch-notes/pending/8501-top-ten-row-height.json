@@ -8,11 +8,11 @@
       "area": "races",
       "en": {
         "title": "Easier to read race results",
-        "body": "The rows in the results are lower, so you see more riders at once. On a phone the team is under the rider's name, and points are visible without scrolling sideways. In a narrower window on a computer the list has the full width, with team, time, points and Why? in their own columns. Names are always shown in full."
+        "body": "The rows in the results are lower on both phone and computer, so you see more riders at once. On a phone, rider and team names use the space better and break onto fewer lines. In a narrower window on a computer, the results of a one-day race have the full width, and your riders are in the list below the top 10."
       },
       "da": {
         "title": "Løbsresultater er nemmere at læse",
-        "body": "Rækkerne i resultatet er lavere, så du ser flere ryttere på én gang. På telefon står holdet under rytterens navn, og point kan ses uden at rulle til siden. I et smallere vindue på computer har listen hele bredden, med hold, tid, point og Hvorfor? i hver sin kolonne. Navne vises altid helt."
+        "body": "Rækkerne i resultatet er lavere på både telefon og computer, så du ser flere ryttere på én gang. På telefon udnytter navne på ryttere og hold pladsen bedre og fylder færre linjer. I et smallere vindue på computer har resultatet af et endagsløb hele bredden, og dine ryttere står i listen under top 10."
       },
       "refs": [
         8501

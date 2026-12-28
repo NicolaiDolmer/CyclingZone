@@ -2620,8 +2620,8 @@ function BesideName({ after = null, children }) {
 function NameSubline({ teamId = null, teamName = null, badge = null, reason = null, button = null }) {
   if (!teamName && !badge && !reason && !button) return null;
   return (
-    <span className="relative isolate flex flex-wrap items-center gap-x-[7px] text-xs leading-[1.25] text-cz-3 @min-[32rem]/results:hidden">
-      {/* Trykfladen er hele linjen i navnets bredde, som før, og går ned til rækkens kant. Mærkerne ligger over den. */}
+    <span className="relative isolate flex flex-wrap items-center gap-x-[7px] text-xs [&_[role=img]]:my-[-4.5px] leading-[1.25] text-cz-3 @min-[32rem]/results:hidden">
+      {/* Trykfladen er hele linjen i navnets bredde, som før, og går ned til rækkens kant. Mærkerne ligger over den, og et udbrudsflag gør ikke linjen højere. */}
       {teamName && <TeamLink id={teamId} className={`hover:text-cz-accent-t transition-colors ${TAP_AREA} before:top-0 before:-bottom-[5px]`}>{teamName}</TeamLink>}
       {badge}
       {reason && teamName && !badge && <span aria-hidden="true">·</span>}
@@ -2752,7 +2752,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
   const wideCell = searchable ? "@min-[32rem]/results:table-cell" : "sm:table-cell";
   const cell = !searchable ? "py-2" : isRiderList ? RESULT_CELL : SINGLE_LINE_CELL;
   // Mindre luft mellem kolonnerne, undtagen i den brede liste ved siden af højre spalte, så navn og hold bliver på én linje.
-  const tight = searchable ? "@max-[32rem]/results:[&_tr>*:first-child]:ps-2 @max-[32rem]/results:[&_tr>*:first-child]:pe-1 @max-[32rem]/results:[&_tr>*:last-child]:pe-2 @min-[32rem]/results:@max-2xl/results:[&_:is(td,th)]:px-1.5 @min-[32rem]/results:@max-2xl/results:[&_tr>*:first-child]:ps-3 @min-[32rem]/results:@max-2xl/results:[&_tr>*:last-child]:pe-3 @max-4xl/page:@min-[32rem]/results:[&_:is(td,th)]:px-1.5 @max-4xl/page:@min-[32rem]/results:[&_tr>*:first-child]:ps-3 @max-4xl/page:@min-[32rem]/results:[&_tr>*:last-child]:pe-3" : NARROW_CARD;
+  const tight = searchable ? "@max-[32rem]/results:[&_tr>*:first-child]:ps-2 @max-[32rem]/results:[&_tr>*:first-child]:pe-1 @max-[32rem]/results:[&_tr>*:last-child]:pe-2 @min-[32rem]/results:@max-[36rem]/results:[&_:is(td,th)]:px-1 @min-[36rem]/results:@max-2xl/results:[&_:is(td,th)]:px-1.5 @min-[32rem]/results:@max-2xl/results:[&_tr>*:first-child]:ps-3 @min-[32rem]/results:@max-2xl/results:[&_tr>*:last-child]:pe-3 @max-4xl/page:@min-[36rem]/results:[&_:is(td,th)]:px-1.5 @max-4xl/page:@min-[32rem]/results:[&_tr>*:first-child]:ps-3 @max-4xl/page:@min-[32rem]/results:[&_tr>*:last-child]:pe-3" : NARROW_CARD;
   // Trøjepoint og præmiepoint må ikke forveksles eller læses som penge (#3913), så de hele ord står i hver tabelform.
   const shortHead = searchable ? "@min-[32rem]/results:hidden" : "sm:hidden";
   const fullHead = searchable ? "@min-[32rem]/results:inline" : "sm:inline";

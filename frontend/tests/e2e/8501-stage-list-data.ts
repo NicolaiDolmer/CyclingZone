@@ -19,6 +19,8 @@ export interface StageListScene {
   teamPoints?: boolean;
   /** Historie-mærker og dagsform ved din første rytter. */
   tags?: boolean;
+  /** Placeringer med udbrudsflag. */
+  flags?: number[];
   shield?: boolean;
   /** Endagsløb med klassementsrækker alene (ingen etaperækker). */
   gcOnly?: boolean;
@@ -65,7 +67,7 @@ function build(scene: StageListScene) {
     id: `${type}-${r.id}`, race_id: RACE_ID, stage_number: 1, result_type: type, rank: i + 1, rider_id: r.id,
     rider_name: `${r.firstname} ${r.lastname}`, team_id: r.team.id, team_name: r.team.name,
     finish_time: i === 0 ? "4:02:10" : mmss(Math.floor(i / 4) * 9), points_earned: i < 25 ? Math.max(1, 60 - i * 2) : 0,
-    prize_money: 0, in_breakaway: false, breakaway_caught: false, rider: r,
+    prize_money: 0, in_breakaway: !!scene.flags?.includes(i + 1), breakaway_caught: false, rider: r,
   });
   const team = (id: string, name: string, i: number) => ({ id: `team-${id}`, race_id: RACE_ID, stage_number: 1, result_type: "team", rank: i + 1, rider_id: null, rider_name: null, team_id: id, team_name: name, finish_time: scene.teamPoints ? (i ? "+0:12" : "12:06:30") : null, points_earned: scene.teamPoints ? 120 - i : 0, prize_money: 0, rider: null, team: { id, name } });
   const types = scene.gcOnly ? ["gc"] : ["stage", "gc"];
