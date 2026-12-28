@@ -2095,7 +2095,7 @@ function DayformLine({ moments, riderId, stageNumber, raceId, t }) {
   if (!found) return null;
   const key = dayformLineI18nKey({ raceId, stageNumber, riderId, band: found.band });
   if (!key) return null;
-  return <span className="block text-3xs text-cz-3 mt-0.5 leading-snug">{t(key)}</span>;
+  return <span className="block text-3xs text-cz-3 mt-0.5 leading-snug whitespace-normal">{t(key)}</span>;
 }
 
 // #3519: mountain/points-klassementerne er point-baserede (ikke tids-baserede)
@@ -2563,7 +2563,8 @@ function ResultEntityCell({ row, highlightWinner, isMine, t, moments, stageNumbe
           {entity.name || "—"}
           {isMine && <YouBadge t={t} />}
         </span>}
-        <span className={wrapName ? "hidden @min-[32rem]/results:contents" : "contents"}>
+        <span className={wrapName ? "hidden whitespace-normal @min-[32rem]/results:contents" : "contents"}>
+          {wrapName && <wbr />}
           <BreakawayMarker result={row} t={t} history={participationHistory} />
           {entity.linkId && <StoryTagBadges moments={moments} riderId={entity.linkId} stageNumber={stageNumber} t={t} />}
         </span>
@@ -2592,11 +2593,13 @@ function V6ResultsControlsSpace() {
 
 // #8501 (ejer 28/12): resultatlistens to former følger listens egen bredde (@container/results), ikke skærmens.
 // Telefon (under 32rem): 44 px pr. række, hele navnet på første linje, hold og DIG på anden. Tabel: 33 px og én
-// værdi pr. celle. Står listen ved siden af højre spalte og er bred, er luften som før.
-const RESULT_CELL = "h-11 py-1 @min-[32rem]/results:not-pointer-coarse:h-[33px] @4xl/page:@2xl/results:py-2";
+// værdi pr. celle. Står listen ved siden af højre spalte og er bred, er luften som før. På en tablet er rækkerne
+// som før (36 px, dine egne 44 px på grund af knappen). Rækker med én linje (Hold) er heller ikke højere end før.
+const RESULT_CELL = "h-11 py-1 @min-[32rem]/results:h-9 @min-[32rem]/results:not-pointer-coarse:h-[33px] @4xl/page:@2xl/results:py-2";
+const SINGLE_LINE_CELL = "h-9 py-1 @min-[32rem]/results:not-pointer-coarse:h-[33px] @4xl/page:@2xl/results:py-2";
 const NAME_LINE = "leading-[18px] @min-[32rem]/results:leading-5";
 /** Navnet får plads før de andre kolonner (TASTE P21): i tabellen bryder kun et navn på over 24 tegn (det længste i spillet har 23). */
-const nameKeepsLine = (name) => ((name ?? "").length <= 24 ? "@min-[36rem]/results:whitespace-nowrap" : "");
+const nameKeepsLine = (name) => ((name ?? "").length <= 16 ? "@min-[32rem]/results:whitespace-nowrap" : (name ?? "").length <= 24 ? "@min-[36rem]/results:whitespace-nowrap" : "");
 /** Den brede liste ved siden af højre spalte: her står "Hvorfor?" ved navnet i stedet for i egen kolonne. */
 const WHY_COLUMN = "hidden @min-[32rem]/results:table-cell @4xl/page:@2xl/results:hidden";
 
@@ -2610,10 +2613,11 @@ function BesideName({ after = null, children }) {
 function NameSubline({ teamId = null, teamName = null, badge = null, reason = null, button = null }) {
   if (!teamName && !badge && !reason && !button) return null;
   return (
-    <span className="flex flex-wrap items-center gap-x-[7px] text-xs leading-[15px] text-cz-3 @min-[32rem]/results:hidden">
-      {teamName && <TeamLink id={teamId} className="hover:text-cz-accent-t transition-colors">{teamName}</TeamLink>}
+    <span className="relative flex flex-wrap items-center gap-x-[7px] text-xs leading-[15px] text-cz-3 @min-[32rem]/results:hidden">
+      {/* Trykfladen er hele linjen i navnets bredde, som før, og går ned til rækkens kant. */}
+      {teamName && <TeamLink id={teamId} className="hover:text-cz-accent-t transition-colors before:absolute before:inset-x-0 before:top-0 before:-bottom-1 before:content-['']">{teamName}</TeamLink>}
       {badge}
-      {reason && <span>{reason}</span>}
+      {reason && <span>{teamName && <span aria-hidden="true">· </span>}<span>{reason}</span></span>}
       {button}
     </span>
   );
@@ -2710,7 +2714,10 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
   const leadCols = 2 + (showTeamCol ? 1 : 0);
   const isRiderList = showTeamCol;
   // Kolonnen til "Hvorfor?" står fra start, når dine ryttere er med, så listen ikke skifter bredde undervejs.
-  const whyCol = rowWhy != null && (allRows.some(isOwn) || (allDnfRows ?? []).some(isOwn));
+  // Står dine ryttere i "Din dag" i stedet for under top 10, er kolonnen der kun, når en af dem er i de viste rækker.
+  const whyCol = rowWhy?.available === true && (ownBelow
+    ? allRows.some(isOwn) || (allDnfRows ?? []).some(isOwn)
+    : visibleRows.some(isOwn) || visibleDnfRows.some((d) => isOwn(d) && d.status !== "dns"));
   const whyCell = `${WHY_COLUMN} ${ownBelow ? "" : "@4xl/page:hidden"}`;
   const allCols = leadCols + trailingCols + (whyCol ? 1 : 0);
   // Linjen, når ingen af dine ryttere er med: kun i hele feltets liste (intet filter valgt).
@@ -2739,12 +2746,15 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
   // I v6 afgør tabellens egen bredde, om holdet har sin egen kolonne eller står under navnet, også ved siden
   // af højre spalte. Navne og hold brydes kun mellem ord.
   const wideCell = searchable ? "@min-[32rem]/results:table-cell" : "sm:table-cell";
-  const cell = searchable ? RESULT_CELL : "py-2";
+  const cell = !searchable ? "py-2" : isRiderList ? RESULT_CELL : SINGLE_LINE_CELL;
   // Mindre luft mellem kolonnerne, undtagen i den brede liste ved siden af højre spalte, så navn og hold bliver på én linje.
   const tight = searchable ? "@max-[32rem]/results:[&_tr>*:first-child]:ps-2 @max-[32rem]/results:[&_tr>*:first-child]:pe-0 @max-[32rem]/results:[&_tr>*:last-child]:pe-2 @min-[32rem]/results:@max-2xl/results:[&_:is(td,th)]:px-1.5 @min-[32rem]/results:@max-2xl/results:[&_tr>*:first-child]:ps-3 @min-[32rem]/results:@max-2xl/results:[&_tr>*:last-child]:pe-3 @max-4xl/page:@min-[32rem]/results:[&_:is(td,th)]:px-1.5 @max-4xl/page:@min-[32rem]/results:[&_tr>*:first-child]:ps-3 @max-4xl/page:@min-[32rem]/results:[&_tr>*:last-child]:pe-3" : "";
   // Den korte overskrift står, til listen er bred ved siden af højre spalte.
   const shortHead = searchable ? "@4xl/page:@2xl/results:hidden" : "sm:hidden";
   const fullHead = searchable ? "@4xl/page:@2xl/results:inline" : "sm:inline";
+  // Trøjepoint må ikke læses som præmiepoint (#3913), så det hele ord står i hver tabelform.
+  const shortJersey = searchable ? "@min-[32rem]/results:hidden" : "sm:hidden";
+  const fullJersey = searchable ? "@min-[32rem]/results:inline" : "sm:inline";
   const teamText = searchable ? "leading-[15px] @max-2xl/results:whitespace-normal" : "";
   const resultRow = (r) => {
     const isWinner = highlightWinner && r.rank === 1;
@@ -2767,7 +2777,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
       className={`transition-colors ${isWinner ? "bg-cz-accent/10" : isMyTeam ? "bg-cz-accent/5" : "hover:bg-cz-subtle"}${isMine ? ((isWinner || isMyTeam) ? " cz-me-bar" : " cz-me") : ""}`}
     >
       <td className={`ps-3 pe-1 sm:px-4 ${cell} w-8 sm:w-10 font-mono ${searchable && isMine ? "text-sm font-semibold" : "text-xs"} ${isWinner ? "text-cz-accent-t" : searchable && isMine ? "text-cz-1" : "text-cz-3"}`}>{r.rank ?? "—"}</td>
-      <td className={`ps-1 pe-1 sm:px-2 ${cell}`}>
+      <td className={`ps-1 ${searchable ? "pe-1" : "pe-2"} sm:px-2 ${cell}`}>
         <BesideName after={ownBelow ? why?.button("name") : null}><ResultEntityCell row={r} highlightWinner={highlightWinner} isMine={isMine} t={t} moments={moments} stageNumber={stageNumber} raceId={raceId} participationHistory={participationHistory} wrapName={searchable} /></BesideName>
         {searchable ? rider && <NameSubline teamId={rowTeamId} teamName={rowTeamName ?? "—"}
           badge={<>
@@ -2836,7 +2846,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
           title={isDns ? t("detail.incidents.dnsTitle") : undefined}>
           {isDns ? t("detail.incidents.dns") : t("detail.incidents.dnf")}
         </td>
-        <td className={`ps-1 pe-1 sm:px-2 ${cell}`}>
+        <td className={`ps-1 ${searchable ? "pe-1" : "pe-2"} sm:px-2 ${cell}`}>
           {/* I den smalle tabel er tiden tom ved en udgået, så navn og årsag må bruge dens plads, før de bryder. */}
           <div className={searchable && trailingCols > 1 ? "@max-[32rem]/results:w-[calc(100%+3rem)]" : undefined}>
           <BesideName after={ownBelow ? why?.button("name") : null}><RiderLink id={d.rider_id} className={`cursor-pointer hover:text-cz-accent-t transition-colors block ${searchable ? `${NAME_LINE} ${nameKeepsLine(d.name)}` : ""}`}>
@@ -2853,7 +2863,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
           )}
           </div>
           {/* Ingen tider eller point (fx Mit hold, når alle dine udgik): knappen står ved årsagen. */}
-          {trailingCols === 0 && <span className="mt-0.5 flex items-center justify-between gap-x-2 text-xs text-cz-3"><span>{reason}</span>{why?.button("out")}</span>}
+          {trailingCols === 0 && <span className="mt-0.5 flex items-center justify-between gap-x-2 pe-0.5 text-xs text-cz-3"><span>{reason}</span>{why?.button("out")}</span>}
         </td>
         {showTeamCol && (
           <td className={`hidden ${wideCell} ps-1 pe-2 sm:px-2 ${cell} text-cz-3 text-xs whitespace-nowrap ${teamText}`}>
@@ -2928,8 +2938,8 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
                     {showTime && <th className="ps-1 pe-1.5 sm:px-3 py-1 text-right font-medium" scope="col">{searchable ? t("detail.table.colTime") : ""}{whyCol && <WhyWidth t={t} className="@min-[32rem]/results:hidden" />}</th>}
                     {showPointsTotal && (
                       <th className="ps-1 pe-3 sm:px-4 py-1 text-right font-medium whitespace-nowrap" scope="col">
-                        <abbr className={`no-underline ${shortHead}`} title={t("detail.table.jerseyPoints")}>{t("detail.table.jerseyPointsShort")}</abbr>
-                        <span className={`hidden ${fullHead}`}>{t("detail.table.jerseyPoints")}</span>
+                        <abbr className={`no-underline ${shortJersey}`} title={t("detail.table.jerseyPoints")}>{t("detail.table.jerseyPointsShort")}</abbr>
+                        <span className={`hidden ${fullJersey}`}>{t("detail.table.jerseyPoints")}</span>
                       </th>
                     )}
                     {showPoints && (

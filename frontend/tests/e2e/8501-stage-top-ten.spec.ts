@@ -219,7 +219,7 @@ for (const oneDay of [false, true]) {
     await openStageResults(page, { oneDay, mine: [3, 5, 17], fullNames: true, noOut: true });
     for (const name of ["Hold", "Præmie", "Hvorfor?"]) await expect(list(page).getByRole("columnheader", { name, exact: true })).toBeVisible();
     await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(oneDay ? 2 : 3);
-    expect(new Set(await rowHeights(page, FINISHED))).toEqual(new Set([isMobile ? 44 : 33]));
+    expect(new Set(await rowHeights(page, FINISHED))).toEqual(new Set(isMobile ? [36, 44] : [33]));
     await noOverflow(page);
     if (!oneDay) return;
     // Listen har hele bredden; Din dag og Holdkonkurrence står under den.
@@ -231,8 +231,43 @@ for (const oneDay of [false, true]) {
   });
 }
 
-test("navnene flytter sig ikke, når Hvorfor? kommer til", async ({ page }) => {
-  for (const width of [390, 1024]) {
+test("smal computer: Hvorfor?-kolonnen findes ikke, når ingen af dine står i de viste rækker", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await openStageResults(page, { oneDay: true, mine: [17, 30] });
+  await expect(yourDay(page)).toBeVisible();
+  await expect(list(page).getByRole("columnheader", { name: "Hvorfor?" })).toHaveCount(0);
+});
+
+test("smal computer: Hvorfor?-kolonnen findes ikke, når historien mangler", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await openStageResults(page, { mine: [3, 17], storyFails: true });
+  await expect(list(page).locator(TOP)).toHaveCount(10);
+  await expect(list(page).getByRole("columnheader", { name: "Hvorfor?" })).toHaveCount(0);
+});
+
+test("mærker og dagsform må bryde, så listen aldrig ruller til siden", async ({ page }) => {
+  await openStageResults(page, { mine: [7, 17], fullNames: true, tags: true });
+  for (const width of [360, 641, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(list(page).locator(TOP)).toHaveCount(10);
+    await noOverflow(page);
+  }
+});
+
+test("Hold-klassementet er ikke højere end før, og Trøjepoint står helt ud på computer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openStageResults(page, { mine: [3] });
+  const lens = page.locator("[data-v6-class-switch]");
+  await lens.getByText("Hold", { exact: true }).click();
+  await expect(list(page)).toContainText("E2E Racing");
+  await expect.poll(async () => Math.max(...await rowHeights(page, "tr:has(td)"))).toBeLessThanOrEqual(37);
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await lens.getByText("Point", { exact: true }).click();
+  await expect(list(page).getByRole("columnheader", { name: "Trøjepoint", exact: true })).toBeVisible();
+});
+
+for (const width of [390, 1024]) {
+  test(`${width} px: navnene flytter sig ikke, når Hvorfor? kommer til`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     let release = () => {};
     const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -243,8 +278,8 @@ test("navnene flytter sig ikke, når Hvorfor? kommer til", async ({ page }) => {
     release();
     await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(2);
     expect(await boxes()).toEqual(before);
-  }
-});
+  });
+}
 
 test("telefon: egne udgåede har holdnavnet med, som resten af listen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

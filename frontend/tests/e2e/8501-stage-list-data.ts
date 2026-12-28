@@ -15,6 +15,8 @@ export interface StageListScene {
   longName?: boolean;
   /** Navne og hold så lange som de længste i spillet, og ikonet til rytterkortet foran navnet. */
   fullNames?: boolean;
+  /** Historie-mærker og dagsform ved din første rytter. */
+  tags?: boolean;
   shield?: boolean;
   /** Endagsløb med klassementsrækker alene (ingen etaperækker). */
   gcOnly?: boolean;
@@ -102,7 +104,9 @@ export async function openStageResults(page: Page, scene: StageListScene) {
   await page.route("**/rest/v1/races**", (route) => json(route, route.request().headers().accept?.includes("vnd.pgrst.object") ? race : [race]));
   await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, Array.from({ length: race.stages }, (_, i) => ({ ...PROFILE, stage_number: i + 1 }))));
   await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
-  await page.route("**/rest/v1/race_stage_moments**", (route) => json(route, []));
+  await page.route("**/rest/v1/race_stage_moments**", (route) => json(route, scene.tags
+    ? [["tag_helper_sacrifice", {}], ["tag_perfect_peak", {}], ["dayform_line", { band: -3 }]].map(([moment_key, params], i) => ({ id: `m-${i}`, race_id: RACE_ID, stage_number: 1, moment_key, rider_ids: [`r-${scene.mine?.[0]}`], team_ids: [TEST_TEAM.id], params }))
+    : []));
   await page.route("**/rest/v1/race_stage_passages**", (route) => json(route, []));
   await page.route("**/rest/v1/race_incidents**", (route) => json(route, incidents));
   await page.route("**/rest/v1/race_results**", raceResultsRoute(results));

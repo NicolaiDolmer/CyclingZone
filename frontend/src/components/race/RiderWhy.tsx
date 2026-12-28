@@ -29,7 +29,7 @@ export type RiderWhyPlace = "name" | "column" | "time" | "out" | "under";
 const IN_LIST = "relative flex-none rounded-cz px-1.5 text-xs font-semibold text-cz-accent-t hover:underline";
 const IN_LIST_PLACE: Record<RiderWhyPlace, string> = {
   name: "-my-2 hidden min-h-11 items-center @4xl/page:@2xl/results:inline-flex",
-  column: "-mx-1.5 inline-flex min-h-8 items-center whitespace-nowrap pointer-coarse:min-h-11",
+  column: "-mx-1.5 inline-flex min-h-8 items-center whitespace-nowrap pointer-coarse:-mt-px pointer-coarse:min-h-11",
   time: "-mt-6 -mb-[5px] -me-1.5 ms-auto ps-0 flex min-w-11 justify-end pt-6 pb-[5px] font-sans leading-[15px] @min-[32rem]/results:hidden",
   out: "-my-2 -me-1.5 ms-auto flex min-h-11 min-w-11 items-center justify-end @min-[32rem]/results:hidden",
   under: "-my-[15px] ms-auto flex min-h-11 min-w-11 items-center justify-end",
