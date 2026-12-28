@@ -20,6 +20,17 @@ const RIDER_TAB = [
   "GET /auctions/window", "POST /scouting/estimates",
 ];
 const EXTEND = "POST /riders/r1/extend-contract";
+// Hele forløb: opslaget, der låser bekræft-knappen op, og handlingen bagefter.
+const FLOWS = [
+  ["GET /riders/r1/extend-quote", EXTEND],
+  ["GET /riders/r1/release-quote", "POST /riders/r1/release"],
+  ["GET /riders/r1/academy-release-quote", "POST /riders/r1/academy-release"],
+  ["GET /riders/r1/academy-demote-quote", "GET /riders/r1/move-race-impact", "POST /riders/r1/squad"],
+  ["POST /riders/extend-contracts/quote", "POST /riders/extend-contracts"],
+  ["GET /races/distribution/clear-preview", "POST /races/distribution/clear"],
+  ["POST /board/request/preview", "POST /board/request"],
+  ["PATCH /notifications/n1/read"],
+];
 
 const routes = [...source.matchAll(/^router\.(get|post|put|patch|delete)\("([^"]+)",([^\n]*)/gm)].map((m) => ({
   key: `${m[1].toUpperCase()} ${m[2]}`,
@@ -100,6 +111,37 @@ for (const tabs of [30, 60]) {
   });
 }
 
+for (const tabs of [30, 60]) {
+  test(`${tabs} rytterfaner: spilleren kan både hente prisen og bekræfte`, async () => {
+    await withApi(async (send) => {
+      for (let tab = 0; tab < tabs; tab += 1) for (const call of RIDER_TAB) await send(call, "a");
+      for (const call of FLOWS.flat()) assert.deepEqual(await send(call, "a"), { status: 200, limiter: undefined }, call);
+    });
+  });
+}
+
+test("faner åbnet hen over et minutskift tager heller ikke opslagene fra spilleren", async () => {
+  // Grænsen pr. side følger sit eget minut, så den kan nå at blive fuld, selv om de fælles grænser begynder forfra.
+  await withApi(async (send) => {
+    mock.timers.tick(45_000);
+    for (let tab = 0; tab < 18; tab += 1) for (const call of RIDER_TAB) await send(call, "a");
+    mock.timers.tick(15_000);
+    for (let tab = 0; tab < 18; tab += 1) for (const call of RIDER_TAB) await send(call, "a");
+    assert.equal((await send("GET /me/locked-sales", "a")).limiter, "page");
+    for (const call of FLOWS.flat()) assert.deepEqual(await send(call, "a"), { status: 200, limiter: undefined }, call);
+  });
+});
+
+test("30 faner med egne ryttere: hver fane får sin pris, og spilleren kan bekræfte", async () => {
+  await withApi(async (send) => {
+    for (let tab = 0; tab < 30; tab += 1) {
+      for (const call of RIDER_TAB) await send(call, "a");
+      assert.equal((await send("GET /riders/r1/extend-quote", "a")).status, 200, `fane ${tab + 1}`);
+    }
+    for (let i = 0; i < 10; i += 1) assert.equal((await send(EXTEND, "a")).status, 200);
+  });
+});
+
 test("pladsen til handlinger holder også, når siden henter på begge sider af et skift", async () => {
   // Fundet i den uafhængige kontrol: startede grænserne hver sit minut, kunne siden hente to kvoter i ét af dem.
   await withApi(async (send) => {
@@ -173,6 +215,11 @@ test("#9936: 15 forumkontakter går igennem og bruger ikke af pladsen til indlæ
   });
 });
 
+test("forløbene i prøven bruger ruter, der findes", () => {
+  const missing = FLOWS.flat().filter((call) => !routes.some((r) => call.startsWith(`${r.method} `) && r.match.test(call.split(" ")[1])));
+  assert.deepEqual(missing, []);
+});
+
 test("alle ruter på listerne findes i api.js", () => {
   const known = new Set(routes.map((r) => r.key));
   assert.deepEqual(shares.CLASSIFIED_ROUTES.filter((key) => !known.has(key)), []);
@@ -182,6 +229,8 @@ test("quotaClass: store bogstaver og skråstreg til sidst ændrer intet, og en u
   assert.equal(shares.quotaClass("POST", "/Presence/"), "background");
   assert.equal(shares.quotaClass("POST", "/riders/abc/view"), "background");
   assert.equal(shares.quotaClass("HEAD", "/teams/x"), "read");
+  assert.equal(shares.quotaClass("GET", "/riders/abc/extend-quote"), "action");
+  assert.equal(shares.quotaClass("GET", "/riders/abc/bid-timeline"), "read");
   assert.equal(shares.quotaClass("GET", "/feature-flags"), "read");
   assert.equal(shares.quotaClass("POST", "/collect"), "read"); // anonym måling må ikke bruge pladsen til handlinger
   assert.equal(shares.quotaClass("POST", "/noget-nyt"), "action");

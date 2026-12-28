@@ -117,10 +117,21 @@ export const trainingWriteLimiter = buildLimiter({
 });
 
 // What the page the player is looking at needs (#9369): reads and small clicks
-// such as marking a notification read. Kept apart from presencePulseLimiter so
+// the page can do without. Kept apart from presencePulseLimiter so
 // calls the app makes by itself in many open tabs cannot empty the page.
 export const pageLimiter = buildLimiter({
   name: "page",
+  windowMs: 60_000,
+  max: 120,
+  message: "Too many requests in a short time. Wait a moment.",
+  errorCode: "rate_request",
+});
+
+// Lookups and small clicks an action depends on (#9369): the price that must be on
+// screen before "Extend" can be pressed, and marking a notification read. Open tabs
+// can empty pageLimiter by themselves, so these have a pool of their own.
+export const actionLookupLimiter = buildLimiter({
+  name: "action-lookup",
   windowMs: 60_000,
   max: 120,
   message: "Too many requests in a short time. Wait a moment.",

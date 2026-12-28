@@ -627,6 +627,7 @@ import {
   marketWriteLimiter,
   presencePulseLimiter,
   pageLimiter,
+  actionLookupLimiter,
   trainingWriteLimiter,
   forumActionLimiter,
   retryAfterSeconds,
@@ -2230,7 +2231,7 @@ router.get("/riders/:id/academy-demote-quote", requireAuth, async (req, res) => 
 
 // GET /api/riders/:id/move-race-impact?squad=senior|u23|junior (#9499): hvad en flytning koster i
 // løb, i alle retninger. Samme vagt som selve flytningen, så dialogen ikke lover andet.
-router.get("/riders/:id/move-race-impact", requireAuth, pageLimiter, async (req, res) => {
+router.get("/riders/:id/move-race-impact", requireAuth, actionLookupLimiter, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   const squad = req.query.squad;
   if (!["senior", "u23", "junior"].includes(squad)) return res.status(400).json({ error: "invalid_squad", errorCode: "invalid_squad" });
@@ -2634,7 +2635,7 @@ async function sendBatchExtension(req, res, run, label) {
     return res.status(500).json({ error: "Something went wrong extending these contracts" });
   }
 }
-router.post("/riders/extend-contracts/quote", requireAuth, pageLimiter, (req, res) => sendBatchExtension(req, res, quoteBatchExtension, "extend-contracts quote"));
+router.post("/riders/extend-contracts/quote", requireAuth, actionLookupLimiter, (req, res) => sendBatchExtension(req, res, quoteBatchExtension, "extend-contracts quote"));
 router.post("/riders/extend-contracts", requireAuth, marketWriteLimiter, (req, res) => sendBatchExtension(req, res, applyBatchExtension, "extend-contracts"));
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -10395,7 +10396,7 @@ router.get("/notifications", requireAuth, async (req, res) => {
 });
 
 // PATCH /api/notifications/:id/read
-router.patch("/notifications/:id/read", requireAuth, pageLimiter, async (req, res) => {
+router.patch("/notifications/:id/read", requireAuth, actionLookupLimiter, async (req, res) => {
   await supabase.from("notifications")
     .update({ is_read: true })
     .eq("id", req.params.id)
@@ -10404,7 +10405,7 @@ router.patch("/notifications/:id/read", requireAuth, pageLimiter, async (req, re
 });
 
 // PATCH /api/notifications/read-all
-router.patch("/notifications/read-all", requireAuth, pageLimiter, async (req, res) => {
+router.patch("/notifications/read-all", requireAuth, actionLookupLimiter, async (req, res) => {
   await supabase.from("notifications")
     .update({ is_read: true })
     .eq("user_id", req.user.id);

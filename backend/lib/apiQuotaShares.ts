@@ -4,7 +4,7 @@
  *
  * - background: siden klarer sig uden svaret og prøver igen senere.
  * - read: alt andet, der kun henter, også POST-ruter, der ikke gemmer en handling.
- * - action: resten. En ny rute, som ingen har taget stilling til, får dermed den bedste plads.
+ * - action: resten, også de opslag, en handling ikke kan sendes uden (prisen før "Forlæng"). En ny rute, som ingen har taget stilling til, får dermed den bedste plads.
  *
  * Kontakter (feature-flags, display-flags) er bevidst IKKE background: uden dem kan en fane vise
  * noget andet, end spilleren skal se.
@@ -34,21 +34,31 @@ const READS_SENT_AS_POST = new Set([
   "POST /collect",
   "POST /login-streak",
   "POST /riders/names",
-  "POST /riders/extend-contracts/quote",
   "POST /scouting/estimates",
   "POST /scouting/sort-riders",
   "POST /races/strategy/preview",
-  "POST /board/request/preview",
 ]);
 
-export const CLASSIFIED_ROUTES = [...BACKGROUND, ...READS_SENT_AS_POST];
+// Uden svaret er bekræft-knappen spærret. Prisen for at forlænge hentes også af sig selv, når spilleren
+// åbner en af sine egne ryttere, altså højst ét kald pr. fane.
+const LOOKUPS_FOR_ACTIONS = new Set([
+  "GET /riders/:id/extend-quote",
+  "GET /riders/:id/release-quote",
+  "GET /riders/:id/academy-release-quote",
+  "GET /riders/:id/academy-demote-quote",
+  "GET /riders/:id/move-race-impact",
+  "GET /races/distribution/clear-preview",
+]);
+
+export const CLASSIFIED_ROUTES = [...BACKGROUND, ...READS_SENT_AS_POST, ...LOOKUPS_FOR_ACTIONS];
 
 /** `path` er stien inde i API-routeren, altså uden /api. */
 export function quotaClass(method: string, path: string): QuotaClass {
   // Express matcher ruter uden hensyn til store bogstaver og skråstreg til sidst.
-  const clean = (path.toLowerCase().replace(/\/+$/, "") || "/").replace(/^\/riders\/[^/]+\/view$/, "/riders/:id/view");
+  const clean = (path.toLowerCase().replace(/\/+$/, "") || "/").replace(/^\/riders\/[^/]+\/([a-z-]+)$/, "/riders/:id/$1");
   const key = `${method === "HEAD" ? "GET" : method} ${clean}`;
   if (BACKGROUND.has(key)) return "background";
+  if (LOOKUPS_FOR_ACTIONS.has(key)) return "action";
   if (method === "GET" || method === "HEAD" || READS_SENT_AS_POST.has(key)) return "read";
   return "action";
 }

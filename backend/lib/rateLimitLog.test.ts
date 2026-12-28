@@ -74,10 +74,16 @@ test("alle faste ord i router.use-stier er kendt af loggen", () => {
 });
 
 test("alle grænser i koden logger deres afvisninger", () => {
-  for (const path of ["../routes/api.js", "../api/featureFlagsApi.js", "../routes/boardVerdict.js", "../routes/comeback.js", "../routes/publicStageRoute.js", "./rateLimiters.js"]) {
+  // Alle kodefiler gennemsøges, så en ny fil med sin egen grænse også fanges.
+  const files = ["../routes/", "../api/", "./"].flatMap((dir) => readdirSync(new URL(dir, import.meta.url))
+    .filter((f) => /\.(js|ts)$/.test(f) && !f.includes(".test.")).map((f) => dir + f));
+  const found = new Set<string>();
+  for (const path of files) {
     const code = readFileSync(new URL(path, import.meta.url), "utf8");
+    if (/\brateLimit\(\{/.test(code)) found.add(path);
     for (const part of code.split(/= rateLimit\(\{|return rateLimit\(\{/).slice(1)) {
       assert.match(part.slice(0, 1500), /handler: quotaRejected\(|handler: \([^)]*\) => \{\s*logRateLimited\(/, path);
     }
   }
+  assert.ok(found.size >= 6, [...found].join(", "));
 });

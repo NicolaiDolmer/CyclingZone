@@ -12,7 +12,7 @@ hele kvoten, og så var der ikke plads til spillerens klik.
 Kun én af grænserne skrev i loggen. De fleste afvisninger var usynlige, indtil http-loggen blev talt.
 
 ## Rettelse
-- Baggrundskald og hentninger har hvert sit loft inden for den samme samlede grænse. Der er altid plads til handlinger.
+- Baggrundskald og hentninger har hvert sit loft inden for den samme samlede grænse. Handlinger og de opslag, de kræver, har plads, som siden ikke kan bruge.
 - Træningsvalg, den viste side og forumkontakter har egne grænser.
 - Alle grænser logger, samlet pr. minut og uden id'er.
 
@@ -24,4 +24,5 @@ Kun én af grænserne skrev i loggen. De fleste afvisninger var usynlige, indtil
 - En POST er ikke altid en handling. Hentninger sendt som POST fyldte først den plads, der var holdt fri. Prøven med 60 faner fangede det.
 - Afprøv kvoter med målte kald, ikke med skøn.
 - Grænser, der bygger på hinanden, skal skifte minut samtidig. Første udgave havde tre ure, og pladsen til handlinger kunne bruges op ved et skift. Den uafhængige kontrol fandt det.
+- Prøv hele forløbet, ikke kun det sidste kald. Prisen skal hentes, før "Forlæng" kan trykkes, og den blev stadig afvist, selv om selve forlængelsen havde plads.
 - Tjek, at en ny prøve fejler uden rettelsen. Første prøve af urene bestod også med fejlen.
