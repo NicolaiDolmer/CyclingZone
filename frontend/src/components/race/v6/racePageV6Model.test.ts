@@ -22,10 +22,10 @@ test("#7861 Codex P2: endagsloebets Din dag finder egne ryttere, ogsaa naar resu
   assert.deepEqual(v6OneDayDayResults([], 1), []);
 });
 
-test("#7861 Codex P2: endagsloebets Resultater giver Din dag de normaliserede raekker", () => {
+test("#7861 Codex P2: endagsloebets Hvorfor? laeser de normaliserede raekker", () => {
   const src = read("./RacePageV6.tsx");
   assert.match(src, /isStageRace \? results : v6OneDayDayResults\(results, selectedStage\)/);
-  assert.match(src, /phase === "after" && <V6YourDay results=\{oneDayDayResults\}/);
+  assert.match(src, /<V6RowWhy key=\{selectedStage\} results=\{oneDayDayResults\}/);
 });
 
 // Linjeskift normaliseres, saa kildeproeverne virker med CRLF-checkout (Windows) og LF (CI).
@@ -63,19 +63,28 @@ const schedule = [
   { stage_number: 1, scheduled_at: "2026-11-12T10:00:00.000Z" },
   { stage_number: 2, scheduled_at: "2026-11-13T10:00:00.000Z" },
 ];
-const base = { stagesCompleted: 1, totalStages: 3, raceFinished: false, schedule, riders, overrides: [], nowMs: Date.parse("2026-11-12T18:00:00.000Z") };
+const base = { stagesCompleted: 1, totalStages: 3, raceFinished: false, schedule, stageRoles: { riders }, nowMs: Date.parse("2026-11-12T18:00:00.000Z") };
 
 test("efter en koert etape peger knappen paa naeste etape med dens laasetid", () => {
   const cta = tacticsCta(base);
   assert.equal(cta?.stage, 2);
   assert.equal(cta?.locksAt?.toISOString(), "2026-11-13T10:00:00.000Z");
-  assert.ok(cta && cta.total > 0);
+  assert.equal(cta?.needsRiders, false);
 });
 
 test("ingen knap naar loebet er slut, holdet er udgaaet eller alle etaper er koert", () => {
   assert.equal(tacticsCta({ ...base, raceFinished: true }), null);
-  assert.equal(tacticsCta({ ...base, riders: riders.map((r) => ({ ...r, abandoned: true })) }), null);
+  assert.equal(tacticsCta({ ...base, stageRoles: { riders: riders.map((r) => ({ ...r, abandoned: true })) } }), null);
   assert.equal(tacticsCta({ ...base, stagesCompleted: 3 }), null);
+});
+
+test("#9951: uden ryttere staar knappen kun, naar holdet stadig kan vaelge dem", () => {
+  const empty = { ...base, stagesCompleted: 0, stageRoles: { riders: [] }, nowMs: Date.parse("2026-11-12T09:00:00.000Z") };
+  assert.equal(tacticsCta(empty), null);
+  assert.equal(tacticsCta({ ...empty, canPickRiders: true })?.needsRiders, true);
+  assert.equal(tacticsCta({ ...empty, canPickRiders: true, raceFinished: true }), null);
+  assert.equal(tacticsCta({ ...empty, canPickRiders: true, stagesCompleted: 3 }), null, "alle etaper laast");
+  assert.equal(tacticsCta({ ...empty, canPickRiders: true, nowMs: base.nowMs }), null, "etape 1 er startet: udtagelsen er laast, ogsaa selv om etape 2 er aaben");
 });
 
 test("#7865: en etape paa vejen er laast; knappen peger saa paa den naeste aabne etape", () => {
@@ -103,13 +112,14 @@ test("udgave E: talraekken, fristen og den ene guld-knap staar i samme raekke af
   const start = detail.indexOf("const v6Hero = v6 ? {");
   const v6Hero = detail.slice(start, detail.indexOf("} : null;\n", detail.indexOf("} : null,", start) + 1));
   assert.match(v6Hero, /stats: statBlocks/, "talraekken er sidens egne tal");
-  assert.match(v6Hero, /onClick: \(\) => openV2Tactics\(v6Cta\.stage\)/);
+  assert.match(v6Hero, /onClick: \(\) => \(v6Cta\.needsRiders \? changeV2Tab\("team"\) : openV2Tactics\(v6Cta\.stage\)\)/);
   assert.doesNotMatch(v6Hero, /statusChip/, "ingen statuschip i v6-hovedet (valg 22)");
   assert.match(detail, /\.\.\.\(nextStart && !v6Cta \? \[/, "fristen staar ikke to gange");
   const card = read("./V6RaceHeroCard.tsx");
   const row2 = card.slice(card.indexOf("<HeroStats flush"), card.indexOf("{strip}"));
   assert.match(row2, /data-race-hero-action/);
-  assert.equal(card.match(/variant="primary"/g)?.length, 1, "een guld-knap");
+  assert.equal(card.match(/<TacticsButton /g)?.length, 1, "een taktikknap");
+  assert.doesNotMatch(card, /variant="primary"/, "guld kommer kun fra taktikknappen");
   assert.match(card, /border-t-2 border-t-cz-accent/, "T3-heroens guld-streg");
   assert.doesNotMatch(card, /shadow|bg-cz-danger|text-cz-danger/, "ingen skygge og ingen roed status-pille");
 });
@@ -296,12 +306,12 @@ test("#8253: en profil der står under en anden etapes nøgle vises aldrig", () 
   assert.equal(v6RouteProfile({}, 3), null);
 });
 
-test("#8253: Resultater tegner rute, liste og Din dag for den samme valgte etape", () => {
+test("#8253: Resultater tegner rute, liste og Hvorfor? for den samme valgte etape", () => {
   const page = read("./RacePageV6.tsx");
   assert.match(page, /const profile = v6RouteProfile\(profileByStage, selectedStage\);/);
   assert.match(page, /body = (?:<div[^>]*>\{routeLine\("results"\)\}\{)?renderResults\(selectedStage, \{/, "listen er den valgte etapes"); // #7861: filmens rute-linje kan staa foran listen
   assert.match(page, /<V6RouteProfile[\s\S]*?profile=\{profile\}/, "kortet får netop den profil");
-  assert.match(page, /<V6YourDay results=\{(?:results|oneDayDayResults)\} stageNumber=\{selectedStage\}/); // #7861: endagsloeb normaliseres
+  assert.match(page, /<V6RowWhy key=\{selectedStage\} results=\{oneDayDayResults\} stageNumber=\{selectedStage\}/); // #7861: endagsloeb normaliseres
   assert.match(page, /profile=\{v6RouteProfile\(profileByStage, tacticsStage\)\}/, "Taktik: samme opslag for Taktiks etape");
   assert.doesNotMatch(page, /profileByStage\[(selectedStage|tacticsStage)\]/, "intet direkte opslag uden tjek");
   const detail = read("../../../pages/RaceDetailPage.jsx");

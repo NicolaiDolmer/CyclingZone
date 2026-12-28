@@ -14,7 +14,7 @@
       "team": "Hold",
       "start": "Startliste"
     },
-    "mode": { "aria": "Etapens visning", "story": "Historie · film og referat", "results": "Resultater · hele listen" },
+    "mode": { "aria": "Etapens visning", "story": "Historie · film og referat", "results": "Resultater · placeringer" },
     "hero": {
       "stageLocks": "Etape {number} låses kl. {time} · {countdown}",
       "locks": "Låses kl. {time} · {countdown}",
@@ -287,9 +287,6 @@
       "empty": "Du har ingen ryttere i løbet."
     },
     "cta": {
-      "setTactics": "Sæt taktik for etape {number} · {done} af {total} klar",
-      "setTacticsLocks": "Sæt taktik for etape {number} · {done} af {total} klar · låser {time}",
-      "setTacticsOneDay": "Sæt taktik · {done} af {total} klar",
       "fullResult": "Fuldt resultat"
     },
     "favourites": {
@@ -583,8 +580,7 @@
       "riderLabel": "Rytter",
       "earlier": "Før",
       "later": "Senere",
-      "windowStatus": "Dage {first}-{last} af {total}",
-      "gameDay": "Dag {day}"
+      "windowStatus": "Dage {first}-{last} af {total}"
     },
     "lens": {
       "entries": "Udtagelser",
@@ -2480,5 +2476,14 @@
     "long": "Meget træt, og etapen passer ham dårligt. Han kan ryge uden for tidsgrænsen. Sæt ham på Grupetto eller Kør roligt i mål, og giv ham ikke en hårdere opgave samme dag.",
     "outShort": "For træt",
     "outLong": "Uden for tidsgrænsen. Han var meget træt, og etapen passede ham dårligt."
+  },
+  "tacticsButton": {
+    "set": "Sæt taktik",
+    "saved": "Taktik gemt · Ret taktik",
+    "captain": "Vælg en kaptajn",
+    "riders": "Vælg ryttere",
+    "loading": "Taktik",
+    "forStage": "Etape {number}: {label}",
+    "locks": "{label} · låser {time}"
   }
 }

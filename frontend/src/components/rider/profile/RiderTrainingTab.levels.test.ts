@@ -58,3 +58,8 @@ test("med niveauer paastaas det ikke at hoejere intensitet altid vokser hurtiger
     assert.doesNotMatch(training.levelNote, /\d/, `${lng}: ingen tal i niveau-noten`);
   }
 });
+
+test("#8389: fanen gemmer aldrig oven på en husket plan: den venter på besøgets eget svar", () => {
+  assert.match(src, /const waitsForFresh = training\.fresh === false && !training\.loadError;\s*if \(training\.loading \|\| waitsForFresh \|\|/);
+  assert.match(src, /if \(training\.refreshFailed\) \{\s*return \(\s*<ErrorState/);
+});

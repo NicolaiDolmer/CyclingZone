@@ -158,6 +158,8 @@ export default function RaceTeamTab({
   // samme svar — ikke ét kald pr. fane-skift.
   stageRoles = null,
   onReload,
+  // #9951: udtagelsen er gemt; sidens taktikknap skal hente rytterne igen.
+  onSelectionSaved = /** @type {Function | undefined} */ (undefined),
   gcRankByRider = null,
   // #4979: den aktuelle/næste etapes profil-række (race_stage_profiles) +
   // dens etiket. null → rækken renderer intet (løb uden rutedata).
@@ -224,6 +226,7 @@ export default function RaceTeamTab({
           selectedStageBucket={selectedStageBucket}
           selectedStageProfileType={selectedStageProfileType}
           selectedStageFinaleType={selectedStageFinaleType}
+          onSaved={onSelectionSaved}
         />
       </div>
     );

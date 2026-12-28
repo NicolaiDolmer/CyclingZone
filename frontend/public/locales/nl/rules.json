@@ -203,10 +203,6 @@
           "title": "AI-tools & automatisering",
           "text": "Je mag AI-tools en spreadsheets gebruiken om renners te analyseren en je team te plannen. Biedingen, transfers, tactiek en elke andere actie in het spel moeten door jou worden gedaan. Scripts, bots of AI-agenten die namens jouw account handelen, gelden als valsspelen."
         },
-        "starProtection": {
-          "title": "Bescherming van sterrenrenners",
-          "text": "Een renner met een marktwaarde van minstens {starValue} CZ$ geldt als ster en is beschermd tegen gedwongen verkoop. Dit is dezelfde waarde die je in het profiel van de renner ziet."
-        },
         "noBoardForBots": {
           "title": "AI-, bank- en bevroren teams",
           "text": "AI-teams, de bank en bevroren teams krijgen nooit bestuursfuncties. Die zijn alleen voor managers. Ze veroorzaken ook nooit gevolgen vanuit het bestuur."

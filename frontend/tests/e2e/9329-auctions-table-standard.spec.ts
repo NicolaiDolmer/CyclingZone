@@ -6,6 +6,7 @@
 import { openRiders, STANDARD_ON } from "./lib/riders-standard-table.ts";
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
+import { ABILITY_KEYS } from "../../src/lib/generated/abilityRegistry.js";
 import { TEST_TEAM, installNetworkMocks, login, stabilizePage, corsHeaders, json, AUCTIONS } from "./fixtures.js";
 
 const LEGACY_KEY = "cz-auctions-visible-stats-v3";
@@ -72,6 +73,12 @@ async function mockManyAuctions(page: Page, count: number, longValues: boolean |
 }
 
 const visibleTable = (page: Page) => page.locator("table[data-sortable]").filter({ visible: true });
+/** Så langt ruller tabellen til siden, når evnerne ikke tælles med: de må rulle (ejer 26/12). */
+const sidewaysBesideAbilities = (page: Page) => visibleTable(page).evaluate((table, keys) => {
+  const frame = table.parentElement!;
+  const abilities = [...table.querySelectorAll<HTMLElement>("thead th")].filter((th) => keys.includes(th.dataset.colKey!));
+  return frame.scrollWidth - frame.clientWidth - abilities.reduce((sum, th) => sum + th.offsetWidth, 0);
+}, ABILITY_KEYS as string[]);
 /** Antal tekstlinjer i et element. */
 const lineCount = (el: Element) => {
   // Kun teksten: feltet omkring den har sin egen højde og er ikke en linje.
@@ -112,6 +119,9 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   const legacyHeight = (await row.boundingBox())!.height;
   const sideways = () => visibleTable(page).evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth);
   const legacyScroll = await sideways();
+  // Ejer 26/12: alle evner vises fra start, præcis som i dag.
+  const abilityHeads = (await headerTexts(page)).filter((head) => /^[A-Z]{2,3}$/.test(head));
+  expect(abilityHeads).toHaveLength(ABILITY_KEYS.length);
   await mockFlag(page, true);
   await page.reload();
   await expect(row).toBeVisible();
@@ -128,7 +138,7 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   const heads = visibleTable(page).locator("thead th");
   expect(await heads.evaluateAll(cells => cells.map(c => c.getAttribute("data-col-key")))).toEqual([
     "nation", "name", "watch", "age", "rating", "best_role", "potential", "status", "value", "salary",
-    "highestBid", "bidStatus", "timeLeft", "seller", "climbing", "tempo", "punch", "bid",
+    "highestBid", "bidStatus", "timeLeft", "seller", ...ABILITY_KEYS, "bid",
   ]);
   await page.evaluate(() => document.fonts.ready);
   await expect(rows).toHaveCount(16);
@@ -168,7 +178,7 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await expect(longRow.nth(13)).toHaveText("Vandenbroek Cycling");
   expect((await headerTexts(page)).slice(3)).toEqual([
     "Alder", "Rating", "Bedste rolle nu", "Potentiale", "Mærker", "Værdi", "Løn", "Højeste bud", "Status", "Tid tilbage",
-    "Sælger", "CLM", "TMP", "PCH", "Byd",
+    "Sælger", ...abilityHeads, "Byd",
   ]);
   await expect(feed).toBeInViewport({ ratio: 1 });
   const panel = (await feed.boundingBox())!;
@@ -223,12 +233,12 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
     return errors;
   });
   expect(violations).toEqual([]);
-  expect(await sideways()).toBeLessThan(legacyScroll / 2);
+  expect(await sideways()).toBeLessThan(legacyScroll * 0.8);
 
-  // Ejer 23/12: ved 1920 px bruger kolonnerne pladsen, så intet ligger uden for rammen,
+  // Ejer 23/12: ved 1920 px bruger kolonnerne pladsen, så kun evnerne ligger uden for rammen,
   // og tabellen begynder ved sidens egen kant.
   await page.setViewportSize({ width: 1920, height: 900 });
-  await expect.poll(sideways).toBeLessThanOrEqual(0);
+  await expect.poll(() => sidewaysBesideAbilities(page)).toBeLessThanOrEqual(0);
   // På den brede skærm gælder dagens valg: Live bud står åbent ved siden af hele tabellen.
   await expect(feed).toBeInViewport({ ratio: 1 });
   const left = async (selector: string) => (await page.locator(selector).filter({ visible: true }).first().boundingBox())!.x;
@@ -247,10 +257,10 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await expect.poll(frameWidth).toBe(wide);
   await search.fill("");
   await expect(rows).toHaveCount(16);
-  await expect.poll(sideways).toBeLessThanOrEqual(0);
+  await expect.poll(() => sidewaysBesideAbilities(page)).toBeLessThanOrEqual(0);
 });
 
-test("med Live bud åbent ved 1920 px har navn og tal dagens tekststørrelse, uden rul (ejer 23/12)", async ({ page }, testInfo) => {
+test("med Live bud åbent ved 1920 px har navn og tal dagens tekststørrelse, og kun evnerne ruller (ejer 23/12 og 26/12)", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel.");
   await mockFlag(page, true);
   await mockUiPrefs(page);
@@ -269,7 +279,7 @@ test("med Live bud åbent ved 1920 px har navn og tal dagens tekststørrelse, ud
     const leaf = [...cell.querySelectorAll("*")].find((el) => !el.children.length && /[\p{L}\d]{2}/u.test(el.textContent ?? ""))!;
     return parseFloat(getComputedStyle(leaf).fontSize);
   }))).toEqual([14, 14, 14]);
-  expect(await visibleTable(page).evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await sidewaysBesideAbilities(page)).toBeLessThanOrEqual(0);
 });
 
 test("pris, status og tid tilbage kan altid ses ved Byd, uanset bredde, rul og Live bud (ejer 23/12)", async ({ page }, testInfo) => {
@@ -683,7 +693,7 @@ test("Status is sortable and hideable without changing Highest bid", async ({ pa
   const labels = () => cells.locator(`td:nth-child(${index + 1})`).allTextContents();
   expect(await labels()).toEqual(expect.arrayContaining(["Ingen bud endnu", "Du fører", "Alpine CC"]));
   for (const price of await cells.locator(`td:nth-child(${index})`).allTextContents()) expect(price).toMatch(/^[\d.,\s]+$/);
-  for (const direction of ["descending", "ascending"]) {
+  for (const direction of ["ascending", "descending"]) {
     await status.getByRole("button").click();
     await expect(status).toHaveAttribute("aria-sort", direction);
     const sorted = ["Alpine CC", "Du fører", "Ingen bud endnu"];
@@ -693,4 +703,20 @@ test("Status is sortable and hideable without changing Highest bid", async ({ pa
   await page.getByRole("button", { name: "Skjul Status", exact: true }).click();
   await expect(status).toHaveCount(0);
   expect(await headerTexts(page)).toContain("Højeste bud");
+});
+
+test("Live bud bliver stående ved siden af listen, når siden ruller (#9329)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Live bud står kun ved siden af tabellen på computeren.");
+  await mockFlag(page, true);
+  await mockUiPrefs(page);
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await mockManyAuctions(page, 40, true);
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  await expect(page.locator("[data-table-engine='standard']")).toHaveCount(1);
+  await page.getByRole("button", { name: "Live bud" }).click();
+  await page.mouse.move(700, 500);
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  await expect(page.getByTestId("auctions-sidebar-feed")).toBeInViewport({ ratio: 1 });
 });

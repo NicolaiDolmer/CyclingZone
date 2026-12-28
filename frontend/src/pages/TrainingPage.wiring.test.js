@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 // Fælles data og handlinger for træningsfanerne.
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(__dirname, "TrainingPage.jsx"), "utf8");
+const rosterSrc = readFileSync(join(__dirname, "../data/trainingData.ts"), "utf8"); // #8389: trup-opslaget bor i datalaget
 
 test("#9173 F3: Dagens beslutning ser på det, rytteren træner i dag, som hans række gør", () => {
   assert.match(src, /condition: \(id\) => conditionToday\(condition\[id\] \?\? \{\}, choiceFor\(id\), forecastFor\(id\)\),/);
@@ -19,7 +20,7 @@ test("#9173 F3: en ændret træthedsgrænse henter dagens og ugens prognose igen
 
 test("#1480.1 roster-query henter ryttertype-kolonnerne", () => {
   assert.match(
-    src,
+    rosterSrc,
     /\.select\(`id, firstname, lastname, birthdate, nationality_code, contract_end_season, primary_type, secondary_type, is_academy, squad, \$\{ABILITY_SELECT\}`\)/,
     "querien skal hente primary_type/secondary_type så typen kan vises, + is_academy (#3300)"
       + " + squad (#5763: U23/JR-mærket i træningstabellen, ALDRIG alder alene)"
@@ -30,8 +31,15 @@ test("#1480.1 roster-query henter ryttertype-kolonnerne", () => {
   );
   // #3709 trin 1: evnerne skal fladtgøres med den DELTE helper, ikke håndrulles,
   // så embed-formen (array vs objekt) håndteres ét sted.
-  assert.match(src, /import \{ ABILITY_SELECT, flattenAbilities \} from "\.\.\/lib\/abilities\.js"/);
-  assert.match(src, /setRiders\(\(data \|\| \[\]\)\.map\(flattenAbilities\)\)/);
+  assert.match(rosterSrc, /import \{ ABILITY_SELECT, flattenAbilities \} from "\.\.\/lib\/abilities\.js"/);
+  assert.match(rosterSrc, /\.map\(flattenAbilities\)/);
+});
+
+test("#8389 en ændret gruppe eller et ændret program henter plan, dagens og ugens prognose igen", () => {
+  assert.match(src, /const refreshPlan = useCallback\(async \(\) => \{ await refreshTraining\(\); reloadWeek\(\); \}/);
+  assert.match(src, /useTrainingPrograms\(\{ onChanged: refreshPlan \}\)/);
+  assert.match(src, /useTrainingGroups\(\{ onChanged: refreshPlan \}\)/);
+  assert.match(src, /reloadForecast\(\); \}, \[[^\]]*training\.readAt\]/, "også når svaret har samme indhold som før");
 });
 
 // #3300/#3761: akademi-status, kontraktudløb og pensionsrisiko vises via den

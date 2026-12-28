@@ -90,17 +90,20 @@ export function LiveRace({ race, divisions, nowMs }: Shared) {
     const outIds = new Set(race.riderIds.filter((id) => isOut(id, km)));
     const morning = morningFromStory(story);
     const isBreakaway = (g: ReplayGroup) => g.groupId.startsWith("breakaway") && splitBreakawayRiders(g.riderIds, morning).label !== "group_ahead";
-    return { ...liveGroups(replayGroupsAt(story, frames, km, cast), { isBreakaway, outIds }), out: [...outIds] };
+    return { ...liveGroups(replayGroupsAt(story, frames, km, cast), { isBreakaway, outIds, ownIds: race.riderIds }), out: [...outIds] };
   }, [story, km, timeTrial, frames, cast, race.riderIds]);
 
   const event = km == null ? null : latestFilmEvent(honest, km);
   const described = event ? describeEvent(event, { riderNameById: names }) : null;
   const list = (ids: string[]) => namesList(ids, cast, NAMES_SHOWN) || t("stagePageV2.story.group.riders", { count: ids.length });
   const kmText = (value: number) => formatNumber(Math.round(value * 10) / 10, { maximumFractionDigits: 1 });
-  const elsewhere = live?.pelotonKnown
+  // Hvem der er udgået, ved vi, også når feltet er kørt i stykker: de må ikke stå som kørende igen.
+  const riding = live ? race.riderIds.filter((id) => !live.out.includes(id)) : race.riderIds;
+  const elsewhere = live
     ? [
-        live.ahead.length > 0 && t("raceCentre.v2.riders.ahead", { names: list(live.ahead) }),
-        live.behind.length > 0 && t("raceCentre.v2.riders.behind", { names: list(live.behind) }),
+        !live.pelotonKnown && live.out.length > 0 && riding.length > 0 && list(riding),
+        live.pelotonKnown && live.ahead.length > 0 && t("raceCentre.v2.riders.ahead", { names: list(live.ahead) }),
+        live.pelotonKnown && live.behind.length > 0 && t("raceCentre.v2.riders.behind", { names: list(live.behind) }),
         live.out.length > 0 && t("raceCentre.v2.riders.out", { names: list(live.out) }),
       ].filter((line): line is string => Boolean(line))
     : [];

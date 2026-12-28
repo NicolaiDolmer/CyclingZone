@@ -19,14 +19,14 @@ import { fetchAllRows } from "../lib/supabasePagination";
 import { divColor } from "../lib/divisionColors.js";
 import { normalizeHonours, isMissingFunctionError } from "../lib/seasonHonours";
 import { pickDefaultSeason } from "../lib/seasonEndDefault.js";
-import { buildTeamPointSeries, resolveSeasonMovement, pickRecapHighlights, pickMyClassicKing } from "../lib/seasonRecapData.js";
+import { buildTeamPointSeries, resolveSeasonMovement, pickRecapHighlights, pickMyClassicKing, finishedGroupName, finishedGroupSize } from "../lib/seasonRecapData.js";
 import { isMissingTableError, buildDocumentaryCardStats } from "../lib/seasonDocumentaryData.js";
 import { exportSeasonDocumentaryPng, downloadBlob } from "../lib/seasonDocumentaryExport.js";
 import SeasonRecapHero from "../components/SeasonRecapHero.jsx";
 import BoardVerdictCard from "../components/BoardVerdictCard.tsx";
 import SeasonDocumentary from "../components/SeasonDocumentary.jsx";
 import {
-  CoinIcon, BriefcaseIcon, ExchangeIcon, BikeIcon, FlagIcon, TrophyIcon, CrownIcon, PageLoader,
+  CoinIcon, ExchangeIcon, BikeIcon, FlagIcon, TrophyIcon, CrownIcon, PageLoader,
   PageHeader, Section, SectionHeader, Card, Table, Th, Td, EmptyState, ErrorState,
   Button, Select, ZonePill, FlameIcon, PodiumIcon, LightningIcon,
   ArrowUpIcon, ArrowDownIcon,
@@ -169,7 +169,7 @@ export default function SeasonEndPage() {
   // i stedet for at vise et forkert 0 (best-effort, vælter aldrig resten af siden).
   const [jerseyByTeam, setJerseyByTeam] = useState(/** @type {Record<string, any> | null} */ (null));
   const jerseySeasonRef = useRef(null);
-  const [winners, setWinners] = useState({ prize: null, biggestTransfer: null, mostActive: null, stageKing: null, classicKing: null });
+  const [winners, setWinners] = useState({ prize: null, stageKing: null, classicKing: null });
   // #2863 Blokken har sin EGEN state, adskilt fra `error` ovenfor. Blokken er
   // additiv: get_season_honours() applies efter merge, og ~150 managere lander
   // på denne side samtidig ved cutover. En manglende eller fejlende RPC må
@@ -353,7 +353,8 @@ export default function SeasonEndPage() {
           // rækkens EGEN division (season_standings.division = tieren holdet
           // faktisk kørte i under den afsluttede sæson), ikke holdets nuværende
           // division (team.division), som "Afslut sæson" allerede har flyttet.
-          .select("*, team:team_id(id, name, is_ai)")
+          // #9957: pool = gruppen i DEN sæson, til placeringslinjen.
+          .select("*, team:team_id(id, name, is_ai), pool:league_division_id(label)")
           .eq("season_id", season.id)
           .order("division").order("total_points", { ascending: false }),
         supabase.from("races")
@@ -424,31 +425,16 @@ export default function SeasonEndPage() {
       const prizeTop = Object.entries(prizeByTeam).sort((a, b) => b[1] - a[1])[0];
       const prizeWinner = prizeTop ? { team: teamMeta[prizeTop[0]], amount: prizeTop[1] } : null;
 
-      // 2+3. Transfers: finance_transactions type=transfer_in/out for season
-      // #3331: league-wide (ALL teams) per season — verified 886 rows for
-      // season 1 already (88% of the 1000-row cap), so paginated rather than
-      // relying on that margin holding as more teams/seasons accumulate.
+      // Mit holds salg til recap-highlightet. #9957: adgangsreglen giver kun egne
+      // rækker, så sæson-brede transfer-tal må ikke regnes her i browseren.
+      // #3331: pagineret, så PostgREST's 1000-loft aldrig skærer tavst.
       const txData = await fetchAllRows(() => supabase
         .from("finance_transactions")
-        .select("team_id, amount, description, created_at, type, team:team_id(id, name, is_ai)")
+        .select("team_id, amount, description")
         .eq("season_id", season.id)
-        .in("type", ["transfer_in", "transfer_out"])
+        .eq("type", "transfer_in")
         .order("id", { ascending: true }));
-
-      const txs = (txData || []).filter(t => !t.team?.is_ai);
-
-      // Største enkelt-transfer = max ABS(amount), but use type='transfer_in' to count seller's perspective (avoids double-count of same transfer)
-      const sells = txs.filter(t => t.type === "transfer_in");
-      const biggest = sells.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))[0];
-      const biggestTransfer = biggest ? {
-        team: biggest.team, amount: Math.abs(biggest.amount), description: biggest.description,
-      } : null;
-
-      // Mest aktive: count transactions per team (in + out)
-      const activeByTeam = {};
-      txs.forEach(t => { activeByTeam[t.team_id] = (activeByTeam[t.team_id] || 0) + 1; });
-      const activeTop = Object.entries(activeByTeam).sort((a, b) => b[1] - a[1])[0];
-      const mostActive = activeTop ? { team: teamMeta[activeTop[0]] || txs.find(t => t.team_id === activeTop[0])?.team, count: activeTop[1] } : null;
+      const sells = txData || [];
 
       // 4. Stage-king: RPC'en returnerer top 5 sorteret faldende, så [0] er
       //    vinderen. Bevidst UDEN is_ai-filter, præcis som før — en AI-rytter
@@ -479,7 +465,7 @@ export default function SeasonEndPage() {
           }
         : null;
 
-      setWinners({ prize: prizeWinner, biggestTransfer, mostActive, stageKing, classicKing });
+      setWinners({ prize: prizeWinner, stageKing, classicKing });
 
       // #2752/#2361 — per-hold recap: kun for MIT hold, kun for en completed
       // sæson (der er intet "facit" for en sæson der stadig kører). To små,
@@ -547,7 +533,8 @@ export default function SeasonEndPage() {
         // documentary.data?.facts hver gang ét af dem ændrer sig.
         setTeamRecap({
           standingsRow: myStandingsRow,
-          divisionSize: standings.filter(s => s.division === myStandingsRow.division).length,
+          divisionSize: finishedGroupSize(allStandings, myStandingsRow),
+          groupName: finishedGroupName(myStandingsRow),
           movement,
           prizeWon: prizeByTeam[myTeamId] || 0,
           // #5390 · mit holds klassikersejre denne sæson — recap-heroens 5.
@@ -651,13 +638,14 @@ export default function SeasonEndPage() {
     const stats = buildDocumentaryCardStats(facts, teamRecap.standingsRow, formatNumber, t, {
       turningPointDateLabel,
     });
+    const size = teamRecap.divisionSize;
     const blob = await exportSeasonDocumentaryPng({
       eyebrow: t("documentary.card.eyebrow", { number: selectedSeason?.number }),
       teamName: myTeamName || "—",
-      meta: t("recap.shareCardMeta", {
-        division: teamRecap.standingsRow.division,
+      meta: t(size == null ? "recap.shareCardMetaNoSize" : "recap.shareCardMeta", {
+        division: teamRecap.groupName,
         rank: teamRecap.standingsRow.rank_in_division,
-        size: teamRecap.divisionSize,
+        size,
       }),
       stats,
     });
@@ -757,6 +745,7 @@ export default function SeasonEndPage() {
               teamName={myTeamName || "—"}
               division={teamRecap.standingsRow.division}
               divisionSize={teamRecap.divisionSize}
+              groupName={teamRecap.groupName}
               rank={teamRecap.standingsRow.rank_in_division}
               movement={teamRecap.movement}
               points={teamRecap.standingsRow.total_points}
@@ -812,7 +801,8 @@ export default function SeasonEndPage() {
           ) : (
         <>
           {/* Sæsonens vindere */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* #9957: "Størst transfer" og "Mest aktive" kommer tilbage, når serveren regner dem. */}
+          <div className={`grid grid-cols-2 gap-3 ${winners.classicKing?.rider ? "lg:grid-cols-3" : ""}`}>
             <WinnerCard
               icon={CoinIcon}
               title={t("winners.prize.title")}
@@ -820,24 +810,6 @@ export default function SeasonEndPage() {
               secondary={winners.prize ? t("winners.prize.secondary", { amount: formatCz(winners.prize.amount) }) : t("winners.prize.empty")}
               hasData={!!winners.prize?.team?.id}
               onClick={() => winners.prize?.team?.id && navigate(`/teams/${winners.prize.team.id}`)}
-            />
-            <WinnerCard
-              icon={BriefcaseIcon}
-              title={t("winners.transfer.title")}
-              primary={winners.biggestTransfer ? formatCz(winners.biggestTransfer.amount) : null}
-              secondary={winners.biggestTransfer
-                ? (winners.biggestTransfer.description || winners.biggestTransfer.team?.name || t("winners.transfer.fallback"))
-                : t("winners.transfer.empty")}
-              hasData={!!winners.biggestTransfer?.team?.id}
-              onClick={() => winners.biggestTransfer?.team?.id && navigate(`/teams/${winners.biggestTransfer.team.id}`)}
-            />
-            <WinnerCard
-              icon={ExchangeIcon}
-              title={t("winners.active.title")}
-              primary={winners.mostActive?.team?.name}
-              secondary={winners.mostActive ? t("winners.active.secondary", { count: winners.mostActive.count }) : t("winners.active.empty")}
-              hasData={!!winners.mostActive?.team?.id}
-              onClick={() => winners.mostActive?.team?.id && navigate(`/teams/${winners.mostActive.team.id}`)}
             />
             <WinnerCard
               icon={BikeIcon}
