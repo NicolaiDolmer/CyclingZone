@@ -116,5 +116,8 @@ test("Flyt trup siger ikke, at flytning er slået fra, når pladserne ikke kunne
   await expect(dialog.getByText("Serveren returnerede en fejl. Prøv igen om lidt")).toBeVisible();
   await expect(dialog.getByText("Det er ikke muligt at flytte ryttere mellem trupper lige nu.")).toHaveCount(0);
   await expect(dialog.getByTestId("move-squad-confirm")).toBeDisabled();
+  // Ukendte pladser må ikke stå som 0, og intet må kunne vælges.
+  await expect(dialog.getByTestId("move-squad-row-u23")).not.toContainText(/\d+ \/ \d+/);
+  for (const radio of await dialog.getByRole("radio").all()) await expect(radio).toBeDisabled();
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/flyt-${test.info().project.name}.png` });
 });

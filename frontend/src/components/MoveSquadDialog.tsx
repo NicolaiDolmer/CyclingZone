@@ -283,6 +283,7 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
       onSelectSquad={(squad: Squad) => { setPicked(squad); setError(null); }}
       currentSquad={currentSquad}
       seasonAge={seasonAge}
+      unavailable={academyOff || academyFailed}
       loading={loading}
       error={academyOff ? t("academy:moveSquad.errors.academy_disabled") : error ?? (impactFailed || academyFailed ? t("errors:generic.serverError") : null)}
       busy={busy}
