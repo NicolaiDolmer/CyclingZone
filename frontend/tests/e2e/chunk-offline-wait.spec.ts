@@ -22,7 +22,7 @@ const OUTAGES: Record<string, (page: Page, context: BrowserContext) => Outage> =
   "wifi uden forbindelse": (page) => {
     const own = (url: URL) => url.port !== "" && /^(127\.0\.0\.1|localhost)$/.test(url.hostname);
     return {
-      down: () => page.route(own, (route) => route.abort("connectionfailed")),
+      down: async () => { await page.route(own, (route) => route.abort("connectionfailed")); },
       up: () => page.unroute(own),
     };
   },
