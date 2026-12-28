@@ -195,11 +195,22 @@ test("a failed read leaves the page with the date's own stages", async (t) => {
   const { supabase } = await world(t);
   const broken = { ...supabase, from: (table) => (table === "seasons" ? (() => { throw new Error("offline"); })() : supabase.from(table)) };
   const errors = [];
-  const status = await resolveDayCloseStatus({ supabase: broken, seasonId: SEASON.id, now: new Date("2026-12-30T12:00:00Z"), divisionId: NEW_POOL,
+  const status = await resolveDayCloseStatus({ supabase: broken, seasonId: SEASON.id, now: new Date("2027-01-23T12:00:00Z"), divisionId: LAST_DAY_POOL,
     captureExceptionFn: (error) => errors.push(error.message) });
   assert.deepEqual(status.gameDays, []);
   assert.notEqual(status.reason, "exception");
   assert.deepEqual(errors, ["offline"]);
+});
+
+test("the page finds a new pool's race days without a read of its own", async (t) => {
+  const { supabase } = await world(t);
+  const reads = async (divisionId) => {
+    const tables = [];
+    const counting = { ...supabase, from: (table) => { tables.push(table); return supabase.from(table); } };
+    await resolveDayCloseStatus({ supabase: counting, seasonId: SEASON.id, now: new Date("2026-12-30T12:00:00Z"), divisionId });
+    return tables;
+  };
+  assert.deepEqual(await reads(NEW_POOL), ["races", "race_stage_schedule"]);
 });
 
 test("a rider bought from another pool trains on, also on the new pool's first race date", async (t) => {

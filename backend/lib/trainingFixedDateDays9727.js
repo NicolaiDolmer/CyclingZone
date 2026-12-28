@@ -20,7 +20,7 @@
 
 import { RACE_DATES_WITH_SUNDAY_TRANSITION, resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
-import { isSeniorSquadRow } from "./squads.js";
+import { isSeniorSquadRow, withSeniorSquadScope } from "./squads.js";
 import { MAX_TRAINING_DAYS_PER_DATE } from "./trainingDateSpans.js";
 
 const DAY_MS = 86_400_000;
@@ -68,7 +68,8 @@ export async function loadSeasonFixedAnchor(supabase, season) {
  * @param {object} args
  * @param {{id: string, number?: number, start_date?: string}} args.season
  * @param {string} args.tickDate  Danish date
- * @param {Array<object>} args.races  the season's races (id, league_division_id, squad)
+ * @param {Array<object>} args.races  the season's races (id, league_division_id, squad). With
+ *   created_at on the rows the pool's creation date costs no read of its own.
  * @param {Array<object>} [args.teams]  the date's teams (league_division_id)
  * @param {Iterable|null} [args.divisionIds]  limit to these pools; default: every senior pool
  *   with races or teams
@@ -101,14 +102,16 @@ export async function withFixedDateGameDays({
   const withRaces = new Set(divisionByRace.values());
   const out = new Map(gameDaysByDivision);
   await Promise.all(open.filter((id) => withRaces.has(id) && !misplaced.has(id)).map(async (id) => {
-    const [first] = await must(supabase.from("races").select("created_at").eq("season_id", season.id).eq("league_division_id", id)
+    const known = races.filter((race) => race.league_division_id === id).map((race) => race.created_at);
+    const [first] = known.every(Boolean) ? [{ created_at: known.reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a)) }] : await must(supabase.from("races").select("created_at").eq("season_id", season.id).eq("league_division_id", id)
       .order("created_at", { ascending: true }).limit(1), "pool creation date");
     if (first?.created_at && copenhagenDateString(new Date(first.created_at)) <= tickDate) out.set(id, days);
   }));
   // A pool created on the season's last race date has no races at all (nothing was left to copy).
   const { lastRaceDay } = resolveFixedCalendarAnchor({ ...anchor, seasonStartDate: String(anchor.seasonStartDate).slice(0, 10) });
   if (tickDate === lastRaceDay) {
-    const extra = await must(supabase.from("league_divisions").select("id").eq("overflow_season_id", season.id), "extra pools");
+    const extra = await must(withSeniorSquadScope((senior) =>
+      senior(supabase.from("league_divisions").select("id")).eq("overflow_season_id", season.id)), "extra pools");
     for (const { id } of extra) if (!withRaces.has(id) && (!divisionIds || pools.has(id))) out.set(id, days);
   }
   return out;

@@ -534,15 +534,16 @@ export function isMissingCancelledAtColumn(error) {
   if (error?.code !== "42703" && error?.code !== "PGRST204") return false;
   return String(error?.message ?? "").includes("cancelled_at");
 }
-export async function loadDayCloseRaces(supabase, seasonId, divisionId = null) {
+// `extraColumns` (#9727): the status page takes the season's dates along on this read.
+export async function loadDayCloseRaces(supabase, seasonId, divisionId = null, extraColumns = "") {
   const build = (columns) => {
     let q = supabase.from("races").select(columns).eq("season_id", seasonId);
     if (divisionId) q = q.eq("league_division_id", divisionId);
     return q;
   };
   // schema-columns-ok: finalize_state (#4147) og cancelled_at (database/2026-12-05-9205-race-cancelled-no-field.sql, applied post-merge).
-  const res = await build(`${DAY_CLOSE_RACE_COLUMNS}, cancelled_at`);
-  if (res?.error && isMissingCancelledAtColumn(res.error)) return build(DAY_CLOSE_RACE_COLUMNS);
+  const res = await build(`${DAY_CLOSE_RACE_COLUMNS}, cancelled_at${extraColumns}`);
+  if (res?.error && isMissingCancelledAtColumn(res.error)) return build(`${DAY_CLOSE_RACE_COLUMNS}${extraColumns}`);
   return res;
 }
 
@@ -573,15 +574,19 @@ export async function resolveDayCloseStatus({
   const empty = { closed: false, reason: "unknown", gameDays: [], pending: 0 };
   if (!supabase?.from || !seasonId) return { ...empty, reason: "bad_args" };
   try {
-    const { data: races, error: racesError } = await loadDayCloseRaces(supabase, seasonId, divisionId);
+    const { data: races, error: racesError } = await loadDayCloseRaces(supabase, seasonId, divisionId, ", created_at, seasons!inner(number, start_date)");
     if (racesError) return { ...empty, reason: "races_error" };
     const raceRows = races ?? [];
     // #9727: samme datoregel som sweepen og "Traen nu", ogsaa for en ny gruppe uden etape i dag.
     // Fejler opslaget, gaelder etapernes egne dage: faerre dage er den sikre side (se ovenfor).
+    // Saesonens nummer og startdato foelger med loebene, saa siden ikke venter paa et opslag mere
+    // (loftet i riderFatigueNowCalls7801). Kun en gruppe helt uden loeb slaar saesonen op selv.
+    const anchor = raceRows[0]?.seasons;
     const withDateDays = async (stages, gameDaysByDivision) => {
+      if (raceRows.length && !anchor) return gameDaysByDivision;
       try {
         return await withFixedDateGameDays({
-          supabase, season: { id: seasonId, number: seasonNumber ?? undefined }, tickDate: copenhagenDateString(now),
+          supabase, season: { id: seasonId, number: seasonNumber ?? undefined, ...anchor }, tickDate: copenhagenDateString(now),
           races: raceRows, divisionIds: divisionId ? [divisionId] : null, stages, gameDaysByDivision,
         });
       } catch (error) {
