@@ -13,6 +13,7 @@
 //   caught     gruppen, han angreb fra, får kontakt igen (motorens kontaktpunkt).
 //   dropped    gruppen, han angreb fra, kører fra ham (knæk, kræfterne slap op, eller tempoet).
 //   held       han ligger stadig foran gruppen ved toppen eller i mål; afstanden er målt.
+//   failed     et angreb på stigningen, der aldrig gav et hul (failedClimbAttacks8045).
 //   level      han kom aldrig væk og når toppen/målet med gruppen (ingen tidsgevinst at fortælle).
 //
 const EPS_KM = 0.051;
@@ -834,46 +835,98 @@ export function provenClimbGains8045(events, { timelineVersion = null, climbs = 
   for (const gain of events) {
     const id = gain?.type === "all_out_gain" ? gain.params?.rider_id : null;
     const top = placeKm(gain);
-    const climb = validId(id) && route.find((c) => top > c.foot && top <= c.crest + EPS_KM);
+    const climb = validId(id) && climbTo(route, top);
     if (!climb) continue;
-    const road = new Road(num(start?.params?.field_count) ?? 0);
-    const joinedAt = new Map(); // rytter -> stedet, hvor han sidst kørte op til en gruppe
-    const tierOf = new Map(); // i mål deler loggen gruppen i trin: vinderens tid, næste tid og så videre
-    const dropped = new Set();
-    let beaten = false;
-    // Medlemskabet følger loggens rækkefølge; stedet er hændelsens eget. Loggen kan skrive en samling
-    // før et split, der skete tidligere på vejen, så begge skal have siddet i gruppen på splittets sted.
-    for (const e of events) {
-      const { group_id: grp, into_group_id: into, source_group_id: src } = e?.params ?? {};
-      const at = placeKm(e);
-      if (!validId(grp) || isFinaleGroup(grp) || at > top + EPS_KM) continue;
-      const riders = [...idsOf(e.params.rider_ids), ...(validId(e.params.rider_id) ? [e.params.rider_id] : [])];
-      if (e.type === "group_merged" && isFinaleGroup(into)) {
-        for (const r of riders) tierOf.set(r, into === "finale-winner-0" ? 0 : num(Number(into.split("-").pop())) ?? Infinity);
-      } else if (e.type === "group_merged" && validId(into)) {
-        for (const r of road.groupOf(id) === grp ? [...riders, id] : riders) joinedAt.set(r, at);
-        road.merge(grp, into, riders);
-      }
-      if (!GROUP_STARTS.has(e.type) || !riders.length) continue;
-      if (at >= climb.foot) {
-        const together = (r) => src === road.groupOf(id) && Math.max(joinedAt.get(id) ?? 0, joinedAt.get(r) ?? 0) <= at;
-        if (riders.includes(id)) beaten = true;
-        else if (validId(src) && riders.some(together)) {
-          if ((num(e.params.gap_seconds) ?? 0) > 0) riders.filter(together).forEach((r) => dropped.add(r));
-          else beaten = true;
-        }
-      }
-      for (const r of riders) road.move(r, grp);
-    }
-    const own = road.groupOf(id);
-    const tier = (r) => tierOf.get(r) ?? Infinity;
-    const sameGroup = [...tierOf.keys()].filter((r) => r !== id && road.groupOf(r) === own);
-    if (sameGroup.some((r) => tier(r) < tier(id))) beaten = true;
-    const behind = sameGroup.some((r) => tier(r) > tier(id))
-      || [...dropped].some((r) => road.groupOf(r) !== own && (tier(r) === Infinity || tier(r) > tier(id)));
+    const { behind, beaten } = climbResult(events, id, climb.foot, top, num(start?.params?.field_count) ?? 0);
     if (behind && !beaten) proven.push(id);
   }
   return proven;
+}
+
+/** Stigningen, som stedet ligger på. */
+function climbTo(route, km) {
+  return route.find((c) => km > c.foot && km <= c.crest + EPS_KM);
+}
+
+/**
+ * Hvordan det gik rytteren mod hans egen gruppe fra `fromKm` til `top`: `behind`, når nogen derfra er bag ham,
+ * `beaten`, når han selv blev sat, eller nogen kørte fra ham, og `size` for gruppen, han sidder i på toppen.
+ */
+function climbResult(events, id, fromKm, top, fieldCount) {
+  const road = new Road(fieldCount);
+  const joinedAt = new Map(); // rytter -> stedet, hvor han sidst kørte op til en gruppe
+  const tierOf = new Map(); // i mål deler loggen gruppen i trin: vinderens tid, næste tid og så videre
+  const dropped = new Set();
+  let beaten = false;
+  // Medlemskabet følger loggens rækkefølge; stedet er hændelsens eget. Loggen kan skrive en samling
+  // før et split, der skete tidligere på vejen, så begge skal have siddet i gruppen på splittets sted.
+  for (const e of events) {
+    const { group_id: grp, into_group_id: into, source_group_id: src } = e?.params ?? {};
+    const at = placeKm(e);
+    if (!validId(grp) || isFinaleGroup(grp) || at > top + EPS_KM) continue;
+    const riders = [...idsOf(e.params.rider_ids), ...(validId(e.params.rider_id) ? [e.params.rider_id] : [])];
+    if (e.type === "group_merged" && isFinaleGroup(into)) {
+      for (const r of riders) tierOf.set(r, into === "finale-winner-0" ? 0 : num(Number(into.split("-").pop())) ?? Infinity);
+    } else if (e.type === "group_merged" && validId(into)) {
+      for (const r of road.groupOf(id) === grp ? [...riders, id] : riders) joinedAt.set(r, at);
+      road.merge(grp, into, riders);
+    }
+    if (!GROUP_STARTS.has(e.type) || !riders.length) continue;
+    if (at >= fromKm) {
+      const together = (r) => src === road.groupOf(id) && Math.max(joinedAt.get(id) ?? 0, joinedAt.get(r) ?? 0) <= at;
+      if (riders.includes(id)) beaten = true;
+      else if (validId(src) && riders.some(together)) {
+        if ((num(e.params.gap_seconds) ?? 0) > 0) riders.filter(together).forEach((r) => dropped.add(r));
+        else beaten = true;
+      }
+    }
+    for (const r of riders) road.move(r, grp);
+  }
+  const own = road.groupOf(id);
+  const tier = (r) => tierOf.get(r) ?? Infinity;
+  const sameGroup = [...tierOf.keys()].filter((r) => r !== id && road.groupOf(r) === own);
+  if (sameGroup.some((r) => tier(r) < tier(id))) beaten = true;
+  const behind = sameGroup.some((r) => tier(r) > tier(id))
+    || [...dropped].some((r) => road.groupOf(r) !== own && (tier(r) === Infinity || tier(r) > tier(id)));
+  return { behind, beaten, size: road.size(own) };
+}
+
+/**
+ * Angreb på stigningen, der aldrig gav et hul (ejeren 28/12: "prøver at angribe, men kommer ikke fri").
+ * Motorens hændelse på stigningen viser, at rytteren kørte alt ud, og opgaven, at det var et angreb. Linjen kommer
+ * kun, når loggen også viser, at han havde en gruppe at komme fri af og ikke gjorde det. Er han kommet fri, alene i
+ * forvejen eller har vundet tid på de andre, har han en anden historie. Loggen kender ikke forsøgets løbstid.
+ *
+ * @param {any[] | null | undefined} events  race_stage_timelines.events
+ * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
+ * @returns {any[]}
+ */
+export function failedClimbAttacks8045(events, opts = {}) {
+  const { timelineVersion = null, climbs = null, distanceKm = null } = opts;
+  if (!Array.isArray(events) || (timelineVersion != null && num(timelineVersion) !== 2)) return [];
+  const tries = events.filter((e) => e?.type === "all_out_gain" || e?.type === "all_out_cracked");
+  if (!tries.length) return [];
+  const start = events.find((e) => e?.type === "stage_start");
+  const fieldCount = num(start?.params?.field_count) ?? 0;
+  const route = stageClimbs(climbs, num(distanceKm) ?? num(start?.params?.distance_km));
+  const told = attackStory8045(events, opts).filter((e) => e.phase === "started");
+  const out = [];
+  for (const e of tries) {
+    const id = e.params?.rider_id;
+    const top = placeKm(e);
+    const climb = validId(id) && climbTo(route, top);
+    // Et skift på samme sted som hændelsen hører til det næste led.
+    const task = climb && events.findLast((x) => x?.type === "stage_plan_leg" && x.params?.rider_id === id && placeKm(x) < top);
+    if (!task || task.params.task !== "attack") continue;
+    const km = Math.max(climb.foot, placeKm(task));
+    if (told.some((x) => x.rider_id === id && x.km >= km - EPS_KM && x.km <= climb.crest + EPS_KM)) continue;
+    const before = roadAt(events, km, fieldCount);
+    if (before.size(before.groupOf(id)) < 2) continue;
+    const { behind, beaten, size } = climbResult(events, id, km, top, fieldCount);
+    if (!beaten && (behind || (e.type === "all_out_gain" && size < 2))) continue;
+    out.push({ rider_id: id, phase: "failed", km, time: null, climb_name: climb.name });
+  }
+  return out;
 }
 
 /**

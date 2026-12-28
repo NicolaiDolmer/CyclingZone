@@ -56,7 +56,7 @@ async function i18nFor(lng: string) {
 }
 
 const PHASES: Array<Record<string, unknown>> = [
-  { phase: "started" }, { phase: "away" }, { phase: "bridged" }, { phase: "caught" }, { phase: "caught", at: "finish" },
+  { phase: "started" }, { phase: "failed", climb_name: "Côte" }, { phase: "failed" }, { phase: "away" }, { phase: "bridged" }, { phase: "caught" }, { phase: "caught", at: "finish" },
   ...["first", "growing", "shrinking", "steady"].map((trend) => ({ phase: "checkpoint", trend: trend === "first" ? null : trend })),
   ...["cracked", "out_of_strength", "outpaced"].map((cause) => ({ phase: "dropped", cause })),
   ...["top", "finish"].flatMap((at) => [{ phase: "held", at }, { phase: "level", at }]),
@@ -68,7 +68,7 @@ test("#8045: hver tekstnøgle findes i alle fem sprog, for én og for flere rytt
     const i18n = await i18nFor(lng);
     for (const p of PHASES) {
       for (const ids of [["a"], ["a", "b"]]) {
-        const key = attackStoryCopyKey({ phase: p.phase, cause: p.cause ?? null, at: p.at ?? null, trend: p.trend ?? null, rider_ids: ids } as never);
+        const key = attackStoryCopyKey({ phase: p.phase, cause: p.cause ?? null, at: p.at ?? null, trend: p.trend ?? null, climb_name: p.climb_name ?? null, rider_ids: ids } as never);
         assert.ok(i18n.exists(key), `${lng}: ${key}`);
         const text = i18n.t(key, { rider: "Lozano", riders: "Lozano og Brivio", climb: "Côte", group: "X", gap: "45" });
         assert.doesNotMatch(text, /\{|\}/, `${lng}: ${key} er udfyldt`);
@@ -161,7 +161,7 @@ test("#8045: jager en gruppe uden eget navn, siger linjen, hvem der sidder i den
     for (const p of PHASES) {
       const text = attackStoryText(line(["b", "c"], 2, { gap_seconds: 45, climb_name: "X", ...p }), cast, t);
       assert.doesNotMatch(text, /attackStory|\{|\}/, `${lng}: ${text}`);
-      if (p.phase !== "started") assert.match(text, /Ramírez \S+ Pereira/, `${lng}: ${text}`);
+      if (p.phase !== "started" && p.phase !== "failed") assert.match(text, /Ramírez \S+ Pereira/, `${lng}: ${text}`);
     }
   }
 });
@@ -643,7 +643,8 @@ test("#8846: den fulde kilde fra #8812 har ikke et offentligt startstempel på s
   const events = ATTACK_STORY_8045_EVENTS;
   assert.ok(events.some((e) => e.type === "finale_attack" && e.params.kind === "stage_decided"));
   const lines = attackStoryFilmLines(events, { timelineVersion: 2, climbs: ATTACK_STORY_8045_PROFILE.climbs, distanceKm: ATTACK_STORY_8045_PROFILE.distance_km });
-  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), [["dropped", "out_of_strength"]]);
+  // Ingen kom fri, så forsøgene står som mislykkede og aldrig som et angreb, der gav et hul.
+  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), [["failed", null], ["failed", null], ["dropped", "out_of_strength"]]);
 });
 
 test("#8846: det samme dokumenterede split står kun én gang uden at skjule et andet", () => {
@@ -692,4 +693,19 @@ test("#8045: er der kun én rytter mere, står der ikke 'og 1 andre'", async () 
     const t = (await i18nFor(lng)).getFixedT(lng);
     assert.deepEqual([1, 2].map((count) => t("raceFilm:attackStory.names.more", { list: "A", count })), want, lng);
   }
+});
+
+test("#8045: et forsøg uden hul står i referatet som mislykket, på alle sprog og aldrig som en ordre", async () => {
+  const climbs = [{ name: "Col Test", crest_km: 90, length_km: 10 }];
+  const events = [{ type: "stage_start", km: 0, params: { distance_km: 90, field_count: 12 } },
+    ...["a", "m"].flatMap((id) => [{ type: "stage_plan_leg", km: 50, params: { rider_id: id, leg: 1, task: "attack", exact_km: 50 } },
+      { type: "all_out_gain", km: 90, params: { rider_id: id, exact_km: 90, exact_time: 9000 } }])];
+  const lines = attackStoryFilmLines(events, { timelineVersion: 2, climbs, distanceKm: 90, mine: cast.mine });
+  assert.deepEqual(lines.map((l) => [l.phase, l.km, l.time, l.rider_ids, l.mineIds]), [["failed", 80, null, ["a", "m"], ["m"]]]);
+  const da = (await i18nFor("da")).getFixedT("da", "races");
+  const one = { ...lines[0], rider_ids: ["a"], mineIds: [] };
+  assert.equal(attackStoryText(lines[0], cast, da), "2 ryttere prøver at angribe på Col Test, men kommer ikke fri.");
+  assert.equal(attackStoryText(one, cast, da), "Whitfield prøver at angribe på Col Test, men kommer ikke fri.");
+  assert.equal(attackStoryText({ ...one, climb_name: null }, cast, da), "Whitfield prøver at angribe, men kommer ikke fri.");
+  assert.equal(attackStoryText(one, cast, (await i18nFor("en")).getFixedT("en", "races")), "Whitfield tries to attack on Col Test, but cannot get clear.");
 });

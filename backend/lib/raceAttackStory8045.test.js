@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { attackStory8045, attackStoryLines8045, earlyAttackLines8045, gapParts8045, lastClimb8045, provenClimbGains8045 } from "./raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, earlyAttackLines8045, failedClimbAttacks8045, gapParts8045, lastClimb8045, provenClimbGains8045 } from "./raceAttackStory8045.js";
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./raceAttackStory8045.fixture.json", import.meta.url), "utf8"));
 
@@ -1238,4 +1238,44 @@ test("#8045: en gruppe uden eget navn har de ryttere med, som loggen ved sidder 
   const base = { attack_id: "x", phase: "checkpoint", km: 40, time: 4000, gap_seconds: 20, group: "group", group_size: 3 };
   const [both] = attackStoryLines8045([{ ...base, rider_id: "a", group_rider_ids: ["b", "c", "d"] }, { ...base, rider_id: "e", group_rider_ids: ["b", "d"] }]);
   assert.deepEqual([both.rider_ids, both.group_rider_ids], [["a", "e"], ["b", "d"]]);
+});
+
+// Ejeren 28/12: et angreb på stigningen, der aldrig gav et hul, skal stå i filmen som et mislykket forsøg.
+const legEvent = (km, id, task = "attack") => ({ km, type: "stage_plan_leg", params: { rider_id: id, leg: 1, task, exact_km: km } });
+const crackEvent = (id, km = 96) => ({ km: 100, type: "all_out_cracked", params: { rider_id: id, exact_km: km, exact_time: 8000 + km } });
+const failed = (events, opts = {}) => failedClimbAttacks8045(
+  [{ km: 0, type: "stage_start", params: { distance_km: 100, field_count: 12 } }, ...events], { timelineVersion: 2, climbs: GAIN_CLIMBS, ...opts })
+  .map((e) => [e.phase, e.rider_id, e.km, e.time, e.climb_name]);
+
+test("#8045: et angreb på stigningen, der ikke gav et hul, er et mislykket forsøg ved foden", () => {
+  const line = ["failed", "r1", 90, null, "Col Test"];
+  assert.deepEqual(failed([legEvent(50, "r1"), gainEvent("r1")]), [line], "gruppen var stadig samlet på toppen");
+  assert.deepEqual(failed([legEvent(50, "r1"), splitEvent(94, ["r1", "r2"]), gainEvent("r1")]), [line], "han blev selv sat");
+  assert.deepEqual(failed([legEvent(50, "r1"), crackEvent("r1"), splitEvent(96, ["r1"])]), [line], "han knækkede");
+});
+
+test("#8045: begynder angrebet først oppe ad stigningen, står forsøget dér", () => {
+  assert.deepEqual(failed([legEvent(95, "r1"), gainEvent("r1")]), [["failed", "r1", 95, null, "Col Test"]]);
+});
+
+test("#8045: uden angreb som opgave på stigningen er der intet forsøg at fortælle om", () => {
+  assert.deepEqual(failed([crackEvent("r1"), splitEvent(96, ["r1"])]), []);
+  assert.deepEqual(failed([legEvent(50, "r1"), legEvent(80, "r1", "ride_for_result"), gainEvent("r1")]), []);
+  assert.deepEqual(failed([legEvent(50, "r1"), legEvent(100, "r1", "ride_for_result"), gainEvent("r1")]).length, 1, "skiftet på toppen hører til det næste led");
+});
+
+test("#8045: den, der var alene i forvejen, vandt tid eller kom fri, har ikke et mislykket forsøg", () => {
+  assert.deepEqual(failed([legEvent(50, "r1"), { ...splitEvent(60, ["r1"], { gap_seconds: -20 }), km: 60 }, crackEvent("r1")]), [], "alene ved foden");
+  assert.deepEqual(failed([legEvent(50, "r1"), splitEvent(93, ["r5", "r6"]), gainEvent("r1")]), [], "andre blev sat, og ingen kørte fra ham");
+  const away = { km: 95, type: "finale_attack", params: { kind: "late_attack", rider_id: "r1", source_group_id: "peloton-0", group_id: "solo-1", gained_seconds: 14, exact_km: 95, exact_time: 8095 } };
+  assert.deepEqual(failed([legEvent(50, "r1"), away, gainEvent("r1")]), []);
+});
+
+test("#8045: ryttere, der prøver og mislykkes samme sted, bliver én linje", () => {
+  const events = [{ km: 0, type: "stage_start", params: { distance_km: 100, field_count: 12 } },
+    ...["r1", "r2", "r3"].flatMap((id) => [legEvent(50, id), gainEvent(id)])];
+  const lines = attackStoryLines8045(failedClimbAttacks8045(events, { timelineVersion: 2, climbs: GAIN_CLIMBS }));
+  assert.deepEqual(lines.map((l) => [l.phase, l.km, l.time, l.rider_ids]), [["failed", 90, null, ["r1", "r2", "r3"]]]);
+  assert.deepEqual(failedClimbAttacks8045(null), []);
+  assert.deepEqual(failedClimbAttacks8045(events, { timelineVersion: 1, climbs: GAIN_CLIMBS }), []);
 });

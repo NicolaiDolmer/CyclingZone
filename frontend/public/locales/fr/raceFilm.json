@@ -75,6 +75,16 @@
       "one": "{rider} attaque dans {climb} !",
       "many": "{riders} attaquent dans {climb} !"
     },
+    "failed": {
+      "climb": {
+        "one": "{rider} tente d'attaquer dans {climb}, mais ne parvient pas à se détacher.",
+        "many": "{riders} tentent d'attaquer dans {climb}, mais ne parviennent pas à se détacher."
+      },
+      "road": {
+        "one": "{rider} tente d'attaquer, mais ne parvient pas à se détacher.",
+        "many": "{riders} tentent d'attaquer, mais ne parviennent pas à se détacher."
+      }
+    },
     "away": {
       "one": "{rider} a lâché {group}.",
       "many": "{riders} ont lâché {group}."

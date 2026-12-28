@@ -75,6 +75,16 @@
       "one": "{rider} angriber på {climb}!",
       "many": "{riders} angriber på {climb}!"
     },
+    "failed": {
+      "climb": {
+        "one": "{rider} prøver at angribe på {climb}, men kommer ikke fri.",
+        "many": "{riders} prøver at angribe på {climb}, men kommer ikke fri."
+      },
+      "road": {
+        "one": "{rider} prøver at angribe, men kommer ikke fri.",
+        "many": "{riders} prøver at angribe, men kommer ikke fri."
+      }
+    },
     "away": {
       "one": "{rider} er kørt fra {group}.",
       "many": "{riders} er kørt fra {group}."

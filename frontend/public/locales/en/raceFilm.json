@@ -75,6 +75,16 @@
       "one": "{rider} attacks on {climb}!",
       "many": "{riders} attack on {climb}!"
     },
+    "failed": {
+      "climb": {
+        "one": "{rider} tries to attack on {climb}, but cannot get clear.",
+        "many": "{riders} try to attack on {climb}, but cannot get clear."
+      },
+      "road": {
+        "one": "{rider} tries to attack, but cannot get clear.",
+        "many": "{riders} try to attack, but cannot get clear."
+      }
+    },
     "away": {
       "one": "{rider} has gone clear of {group}.",
       "many": "{riders} have gone clear of {group}."

@@ -6,14 +6,14 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { attackStory8045, attackStoryLines8045, earlyAttackLines8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, earlyAttackLines8045, failedClimbAttacks8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
 import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, knownByRank, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
 
 export const ATTACK_STORY_8045_FLAG_KEY = "attack_story_8045";
 
-export type AttackStoryPhase = "started" | "away" | "checkpoint" | "bridged" | "caught" | "dropped" | "held" | "level";
+export type AttackStoryPhase = "started" | "away" | "checkpoint" | "bridged" | "caught" | "dropped" | "held" | "level" | "failed";
 export type AttackStoryGroup = "peloton" | "breakaway" | "group" | "chasers";
 
 export interface AttackStoryLine {
@@ -111,12 +111,8 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
   mine?: ReadonlySet<string>;
   onGroups?: (frame: AttackGroupFrame) => void;
 } = {}): AttackStoryLine[] {
-  const entries = attackStory8045(events as unknown[] ?? [], {
-    timelineVersion: opts.timelineVersion ?? null,
-    climbs: (opts.climbs ?? null) as unknown[] | null,
-    distanceKm: opts.distanceKm ?? null,
-    onGroups: opts.onGroups,
-  });
+  const read = { timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null };
+  const entries = [...attackStory8045(events as unknown[] ?? [], { ...read, onGroups: opts.onGroups }), ...failedClimbAttacks8045(events as unknown[] ?? [], read)];
   return (attackStoryLines8045(entries) as Omit<AttackStoryLine, "mineIds">[]).map((line) => ({
     ...line,
     mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)),
@@ -384,13 +380,14 @@ export function gapWords(seconds: number, t: TFunction): string {
 }
 
 /** Den fulde tekstnøgle for linjen (én eller flere ryttere). */
-export function attackStoryCopyKey(line: Pick<AttackStoryLine, "phase" | "cause" | "at" | "trend" | "rider_ids">): string {
+export function attackStoryCopyKey(line: Pick<AttackStoryLine, "phase" | "cause" | "at" | "trend" | "climb_name" | "rider_ids">): string {
   const n = line.rider_ids.length > 1 ? "many" : "one";
   const base = "raceFilm:attackStory";
   switch (line.phase) {
     case "checkpoint": return `${base}.checkpoint.${line.trend ?? "first"}.${n}`;
     case "dropped": return `${base}.dropped.${line.cause ?? "outpaced"}.${n}`;
     case "held": return `${base}.held.${line.at ?? "finish"}.${n}`;
+    case "failed": return `${base}.failed.${line.climb_name ? "climb" : "road"}.${n}`;
     case "level": return `${base}.level.${line.at ?? "finish"}.${n}`;
     case "caught": return `${base}.${line.at === "finish" ? "caughtFinish" : "caught"}.${n}`;
     default: return `${base}.${line.phase}.${n}`;

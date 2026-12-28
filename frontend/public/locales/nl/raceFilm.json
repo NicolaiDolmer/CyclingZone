@@ -75,6 +75,16 @@
       "one": "{rider} valt aan op {climb}!",
       "many": "{riders} vallen aan op {climb}!"
     },
+    "failed": {
+      "climb": {
+        "one": "{rider} probeert aan te vallen op {climb}, maar komt niet weg.",
+        "many": "{riders} proberen aan te vallen op {climb}, maar komen niet weg."
+      },
+      "road": {
+        "one": "{rider} probeert aan te vallen, maar komt niet weg.",
+        "many": "{riders} proberen aan te vallen, maar komen niet weg."
+      }
+    },
     "away": {
       "one": "{rider} is weg uit {group}.",
       "many": "{riders} zijn weg uit {group}."
