@@ -39,6 +39,14 @@ const routes = [...source.matchAll(/^router\.(get|post|put|patch|delete)\("([^"]
   limiter: /\b(\w+Limiter)\b/.exec(m[3])?.[1],
 }));
 
+// Træningsprogrammerne har deres egen router. Grænsen læses fra monteringen i api.js og ruterne i routeren.
+const programs = readFileSync(new URL("../routes/trainingPrograms.js", import.meta.url), "utf8");
+const mount = source.slice(source.indexOf('router.use("/training/programs"')).slice(0, 260);
+for (const m of programs.matchAll(/^\s*router\.(get|post|put|patch|delete)\("([^"]+)", requireAuth, (\w+Limiter)/gm)) {
+  const key = `${m[1].toUpperCase()} /training/programs${m[2] === "/" ? "" : m[2]}`;
+  routes.unshift({ key, method: m[1].toUpperCase(), match: new RegExp(`^${key.split(" ")[1]}$`), limiter: new RegExp(`${m[3]}: (\\w+)`).exec(mount)?.[1] });
+}
+
 /** Kører den rigtige kode fra api.js for de fælles grænser og de rigtige grænser pr. rute. */
 async function withApi(run: (send: (call: string, user?: string, ip?: string, retry?: boolean) => Promise<any>, seen: () => number) => Promise<void>, onlyTotal = false) {
   // Uret styres, så et minutskift midt i en prøve ikke afgør udfaldet.
@@ -202,6 +210,24 @@ test("40 træningsvalg på et minut går igennem og bruger ikke af pladsen til k
     for (let i = 0; i < 40; i += 1) assert.equal((await send("POST /training/r1", "t")).status, 200);
     for (let i = 0; i < 30; i += 1) assert.equal((await send("POST /transfers", "t")).status, 200);
     assert.deepEqual(await send("POST /transfers", "t"), { status: 429, limiter: "market-write" });
+  });
+});
+
+test("træningsvalg går igennem, når 60 faner og spillerens køb og salg har brugt deres plads", async () => {
+  // 28/12 blev PUT /training/programs/cell afvist i drift. 41 på et minut er det hurtigste målte tempo.
+  const CELL = "PUT /training/programs/cell";
+  assert.equal(routes.find((r) => r.key === CELL)?.limiter, "trainingWriteLimiter");
+  assert.equal(shares.quotaClass("PUT", "/training/programs/cell"), "action");
+  await withApi(async (send) => {
+    for (let i = 0; i < 15; i += 1) await send("POST /transfers", "a");
+    for (let tab = 0; tab < 60; tab += 1) for (const call of RIDER_TAB) await send(call, "a");
+    assert.equal((await send("GET /teams/x", "a")).status, 429); // siden selv er stoppet
+    for (let i = 0; i < 41; i += 1) assert.deepEqual(await send(CELL, "a"), { status: 200, limiter: undefined }, `valg ${i + 1}`);
+  });
+  await withApi(async (send) => {
+    for (let i = 0; i < 31; i += 1) await send("POST /transfers", "b");
+    assert.equal((await send("POST /transfers", "b")).limiter, "market-write");
+    assert.equal((await send(CELL, "b")).status, 200);
   });
 });
 
