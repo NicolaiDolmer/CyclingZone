@@ -119,7 +119,11 @@ test("frigiv en junior mellem to etaper: han koerer faerdig og forlader holdet b
 test("koden er ude foer migrationen: intet trukket, intet aendret, og svaret paastaar ikke, at han er vaek", async (t) => {
   const db = await database(t, { migrated: false });
   const out = await release(db);
-  assert.deepEqual([out.status, out.body], [503, { errorCode: "academy_release_not_ready" }]);
+  assert.deepEqual([out.status, out.body.errorCode], [503, "academy_disabled"]);
+  for (const lang of ["en", "da"]) {
+    const { api } = JSON.parse(readFileSync(new URL(`../../frontend/public/locales/${lang}/errors.json`, import.meta.url), "utf8"));
+    assert.ok(api[out.body.errorCode], `${lang}: siden har en tekst til koden`);
+  }
   assert.deepEqual([(await rider(db)).team_id, await rides(db), await charged(db), await graduation(db)], [TEAM, true, [], "pending"]);
   for (const name of [DEFER_SQL, ACTOR_SQL]) await db.exec(await file(name));
   assert.equal((await release(db)).body.pending, true, "samme klik lykkes, naar migrationen er koert");
