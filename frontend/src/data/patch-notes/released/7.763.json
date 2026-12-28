@@ -1,4 +1,6 @@
 {
+  "version": "7.763",
+  "date": "2026-12-28",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Kun rigtige løb er live i Løbscenteret",
         "body": "Løbscenteret kunne vise ungdomsløb som live resten af dagen, uden ryttere og uden resultat. De hørte til grupper uden hold. Nu ser du kun løb, der faktisk bliver kørt."
       },
-      "refs": [10002]
+      "refs": [
+        10002
+      ]
     }
   ]
 }
