@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "beta",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Week and stage arrows stay put",
+        "body": "You can now press the week and stage arrows several times in a row without missing. They used to move when the text next to them changed."
+      },
+      "da": {
+        "title": "Pilene til uge og etape står stille",
+        "body": "Du kan nu trykke flere gange i træk på pilene til uge og etape uden at ramme ved siden af. Før flyttede de sig, når teksten ved siden af skiftede."
+      },
+      "refs": [8419]
+    }
+  ]
+}
