@@ -285,7 +285,7 @@ export async function prepareReleaseAfterRace(supabase, row, { now }) {
       });
     }
   }
-  // Managerens egen bestilling er afvist for solgte ryttere og akademiryttere (#8153).
+  // Managerens egen bestilling er afvist for solgte ryttere (#8153), og ruten har lukket en juniors oprykning (#9988).
   if (row.ordered_by !== null) return { bySystem: false, notice };
   await withdrawOpenTransferDealsForRiders(supabase, [row.rider_id]);
   await closePendingGraduationOnRelease(supabase, { teamId: row.team_id, riderId: row.rider_id, now }); // #7488
