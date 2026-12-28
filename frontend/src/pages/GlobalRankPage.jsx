@@ -195,7 +195,8 @@ function GlobalRankBody() {
   const rankColumns = [
     {
       key: "rank", slot: "rank", header: t("thRank"), numeric: true, locked: true,
-      render: (row) => <span className="font-bold">{row.global_rank}</span>,
+      // De tre øverste skiller sig ud, som i dag, men uden guldtal (TASTE).
+      render: (row) => <span className={`font-bold ${row.global_rank <= 3 ? "text-cz-1" : "text-cz-3"}`}>{row.global_rank}</span>,
     },
     {
       key: "movement", slot: "rank_change", header: t("thChange"), numeric: true,
@@ -224,7 +225,7 @@ function GlobalRankBody() {
       onChange: (e) => setDivFilter(e.target.value === DIV_ALL ? DIV_ALL : Number(e.target.value)),
       options: divisionOptions,
     }],
-    search: { value: search, onChange: (e) => setSearch(e.target.value), placeholder: t("searchPlaceholder"), testId: "global-rank-search" },
+    search: { value: search, onChange: (e) => setSearch(e.target.value), placeholder: t("searchPlaceholder"), testId: "global-rank-search", wide: true },
   } : undefined;
   const emptyState = (
     <EmptyState

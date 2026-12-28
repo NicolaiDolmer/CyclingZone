@@ -134,7 +134,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
   "season_digest_9514", // #9514 saesonskiftet i hoejst tre beskeder (off; ?seasonDigest=1 viser det)
   "calm_inbox_9514", // #9514 ens beskeder samles i Indbakken (off; ?calmInbox=1 viser det)
-  "race_centre_v2_9723", // #9723 det nye Løbscenter (off; ?raceCentreV2=1 viser det)
+  "race_centre_v2_9723", // #9723 det nye Løbscenter (off her, on i prod; ?raceCentreV2=1 viser det)
   "season_change_page_9785", // #9785 siden "Sæsonskiftet" (off; ?seasonChange=on viser den)
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
@@ -147,7 +147,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_midnight_settlement", // #9435 afledt: afregning kl. 24 (off; ?midnight=1 viser kl. 24-teksterne)
   "training_race_slot_guard_9248", // #9248 Hjaelp: Traen nu i loebsdagsraekkefoelge (binaert, off)
   "auctions_cross_season_8875", // #8875 Hjaelp, Regler og Finanser (binaert, off; ?crossSeason=1 viser de nye tekster)
-  "gradual_aging_8531", // #8531 Hjaelp: aldringen falder gennem sæsonen (binaert, off; ?gradualAging=1 viser de nye tekster)
+  "gradual_aging_8531", // #8531 Hjaelp: aldringen falder gennem sæsonen (binaert, on; ?gradualAging=0 viser de gamle tekster)
 ];
 
 // Spor 9 (5/12): trænings-, udviklings- og akademikontakter, der er on i prod, men ikke står på
@@ -339,15 +339,15 @@ export function previewMidnightSettlementEnabled() {
 
 // #9074: rytterdatabasen og Trup paa den faelles TanStack-tabel. OFF paa preview (som i prod);
 // ?tanstackTable=1 taender den og huskes i localStorage, ?tanstackTable=0 slukker.
-// #8531: hjaelpen om aldring som i prod (off); ?gradualAging=1 viser de nye tekster (huskes), ?gradualAging=0 slukker.
+// #8531: hjaelpen om aldring som i prod (on fra 26/12); ?gradualAging=0 viser de gamle tekster (huskes), ?gradualAging=1 taender igen.
 function previewGradualAgingEnabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("gradualAging");
     if (param === "1" || param === "on") localStorage.setItem("cz_mock_gradual_aging_8531", "1");
     if (param === "0" || param === "off") localStorage.setItem("cz_mock_gradual_aging_8531", "0");
-    return localStorage.getItem("cz_mock_gradual_aging_8531") === "1";
+    return localStorage.getItem("cz_mock_gradual_aging_8531") !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 // #8875: hjaelp, regler og rundvisning som i prod (off); ?crossSeason=1 viser de nye tekster (huskes), ?crossSeason=0 slukker.
@@ -434,7 +434,7 @@ export function previewSeasonDigestEnabled() {
   }
 }
 
-// #9723: det nye Løbscenter. OFF paa preview (som i prod); ?raceCentreV2=1 taender, ?raceCentreV2=0 slukker.
+// #9723: det nye Løbscenter. OFF paa preview (on i prod siden 27/12); ?raceCentreV2=1 taender, ?raceCentreV2=0 slukker.
 export function previewRaceCentreV2Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("raceCentreV2");

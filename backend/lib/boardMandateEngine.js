@@ -49,6 +49,7 @@ import { fetchAllRows } from "./supabasePagination.js";
 import { captureException } from "./sentry.js";
 import { generateBoardMemberNames } from "./boardMandateNames.js";
 import { boardFullRiderSelectFor, resolveBoardFullRiderSelect } from "./boardProfileAbilities9545.js";
+import { buildGoalBasis } from "./boardGoalBasis.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -1103,6 +1104,8 @@ export async function proposeNextMandate(supabase, {
     source: {
       method: "annual_meeting",
       negotiation_power: negotiationPower,
+      // #9950 · årsmødet regner målene om på samme placering og division.
+      goal_basis: buildGoalBasis({ team, standing }),
     },
   };
 

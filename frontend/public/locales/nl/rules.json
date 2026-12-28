@@ -129,7 +129,7 @@
       "blocks": {
         "contractInherited": {
           "title": "Contracten gaan ongewijzigd mee",
-          "text": "Wanneer een renner van team wisselt (via transfer, ruil of veilingverkoop), neemt de koper het bestaande contract ongewijzigd over. Salaris en contractduur worden bij een deal nooit opnieuw berekend."
+          "text": "Wanneer een renner van team wisselt (via transfer, ruil of veilingverkoop), neemt de koper het bestaande contract ongewijzigd over. Salaris en contractduur worden bij een deal nooit opnieuw berekend. Er is één uitzondering. Als zijn contract bij de seizoenswissel afloopt terwijl hij op de veiling staat, geeft de winnaar hem een nieuw contract."
         },
         "loansCount": {
           "title": "Uitleen telt mee voor de limiet",
@@ -166,8 +166,8 @@
           "text": "Promotie en degradatie zijn actief vanaf seizoen {firstPromotionSeason}. Aan het eind van elk seizoen vanaf dan promoveren de beste teams van elke divisie en degraderen de onderste teams."
         },
         "transition": {
-          "title": "Handmatige seizoenswissel",
-          "text": "De overgang naar een nieuw seizoen is een bewuste handmatige beheerdersactie, nooit een automatische cron. Het sluiten van het venster, het eindsignaal en de selectiecontroles blijven automatisch."
+          "title": "Seizoenswissel",
+          "text": "Bij de seizoenswissel eindigt het ene seizoen en gaat het volgende meteen daarna open. Vanaf zes dagen ervoor zie je de dag en het tijdstip op het Dashboard en in de kalender onder Planning."
         }
       }
     },
@@ -202,10 +202,6 @@
         "aiAutomation": {
           "title": "AI-tools & automatisering",
           "text": "Je mag AI-tools en spreadsheets gebruiken om renners te analyseren en je team te plannen. Biedingen, transfers, tactiek en elke andere actie in het spel moeten door jou worden gedaan. Scripts, bots of AI-agenten die namens jouw account handelen, gelden als valsspelen."
-        },
-        "starProtection": {
-          "title": "Bescherming van sterrenrenners",
-          "text": "Een renner met een marktwaarde van minstens {starValue} CZ$ geldt als ster en is beschermd tegen gedwongen verkoop. Dit is dezelfde waarde die je in het profiel van de renner ziet."
         },
         "noBoardForBots": {
           "title": "AI-, bank- en bevroren teams",

@@ -29,13 +29,19 @@ export interface CentreSlot {
   cancelled: boolean;
   /** Holdets egne ryttere i løbet. */
   riderIds: string[];
+  /** Ryttere, der udgik på en tidligere etape. De står i riderIds, så længe den etape afspilles. */
+  outEarlier?: ReadonlyArray<{ riderId: string; stage: number }>;
   /** Holdet har eller havde ryttere udtaget til løbet, også når de siden er udgået. */
   entered: boolean;
   absence: Absence | null;
 }
 
 export type CentreState = "upcoming" | "live" | "finished" | "cancelled";
-export interface CentreRace extends CentreSlot { state: CentreState; riding: boolean }
+export interface CentreRace extends CentreSlot {
+  state: CentreState; riding: boolean;
+  /** Kommende, og holdet er med eller kan nå det: truppen låses, når løbets 1. etape begynder. */
+  open: boolean;
+}
 
 export interface CentreDay {
   lead: { kind: "live" | "next"; race: CentreRace } | null;
@@ -58,6 +64,14 @@ const byTime = (a: CentreRace, b: CentreRace) =>
 const bySquad = (a: CentreRace, b: CentreRace) =>
   SQUADS.indexOf(a.squad) - SQUADS.indexOf(b.squad) || byTime(a, b);
 
+/** Kan holdet køre etapen? Uden ryttere kun, så længe løbets 1. etape ikke er begyndt; er alle
+ * holdets ryttere udgået, kommer der ingen nye. */
+export function canRide(slot: CentreSlot, slots: readonly CentreSlot[], nowMs: number): boolean {
+  if (slot.absence || slot.cancelled) return false;
+  if (slot.riderIds.length > 0 || slot.stageNumber === 1) return true;
+  return slots.some((s) => s.raceId === slot.raceId && s.stageNumber === 1 && s.scheduledMs > nowMs);
+}
+
 /**
  * Dagens løb delt i tre: øverst holdets live-løb (senior før U23 før junior), ellers
  * holdets næste løb i dag; derunder resten af holdets dag, de fulgte divisioner og
@@ -66,19 +80,26 @@ const bySquad = (a: CentreRace, b: CentreRace) =>
 export function buildCentreDay(slots: readonly CentreSlot[], { nowMs, ownDivisionIds, followedIds }: {
   nowMs: number; ownDivisionIds: ReadonlySet<number>; followedIds: ReadonlySet<number>;
 }): CentreDay {
-  const cards = buildRaceCentreCards(slots as CentreSlot[], { nowMs }) as Array<CentreSlot & { state: CentreState }>;
+  const states = buildRaceCentreCards(slots as CentreSlot[], { nowMs }) as Array<CentreSlot & { state: CentreState }>;
+  // Udgik en rytter på en etape, der stadig afspilles, må løbets næste etape ikke røbe det.
+  const playing = new Set(states.filter((c) => c.state === "live").map(raceKey));
+  const cards = states.map((card) => {
+    const hidden = (card.outEarlier ?? []).filter((o) => playing.has(raceKey({ raceId: card.raceId, stageNumber: o.stage })));
+    return hidden.length ? { ...card, riderIds: [...card.riderIds, ...hidden.map((o) => o.riderId)] } : card;
+  });
   const races = cards.map((card): CentreRace => ({
     ...card,
     state: card.cancelled ? "cancelled" : card.state,
     riding: card.riderIds.length > 0 && !card.absence && !card.cancelled,
+    open: card.state === "upcoming" && canRide(card, slots, nowMs),
   })).sort(byTime);
   const isOwn = (r: CentreRace) => r.riderIds.length > 0 || r.absence != null || (r.divisionId != null && ownDivisionIds.has(r.divisionId));
-  // Et kommende løb uden ryttere er stadig holdets: der kan nås at udtages.
-  const takesPart = (r: CentreRace) => r.entered || r.riderIds.length > 0 || r.absence != null || r.state === "upcoming";
+  // Et løb uden ryttere er stadig holdets, så længe der kan nås at udtages.
+  const takesPart = (r: CentreRace) => r.entered || r.riderIds.length > 0 || r.absence != null || r.open;
   const isFollowed = (r: CentreRace) => r.divisionId != null && followedIds.has(r.divisionId);
   const own = races.filter(isOwn);
   const live = own.filter((r) => r.state === "live" && r.riding).sort(bySquad)[0];
-  const next = own.find((r) => r.state === "upcoming" && !r.absence);
+  const next = own.find((r) => r.open);
   const leadRace = live ?? next ?? null;
   return {
     lead: leadRace ? { kind: live ? "live" : "next", race: leadRace } : null,
@@ -127,7 +148,7 @@ export function withDivision(text: string | null | undefined, id: number, on: bo
 
 // ── Udtagelsens status (GET /api/races/:id/selection) ──────────────────────
 
-export interface SelectionStatus { selected: number; max: number; complete: boolean; absence: Absence | null }
+export interface SelectionStatus { selected: number; max: number; complete: boolean; absence: Absence | null; /** Løbet er begyndt: truppen kan ikke ændres. */ locked: boolean }
 
 // ── Grupperne på vejen ─────────────────────────────────────────────────────
 
@@ -141,7 +162,8 @@ export interface LiveGroups {
   ahead: string[];
   behind: string[];
   inPeloton: string[];
-  /** Kendes feltet på dette sted? Ellers siges intet om, hvem der kører i det. */
+  /** Kendes feltet på dette sted, og er alle holdets ryttere fundet i en gruppe? Løbsloggen mangler
+   * i korte øjeblikke gruppen for nogle ryttere, og så siges intet om, hvem der kører hvor. */
   pelotonKnown: boolean;
 }
 
@@ -149,10 +171,12 @@ export interface LiveGroups {
  * Løbsfilmens egne grupper (replayGroupsAt) skåret til Løbscenteret. Intet regnes
  * ud på ny: sted og hul kommer fra gruppen, og et ukendt sted giver intet mærke.
  */
-export function liveGroups(groups: readonly ReplayGroup[], { isBreakaway, outIds = new Set<string>() }: {
-  isBreakaway: (group: ReplayGroup) => boolean; outIds?: ReadonlySet<string>;
+export function liveGroups(groups: readonly ReplayGroup[], { isBreakaway, outIds = new Set<string>(), ownIds = [] }: {
+  isBreakaway: (group: ReplayGroup) => boolean; outIds?: ReadonlySet<string>; ownIds?: readonly string[];
 }): LiveGroups {
-  const front = groups.find((g) => g.front) ?? null;
+  // Mellem to målinger, hvor en ny gruppe tager føringen, har ingen gruppe hul 0. Så er den med det
+  // mindste hul forrest, som i løbsfilmen (pickGroups).
+  const front = groups.find((g) => g.front) ?? [...groups].sort((a, b) => a.gapS - b.gapS)[0] ?? null;
   const peloton = groups.find((g) => g.peloton) ?? null;
   const own = (gs: readonly ReplayGroup[]) => gs.flatMap((g) => g.mine).filter((id) => !outIds.has(id));
   const marks: LiveGroups["marks"] = [];
@@ -175,6 +199,6 @@ export function liveGroups(groups: readonly ReplayGroup[], { isBreakaway, outIds
     ahead: peloton ? own(groups.filter((g) => g !== peloton && g.gapS < peloton.gapS)) : [],
     behind: peloton ? own(groups.filter((g) => g !== peloton && g.gapS >= peloton.gapS)) : [],
     inPeloton: peloton ? own([peloton]) : [],
-    pelotonKnown: peloton != null,
+    pelotonKnown: peloton != null && ownIds.every((id) => outIds.has(id) || groups.some((g) => g.mine.includes(id))),
   };
 }

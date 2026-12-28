@@ -55,7 +55,7 @@ function html(over: Partial<YouthSeat>) {
     squad: "junior", status: "ready", required: 6, startable: 7, trainOnly: false, startsNow: true, find: null, waitingFor: null,
     group: GROUP, nextRaces: [], wait: null, unavailable: [], joinedThisSeason: false, hasRaced: false, ...over,
   };
-  const view = joinView(seat, { withdrawn: false, day: (iso) => iso.slice(0, 10) });
+  const view = joinView(seat, { withdrawn: false, open: true, day: (iso) => iso.slice(0, 10) });
   assert.ok(view);
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(MemoryRouter, null,
     createElement(YouthJoinTab, { seat, view, saving: false, failed: null, onAct: async () => {} }))));

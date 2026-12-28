@@ -101,12 +101,11 @@ export const INITIAL_BALANCE = 500000;
 // base_value (model v3, riderValuationModel.json) — uci_points er afkoblet.
 // Runtime-fallback: RIDER_BASE_VALUE_FALLBACK i marketUtils.js (spejler DB'ens COALESCE).
 
-// Stjernerytter-definition (#1205): market_value >= denne tærskel. Delt diskriminator
-// for force-sale-beskyttelse (boardConsequences lag 4) og team_star-achievementet —
+// Stjernerytter-definition (#1205): market_value >= denne tærskel. Tærskel for
+// team_star-achievementet (bestyrelsens tvangslistning udgik i #9930) —
 // samme "Value" som spillerne ser i UI. Re-kalibreret 2026-06-10 (#1210, ejer valgte A)
 // mod den fiktive launch-population (800 ryttere, post-#1209): >=8M = 12 ryttere (1,5%)
-// = samme grænse som generatorens superstjerne-bånd, så "superstjerner er beskyttede"
-// er ét begreb (5M ramte 2,5% efter re-tunen). Player-facing copy (achievements, help)
+// = samme grænse som generatorens superstjerne-bånd (5M ramte 2,5% efter re-tunen). Player-facing copy (achievements)
 // nævner beløbet — ændres tærsklen skal copy + docs/GAME_INVARIANTS.md følge med.
 export const STAR_RIDER_MARKET_VALUE = 8_000_000;
 

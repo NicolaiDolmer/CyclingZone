@@ -177,6 +177,7 @@ export default function SeasonMatrixView({
     return isSeasonLens(asked) ? asked : readStoredLens(safeLocalStorage());
   });
   const [problemsOnly, setProblemsOnly] = useState(false);
+  const problemsButton = useRef<HTMLButtonElement>(null);
   const seasonParam = Number.parseInt(params.get("season") ?? "", 10);
   const seasonChoice = Number.isFinite(seasonParam) ? seasonParam : null;
   const [matrixDirty, setMatrixDirty] = useState(false);
@@ -298,6 +299,7 @@ export default function SeasonMatrixView({
         </Tooltip>
         {lensUsesProblemsFilter(lens) && (
           <button
+            ref={problemsButton}
             type="button"
             aria-pressed={problemsOnly}
             onClick={() => setProblemsOnly((v) => !v)}
@@ -363,6 +365,20 @@ export default function SeasonMatrixView({
           seasonNumber={seasonChoice ?? undefined}
           lens={matrixLensFor(lens)}
           problemsOnly={problemsOnly}
+          noProblemsNote={
+            <div data-testid="season-matrix-no-problems">
+              <EmptyState
+                variant="line"
+                title={t("planning:seasonMatrix.noProblems.title")}
+                description={t("planning:seasonMatrix.noProblems.description")}
+                action={
+                  <Button variant="secondary" size="sm" className="min-h-11 sm:min-h-0" onClick={() => { setProblemsOnly(false); problemsButton.current?.focus(); }}>
+                    {t("planning:seasonMatrix.noProblems.showAll")}
+                  </Button>
+                }
+              />
+            </div>
+          }
           embedded
           onOpenRace={openRace}
           onDirtyChange={setMatrixDirty}
@@ -421,9 +437,19 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
   const seasonNumber = snapshot?.state === "ready" ? snapshot.seasonNumber : null;
   const openedSeason = useRef<number | null>(null);
   useLayoutEffect(() => {
-    if (!frame.current || seasonNumber == null || openedSeason.current === seasonNumber) return;
-    openedSeason.current = seasonNumber;
-    if (openAt > 0) frame.current.scrollLeft = openAt * RACE_COL;
+    const box = frame.current;
+    if (!box || seasonNumber == null) return undefined;
+    // Gitteret kan vaere skjult af "Kun problemer", og saa kan det ikke rulles: proev igen, naar det vises.
+    const openAtNextRace = () => {
+      if (openedSeason.current === seasonNumber || box.clientWidth === 0) return;
+      openedSeason.current = seasonNumber;
+      if (openAt > 0) box.scrollLeft = openAt * RACE_COL;
+    };
+    openAtNextRace();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(openAtNextRace);
+    observer.observe(box);
+    return () => observer.disconnect();
   }, [seasonNumber, openAt]);
 
   // Telefonen viser et par loeb ad gangen: menuen springer til et loeb (som i Udtagelser), og ruller man selv, foelger den med.
@@ -435,7 +461,7 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
   };
   const followScroll = () => {
     const box = frame.current;
-    if (!box || !grid) return;
+    if (!box || !grid || box.clientWidth === 0) return;
     const col = grid.races.findIndex((race) => race.id === (menuRaceId ?? grid.races[Math.max(0, openAt)]?.id));
     const left = col * RACE_COL - box.scrollLeft;
     // Det valgte loeb staar stadig helt i syne (de sidste loeb kan ikke rulles helt til venstre).

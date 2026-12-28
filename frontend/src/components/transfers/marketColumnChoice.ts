@@ -9,11 +9,9 @@ export const MARKET_COLUMN_GROUPS = ["rider", "level", "economy", "abilities"] a
 const abilities = new Set<string>(ABILITY_KEYS);
 const leading = { select: "rank", nation: "nation", name: "name" } as const;
 
-// Ejer 24/12: Sælger og Til salg er slået fra fra start, og Bedste rolle nu står i stedet. Et
-// valg, spilleren har gemt før, viser det samme som hidtil (`wasHidden`).
+// Ejer 26/12: alle dagens kolonner vises fra start, også Sælger og Til salg. Bedste rolle nu er ny:
+// et valg, spilleren har gemt før, viser det samme som hidtil (`wasHidden`).
 const CHANGED_STANDARD: Record<string, { defaultHidden: boolean; wasHidden: boolean }> = {
-  seller: { defaultHidden: true, wasHidden: false },
-  listed: { defaultHidden: true, wasHidden: false },
   bestRole: { defaultHidden: false, wasHidden: true },
 };
 

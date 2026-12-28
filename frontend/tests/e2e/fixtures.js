@@ -150,6 +150,9 @@ export async function installNetworkMocks(page) {
 
     if (request.method() !== "GET") return json(route, { ok: true });
 
+    // #9933: serveren sender altid ordrelisten, tom når holdet intet har gemt.
+    if (/^\/api\/races\/[^/]+\/team-orders$/.test(url.pathname)) return json(route, { orders: [] });
+
     return json(route, apiResponse(url.pathname, url.search));
   });
 }

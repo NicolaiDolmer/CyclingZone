@@ -80,7 +80,7 @@ test("#3643 wiring: /api/training/me laeser flaget med readFlagStage + evaluateF
   const next = apiSource.indexOf("\nrouter.", start + 1);
   assert.ok(next !== -1, "naeste rute efter /training/me skal findes i api.js");
   const block = apiSource.slice(start, next);
-  assert.match(block, /readFlagStage\(supabase, TRAINING_MOBILE_TABLE_FLAG_KEY\)/);
+  assert.match(block, /readFlagStage\(db, TRAINING_MOBILE_TABLE_FLAG_KEY\)/);
   assert.match(block, /const mobileTable = evaluateFlagStage\(mobileTableStage, \{ isBetaTester \}\)/);
   // Feltet skal med i svaret som en BAR boolean — ikke som et betinget spread
   // (klienten skal kunne se "gammel visning" uden at gaette). `[\r\n]` og ikke
@@ -91,11 +91,11 @@ test("#3643 wiring: /api/training/me laeser flaget med readFlagStage + evaluateF
 });
 
 test("#3643 wiring: klienten normaliserer et manglende felt til false", () => {
-  const useTrainingSource = readFileSync(
-    resolve(__dirname, "../../frontend/src/lib/useTraining.js"),
+  const viewSource = readFileSync(
+    resolve(__dirname, "../../frontend/src/lib/trainingView.ts"),
     "utf8",
   );
-  assert.match(useTrainingSource, /setMobileTable\(data\.mobileTable === true\)/);
+  assert.match(viewSource, /\bmobileTable: data\.mobileTable === true\b/);
 });
 
 test("#3643 migration: raekken oprettes idempotent i stadie beta (ejer 19/9)", () => {

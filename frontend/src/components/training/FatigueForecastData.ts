@@ -14,6 +14,7 @@ export type { ForecastBand, ForecastEntry, ForecastResponse } from "./FatigueFor
 
 export function useFatigueForecast({ enabled }: { enabled: boolean }) {
   const [forecast, setForecast] = useState<ForecastResponse | null>(null);
+  const [answered, setAnswered] = useState(false); // #8389: besøgets første svar er her, også når det fejlede
   const read = useRef(0); // #9173: et aeldre svar maa aldrig lande oven paa et nyere (to hurtige tryk)
 
   const reload = useCallback(async () => {
@@ -22,7 +23,9 @@ export function useFatigueForecast({ enabled }: { enabled: boolean }) {
     const headers = await authHeaders();
     if (!headers) return;
     const res = await apiFetch("/api/training/programs/forecast", { headers }, { source: "training-forecast" });
-    if (!res.ok || mine !== read.current) return;
+    if (mine !== read.current) return;
+    setAnswered(true);
+    if (!res.ok) return;
     const data = (res.data ?? {}) as ForecastResponse;
     setForecast(data.available === true ? data : null);
   }, [enabled]);
@@ -34,5 +37,5 @@ export function useFatigueForecast({ enabled }: { enabled: boolean }) {
     [forecast],
   );
 
-  return { forecast, settled: forecast?.settled === true, entryFor, reload };
+  return { forecast, answered, settled: forecast?.settled === true, entryFor, reload };
 }

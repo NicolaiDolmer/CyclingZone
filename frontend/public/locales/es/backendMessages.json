@@ -378,7 +378,7 @@
     },
     "boardMandateOpened": {
       "title": "La directiva ha convocado la junta anual",
-      "message": "Tu directiva ha propuesto el plan de la directiva para la próxima temporada. Tómate el tiempo que necesites. Recibirás un recordatorio antes de que la directiva firme por su cuenta.",
+      "message": "Tu directiva ha propuesto un nuevo plan de la directiva. Tómate el tiempo que necesites. Recibirás un recordatorio antes de que la directiva firme por su cuenta.",
       "messageWithChairman": "{chairman} ha propuesto tu plan de la directiva para la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta.",
       "messageNoChairman": "Tu directiva ha propuesto tu plan de la directiva para la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta."
     },
@@ -817,7 +817,6 @@
     "layer": {
       "salaryCap": "Tope salarial",
       "signingRestriction": "Restricción de fichajes",
-      "forcedListing": "Venta forzosa",
       "sponsorPullout": "Retirada del patrocinador",
       "bonusOffer": "Oferta de bonus"
     },

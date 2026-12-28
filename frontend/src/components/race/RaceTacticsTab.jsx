@@ -473,6 +473,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   }, []);
   const [errorKey, setErrorKey] = useState(/** @type {string | null} */ (null));
   const [saveOutcome, setSaveOutcome] = useState(/** @type {any} */ (null)); // #7327: udfaldet pr. del
+  const [reloadFailed, setReloadFailed] = useState(false); // "Hent den nye" kunne ikke hente: kladden står stadig
+  // Løbet, hvis roller og ordrer er hentet. Hver for sig: ordrer kræves kun, når løbet viser dem.
+  const rolesRaceRef = useRef(/** @type {string | null} */ (null));
+  const ordersRaceRef = useRef(/** @type {string | null} */ (null));
+  const showOrdersRef = useRef(showOrders);
+  useEffect(() => { showOrdersRef.current = showOrders; }, [showOrders]);
   // #4992: rute-match-sorteringen. null = ingen sortering valgt → holdets
   // udtagelses-rækkefølge, præcis som før kolonnen fandtes (sortering er opt-in,
   // samme regel som holdudtagelses-panelet). Sat: "desc" | "asc".
@@ -485,12 +491,15 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // vaelger en anden etape end den, forælderen viser i striben.
   const stageRef = useRef(stage);
   useEffect(() => { stageRef.current = stage; }, [stage]);
+  // #9933: svarer true, når fanen har fået det nye svar. Er løbet allerede hentet én gang, rører en fejlet
+  // genindlæsning intet: kladden og de sidst kendte ordrer står (false tilbage).
   const load = useCallback(async () => {
-    const headers = await authHeaders({ json: false });
-    if (!headers) { setRoles(false); return; }
+    const failed = () => { if (rolesRaceRef.current !== raceId) setRoles(false); return false; };
     let rolesBody = null;
     let orderCtx = /** @type {Awaited<ReturnType<typeof fetchTeamOrders>>} */ (null); // #7003
     try {
+      const headers = await authHeaders({ json: false });
+      if (!headers) return failed();
       // #6462: togreglen for loebet kommer med team-orders-svaret (sprintTrainFlatOnly):
       // motorens revision, ogsaa for et loeb der endnu ikke er bundet.
       const [rolesRes, orderResult] = await Promise.all([
@@ -501,15 +510,17 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       // res.data:null — uden dette tjek ville rolesBody.stage_count nedenfor
       // (UDEN FOR denne try) kaste i stedet for at falde tilbage til roles:false.
       if (!rolesRes.ok || !rolesRes.data || typeof rolesRes.data !== "object") {
-        setRoles(false);
-        return;
+        return failed();
       }
       rolesBody = rolesRes.data;
       orderCtx = orderResult;
     } catch {
-      setRoles(false);
-      return;
+      return failed();
     }
+    // Uden ordrerne må de kendte aldrig skiftes ud med standardordrer.
+    if (!orderCtx && showOrdersRef.current && ordersRaceRef.current === raceId) return false;
+    rolesRaceRef.current = raceId;
+    ordersRaceRef.current = orderCtx ? raceId : null;
 
     const stageCount = rolesBody.stage_count ?? orderCtx?.stageCount ?? 0;
     const stageNumbers = Array.from({ length: stageCount }, (_, i) => i + 1);
@@ -542,6 +553,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     });
     // NB: status/errorKey nulstilles bevidst IKKE her — "Gemt"-kvitteringen
     // (sat af save() lige før den awaiter load()) må ikke overskrives.
+    return true;
   }, [raceId, initialStage]);
 
   useEffect(() => { load(); }, [load]);
@@ -616,7 +628,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const onV6Saved = useV6TacticsSaved();
   useEffect(() => { if (status === "saved" || status === "partial") onV6Saved?.(); }, [status, onV6Saved]);
 
-  if (roles === null) {
+  // Uden ordrer ventes der på, om løbet viser dem: ellers kunne en kladde begynde og straks forsvinde.
+  const ordersUndecided = orders === null && !showOrdersProp && revisionRead.raceId !== raceId;
+  if (roles === null || (roles && ordersUndecided)) {
     return (
       <Section>
         <SectionHeader title={t("racePage.tactics.title")} />
@@ -624,7 +638,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       </Section>
     );
   }
-  if (roles === false) {
+  // #9933: kunne ordrerne ikke hentes, viste fanen før standardordrer, og et gem lagde dem oven i holdets egne.
+  if (roles === false || (showOrders && orders === null)) {
     return (
       <Section>
         <SectionHeader title={t("racePage.tactics.title")} />
@@ -748,6 +763,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const headers = await authHeaders();
     if (!headers) return;
     setStatus("saving");
+    setReloadFailed(false);
     setErrorKey(null);
     // #7327: flowet bor i tacticsSaveFlow.ts. Hver del faar sin kvittering, kun det
     // manglende sendes igen, og kladden kasseres aldrig. Snapshot: det der sendes.
@@ -867,9 +883,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // #7327: aegte konflikt med en anden fane. "Hent den nye" kasserer kladden efter
   // eksplicit valg; "Behold mine" tager serverens versioner og beholder egne etaper.
   async function loadNewAfterConflict() {
-    setSaveOutcome(null);
+    const before = status;
+    setReloadFailed(false);
     setStatus("saving"); // kontrollerne laast til genindlaesningen er faerdig (ellers overskriver load() nye valg)
-    await load();
+    // Kunne den nye udgave ikke hentes, staar kladden og de to valg der stadig.
+    if (!(await load())) { setReloadFailed(true); setStatus(before); return; }
+    setSaveOutcome(null);
     setStatus("idle");
   }
   function keepMine() {
@@ -880,9 +899,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setRoles(receipt);
     setDraftMatrix(next.draft);
     setInitialMatrix(next.baseline);
+    setReloadFailed(false);
     setSaveOutcome(null);
     setStatus("idle");
   }
+
+  // Grunden i status-boksen: genindlæsningen fejlede, eller serverens egen fejlkode efter et delvist gem.
+  const saveReason = reloadFailed ? t("racePage.tactics.loadError")
+    : status === "partial" && errorKey && i18n.exists(`races:intention.errors.${errorKey}`) ? t(`intention.errors.${errorKey}`) : null;
 
   const scopeLabel = isOneDay
     ? t("intention.raceDayLower")
@@ -1646,12 +1670,13 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const statusLine = (
       <div className="space-y-0.5">
         {status === "error" && errorKey && (
-          <p className="m-0 text-xs text-cz-danger">{t([`intention.errors.${errorKey}`, "intention.errors.generic"])}</p>
+          <p className="m-0 text-xs text-cz-danger">{reloadFailed ? t("racePage.tactics.loadError") : t([`intention.errors.${errorKey}`, "intention.errors.generic"])}</p>
         )}
         {(status === "partial" || status === "conflict") && saveOutcome && (
           <TacticsSaveStatus t={t} parts={saveOutcome.parts} conflict={status === "conflict"} busy={saving} onLoadNew={loadNewAfterConflict} onKeepMine={keepMine}
-            reason={status === "partial" && errorKey && i18n.exists(`races:intention.errors.${errorKey}`) ? t(`intention.errors.${errorKey}`) : null} />
+            reason={saveReason} />
         )}
+        {status === "idle" && reloadFailed && <p className="m-0 text-xs text-cz-danger">{t("racePage.tactics.loadError")}</p>}
         {status !== "error" && status !== "partial" && status !== "conflict" && <p className="m-0 text-xs text-cz-2">{tt("footer.notSavedLine")}</p>}
       </div>
     );
@@ -2088,13 +2113,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             </p>}
             {status === "error" && errorKey && (
               <p className="text-xs text-cz-danger">
-                {t([`intention.errors.${errorKey}`, "intention.errors.generic"])}
+                {reloadFailed ? t("racePage.tactics.loadError") : t([`intention.errors.${errorKey}`, "intention.errors.generic"])}
               </p>
             )}
             {(status === "partial" || status === "conflict") && saveOutcome && (
               <TacticsSaveStatus t={t} parts={saveOutcome.parts} conflict={status === "conflict"} busy={saving} onLoadNew={loadNewAfterConflict} onKeepMine={keepMine}
-                reason={status === "partial" && errorKey && i18n.exists(`races:intention.errors.${errorKey}`) ? t(`intention.errors.${errorKey}`) : null} />
+                reason={saveReason} />
             )}
+            {status === "idle" && reloadFailed && <p className="text-xs text-cz-danger">{t("racePage.tactics.loadError")}</p>}
             {status === "saved" && <p className="text-xs text-cz-success">{t("intention.saved")}</p>}
             {status === "idle" && dirty && <p className="text-xs text-cz-2">{t("intention.unsaved")}</p>}
           </div>

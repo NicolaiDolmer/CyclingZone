@@ -1,0 +1,24 @@
+{
+  "version": "7.747",
+  "date": "2026-12-27",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Juniors",
+      "area": "market",
+      "en": {
+        "title": "New 16-year-olds to bid on",
+        "body": "A new group of 16-year-old riders has no team yet. Every rider type has both small and big talents. They can be juniors for three seasons, so you have time to develop them."
+      },
+      "da": {
+        "title": "Nye 16-årige at byde på",
+        "body": "En ny gruppe ryttere på 16 år har ikke noget hold endnu. Hver ryttertype har både små og store talenter. De kan være juniorer i tre sæsoner, så du har tid til at udvikle dem."
+      },
+      "refs": [
+        9835
+      ]
+    }
+  ]
+}
