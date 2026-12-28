@@ -70,6 +70,7 @@
         "attackHeld": "Mantiene el ataque hasta la cima",
         "attackFailed": "Intenta atacar, pero no consigue irse",
         "attackFailedNamed": "Intenta atacar en {climb}, pero no consigue irse",
+        "attackCaught": "El ataque es neutralizado",
         "attackCracked": "Se vacía tras el ataque y se descuelga"
       }
     }

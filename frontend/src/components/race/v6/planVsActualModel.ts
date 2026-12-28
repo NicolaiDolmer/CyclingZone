@@ -158,7 +158,12 @@ function climbAttackLines(shown: readonly SpanTimelineEvent[], riderId: string, 
       continue;
     }
     const gain = e.type === "all_out_gain";
-    const miss = gain && failed.find((f) => f.rider_id === riderId && Math.abs(f.top_km - stamp) < SAME_PLACE_KM);
+    const miss = gain ? failed.find((f) => f.rider_id === riderId && Math.abs(f.top_km - stamp) < SAME_PLACE_KM) : undefined;
+    if (miss?.caught) {
+      lines.push({ key: "racePageV6.tacticsAfter.line.attackCaught", km });
+      held = false;
+      continue;
+    }
     if (miss) {
       // #8045: filmen siger, at han ikke kom fri. Så står den ene linje i stedet for foden og "holder".
       if (lines.at(-1)?.key.startsWith("racePageV6.tacticsAfter.line.attackFoot")) lines.pop();

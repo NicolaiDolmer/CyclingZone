@@ -70,6 +70,7 @@
         "attackHeld": "Houdt de aanval vol tot de top",
         "attackFailed": "Probeert aan te vallen, maar komt niet weg",
         "attackFailedNamed": "Probeert aan te vallen op {climb}, maar komt niet weg",
+        "attackCaught": "De aanval wordt ingelopen",
         "attackCracked": "Raakt leeg na de aanval en wordt gelost"
       }
     }

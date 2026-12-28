@@ -70,6 +70,7 @@
         "attackHeld": "Holds the attack to the top",
         "attackFailed": "Tries to attack, but cannot get clear",
         "attackFailedNamed": "Tries to attack on {climb}, but cannot get clear",
+        "attackCaught": "The attack is caught",
         "attackCracked": "Runs empty after the attack and is dropped"
       }
     }

@@ -134,6 +134,13 @@ test("#8045: siger filmen, at angrebet ikke lykkedes, siger begrundelsen aldrig,
   assert.equal(riderWhy(input("a", 3, [], story, { failedAttacks: [{ rider_id: "c", top_km: 80 }, { rider_id: "a", top_km: 40 }] })).main, "allOutGain");
 });
 
+test("#8045: blev angrebet hentet på toppen, er det ikke en gevinst at forklare med", () => {
+  const story = storyOf([moment("all_out_gain", 80, { rider_id: "a" }), moment("bad_day", 100, { rider_id: "a", reason: "fatigue" })], behind);
+  const why = riderWhy(input("a", 3, [], story, { failedAttacks: [{ rider_id: "a", top_km: 80, caught: true }] }));
+  assert.notEqual(why.main, "allOutGain");
+  assert.notEqual(why.main, "attackFailed");
+});
+
 test("udbruddet der holdt hjem, og feltet bag det", () => {
   const finish = finishAt(100, [["breakaway-0", ["a"], 0, false], ["peloton-0", ["c"], 200, true, 15]]);
   const breakaway = { morning_rider_ids: ["a"], outcomes: { a: "survived" as const } };

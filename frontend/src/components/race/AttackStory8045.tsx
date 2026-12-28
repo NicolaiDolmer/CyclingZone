@@ -64,8 +64,8 @@ export function useAttackStory8045Enabled(): boolean {
   return enabled;
 }
 
-/** Et angreb, der ikke lykkedes. `top_km` er stedet for motorens egen hændelse. */
-export interface FailedAttack { rider_id: string; km: number; top_km: number; climb_name: string | null }
+/** Et angreb, der ikke lykkedes, eller som blev hentet (`caught`). `top_km` er stedet for motorens egen hændelse. */
+export interface FailedAttack { rider_id: string; km: number; top_km: number; climb_name: string | null; caught?: boolean }
 const NONE: readonly FailedAttack[] = [];
 
 /** Filmens angreb, der ikke lykkedes, til taktikfanen og Hvorfor?, så siden aldrig siger to ting. Slukket = ingen. */
@@ -74,9 +74,10 @@ export function useFailedAttacks8045(timeline: unknown, profile: { climbs?: unkn
   return useMemo(() => {
     const log = timeline as { events?: unknown[] | null; timeline_version?: number | null } | null | undefined;
     if (!on || !log?.events) return NONE;
-    return failedClimbAttacks8045(log.events, {
-      timelineVersion: log.timeline_version ?? null, climbs: Array.isArray(profile?.climbs) ? profile.climbs : null, distanceKm: profile?.distance_km ?? null,
-    }) as FailedAttack[];
+    const read = { timelineVersion: log.timeline_version ?? null, climbs: Array.isArray(profile?.climbs) ? profile.climbs : null, distanceKm: profile?.distance_km ?? null };
+    const caught = (attackStory8045(log.events, read) as Array<{ phase: string; rider_id: string; km: number; climb_name?: string | null }>).filter((e) => e.phase === "caught")
+      .map((e) => ({ rider_id: e.rider_id, km: e.km, top_km: e.km, climb_name: e.climb_name ?? null, caught: true }));
+    return [...failedClimbAttacks8045(log.events, read) as FailedAttack[], ...caught];
   }, [on, timeline, profile]);
 }
 

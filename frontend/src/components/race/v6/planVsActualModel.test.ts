@@ -93,6 +93,12 @@ test("#8045: siger filmen, at angrebet ikke lykkedes, siger taktikfanen det samm
   assert.equal(c.steps[1].lines.at(-1)?.key, "racePageV6.tacticsAfter.line.attackCracked", "blev han sat, siger linjen det i forvejen");
 });
 
+test("#8045: siger filmen, at angrebet blev hentet på toppen, siger taktikfanen ikke, at det holdt", () => {
+  const b = byId(planVsActual(input({ failedAttacks: [{ rider_id: "b", km: 150, top_km: 150, climb_name: "Col Test", caught: true }] }))).get("b")!;
+  assert.deepEqual(b.steps[1].lines.map((l) => [l.key, l.km]), [["racePageV6.tacticsAfter.line.attackFootNamed", 142], ["racePageV6.tacticsAfter.line.attackCaught", 150]]);
+  assert.equal(b.steps[1].mark, "differs");
+});
+
 test("et angreb der knaekker er gult, ikke en samlet dom over dagen", () => {
   const events = input().events.map((e) => (e.type === "all_out_gain" ? { ...e, type: "all_out_cracked" } : e));
   const b = byId(planVsActual(input({ events }))).get("b")!;

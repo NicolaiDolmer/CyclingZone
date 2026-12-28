@@ -70,6 +70,7 @@
         "attackHeld": "Tient l'attaque jusqu'au sommet",
         "attackFailed": "Tente d'attaquer, mais ne parvient pas à se détacher",
         "attackFailedNamed": "Tente d'attaquer dans {climb}, mais ne parvient pas à se détacher",
+        "attackCaught": "L'attaque est reprise",
         "attackCracked": "Se vide après l'attaque et est lâché"
       }
     }

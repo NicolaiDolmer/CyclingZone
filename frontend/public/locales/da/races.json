@@ -70,6 +70,7 @@
         "attackHeld": "Holder angrebet til toppen",
         "attackFailed": "Prøver at angribe, men kommer ikke fri",
         "attackFailedNamed": "Prøver at angribe på {climb}, men kommer ikke fri",
+        "attackCaught": "Angrebet bliver hentet",
         "attackCracked": "Løber tør efter angrebet og bliver sat"
       }
     }
