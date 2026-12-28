@@ -16,13 +16,14 @@ import { youthBelowFloor, youthIsTraining } from "./youthRacesModel.ts";
 import { MIN_RACE_ENTRIES } from "../../lib/raceSelectionLogic.js";
 import { youthSelectionOpen, type YouthRaceItem } from "../../lib/youthRaceCalendar.ts";
 import type { YouthSquad } from "../../lib/youthSquadPages.ts";
+import type { YouthSeat } from "./youthJoinModel.ts";
 
 const LINK_SM = `${buttonClass({ variant: "secondary", size: "sm" })} inline-flex whitespace-nowrap`;
 const MOBILE_DEFAULTS = ["team", "action"];
 
 // #5944: trainOnly = truppen er sat til "Train only"; kommende ulåste løb uden felt
 // vises som "Not entered · training".
-export default function YouthRacesTab({ squad, tab, trainOnly = false, onJoin }: { squad: YouthSquad; tab: "calendar" | "results"; trainOnly?: boolean; onJoin?: () => void }) {
+export default function YouthRacesTab({ squad, tab, trainOnly = false, seat = null, onJoin }: { squad: YouthSquad; tab: "calendar" | "results"; trainOnly?: boolean; seat?: YouthSeat | null; onJoin?: () => void }) {
   const { t } = useTranslation("squad");
   const navigate = useNavigate();
   const { status, calendar, results, reload } = useYouthRaces(squad);
@@ -42,7 +43,7 @@ export default function YouthRacesTab({ squad, tab, trainOnly = false, onJoin }:
     );
   }
   if (status === "no_pool") {
-    return <div data-testid="youth-races-no-pool"><YouthRacesEmptyState squad={squad} tab={tab} noPool onJoin={onJoin} /></div>;
+    return <div data-testid="youth-races-no-pool"><YouthRacesEmptyState squad={squad} tab={tab} noPool seat={seat} onJoin={onJoin} /></div>;
   }
   const rows = tab === "calendar" ? calendar : results;
   if (rows.length === 0) return <div data-testid="youth-races-empty"><YouthRacesEmptyState squad={squad} tab={tab} /></div>;

@@ -49,6 +49,8 @@ const SAMPLES = [
   builders.buildTransferStaleCancelledNotification({ riderName: "R", riderId: "r" }),
   builders.buildTransferCompletedNotification({ riderName: "R", price: 1, deferred: false, riderId: "r" }),
   builders.buildTransferCompletedNotification({ riderName: "R", price: 1, deferred: true, riderId: "r" }),
+  builders.buildTransferCompletedNotification({ riderName: "R", price: 1, deferred: false, riderId: "r", forBuyer: true }),
+  builders.buildTransferCompletedNotification({ riderName: "R", price: 1, deferred: true, riderId: "r", forBuyer: true }),
   builders.buildSwapProposedNotification({ proposerName: "P", offeredName: "A", requestedName: "B", cash: 0, riderId: "r" }),
   builders.buildSwapProposedNotification({ proposerName: "P", offeredName: "A", requestedName: "B", cash: 5, riderId: "r" }),
   builders.buildSwapAcceptedNotification({ accepterName: "P", offeredName: "A", requestedName: "B", cash: 0 }),
