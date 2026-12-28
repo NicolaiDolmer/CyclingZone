@@ -44,6 +44,8 @@ const NOT_NEEDED: DefaultContractLookup = { contract: null, unavailable: false }
  * #7928 · Den sikre aftale, holdet får, hvis det ikke vælger sponsor. Samme pris og samme
  * division som sæsonskiftets egen fornyelse. Fejler opslaget, er svaret "kendes ikke",
  * aldrig et andet tal.
+ * #9987: til holdet har kørt et løb, regnes med sidste sæson. Kører det slet ingen løb, før
+ * sæsonen slutter, giver fornyelsen grundprisen, og prognosen viser for meget.
  */
 export async function loadDefaultContract({ supabase, teamId, newSeasonNumber, priceDivision }: {
   supabase: Client; teamId: string; newSeasonNumber: number; priceDivision: number | null;
