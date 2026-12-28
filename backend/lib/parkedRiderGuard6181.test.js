@@ -94,6 +94,8 @@ function firstWriteIndex(body) {
 const ROUTES = [
   { method: "post", path: "/riders/:id/release", guard: "getParkedRiderReleaseIssue(" },
   { method: "get", path: "/riders/:id/release-quote", guard: "getParkedRiderReleaseIssue(" },
+  { method: "post", path: "/riders/:id/academy-release", guard: "getParkedRiderReleaseIssue(" }, // #9988
+  { method: "get", path: "/riders/:id/academy-release-quote", guard: "getParkedRiderReleaseIssue(" }, // #9988
   { method: "post", path: "/transfers", guard: "getParkedRiderTradeIssue(" },
   { method: "post", path: "/transfers/offer", guard: "getParkedRiderTradeIssue(" },
   { method: "post", path: "/transfers/:id/offer", guard: "getParkedRiderTradeIssue(" },
@@ -109,10 +111,12 @@ for (const { method, path, guard } of ROUTES) {
 }
 
 test("api.js: ruterne henter pending_team_id, så værnet ser parkeringen", () => {
-  // Release-ruterne henter rytteren via loadOwnedSeniorRiderForAction.
-  const loaderStart = apiSource.indexOf("async function loadOwnedSeniorRiderForAction(");
-  const loader = apiSource.slice(loaderStart, apiSource.indexOf("\n}\n", loaderStart));
-  assert.match(loader, /\.select\("[^"]*\bpending_team_id\b/);
+  // Release-ruterne henter rytteren via hver sin loader; ungdom: #9988.
+  for (const name of ["loadOwnedSeniorRiderForAction", "loadOwnedAcademyRiderForAction"]) {
+    const loaderStart = apiSource.indexOf(`async function ${name}(`);
+    const loader = apiSource.slice(loaderStart, apiSource.indexOf("\n}\n", loaderStart));
+    assert.match(loader, /\.select\("[^"]*\bpending_team_id\b/, name);
+  }
   assert.match(routeBody("post", "/transfers"), /\.from\("riders"\)\.select\("[^"]*\bpending_team_id\b/);
   assert.match(routeBody("post", "/transfers/offer"), /\.from\("riders"\)\.select\("[^"]*\bpending_team_id\b/);
   assert.match(routeBody("post", "/transfers/:id/offer"), /rider:rider_id\([^)]*\bpending_team_id\b/);
