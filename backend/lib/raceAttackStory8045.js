@@ -960,7 +960,7 @@ export function climbAttackOutcomes8045(events, opts = {}) {
     const entry = { rider_id: id, km: top, time: placeTime(e), climb_name: climb.name };
     if (e.type === "all_out_cracked") {
       if (told.some((x) => x.phase === "dropped" && x.cause !== "outpaced")) continue;
-      const off = events.some((x) => (x?.type === "peloton_splits" || x?.type === "breakaway_dropped") && idsOf(x.params?.rider_ids).includes(id)
+      const off = (events ?? []).some((x) => (x?.type === "peloton_splits" || x?.type === "breakaway_dropped") && idsOf(x.params?.rider_ids).includes(id)
         && (num(x.params.gap_seconds) ?? 0) > 0 && placeKm(x) >= top - EPS_KM && placeKm(x) <= climb.crest + EPS_KM);
       out.push({ ...entry, phase: "cracked", cause: off ? "dropped" : null });
     } else if (km != null) {
@@ -1033,10 +1033,11 @@ export function descentGains8045(events, { timelineVersion = null } = {}) {
     if (e?.type !== "finale_attack" || direction !== "descent" || km == null || gap < 1 || !idsOf(riders).length) return [];
     if (events.some((x) => x?.type === "group_merged" && x.params?.group_id === grp && placeKm(x) >= placeKm(e) - EPS_KM && placeKm(x) <= km + EPS_KM)) return [];
     const there = events.filter((x) => x?.type === "gap_update" && placeKm(x) === km && placeTime(x) != null);
+    const clock = (x) => /** @type {number} */ (placeTime(x)); // `there` har kun målte tider
     const own = there.find((x) => x.params.group_id === grp);
-    const next = there.reduce((a, x) => (!a || placeTime(x) < placeTime(a) ? x : a), null);
+    const next = there.reduce((a, x) => (!a || clock(x) < clock(a) ? x : a), null);
     const lead = next ? num(next.params.gap_seconds) ?? 0 : 0;
-    const time = own ? placeTime(own) : lead > 0 ? placeTime(next) - lead : null;
+    const time = own ? placeTime(own) : lead > 0 ? clock(next) - lead : null;
     return attackStoryLines8045(idsOf(riders).map((id) => ({ rider_id: id, phase: "gained", km, time, gap_seconds: gap })))
       .map((line) => ({ ...line, start_km: placeKm(e) }));
   });
