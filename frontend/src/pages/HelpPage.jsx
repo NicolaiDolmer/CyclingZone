@@ -693,6 +693,8 @@ const FAQ_KEYS = [
   "dayFormFaq",
   "dayWordsFaq",
   "chooseWhenFaq", // #7417
+  "ifCaptainDroppedFaq", // #5574
+  "captainBunchSprintFaq", // #9895
   "attackStoryFaq", // #8045
   "filmOwnTimeFaq", // #6350
   "whyButtonFaq", // #7717

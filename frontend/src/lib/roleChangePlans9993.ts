@@ -30,6 +30,8 @@ export type StageRoles9993 = {
   riderIds: readonly string[];
   /** "Angrib på"-stederne, når løbet tager imod dem. */
   places?: StagePlaces7884 | null;
+  /** #9895: kører løbet med kaptajnens regel i massespurten? Så foreslår rollen det samme som assistenten. */
+  captainBunchSprint?: boolean;
 };
 
 const hasSprintCaptain = (stage: Pick<StageRoles9993, "riderIds" | "roleOf">) => stage.riderIds.some((id) => stage.roleOf(id) === "sprint_captain");
@@ -47,7 +49,7 @@ export function riderForRole9993<R extends Rider>(rider: R, stage: StageRoles999
   const mayAttack = TASK_ROLES.attack.includes(role);
   if (fits && (attackKey === null || mayAttack)) return rider;
 
-  const next = suggestStagePlan({ role, route: stage.route, teamHasSprintCaptain: hasSprintCaptain(stage), luxuryHelper: isLuxuryHelperRole(rawRole) });
+  const next = suggestStagePlan({ role, route: stage.route, teamHasSprintCaptain: hasSprintCaptain(stage), luxuryHelper: isLuxuryHelperRole(rawRole), captainBunchSprint: stage.captainBunchSprint === true });
   const place = attackKey !== null && mayAttack ? stage.places?.places.find((p) => p.key === attackKey) ?? null : null;
   const plan = next && place ? planWithAttack7884(next, place, stage.route) ?? next : next;
   return withAttackRoute7884({ ...rider, plan } as R, stage.places?.fingerprint ?? null);

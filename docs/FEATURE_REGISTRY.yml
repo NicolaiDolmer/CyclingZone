@@ -250,6 +250,19 @@ features:
     decision: goer-faerdigt
     decide_by: 2027-01-05
 
+  - id: race-if-captain-dropped-5574
+    area: race-engine
+    title_en: If the captain is dropped
+    title_da: Hvis kaptajnen er sat
+    state: building
+    flag: helper_if_captain_dropped_5574
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 5574
+    verified: 2026-12-26
+    note: "Slukket."
+    decision: goer-faerdigt
+    decide_by: 2027-01-05
+
   - id: race-time-limit-fatigue-7715
     area: race-engine
     title_en: Tired riders can miss the time limit, with a warning

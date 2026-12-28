@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import StatusBadgeJs from "../ui/StatusBadge.jsx";
 import { LockIcon as LockIconJs } from "../ui/index.js";
 import { Button } from "../race/stagePageV2/ui.ts";
+import { TacticsWarningLine } from "./TacticsRiderTable.tsx"; // #5574
 import type { TacticsSaveBadge } from "./tacticsPanelModel.ts";
 import { useTacticsStatusSlot } from "./tacticsLayout.ts";
 import { PhoneSaveContext, PhoneSaveLine } from "./mobile/PhoneSave.tsx"; // #8386: telefonen
@@ -56,6 +57,8 @@ export interface TacticsPanelProps {
   team: ReactNode | null;
   /** Linjen der erstatter holdets linje på en tidskørsel. */
   teamNote?: ReactNode;
+  /** #5574: én advarende linje for hele holdet (allerede oversat), eller null. */
+  warning?: string | null;
   board: ReactNode;
   /** Forklaringen under tabellen (pris, dagens belastning, sortering og lås). */
   legend?: ReactNode;
@@ -81,7 +84,7 @@ function SaveBadge({ badge, labels }: { badge: TacticsSaveBadge; labels: Tactics
     : <StatusBadge state="closing">{labels.notSaved}</StatusBadge>;
 }
 
-export default function TacticsPanel({ route, teamPlan, title, actions = null, note = null, team, teamNote = null, board, legend = null, footer, phone = null }: TacticsPanelProps) {
+export default function TacticsPanel({ route, teamPlan, title, actions = null, note = null, team, teamNote = null, warning = null, board, legend = null, footer, phone = null }: TacticsPanelProps) {
   // #8419: på planlægningssiden står status ved hovedets gem-knap; her i bunden kun, når ingen har bedt om den.
   const statusSlot = useTacticsStatusSlot();
   const statusAtSave = statusSlot && !footer.locked && (footer.badge === "saved" || footer.badge === "unsaved" || footer.badge === "problem") ? statusSlot : null;
@@ -123,6 +126,7 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
           </div>
         )}
         {teamNote}
+        <TacticsWarningLine text={warning} className="mb-2" />
 
         {board}
 

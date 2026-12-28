@@ -111,6 +111,7 @@ import { applyDayForm6649, dayForm6649Events, dayForm6649On } from "./mechanics/
 import { breakawayCurve6912On } from "./mechanics/breakawayCurve6912.ts"; // #6912
 import { breakawayHold6912For } from "./mechanics/breakawayHold6912.ts"; // #6912
 import { captainBunchSprint9895On } from "./mechanics/captainSprint9895.ts"; // #9895
+import { advanceOwnRace5574, createOwnRace5574, finishOwnRace5574, noteBeforeIncidents5574, ownRaceEfforts5574, ownRaceEntrants5574, ownRaceOrders5574, ownRacePaused5574, ownRaceTasks5574 } from "./mechanics/helperOwnRace5574.ts"; // #5574
 import { hillyFinish8189On } from "./mechanics/hillyFinish8189.ts"; // #8189
 import { finalKmTerrainPiece7383, isFinalKmBoundary7383, routeWithFinalKmBoundary7383 } from "./adapters/finalKmBoundary7383.ts"; // #7383
 
@@ -869,6 +870,18 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
   const baseEntrantsById = entrantsById;
   const stagePlan = isS5ProfilesV3OrLater(rulesRevision) ? createStagePlanRuntime(orders, route, baseEntrantsById, { ...(input.stage_plan_dropped_front_7635 === true ? { droppedFront7635: true } : {}), ...(input.jersey_hunt_7855 === true ? { jerseyHunt7855: true } : {}), ...(input.long_attack_7884 === true ? { longAttack7884: true, launch: launchPlan8828(input) } : {}) }) : null; // #7635, #7855, #8828 (slukket)
 
+  // #5574 (KUN s5_profiles_v3 + kontakten, SLUKKET): hjaelpere, der koerer deres eget loeb, naar kaptajnen er sat. null = loopet uroert.
+  const ownRace = input.helper_if_captain_dropped_5574 === true && isS5ProfilesV3OrLater(rulesRevision) ? createOwnRace5574(orders, route, baseEntrantsById) : null;
+  const plannedTasks = (follower?: string) => {
+    const tasks = stagePlan ? stagePlanCurrentTasks(stagePlan, follower) : undefined;
+    return ownRace ? ownRaceTasks5574(ownRace, tasks) : tasks;
+  };
+  const stagePlanTasksFor = (follower?: string) => {
+    const tasks = plannedTasks(follower);
+    return tasks ? { stagePlanTasks: tasks } : {};
+  };
+  const withOwnRace = (entrants: Record<string, Entrant>) => (ownRace ? ownRaceEntrants5574(ownRace, entrants) : entrants);
+
   const rngForFn = boundRngFor(seed);
   // #4885: feltets reference-CP pr. terraen — fart-modellens nulpunkt. Regnet
   // ÉN gang pr. etape af hele startlisten (se referenceCpByKind).
@@ -1184,6 +1197,11 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     const segment = segments[segmentIndex];
     // #7003: opgaveskift ved segmentets start (forrige segments udgang), og segmentets indsats.
     let follower: string | undefined;
+    if (ownRace) {
+      timeline.push(...advanceOwnRace5574(ownRace, { state, segment, segmentIndex }));
+      if (stagePlan) stagePlan.paused = ownRacePaused5574(ownRace);
+      entrantsById = withOwnRace(baseEntrantsById);
+    }
     if (stagePlan) {
       timeline.push(...advanceStagePlan(stagePlan, { state, segment, segmentIndex, isLastSegment: segmentIndex === segments.length - 1, entrants: baseEntrantsById }));
       // #8828 (KUN et loeb stemplet til long_attack_7884): "Angrib paa" saetter af ved foden, fra hans egen gruppe.
@@ -1195,7 +1213,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
         timeline.push(...launch.events);
         follower = launch.follower;
       } else if (stagePlan.longAttack7884) state = { ...state, groups: stagePlanLongAttackStart7884(stagePlan, state.groups, segmentIndex) };
-      entrantsById = stagePlanEntrants(stagePlan, baseEntrantsById);
+      entrantsById = withOwnRace(stagePlanEntrants(stagePlan, baseEntrantsById));
       if (follower) entrantsById[follower] = { ...entrantsById[follower], effort: TASK_EFFORT.follow_moves };
     }
     if (segmentIndex === segments.length - 1) lastSegmentEntryGroups = state.groups;
@@ -1242,7 +1260,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       // hvert segment. Se rng.ts's segmentRngFor for hele kontrakten.
       rngFor: segmentRngFor(rngForFn, segmentIndex),
       rngForStage: rngForFn,
-      orders,
+      orders: ownRace ? ownRaceOrders5574(ownRace, orders) : orders, // #5574
       jerseyLeaders: input.jersey_leaders ?? null,
       rulesRevision: hookRevision,
       // #5978: GC-konteksten naar KUN hooksene under orders_gc_v1. Udeladt
@@ -1268,7 +1286,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       ...breakawayHold6912For(input), // #6912 (slukket = udeladt)
       ...(teamChase7730On(input) ? { teamChase7730: true as const } : {}), // #7730
       ...(hillyFinish8189On(input) ? { hillyFinish8189: true as const } : {}), // #8189 (slukket)
-      ...(stagePlan ? { stagePlanTasks: stagePlanCurrentTasks(stagePlan, follower) } : {}), // #7380: runtimens opgave ved segmentets start
+      ...(stagePlan || ownRace ? stagePlanTasksFor(follower) : {}), // #7380: runtimens opgave ved segmentets start
       ...(stagePlan && stagePlanHuntWindows7855(stagePlan) ? { stagePlanHuntWindows7855: stagePlanHuntWindows7855(stagePlan)! } : {}), // #7855 (slukket = udeladt)
       ...(stagePlan && stagePlanHuntTasks7855(stagePlan) ? { stagePlanHuntTasks7855: stagePlanHuntTasks7855(stagePlan)! } : {}), // #7855 valg A (slukket = udeladt)
     });
@@ -1420,7 +1438,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
         entryFrontSeconds = frontElapsedSeconds;
         entryGroupsForPlace = state.groups;
         follower = launch.follower;
-        entrantsById = stagePlanEntrants(stagePlan, baseEntrantsById);
+        entrantsById = withOwnRace(stagePlanEntrants(stagePlan, baseEntrantsById));
         if (follower) entrantsById[follower] = { ...entrantsById[follower], effort: TASK_EFFORT.follow_moves };
         remaining = { ...segment, from_km: passage.km };
       }
@@ -1529,6 +1547,8 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       }
     }
 
+    if (ownRace && !plan) noteBeforeIncidents5574(ownRace, state); // #5574: hvem sad hos kaptajnen lige foer uheldene
+
     // M10 (#2944): incidents-trappen koeres paa HVERT segment — et uheld er
     // ambient og hoerer ikke til én terraen-type. Placeringen er bevidst:
     //   EFTER M2/M3/M5, saa dagens selektion og udbruddet allerede har formet
@@ -1579,9 +1599,10 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       const preFinaleGroups = state.groups;
       const planFinale = stagePlan ? advanceStagePlanAtFinish(stagePlan, { state, segment, entrants: baseEntrantsById }) : null; // #7333
       if (planFinale) timeline.push(...planFinale.events);
+      if (ownRace) timeline.push(...finishOwnRace5574(ownRace, state, segment.to_km)); // #5574
       // #9895 (slukket = udeladt): opgaverne EFTER finaleskiftet, ikke dem fra segmentets start.
-      const captain9895 = captainBunchSprint9895On(input) ? { captainBunchSprint9895: { tasks: stagePlan ? stagePlanCurrentTasks(stagePlan, follower) : {} } } : null;
-      const result = hooks.finale(state, planFinale || captain9895 ? { ...ctx, ...(planFinale ? { entrants: planFinale.entrants } : {}), ...captain9895 } : ctx);
+      const captain9895 = captainBunchSprint9895On(input) ? { captainBunchSprint9895: { tasks: plannedTasks(follower) ?? {} } } : null;
+      const result = hooks.finale(state, planFinale || captain9895 ? { ...ctx, ...(planFinale ? { entrants: withOwnRace(planFinale.entrants) } : {}), ...captain9895 } : ctx);
       acceptMovement(result);
       finaleTrace = { entryGroups: lastSegmentEntryGroups, preFinaleGroups, postFinaleGroups: state.groups };
     }
@@ -1707,6 +1728,10 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
   // Tid-tildeling: rent gruppe-princip (mor-spec SS3.2).
   state = { ...state, riders: applyGroupTimes(state.groups, state.riders, frontElapsedSeconds) };
   if (stagePlan) state = { ...state, stage_plan_efforts: stagePlanFinalEfforts(stagePlan), stage_plan_load_efforts: stagePlanLoadEfforts(stagePlan) }; // #7003: juryen + traetheden
+  if (ownRace) { // #5574
+    const efforts = ownRaceEfforts5574(ownRace, baseEntrantsById, { final: state.stage_plan_efforts, load: state.stage_plan_load_efforts });
+    if (efforts) state = { ...state, stage_plan_efforts: efforts.final, stage_plan_load_efforts: efforts.load };
+  }
   if (dayForm6649On(input)) timeline.push(...dayForm6649Events(startlist, route, seed, tuning)); // #6649: "havde en daarlig dag", ved maal
 
   return { state, timeline, groupSnapshots, finaleTrace, snapshotFrontSeconds, ...(evidence ? { chaseEvidence8824: evidence } : {}) };

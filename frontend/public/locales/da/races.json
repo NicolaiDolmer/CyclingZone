@@ -51,6 +51,23 @@
       "openStage": "Se etapen"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "label": "Hvis kaptajnen er sat",
+        "own": "Kør dit eget løb",
+        "dropped": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} var sat. Kørte sit eget løb fra km {km}.",
+        "captainOut": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} udgik. Kørte sit eget løb fra km {km}.",
+        "captainOutLate": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} udgik for tæt på mål.{plan, select, yes { Fulgte planen.} other {}}",
+        "captainBack": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} kom tilbage ved km {km}.{plan, select, yes { Fulgte planen igen.} other {}}",
+        "ownDropped": "Blev selv sat ved km {km}.{plan, select, yes { Fulgte planen igen.} other {}}",
+        "helpedFrom": "Hjalp {name} fra km {km}.",
+        "notDropped": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} blev ikke sat.{plan, select, yes { Fulgte planen.} other {}}",
+        "helperDropped": "Blev selv sat.{plan, select, yes { Fulgte planen.} other {}}",
+        "helperAway": "Sad selv foran i et udbrud eller et angreb.{plan, select, yes { Fulgte planen.} other {}}",
+        "tooLate": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} blev sat for tæt på mål.{plan, select, yes { Fulgte planen.} other {}}",
+        "helped": "Hjalp {name} i stedet for {lead, select, sprinter {Sprinteren} other {kaptajnen}}.",
+        "captainChasing": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} jagtede tilbage efter et uheld.{plan, select, yes { Fulgte planen.} other {}}",
+        "noCaptain": "Holdet havde ingen kaptajn.{plan, select, yes { Fulgte planen.} other {}}"
+      },
       "title": "Din plan mod det der skete",
       "metaStage": "Etape {number}",
       "metaRace": "Løbet",
