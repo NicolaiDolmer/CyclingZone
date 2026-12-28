@@ -452,12 +452,23 @@ test("a lost smart signup response after commit resumes bootstrap on the same te
     return { data: result, error: null };
   };
   let failDeriveOnce = true;
+  let waitingRequest;
   const profile = {
     supabase, userId, name: "Retry Manager Team", managerName: "Manager", signupNow: new Date(NOW),
     smartSignupEnabled: async () => true,
     allocateStarterSquad: async (client, teamId) => {
       // A second request reaches PostgreSQL while the first worker holds the claim.
-      await assert.rejects(upsertOwnTeamProfile({ ...profile, signupNow: new Date('2026-12-09T12:00:00Z') }), { statusCode: 503 });
+      // #9920: it waits for the first; only a claim that outlives the wait gives 503.
+      const concurrent = { ...profile, signupNow: new Date('2026-12-09T12:00:00Z') };
+      let time = 0;
+      await assert.rejects(upsertOwnTeamProfile({
+        ...concurrent, bootstrapClock: () => time, bootstrapWait: async (ms) => { time += ms; },
+      }), { statusCode: 503 });
+      if (!failDeriveOnce) {
+        waitingRequest = upsertOwnTeamProfile({
+          ...concurrent, bootstrapClock: () => 0, bootstrapWait: () => new Promise((resolve) => { setTimeout(resolve, 5); }),
+        });
+      }
       return allocateStarterSquadForTeam(client, teamId, {
         now: () => new Date(NOW),
         // Synthetic valuation. The normal allocator inserts and marks the roster.
@@ -493,6 +504,10 @@ test("a lost smart signup response after commit resumes bootstrap on the same te
   const result = await upsertOwnTeamProfile({ ...profile, existingTeam, smartSignupEnabled: async () => false });
   assert.equal(result.created, true);
   assert.equal(result.team.id, receipts[0].team.id);
+  const waited = await waitingRequest;
+  assert.equal(waited.created, false, "the waiting request reuses the finished team");
+  assert.equal(waited.team.id, result.team.id);
+  assert.equal(waited.team.smart_signup_bootstrap_pending, false);
   const snapshot = () => db.query(`
     SELECT t.id, t.starter_squad_allocated_at IS NOT NULL AS started,
       t.smart_signup_bootstrap_pending AS pending, count(r.id)::int AS riders,
