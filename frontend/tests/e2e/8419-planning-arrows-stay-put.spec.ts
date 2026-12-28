@@ -105,10 +105,12 @@ for (const lang of LANGS) {
           const base = el.getBoundingClientRect();
           found.add([...el.querySelectorAll("button")].map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.x - base.x)},${Math.round(r.y - base.y)}`; }).join(" ") + ` højde ${Math.round(base.height)}`);
         }
-        return { found: [...found], over: el.scrollWidth - el.clientWidth };
+        const title = el.querySelector("h2")!, words = document.createRange(); words.selectNodeContents(title);
+        return { found: [...found], over: el.scrollWidth - el.clientWidth, gap: Math.round(el.querySelector("button")!.getBoundingClientRect().left - words.getBoundingClientRect().right) };
       }, lang);
       expect(seen.found, `ugen ved ${width} px`).toHaveLength(1);
       expect(seen.over, `ugens hoved ved ${width} px`).toBeLessThanOrEqual(0);
+      expect(seen.gap, `overskriften går ikke ind i pilen ved ${width} px`).toBeGreaterThanOrEqual(4);
     }
   });
 
