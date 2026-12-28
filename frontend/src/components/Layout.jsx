@@ -858,7 +858,9 @@ export default function Layout({ viewerId } = {}) {
   async function sendPresence(h, source) {
     if (!API) return;
     try {
-      const res = await sharedApiFetch(`${API}/api/presence`, { method: "POST", headers: h }, { name: "presence", maxAgeMs: TAB_SHARE_MS.presence }, { source });
+      // #9369: kun en ny side må bruge en anden fanes svar. Vender spilleren tilbage til fanen, hentes tallet straks.
+      const notBefore = source === "heartbeat" ? Date.now() : 0;
+      const res = await sharedApiFetch(`${API}/api/presence`, { method: "POST", headers: h }, { name: "presence", maxAgeMs: TAB_SHARE_MS.presence, notBefore }, { source });
       if (!res.ok || res.limited || res.unauthorized) return;
       const count = readOnlineCountFromPresence(res.data);
       if (count !== null) { setOnlineCount(count); return; }

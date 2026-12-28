@@ -120,6 +120,25 @@ test("en rytterfane i baggrunden tæller først som besøg, når den vises, og k
   expect(views()).toBe(1);
 });
 
+test("antal online hentes straks, når spilleren vender tilbage til en fane", async ({ page, context }) => {
+  await prepare(page);
+  await login(page);
+  await page.goto("/riders/rider-2");
+  await settle(page);
+
+  const tab = await context.newPage();
+  await prepare(tab);
+  const show = await startHidden(tab);
+  const calls: string[] = [];
+  countCalls(tab, calls);
+  await tab.goto("/riders/rider-2");
+  await settle(tab);
+  const presence = () => calls.filter((c) => c === "POST /api/presence").length;
+  expect(presence()).toBe(0); // ved åbning bruges den anden fanes svar
+  await show();
+  await expect.poll(presence).toBe(1);
+});
+
 test("egen rytter i baggrunden henter først prisen, når fanen vises", async ({ page }) => {
   await prepare(page);
   await login(page);
