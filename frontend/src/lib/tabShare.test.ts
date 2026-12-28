@@ -77,21 +77,31 @@ test("en fane, der hænger, holder ikke de andre tilbage", async () => {
   assert.equal((await b.tab({ lockWaitMs: 10 }).get("u1", share, async () => ok("selv"))).data, "selv");
 });
 
-test("den fane, spilleren ser på, venter kun kort på en fane, der hænger", async () => {
-  const b = browser();
-  void b.tab().get("u1", share, () => new Promise(() => {}));
-  await new Promise((r) => setTimeout(r, 1));
-  const page = globalThis as { document?: unknown };
-  const before = page.document;
-  page.document = { visibilityState: "visible" };
-  try {
-    const started = Date.now();
-    assert.equal((await b.tab().get("u1", share, async () => ok("selv"))).data, "selv");
-    assert.ok(Date.now() - started < 1500);
-  } finally {
-    if (before === undefined) delete page.document; else page.document = before;
-  }
-});
+for (const [visibilityState, waitMs] of [["visible", 300], ["hidden", 3000]] as const) {
+  test(`en fane, der hænger, holder højst en anden fane tilbage i ${waitMs} ms (${visibilityState})`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const settle = () => new Promise((r) => setImmediate(r));
+    const page = globalThis as { document?: unknown };
+    const before = page.document;
+    page.document = { visibilityState };
+    try {
+      const b = browser();
+      void b.tab().get("u1", share, () => new Promise(() => {}));
+      await settle();
+      let answer: unknown = null;
+      const waiting = b.tab().get("u1", share, async () => ok("selv")).then((r) => { answer = r.data; });
+      t.mock.timers.tick(waitMs - 1);
+      await settle();
+      assert.equal(answer, null);
+      t.mock.timers.tick(1);
+      await settle();
+      assert.equal(answer, "selv");
+      await waiting;
+    } finally {
+      if (before === undefined) delete page.document; else page.document = before;
+    }
+  });
+}
 
 test("et ældre svar, der kommer sent, erstatter ikke et nyere", async () => {
   const b = browser();
