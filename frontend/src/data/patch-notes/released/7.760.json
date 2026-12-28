@@ -1,4 +1,6 @@
 {
+  "version": "7.760",
+  "date": "2026-12-28",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Flyt trup viser den rigtige besked",
         "body": "Kunne dine trupper ikke hentes, skrev Flyt trup, at flytning ikke var mulig, og viste 0 ryttere i alle trupper. Nu får du besked om at prøve igen om lidt, og der står ingen tal, før de er kendt. Mange åbne faner henter også mindre i baggrunden."
       },
-      "refs": [9369]
+      "refs": [
+        9369
+      ]
     }
   ]
 }
