@@ -360,8 +360,15 @@ test("#6350: while the film plays, the group list never shrinks, so the report b
   await page.getByRole("button", { name: /^Pause/ }).click();
   await expect(page.getByRole("button", { name: /^Play/ })).toBeVisible();
   expect(await height()).toBe(kept);
+  const held = () => list.evaluate((el) => (el as HTMLElement).style.minHeight);
+  await slider.fill("66");
+  await expect.poll(held).toBe("");
+  // Også når man springer midt i afspilningen.
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await page.clock.runFor(300);
+  expect(await held()).not.toBe("");
   await slider.fill("79");
-  await expect.poll(() => list.evaluate((el) => (el as HTMLElement).style.minHeight)).toBe("");
+  await expect.poll(held).toBe("");
 });
 
 for (const own of [false, true]) test(`#6350: the groups stand in two equally wide columns when there is room · switch ${own ? "on" : "off"}`, async ({ page }, info) => {

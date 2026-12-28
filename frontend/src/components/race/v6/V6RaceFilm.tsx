@@ -262,13 +262,14 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const groupList = useRef<HTMLUListElement>(null);
   // #6350: mens filmen spiller, og når man stopper den for at læse, holder gruppelisten sin højde.
   // Ellers hopper det, man læser nedenunder. Højden slippes, når man selv flytter filmen, eller siden får en ny bredde.
-  const filmWas = useRef({ playing, km, passageCursor });
+  const moved = useRef(false);
   useLayoutEffect(() => {
-    const list = groupList.current, was = filmWas.current;
-    filmWas.current = { playing, km, passageCursor };
-    if (!list || !clock) return;
-    if (playing || was.playing) list.style.minHeight = `${Math.max(parseFloat(list.style.minHeight) || 0, list.offsetHeight)}px`;
-    else if (km !== was.km || passageCursor !== was.passageCursor) list.style.minHeight = "";
+    const list = groupList.current;
+    if (list && clock) {
+      if (playing) list.style.minHeight = `${Math.max(parseFloat(list.style.minHeight) || 0, list.offsetHeight)}px`;
+      else if (moved.current) list.style.minHeight = "";
+    }
+    moved.current = false;
   });
   useEffect(() => {
     if (!clock) return undefined;
@@ -311,6 +312,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     setPlaying(true);
   }
   const jump = (to: number, passage: PassageCursor | null = null, ownGapRead = false) => {
+    moved.current = true;
     setPlaying(false);
     setOwnGapReadId(ownGapRead && passage ? passage.id : null);
     setPassageCursor(passage);
@@ -489,7 +491,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
                 if (ahead) {
                   const open = openGroup === g.groupId;
                   return (
-                    <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex flex-col justify-center border-t border-cz-border${open ? " bg-cz-subtle" : ""}${g.groupId === marked ? MARKED_ROW : ""}`}>
+                    <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={"flex flex-col justify-center border-t border-cz-border" + (open ? " bg-cz-subtle" : "") + (g.groupId === marked ? MARKED_ROW : "")}>
                       <button
                         type="button"
                         aria-expanded={open}
@@ -498,13 +500,13 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
                       >
                         {row}
                         <span className="sr-only">{t("raceFilm:showGapAhead")}</span>
-                        <span aria-hidden="true" className={`flex-none text-cz-2${open ? " rotate-180" : ""}`}><ChevronDownIcon size={14} /></span>
+                        <span aria-hidden="true" className={"flex-none text-cz-2" + (open ? " rotate-180" : "")}><ChevronDownIcon size={14} /></span>
                       </button>
                       {open && <p data-gap-ahead className="m-0 break-words pb-2 pl-5 text-sm tabular-nums text-cz-1">{t("raceFilm:gapAhead", { gap: formatClock(ahead.gapS), group: nameInText(ahead.group) })}</p>}
                     </li>
                   );
                 }
-                return <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5${g.groupId === marked ? MARKED_ROW : ""}`}>{row}{clock && <span aria-hidden="true" className="w-3.5 flex-none" />}</li>;
+                return <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={"flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5" + (g.groupId === marked ? MARKED_ROW : "")}>{row}{clock && <span aria-hidden="true" className="w-3.5 flex-none" />}</li>;
               })}
               {rest && (
                 <li className="flex min-h-11 items-center border-t border-cz-border py-1.5 text-xs tabular-nums text-cz-2 @xl:col-span-2">
