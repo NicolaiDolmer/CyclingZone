@@ -2617,7 +2617,8 @@ function NameSubline({ teamId = null, teamName = null, badge = null, reason = nu
       {/* Trykfladen er hele linjen i navnets bredde, som før, og går ned til rækkens kant. */}
       {teamName && <TeamLink id={teamId} className="hover:text-cz-accent-t transition-colors before:absolute before:inset-x-0 before:top-0 before:-bottom-1 before:content-['']">{teamName}</TeamLink>}
       {badge}
-      {reason && <span>{teamName && <span aria-hidden="true">· </span>}<span>{reason}</span></span>}
+      {reason && teamName && !badge && <span aria-hidden="true">·</span>}
+      {reason && <span>{reason}</span>}
       {button}
     </span>
   );
@@ -2921,7 +2922,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
       {totalCount === 0 ? (
         searchable && isFiltering(mineControls.shown) ? <Suspense fallback={null}><V6ResultsNoMatch /></Suspense> : <p className="text-center text-cz-3 text-sm py-6">{t("detail.noResults")}</p>
       ) : (
-        <div className={searchable ? "@container/results max-sm:-mx-4" : undefined}><div className={`${WRAP} ${searchable ? "max-sm:rounded-none max-sm:border-x-0" : ""}`}>
+        <div className={searchable ? "@container/results max-sm:-mx-4 max-sm:last:-mb-4" : undefined}><div className={`${WRAP} ${searchable ? "max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0" : ""}`}>
           {/* #8501: foldet står top 10 og alle dine ryttere uden lodret rul; kun hele listen ruller i boksen. */}
           <div className={view?.collapsed ? "overflow-x-auto" : SCROLLER}>
             <table data-sort-exempt="Loebsresultat, sorteret paa placering (rank)" className={`w-full text-sm ${tight}`}>
