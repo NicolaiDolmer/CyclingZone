@@ -601,7 +601,7 @@ test("bred computer 1440 px: årsagen til en udgået står på én linje, som f�
   expect((await reason.boundingBox())!.height).toBeLessThan(20);
 });
 
-for (const lang of ["da", "en", "es", "fr"] as const) {
+for (const lang of ["da", "en", "es", "fr", "nl"] as const) {
   test(`computer på ${lang}: den længste årsag står på én linje, og listen ruller ikke til siden`, async ({ page, isMobile }) => {
     await openStageResults(page, { lang, outKind: "withdrawal", mine: [3, 7, 17], mineOut: true, fullNames: true });
     for (const width of [1024, 1100, 1167, 1240, 1265, 1280, 1300, 1366, 1440, 1920]) {

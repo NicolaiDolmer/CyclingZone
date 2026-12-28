@@ -2,7 +2,7 @@ import { Fragment, useState, useEffect, useCallback, useMemo, useLayoutEffect, u
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n/index.js";
 import { supabase } from "../lib/supabase";
-import { Link, useParams, useSearchParams, useLocation } from "react-router";
+import { Link, useParams, useSearchParams, useLocation, useNavigate } from "react-router";
 import RiderLink from "../components/RiderLink";
 import TeamLink from "../components/TeamLink";
 import RaceTeamTab from "../components/race/RaceTeamTab.jsx";
@@ -2067,6 +2067,7 @@ function WhyPanel({ moments, stageNumber, mode = "full", riderNameById, t }) {
 const MAX_STORY_TAGS_PER_ROW = 2;
 /** `linked`: mærkerne står uden for navnets link (linjen under navnet på telefon) og åbner selv rytteren. */
 function StoryTagBadges({ moments, riderId, stageNumber, t, linked = false }) {
+  const navigate = useNavigate();
   const tags = storyTagsForRider(moments, riderId, stageNumber).slice(0, MAX_STORY_TAGS_PER_ROW);
   if (!tags.length) return null;
   const badges = (
@@ -2082,8 +2083,8 @@ function StoryTagBadges({ moments, riderId, stageNumber, t, linked = false }) {
       ))}
     </span>
   );
-  // Navnet er allerede et link til samme rytter, så tastaturet stopper ikke her igen.
-  return linked ? <RiderLink id={riderId} hoverCard={false} tabIndex={-1}>{badges}</RiderLink> : badges;
+  // Navnet lige over er linket til samme rytter for tastatur og skærmlæser; her er det kun trykket.
+  return linked ? <span className="cursor-pointer" onClick={() => navigate(`/riders/${riderId}`)}>{badges}</span> : badges;
 }
 
 // #4598 (ejer-design 2/9): dagsform som en lille linje under rytteren, KUN for
@@ -2848,6 +2849,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
     const reason = t(`detail.incidents.${ownReasons.get(d.id) ?? d.reasonKey}`);
     const isDns = d.status === "dns";
     const teamName = d.team_name || null;
+    const teamLink = teamName && <TeamLink id={d.team_id} className="hover:text-cz-accent-t transition-colors">{teamName}</TeamLink>;
     const why = isMine && rowWhy
       ? rowWhy.forRow({ key: String(d.id), riderId: d.rider_id ?? null, name: d.name ?? "", rank: null, status: isDns ? "dns" : "dnf", reasonKey: ownReasons.get(d.id) ?? d.reasonKey }) : null;
     return (
@@ -2880,7 +2882,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
           <td className={`hidden ${wideCell} ps-1 pe-2 sm:px-2 ${cell} text-cz-3 text-xs whitespace-nowrap ${teamText}`}>
             {teamName && (
               <span className={`block max-w-[6.5rem] truncate sm:max-w-none ${teamText}`} title={teamName}>
-                <TeamLink id={d.team_id} className="hover:text-cz-accent-t transition-colors">{teamName}</TeamLink>
+                {teamLink}
               </span>
             )}
           </td>
@@ -2890,7 +2892,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
               kolonnerne bredere. Kun det længste hold sammen med den længste årsag bryder. */}
           <td colSpan={trailingCols + (showTeamCol ? 1 : 0)} className={`hidden ${wideCell} ps-1 pe-1.5 sm:ps-2 sm:pe-3 ${cell} text-cz-3 text-xs leading-[1.25]`}>
             <span className="flex w-0 min-w-full flex-wrap items-center justify-between gap-x-3">
-              {showTeamCol && teamName && <TeamLink id={d.team_id} className="hover:text-cz-accent-t transition-colors">{teamName}</TeamLink>}
+              {showTeamCol && teamLink}
               <span className="ms-auto text-right">{reason}</span>
             </span>
           </td>
