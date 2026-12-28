@@ -981,12 +981,13 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const readyRoute = teamPlanRouteFromProfile(profileByStage[activeStage]);
   const stageChoice = readyChoice && readyChoice.raceId === raceId && readyChoice.stage === activeStage ? readyChoice : null;
   const readySourceRoles = stageChoice?.sourceRoles;
+  // Samme grundlag til holdplanerne og til rytteren, spilleren vælger i kortet (planPicks), så de følger de samme regler.
+  const readyInput = { riders: readyRiders, route: readyRoute, order, locked: stageLocked, sourceRoles: readySourceRoles, captainBunchSprint: orders?.captainBunchSprint9895 === true };
   const readyPlans = /** @type {Record<import("./tacticsReady7864.ts").TeamPlanKind, import("./tacticsReady7864.ts").TeamPlanResult | null>} */ (Object.fromEntries(
     TEAM_PLAN_KINDS.map((kind) => {
       if (!ready7864 || !stagePlanOn) return [kind, null];
-      const input = { riders: readyRiders, route: readyRoute, order, locked: stageLocked, sourceRoles: readySourceRoles, captainBunchSprint: orders?.captainBunchSprint9895 === true };
       // Rytteren, spilleren valgte i kortet, bærer planen, så længe kortet er valgt.
-      return [kind, stageChoice?.pickedId && stageChoice.kind === kind ? teamPlanWithRider(kind, stageChoice.pickedId, input) : buildTeamPlan(kind, input)];
+      return [kind, stageChoice?.pickedId && stageChoice.kind === kind ? teamPlanWithRider(kind, stageChoice.pickedId, readyInput) : buildTeamPlan(kind, readyInput)];
     }),
   ));
   const readyRoles = Object.fromEntries(riders.map((rider) => [rider.rider_id, planRole(roleFor(rider))]));
@@ -1013,7 +1014,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // Mangler ruten, findes ingen plan for nogen, og kortet er gråt som før.
   const planPicks = (kind) => (!ready7864 || !stagePlanOn || readyPlans[kind] || !TEAM_PLAN_PICK_ROLE[kind] ? [] : readyRiders
     .filter((rider) => !rider.abandoned)
-    .flatMap((rider) => { const plan = teamPlanWithRider(kind, rider.rider_id, { riders: readyRiders, route: readyRoute, order, locked: stageLocked, sourceRoles: readySourceRoles }); return plan ? [{ rider, plan }] : []; }));
+    .flatMap((rider) => { const plan = teamPlanWithRider(kind, rider.rider_id, readyInput); return plan ? [{ rider, plan }] : []; }));
   const planRiderOptions = (kind) => planPicks(kind)
     .filter(({ plan }) => !lockedRoleConflict(plan))
     .sort((a, b) => (b.rider.routeMatch ?? -1) - (a.rider.routeMatch ?? -1));

@@ -533,15 +533,9 @@ export function advanceStagePlan(
   // #7855 hul 1 (KUN kontakten): ligger dagens udbrud paa vejen ved denne graense?
   const breakOnRoad = huntRoute !== undefined && state.groups.some((g) => isEscape(g) && g.rider_ids.length > 0);
   for (const riderId of rt.riderIds) {
-    if (state.riders[riderId]?.status !== "racing" || rt.paused?.has(riderId)) continue;
+    if (state.riders[riderId]?.status !== "racing") continue;
     const legs = rt.legs.get(riderId)!;
     const cur = rt.current.get(riderId) ?? 0;
-    const group = groupOf(state.groups, riderId);
-    const inEscape = group !== undefined && isEscape(group);
-    if (missed && sprints.length > 0) {
-      noteHuntFromField7855(missed, riderId, { legDuringSegment: legs[cur], sprints, wasInEscape: rt.everInEscape.has(riderId), inEscapeNow: inEscape });
-    }
-    if (inEscape) rt.everInEscape.add(riderId);
     // #8828 (KUN kontakten): ét forsoeg. Er han hentet i segmentet der lige er koert, er angrebet slut,
     // og resten af leddet koeres som "Foelg med" (ejerens valg 4 A).
     if (la && la.active.get(riderId) === cur && la.entryGroups && longAttackCaught7884(la.entryGroups, state.groups, riderId)) {
@@ -554,7 +548,14 @@ export function advanceStagePlan(
       la.active.delete(riderId);
       la.caught.set(riderId, cur);
     }
-
+    // #5574: planen staar stille, men et angreb i gang er sluttet ovenfor, saa tillaeg og pris ikke loeber videre.
+    if (rt.paused?.has(riderId)) continue;
+    const group = groupOf(state.groups, riderId);
+    const inEscape = group !== undefined && isEscape(group);
+    if (missed && sprints.length > 0) {
+      noteHuntFromField7855(missed, riderId, { legDuringSegment: legs[cur], sprints, wasInEscape: rt.everInEscape.has(riderId), inEscapeNow: inEscape });
+    }
+    if (inEscape) rt.everInEscape.add(riderId);
     const droppedIdx = legs.findIndex((l) => l.fromDropped);
     const breakawayLeg = legs[cur].task === "breakaway";
     // #7635 (KUN kontakten): "sat" kun bag en rigtig front, og kun naar afstanden har holdt.
