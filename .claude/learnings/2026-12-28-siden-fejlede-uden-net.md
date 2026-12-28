@@ -10,7 +10,7 @@ Trykkede en spiller på en side, mens telefonen manglede net i nogle sekunder, k
 Cache-rensningen spørger alligevel efter filen. Får den intet svar, venter `networkWait.ts` på nettet i højst 8 sekunder i alt og henter så siden igen. Kommer der et svar, også 404, går alt videre med det samme som før.
 
 ## Forhindret-fremover
-`lazyWithRetryOffline.test.js` (kunstig tid) og `chunk-offline-wait.spec.ts` (telefon uden net og wifi uden forbindelse) dækker begge udfald og kravet om, at en manglende fil ikke bliver langsommere.
+`lazyWithRetryOffline.test.ts` (kunstig tid) og `chunk-offline-wait.spec.ts` (telefon uden net og wifi uden forbindelse) dækker begge udfald og kravet om, at en manglende fil ikke bliver langsommere.
 
 ## Læring
 - En kommentar i koden sagde, at browseren husker et fejlet modul. Målt i Chromium og WebKit gør den ikke. Mål antagelsen, før løsningen bygges på den.

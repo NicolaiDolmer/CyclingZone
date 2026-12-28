@@ -14,18 +14,26 @@ const webkitError = () => new TypeError("Importing a module script failed.");
 
 const settle = async () => { for (let i = 0; i < 40; i += 1) await Promise.resolve(); };
 
-function world({ online = false, status = () => 200, error = chromiumError, hang = false } = {}) {
-  const state = { now: 0, online, timers: new Map(), id: 0, imports: [], probes: [], purges: [], onOnline: new Set() };
+type World = { online?: boolean; status?: (url: string) => number; error?: () => Error; hang?: boolean };
+type Result = { state: "venter" | "aaben" | "fejl"; value?: unknown; err?: Error; at?: number };
+
+function world({ online = false, status = () => 200, error = chromiumError, hang = false }: World = {}) {
+  const state = {
+    now: 0, online, id: 0, imports: [] as number[],
+    timers: new Map<number, { at: number; fn: () => void }>(),
+    probes: [] as [number, string][], purges: [] as [number, string][],
+    onOnline: new Set<() => void>(),
+  };
   const options = {
     doc: { querySelectorAll: () => [{ src: ENTRY_URL }] },
     url: PAGE_URL,
-    setTimer: (fn, ms) => { state.timers.set(state.id += 1, { at: state.now + ms, fn }); return state.id; },
-    clearTimer: (id) => state.timers.delete(id),
+    setTimer: (fn: () => void, ms: number) => { state.timers.set(state.id += 1, { at: state.now + ms, fn }); return state.id; },
+    clearTimer: (id: number) => state.timers.delete(id),
     target: {
-      addEventListener: (type, fn) => { assert.equal(type, "online"); state.onOnline.add(fn); },
-      removeEventListener: (_type, fn) => state.onOnline.delete(fn),
+      addEventListener: (type: string, fn: () => void) => { assert.equal(type, "online"); state.onOnline.add(fn); },
+      removeEventListener: (_type: string, fn: () => void) => state.onOnline.delete(fn),
     },
-    fetchFn: async (url, init) => {
+    fetchFn: async (url: string, init: RequestInit) => {
       (init.cache === "reload" ? state.purges : state.probes).push([state.now, url]);
       if (!state.online) { if (hang) await new Promise(() => {}); throw new TypeError("Load failed"); }
       const code = status(url);
@@ -37,7 +45,7 @@ function world({ online = false, status = () => 200, error = chromiumError, hang
     if (!state.online || status(CHUNK_URL) >= 400) throw error();
     return MODULE;
   };
-  const advance = async (ms) => {
+  const advance = async (ms: number) => {
     const end = state.now + ms;
     for (;;) {
       await settle();
@@ -50,17 +58,17 @@ function world({ online = false, status = () => 200, error = chromiumError, hang
     state.now = end;
   };
   const run = () => {
-    const result = { state: "venter" };
+    const result: Result = { state: "venter" };
     loadWithRetry(importFn, options).then(
-      (value) => Object.assign(result, { state: "aaben", value, at: state.now }),
-      (err) => Object.assign(result, { state: "fejl", err, at: state.now }),
+      (value: unknown) => Object.assign(result, { state: "aaben", value, at: state.now }),
+      (err: Error) => Object.assign(result, { state: "fejl", err, at: state.now }),
     );
     return result;
   };
   return { state, advance, run };
 }
 
-for (const [name, error] of [["Chromium", chromiumError], ["WebKit", webkitError]]) {
+for (const [name, error] of [["Chromium", chromiumError], ["WebKit", webkitError]] as const) {
   test(`${name}: nettet er vaek i 4 sekunder, og siden aabner uden fejl`, async () => {
     const w = world({ error });
     const result = w.run();
@@ -81,8 +89,8 @@ for (const [name, error] of [["Chromium", chromiumError], ["WebKit", webkitError
     assert.equal(result.state, "venter");
     await w.advance(200);
     assert.equal(result.state, "fejl");
-    assert.equal(result.err.name, "ChunkLoadError");
-    assert.match(result.err.message, /chunk reload needed/);
+    assert.equal(result.err?.name, "ChunkLoadError");
+    assert.match(result.err?.message ?? "", /chunk reload needed/);
     assert.ok(w.state.probes.length <= 8, "faa forsoeg, ikke en stroem af kald");
     assert.equal(w.state.timers.size, 0);
     assert.equal(w.state.onOnline.size, 0);
@@ -93,7 +101,7 @@ for (const [name, error] of [["Chromium", chromiumError], ["WebKit", webkitError
     const result = w.run();
     await w.advance(0);
     assert.equal(result.state, "fejl");
-    assert.equal(result.err.name, "ChunkLoadError");
+    assert.equal(result.err?.name, "ChunkLoadError");
     assert.equal(result.at, 0, "ingen ventetid");
     assert.equal(w.state.imports.length, 2, "ikke flere forsoeg end foer");
     assert.equal(w.state.probes.length, 0, "ingen ekstra kald");
@@ -139,9 +147,9 @@ test("filen er vaek, da nettet kommer tilbage: cachen renses, og fejlen gaar vid
   w.state.online = true;
   await w.advance(2000);
   assert.equal(result.state, "fejl");
-  assert.equal(result.err.name, "ChunkLoadError");
-  assert.equal(w.state.purges.at(-1)[1], CHUNK_URL, "cachen renses, mens nettet virker, saa genindlaesningen hjaelper");
-  assert.ok(w.state.purges.at(-1)[0] >= 1000);
+  assert.equal(result.err?.name, "ChunkLoadError");
+  assert.equal(w.state.purges.at(-1)?.[1], CHUNK_URL, "cachen renses, mens nettet virker, saa genindlaesningen hjaelper");
+  assert.ok((w.state.purges.at(-1)?.[0] ?? 0) >= 1000);
 });
 
 test("nettet ryger igen, foer filen er hentet: der ventes videre paa samme ur", async () => {
