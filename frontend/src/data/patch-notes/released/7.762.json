@@ -1,4 +1,6 @@
 {
+  "version": "7.762",
+  "date": "2026-12-28",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Nye grupper træner fra første dag",
         "body": "Kommer dit hold i en helt ny gruppe midt i en sæson, træner dine ryttere nu fra den dag, gruppen bliver oprettet, også før dens første løb. Tryk på Træn nu, ellers træner spillet dem kl. 24."
       },
-      "refs": [9727]
+      "refs": [
+        9727
+      ]
     }
   ]
 }
