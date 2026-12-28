@@ -21,6 +21,11 @@ import { getParkedRiderReleaseIssue } from "./parkedRiderGuard6181.js";
 const JUNIOR = id(301), SENIOR_MATE = id(302);
 const FEE = 500;
 const ORDERED = new Date("2026-12-28T10:00:00Z");
+/** Rutens ur: new Date() og Date.now() staar stille paa ORDERED. */
+class FixedDate extends Date {
+  constructor(...args) { super(...(args.length ? args : [ORDERED.getTime()])); }
+  static now() { return ORDERED.getTime(); }
+}
 const OWNERSHIP = ["2026-08-18-3582-rider-ownership-audit.sql", "2026-10-19-6504-release-ownership-trigger.sql",
   "2026-11-01-7246-contract-history.sql", "2026-12-04-9117-fair-play-sanction-reason.sql"];
 const DEFER_SQL = "2026-12-31-9988-academy-release-defer.sql";
@@ -54,9 +59,10 @@ async function call(db, method, path, riderId) {
   assert.ok(start >= 0, path);
   const cleared = [];
   vm.runInNewContext(source.slice(start, source.indexOf("\n});", start) + 4), {
-    ...defer, router: { [method]: (...args) => { handler = args.at(-1); } }, console, Date, supabase,
+    ...defer, router: { [method]: (...args) => { handler = args.at(-1); } }, console, Date: FixedDate, supabase,
     FINANCE_ACTOR_TYPE, FINANCE_REASON, FINANCE_RELATED_ENTITY,
-    releaseRiderUnderTeamLock, isMarketAtomicPayments2176, closePendingGraduationOnRelease,
+    releaseRiderUnderTeamLock, isMarketAtomicPayments2176,
+    closePendingGraduationOnRelease: (sb, args) => closePendingGraduationOnRelease(sb, { ...args, now: ORDERED }),
     requireAuth() {}, marketWriteLimiter() {}, invalidateNamespace() {},
     captureException: (err) => { throw err; },
     orderPendingRelease: (sb, args) => defer.orderPendingRelease(sb, { ...args, now: ORDERED, notifyTeamOwner: async () => {} }),
@@ -84,6 +90,7 @@ const rides = async (db) => (await db.query("SELECT 1 FROM race_entries WHERE ra
   && isEligibleRider(await rider(db), { teamId: TEAM, squad: "junior" });
 const charged = async (db) => (await db.query("SELECT amount::int AS amount FROM finance_transactions")).rows.map((r) => r.amount);
 const graduation = async (db) => (await db.query("SELECT status FROM academy_graduation WHERE rider_id = $1", [JUNIOR])).rows[0].status;
+const resolvedAt = async (db) => (await db.query("SELECT resolved_at FROM academy_graduation WHERE rider_id = $1", [JUNIOR])).rows[0].resolved_at?.toISOString();
 const exits = async (db, r = JUNIOR) => (await db.query(
   "SELECT from_team_id, reason, actor_type, actor_id, meta FROM rider_ownership_events WHERE rider_id = $1", [r])).rows;
 const actors = async (db, r = JUNIOR) => (await exits(db, r)).map((e) => [e.reason, e.actor_type, e.actor_id]);
@@ -103,6 +110,7 @@ test("frigiv en junior mellem to etaper: han koerer faerdig og forlader holdet b
   assert.deepEqual([(await rider(db)).team_id, out.cleared, await exits(db)], [TEAM, [], []]);
   assert.deepEqual(await charged(db), [-FEE]);
   assert.equal(await graduation(db), "released", "oprykningen er lukket, saa ingen anden vej afgoer ham imens");
+  assert.equal(await resolvedAt(db), ORDERED.toISOString());
 
   for (const again of [await quote(db), await release(db)]) {
     assert.deepEqual([again.status, again.body.errorCode], [409, "rider_release_already_pending"]);
@@ -146,6 +154,7 @@ test("uden for et etapeloeb frigives junioren straks, og haendelsen naevner mana
   const out = await release(db);
   assert.deepEqual([out.status, out.body.success, out.cleared], [200, true, [JUNIOR]]);
   assert.deepEqual([(await rider(db)).team_id, await graduation(db), await charged(db)], [null, "released", [-FEE]]);
+  assert.equal(await resolvedAt(db), ORDERED.toISOString());
   assert.deepEqual(await actors(db), [["release", "api", MANAGER]]);
 });
 
