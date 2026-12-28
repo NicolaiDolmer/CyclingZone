@@ -171,6 +171,8 @@ export interface StandardDataTableProps {
    * Før det prøves `data-[table-snug]:`: smallere knapper og mærker, men samme tekststørrelse.
    */
   fitText?: boolean;
+  /** Kolonnerne i denne gruppe må rulle til siden: de gør aldrig teksten lille i de andre (ejer 26/12). */
+  scrollGroup?: string;
   /** Så smal må rammen være, før telefonens form bruges. Kun for en tabel med få kolonner. */
   frameMin?: number;
   /** Tabellen fylder hele pladsen, også når kolonnerne er smallere (ranglisterne, ejer 23/12). */
@@ -345,6 +347,7 @@ export function StandardDataTable({
   fill = false,
   tightHeads = false,
   fitText = false,
+  scrollGroup,
   frameMin = TABLE_FRAME_MIN,
   columns: pageColumns,
   rows,
@@ -511,8 +514,11 @@ export function StandardDataTable({
   useLayoutEffect(() => {
     const frame = tableRef.current?.parentElement;
     if (!fitText || form !== "table" || smallText || !hasRows || !frame) return;
-    if (frame.scrollWidth > frame.clientWidth + 1) setSqueeze({ key: contentKey, level: level + 1 });
-  }, [fitText, form, smallText, hasRows, contentKey, level, rows, columns]);
+    const mayScroll = new Set(scrollGroup && level === 1 ? columns.filter((c) => c.group === scrollGroup).map((c) => c.key) : []);
+    const outside = [...frame.querySelectorAll<HTMLElement>("thead th[data-col-key]")]
+      .reduce((sum, th) => sum + (mayScroll.has(th.dataset.colKey!) ? th.offsetWidth : 0), 0);
+    if (frame.scrollWidth - outside > frame.clientWidth + 1) setSqueeze({ key: contentKey, level: level + 1 });
+  }, [fitText, scrollGroup, form, smallText, hasRows, contentKey, level, rows, columns]);
 
   // ── Flyt en kolonne i overskriften ────────────────────────────────────────
   const [message, setMessage] = useState("");

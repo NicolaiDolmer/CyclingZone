@@ -168,11 +168,35 @@
       "junior": "Je hebt {count, plural, one {# junior} other {# junioren}} en je begint met 0 punten.",
       "u23": "Je hebt {count, plural, one {# U23-renner} other {# U23-renners}} en je begint met 0 punten."
     },
+    "haveFewer": {
+      "junior": {
+        "leaving": "Je hebt {count, plural, one {# junior} other {# junioren}}, want {leaving, plural, one {# is} other {# zijn}} op weg naar een ander team. Je begint met 0 punten.",
+        "tooOld": "Je hebt {count, plural, one {# junior} other {# junioren}}, want {tooOld, plural, one {# is} other {# zijn}} te oud voor juniorenkoersen. Je begint met 0 punten.",
+        "both": "Je hebt {count, plural, one {# junior} other {# junioren}}, want {leaving, plural, one {# is} other {# zijn}} op weg naar een ander team en {tooOld, plural, one {# is} other {# zijn}} te oud voor juniorenkoersen. Je begint met 0 punten."
+      },
+      "u23": {
+        "leaving": "Je hebt {count, plural, one {# U23-renner} other {# U23-renners}}, want {leaving, plural, one {# is} other {# zijn}} op weg naar een ander team. Je begint met 0 punten.",
+        "tooOld": "Je hebt {count, plural, one {# U23-renner} other {# U23-renners}}, want {tooOld, plural, one {# is} other {# zijn}} te oud voor U23-koersen. Je begint met 0 punten.",
+        "both": "Je hebt {count, plural, one {# U23-renner} other {# U23-renners}}, want {leaving, plural, one {# is} other {# zijn}} op weg naar een ander team en {tooOld, plural, one {# is} other {# zijn}} te oud voor U23-koersen. Je begint met 0 punten."
+      }
+    },
     "nextRace": "De volgende koers in je groep is {race} op {date}.",
     "noRaces": "Er zijn dit seizoen geen koersen meer in je groep.",
     "needs": {
       "junior": "Een team heeft {required} junioren nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}.",
       "u23": "Een team heeft {required} U23-renners nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}."
+    },
+    "needsFewer": {
+      "junior": {
+        "leaving": "Een team heeft {required} junioren nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}, want {leaving, plural, one {# is} other {# zijn}} op weg naar een ander team.",
+        "tooOld": "Een team heeft {required} junioren nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}, want {tooOld, plural, one {# is} other {# zijn}} te oud voor juniorenkoersen.",
+        "both": "Een team heeft {required} junioren nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}, want {leaving, plural, one {# is} other {# zijn}} op weg naar een ander team en {tooOld, plural, one {# is} other {# zijn}} te oud voor juniorenkoersen."
+      },
+      "u23": {
+        "leaving": "Een team heeft {required} U23-renners nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}, want {leaving, plural, one {# is} other {# zijn}} op weg naar een ander team.",
+        "tooOld": "Een team heeft {required} U23-renners nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}, want {tooOld, plural, one {# is} other {# zijn}} te oud voor U23-koersen.",
+        "both": "Een team heeft {required} U23-renners nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}, want {leaving, plural, one {# is} other {# zijn}} op weg naar een ander team en {tooOld, plural, one {# is} other {# zijn}} te oud voor U23-koersen."
+      }
     },
     "trainingPlace": "Teams op Alleen trainen beginnen het seizoen zonder plek. Er is er een voor je in groep {group}.",
     "switch": "Als het team zijn plek krijgt, gaat het naar Aan koersen deelnemen en begint het met 0 punten.",

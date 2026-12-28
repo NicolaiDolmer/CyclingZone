@@ -23,6 +23,8 @@ import { TABLE_PREF_KEYS, type TablePrefKey } from "./tableRegistry.ts";
 /** Spejler backend/lib/userUiPrefs.js UI_PREF_SCHEMA. */
 export const UI_PREF_SCHEMA = {
   race_route_hidden: "boolean",
+  // #8501: "Vis alle" i løbssidens resultatliste.
+  race_results_all: "boolean",
   // #9723: divisionerne, spilleren følger i Løbscenteret, kommasepareret ("" = ingen).
   race_centre_divisions: "string",
   // #9074/#9466: hver tabels skjulte kolonner og rækkefølge, kommasepareret ("" = standarden).

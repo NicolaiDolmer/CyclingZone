@@ -6,7 +6,7 @@ import type { StageResult } from "./raceCentreModel.ts";
 
 const BLOCK = "mt-1 min-w-0 flex-1 basis-60 xl:basis-40";
 
-/** undefined = hentes stadig, null = kunne ikke hentes. Kun et hentet, tomt svar siger "intet resultat". */
+/** undefined = hentes stadig, null = kunne ikke hentes (siges én gang over listen). Kun et hentet, tomt svar siger "intet resultat". */
 export default function RowResult({ result, entered }: { result: StageResult | null | undefined; entered: boolean }) {
   const { t } = useTranslation("races");
   if (result === null) return null;

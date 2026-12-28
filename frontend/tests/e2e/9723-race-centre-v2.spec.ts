@@ -51,6 +51,16 @@ test("live: løbet øverst med profil, mærker, afstand, egne ryttere og sidste 
   await expect(main.getByText("Vælg de divisioner, du vil følge.")).toBeVisible();
 });
 
+for (const [scene, count] of [["lukket-gruppe", 0], ["gruppe-aabnet", 1]] as const) {
+  test(`#10002 ${scene}: løbet står ${count ? "der" : "ikke"} blandt de andre divisioners løb`, async ({ page }) => {
+    const { main } = await open(page, scene);
+    const others = main.locator("[data-other-divisions]");
+    await others.locator("summary").first().click();
+    await expect(others.getByText("Rundt om Fjorden").first()).toBeVisible();
+    await expect(others.locator("[data-race-row]").filter({ hasText: "Giro Senza Squadre" })).toHaveCount(count);
+  });
+}
+
 test("live uden løbshistorie: kun det, vi ved, og ingen opdigtet afstand", async ({ page }) => {
   const { main } = await open(page, "live-uden-historie");
   const lead = main.getByRole("region", { name: "Tour de Zone" });
@@ -292,6 +302,28 @@ test("resultatet kunne ikke hentes: rækken og vejen til løbet er der stadig", 
   await expect(row.getByRole("link", { name: "Fuldt resultat: Omloop Vroeg" })).toBeVisible();
   await expect(row.getByRole("link", { name: "Se løbsfilmen: Omloop Vroeg" })).toBeVisible();
   await expect(page.getByText(/ikke offentliggjort/)).toHaveCount(0);
+  // Siden siger det og kan prøve igen (#9723).
+  const alert = page.locator("main").getByRole("alert").filter({ hasText: "Etapens resultater kunne ikke indlæses." });
+  await expect(alert).toHaveCount(1);
+  await page.unroute("**/rest/v1/race_results?**");
+  await alert.getByRole("button", { name: "Prøv igen" }).click();
+});
+
+test("kun etapeløbenes resultater fejler: endagsløbets top 3 står der stadig", async ({ page }) => {
+  await stabilizePage(page);
+  await page.clock.setFixedTime(FROZEN_NOW);
+  await installNetworkMocks(page);
+  await installRaceCentre(page, "begge-slags", { on: true });
+  await page.route("**/rest/v1/race_results?**", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    return query.has("or") && query.get("result_type") === "eq.stage"
+      ? route.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }) : route.fallback();
+  });
+  await login(page);
+  await page.goto("/race-centre");
+  await expect(page.getByText("Endags Vinder")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Marco Testa")).toHaveCount(0);
+  await expect(page.locator("main").getByRole("alert").filter({ hasText: "Etapens resultater kunne ikke indlæses." })).toHaveCount(1);
 });
 
 /** Holder svarene på de kald, `match` peger på, tilbage, til prøven slipper dem. */
@@ -345,6 +377,20 @@ test("et nyt løb slutter, og svaret fejler: de viste resultater bliver stående
   await failed;
   await expect(main.locator("[data-race-row=finished]")).toHaveCount(3);
   await expect(main.locator("[data-row-result]")).toHaveCount(2);
+  await expect(main.getByText(/ikke offentliggjort/)).toHaveCount(0);
+});
+
+test("to etapeløb: den sidste etape slutter, mens siden er åben, og resultatet hentes selv", async ({ page }) => {
+  const { main, setScene } = await open(page, "to-etapeloeb");
+  await expect(main.locator("[data-row-result]")).toHaveCount(3);
+  await expect(main.getByText("Beta Anden")).toHaveCount(0);
+  // Både løbet og etapenummeret er allerede hentet via de andre etaper; kun parret er nyt.
+  setScene("to-etapeloeb-faerdige");
+  await page.clock.setFixedTime(new Date("2026-08-17T14:41:00Z"));
+  await page.clock.fastForward(61_000);
+  await expect(main.locator("[data-race-row=finished]")).toHaveCount(4);
+  await expect(main.getByText("Beta Anden")).toBeVisible();
+  await expect(main.locator("[data-row-result]")).toHaveCount(4);
   await expect(main.getByText(/ikke offentliggjort/)).toHaveCount(0);
 });
 
@@ -434,9 +480,76 @@ test("den eneste gemte division er nu holdets egen: siden påstår ikke, at spil
 });
 
 test("listen over divisioner fejler: dagens løb vises alligevel", async ({ page }) => {
-  const { main } = await open(page, "live", { on: true, failTables: ["league_divisions", "team_youth_race_opt_outs"] });
+  const { main, allowTables } = await open(page, "live", { on: true, failTables: ["league_divisions", "team_youth_race_opt_outs"] });
   await expect(main.getByRole("region", { name: "Tour de Zone" })).toBeVisible({ timeout: 20_000 });
   await expect(main.getByText("Dagens løb kunne ikke hentes")).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Vælg divisioner" })).toHaveCount(0);
+  const alert = main.getByRole("alert").filter({ hasText: "Dine valgte divisioner kunne ikke hentes." });
+  await expect(alert).toBeVisible();
+  allowTables();
+  await alert.getByRole("button", { name: "Prøv igen" }).click();
+  await expect(main.getByRole("button", { name: "Vælg divisioner" })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+});
+
+test("træningsvalget kan ikke hentes: en ungdomstrup uden ryttere bedes ikke om at udtage", async ({ page }) => {
+  const { main } = await open(page, "intet-live", { on: true, failTables: ["team_youth_race_opt_outs"] });
+  await expect(main.getByRole("region", { name: "Ronde van Vlaanderen" })).toBeVisible({ timeout: 20_000 });
+  await expect(main.getByRole("link", { name: /Udtag ryttere/ })).toHaveCount(0);
+});
+
+test("låste løb: hverken et løb uden holdet eller et, hvor alle er udgået, står som næste løb", async ({ page }) => {
+  const { main } = await open(page, "laaste-loeb");
+  await expect(main.getByRole("region", { name: "Ronde van Vlaanderen" })).toBeVisible();
+  for (const name of ["Tour Startet", "Tour de Zone"]) {
+    const row = main.locator("[data-race-row=upcoming]").filter({ hasText: name });
+    await expect(row.getByText("Dit hold kører ikke med")).toBeVisible();
+    await expect(row.getByRole("link", { name: `Se løbet: ${name}` })).toBeVisible();
+  }
+  await expect(main.getByRole("link", { name: /Udtag ryttere/ })).toHaveCount(0);
+});
+
+test("over 60 låste etaper før holdets næste løb: det findes alligevel", async ({ page }) => {
+  const { main } = await open(page, "langt-til-naeste");
+  await expect(main.getByRole("region", { name: "Ronde van Vlaanderen" })).toBeVisible();
+  await expect(main.getByText("Dit hold har ingen kommende løb")).toHaveCount(0);
+});
+
+test("et løb, der kører, røber intet resultat, selv om svaret findes", async ({ page }) => {
+  const { main } = await open(page, "resultat-under-afspilning");
+  await expect(main.getByRole("region", { name: "Tour de Zone" })).toBeVisible();
+  await main.locator("[data-other-divisions] summary").click();
+  await expect(main.locator("[data-race-row=live]").filter({ hasText: "Vuelta Iberica" })).toBeVisible();
+  await expect(main.getByText("Marco Testa")).toBeVisible(); // et kørt løb viser sit resultat
+  await expect(main.getByText(/Hemmelig/)).toHaveCount(0);
+});
+
+test("divisionsvalget vises fra browserens kopi: siden siger, at kontoens valg ikke kunne hentes", async ({ page }) => {
+  await open(page, "valgte-divisioner");
+  await expect(page.locator("main").getByText("Vuelta Iberica")).toBeVisible();
+  await page.route("**/api/me/ui-prefs**", (route) => route.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
+  await page.reload();
+  await expect(page.locator("main").getByText("Vuelta Iberica")).toBeVisible();
+  await expect(page.locator("main").getByRole("alert")).toContainText("Dine valgte divisioner kunne ikke hentes.", { timeout: 20_000 });
+});
+
+test("ikke plads til valget: siden siger det uden en knap, der ikke kan hjælpe", async ({ page }) => {
+  const { main } = await open(page, "live", { on: true, tooLong: true });
+  await main.getByRole("button", { name: "Vælg divisioner" }).click();
+  const dialog = page.getByRole("dialog", { name: "Vælg divisioner" });
+  await dialog.getByRole("checkbox", { name: "Division 3 B" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Dit valg blev ikke gemt.");
+  await expect(dialog.getByRole("alert").getByRole("button")).toHaveCount(0);
+});
+
+test("fanen står åben, til det næste løb er begyndt: et kørt løb står ikke som kommende", async ({ page }) => {
+  const { main } = await open(page, "ingen-loeb-i-dag");
+  const next = main.getByRole("region", { name: "Ronde van Vlaanderen" });
+  await expect(next.locator("[data-countdown]")).toBeVisible();
+  await page.clock.setFixedTime(new Date("2026-08-20T12:00:00Z"));
+  await page.clock.fastForward(61_000);
+  await expect(next.getByRole("link", { name: "Se live" })).toBeVisible();
+  await expect(next.locator("[data-countdown]")).toHaveCount(0);
 });
 
 test("det øverste kort har samme højde, før og efter historien er hentet", async ({ page, isMobile }) => {

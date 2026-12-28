@@ -23,6 +23,7 @@ jobs:
   dependency-review:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Merge group pass-through
         if: github.event_name == 'merge_group'

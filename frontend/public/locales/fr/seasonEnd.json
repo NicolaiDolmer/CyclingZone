@@ -43,8 +43,6 @@
   },
   "winners": {
     "prize": { "title": "Leader des gains", "secondary": "+{amount} gagnés", "empty": "Pas encore de gains" },
-    "transfer": { "title": "Plus gros transfert", "fallback": "Transfert", "empty": "Aucun transfert" },
-    "active": { "title": "Le plus actif", "secondary": "{count} transferts", "empty": "Aucun accord" },
     "stageKing": { "title": "Roi des étapes", "secondary": "{count, plural, one {# victoire d'étape} other {# victoires d'étape}}", "empty": "Aucune étape courue" },
     "classicKing": { "title": "Victoires en classiques", "secondary": "{count, plural, one {# victoire en classique} other {# victoires en classiques}}" }
   },
@@ -87,6 +85,7 @@
       "classicWins": "Victoires en classiques"
     },
     "rankLine": "n° {rank} sur {size} en division {division}",
+    "rankLineNoSize": "n° {rank} en division {division}",
     "movement": {
       "promoted": "Promu",
       "relegated": "Relégué",
@@ -121,7 +120,8 @@
     "downloadCard": "Télécharger la carte à partager",
     "downloading": "Préparation…",
     "downloadError": "Impossible de créer l'image. Réessaie.",
-    "shareCardMeta": "Division {division} · n° {rank} sur {size}"
+    "shareCardMeta": "Division {division} · n° {rank} sur {size}",
+    "shareCardMetaNoSize": "Division {division} · n° {rank}"
   },
   "documentary": {
     "heading": "Le documentaire",

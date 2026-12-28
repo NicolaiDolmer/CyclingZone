@@ -409,7 +409,7 @@ const unwrap = (outcome) => {
 // faktiske traethed, ikke en prognose.
 // #8592: `dateOverrideByRider` (datoens valg; null = kontakten er slukket) hentes af ruten bag kontakten; motoren bruger det kun
 // med programceller, saa prognosen goer det samme (I5). Uden = praecis som foer, intet ekstra opslag.
-export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = new Date(), dateOverrideByRider = null }) {
+export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = new Date(), dateOverrideByRider = null, captureExceptionFn = undefined }) {
   const tickDate = copenhagenDateString(now);
   const previousDate = previousDateString(tickDate);
   const base = { tickDate, riders: {} };
@@ -437,7 +437,7 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
   // modellen, sendes nu sammen med resten; er modellen slukket (eller kan ikke laeses), sendes de ikke.
   const modelOutcome = await conditionModelV2P;
   const modelOn = modelOutcome.ok && !!modelOutcome.value;
-  const medicalBonusP = modelOn ? settle(loadTeamMedicalBonus(supabase, team.id)) : null;
+  const medicalBonusP = modelOn ? settle(loadTeamMedicalBonus(supabase, team.id, { captureExceptionFn })) : null;
   const raceDateTrainingDayP = modelOn ? settle(isRaceDateTrainingDayEnabled(supabase)) : null; // #7536
   const fatigueNowP = modelOn ? settle(isFatigueNow7801Enabled(supabase)) : null; // #7801, samme gate som motoren
   // Motorens regler og straks-tilstandene afhaenger kun af holdet og datoen: de sendes med.

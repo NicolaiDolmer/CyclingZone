@@ -54,8 +54,8 @@ export default function BoardTestModeSection({ getAuth, onMsg }) {
         <p className="text-xs text-cz-3">
           Åbner bestyrelsen for alle testere (nulstiller board-profiler til baseline + starter
           onboarding-forhandlingen 5yr→3yr→1yr). <strong>LIVE</strong> = ægte økonomi: sponsor-modifier,
-          board-bonusser og tvangssalg/pullout virker for alvor. <strong>TEST</strong> = frosset økonomi
-          (sponsor-modifier 1.0, ingen board-udbetalinger, tvangssalg/pullout suppress). Hard-blocks
+          board-bonusser og sponsor-pullout virker for alvor. <strong>TEST</strong> = frosset økonomi
+          (sponsor-modifier 1.0, ingen board-udbetalinger, sponsor-pullout suppress). Hard-blocks
           (lønloft / indkøbsrestriktioner) håndhæves i begge. Ryddes automatisk ved sæson-skift.
         </p>
         <span className={`shrink-0 text-xs px-2 py-0.5 rounded-full border ${
@@ -68,7 +68,7 @@ export default function BoardTestModeSection({ getAuth, onMsg }) {
       </div>
       <div className="flex flex-wrap gap-2">
         <button
-          onClick={() => handleBoardTest("open-live", "Åbn bestyrelsen LIVE med ÆGTE økonomi?\n\n• Nulstiller board-profiler til ren baseline (signerede planer ryddes)\n• Åbner onboarding-forhandling (5yr→3yr→1yr) for alle testere\n• Board-økonomien er ÆGTE — sponsor-modifier, bonusser og tvangssalg/pullout virker for alvor\n\nHandlingen kan ikke fortrydes (board-profiler nulstilles).")}
+          onClick={() => handleBoardTest("open-live", "Åbn bestyrelsen LIVE med ÆGTE økonomi?\n\n• Nulstiller board-profiler til ren baseline (signerede planer ryddes)\n• Åbner onboarding-forhandling (5yr→3yr→1yr) for alle testere\n• Board-økonomien er ÆGTE — sponsor-modifier, bonusser og sponsor-pullout virker for alvor\n\nHandlingen kan ikke fortrydes (board-profiler nulstilles).")}
           disabled={loading["open-live"]}
           className="px-3 py-2 text-xs bg-cz-accent text-white border border-cz-accent rounded-cz hover:opacity-90 disabled:opacity-50 transition-all">
           {loading["open-live"] ? "..." : "Åbn board LIVE (ægte økonomi)"}

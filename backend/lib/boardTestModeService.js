@@ -43,7 +43,7 @@ async function openBoard(supabase, deps, testMode) {
 /**
  * Åbn bestyrelsen for test med FROSSET økonomi (#805).
  * board_test_mode = true → sponsor-modifier tvinges 1.0, ingen board-bonus-
- * udbetalinger, tvangssalg/pullout suppress.
+ * udbetalinger, sponsor-pullout suppress.
  *
  * @param {object} supabase — Supabase client
  * @param {object} [deps] — dependency-injection for tests
@@ -56,7 +56,7 @@ export async function openBoardTestMode(supabase, deps = {}) {
 /**
  * Åbn bestyrelsen LIVE med ÆGTE økonomi (#1062).
  * Samme onboarding-sti som test-varianten, men board_test_mode = false →
- * sponsor-modifier, board-bonusser og tvangssalg/pullout virker for alvor.
+ * sponsor-modifier, board-bonusser og sponsor-pullout virker for alvor.
  * Til ende-til-ende-test af hele board-systemet uden økonomi-frysning.
  *
  * @param {object} supabase — Supabase client

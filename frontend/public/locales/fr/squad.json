@@ -168,11 +168,35 @@
       "junior": "Tu as {count, plural, one {# junior} other {# juniors}} et tu pars avec 0 point.",
       "u23": "Tu as {count, plural, one {# coureur U23} other {# coureurs U23}} et tu pars avec 0 point."
     },
+    "haveFewer": {
+      "junior": {
+        "leaving": "Tu as {count, plural, one {# junior} other {# juniors}}, car {leaving, plural, one {# est} other {# sont}} en partance pour une autre équipe. Tu pars avec 0 point.",
+        "tooOld": "Tu as {count, plural, one {# junior} other {# juniors}}, car {tooOld, plural, one {# est trop âgé} other {# sont trop âgés}} pour les courses juniors. Tu pars avec 0 point.",
+        "both": "Tu as {count, plural, one {# junior} other {# juniors}}, car {leaving, plural, one {# est} other {# sont}} en partance pour une autre équipe et {tooOld, plural, one {# est trop âgé} other {# sont trop âgés}} pour les courses juniors. Tu pars avec 0 point."
+      },
+      "u23": {
+        "leaving": "Tu as {count, plural, one {# coureur U23} other {# coureurs U23}}, car {leaving, plural, one {# est} other {# sont}} en partance pour une autre équipe. Tu pars avec 0 point.",
+        "tooOld": "Tu as {count, plural, one {# coureur U23} other {# coureurs U23}}, car {tooOld, plural, one {# est trop âgé} other {# sont trop âgés}} pour les courses U23. Tu pars avec 0 point.",
+        "both": "Tu as {count, plural, one {# coureur U23} other {# coureurs U23}}, car {leaving, plural, one {# est} other {# sont}} en partance pour une autre équipe et {tooOld, plural, one {# est trop âgé} other {# sont trop âgés}} pour les courses U23. Tu pars avec 0 point."
+      }
+    },
     "nextRace": "La prochaine course de ton groupe est {race}, {date}.",
     "noRaces": "Il n'y a plus de courses dans ton groupe cette saison.",
     "needs": {
       "junior": "Il faut {required} juniors dans une équipe, et les blessés comptent aussi. Tu en as {count}.",
       "u23": "Il faut {required} coureurs U23 dans une équipe, et les blessés comptent aussi. Tu en as {count}."
+    },
+    "needsFewer": {
+      "junior": {
+        "leaving": "Il faut {required} juniors dans une équipe, et les blessés comptent aussi. Tu en as {count}, car {leaving, plural, one {# est} other {# sont}} en partance pour une autre équipe.",
+        "tooOld": "Il faut {required} juniors dans une équipe, et les blessés comptent aussi. Tu en as {count}, car {tooOld, plural, one {# est trop âgé} other {# sont trop âgés}} pour les courses juniors.",
+        "both": "Il faut {required} juniors dans une équipe, et les blessés comptent aussi. Tu en as {count}, car {leaving, plural, one {# est} other {# sont}} en partance pour une autre équipe et {tooOld, plural, one {# est trop âgé} other {# sont trop âgés}} pour les courses juniors."
+      },
+      "u23": {
+        "leaving": "Il faut {required} coureurs U23 dans une équipe, et les blessés comptent aussi. Tu en as {count}, car {leaving, plural, one {# est} other {# sont}} en partance pour une autre équipe.",
+        "tooOld": "Il faut {required} coureurs U23 dans une équipe, et les blessés comptent aussi. Tu en as {count}, car {tooOld, plural, one {# est trop âgé} other {# sont trop âgés}} pour les courses U23.",
+        "both": "Il faut {required} coureurs U23 dans une équipe, et les blessés comptent aussi. Tu en as {count}, car {leaving, plural, one {# est} other {# sont}} en partance pour une autre équipe et {tooOld, plural, one {# est trop âgé} other {# sont trop âgés}} pour les courses U23."
+      }
     },
     "trainingPlace": "Les équipes en Entraînement uniquement commencent la saison sans place. Il y en a une pour toi dans le groupe {group}.",
     "switch": "Quand l'équipe obtient sa place, elle passe à Engager en course et part avec 0 point.",

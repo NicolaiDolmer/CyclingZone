@@ -168,11 +168,35 @@
       "junior": "Du har {count, plural, one {# junior} other {# juniorer}}, og du starter på 0 point.",
       "u23": "Du har {count, plural, one {# U23-rytter} other {# U23-ryttere}}, og du starter på 0 point."
     },
+    "haveFewer": {
+      "junior": {
+        "leaving": "Du har {count, plural, one {# junior} other {# juniorer}}, fordi {leaving, plural, one {# er} other {# er}} på vej til et andet hold. Du starter på 0 point.",
+        "tooOld": "Du har {count, plural, one {# junior} other {# juniorer}}, fordi {tooOld, plural, one {# er for gammel} other {# er for gamle}} til juniorløb. Du starter på 0 point.",
+        "both": "Du har {count, plural, one {# junior} other {# juniorer}}, fordi {leaving, plural, one {# er} other {# er}} på vej til et andet hold, og {tooOld, plural, one {# er for gammel} other {# er for gamle}} til juniorløb. Du starter på 0 point."
+      },
+      "u23": {
+        "leaving": "Du har {count, plural, one {# U23-rytter} other {# U23-ryttere}}, fordi {leaving, plural, one {# er} other {# er}} på vej til et andet hold. Du starter på 0 point.",
+        "tooOld": "Du har {count, plural, one {# U23-rytter} other {# U23-ryttere}}, fordi {tooOld, plural, one {# er for gammel} other {# er for gamle}} til U23-løb. Du starter på 0 point.",
+        "both": "Du har {count, plural, one {# U23-rytter} other {# U23-ryttere}}, fordi {leaving, plural, one {# er} other {# er}} på vej til et andet hold, og {tooOld, plural, one {# er for gammel} other {# er for gamle}} til U23-løb. Du starter på 0 point."
+      }
+    },
     "nextRace": "Næste løb i din gruppe er {race} {date}.",
     "noRaces": "Der er ikke flere løb i din gruppe i denne sæson.",
     "needs": {
       "junior": "Et hold skal have {required} juniorer, og skadede tæller med. Du har {count}.",
       "u23": "Et hold skal have {required} U23-ryttere, og skadede tæller med. Du har {count}."
+    },
+    "needsFewer": {
+      "junior": {
+        "leaving": "Et hold skal have {required} juniorer, og skadede tæller med. Du har {count}, fordi {leaving, plural, one {# er} other {# er}} på vej til et andet hold.",
+        "tooOld": "Et hold skal have {required} juniorer, og skadede tæller med. Du har {count}, fordi {tooOld, plural, one {# er for gammel} other {# er for gamle}} til juniorløb.",
+        "both": "Et hold skal have {required} juniorer, og skadede tæller med. Du har {count}, fordi {leaving, plural, one {# er} other {# er}} på vej til et andet hold, og {tooOld, plural, one {# er for gammel} other {# er for gamle}} til juniorløb."
+      },
+      "u23": {
+        "leaving": "Et hold skal have {required} U23-ryttere, og skadede tæller med. Du har {count}, fordi {leaving, plural, one {# er} other {# er}} på vej til et andet hold.",
+        "tooOld": "Et hold skal have {required} U23-ryttere, og skadede tæller med. Du har {count}, fordi {tooOld, plural, one {# er for gammel} other {# er for gamle}} til U23-løb.",
+        "both": "Et hold skal have {required} U23-ryttere, og skadede tæller med. Du har {count}, fordi {leaving, plural, one {# er} other {# er}} på vej til et andet hold, og {tooOld, plural, one {# er for gammel} other {# er for gamle}} til U23-løb."
+      }
     },
     "trainingPlace": "Hold på Kun træning starter sæsonen uden plads. Der er plads til dig i gruppe {group}.",
     "switch": "Når holdet får sin plads, skifter det til Kør løb og starter på 0 point.",

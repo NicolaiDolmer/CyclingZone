@@ -98,6 +98,7 @@ jobs:
   changes:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pull-requests: read
     outputs:
@@ -140,6 +141,7 @@ jobs:
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # Kun `matrix` eksponeres: samle-jobbet laeser planen direkte fra filen, saa
@@ -183,6 +185,7 @@ jobs:
     # matrix-jobs kan aldrig bære et (se scripts/check-required-ci-jobs.mjs).
     name: e2e-shard (${{ matrix.key }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # #8348: browserne (chromium + webkit) og deres systembiblioteker/fonte
     # kommer fra imaget, ikke fra `npx playwright install`. Derfor er pixel-
     # baselines reproducerbare. Bump: ret tag+digest her OG i
@@ -280,11 +283,11 @@ jobs:
       # `group` bærer projektet videre, så samle-jobbet kan lægge lanerne sammen
       # og regne ud om planen har laner nok (#5309).
       # timeout-minutes: backstop mod et teardown-hæng (#1342 kørte 48 min før
-      # cancel). 20 er rigeligt over loftets 10 og stadig stramt.
+      # cancel). 15 er over loftets 10 og under jobbets 20, så rapporten når at blive gemt.
       - name: Run Playwright shard
         id: shard
         shell: bash
-        timeout-minutes: 20
+        timeout-minutes: 15
         env:
           PW_PROJECT: ${{ matrix.project }}
           PW_SHARD: ${{ matrix.shard }}
@@ -395,6 +398,7 @@ jobs:
     needs: [changes, plan, e2e-shard]
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read # download-artifact på egne run-artifacts

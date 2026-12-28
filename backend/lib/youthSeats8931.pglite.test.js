@@ -4,9 +4,11 @@ import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { openPglite } from "./__fixtures__/trainingRaceSlot9248Schema.js";
 import {
-  A, B, C, D, FLOOR, MID, MIN, NOW, RACE, S6, S7, addRace, addRiders, enter, entered, finishRace, group, migrate, request, requests, rider,
+  A, B, C, D, FLOOR, MID, MIN, NOW, RACE, S6, S7, addRace, addRiders, autoRequest, enter, entered, finishRace, group, migrate, request, requests, rider,
   seed, setTrainOnly, settle, startRace, startable, team, trainOnly, waiting, withdraw,
 } from "./__fixtures__/youthSeats8931World.js";
+import { pgSupabase } from "./testdb/pgSupabase.ts";
+import { setTeamSquadTrainOnly } from "./youthRaceOptOut.ts";
 
 let db;
 const closing = [];
@@ -275,6 +277,65 @@ test("Kun træning: valget er uændret i ventetiden og efter en fortrydelse", as
   assert.equal(await trainOnly(db, 4), true);
   await withdraw(db, 4);
   assert.equal(await trainOnly(db, 4), true);
+});
+
+test("Kun træning valgt i ventetiden er et nej: tilmeldingen slutter, og valget slettes ikke", async () => {
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  await setTrainOnly(db, 4);
+  await finishRace(db, RACE.a1);
+  const [open] = await waiting(db), late = { now: "2027-01-02T19:00:00Z" };
+  assert.deepEqual(await settle(db, open, late), { status: "withdrawn", reason: "train_only" });
+  assert.deepEqual([await trainOnly(db, 4), await group(db, A), (await requests(db)).map((r) => r.status)], [true, [1, 11, 12], ["withdrawn"]]);
+  assert.equal((await settle(db, open, late)).status, "withdrawn", "kørt to gange giver det samme");
+  assert.equal((await request(db, 4, late)).status, "accepted", "manageren kan stadig selv trykke Deltag");
+  assert.equal(await trainOnly(db, 4), false);
+});
+
+test("Kun træning fra før tilmeldingen, der slås fra og til igen i ventetiden, er et nyt valg", async () => {
+  await setTrainOnly(db, 4);
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  await db.query("DELETE FROM public.team_youth_race_opt_outs WHERE team_id=$1", [team(4)]);
+  await setTrainOnly(db, 4);
+  await finishRace(db, RACE.a1);
+  assert.equal((await settle(db, (await waiting(db))[0], { now: "2027-01-02T19:00:00Z" })).status, "withdrawn");
+  assert.equal(await trainOnly(db, 4), true);
+});
+
+test("Kun træning, valgt igen i ventetiden af et hold, der allerede stod på det, er et nej", async () => {
+  const choose = (at) => setTeamSquadTrainOnly(pgSupabase(db),
+    { team: { id: team(4), u23_league_division_id: null, junior_league_division_id: null }, squad: "junior", trainOnly: true, clock: () => new Date(at) });
+  await choose(NOW);
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  await choose("2027-01-01T13:00:00Z");
+  await finishRace(db, RACE.a1);
+  const [open] = await waiting(db);
+  assert.deepEqual(await settle(db, open, { now: "2027-01-02T19:00:00Z" }), { status: "withdrawn", reason: "train_only" });
+  assert.equal(await trainOnly(db, 4), true);
+});
+
+test("trykker manageren Deltag igen efter Kun træning, er trykket det sidste valg", async () => {
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  await setTrainOnly(db, 4);
+  assert.equal((await request(db, 4, { now: MID })).status, "waiting");
+  await finishRace(db, RACE.a1);
+  assert.equal((await settle(db, (await waiting(db))[0], { now: "2027-01-02T19:00:00Z" })).status, "accepted");
+  assert.equal(await trainOnly(db, 4), false);
+});
+
+test("automatisk tilmelding: er den seneste tilmelding i sæsonen fortrudt, er det et nej", async () => {
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  await withdraw(db, 4, { now: MID });
+  const late = { now: "2027-01-02T19:00:00Z" };
+  await finishRace(db, RACE.a1);
+  assert.deepEqual(await autoRequest(db, 4, late), { status: "skipped", reason: "withdrawn" });
+  assert.deepEqual((await requests(db)).map((r) => r.status), ["withdrawn"]);
+  await db.query("UPDATE public.youth_seat_requests SET season_id=$1", [S6]);
+  assert.equal((await autoRequest(db, 4, late)).status, "accepted", "en fortrydelse fra sidste sæson tæller ikke");
 });
 
 for (const [column, back] of [["parked_at", "NULL"], ["is_frozen", "false"]]) test(`et hold med ${column} springes over og får sin plads, når det er tilbage`, async () => {

@@ -3260,8 +3260,8 @@
           "status": "reviewed"
         },
         "notif.boardMandateOpened.message": {
-          "srcHash": "67cfcb07e9567547",
-          "status": "reviewed"
+          "srcHash": "3957e1264d73e473",
+          "status": "machine"
         },
         "notif.boardMandateT3Reminder.title": {
           "srcHash": "a027dd43a055eb08",
@@ -3584,7 +3584,7 @@
           "status": "reviewed"
         },
         "notif.transfer.swapCompleted.message": {
-          "srcHash": "4eec8ba506e55f50",
+          "srcHash": "d58b477df55bf33e",
           "status": "reviewed"
         },
         "notif.transfer.swapCompleted.messageDeferred": {
@@ -3771,10 +3771,6 @@
           "srcHash": "6ccd41befe6c793c",
           "status": "reviewed"
         },
-        "consequence.layer.forcedListing": {
-          "srcHash": "61bdede9dc52fb51",
-          "status": "reviewed"
-        },
         "consequence.layer.sponsorPullout": {
           "srcHash": "368a9b36f5b74c59",
           "status": "reviewed"
@@ -3818,6 +3814,34 @@
         "sponsor.explanation.variable": {
           "srcHash": "1c08c07849c54bbb",
           "status": "reviewed"
+        },
+        "notif.riderArrived.messageSenior": {
+          "srcHash": "b65e97159d1598e1",
+          "status": "machine"
+        },
+        "notif.riderArrived.messageU23": {
+          "srcHash": "2892b0f6ad830bdb",
+          "status": "machine"
+        },
+        "notif.riderArrived.messageJunior": {
+          "srcHash": "f5722c2e90f69013",
+          "status": "machine"
+        },
+        "notif.transfer.completed.messageBuyer": {
+          "srcHash": "432829474f2a2995",
+          "status": "machine"
+        },
+        "notif.transfer.completed.messageBuyerDeferred": {
+          "srcHash": "e875bd54cd2bc439",
+          "status": "machine"
+        },
+        "notif.auction.wonMessage": {
+          "srcHash": "bc9cfef395cae1ff",
+          "status": "machine"
+        },
+        "notif.auction.wonMessageDeferred": {
+          "srcHash": "dda8ed0b6c1cda30",
+          "status": "machine"
         }
       },
       "banners": {
@@ -3976,7 +4000,7 @@
           "status": "reviewed"
         },
         "tour.satisfaction.body": {
-          "srcHash": "6dfd46a4d43aa948",
+          "srcHash": "bf800421ec44068d",
           "status": "reviewed"
         },
         "tour.kpis.title": {
@@ -4929,18 +4953,6 @@
         },
         "consequence.layer3.describe": {
           "srcHash": "d35ce9701f155e12",
-          "status": "reviewed"
-        },
-        "consequence.layer4.label": {
-          "srcHash": "138a91cebbe07afb",
-          "status": "reviewed"
-        },
-        "consequence.layer4.describe": {
-          "srcHash": "521acad14ee9a663",
-          "status": "reviewed"
-        },
-        "consequence.layer4DefaultRider": {
-          "srcHash": "a58284cdb80a4669",
           "status": "reviewed"
         },
         "consequence.layer5.label": {
@@ -9962,7 +9974,7 @@
           "status": "reviewed"
         },
         "seasonStart.items.squad.desc": {
-          "srcHash": "a99c699efe4fe45f",
+          "srcHash": "1a653eb3f505c238",
           "status": "reviewed"
         },
         "seasonStart.items.training.title": {
@@ -9970,7 +9982,7 @@
           "status": "reviewed"
         },
         "seasonStart.items.training.desc": {
-          "srcHash": "2f967d4e1a861027",
+          "srcHash": "2acc07f60410a429",
           "status": "reviewed"
         },
         "seasonStart.items.board.title": {
@@ -10654,8 +10666,8 @@
           "status": "reviewed"
         },
         "cards.board.meetingNudge.subtitle": {
-          "srcHash": "6f8da91c5715171d",
-          "status": "reviewed"
+          "srcHash": "d351335b109a5eaa",
+          "status": "machine"
         },
         "cards.board.meetingNudge.daysLeft": {
           "srcHash": "62bda80ccad22534",
@@ -11260,6 +11272,26 @@
         "devTransition.dismiss": {
           "srcHash": "5ad3dbd1242a4cea",
           "status": "reviewed"
+        },
+        "cards.board.meetingNudge.subtitleNoSeason": {
+          "srcHash": "79bf13fb3fce898c",
+          "status": "machine"
+        },
+        "cards.board.awaiting.title": {
+          "srcHash": "639df5b1838a327e",
+          "status": "machine"
+        },
+        "cards.board.awaiting.open": {
+          "srcHash": "03f658baee7fe556",
+          "status": "machine"
+        },
+        "cards.board.awaiting.days": {
+          "srcHash": "002f3ddf5d6a4c1a",
+          "status": "machine"
+        },
+        "cards.board.awaiting.underOneDay": {
+          "srcHash": "7f783e654dae809a",
+          "status": "machine"
         }
       },
       "errors": {
@@ -14584,7 +14616,7 @@
           "status": "reviewed"
         },
         "sections.board.whatBoard.text": {
-          "srcHash": "df7b239b5c9ec4ee",
+          "srcHash": "f3ceeefb30c5c482",
           "status": "reviewed"
         },
         "sections.board.season1Baseline.title": {
@@ -14644,7 +14676,7 @@
           "status": "reviewed"
         },
         "sections.board.consequenceTiers.title": {
-          "srcHash": "90d2e04f3e706342",
+          "srcHash": "169ec3b1058e8a20",
           "status": "reviewed"
         },
         "sections.board.consequenceTiers.rows.0.0": {
@@ -14700,34 +14732,22 @@
           "status": "reviewed"
         },
         "sections.board.consequenceTiers.rows.4.1": {
-          "srcHash": "359495e6629ca039",
-          "status": "reviewed"
-        },
-        "sections.board.consequenceTiers.rows.4.2": {
-          "srcHash": "528179e60c11a855",
-          "status": "reviewed"
-        },
-        "sections.board.consequenceTiers.rows.5.0": {
-          "srcHash": "ef2d127de37b942b",
-          "status": "reviewed"
-        },
-        "sections.board.consequenceTiers.rows.5.1": {
           "srcHash": "05d860e18ed87dd6",
           "status": "reviewed"
         },
-        "sections.board.consequenceTiers.rows.5.2": {
+        "sections.board.consequenceTiers.rows.4.2": {
           "srcHash": "4421e2e52976536f",
           "status": "reviewed"
         },
-        "sections.board.consequenceTiers.rows.6.0": {
-          "srcHash": "aeeb357ffdec9849",
+        "sections.board.consequenceTiers.rows.5.0": {
+          "srcHash": "e9c4b6cbf5801151",
           "status": "reviewed"
         },
-        "sections.board.consequenceTiers.rows.6.1": {
+        "sections.board.consequenceTiers.rows.5.1": {
           "srcHash": "d7a2fdaa6a1337bc",
           "status": "reviewed"
         },
-        "sections.board.consequenceTiers.rows.6.2": {
+        "sections.board.consequenceTiers.rows.5.2": {
           "srcHash": "0f3c0cc930927f72",
           "status": "reviewed"
         },
@@ -17584,7 +17604,7 @@
           "status": "reviewed"
         },
         "faq.boardUnsatisfiedConsequences.a": {
-          "srcHash": "a15f56521e63f2d0",
+          "srcHash": "1ad9cb10f66ce843",
           "status": "reviewed"
         },
         "faq.bonusOffer.q": {
@@ -24340,6 +24360,34 @@
         "detail.breakaway.legacyLabel": {
           "srcHash": "5284c91dfbcc19bc",
           "status": "reviewed"
+        },
+        "tacticsButton.set": {
+          "srcHash": "997175ceb98e67a2",
+          "status": "reviewed"
+        },
+        "tacticsButton.saved": {
+          "srcHash": "665b578f31c6ad87",
+          "status": "reviewed"
+        },
+        "tacticsButton.captain": {
+          "srcHash": "604232d1767b025a",
+          "status": "reviewed"
+        },
+        "tacticsButton.riders": {
+          "srcHash": "9b7deaa4d44ce3ae",
+          "status": "reviewed"
+        },
+        "tacticsButton.loading": {
+          "srcHash": "0a8e74a4c9755903",
+          "status": "reviewed"
+        },
+        "tacticsButton.forStage": {
+          "srcHash": "114575bc02ec7c93",
+          "status": "reviewed"
+        },
+        "tacticsButton.locks": {
+          "srcHash": "8e3deb2b771a75ae",
+          "status": "reviewed"
         }
       },
       "results": {
@@ -28631,14 +28679,6 @@
           "srcHash": "fd3277be372e6d68",
           "status": "reviewed"
         },
-        "sections.fairPlay.blocks.starProtection.title": {
-          "srcHash": "a832b4b16db6e16b",
-          "status": "reviewed"
-        },
-        "sections.fairPlay.blocks.starProtection.text": {
-          "srcHash": "903c40ee6af6726f",
-          "status": "reviewed"
-        },
         "sections.fairPlay.blocks.noBoardForBots.title": {
           "srcHash": "fccb60a7f64d2de8",
           "status": "reviewed"
@@ -29051,30 +29091,6 @@
           "srcHash": "ad325b3758e42990",
           "status": "reviewed"
         },
-        "winners.transfer.title": {
-          "srcHash": "75cf3189afd4152d",
-          "status": "reviewed"
-        },
-        "winners.transfer.fallback": {
-          "srcHash": "dde8bef78cbb7206",
-          "status": "reviewed"
-        },
-        "winners.transfer.empty": {
-          "srcHash": "5790cdee24f3eac5",
-          "status": "reviewed"
-        },
-        "winners.active.title": {
-          "srcHash": "202997c941cad8e4",
-          "status": "reviewed"
-        },
-        "winners.active.secondary": {
-          "srcHash": "833db94a48d871f6",
-          "status": "reviewed"
-        },
-        "winners.active.empty": {
-          "srcHash": "4c83697de7ebc8da",
-          "status": "reviewed"
-        },
         "winners.stageKing.title": {
           "srcHash": "506b6b2e80e71952",
           "status": "reviewed"
@@ -29199,6 +29215,10 @@
           "srcHash": "2dc25ed8a4c2fe82",
           "status": "reviewed"
         },
+        "recap.rankLineNoSize": {
+          "srcHash": "8a52c688c748d475",
+          "status": "reviewed"
+        },
         "recap.movement.promoted": {
           "srcHash": "5305b93be88eee20",
           "status": "reviewed"
@@ -29277,6 +29297,10 @@
         },
         "recap.shareCardMeta": {
           "srcHash": "8e6bfe88edc483e3",
+          "status": "reviewed"
+        },
+        "recap.shareCardMetaNoSize": {
+          "srcHash": "e38e38f461f1bb55",
           "status": "reviewed"
         },
         "documentary.heading": {
@@ -33519,6 +33543,38 @@
           "srcHash": "3ac32c1b3a8c65ab",
           "status": "reviewed"
         }
+      },
+      "dashboard": {
+        "cards.board.meetingNudge.subtitle": {
+          "srcHash": "d351335b109a5eaa",
+          "status": "machine"
+        },
+        "cards.board.meetingNudge.subtitleNoSeason": {
+          "srcHash": "79bf13fb3fce898c",
+          "status": "machine"
+        },
+        "cards.board.awaiting.title": {
+          "srcHash": "639df5b1838a327e",
+          "status": "machine"
+        },
+        "cards.board.awaiting.open": {
+          "srcHash": "03f658baee7fe556",
+          "status": "machine"
+        },
+        "cards.board.awaiting.days": {
+          "srcHash": "002f3ddf5d6a4c1a",
+          "status": "machine"
+        },
+        "cards.board.awaiting.underOneDay": {
+          "srcHash": "7f783e654dae809a",
+          "status": "machine"
+        }
+      },
+      "backendMessages": {
+        "notif.boardMandateOpened.message": {
+          "srcHash": "3957e1264d73e473",
+          "status": "machine"
+        }
       }
     },
     "fr": {
@@ -33643,6 +33699,38 @@
           "srcHash": "3ac32c1b3a8c65ab",
           "status": "reviewed"
         }
+      },
+      "dashboard": {
+        "cards.board.meetingNudge.subtitle": {
+          "srcHash": "d351335b109a5eaa",
+          "status": "machine"
+        },
+        "cards.board.meetingNudge.subtitleNoSeason": {
+          "srcHash": "79bf13fb3fce898c",
+          "status": "machine"
+        },
+        "cards.board.awaiting.title": {
+          "srcHash": "639df5b1838a327e",
+          "status": "machine"
+        },
+        "cards.board.awaiting.open": {
+          "srcHash": "03f658baee7fe556",
+          "status": "machine"
+        },
+        "cards.board.awaiting.days": {
+          "srcHash": "002f3ddf5d6a4c1a",
+          "status": "machine"
+        },
+        "cards.board.awaiting.underOneDay": {
+          "srcHash": "7f783e654dae809a",
+          "status": "machine"
+        }
+      },
+      "backendMessages": {
+        "notif.boardMandateOpened.message": {
+          "srcHash": "3957e1264d73e473",
+          "status": "machine"
+        }
       }
     },
     "nl": {
@@ -33766,6 +33854,38 @@
         "api.offer_at_auto_accept_price": {
           "srcHash": "3ac32c1b3a8c65ab",
           "status": "reviewed"
+        }
+      },
+      "dashboard": {
+        "cards.board.meetingNudge.subtitle": {
+          "srcHash": "d351335b109a5eaa",
+          "status": "machine"
+        },
+        "cards.board.meetingNudge.subtitleNoSeason": {
+          "srcHash": "79bf13fb3fce898c",
+          "status": "machine"
+        },
+        "cards.board.awaiting.title": {
+          "srcHash": "639df5b1838a327e",
+          "status": "machine"
+        },
+        "cards.board.awaiting.open": {
+          "srcHash": "03f658baee7fe556",
+          "status": "machine"
+        },
+        "cards.board.awaiting.days": {
+          "srcHash": "002f3ddf5d6a4c1a",
+          "status": "machine"
+        },
+        "cards.board.awaiting.underOneDay": {
+          "srcHash": "7f783e654dae809a",
+          "status": "machine"
+        }
+      },
+      "backendMessages": {
+        "notif.boardMandateOpened.message": {
+          "srcHash": "3957e1264d73e473",
+          "status": "machine"
         }
       }
     }

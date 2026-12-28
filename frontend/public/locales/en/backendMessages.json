@@ -378,7 +378,7 @@
     },
     "boardMandateOpened": {
       "title": "The board has called the annual meeting",
-      "message": "Your board has proposed next season's board plan. Take the time you need. You'll get a reminder before the board signs on its own.",
+      "message": "Your board has proposed a new board plan. Take the time you need. You'll get a reminder before the board signs on its own.",
       "messageWithChairman": "{chairman} has proposed your season {season} board plan. You have {days} days before the board signs on its own.",
       "messageNoChairman": "Your board has proposed your season {season} board plan. You have {days} days before the board signs on its own."
     },
@@ -501,7 +501,9 @@
       "completed": {
         "title": "Transfer completed!",
         "message": "{riderName} switches teams for {price} CZ$",
-        "messageDeferred": "{riderName} was traded for {price} CZ$. They change teams once their ongoing stage race finishes."
+        "messageDeferred": "{riderName} was traded for {price} CZ$. They change teams once their ongoing stage race finishes.",
+        "messageBuyer": "{riderName} is now on your senior team for {price} CZ$",
+        "messageBuyerDeferred": "{riderName} is bought for {price} CZ$. He joins your senior team once his ongoing stage race is finished."
       },
       "issue": {
         "title": "Transfer cancelled",
@@ -544,7 +546,7 @@
       },
       "swapCompleted": {
         "title": "Swap completed!",
-        "message": "{offeredName} <-> {requestedName} have now switched",
+        "message": "{offeredName} <-> {requestedName} have now switched. Both are on their new senior teams",
         "messageDeferred": "{offeredName} <-> {requestedName} swapped. The riders change teams once their ongoing stage race finishes."
       },
       "swapCancelledStale": {
@@ -650,8 +652,8 @@
     },
     "auction": {
       "wonTitle": "You won the auction",
-      "wonMessage": "{rider} is now on your team for {price} CZ$",
-      "wonMessageDeferred": "{rider} is bought for {price} CZ$. He joins your team once his ongoing stage race is finished.",
+      "wonMessage": "{rider} is now on your senior team for {price} CZ$",
+      "wonMessageDeferred": "{rider} is bought for {price} CZ$. He joins your senior team once his ongoing stage race is finished.",
       "wonMessageJunior": "{rider} is now on your junior team for {price} CZ$",
       "wonMessageU23": "{rider} is now on your U23 team for {price} CZ$",
       "wonMessageDeferredJunior": "{rider} is bought for {price} CZ$. He joins your junior team once his ongoing stage race is finished.",
@@ -731,7 +733,10 @@
     },
     "riderArrived": {
       "title": "The rider has arrived",
-      "message": "{riderName} has joined your team. {reason, select, tourFinished {{raceName} has finished.} tourFinishedUnnamed {His stage race has finished.} dealCompleted {His deal is now completed.} other {}}"
+      "message": "{riderName} has joined your team. {reason, select, tourFinished {{raceName} has finished.} tourFinishedUnnamed {His stage race has finished.} dealCompleted {His deal is now completed.} other {}}",
+      "messageSenior": "{riderName} is now on your senior team. {reason, select, tourFinished {{raceName} has finished.} tourFinishedUnnamed {His stage race has finished.} dealCompleted {His deal is now completed.} other {}}",
+      "messageU23": "{riderName} is now on your U23 team. {reason, select, tourFinished {{raceName} has finished.} tourFinishedUnnamed {His stage race has finished.} dealCompleted {His deal is now completed.} other {}}",
+      "messageJunior": "{riderName} is now on your junior team. {reason, select, tourFinished {{raceName} has finished.} tourFinishedUnnamed {His stage race has finished.} dealCompleted {His deal is now completed.} other {}}"
     },
     "riderReleasePending": {
       "title": "Release ordered",
@@ -817,7 +822,6 @@
     "layer": {
       "salaryCap": "Salary cap",
       "signingRestriction": "Signing restriction",
-      "forcedListing": "Forced listing",
       "sponsorPullout": "Sponsor pullout",
       "bonusOffer": "Bonus offer"
     },

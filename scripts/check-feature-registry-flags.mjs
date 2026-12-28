@@ -52,6 +52,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseRegistry, validate } from "./generate-feature-status.mjs";
+import { isMigrationPath } from "./lib/migration-files.mjs";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const REGISTRY_PATH = join(ROOT, "docs", "FEATURE_REGISTRY.yml");
@@ -200,7 +201,7 @@ function parseFlagLiteral(raw) {
 }
 
 /**
- * Laeser NYE database/2026-*.sql (praecis auto-migrate.yml's glob: kun top-level)
+ * Laeser NYE database/YYYY-*.sql (praecis auto-migrate.yml's glob: kun top-level)
  * som PR'en tilfoejer mod baseRef. Kun tilfoejede filer: en aendret, allerede
  * koert migration koeres aldrig igen. To-dots diff, saa det virker uden merge-base
  * i en shallow CI-checkout. Fejl -> tomt map = FAIL som foer.
@@ -216,7 +217,7 @@ export function loadPendingKeysFromDiff(baseRef) {
       { cwd: ROOT, encoding: "utf8" },
     )
       .split(/\r?\n/)
-      .filter((n) => /^database\/2026-[^/]*\.sql$/.test(n));
+      .filter(isMigrationPath);
     return findPendingFlagKeys(names.map((n) => readFileSync(join(ROOT, n), "utf8")));
   } catch (err) {
     console.log(`Kunne ikke laese PR-diff mod ${baseRef} (${String(err.message).split("\n")[0]}) - ingen PENDING-undtagelse.`);

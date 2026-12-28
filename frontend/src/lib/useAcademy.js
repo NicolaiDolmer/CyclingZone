@@ -43,6 +43,8 @@ export function useAcademy() {
   const [division, setDivision] = useState(null); // #2594: løn-satsen er per-division
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState(null);
+  // #9369: sidste hentning gav intet svar om akademiet (afvist, serverfejl, intet net).
+  const [unreachable, setUnreachable] = useState(false);
   // #3550: pull-baseret intake — { enabled, pulledThisWeek }. enabled=false (default
   // indtil cutover-flip) betyder uændret adfærd (den gamle auto-drip-visning).
   const [intakePull, setIntakePull] = useState({ enabled: false, pulledThisWeek: false });
@@ -78,7 +80,7 @@ export function useAcademy() {
       // Et netværksudfald må ikke sætte en fejl-tilstand på fladen: catch'en
       // nedenfor beholdt FØR den forrige visning ved et fetch-rejection, og et
       // kortvarigt udfald skal stadig bare lade akademiet stå som det var.
-      if (res.networkError) { setLoading(false); return; }
+      if (res.networkError) { setUnreachable(true); setLoading(false); return; }
       // #5242: res.data kan læses flere gange. Det rå Response kunne ikke — den
       // anden json() på SAMME svar afviste altid med "body stream already read",
       // så et 409 der IKKE var academy_disabled mistede sin fejlkode og endte på
@@ -87,16 +89,19 @@ export function useAcademy() {
       if (res.status === 409 && body.error === "academy_disabled") {
         // Flag disabled — graceful disabled state.
         setEnabled(false);
+        setUnreachable(false);
         setLoading(false);
         return;
       }
       if (!res.ok) {
         setError(body.error || "failed");
+        setUnreachable(true);
         setLoading(false);
         return;
       }
       const data = body;
       setEnabled(data.enabled ?? false);
+      setUnreachable(false);
       setSquads(data.squads ?? EMPTY_SQUADS);
       setRoster(data.roster ?? []);
       setIntake(data.intake ?? []);
@@ -332,5 +337,5 @@ export function useAcademy() {
     }
   }, [refresh]);
 
-  return { enabled, squads, seniorCount, seniorMax, seniorLanding, clubCapacity, roster, intake, graduations, balance, division, intakePull, loading, error, signCandidate, rejectCandidate, resolveGraduate, promoteRider, moveRider, fetchMoveState, fetchReleaseQuote, releaseRider, pullIntake, academyProfile, saveProfile, refresh };
+  return { enabled, unreachable, squads, seniorCount, seniorMax, seniorLanding, clubCapacity, roster, intake, graduations, balance, division, intakePull, loading, error, signCandidate, rejectCandidate, resolveGraduate, promoteRider, moveRider, fetchMoveState, fetchReleaseQuote, releaseRider, pullIntake, academyProfile, saveProfile, refresh };
 }

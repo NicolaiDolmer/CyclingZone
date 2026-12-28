@@ -14,7 +14,7 @@
       "team": "Ploeg",
       "start": "Startlijst"
     },
-    "mode": { "aria": "Etappeweergave", "story": "Verhaal · film en verslag", "results": "Uitslagen · volledige lijst" },
+    "mode": { "aria": "Etappeweergave", "story": "Verhaal · film en verslag", "results": "Uitslagen · klassering" },
     "hero": {
       "stageLocks": "Etappe {number} sluit om {time} · {countdown}",
       "locks": "Sluit om {time} · {countdown}",
@@ -306,9 +306,6 @@
       "empty": "Je hebt geen renners in deze koers."
     },
     "cta": {
-      "setTactics": "Tactiek instellen voor etappe {number} · {done} van {total} klaar",
-      "setTacticsLocks": "Tactiek instellen voor etappe {number} · {done} van {total} klaar · vergrendelt {time}",
-      "setTacticsOneDay": "Tactiek instellen · {done} van {total} klaar",
       "fullResult": "Volledige uitslag"
     },
     "favourites": {
@@ -602,8 +599,7 @@
       "riderLabel": "Renner",
       "earlier": "Eerder",
       "later": "Later",
-      "windowStatus": "Dagen {first}-{last} van {total}",
-      "gameDay": "Dag {day}"
+      "windowStatus": "Dagen {first}-{last} van {total}"
     },
     "lens": {
       "entries": "Inschrijvingen",
@@ -1289,6 +1285,11 @@
       "team_orders_work_with_break": "Een renner die voor de kopman werkt, kan de vlucht niet proberen.",
       "team_orders_train_with_break": "Een renner in de sprinttrein kan de vlucht niet proberen.",
 
+      "stage_plan_task_not_for_role": "Niet voor deze rol.",
+      "stage_plan_train_after_breakaway": "Een renner in de vlucht kan de sprint niet aantrekken.",
+      "stage_plan_breakaway_not_first": "De vlucht kan alleen zijn eerste taak zijn.",
+      "stage_plan_too_many_legs": "Hij kan hooguit drie taken hebben.",
+      "stage_plan_terminal_not_last": "Na deze taak kan geen andere taak meer komen.",
       "stage_plan_unknown_task": "Een van de taken is niet beschikbaar in deze koers. Kies een andere taak en sla opnieuw op.",
 
       "stage_plan_hunt_no_sprint": "Er ligt geen tussensprint op zijn deel van de etappe. Kies een andere taak of verplaats het punt waar hij van taak wisselt.",
@@ -2499,5 +2500,14 @@
     "long": "Hij is erg moe en deze rit past slecht bij hem. Hij kan buiten de tijdslimiet vallen. Zet hem op Gruppetto of Rustig binnenrijden, en geef hem dezelfde dag geen zwaardere taak.",
     "outShort": "Te moe",
     "outLong": "Buiten de tijdslimiet. Hij was erg moe en de rit paste slecht bij hem."
+  },
+  "tacticsButton": {
+    "set": "Tactiek instellen",
+    "saved": "Tactiek opgeslagen · Tactiek wijzigen",
+    "captain": "Kies een kopman",
+    "riders": "Kies renners",
+    "loading": "Tactiek",
+    "forStage": "Etappe {number}: {label}",
+    "locks": "{label} · vergrendelt {time}"
   }
 }

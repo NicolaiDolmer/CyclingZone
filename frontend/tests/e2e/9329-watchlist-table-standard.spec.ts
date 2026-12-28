@@ -363,6 +363,14 @@ test.describe("computer", () => {
     expect(value!.x + value!.width).toBeLessThanOrEqual(action!.x);
   });
 
+  test("tændt kontakt: finder filteret ingen, står der kun beskeden og ikke også 0 af 0", async ({ page }) => {
+    await openWatchlist(page, true);
+    await expect(page.getByText(/Viser 1/)).toBeVisible();
+    await page.getByPlaceholder(/Søg rytter/).first().fill("zzz-ingen");
+    await expect(page.locator("tbody tr[data-row-index]")).toHaveCount(0);
+    await expect(page.getByText(/af 0\b/)).toHaveCount(0);
+  });
+
   test("slukket kontakt: værdien står i guld som før", async ({ page }) => {
     await openWatchlist(page, false);
     await expect(page.locator("tbody tr").first().locator("span.text-cz-accent-t", { hasText: /\d/ })).not.toHaveCount(0);

@@ -68,6 +68,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { splitStatements } from './lint-migration-idempotency.mjs';
+import { isMigrationName } from './lib/migration-files.mjs';
 
 const OPT_OUT = 'riders-column-grant-ok';
 
@@ -404,11 +405,11 @@ function isMain() {
 function main() {
   let files = process.argv.slice(2).filter((a) => !a.startsWith('-'));
   if (files.length === 0) {
-    files = expandGlob('database/2026-*.sql');
+    files = expandGlob('database/*.sql');
   } else {
     files = files.flatMap((p) => (p.includes('*') ? expandGlob(p) : [p]));
   }
-  files = files.filter((f) => /^2026-.*\.sql$/.test(basename(f))).sort();
+  files = files.filter((f) => isMigrationName(basename(f))).sort();
 
   const sources = [];
   for (const f of files) {
