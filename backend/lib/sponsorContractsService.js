@@ -1084,21 +1084,25 @@ export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, no
 
 /**
  * Et frosset hold tøs op: giv det en aftale for den aktive sæson, også når det slet ingen
- * har. Kaster aldrig: en fejl her må ikke vælte optøningen, og en gammel aftale fanges af
- * renewOutdatedSponsorContracts ved næste kørsel.
+ * har. Kaster ved fejl (se thawTeam).
  */
 export async function ensureSponsorForReturningTeam({ supabase, teamId, now = new Date() }) {
-  try {
-    const season = await loadSingleActiveSeason(supabase, { select: "id, number", tag: "sponsor-returning-team" });
-    const seasonNumber = season?.number;
-    if (!Number.isInteger(seasonNumber)) return { skipped: "no_active_season" };
-    const active = await getActiveContract({ supabase, teamId });
-    if (contractCoversSeason(active, seasonNumber)) return { skipped: "already_covered" };
-    await renewContractAfterSwitch({ supabase, teamId, seasonNumber, now });
-    return { renewed: true };
-  } catch (/** @type {any} */ error) {
-    console.error("[sponsor-catch-up] sponsor contract for returning team failed (non-fatal):", teamId, error?.message || error);
-    captureException(error, { tags: { flow: "sponsor-catch-up", stage: "unfreeze" }, teamId });
-    return { error: error?.message || String(error) };
-  }
+  const season = await loadSingleActiveSeason(supabase, { select: "id, number", tag: "sponsor-returning-team" });
+  const seasonNumber = season?.number;
+  if (!Number.isInteger(seasonNumber)) return { skipped: "no_active_season" };
+  const active = await getActiveContract({ supabase, teamId });
+  if (contractCoversSeason(active, seasonNumber)) return { skipped: "already_covered" };
+  await renewContractAfterSwitch({ supabase, teamId, seasonNumber, now });
+  return { renewed: true };
+}
+
+/**
+ * Optøningen: aftalen FØRST, så holdet. Fejler aftalen, er holdet stadig frosset, og admin
+ * kan prøve igen. Omvendt ville et hold uden tidligere aftaler stå optøet uden sponsor,
+ * og eftertjekket rører det ikke, fordi det ligner et hold, der selv skal vælge.
+ */
+export async function thawTeam({ supabase, teamId, now = new Date() }) {
+  await ensureSponsorForReturningTeam({ supabase, teamId, now });
+  const { error } = await supabase.from("teams").update({ is_frozen: false }).eq("id", teamId);
+  if (error) throw error;
 }

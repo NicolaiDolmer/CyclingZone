@@ -421,7 +421,7 @@ import {
   getNegotiationState,
   acceptOffer,
   acceptOfferImmediately,
-  ensureSponsorForReturningTeam,
+  thawTeam,
   loadSeasonStageCounts,
   loadDivisionStanding,
 } from "../lib/sponsorContractsService.js";
@@ -16460,13 +16460,11 @@ router.post("/admin/teams/:teamId/unfreeze", requireAdmin, adminWriteLimiter, as
     if (!team) return res.status(404).json({ error: "Hold ikke fundet" });
     if (!team.is_frozen) return res.status(409).json({ error: "Hold er ikke frosset" });
 
-    const { error: updateErr } = await supabase
-      .from("teams").update({ is_frozen: false }).eq("id", teamId);
-    if (updateErr) throw updateErr;
+    // #3316: holdet får en sponsoraftale, før det tøs op. Fejler det, er holdet stadig
+    // frosset, og optøningen kan prøves igen.
+    await thawTeam({ supabase, teamId });
     // #6773: et optøet hold får et mandat for den aktive sæson (kaster aldrig).
     await ensureMandateForReturningTeam(supabase, { teamId });
-    // #3316: og en sponsoraftale, så det får løbspenge (kaster aldrig).
-    await ensureSponsorForReturningTeam({ supabase, teamId });
 
     await supabase.from("admin_log").insert({
       admin_user_id: req.user.id,

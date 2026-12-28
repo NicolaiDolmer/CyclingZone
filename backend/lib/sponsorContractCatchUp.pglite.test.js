@@ -9,7 +9,7 @@ import { clearRaceResultsSnapshots } from "./raceResultsSnapshotCache.js";
 
 const { advanceSeasonCutover } = await import("./seasonTransition.js");
 const { runAutoPrizeSweep } = await import("./autoPrizeSweep.js");
-const { acceptOfferImmediately, ensureSponsorForReturningTeam } = await import("./sponsorContractsService.js");
+const { acceptOfferImmediately, ensureSponsorForReturningTeam, thawTeam } = await import("./sponsorContractsService.js");
 
 beforeEach(() => clearRaceResultsSnapshots());
 
@@ -183,6 +183,47 @@ test("#3316 skiftet dør mellem udløb og ny aftale, udbetalingen kører imens, 
   assert.equal(more.length, 0);
   assert.equal(renewed.start_season, 7);
   assert.deepEqual(await money(stopped), [{ race_id: race, amount: renewed.rate }]);
+});
+
+test("#3316 optøningen stoppes ved hvert skrivetrin: holdet bliver frosset, til det har en aftale, og et nyt forsøg virker", async (t) => {
+  const w = await sponsorWorld(t);
+  const { db, supabase, team, contract, contracts, money, advance, sweep, ride } = w;
+  await team("Findes i forvejen");
+  await advance();
+  const frozenNow = async (teamId) => (await db.query("SELECT is_frozen FROM teams WHERE id=$1", [teamId])).rows[0].is_frozen;
+  const now = new Date(THAWED);
+  const histories = {
+    "ingen aftaler før": async () => {},
+    "gammel aktiv aftale": (teamId) => contract(teamId, { start_season: 5, expires_after_season: 5 }),
+    "kun eget valg": (teamId) => contract(teamId, { status: "pending", variant: "loyal", length_seasons: 3, start_season: 7,
+      expires_after_season: 9, guaranteed_fraction: 0.78, race_day_share: 0.18, bonus_clauses: [{ type: "signing", amount: 8_000 }] }),
+  };
+  for (const [name, seed] of Object.entries(histories)) {
+    let writes = 0;
+    const counted = await team(`${name} tæller`, { is_frozen: true });
+    await seed(counted);
+    await thawTeam({ supabase: watched(supabase, { before: () => { writes += 1; } }), teamId: counted, now });
+    assert.ok(writes >= 2, name);
+    for (const side of ["before", "after"]) for (let stop = 1; stop <= writes; stop++) {
+      const label = `${name}, stoppet ${side} ${stop}`;
+      const teamId = await team(label, { is_frozen: true });
+      await seed(teamId);
+      let seen = 0, dead = false;
+      const guard = () => { if (dead) throw new Error("server død"); };
+      const count = () => { guard(); seen += 1; if (seen === stop) { dead = true; guard(); } };
+      const client = watched(supabase, side === "before" ? { before: count } : { before: guard, after: count });
+      const error = await quietly(() => thawTeam({ supabase: client, teamId, now }).then(() => null, (e) => e));
+      if (!(await frozenNow(teamId))) assert.equal(activeOf(await contracts(teamId)).length, 1, `${label}: aldrig optøet uden aftale`);
+      else { assert.ok(error, label); await thawTeam({ supabase, teamId, now }); }
+      assert.equal(await frozenNow(teamId), false, label);
+      assert.deepEqual(activeOf(await contracts(teamId)).map((c) => c.start_season), [7], label);
+      const { rows } = await db.query("SELECT amount::float8 AS amount FROM finance_transactions WHERE team_id=$1 AND type='sponsor_signing_bonus'", [teamId]);
+      assert.deepEqual(rows.map((r) => r.amount), name === "kun eget valg" ? [8_000] : [], label);
+    }
+    const race = await ride(RACE_2, [counted]);
+    await sweep(LATER);
+    assert.deepEqual((await money(counted)).map((m) => m.race_id), [race], name);
+  }
 });
 
 test("#3316 eftertjek og løbspenge stoppes ved hvert skrivetrin og ender som en kørsel uden stop", async (t) => {
