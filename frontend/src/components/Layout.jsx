@@ -389,7 +389,8 @@ function applyUnread(userId, raw, setUnread) {
 // under en session-fornyelse) lader prikkens sidst kendte tilstand stå i
 // stedet for at fejle synligt — samme ikke-kritisk-UI-filosofi som patch-
 // notes-metaen ovenfor.
-async function fetchForumUnread(headers, notBefore = 0) {
+// #9369: altid et svar hentet efter kaldet (eller efter hændelsen); samtidige faner deler ét.
+async function fetchForumUnread(headers, notBefore = Date.now()) {
   if (!API || !headers) return null;
   try {
     const res = await sharedApiFetch(`${API}/api/forum/unread-status`, { headers }, { name: "forum-unread", maxAgeMs: TAB_SHARE_MS.forumUnread, notBefore }, { source: "forum-unread" });

@@ -7,7 +7,7 @@
 // Et roligt interval dækker begge dele, og endpointet er read-only + cache-let.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { sharedApiFetch, TAB_SHARE_MS } from "../lib/tabShare.ts"; // #5242: apiFetch (Retry-After + 401) · #9369: delt mellem faner
+import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
 import { coalesceUntilVisible } from "../lib/whenTabVisible.ts";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS } from "../lib/sharedRequestCache.js";
 import {
@@ -33,8 +33,6 @@ const refreshListeners = new Set<() => void>();
 // kun én af de to forbrugere cachen, og den anden deler dens svar (in-flight-
 // dedupe i sharedRequestCache) i stedet for at fyre et kald mere.
 let pendingRefresh = false;
-// #9369: et svar, en anden fane hentede før ændringen, må ikke bruges bagefter.
-let refreshedAt = 0;
 
 /**
  * Bed begge forbrugere om friske tal NU. Kaldes efter en mutation der ændrer
@@ -42,7 +40,6 @@ let refreshedAt = 0;
  */
 export function refreshSelectionReminder(): void {
   pendingRefresh = true;
-  refreshedAt = Date.now();
   for (const listener of [...refreshListeners]) listener();
 }
 
@@ -66,7 +63,6 @@ export function useSelectionReminder(): {
   // med 5 Supabase-runder — ved mount og ved hvert interval-tick. TTL'en (60 s)
   // dækker kun de samtidige kald; den udskyder ikke overgangen gul → rød.
   const load = useCallback(async (force: boolean) => {
-    if (force) refreshedAt = Date.now();
     const generation = ++loadGeneration.current;
     const isCurrent = () => generation === loadGeneration.current;
     try {
@@ -87,9 +83,9 @@ export function useSelectionReminder(): {
         async () => {
           // catch-ok: loaderens rejection bobler ud gennem sharedRequestCache.get()
           // og fanges af catch'en nedenfor (fail-safe = ingen markering).
-          const res = await sharedApiFetch(`${API}/api/me/selection-reminder`, { // catch-ok
+          const res = await apiFetch(`${API}/api/me/selection-reminder`, { // catch-ok
             headers: { Authorization: `Bearer ${session.access_token}` },
-          }, { name: "selection-reminder", maxAgeMs: TAB_SHARE_MS.selectionReminder, notBefore: refreshedAt });
+          });
           // #5242: kastet fejl er bevidst bevaret — sharedRequestCache må ikke
           // cache et limited/unauthorized/networkError-svar som et gyldigt
           // resultat i hele TTL'en. Kastet holder cachen tom, så næste

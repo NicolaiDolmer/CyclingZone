@@ -46,9 +46,10 @@ export function useActionSummary() {
   // hver hook-instans sit eget topic, så flere samtidige mounts er sikre.
   const instanceId = useId();
 
-  // #9369: `fresh` = efter en handling eller en ændring. Så godtages kun et svar, der er hentet bagefter.
-  const load = useCallback(async (/** @type {boolean} */ fresh) => {
-    const notBefore = fresh ? Date.now() : 0;
+  const refetch = useCallback(async () => {
+    // #9369: kun et svar, der er hentet efter dette øjeblik. Ellers kunne en ny fane vise et tilbud,
+    // spilleren lige har besvaret. Faner, der henter samtidig (en ny besked), deler ét kald.
+    const notBefore = Date.now();
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -69,9 +70,7 @@ export function useActionSummary() {
     finally { setLoading(false); setLoaded(true); }
   }, []);
 
-  const refetch = useCallback(() => load(true), [load]);
-
-  useEffect(() => { load(false); }, [load]);
+  useEffect(() => { refetch(); }, [refetch]);
   useRealtimeRefetch(`action-summary-live-${instanceId}`, PENDING_TABLES, refetch);
 
   return { pending, loading, loaded, confirmed, refetch };

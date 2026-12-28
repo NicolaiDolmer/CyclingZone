@@ -77,6 +77,25 @@ test("en fane, der hænger, holder ikke de andre tilbage", async () => {
   assert.equal((await b.tab({ lockWaitMs: 10 }).get("u1", share, async () => ok("selv"))).data, "selv");
 });
 
+test("et ældre svar, der kommer sent, erstatter ikke et nyere", async () => {
+  const b = browser();
+  let late: (r: ApiFetchResult) => void = () => {};
+  const slow = b.tab().get("u1", share, () => new Promise((r) => { late = r; }));
+  await new Promise((r) => setTimeout(r, 1));
+  b.clock.now += 10;
+  await b.tab({ lockWaitMs: 5 }).get("u1", { ...share, notBefore: b.clock.now }, async () => ok("efter handlingen"));
+  late(ok("før handlingen"));
+  await slow;
+  assert.equal((await b.tab().get("u1", share, async () => ok("nyt kald"))).data, "efter handlingen");
+});
+
+test("et svar, der ikke er brugbart, deles ikke", async () => {
+  const b = browser();
+  const picky = { ...share, usable: (data: unknown) => data !== "fejl" };
+  await b.tab().get("u1", picky, async () => ok("fejl"));
+  assert.equal((await b.tab().get("u1", picky, async () => ok("svar"))).data, "svar");
+});
+
 test("uden låse eller lager hentes der som før", async () => {
   const b = browser();
   let calls = 0;

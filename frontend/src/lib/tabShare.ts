@@ -6,6 +6,8 @@
 //
 // - Nøglen indeholder spillerens id, og alt ryddes ved kontoskift: to konti deler aldrig et svar.
 // - `notBefore`: efter en handling eller en ny besked godtages kun et svar, der er hentet bagefter.
+//   Tal, spillerens egne handlinger eller nye beskeder ændrer (indbakke, forum), beder altid om et svar,
+//   der er hentet efter kaldet selv. Så deles kun kald, som flere faner sender samtidig.
 // - Kun vellykkede svar gemmes. En fejl gælder kun den fane, der fik den.
 // - Mangler browseren Web Locks eller lager, hentes der som før.
 import { apiFetch, type ApiFetchContext, type ApiFetchResult } from "./apiFetch.ts";
@@ -28,6 +30,8 @@ export interface ShareOptions {
   maxAgeMs: number;
   /** Tidspunkt (epoch ms), svaret mindst skal være hentet efter. */
   notBefore?: number;
+  /** Falsk for et svar, der siger 200, men ikke er brugbart; det deles ikke. */
+  usable?: (data: unknown) => boolean;
   /** Svaret er ens for alle og hentes uden login (de anonyme kontakter). */
   anonymous?: boolean;
 }
@@ -86,7 +90,10 @@ export function createTabShare({ storage, locks, now = () => Date.now(), lockWai
       const startedGeneration = generation;
       const startedAt = now();
       const result = await load();
-      if (result.ok && result.data !== null && generation === startedGeneration) {
+      // Et ældre svar, der kommer sent, må ikke erstatte et nyere fra en anden fane.
+      const store = result.ok && result.data !== null && generation === startedGeneration
+        && (share.usable?.(result.data) ?? true) && !read(key, startedAt + 1);
+      if (store) {
         try {
           storage()?.setItem(key, JSON.stringify({ startedAt, status: result.status, data: result.data } satisfies Entry));
         } catch { /* catch-ok: fuldt eller spærret lager; de andre faner henter selv. */ }
@@ -147,12 +154,11 @@ export function dropShared(headers: HeadersInit | undefined, name: string): void
   if (viewerId) tabShare.drop(viewerId, name);
 }
 
-/** Hvor gammelt et svar fra en anden fane må være. Kortere end sidens egen takt, så intet opdateres sjældnere. */
+/** Hvor gammelt et svar fra en anden fane må være. Lægges oven i den tid, fanen selv husker svaret. */
 export const TAB_SHARE_MS = {
   presence: 45_000,
   achievements: 60_000,
-  deadlineDay: 60_000,
-  selectionReminder: 60_000,
+  deadlineDay: 15_000,
   flags: 15_000,
   inbox: 15_000,
   forumUnread: 15_000,

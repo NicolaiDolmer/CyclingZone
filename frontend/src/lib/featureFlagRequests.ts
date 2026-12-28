@@ -96,6 +96,7 @@ async function requestFlags(headers: Record<string, string>): Promise<PlayerFlag
     const anonymous = !(headers.Authorization ?? headers.authorization);
     const response = await sharedApiFetch("/api/feature-flags", { headers }, {
       name: "feature-flags", maxAgeMs: TAB_SHARE_MS.flags, notBefore: anonymous ? 0 : roleChangedAt, anonymous,
+      usable: (data) => (data as { degraded?: boolean } | null)?.degraded !== true,
     });
     const body = response.data as { flags?: PlayerFlags; degraded?: boolean } | null;
     if (!response.ok || !body?.flags || body.degraded === true) return null;
