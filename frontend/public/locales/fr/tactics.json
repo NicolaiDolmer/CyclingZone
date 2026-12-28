@@ -241,7 +241,7 @@
     "doneShort": "{count} remis",
     "undo": "Annuler",
     "discard": "Effacer",
-    "discardTactics": "Effacer les modifications",
+    "discardTactics": "Effacer les modifs de tactique",
     "discarded": "{count, plural, one {Modifications effacées : étape {stages}} other {Modifications effacées : étapes {stages}}}",
     "discardedOneDay": "Modifications effacées",
     "again": {

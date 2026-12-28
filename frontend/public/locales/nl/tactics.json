@@ -241,7 +241,7 @@
     "doneShort": "{count} teruggezet",
     "undo": "Ongedaan maken",
     "discard": "Wissen",
-    "discardTactics": "Wijzigingen wissen",
+    "discardTactics": "Tactiekwijzigingen wissen",
     "discarded": "{count, plural, one {Wijzigingen gewist: etappe {stages}} other {Wijzigingen gewist: etappes {stages}}}",
     "discardedOneDay": "Wijzigingen gewist",
     "again": {
