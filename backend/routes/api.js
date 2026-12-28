@@ -172,7 +172,7 @@ import { getParkedRiderReleaseIssue, getParkedRiderTradeIssue } from "../lib/par
 import { loadRiderIdsWaitingForRelease, overrideRiderWhileRacing } from "../lib/stageRaceTransferDefer.js"; // #9258
 import { loadSingleActiveSeason } from "../lib/activeSeasonLookup.js";
 import { loadLeavingRiderIds8153, withoutLeavingRiders8153 } from "../lib/riderRelease8153.js"; // #8153: auto-udtagelse
-import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseForRider, pendingReleaseAlreadyOrderedIssue, getPendingReleaseTradeIssue, pendingReleaseTradeIssue, isPendingReleaseGuardError, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
+import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseForRider, getPendingReleaseTradeIssue, pendingReleaseTradeIssue, isPendingReleaseGuardError, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
 import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnabled, getListingPriceUpdateErrorResponse, getOfferAutoAcceptIssue, registerAutoAcceptRoutes, releaseRiderUnderTeamLock } from "../lib/autoAccept2176.js"; // #2176
 import { sanitizeDmPrefs } from "../lib/discordDmPrefs.js";
 import { mergeEmailPrefs, resolveEmailPrefs, sanitizeEmailPrefs } from "../lib/emailPrefs.js";
@@ -370,7 +370,7 @@ import { ACADEMY, isAcademyEnabled } from "../lib/academyFlag.ts";
 import { isSeasonSignupEnabled } from "../lib/seasonSignupFlag.js";
 import { isDormantManager } from "../lib/managerActivity.js";
 import { intakeOfferExpiryDaysFor, signingFeeForSource, isMissingSchemaError as isMissingIntakeSourceSchema } from "../lib/academyIntakeSource.ts";
-import { findPendingGraduation } from "../lib/academyGraduation.js";
+import { findPendingGraduation, closePendingGraduationOnRelease } from "../lib/academyGraduation.js";
 import { promote as promoteAcademyRider, demote as demoteAcademyRider, resolveDemoteSalary, hasCompleteContract, demoteTargetSquad, handleMoveSquadRequest } from "../lib/academyTransfer.js";
 import { loadMoveRaceImpact, lockedRiderIssueById } from "../lib/lockedRiderRace9499.js"; // #9499
 import { countFutureRaceEntries, countOngoingRaceEntries, clearFutureRaceEntriesSafe } from "../lib/raceEntryCleanup.js";
@@ -1948,7 +1948,7 @@ async function assertRiderNotOnActiveAuction(riderId) {
 async function loadOwnedAcademyRiderForAction(req, riderId) {
   const { data: rider, error: riderErr } = await supabase
     .from("riders")
-    .select("id, firstname, lastname, team_id, is_retired, is_academy, salary, market_value, base_value, prize_earnings_bonus, current_production_value, contract_length, contract_end_season")
+    .select("id, firstname, lastname, team_id, pending_team_id, is_retired, is_academy, salary, market_value, base_value, prize_earnings_bonus, current_production_value, contract_length, contract_end_season")
     .eq("id", riderId)
     .single();
   if (riderErr) captureException(new Error(`loadOwnedAcademyRiderForAction (${riderId}): ${riderErr.message}`));
@@ -2365,12 +2365,16 @@ router.get("/riders/:id/academy-release-quote", requireAuth, async (req, res) =>
   const result = await loadOwnedAcademyRiderForAction(req, req.params.id);
   if (result.error) return res.status(result.error.status).json(result.error.body);
   const { rider } = result;
+  const parkedIssue = getParkedRiderReleaseIssue(rider); // #9988: solgt og venter på sit nye hold, som senior (#6181)
+  if (parkedIssue) return res.status(parkedIssue.status).json(parkedIssue.body);
   // #3963/#4048: samme delte auktions-guard som senior-release-quote — en
   // rytter der lige er sat på (graduerings-)auktion via academy/graduate
   // action=sell forbliver is_academy=true indtil auktionens finalization, så
   // den samme entity ellers ville matche her.
   const auctionGuard = await assertRiderNotOnActiveAuction(rider.id);
   if (auctionGuard.error) return res.status(auctionGuard.error.status).json(auctionGuard.error.body);
+  const releaseDefer = await releaseDeferContext8153(supabase, rider.id); // #9988: midt i et etapeløb venter en junior også
+  if (releaseDefer?.issue) return res.status(releaseDefer.issue.status).json(releaseDefer.issue.body);
   const currentSeason = await resolveContractSeasonNumber(supabase); // #7138
   const lockedIssue = await lockedRiderIssueById(supabase, { riderId: rider.id, teamId: req.team.id, seasonNumber: currentSeason, action: "release" }); // #9499
   if (lockedIssue) return res.status(lockedIssue.status).json(lockedIssue.body);
@@ -2379,7 +2383,7 @@ router.get("/riders/:id/academy-release-quote", requireAuth, async (req, res) =>
     contractEndSeason: rider.contract_end_season,
     currentSeason,
   });
-  res.json({ fee, balance: req.team.balance ?? 0, affordable: (req.team.balance ?? 0) >= fee });
+  res.json({ fee, balance: req.team.balance ?? 0, affordable: (req.team.balance ?? 0) >= fee, ...(releaseDefer ? { pendingRace: releaseDefer.pendingRace } : {}) });
 });
 
 // POST /api/riders/:id/academy-release — fyr en AKADEMI-rytter mod samme
@@ -2402,14 +2406,13 @@ router.post("/riders/:id/academy-release", requireAuth, marketWriteLimiter, asyn
   const result = await loadOwnedAcademyRiderForAction(req, req.params.id);
   if (result.error) return res.status(result.error.status).json(result.error.body);
   const { rider } = result;
+  const parkedIssue = getParkedRiderReleaseIssue(rider); // #9988: solgt og venter på sit nye hold, som senior (#6181)
+  if (parkedIssue) return res.status(parkedIssue.status).json(parkedIssue.body);
 
   const auctionGuard = await assertRiderNotOnActiveAuction(rider.id);
   if (auctionGuard.error) return res.status(auctionGuard.error.status).json(auctionGuard.error.body);
-  const academyPendingRelease = await getPendingReleaseForRider(supabase, rider.id); // #9258: systemets frigivelse venter på løbet
-  if (academyPendingRelease) {
-    const issue = pendingReleaseAlreadyOrderedIssue(academyPendingRelease.raceName);
-    return res.status(issue.status).json(issue.body);
-  }
+  const releaseDefer = await releaseDeferContext8153(supabase, rider.id); // #9988: som senior-frigivelsen; issue = en frigivelse venter allerede (#9258)
+  if (releaseDefer?.issue) return res.status(releaseDefer.issue.status).json(releaseDefer.issue.body);
 
   const { data: season, error: seasonErr } = await supabase
     .from("seasons").select("id, number").eq("status", "active").maybeSingle();
@@ -2461,6 +2464,16 @@ router.post("/riders/:id/academy-release", requireAuth, marketWriteLimiter, asyn
       related_entity_id: rider.id,
     },
   };
+  if (releaseDefer?.pendingRace) { // #9988: junioren kører et etapeløb -> bestil; gebyret nu, holdskiftet efter sidste etape
+    const ordered = await orderPendingRelease(supabase, { riderId: rider.id, teamId: req.team.id, race: releaseDefer.pendingRace, fee, feePayload: academyReleaseFeePayment2176.payload, orderedBy: req.user.id, riderName: `${rider.firstname} ${rider.lastname}` });
+    // Ruten har lige set ham på holdet: afviser databasen ham alligevel, er migrationen ikke kørt endnu (minutterne efter en udgivelse).
+    // Intet er trukket. Derfor "ikke tilgængeligt lige nu" og ikke "ikke længere på dit hold".
+    if (ordered.error?.body.errorCode === "rider_state_changed") return res.status(503).json({ error: "The academy isn't available right now", errorCode: "academy_disabled" });
+    if (ordered.error) return res.status(ordered.error.status).json(ordered.error.body);
+    await closePendingGraduationOnRelease(supabase, { teamId: req.team.id, riderId: rider.id }); // frigivelsen er endelig
+    invalidateNamespace("riders");
+    return res.json(ordered.data);
+  }
   const lockedAcademyRelease = await releaseRiderUnderTeamLock(supabase, { riderId: rider.id, teamId: req.team.id, academy: true, marketBeta: await isMarketAtomicPayments2176(supabase), fee, feePayload: academyReleaseFeePayment2176.payload });
   if (lockedAcademyRelease?.error) return res.status(lockedAcademyRelease.error.status).json(lockedAcademyRelease.error.body);
   const { data: released, error: releaseErr } = lockedAcademyRelease ?? await supabase
