@@ -14,7 +14,7 @@
       "team": "Ploeg",
       "start": "Startlijst"
     },
-    "mode": { "aria": "Etappeweergave", "story": "Verhaal · film en verslag", "results": "Uitslagen · volledige lijst" },
+    "mode": { "aria": "Etappeweergave", "story": "Verhaal · film en verslag", "results": "Uitslagen · klassering" },
     "hero": {
       "stageLocks": "Etappe {number} sluit om {time} · {countdown}",
       "locks": "Sluit om {time} · {countdown}",

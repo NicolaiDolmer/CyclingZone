@@ -49,6 +49,7 @@ import V6StageStrip from "./V6StageStrip.tsx";
 import V6RouteProfile from "./V6RouteProfile.tsx";
 import V6TacticsAfter from "./V6TacticsAfter.tsx";
 import V6YourDay from "./V6YourDay.tsx";
+import V6RowWhy, { type V6RowWhyApi } from "./V6RowWhy.tsx"; // #8501
 import V6RaceFilm from "./V6RaceFilm.tsx"; // #7861
 import { v6StoryStripCells } from "./v6RaceFilmModel.ts"; // #7861
 import { markV6ResultsSeen, v6ResultsShown } from "./v6StoryExtrasModel.ts"; // #8383
@@ -70,15 +71,21 @@ export type { RacePageV6Hero };
 export interface RacePageV6ResultsSlots {
   /** Rutekortet (profilen kan være skjult), eller null når etapen ingen profil har. */
   profileSlot: ReactNode;
-  /** "Din dag" under profilen. */
-  sideSlot: ReactNode;
+  /** #8501: "Hvorfor?" og årsagen til udgåede ved egne ryttere i listen (før: kortet "Din dag"). */
+  withRowWhy: WithRowWhy;
+  /** Kortet "Din dag". Vises kun, når listen ikke selv viser egne etapeplaceringer. */
+  yourDay: ReactNode;
 }
+
+export type WithRowWhy = (children: (why: V6RowWhyApi) => ReactNode) => ReactNode;
 
 export interface RacePageV6Props extends Omit<StagePageV2Props, "activeTab" | "onChangeTab"> {
   activeTab: RacePageV6Tab;
   onChangeTab: (tab: RacePageV6Tab) => void;
   /** Etapens resultatliste med v6-slots (RaceDetailPage ejer tabellen og dens data). */
   renderResults: (stageNumber: number, slots: RacePageV6ResultsSlots) => ReactNode;
+  /** #8501: et kørt endagsløbs resultat med samme liste som en etape. Uden = standingsSlot. */
+  renderOneDayResults?: (slots: Pick<RacePageV6ResultsSlots, "withRowWhy" | "yourDay">) => ReactNode;
   /** Taktik-fanens seneste eksplicitte etape (stribe eller guld-knap); null = fanen åbnet direkte. */
   tacticsStageRequest?: number | null;
   /** Start hentningen af en etapes resultater (siden henter pr. etape). */
@@ -104,7 +111,7 @@ export default function RacePageV6(props: RacePageV6Props) {
   const {
     isStageRace, totalStages, stagesCompleted, selectedStage, onSelectStage,
     activeTab: requestedTab, onChangeTab, profileByStage, schedule, timeLabelFor, results, stagePointRows, stageLoaded,
-    myTeamId, stageRoles, dnfRows = [], standingsSlot, raceId = null, renderResults,
+    myTeamId, stageRoles, dnfRows = [], standingsSlot, raceId = null, renderResults, renderOneDayResults,
     raceFinished, nowMs, onOpenTactics, tacticsStageRequest = null, loadStage, stageStateFor, stageErrorFor,
     renderTactics, tacticsSlot, hero, onOpenStage, whenLabelFor, onRolesChanged,
   } = props;
@@ -205,6 +212,12 @@ export default function RacePageV6(props: RacePageV6Props) {
   // #7861: en kørt etapes Etape-fane har rutelinjen med Historie | Resultater øverst.
   const routeLine = (mode: V6StageMode) => <V6RouteLine mode={mode} onChange={(m) => onChangeTab(m === "story" ? "stage" : "results")} profile={profile} />;
 
+  const withRowWhy: WithRowWhy = (children) => (
+    <V6RowWhy key={selectedStage} results={oneDayDayResults} stageNumber={selectedStage} myTeamId={myTeamId} raceId={raceId} profile={profile} stageRoles={stageRoles} nowMs={nowMs}>{children}</V6RowWhy>
+  );
+
+  const yourDay = <V6YourDay results={oneDayDayResults} stageNumber={selectedStage} myTeamId={myTeamId} dnfRows={dnfRows} loaded={stageLoaded} raceId={raceId} profile={profile} stageRoles={stageRoles} nowMs={nowMs} />;
+
   let body: ReactNode;
   if (activeTab === "tactics") {
     // #7865 (punkt 3): editoren står altid samme sted i træet, så en kladde på en kommende
@@ -237,7 +250,7 @@ export default function RacePageV6(props: RacePageV6Props) {
       </div>
     );
   } else if (activeTab === "stage" && phase === "after") {
-    // #7861: Historie er ÉN film med ét referat; "Din dag" og resultatet står i Resultater.
+    // #7861: Historie er ÉN film med ét referat; resultatet og dine ryttere står i Resultater.
     body = (
       <div className="flex flex-col gap-[14px]">
         {routeLine("story")}
@@ -266,11 +279,8 @@ export default function RacePageV6(props: RacePageV6Props) {
     body = (
       <div className="flex flex-col gap-[14px]">
         {phase === "after" && routeLine("results")}
-        {/* #7861 (Codex P2): "Din dag" med Hvorfor? for egne ryttere står også i et kørt endagsløbs Resultater. */}
-        <div className="@container"><div className={phase === "after" ? "grid grid-cols-1 items-start gap-[14px] @4xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]" : ""}>
-          <div data-race-section="standings" className="min-w-0">{standingsSlot}</div>
-          {phase === "after" && <V6YourDay results={oneDayDayResults} stageNumber={selectedStage} myTeamId={myTeamId} dnfRows={dnfRows} loaded={stageLoaded} raceId={raceId} profile={profile} stageRoles={stageRoles} nowMs={nowMs} />}
-        </div></div>
+        {/* #8501: et kørt endagsløb har samme liste som en etape, med Hvorfor? ved egne ryttere (#7861). */}
+        <div data-race-section="standings">{phase === "after" && renderOneDayResults ? renderOneDayResults({ withRowWhy, yourDay }) : standingsSlot}</div>
       </div>
     );
   } else if (resultsPhase !== "ridden") {
@@ -298,7 +308,8 @@ export default function RacePageV6(props: RacePageV6Props) {
           saveState={routeSaveState}
         />
       ) : null,
-      sideSlot: <V6YourDay results={results} stageNumber={selectedStage} myTeamId={myTeamId} dnfRows={dnfRows} loaded={stageLoaded} raceId={raceId} profile={profile} stageRoles={stageRoles} nowMs={nowMs} />,
+      withRowWhy,
+      yourDay,
     })}</div>;
   }
 
