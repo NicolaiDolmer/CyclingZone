@@ -643,8 +643,8 @@ test("#8846: den fulde kilde fra #8812 har ikke et offentligt startstempel på s
   const events = ATTACK_STORY_8045_EVENTS;
   assert.ok(events.some((e) => e.type === "finale_attack" && e.params.kind === "stage_decided"));
   const lines = attackStoryFilmLines(events, { timelineVersion: 2, climbs: ATTACK_STORY_8045_PROFILE.climbs, distanceKm: ATTACK_STORY_8045_PROFILE.distance_km });
-  // Ingen kom helt fri. Forsøgene står som mislykkede eller som delvist lykkede, aldrig som et angreb, der gav et hul.
-  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), [["failed", null], ["failed", null], ["dropped", "out_of_strength"], ["partly", null], ["partly", null]]);
+  // Ingen kom helt fri. De to, der delvist lykkedes, har starten fra opgaven og ingen tid; de andre står som mislykkede forsøg.
+  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), ["failed", "started", "failed", "started", "dropped", "partly", "partly"].map((phase) => [phase, phase === "dropped" ? "out_of_strength" : null]));
 });
 
 test("#8846: det samme dokumenterede split står kun én gang uden at skjule et andet", () => {
@@ -719,7 +719,9 @@ test("#8045: et angreb, der kun delvist lykkedes, et knæk og gevinsten på en n
   const told = (...log: unknown[]) => attackStoryFilmLines([start, ...log], opts).filter((l) => l.rider_ids.includes("a")).map((l) => [l.km, attackStoryText(l, cast, da)]);
   const ride = at("stage_plan_leg", 50, { rider_id: "a", leg: 1, task: "attack" });
   assert.deepEqual(told(ride, split(83, ["b", "c"], 20), split(87, ["d"], -15), at("all_out_gain", 90, { rider_id: "a" })),
-    [[90, "Whitfield kører fra de fleste i gruppen på Col Test, men ikke fra alle."]]);
+    [[80, "Whitfield angriber på Col Test!"], [90, "Whitfield kører fra de fleste i gruppen på Col Test, men ikke fra alle."]]);
+  assert.deepEqual(told(ride, split(83, ["b", "c"], 20), at("all_out_gain", 90, { rider_id: "a" })), [[80, "Whitfield angriber på Col Test!"]], "gevinsten har filmens egen linje ved toppen");
+  assert.deepEqual(told(ride, at("all_out_gain", 90, { rider_id: "a" })).length, 1, "et mislykket forsøg står kun som et forsøg");
   assert.deepEqual(told(at("all_out_cracked", 86, { rider_id: "a" }), split(88, ["a"], 20)), [[86, "Whitfield knækker på Col Test og bliver sat."]]);
 
   const descent = at("finale_attack", 40, { direction: "descent", rider_ids: ["a"], group_id: "g-1", gained_seconds: 12, exact_km: 38, exact_time: 3800 });
@@ -731,6 +733,18 @@ test("#8045: et angreb, der kun delvist lykkedes, et knæk og gevinsten på en n
   assert.deepEqual(mod.earlyAttackFilmLines([start, pair], shown as never, opts).map((l) => l.rider_ids), [["a"]], "b er udgået og nævnes ikke i linjen om angrebet");
   const measured = [at("gap_update", 60, { group_id: "g-1", gap_seconds: 0 }), at("gap_update", 60, { group_id: "peloton-0", gap_seconds: 30, exact_time: 6030 })];
   assert.deepEqual(early(...measured).map(([km]) => km), [60], "den målte afstand siger det allerede");
+});
+
+test("#8045: gevinsten på en stigning bliver stående, når rytteren også angriber et andet sted", () => {
+  const at = (type: string, km: number, params: Record<string, unknown>) => ({ type, km, params: { exact_km: km, exact_time: km * 100, ...params } });
+  const events = [at("stage_start", 0, { distance_km: 100, field_count: 12 }), at("peloton_splits", 45, { source_group_id: "peloton-0", group_id: "g-b", rider_ids: ["b"], gap_seconds: 20 }), at("all_out_gain", 50, { rider_id: "a" })];
+  const line = (km: number) => ({ phase: "outcome", held: true, riderIds: ["a"], km });
+  const kept = (...story: Array<{ phase: string; km: number }>) => mod.provenGainLines([line(50), line(90)], events, { timelineVersion: 2, distanceKm: 100,
+    climbs: [{ name: "Col A", crest_km: 50, length_km: 10 }, { name: "Col B", crest_km: 90, length_km: 10 }], story: story.map((s) => ({ ...s, rider_ids: ["a"] })) as never }).map((l) => l.km);
+  assert.deepEqual(kept(), [50], "loggen viser kun gevinsten på den første");
+  assert.deepEqual(kept({ phase: "held", km: 95 }), [50], "et senere angreb");
+  assert.deepEqual(kept({ phase: "started", km: 42 }), [50], "starten er ikke udfaldet");
+  assert.deepEqual(kept({ phase: "held", km: 50 }), [], "angrebets forløb siger det allerede");
 });
 
 test("#8045: mærket Dig står lige efter sætningen og kun én gang, også når flere angriber", async () => {

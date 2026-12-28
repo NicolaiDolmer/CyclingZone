@@ -5,7 +5,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { asStory, castFrom } from "../stagePageV2/raceStoryModel.ts";
 import { sortedClimbs, type DnfRowInput, type ResultRow, type RoleRider, type StageProfile } from "../stagePageV2/stagePageV2Model.ts";
 import { RiderWhyButton, RiderWhyLine, type RiderWhyPlace } from "../RiderWhy.tsx";
-import { useFailedAttacks8045 } from "../AttackStory8045.tsx"; // #8045
+import { useAttackFacts8045 } from "../AttackStory8045.tsx"; // #8045
 import { useStageTimeline } from "../../../hooks/useStageTimeline.js";
 import { stageRouteMatch } from "../../../lib/lineupInsight.js";
 import { withTimeLimitFatigue } from "../../../lib/raceRecap.js";
@@ -47,10 +47,10 @@ export default function V6RowWhy({ results, stageNumber, myTeamId, raceId, profi
     () => v6RouteFits(new Map<string, number | null>(riders.map((r) => [r.rider_id, stageRouteMatch(r, stageNumber)])), ranAt, nowMs),
     [riders, stageNumber, ranAt, nowMs],
   );
-  const failedAttacks = useFailedAttacks8045(enabled ? timeline : null, profile);
+  const attackFacts = useAttackFacts8045(enabled ? timeline : null, profile);
   const why = useMemo(
-    () => buildV6RowWhy({ enabled, storyError, storyLoading, events, story, climbs, cast, routeFits, failedAttacks }),
-    [enabled, storyError, storyLoading, events, story, climbs, cast, routeFits, failedAttacks],
+    () => buildV6RowWhy({ enabled, storyError, storyLoading, events, story, climbs, cast, routeFits, attackFacts }),
+    [enabled, storyError, storyLoading, events, story, climbs, cast, routeFits, attackFacts],
   );
   return children({
     withReasons: (rows) => withTimeLimitFatigue(rows, events),

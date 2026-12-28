@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { attackStory8045, attackStoryLines8045, climbAttackOutcomes8045, descentGains8045, earlyAttackLines8045, failedClimbAttacks8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, climbAttackFacts8045, climbAttackOutcomes8045, climbAttackStarts8045, descentGains8045, earlyAttackLines8045, failedClimbAttacks8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
 import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, knownByRank, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
@@ -64,20 +64,20 @@ export function useAttackStory8045Enabled(): boolean {
   return enabled;
 }
 
-/** Et angreb, der ikke lykkedes, eller som blev hentet (`caught`). `top_km` er stedet for motorens egen hændelse. */
-export interface FailedAttack { rider_id: string; km: number; top_km: number; climb_name: string | null; caught?: boolean }
-const NONE: readonly FailedAttack[] = [];
+/** Hvordan et angreb på en stigning endte (climbAttackFacts8045). `top_km` er motorens eget sted, `log_km` vejstykkets ende. */
+export interface AttackFact {
+  rider_id: string; km: number; top_km: number; log_km?: number; start_km: number | null; tried: boolean; climb_name: string | null;
+  result: "held" | "partly" | "failed" | "caught" | "dropped" | "cracked" | "unknown";
+}
+const NONE: readonly AttackFact[] = [];
 
-/** Filmens angreb, der ikke lykkedes, til taktikfanen og Hvorfor?, så siden aldrig siger to ting. Slukket = ingen. */
-export function useFailedAttacks8045(timeline: unknown, profile: { climbs?: unknown; distance_km?: number | null } | null | undefined): readonly FailedAttack[] {
+/** Filmens udfald på stigningerne, til taktikfanen og Hvorfor?, så siden aldrig siger to ting. Slukket = ingen. */
+export function useAttackFacts8045(timeline: unknown, profile: { climbs?: unknown; distance_km?: number | null } | null | undefined): readonly AttackFact[] {
   const on = useAttackStory8045Enabled();
   return useMemo(() => {
     const log = timeline as { events?: unknown[] | null; timeline_version?: number | null } | null | undefined;
     if (!on || !log?.events) return NONE;
-    const read = { timelineVersion: log.timeline_version ?? null, climbs: Array.isArray(profile?.climbs) ? profile.climbs : null, distanceKm: profile?.distance_km ?? null };
-    const caught = (attackStory8045(log.events, read) as Array<{ phase: string; rider_id: string; km: number; climb_name?: string | null }>).filter((e) => e.phase === "caught")
-      .map((e) => ({ rider_id: e.rider_id, km: e.km, top_km: e.km, climb_name: e.climb_name ?? null, caught: true }));
-    return [...failedClimbAttacks8045(log.events, read) as FailedAttack[], ...caught];
+    return climbAttackFacts8045(log.events, { timelineVersion: log.timeline_version ?? null, climbs: Array.isArray(profile?.climbs) ? profile.climbs : null, distanceKm: profile?.distance_km ?? null }) as AttackFact[];
   }, [on, timeline, profile]);
 }
 
@@ -130,7 +130,7 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
 } = {}): AttackStoryLine[] {
   const read = { timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null };
   const entries = [...attackStory8045(events as unknown[] ?? [], { ...read, onGroups: opts.onGroups }), ...failedClimbAttacks8045(events as unknown[] ?? [], read),
-    ...climbAttackOutcomes8045(events as unknown[] ?? [], read)];
+    ...climbAttackStarts8045(events as unknown[] ?? [], read), ...climbAttackOutcomes8045(events as unknown[] ?? [], read)];
   return (attackStoryLines8045(entries) as Omit<AttackStoryLine, "mineIds">[]).map((line) => ({
     ...line,
     mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)),
@@ -167,18 +167,23 @@ export function earlyAttackFilmLines(events: readonly unknown[] | null | undefin
     .map((line) => ({ ...line, mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)) }));
 }
 
-/** Linjerne om vundet tid på stigningen, som loggen viser. En ordre alene er hverken et angreb eller vundet tid. */
-export function provenGainLines<T extends { phase: string; held: boolean; riderIds: readonly string[] }>(lines: readonly T[], events: readonly unknown[] | null | undefined, opts: {
+/** Linjerne om vundet tid på stigningen, som loggen viser. En ordre alene er hverken et angreb eller vundet tid.
+ * Fortæller angrebets forløb (`story`) allerede, hvordan det gik på den stigning, står linjen der ikke. */
+export function provenGainLines<T extends { phase: string; held: boolean; riderIds: readonly string[]; km: number }>(lines: readonly T[], events: readonly unknown[] | null | undefined, opts: {
   timelineVersion?: number | null;
   climbs?: readonly ClimbLike[] | null;
   distanceKm?: number | null;
+  story?: ReadonlyArray<Pick<AttackStoryLine, "phase" | "km" | "rider_ids">>;
 } = {}): T[] {
   const gains = lines.filter((line) => line.phase === "outcome" && line.held);
   if (!gains.length) return [];
-  const proven = new Set(provenClimbGains8045(events as unknown[] ?? [], {
+  const proven = provenClimbGains8045(events as unknown[] ?? [], {
     timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null,
-  }));
-  return gains.filter((line) => line.riderIds.every((id) => proven.has(id)));
+  });
+  return gains.filter((line) => line.riderIds.every((id) => proven.some((gain) => {
+    const onClimb = (km: number) => km >= gain.foot_km - 0.051 && km <= gain.crest_km + 0.051;
+    return gain.rider_id === id && onClimb(line.km) && !opts.story?.some((told) => told.phase !== "started" && told.rider_ids.includes(id) && onClimb(told.km));
+  })));
 }
 
 export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: AttackGroupFrame[],

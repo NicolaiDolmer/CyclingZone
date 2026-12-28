@@ -824,11 +824,12 @@ const GROUP_STARTS = new Set(["breakaway_formed", "breakaway_dropped", "peloton_
 /**
  * Rytterne, hvis `all_out_gain` også er vundet tid på andre. Motoren skriver hændelsen, når ordren gjorde
  * tabet mindre end ellers, også om en rytter, der selv blev sat. Vundet er den kun, når han blev i sin gruppe
- * op ad stigningen, nogen fra den stadig er bagved på toppen, og ingen fra den kom foran ham.
+ * op ad stigningen, nogen fra den stadig er bagved på toppen, og ingen fra den kom foran ham. Gevinsten hører til
+ * den ene stigning.
  *
  * @param {any[] | null | undefined} events  race_stage_timelines.events
  * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
- * @returns {string[]}
+ * @returns {Array<{ rider_id: string, foot_km: number, top_km: number, crest_km: number }>}
  */
 export function provenClimbGains8045(events, { timelineVersion = null, climbs = null, distanceKm = null } = {}) {
   if (!Array.isArray(events) || (timelineVersion != null && num(timelineVersion) !== 2)) return [];
@@ -841,7 +842,7 @@ export function provenClimbGains8045(events, { timelineVersion = null, climbs = 
     const climb = validId(id) && climbTo(route, top);
     if (!climb) continue;
     const { behind, beaten } = climbResult(events, id, climb.foot, top, num(start?.params?.field_count) ?? 0);
-    if (behind && !beaten) proven.push(id);
+    if (behind && !beaten) proven.push({ rider_id: id, foot_km: climb.foot, top_km: top, crest_km: climb.crest });
   }
   return proven;
 }
@@ -966,6 +967,45 @@ export function climbAttackOutcomes8045(events, opts = {}) {
   }
   return out;
 }
+
+/**
+ * Hvordan hvert angreb på en stigning endte, som filmen fortæller det. Taktik og Hvorfor? læser samme liste, så de aldrig
+ * siger noget andet. `result`: `held`, `partly`, `failed`, `caught`, `dropped`, `cracked` (knækkede, men loggen viser
+ * ikke, at han blev sat) eller `unknown` (loggen viser hverken et angreb eller en gevinst, så filmen tier).
+ * `top_km` er hændelsens præcise sted og `log_km` vejstykkets ende, som loggen også skriver den ved.
+ * `start_km` er stedet, hvor filmen viser, at han angreb, og `tried`, når den dér siger, at han prøvede uden at komme fri.
+ *
+ * @param {any[] | null | undefined} events  race_stage_timelines.events
+ * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
+ * @returns {any[]}
+ */
+export function climbAttackFacts8045(events, opts = {}) {
+  const same = (id, top) => (x) => x.rider_id === id && (x.top_km ?? x.km) === top;
+  const failed = failedClimbAttacks8045(events, opts), ends = climbAttackOutcomes8045(events, opts), gains = provenClimbGains8045(events, opts);
+  return climbTries(events, opts).map(({ e, id, top, climb, km, told, fieldCount }) => {
+    const miss = failed.find(same(id, top)), end = ends.find(same(id, top));
+    const last = told.findLast((x) => x.phase === "caught" || x.phase === "dropped" || x.phase === "held" || x.phase === "level");
+    let result = "unknown";
+    if (e.type === "all_out_cracked") result = end?.cause === "dropped" || last?.phase === "dropped" ? "dropped" : "cracked";
+    else if (last?.phase === "caught") result = "caught";
+    else if (miss) result = "failed";
+    else if (end?.phase === "partly") result = "partly";
+    else if (last?.phase === "held" || gains.some(same(id, top))) result = "held";
+    let start = told.find((x) => x.phase === "started")?.km ?? miss?.km ?? null;
+    // Opgaven og udfaldet viser angrebet, også når motoren ikke skrev selve rykket. Uden en gruppe var der ingen at angribe.
+    const fromTask = start == null && km != null && result !== "unknown";
+    if (fromTask) {
+      const before = roadAt(events, km, fieldCount);
+      if (before.size(before.groupOf(id)) >= 2) start = km;
+    }
+    return { rider_id: id, result, km: result === "caught" ? last.km : result === "failed" ? miss.km : top, top_km: top, log_km: num(e.km) ?? top, start_km: start, tried: Boolean(miss),
+      from_task: fromTask && start != null, climb_name: climb.name };
+  });
+}
+
+/** Starten på de angreb, som kun opgaven og udfaldet viser. Loggen kender ikke tiden. */
+export const climbAttackStarts8045 = (events, opts = {}) => climbAttackFacts8045(events, opts).filter((f) => f.from_task)
+  .map((f) => ({ rider_id: f.rider_id, phase: "started", km: f.start_km, time: null, climb_name: f.climb_name, from_task: true }));
 
 /**
  * Det, angrebene på nedkørslerne gav. Motoren måler gevinsten for enden af vejstykket, så den står dér og aldrig i

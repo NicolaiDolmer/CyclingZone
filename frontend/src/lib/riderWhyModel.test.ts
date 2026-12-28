@@ -125,20 +125,14 @@ test("en rytter der vandt tid paa stigningen, forklares ikke med dagens form ale
   assert.equal(why.lead, "badDayFatigue");
 });
 
-test("#8045: siger filmen, at angrebet ikke lykkedes, siger begrundelsen aldrig, at han vandt tid", () => {
+test("#8045: begrundelsen siger det samme om angrebet som filmen", () => {
   const finish = finishAt(100, [["breakaway-0", ["w"], 0, false], ["solo-1", ["a"], 300, false], ["peloton-0", ["c"], 400, true, 15]]);
   const story = storyOf([moment("all_out_gain", 80, { rider_id: "a" })], finish);
-  const why = riderWhy(input("a", 3, [], story, { failedAttacks: [{ rider_id: "a", top_km: 80 }] }));
-  assert.equal(why.main, "attackFailed");
-  assert.deepEqual(why.where, { kind: "climb", name: "Col Test" });
-  assert.equal(riderWhy(input("a", 3, [], story, { failedAttacks: [{ rider_id: "c", top_km: 80 }, { rider_id: "a", top_km: 40 }] })).main, "allOutGain");
-});
-
-test("#8045: blev angrebet hentet på toppen, er det ikke en gevinst at forklare med", () => {
-  const story = storyOf([moment("all_out_gain", 80, { rider_id: "a" }), moment("bad_day", 100, { rider_id: "a", reason: "fatigue" })], behind);
-  const why = riderWhy(input("a", 3, [], story, { failedAttacks: [{ rider_id: "a", top_km: 80, caught: true }] }));
-  assert.notEqual(why.main, "allOutGain");
-  assert.notEqual(why.main, "attackFailed");
+  const why = (result: string, over = {}) => riderWhy(input("a", 3, [], story, { attackFacts: [{ rider_id: "a", top_km: 80, result, ...over }] }));
+  assert.deepEqual(["held", "failed", "partly", "caught"].map((r) => why(r).main), ["allOutGain", "attackFailed", "attackPartly", "attackBehind"]);
+  for (const r of ["failed", "partly", "caught"]) assert.deepEqual(why(r).where, { kind: "climb", name: "Col Test" }, r);
+  assert.ok(!/allOut|attack/.test(String(why("unknown").main)), "viser loggen ingen gevinst, påstår svaret den ikke");
+  for (const over of [{ rider_id: "c" }, { top_km: 40 }]) assert.equal(why("failed", over).main, "allOutGain", "kun hans eget angreb på den stigning");
 });
 
 test("udbruddet der holdt hjem, og feltet bag det", () => {

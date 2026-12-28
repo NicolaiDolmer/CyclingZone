@@ -21,7 +21,7 @@ import { teamPlanRouteFromProfile } from "../tacticsReady7864.ts";
 import type { ResultRow, StageProfile } from "../stagePageV2/stagePageV2Model.ts";
 import { RiderLink, Section, SectionHeader, SkeletonLines } from "../stagePageV2/ui.ts";
 import { tacticsAfterView, type StageResultsState } from "./racePageV6Model.ts";
-import { useFailedAttacks8045 } from "../AttackStory8045.tsx"; // #8045
+import { useAttackFacts8045 } from "../AttackStory8045.tsx"; // #8045
 import { planVsActual, type PlanStep, type StageRolesLike, type StepLine, type StepMark, type TeamOrdersLike } from "./planVsActualModel.ts";
 
 type IconComponent = (props: { size?: number; className?: string; "aria-hidden"?: boolean | "true" }) => ReactNode;
@@ -159,7 +159,7 @@ export default function V6TacticsAfter({ raceId, stageNumber, isStageRace, resul
     [isStageRace, results, stageNumber, myTeamId],
   );
 
-  const failedAttacks = useFailedAttacks8045(timeline, profile);
+  const attackFacts = useAttackFacts8045(timeline, profile);
   const riders = useMemo(() => {
     if (spoilerHidden || !timeline || !knownOrders?.value) return [];
     return planVsActual({
@@ -173,9 +173,9 @@ export default function V6TacticsAfter({ raceId, stageNumber, isStageRace, resul
       climbs: Array.isArray(profile?.climbs) ? (profile?.climbs as unknown as Array<{ crest_km?: number | null; length_km?: number | null; name?: string | null }>) : null,
       rankOf: (id) => rankById.get(id) ?? null,
       crossCheck: crossCheck7636,
-      failedAttacks,
+      attackFacts,
     });
-  }, [spoilerHidden, timeline, knownOrders, stageRoles, stageNumber, riderIds, nameById, profile, rankById, crossCheck7636, failedAttacks]);
+  }, [spoilerHidden, timeline, knownOrders, stageRoles, stageNumber, riderIds, nameById, profile, rankById, crossCheck7636, attackFacts]);
 
   const title = t("racePageV6.tacticsAfter.title");
   const meta = isStageRace ? t("racePageV6.tacticsAfter.metaStage", { number: stageNumber }) : t("racePageV6.tacticsAfter.metaRace");

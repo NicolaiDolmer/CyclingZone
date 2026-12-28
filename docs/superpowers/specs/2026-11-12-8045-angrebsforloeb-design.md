@@ -56,7 +56,9 @@ Private kalibreringstal (tuning, tærskler, knæk-risiko) står ikke her. Alle t
 * **Et angreb, der kun delvist lykkedes, står ved toppen** (`climbAttackOutcomes8045`): rytteren kørte fra de fleste i sin gruppe, men ikke fra alle. Før stod der intet.
 * **Et knæk på stigningen bliver altid fortalt.** Siger angrebets forløb det ikke, kommer linjen fra dagens film. »Bliver sat« står kun, når loggen viser, at han blev sat.
 * **Mærket »Dig« har ét sted:** lige efter sætningen, også når linjen har en navneliste under sig.
-* **Hvorfor?** i resultatlisten bruger de samme mislykkede angreb som Din dag og Taktik, så siden aldrig siger to ting.
+* **Film, Taktik, Din dag og Hvorfor? læser samme liste** (`climbAttackFacts8045`): hvert angreb på en stigning har ét udfald, og alle fire steder siger det. Viser loggen hverken et angreb eller en gevinst, tier de alle.
+* **Et angreb, der lykkedes helt eller delvist, har også sin start** (`climbAttackStarts8045`), når opgaven og udfaldet viser det. Før stod kun udfaldet, så et mislykket forsøg fik mere omtale end et godt. Uden løbstid, for loggen kender den ikke.
+* **Gevinsten på en stigning** forsvinder kun, når angrebets forløb fortæller om den samme stigning, ikke når rytteren også angriber et andet sted.
 
 ## Kort konklusion (oprindelig måling)
 
@@ -233,7 +235,7 @@ Ejerens valg: "Skriv, at det mislykkes", for alle ryttere. Fasen `failed` siger,
 
 En rytter, der aldrig blev sat og kørte fra flere af sin gruppe, end der kørte fra ham, får ikke linjen: han kom fri af de fleste, så "kommer ikke fri" ville være forkert.
 
-Taktikfanen og Hvorfor? på løbssiden læser samme liste (`useFailedAttacks8045`), når kontakten er tændt. Så siger de også, at angrebet ikke lykkedes, og aldrig "holder angrebet til toppen" eller "vandt tid" om det samme forsøg.
+Taktikfanen og Hvorfor? på løbssiden læser samme liste (`useAttackFacts8045`), når kontakten er tændt. Så siger de også, at angrebet ikke lykkedes, og aldrig "holder angrebet til toppen" eller "vandt tid" om det samme forsøg.
 
 ## 6. Byggeplan i små PR'er
 

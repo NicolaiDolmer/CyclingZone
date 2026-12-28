@@ -197,9 +197,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   // En rytter med et fortalt angreb har allerede sit udfald. De øvrige beholder linjen om vundet tid, når loggen viser den.
   const gainLines = useMemo(() => {
     if (!attackStoryOn) return [];
-    const told = new Set(attackStory.flatMap((line) => line.rider_ids));
-    return provenGainLines(attackLines, narrative.events, { timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null })
-      .filter((line) => !line.riderIds.some((id) => told.has(id)));
+    return provenGainLines(attackLines, narrative.events, { timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null, story: attackStory });
   }, [attackStoryOn, attackStory, attackLines, narrative, timelineVersion, profile, D]);
   const story = useMemo(() => attackCheckpoints(originalStory, groupFrames), [originalStory, groupFrames]);
   // #6350: filmens ur og meldingerne på det tidspunkt, gruppen selv er fremme. null, når kontakten er
