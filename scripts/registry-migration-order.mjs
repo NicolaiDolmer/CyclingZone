@@ -4,9 +4,10 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { isMigrationPath } from './lib/migration-files.mjs';
 
 export function hasMigrationChanges(paths) {
-  return paths.some((path) => /^database\/2026-[^/]*\.sql$/.test(path));
+  return paths.some(isMigrationPath);
 }
 
 const mainPush = (run) => run.head_branch === 'main' && run.event === 'push';

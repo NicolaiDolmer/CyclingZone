@@ -119,7 +119,7 @@ test("#5902 · parkeret hold: eksisterende aktive rækker røres ikke (hverken u
   assert.deepEqual(state.board_consequences, existing);
 });
 
-test("#5902 · aktivt hold med samme tal: uændret adfærd (lønloft, købsstop, tvangssalg, sponsor-exit)", async () => {
+test("#5902 · aktivt hold med samme tal: lønloft, købsstop og sponsor-exit, men intet tvangssalg (#9930)", async () => {
   const state = { board_consequences: [], transfer_listings: [], app_config: [] };
   const notify = makeNotify();
 
@@ -130,13 +130,11 @@ test("#5902 · aktivt hold med samme tal: uændret adfærd (lønloft, købsstop,
     [
       CONSEQUENCE_LAYERS.SALARY_CAP,
       CONSEQUENCE_LAYERS.SIGNING_RESTRICTION,
-      CONSEQUENCE_LAYERS.FORCED_LISTING,
       CONSEQUENCE_LAYERS.SPONSOR_PULLOUT,
     ].sort(),
   );
-  assert.equal(state.transfer_listings.length, 1);
-  assert.equal(state.transfer_listings[0].rider_id, "r-1");
-  assert.equal(notify.calls.length, 2);
+  assert.equal(state.transfer_listings.length, 0);
+  assert.equal(notify.calls.length, 1);
 });
 
 test("#5902 · team uden parked_at-felt tæller som ikke parkeret (samme regel som managerParking.isParkedTeam)", async () => {

@@ -19,7 +19,7 @@
 //      processSeasonStart + finance-forecast læser den aktuelle DB-værdi).
 //   5. board_test_mode (#805): satisfaction/modifier må bevæge sig synligt, men
 //      økonomi-effekten neutraliseres dér hvor udbetalinger sker
-//      (processSeasonStart tvinger 1.0; lag 4/5 suppress i evaluateAndApply-
+//      (processSeasonStart tvinger 1.0; lag 5 suppress i evaluateAndApply-
 //      Consequences via boardTestMode-flaget vi sender med her).
 //
 // Anker (target-tracking): target = sæson-start-satisfaction + sæson-delta.

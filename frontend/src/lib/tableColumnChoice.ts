@@ -129,11 +129,14 @@ export function markStandard(text: string, old: boolean, columns: readonly Choic
 
 /**
  * Enhedens gamle valg som gemt tekst. Det kender ikke kolonner, der er kommet til siden, så de
- * tæller som skjulte (deres gamle standard) og ikke som slået til af spilleren.
+ * tæller som skjulte (deres gamle standard) og ikke som slået til af spilleren. `scope` er de
+ * kolonner, valget handlede om: dem viste spilleren selv, når de ikke er i `fromDevice`.
  */
-export function deviceHiddenText(fromDevice: ReadonlySet<string>, columns: readonly ChoiceColumn[]): string {
-  const hidden = new Set([...fromDevice, ...columns.filter((c) => c.wasHidden).map((c) => c.key)]);
-  return serializeHidden(hidden, standardFor(true, columns), [...fromDevice].join(","));
+export function deviceHiddenText(fromDevice: ReadonlySet<string>, columns: readonly ChoiceColumn[], scope: readonly string[] = []): string {
+  const hidden = new Set([...fromDevice, ...columns.filter((c) => c.wasHidden && !scope.includes(c.key)).map((c) => c.key)]);
+  const text = serializeHidden(hidden, standardFor(true, columns), [...fromDevice].join(","));
+  // Et valg magen til den gamle standard er stadig et valg, ikke "intet gemt".
+  return fromDevice.size ? markStandard(text, true, columns) : text;
 }
 
 // ── Rækkefølge ───────────────────────────────────────────────────────────────
@@ -225,7 +228,11 @@ export const changeOrder =
 
 type ReadStorage = Pick<Storage, "getItem"> | null | undefined;
 /** Læser et ældre valg på enheden som skjulte nøgler, eller null når der intet er. */
-export type LegacyColumns = (storage: ReadStorage, columns: readonly ChoiceColumn[]) => Set<string> | null;
+export interface LegacyColumns {
+  (storage: ReadStorage, columns: readonly ChoiceColumn[]): Set<string> | null;
+  /** De kolonner, det ældre valg handlede om. */
+  scope?: readonly string[];
+}
 
 function readJson(storage: ReadStorage, key: string): unknown {
   try {
@@ -241,12 +248,13 @@ function readJson(storage: ReadStorage, key: string): unknown {
  * kolonner, det gamle valg handlede om; resten af tabellen røres ikke.
  */
 export function legacyVisibleList(storageKey: string, scope: readonly string[]): LegacyColumns {
-  return (storage) => {
+  const read = (storage: ReadStorage) => {
     const value = readJson(storage, storageKey);
     if (!Array.isArray(value)) return null;
     const visible = new Set(value);
     return new Set(scope.filter((key) => !visible.has(key)));
   };
+  return Object.assign(read, { scope });
 }
 
 /** Et ældre valg gemt som `{ nøgle: vist }`, fx ranglisternes. */
@@ -322,7 +330,7 @@ export function useTableColumnChoice(
   const orderText = orderKnown ? storedOrder : deviceOrder;
   // Læses én gang: det gamle valg er kun et startpunkt, til kontoen har et.
   const [fromDevice] = useState(() => legacy?.(deviceStorage(), standardFor(true, pageColumns)) ?? null);
-  const deviceText = fromDevice ? deviceHiddenText(fromDevice, pageColumns) : "";
+  const deviceText = fromDevice ? deviceHiddenText(fromDevice, pageColumns, legacy?.scope) : "";
   const hiddenText = known ? storedHidden : deviceText;
   const old = usesOldStandard(hiddenText, orderText, pageColumns);
   const columns = standardFor(old, pageColumns);

@@ -122,7 +122,8 @@ async function openPage() {
   const view = renderHook(usePage);
   await waitFor(() => {
     expect(view.result.current.choices.enabled).not.toBeNull();
-    expect(view.result.current.training.loading).toBe(false);
+    // #8389: det huskede svar vises med det samme; siden er først åben, når besøgets eget svar er her.
+    expect(view.result.current.training.fresh).toBe(true);
     expect(view.result.current.forecast.forecast).not.toBeNull();
   });
   world.log.length = 0;
@@ -164,6 +165,24 @@ describe("#9173 gemningen", () => {
     expect(bodies[1]).toEqual({ riderIds: ["a"], date: DAY, levelOnly: true, effort: "easy" });
     expect(page().choiceFor("a")).toEqual({ session: "sprint", effort: "easy" });
     expect(page().training.pendingChoices.size).toBe(0);
+  });
+
+  it("#8389: et gem fra Træning ses som i gang på rytterens side og viser den nye plan, når det er færdigt", async () => {
+    const { page, unmount } = await openPage();
+    let release = () => {};
+    server.use(http.post(`${API}/api/training/x`, async () => {
+      await new Promise<void>((resolve) => { release = resolve; });
+      return HttpResponse.json({ plan: { focus: "sprint", intensity: "hard" } });
+    }));
+    act(() => { void page().training.setPlan("x", "training", "sprint"); });
+    unmount();
+    const rider = renderHook(() => useTraining());
+    expect(rider.result.current.savingIds.has("x")).toBe(true);
+    await waitFor(() => expect(rider.result.current.fresh).toBe(true));
+    expect(rider.result.current.savingIds.has("x")).toBe(true);
+    await act(async () => { release(); });
+    await waitFor(() => expect(rider.result.current.savingIds.has("x")).toBe(false));
+    expect(rider.result.current.planFor("x" as never)).toMatchObject({ focus: "sprint" });
   });
 
   it("ID-8: tilbage til programmet fjerner dagens valg", async () => {

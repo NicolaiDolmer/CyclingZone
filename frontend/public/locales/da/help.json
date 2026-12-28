@@ -52,7 +52,7 @@
       },
       "whatBoard": {
         "title": "Hvad gør bestyrelsen?",
-        "text": "Bestyrelsen sætter mål for dit hold og følger din sæson live: tilfredsheden opdateres nu efter hver løbsweekend (den flytter sig højst 5 point pr. weekend) mod det en fuld sæson-evaluering ville give. Tilfredsheden bestemmer din sponsor-modifier, dvs. hvor meget du får udbetalt af sponsorindtægten, og modifieren følger tilfredsheden live. Hårde konsekvenser (lønloft, signing-restriktion, tvunget salg) evalueres kun ved to forudsigelige checkpoints: mid-season og sæson-slut. Du kan ikke blive fyret; konsekvenserne er graduerede og altid forudsigelige. Du kan følge det løb for løb i plan-detaljerne på Bestyrelses-siden, hvor en weekend-for-weekend-historik viser om tilfredsheden gik op eller ned og hvilket målområde der drev det."
+        "text": "Bestyrelsen sætter mål for dit hold og følger din sæson live: tilfredsheden opdateres nu efter hver løbsweekend (den flytter sig højst 5 point pr. weekend) mod det en fuld sæson-evaluering ville give. Tilfredsheden bestemmer din sponsor-modifier, dvs. hvor meget du får udbetalt af sponsorindtægten, og modifieren følger tilfredsheden live. Hårde konsekvenser (lønloft, signing-restriktion, sponsor-pull-out) evalueres kun ved to forudsigelige checkpoints: mid-season og sæson-slut. Du kan ikke blive fyret; konsekvenserne er graduerede og altid forudsigelige. Du kan følge det løb for løb i plan-detaljerne på Bestyrelses-siden, hvor en weekend-for-weekend-historik viser om tilfredsheden gik op eller ned og hvilket målområde der drev det."
       },
       "season1Baseline": {
         "title": "Din bestyrelse er åben fra dag ét",
@@ -75,7 +75,7 @@
         "text": "Når dit hold oprettes vælger du én af 5 klub-DNA-arketyper før bestyrelsen sammensættes: Skandinavisk udviklingshold, Italiensk klassiker-traditionalist, Sprint-fokuseret kommerciel, Fransk klatrer-arv, Britisk all-rounder. DNA påvirker tre ting: (1) 5-årsplaner får et ekstra tradition-mål (fx et podie i en klassiker, inkl. Monuments, for italiensk_klassiker), (2) mål der matcher DNA-prioriteter får boosted satisfaction-bonus og -penalty, (3) board-medlemmer og fremtidige formandsskifter tipper mod passende arketyper. Du kan stadig ændre dit DNA indtil din første sæson slutter; derefter er det låst. Et skift gentildeler dine bestyrelsesmedlemmer og målvægtning."
       },
       "consequenceTiers": {
-        "title": "Konsekvens-tier (6 lag)",
+        "title": "Konsekvens-tier (5 lag)",
         "rows": [
           [
             "Lag",
@@ -99,16 +99,11 @@
           ],
           [
             "4",
-            "Tilfredshed <15%",
-            "Tvunget salg: din rytter med lavest værdi sættes automatisk til salg. Højt profilerede ryttere og ryttere med meget høj værdi er beskyttede."
-          ],
-          [
-            "5",
             "<10% eller 2× plan-udløb under 30%",
             "Sponsor-pull-out: −10% sponsor én sæson"
           ],
           [
-            "6 (positiv)",
+            "5 (positiv)",
             ">75% tilfredshed + ≥75% mål nået",
             "Bonus-tilbud: +200K mod ét ekstra-mål"
           ]
@@ -556,7 +551,7 @@
       "seasonFlow": {
         "title": "Sæsonforløb",
         "steps": [
-          "Admin lukker transfervinduet og starter ny sæson.",
+          "Ved sæsonskiftet slutter sæsonen, og den næste åbner lige efter.",
           "Ved sæsonstart: ventende transfers behandles, sponsorpenge udbetales først, dernæst trækkes lånerenter og lønninger (hver løn er frosset ved signering og ændrer sig ikke før du skriver under eller forlænger igen).",
           "Løb afvikles af Cycling Zones race-motor, der simulerer hver etape og skriver resultaterne automatisk.",
           "Ved sæsonafslutning: point tælles op, divisionsbonus udbetales, op/nedrykning afgøres (hver sæson), og bestyrelsesplaner evalueres. Løn og renter trækkes IKKE ved sæsonslut længere. Det er flyttet til næste sæsons start (v3.78)."
@@ -567,8 +562,8 @@
         "text": "Løb afvikles af Cycling Zones race-motor. Den simulerer hver etape ud fra rytternes evner, form og taktik, og skriver derefter stillingen og præmiepengene automatisk. Præmiepengene lander på dit holds balance, så snart et løb er finaliseret. Du kan følge alle resultater under Resultater > Overblik, hvor fanen Seneste viser de løb der er kørt færdigt i din division. Mens et etapeløb er i gang, viser løbssiden også den fulde løbende stilling efter hver kørt etape: GC, point, bjerg, ungdom og hold. Slut-GC er altid summen af de publicerede etape-gaps, så du selv kan regne efter. Du får en in-app-notifikation efter hver etape du deltager i, ikke kun den sidste, så et flerdages-løb aldrig går i stå."
       },
       "raceCentre": {
-        "title": "Race Centre",
-        "text": "Race Centre samler alle dagens løb på én side. Dine egne løb står øverst: live-løb viser seneste aktion og en Watch live-indgang, kommende løb viser nedtælling og om din opstilling er klar, og færdige løb viser podiet plus din bedste rytter. Striben Around the divisions nedenunder viser dagens resultater andre steder. Du finder siden i menuen under løb."
+        "title": "Løbscenter",
+        "text": "Løbscentret samler alle dagens løb på én side. Dit live-løb står øverst med etapens profil. På etaper med samlet start ser du også afstanden til feltet, og hvor dine ryttere er. Er der intet live, ser du dit næste løb, og om din opstilling er klar. Derefter kommer resten af din dag, og kørte løb viser top 3 og din bedste rytter. Under Du følger også vælger du, hvilke andre divisioner du vil se. Åbn Rundt i divisionerne for alle dagens øvrige løb."
       },
       "finalKilometre": {
         "title": "Den sidste kilometer",
@@ -1677,7 +1672,7 @@
           ],
           [
             "Sæson startet",
-            "Admin har startet en ny sæson"
+            "En ny sæson er startet"
           ],
           [
             "Resultater godkendt",
@@ -2388,7 +2383,7 @@
     },
     "boardUnsatisfiedConsequences": {
       "q": "Hvad sker der når bestyrelsen er meget utilfreds, kan jeg blive fyret?",
-      "a": "Du kan ikke blive fyret. Når tilfredsheden falder, reagerer bestyrelsen gradvist: først med et lønloft, derefter begrænsninger på køb, tvunget salg og pres på sponsoraftalen. Ved tvunget salg sættes din billigste ubeskyttede rytter til salg til markedsværdi. Højt profilerede ryttere og ryttere med meget høj værdi er beskyttede. Du kan se de aktive konsekvenser på Bestyrelse-siden, og de alvorlige ændringer giver dig en besked. Stiger tilfredsheden igen, ophæves de lettere begrænsninger."
+      "a": "Du kan ikke blive fyret. Når tilfredsheden falder, reagerer bestyrelsen gradvist: først med et lønloft, derefter begrænsninger på køb og pres på sponsoraftalen. Lav tilfredshed tvinger dig aldrig til at sælge en rytter. Du kan se de aktive konsekvenser på Bestyrelse-siden, og de alvorlige ændringer giver dig en besked. Stiger tilfredsheden igen, ophæves de lettere begrænsninger."
     },
     "bonusOffer": {
       "q": "Hvad er bonus-tilbuddet jeg lige fik fra bestyrelsen?",

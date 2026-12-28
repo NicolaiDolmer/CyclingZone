@@ -73,11 +73,11 @@
     "items": {
       "squad": {
         "title": "Monta tu plantilla",
-        "desc": "Dos carreras pueden disputarse el mismo día, y un ciclista solo puede correr una. Puja en las subastas para tener ciclistas suficientes para ambas."
+        "desc": "Un ciclista no puede correr dos carreras en el mismo día de carrera. Puja en las subastas para tener ciclistas suficientes para todas."
       },
       "training": {
         "title": "Define el plan de entrenamiento",
-        "desc": "Los planes de entrenamiento pertenecen a una temporada, así que el plan de la temporada pasada ya no se aplica."
+        "desc": "Los planes de entrenamiento de la temporada pasada siguen contigo. Comprueba que aún les van bien a tus ciclistas."
       },
       "board": {
         "title": "Firma tu plan de la directiva",
@@ -313,9 +313,16 @@
       "budgetMultiplier": "Multiplicador de presupuesto",
       "exceeds": "Superado",
       "exceedsTitle": "Esta categoría puntuó por encima del 100 %. Has superado las expectativas de la directiva aquí.",
+      "awaiting": {
+        "title": "El plan de la temporada {season} espera tu firma",
+        "open": "La junta anual está abierta.",
+        "days": "La junta anual está abierta. Tienes {days, plural, one {# día} other {# días}} para responder.",
+        "underOneDay": "La junta anual está abierta. Tienes menos de 1 día para responder."
+      },
       "meetingNudge": {
         "title": "La junta anual está abierta",
-        "subtitle": "Tu directiva ha propuesto el plan de la directiva para la próxima temporada. Ajusta, solicita y firma.",
+        "subtitle": "Tu directiva ha propuesto el plan de la temporada {season}. Ajusta, solicita y firma.",
+        "subtitleNoSeason": "Tu directiva ha propuesto un nuevo plan de la directiva. Ajusta, solicita y firma.",
         "daysLeft": "{count, plural, one {Queda # día para la firma automática} other {Quedan # días para la firma automática}}",
         "cta": "Ir a la junta anual"
       }

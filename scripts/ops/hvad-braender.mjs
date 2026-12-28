@@ -26,6 +26,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
+// Ren fil uden afhængigheder: samme regel for kl. 24 som selve afregningen.
+import { isMidnightSettledDate, parseTrainingMidnightFrom } from "../../backend/lib/trainingMidnight.js";
 
 const execFileAsync = promisify(execFile);
 const RED = "RØD", AMBER = "GUL", GREEN = "GRØN", NODATA = "INGEN DATA";
@@ -92,9 +94,8 @@ export function classifyDb({ dbBytes, walBytes }, history, today) {
 }
 
 /**
- * Aftentræning: rød = afregning >2 min eller >3 hold uafsluttet; gul = 1-3 uafsluttet.
- * Varighed = sidste afsluttede hold minus afregningens start, hvor start = det seneste af
- * dagens sidste etape og kl. 20:00 dansk tid (sweep-reglen, TRAINING_RULES §13.3).
+ * Aftentræning: rød = afregning >2 min eller >3 hold uafsluttet; gul = 1-3 uafsluttet eller ukendt varighed.
+ * Varighed: se trainingSettlementSeconds.
  */
 export function classifyTraining({ tickDate, total, complete, durationSeconds }) {
   if (!total) return { level: NODATA, summary: `ingen afregning registreret for ${tickDate}` };
@@ -102,8 +103,30 @@ export function classifyTraining({ tickDate, total, complete, durationSeconds })
   const dur = durationSeconds == null ? "?" : `${Math.round(durationSeconds)} s`;
   const summary = `${tickDate}: ${complete}/${total} hold afsluttet, varighed ${dur}${open ? `, ${open} uafsluttet (karantæne/afstemning)` : ""}`;
   if ((durationSeconds != null && durationSeconds > 120) || open > 3) return { level: RED, summary };
-  if (open > 0) return { level: AMBER, summary };
+  if (open > 0 || durationSeconds == null) return { level: AMBER, summary };
   return { level: GREEN, summary };
+}
+
+/**
+ * Afregningens varighed i sekunder, eller null når datoen ingen kørsler har. Tider er epoch-sekunder.
+ * Start = kl. 24, når datoen afregnes ved midnat (`training_midnight_from`), ellers det seneste af
+ * dagens sidste etape og kl. 20 (sweep-reglen, TRAINING_RULES §13.3). Slut = det seneste af sidste
+ * oprettede kørsel (`training_day_runs.created_at`) og sidste rytterkvittering
+ * (`training_rider_ticks.settled_at`): en kørsel, der allerede fandtes, får ikke ny created_at, når
+ * natten afregner resten af holdet. Brug aldrig `training_date_work.updated_at` som slut: den er
+ * stemplet med kørslens starttid og viste 14.425 s hver aften (#5911).
+ */
+export function trainingSettlementSeconds({ tickDate, midnightFrom, lastStageAt, eveningAt, midnightAt, lastRunAt }) {
+  if (lastRunAt == null) return null;
+  let atMidnight;
+  try {
+    atMidnight = isMidnightSettledDate(tickDate, parseTrainingMidnightFrom(midnightFrom));
+  } catch {
+    // catch-ok: ugyldig kontakt giver ukendt varighed ("?"), men må ikke skjule uafsluttede hold i samme række.
+    return null;
+  }
+  const start = atMidnight ? midnightAt : Math.max(eveningAt, lastStageAt ?? eveningAt);
+  return Math.max(0, Math.round(lastRunAt - start));
 }
 
 /**
@@ -267,13 +290,24 @@ export async function main(argv = process.argv.slice(2)) {
     }),
     safe("Aftentræning", async () => {
       if (!process.env.SUPABASE_DB_URL) throw new Error("SUPABASE_DB_URL mangler");
-      const [total, complete, secs] = await psqlScalarRow(
-        `with s as (select greatest(coalesce(max(scheduled_at), '-infinity'), ('${yesterday} 20:00'::timestamp at time zone 'Europe/Copenhagen')) start_at
-           from race_stage_schedule where (scheduled_at at time zone 'Europe/Copenhagen')::date = '${yesterday}')
-         select count(*), count(*) filter (where status='complete'),
-           extract(epoch from max(w.updated_at) filter (where w.status='complete') - (select start_at from s))
+      // Kun en manglende række betyder slukket, som i readTrainingMidnightFrom. En tom værdi eller null er ugyldig.
+      const [total, complete, midnightFrom, lastStageAt, eveningAt, midnightAt, lastRunAt] = await psqlScalarRow(
+        `select count(*), count(*) filter (where w.status='complete'),
+           (select coalesce(nullif(value #>> '{}', ''), 'ugyldig') from app_config where key='training_midnight_from'),
+           (select extract(epoch from max(scheduled_at)) from race_stage_schedule where (scheduled_at at time zone 'Europe/Copenhagen')::date = '${yesterday}'),
+           extract(epoch from '${yesterday} 20:00'::timestamp at time zone 'Europe/Copenhagen'),
+           extract(epoch from ('${yesterday}'::date + 1)::timestamp at time zone 'Europe/Copenhagen'),
+           (select extract(epoch from greatest(
+             (select max(created_at) from training_day_runs where tick_date='${yesterday}'),
+             (select max(t.settled_at) from training_date_work d join training_rider_ticks t
+                on t.team_id=d.team_id and t.season_id=d.season_id and t.tick_date=d.tick_date where d.tick_date='${yesterday}'))))
          from training_date_work w where w.tick_date='${yesterday}'`);
-      return classifyTraining({ tickDate: yesterday, total: Number(total), complete: Number(complete), durationSeconds: secs === "" ? null : Number(secs) });
+      const epoch = (value) => (value === "" ? null : Number(value));
+      const durationSeconds = trainingSettlementSeconds({
+        tickDate: yesterday, midnightFrom: midnightFrom || null, lastStageAt: epoch(lastStageAt),
+        eveningAt: Number(eveningAt), midnightAt: Number(midnightAt), lastRunAt: epoch(lastRunAt),
+      });
+      return classifyTraining({ tickDate: yesterday, total: Number(total), complete: Number(complete), durationSeconds });
     }),
     safe("Deploy verify", async () => {
       const data = await gh(`/repos/${repo}/actions/workflows/deploy-verify.yml/runs?branch=main&per_page=10`);

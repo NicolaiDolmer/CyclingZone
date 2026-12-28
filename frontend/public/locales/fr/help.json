@@ -52,7 +52,7 @@
       },
       "whatBoard": {
         "title": "Que fait la direction ?",
-        "text": "La direction fixe des objectifs à ton équipe et suit ta saison en direct : la satisfaction se met à jour après chaque week-end de course (elle bouge de 5 points au maximum par week-end) vers ce que donnerait une évaluation complète de la saison. La satisfaction détermine ton modificateur de sponsor, c'est-à-dire la part du revenu de sponsor qui est versée, et le modificateur suit la satisfaction en direct. Les conséquences dures (plafond salarial, restriction de signature, vente forcée) ne sont évaluées qu'à deux points de contrôle prévisibles : la mi-saison et la fin de saison. Tu ne peux pas être renvoyé ; les conséquences sont graduelles et toujours prévisibles. Tu peux suivre ça course par course dans les détails du plan sur la page Direction, où un historique week-end par week-end montre si la satisfaction a monté ou baissé et quel domaine d'objectif l'a fait bouger."
+        "text": "La direction fixe des objectifs à ton équipe et suit ta saison en direct : la satisfaction se met à jour après chaque week-end de course (elle bouge de 5 points au maximum par week-end) vers ce que donnerait une évaluation complète de la saison. La satisfaction détermine ton modificateur de sponsor, c'est-à-dire la part du revenu de sponsor qui est versée, et le modificateur suit la satisfaction en direct. Les conséquences dures (plafond salarial, restriction de signature, retrait du sponsor) ne sont évaluées qu'à deux points de contrôle prévisibles : la mi-saison et la fin de saison. Tu ne peux pas être renvoyé ; les conséquences sont graduelles et toujours prévisibles. Tu peux suivre ça course par course dans les détails du plan sur la page Direction, où un historique week-end par week-end montre si la satisfaction a monté ou baissé et quel domaine d'objectif l'a fait bouger."
       },
       "season1Baseline": {
         "title": "Ta direction est ouverte dès le premier jour",
@@ -75,7 +75,7 @@
         "text": "À la création de ton équipe, tu choisis l'un des 5 archétypes d'ADN de club avant que la direction ne soit constituée : équipe de formation scandinave, traditionaliste des classiques italiennes, commerciale axée sprint, héritage grimpeur français, polyvalent britannique. L'ADN agit sur trois choses : (1) les plans à 5 ans reçoivent un objectif de tradition supplémentaire (par exemple un podium dans une classique, Monuments inclus, pour italian_classics), (2) les objectifs qui correspondent aux priorités de l'ADN reçoivent un bonus et une pénalité de satisfaction renforcés, (3) les membres de la direction et les futurs changements de président penchent vers les archétypes correspondants. Tu peux encore changer ton ADN jusqu'à la fin de ta première saison ; après, il est verrouillé. Changer réattribue tes membres de la direction et la pondération des objectifs."
       },
       "consequenceTiers": {
-        "title": "Paliers de conséquences (6 niveaux)",
+        "title": "Paliers de conséquences (5 niveaux)",
         "rows": [
           [
             "Niveau",
@@ -99,16 +99,11 @@
           ],
           [
             "4",
-            "Satisfaction <15 %",
-            "Vente forcée : ton coureur de plus faible valeur est mis en vente automatiquement. Les coureurs à fort profil et ceux à très haute valeur de marché sont protégés."
-          ],
-          [
-            "5",
             "<10 % ou 2× expiration de plan sous 30 %",
             "Retrait du sponsor : −10 % de sponsor pendant une saison"
           ],
           [
-            "6 (positif)",
+            "5 (positif)",
             ">75 % de satisfaction + ≥75 % des objectifs atteints",
             "Offre de prime : +200 K pour un objectif supplémentaire"
           ]
@@ -556,7 +551,7 @@
       "seasonFlow": {
         "title": "Déroulement de la saison",
         "steps": [
-          "L'admin ferme la période des transferts et lance une nouvelle saison.",
+          "Au changement de saison, la saison se termine et la suivante s'ouvre juste après.",
           "Au début de la saison : les transferts en attente sont traités, l'argent du sponsor est versé en premier, puis les intérêts d'emprunt et les salaires sont déduits (chaque salaire est figé à la signature et ne change pas tant que tu ne signes ou ne prolonges pas à nouveau).",
           "Les courses sont simulées par le moteur de course de Cycling Zone, qui simule chaque étape et écrit automatiquement les résultats.",
           "À la fin de la saison : les points sont comptés, la prime de division est versée, la promotion/relégation est décidée (chaque saison), et les plans de la direction sont évalués. Les salaires et les intérêts ne sont plus déduits en fin de saison. Ils ont été déplacés au début de la saison suivante (v3.78)."
@@ -568,7 +563,7 @@
       },
       "raceCentre": {
         "title": "Centre des courses",
-        "text": "Le Centre des courses rassemble toutes les courses du jour sur une seule page. Tes propres courses viennent en premier : les courses en direct montrent la dernière action et une entrée Regarder en direct, les courses à venir montrent un compte à rebours et si ta composition est prête, et les courses terminées montrent le podium plus ton meilleur coureur. Un bandeau Autour des divisions en dessous montre les résultats du jour ailleurs. Tu le trouveras dans le menu sous Courses."
+        "text": "Le Centre des courses rassemble toutes les courses du jour sur une seule page. Ta course en direct est en haut avec le profil de l'étape. Sur les étapes en ligne, tu vois aussi l'écart avec le peloton et la position de tes coureurs. Sans course en direct, tu vois ta prochaine course et si ta composition est prête. Vient ensuite le reste de ta journée, et les courses terminées montrent les trois premiers et ton meilleur coureur. Sous Tu suis aussi, choisis les autres divisions à voir. Ouvre Autour des divisions pour toutes les autres courses du jour."
       },
       "finalKilometre": {
         "title": "Le dernier kilomètre",
@@ -1677,7 +1672,7 @@
           ],
           [
             "Saison commencée",
-            "L'admin a lancé une nouvelle saison"
+            "Une nouvelle saison a commencé"
           ],
           [
             "Résultats validés",
@@ -2388,7 +2383,7 @@
     },
     "boardUnsatisfiedConsequences": {
       "q": "Que se passe-t-il quand la direction est très mécontente, puis-je être renvoyé ?",
-      "a": "Tu ne peux pas être renvoyé. À mesure que la satisfaction baisse, la direction réagit graduellement : d'abord avec un plafond salarial, puis des restrictions de signature, une vente forcée et une pression sur le contrat de sponsor. Une vente forcée met en vente ton coureur non protégé de plus faible valeur à sa valeur de marché. Les coureurs à fort profil et ceux à très haute valeur de marché sont protégés. Tu peux voir les conséquences actives sur la page Direction, et les changements graves t'envoient une notification. Si la satisfaction remonte, les restrictions plus légères sont levées."
+      "a": "Tu ne peux pas être renvoyé. À mesure que la satisfaction baisse, la direction réagit graduellement : d'abord avec un plafond salarial, puis des restrictions de signature et une pression sur le contrat de sponsor. Une satisfaction faible ne t'oblige jamais à vendre un coureur. Tu peux voir les conséquences actives sur la page Direction, et les changements graves t'envoient une notification. Si la satisfaction remonte, les restrictions plus légères sont levées."
     },
     "bonusOffer": {
       "q": "Qu'est-ce que l'offre de prime que je viens de recevoir de la direction ?",

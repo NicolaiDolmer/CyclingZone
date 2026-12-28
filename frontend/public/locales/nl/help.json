@@ -52,7 +52,7 @@
       },
       "whatBoard": {
         "title": "Wat doet het bestuur?",
-        "text": "Het bestuur stelt doelen voor je team en volgt je seizoen live: de tevredenheid wordt nu na elk koersweekend bijgewerkt (hij beweegt maximaal 5 punten per weekend) richting wat een volledige seizoensbeoordeling zou geven. De tevredenheid bepaalt je sponsormodifier, oftewel hoeveel van de sponsorinkomsten wordt uitbetaald, en de modifier volgt de tevredenheid live. Harde gevolgen (salarisplafond, contracteerbeperking, gedwongen verkoop) worden alleen op twee voorspelbare controlemomenten beoordeeld: halverwege het seizoen en aan het eind van het seizoen. Je kunt niet worden ontslagen; gevolgen zijn gradueel en altijd voorspelbaar. Je kunt dit koers voor koers volgen in de plandetails op de pagina Bestuur, waar een weekend-voor-weekendgeschiedenis laat zien of de tevredenheid steeg of daalde en welk doelgebied daarvoor zorgde."
+        "text": "Het bestuur stelt doelen voor je team en volgt je seizoen live: de tevredenheid wordt nu na elk koersweekend bijgewerkt (hij beweegt maximaal 5 punten per weekend) richting wat een volledige seizoensbeoordeling zou geven. De tevredenheid bepaalt je sponsormodifier, oftewel hoeveel van de sponsorinkomsten wordt uitbetaald, en de modifier volgt de tevredenheid live. Harde gevolgen (salarisplafond, contracteerbeperking, sponsorterugtrekking) worden alleen op twee voorspelbare controlemomenten beoordeeld: halverwege het seizoen en aan het eind van het seizoen. Je kunt niet worden ontslagen; gevolgen zijn gradueel en altijd voorspelbaar. Je kunt dit koers voor koers volgen in de plandetails op de pagina Bestuur, waar een weekend-voor-weekendgeschiedenis laat zien of de tevredenheid steeg of daalde en welk doelgebied daarvoor zorgde."
       },
       "season1Baseline": {
         "title": "Je bestuur is open vanaf dag één",
@@ -75,7 +75,7 @@
         "text": "Wanneer je team wordt aangemaakt, kies je een van 5 club-DNA-archetypes voordat het bestuur wordt samengesteld: Scandinavisch ontwikkelteam, Italiaanse klassiekertraditionalist, Sprintgericht commercieel, Frans klimmerserfgoed, Britse allrounder. DNA beïnvloedt drie dingen: (1) plannen van 5 jaar krijgen een extra traditiedoel (bijvoorbeeld een podium in een klassieker, incl. Monuments, voor italian_classics), (2) doelen die bij de DNA-prioriteiten passen, krijgen een versterkte tevredenheidsbonus en straf, (3) bestuursleden en toekomstige voorzitterswissels neigen naar passende archetypes. Je kunt je DNA nog wijzigen tot je eerste seizoen eindigt; daarna ligt het vast. Overstappen wijst je bestuursleden en de weging van doelen opnieuw toe."
       },
       "consequenceTiers": {
-        "title": "Gevolgniveaus (6 lagen)",
+        "title": "Gevolgniveaus (5 lagen)",
         "rows": [
           [
             "Laag",
@@ -99,16 +99,11 @@
           ],
           [
             "4",
-            "Tevredenheid <15%",
-            "Gedwongen verkoop: je renner met de laagste waarde wordt automatisch te koop gezet. Renners met een groot profiel en renners met een zeer hoge marktwaarde zijn beschermd."
-          ],
-          [
-            "5",
             "<10% of 2× planverloop onder 30%",
             "Sponsorterugtrekking: −10% sponsor voor één seizoen"
           ],
           [
-            "6 (positief)",
+            "5 (positief)",
             ">75% tevredenheid + ≥75% van de doelen gehaald",
             "Bonusaanbod: +200K voor één extra doel"
           ]
@@ -556,7 +551,7 @@
       "seasonFlow": {
         "title": "Seizoensverloop",
         "steps": [
-          "De beheerder sluit de transferperiode en start een nieuw seizoen.",
+          "Bij de seizoenswissel eindigt het seizoen en gaat het volgende meteen daarna open.",
           "Bij de seizoensstart: lopende transfers worden verwerkt, sponsorgeld wordt als eerste uitbetaald, daarna worden leningrente en salarissen afgeschreven (elk salaris wordt bij het tekenen vastgezet en verandert niet tot je opnieuw tekent of verlengt).",
           "Koersen worden gereden door de koersmotor van Cycling Zone, die elke etappe simuleert en de uitslagen automatisch wegschrijft.",
           "Aan het einde van het seizoen: punten worden opgeteld, de divisiebonus wordt uitbetaald, promotie/degradatie wordt bepaald (elk seizoen) en bestuursplannen worden beoordeeld. Salarissen en rente worden niet meer aan het einde van het seizoen afgeschreven. Die zijn verplaatst naar de start van het volgende seizoen (v3.78)."
@@ -568,7 +563,7 @@
       },
       "raceCentre": {
         "title": "Koerscentrum",
-        "text": "Het Koerscentrum verzamelt alle koersen van vandaag op één pagina. Je eigen koersen komen eerst: live koersen tonen de laatste actie en een ingang Live kijken, komende koersen tonen een aftelling en of je opstelling klaar is, en afgelopen koersen tonen het podium plus je beste renner. Een strook Rond de divisies eronder toont de uitslagen van vandaag elders. Je vindt het in het menu onder Koersen."
+        "text": "Het Koerscentrum verzamelt alle koersen van vandaag op één pagina. Je live koers staat bovenaan met het etappeprofiel. In ritten in lijn zie je ook het verschil met het peloton en waar je renners rijden. Is er geen koers live, dan zie je je volgende koers en of je opstelling klaar is. Daarna volgt de rest van je dag, en afgelopen koersen tonen de top drie en je beste renner. Onder Je volgt ook kies je welke andere divisies je wilt zien. Open Rond de divisies voor alle andere koersen van vandaag."
       },
       "finalKilometre": {
         "title": "De laatste kilometer",
@@ -1677,7 +1672,7 @@
           ],
           [
             "Seizoen begonnen",
-            "De beheerder heeft een nieuw seizoen gestart"
+            "Er is een nieuw seizoen gestart"
           ],
           [
             "Uitslagen goedgekeurd",
@@ -1829,7 +1824,7 @@
       },
       "joinRaces": {
         "title": "Mijn jeugdteam heeft geen plek in een groep. Hoe doe ik mee?",
-        "text": "Open de pagina van het U23-team of Juniorenteam en druk op Deelnemen aan koersen op het tabblad Deelnemen. Je kunt je altijd inschrijven, en je inschrijving blijft staan tot je een plek krijgt of annuleert. Voor een plek heb je minstens 6 renners in dat team nodig die jong genoeg zijn voor zijn koersen. Geblesseerde renners tellen mee, een renner die naar een ander team vertrekt niet. Je neemt de plek van een AI-team over en begint met 0 punten. Is er nu geen plek vrij, dan kom je in de rij, en wie het langst wacht gaat voor. Een AI-team dat midden in een koers zit, houdt zijn plek tot de koers klaar is. Je kunt annuleren terwijl je wacht. Een team op Alleen trainen gaat naar Aan koersen deelnemen zodra het zijn plek krijgt."
+        "text": "Open de pagina van het U23-team of Juniorenteam en druk op Deelnemen aan koersen op het tabblad Deelnemen. Je kunt je altijd inschrijven, en je inschrijving blijft staan tot je een plek krijgt of annuleert. Voor een plek heb je minstens 6 renners in dat team nodig die jong genoeg zijn voor zijn koersen. Geblesseerde renners tellen mee, een renner die naar een ander team vertrekt, niet. Je neemt de plek van een AI-team over en begint met 0 punten. Is er nu geen plek vrij, dan kom je in de rij, en wie het langst wacht gaat voor. Een AI-team dat midden in een koers zit, houdt zijn plek tot de koers klaar is. Je kunt annuleren terwijl je wacht. Een team op Alleen trainen gaat naar Aan koersen deelnemen zodra het zijn plek krijgt."
       }
     },
     "facilities": {
@@ -2388,7 +2383,7 @@
     },
     "boardUnsatisfiedConsequences": {
       "q": "Wat gebeurt er als het bestuur zeer ontevreden is, kan ik worden ontslagen?",
-      "a": "Je kunt niet worden ontslagen. Naarmate de tevredenheid daalt, reageert het bestuur geleidelijk: eerst met een salarisplafond, dan beperkingen op aankopen, een gedwongen verkoop en druk op de sponsordeal. Een gedwongen verkoop zet je onbeschermde renner met de laagste waarde tegen marktwaarde te koop. Renners met een groot profiel en renners met een zeer hoge marktwaarde zijn beschermd. Je ziet actieve gevolgen op de pagina Bestuur, en ernstige veranderingen sturen je een melding. Als de tevredenheid weer stijgt, worden de lichtere beperkingen opgeheven."
+      "a": "Je kunt niet worden ontslagen. Naarmate de tevredenheid daalt, reageert het bestuur geleidelijk: eerst met een salarisplafond, dan beperkingen op aankopen en druk op de sponsordeal. Lage tevredenheid dwingt je nooit om een renner te verkopen. Je ziet actieve gevolgen op de pagina Bestuur, en ernstige veranderingen sturen je een melding. Als de tevredenheid weer stijgt, worden de lichtere beperkingen opgeheven."
     },
     "bonusOffer": {
       "q": "Wat is het bonusaanbod dat ik zojuist van het bestuur kreeg?",

@@ -31,16 +31,16 @@ I "Connect"-modalet:
 
 ### 3. Verificér
 
-Næste push der ændrer `database/2026-*.sql` triggerer workflow'et automatisk.
+Næste push der ændrer `database/YYYY-*.sql` triggerer workflow'et automatisk.
 Eller test med manual trigger:
 https://github.com/NicolaiDolmer/CyclingZone/actions/workflows/auto-migrate.yml
 → "Run workflow" → main → "Run workflow".
 
 ## Hvordan det virker
 
-1. **Trigger:** push til main hvor `database/2026-*.sql` er ændret (eller manuel dispatch).
+1. **Trigger:** push til main hvor `database/YYYY-*.sql` er ændret (eller manuel dispatch).
 2. **Wait 3 min:** frontend (Vercel) og backend skal være færdig-deployet før SQL kører — ellers race condition mellem ny migration og gammel kode.
-3. **Detect pending:** workflow lister local `database/2026-*.sql` filer og finder dem der ikke er i `schema_migrations` tabel (filename PK).
+3. **Detect pending:** workflow lister local `database/YYYY-*.sql` filer og finder dem der ikke er i `schema_migrations` tabel (filename PK).
 4. **Apply:** for hver pending — kør SQL via `psql` med `ON_ERROR_STOP=1` (fail-fast), insert filename i `schema_migrations`.
 5. **Concurrency:** group `auto-migrate-prod` sikrer at to runs ikke kollideret. `cancel-in-progress: false` betyder en kørende migration får lov til at færdiggøre selv hvis ny push ankommer.
 
@@ -62,7 +62,7 @@ INSERT INTO schema_migrations (filename) VALUES ('database/2026-05-04-yourfile.s
 ```
 
 **VIGTIGT — brug `database/`-prefix:** Auto-migrate skriver filename som `database/<file>.sql`
-(jf. `ls database/2026-*.sql` i workflow). Hvis du indsætter en record uden prefix
+(jf. `ls database/YYYY-*.sql` i workflow). Hvis du indsætter en record uden prefix
 (`'2026-05-04-yourfile.sql'`), vil auto-migrate ikke matche den og køre migrationen
 igen — resulterer i duplikat-record + Detector C-finding i feature-liveness auditen
 ([#478](https://github.com/NicolaiDolmer/CyclingZone/issues/478) postmortem). Idempotente migrations er safe at re-køre, men bookkeeping forbliver beskidt indtil duplikat slettes manuelt.
