@@ -1,4 +1,6 @@
 {
+  "version": "7.753",
+  "date": "2026-12-28",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Rigtig løbsdag i Sæson på telefon",
         "body": "Sæson på telefon viser nu samme løbsdag som resten af planlægningen. Tallet var én for lavt."
       },
-      "refs": [8419]
+      "refs": [
+        8419
+      ]
     }
   ]
 }
