@@ -48,7 +48,7 @@ function moveByArrow(e) {
   buttons[next].click();
 }
 
-export function Segmented({ label, value, onChange, options, className = "", arrowKeys = false, onActive = undefined }) {
+export function Segmented({ label, value, onChange, options, className = "", arrowKeys = false, onActive = /** @type {undefined | ((value: any) => void)} */ (undefined) }) {
   return (
     <div
       role="group"

@@ -802,10 +802,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   function putRidersBack(entries) {
     const rows = new Map(entries.map((e) => [e.row.rider_id, e.row]));
     detachBulkStages([activeStage]);
-    const written = writeShown9993(ownOrders[activeStage], order, { ...order, riders: (order.riders ?? []).map((r) => rows.get(r.rider_id) ?? r) });
+    const sn = /** @type {number} */ (activeStage);
+    const written = writeShown9993(ownOrders[sn], order, { ...order, riders: (order.riders ?? []).map((r) => rows.get(r.rider_id) ?? r) });
     // #9993: skjulte rollen hans egen plan, før han trykkede, er det den, der skal ligge i kladden igen.
     const drafts = new Map(entries.filter((e) => e.draft).map((e) => [e.row.rider_id, e.draft]));
-    const next = { ...ownOrders, [activeStage]: drafts.size ? { ...written, riders: (written.riders ?? []).map((r) => drafts.get(r.rider_id) ?? r) } : written };
+    const next = { ...ownOrders, [sn]: drafts.size ? { ...written, riders: (written.riders ?? []).map((r) => drafts.get(r.rider_id) ?? r) } : written };
     setOrdersByStage(next);
     setWantedWhen((all) => {
       const kept = { ...all };
@@ -848,7 +849,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       setStatus("saving");
       const fresh = await load();
       if (!fresh) { setReloadFailed(true); setStatus(before); return; }
-      saved = fresh;
+      saved = /** @type {Exclude<typeof fresh, boolean>} */ (fresh);
       stages = stages.filter((sn) => !savedAsDrafted(sn, fresh)); // nåede gemmet frem, er etapen ikke kasseret
     } else {
       setDraftMatrix(saved.matrix);
@@ -1791,7 +1792,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             const withAttack = attackPlace ? planWithAttack7884(next, attackPlace, planRoute) : null;
             const write = (o) => (withAttack ? setRiderPlan7884(o, id, withAttack) : setRiderPlan(o, id, next));
             if (row) {
-              const remembered = rememberEffort({ memory, before: row, draft: ownOrders[activeStage]?.riders?.find((r) => r.rider_id === id) ?? null, after: write({ riders: [row] }).riders[0], shown: level, team: medium, role, route: planRoute, wanted, pick: picked });
+              const draftRow = ownOrders[/** @type {number} */ (activeStage)]?.riders?.find((r) => r.rider_id === id);
+              const remembered = rememberEffort({ memory, before: row, draft: draftRow ?? null, after: write({ riders: [row] }).riders[0], shown: level, team: medium, role, route: planRoute, wanted, pick: picked });
               setEffortMemory((all) => ({ ...all, [whenId]: remembered }));
             }
             updateOrder(write);

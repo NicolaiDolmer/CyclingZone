@@ -227,7 +227,7 @@
       "mixed": "{count, plural, one {Choix effacé pour # coureur} other {Choix effacés pour # coureurs}}",
       "normal": "{count, plural, one {# coureur mis en Normal} other {# coureurs mis en Normal}}"
     },
-    "doneShort": "{count, plural, one {# remis} other {# remis}}",
+    "doneShort": "{count} remis",
     "undo": "Rétablir",
     "discard": "Annuler",
     "discardTactics": "Annuler la tactique",
