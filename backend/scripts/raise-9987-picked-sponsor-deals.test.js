@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmdirSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { applyRaises, assertUntil, buildNotice, notifyRaised, planRaises, restoreRaises } from "./raise-9987-picked-sponsor-deals.js";
+import { applyRaises, assertUntil, onlyApproved, planRaises, restoreRaises } from "./raise-9987-picked-sponsor-deals.js";
 import { generateOffers } from "../lib/sponsorOffers.js";
 import { renownTarget } from "../lib/renownEngine.js";
 
@@ -31,19 +31,14 @@ function deal(teamId, variant, target, over = {}) {
 const plan = (contracts) => planRaises({ contracts, standings: STANDINGS, seasonNumber: SEASON, calendarDays: DAYS, until: UNTIL });
 
 // Lille falsk database: update rammer kun rækker, der opfylder alle eq-betingelser.
-function fakeDb(rows, users = {}) {
+function fakeDb(rows) {
   return {
     from(table) {
       let patch = null;
-      let ids = null;
       const eq = [];
       const run = () => {
-        const source = {
-          teams: rows.map((r) => ({ id: r.team_id, user_id: users[r.team_id]?.id ?? null })),
-          users: Object.values(users),
-          sponsor_contracts: rows,
-        }[table];
-        const hit = source.filter((r) => eq.every(([k, v]) => r[k] === v) && (!ids || ids.includes(r.id)));
+        assert.equal(table, "sponsor_contracts", "scriptet må kun røre sponsoraftaler");
+        const hit = rows.filter((r) => eq.every(([k, v]) => r[k] === v));
         if (patch) hit.forEach((r) => Object.assign(r, patch));
         return { data: structuredClone(hit), error: null };
       };
@@ -51,7 +46,6 @@ function fakeDb(rows, users = {}) {
         select: () => q,
         update: (p) => { patch = p; return q; },
         eq: (k, v) => { eq.push([k, v]); return q; },
-        in: (_k, v) => { ids = v; return q; },
         then: (ok, no) => Promise.resolve(run()).then(ok, no),
       };
       return q;
@@ -141,46 +135,19 @@ test("tilbagerulning giver præcis de gamle tal", () => withFile(async (file) =>
   assert.deepEqual(rows, original);
 }));
 
-test("besked går kun til hold, hvis aftale faktisk er hævet, på deres sprog", () => withFile(async (file) => {
-  const rows = [deal("best", "ambition", FLAT), deal("mid", "safe", FLAT)];
-  const users = { best: { id: "u1", language: "da" }, mid: { id: "u2", language: "fr" } };
-  const { raises } = plan(structuredClone(rows));
-  rows[1].status = "replaced";
-  const supabase = fakeDb(rows, users);
-  await applyRaises({ supabase, raises, backupFile: file });
-  const sent = [];
-  const notify = async (notice) => { sent.push(notice); return { delivered: true }; };
-  const dry = await notifyRaised({ supabase, backupFile: file, dryRun: true, notify });
-  assert.equal(sent.length, 0);
-  assert.equal(dry.recipients, 1);
-  await notifyRaised({ supabase, backupFile: file, dryRun: false, notify });
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].userId, "u1");
-  assert.match(sent[0].title, /sponsoraftale/);
-}));
-
-test("beskeden nævner kun bonus, når aftalen har en", () => {
-  const [withBonus] = plan([deal("best", "ambition", FLAT)]).raises;
-  const [without] = plan([deal("best", "safe", FLAT)]).raises;
-  assert.match(buildNotice(withBonus, "en").message, /bonus/);
-  assert.doesNotMatch(buildNotice(without, "en").message, /bonus/);
-  assert.match(buildNotice(without, "da").message, /368\.000/);
-  assert.match(buildNotice(without, "en").message, /368,000/);
-});
-
 test("en aftale over grundprisen markeres, så ejeren kan se den i listen", () => {
   assert.equal(plan([deal("best", "safe", FLAT)]).raises[0].was_flat_price, true);
   assert.equal(plan([deal("best", "safe", Math.round(FLAT * 1.1))]).raises[0].was_flat_price, false);
 });
 
-test("beskeden siger kun, at løbsdagspengene stiger, når de gør det", () => {
-  const [raise] = plan([deal("best", "ambition", FLAT)]).raises;
-  const sameRate = { ...raise, after: { ...raise.after, per_race_day_rate: raise.before.per_race_day_rate } };
-  assert.match(buildNotice(raise, "en").message, /pay per race day and the bonus go up too/);
-  assert.match(buildNotice(sameRate, "en").message, /The bonus goes up too/);
-  assert.match(buildNotice(sameRate, "da").message, /Bonussen stiger også/);
-  const nothingElse = { ...sameRate, after: { ...sameRate.after, bonus_clauses: raise.before.bonus_clauses } };
-  assert.doesNotMatch(buildNotice(nothingElse, "en").message, /up too/);
+test("kun aftaler på ejerens godkendte liste hæves, og kun med præcis de beløb, ejeren har set", () => {
+  const { raises } = plan([deal("best", "safe", FLAT), deal("mid", "safe", FLAT)]);
+  assert.equal(raises.length, 2);
+  // jsonb giver ikke nødvendigvis nøglerne i samme rækkefølge, så listen læses fra en fil.
+  const seen = JSON.parse(JSON.stringify([raises[0]]));
+  assert.deepEqual(onlyApproved(raises, seen), { approved: [raises[0]], notApproved: [raises[1]] });
+  seen[0].after.guaranteed_base += 1;
+  assert.deepEqual(onlyApproved(raises, seen), { approved: [], notApproved: raises });
 });
 
 test("tidspunktet skal have tidszone og må ikke ligge i fremtiden", () => {

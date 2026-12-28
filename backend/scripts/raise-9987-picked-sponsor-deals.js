@@ -10,9 +10,10 @@
 // Kører ALDRIG mod driften uden ejerens ja til den præcise liste. Fra backend/:
 //   node scripts/raise-9987-picked-sponsor-deals.js --season 8
 //       tørkørsel (standard): viser listen og skriver intet
-//   ... --season 8 --until <tidspunkt, rettelsen kom ud> --backup <privat fil> --apply
-//       hæver. Backupfilen skrives først og må ikke findes i forvejen.
-//   ... --backup <fil> --notify [--apply]      besked til de hold, der er hævet
+//   ... --season 8 --until <tidspunkt, rettelsen kom ud> --approved <godkendt liste> --backup <privat fil> --apply
+//       hæver kun de aftaler, ejeren har godkendt, med præcis de beløb. Resten står som
+//       notApproved. Backupfilen skrives først og må ikke findes i forvejen. Den godkendte
+//       liste er JSON fra en tørkørsel. Tørkørslen kan også få --approved og viser det samme.
 //   ... --backup <fil> --restore [--apply]     ruller tilbage
 // --apply kræver desuden RAISE_9987_OWNER_ACK=true.
 //
@@ -28,12 +29,11 @@ import dotenv from "dotenv";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 
 import { renownTarget } from "../lib/renownEngine.js";
 import { generateOffers, FULL_CALENDAR_DAYS } from "../lib/sponsorOffers.js";
 import { fetchAllRows } from "../lib/supabasePagination.js";
-import { notifyUser } from "../lib/notificationService.js";
 
 const pricesOf = (row) => ({
   guaranteed_base: row.guaranteed_base,
@@ -105,7 +105,17 @@ async function swapPrices(supabase, contractId, from, to) {
   return (data ?? []).length === 1;
 }
 
-const readBackup = (file) => JSON.parse(readFileSync(file, "utf8")).raises;
+/** Ejeren har godkendt en bestemt liste. Nye hold og ændrede beløb skal han se først. */
+export function onlyApproved(raises, approvedList) {
+  const seen = new Map(approvedList.map((raise) => [raise.contract_id, raise]));
+  const ok = (raise) => {
+    const match = seen.get(raise.contract_id);
+    return Boolean(match) && isDeepStrictEqual(raise.before, match.before) && isDeepStrictEqual(raise.after, match.after);
+  };
+  return { approved: raises.filter(ok), notApproved: raises.filter((raise) => !ok(raise)) };
+}
+
+const readRaises = (file) => JSON.parse(readFileSync(file, "utf8")).raises;
 
 export async function applyRaises({ supabase, raises, backupFile }) {
   // "wx": en backup overskrives aldrig. Den skrives, før den første aftale ændres.
@@ -122,71 +132,11 @@ export async function applyRaises({ supabase, raises, backupFile }) {
 export async function restoreRaises({ supabase, backupFile }) {
   const restored = [];
   const changedMeanwhile = [];
-  for (const raise of readBackup(backupFile)) {
+  for (const raise of readRaises(backupFile)) {
     const ok = await swapPrices(supabase, raise.contract_id, raise.after, raise.before);
     (ok ? restored : changedMeanwhile).push(raise.contract_id);
   }
   return { restored, changedMeanwhile };
-}
-
-export function buildNotice(raise, language) {
-  const da = language === "da";
-  const cz = (amount) => Number(amount).toLocaleString(da ? "da-DK" : "en-US");
-  const from = cz(raise.before.guaranteed_base);
-  const to = cz(raise.after.guaranteed_base);
-  const rate = raise.after.per_race_day_rate > raise.before.per_race_day_rate;
-  const bonus = raise.after.bonus_clauses.some((clause, i) => clause.amount > raise.before.bonus_clauses[i].amount);
-  const also = rate && bonus
-    ? { da: "Pengene pr. løbsdag og bonussen stiger også. ", en: "The pay per race day and the bonus go up too. " }
-    : rate
-      ? { da: "Pengene pr. løbsdag stiger også. ", en: "The pay per race day goes up too. " }
-      : bonus
-        ? { da: "Bonussen stiger også. ", en: "The bonus goes up too. " }
-        : { da: "", en: "" };
-  return da
-    ? {
-        title: `Din sponsoraftale til sæson ${raise.season} er sat op`,
-        message: `Din aftale med ${raise.sponsor_name} var for lav, fordi den ikke talte dit resultat fra sidste sæson med. `
-          + `Garantien stiger fra ${from} til ${to} CZ$ pr. sæson. ${also.da}`
-          + "Sponsoren og aftalens type er de samme, og du skal ikke gøre noget.",
-      }
-    : {
-        title: `Your sponsor deal for season ${raise.season} has gone up`,
-        message: `Your deal with ${raise.sponsor_name} was too low because it left out your result from last season. `
-          + `The guarantee goes from ${from} to ${to} CZ$ per season. ${also.en}`
-          + "The sponsor and the type of deal are the same, and there is nothing you need to do.",
-      };
-}
-
-export async function notifyRaised({ supabase, backupFile, dryRun = true, notify = notifyUser }) {
-  const raises = readBackup(backupFile);
-  const load = async (table, columns, ids) => {
-    const { data, error } = await supabase.from(table).select(columns).in("id", ids);
-    if (error) throw error;
-    return new Map((data ?? []).map((row) => [row.id, row]));
-  };
-  const contracts = await load("sponsor_contracts", "id, status, guaranteed_base", raises.map((r) => r.contract_id));
-  const teams = await load("teams", "id, user_id", raises.map((r) => r.team_id));
-  const users = await load("users", "id, language", [...teams.values()].map((t) => t.user_id).filter(Boolean));
-
-  const notices = raises
-    .filter((r) => {
-      const now = contracts.get(r.contract_id);
-      return now?.status === "pending" && now.guaranteed_base === r.after.guaranteed_base && teams.get(r.team_id)?.user_id;
-    })
-    .map((r) => {
-      const userId = teams.get(r.team_id).user_id;
-      return { userId, ...buildNotice(r, users.get(userId)?.language) };
-    });
-  const stats = { dryRun, recipients: notices.length, delivered: 0, deduped: 0, notices };
-  if (dryRun) return stats;
-  for (const { userId, title, message } of notices) {
-    // notifyUser springer en ens besked over inden for et døgn, så en gentaget kørsel spammer ikke.
-    const res = await notify({ supabase, userId, type: "admin_notice", title, message, relatedId: null });
-    if (res?.delivered) stats.delivered += 1;
-    else if (res?.deduped) stats.deduped += 1;
-  }
-  return stats;
 }
 
 async function loadInputs(supabase, seasonNumber) {
@@ -222,7 +172,7 @@ async function main() {
       until: { type: "string" },
       backup: { type: "string" },
       apply: { type: "boolean", default: false },
-      notify: { type: "boolean", default: false },
+      approved: { type: "string" },
       restore: { type: "boolean", default: false },
     },
   });
@@ -232,21 +182,24 @@ async function main() {
   if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) throw new Error("Mangler SUPABASE_URL eller SUPABASE_SERVICE_KEY");
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
-  if (values.notify || values.restore) {
-    if (!values.backup || (values.notify && values.restore)) throw new Error("Vælg --notify eller --restore, og angiv --backup");
-    if (values.notify) return notifyRaised({ supabase, backupFile: values.backup, dryRun: !values.apply });
+  if (values.restore) {
+    if (!values.backup) throw new Error("--restore kræver --backup");
     return values.apply
       ? restoreRaises({ supabase, backupFile: values.backup })
-      : { dryRun: true, wouldRestore: readBackup(values.backup) };
+      : { dryRun: true, wouldRestore: readRaises(values.backup) };
   }
 
   const seasonNumber = Number(values.season);
   if (!Number.isInteger(seasonNumber)) throw new Error("Angiv --season");
   if (values.until) assertUntil(values.until);
   const plan = planRaises({ ...(await loadInputs(supabase, seasonNumber)), seasonNumber, until: values.until ?? null });
-  if (!values.apply) return { dryRun: true, ...plan };
-  if (!values.until || !values.backup) throw new Error("--apply kræver både --until og --backup");
-  return { ...(await applyRaises({ supabase, raises: plan.raises, backupFile: values.backup })), untouched: plan.untouched };
+  const { approved, notApproved } = values.approved
+    ? onlyApproved(plan.raises, readRaises(values.approved))
+    : { approved: plan.raises, notApproved: [] };
+  if (!values.apply) return { dryRun: true, raises: approved, notApproved, untouched: plan.untouched };
+  if (!values.until || !values.backup || !values.approved) throw new Error("--apply kræver --until, --approved og --backup");
+  const result = await applyRaises({ supabase, raises: approved, backupFile: values.backup });
+  return { ...result, notApproved, untouched: plan.untouched };
 }
 
 if (process.argv[1] && process.argv[1].endsWith("raise-9987-picked-sponsor-deals.js")) {

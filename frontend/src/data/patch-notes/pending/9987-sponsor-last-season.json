@@ -7,12 +7,12 @@
       "topic": "Sponsors",
       "area": "economy",
       "en": {
-        "title": "Sponsor offers follow your last completed season",
-        "body": "Offers for next season were too low for many teams, because they were based on a season that had only just started. Your last completed season now sets the price all season, and you get the same price if you don't choose. Results in the running season count after the season change."
+        "title": "Sponsor offers count last season's results again",
+        "body": "Offers for next season were too low for many teams, because they left out last season's results. Your last completed season now sets the price all season, and you get the same price if you don't choose. Deals already picked for season 8 will be raised to the right price, so you don't need to pick again."
       },
       "da": {
-        "title": "Sponsortilbud følger din sidste afsluttede sæson",
-        "body": "Tilbuddene til næste sæson var for lave for mange hold, fordi de blev regnet ud fra en sæson, der lige var begyndt. Nu bestemmer din sidste afsluttede sæson prisen hele sæsonen, og du får samme pris, hvis du ikke vælger. Resultater i den igangværende sæson tæller efter sæsonskiftet."
+        "title": "Sponsortilbud tæller igen sidste sæsons resultat",
+        "body": "Tilbuddene til næste sæson var for lave for mange hold, fordi sidste sæsons resultat ikke talte med. Nu bestemmer din sidste afsluttede sæson prisen hele sæsonen, og du får samme pris, hvis du ikke vælger. Aftaler, der allerede er valgt til sæson 8, bliver sat op til den rigtige pris, så du skal ikke vælge igen."
       },
       "refs": [
         9987
