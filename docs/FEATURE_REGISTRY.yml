@@ -236,6 +236,20 @@ features:
     decision: goer-faerdigt
     decide_by: 2027-01-05
 
+  - id: race-captain-bunch-sprint-9895
+    area: race-engine
+    title_en: The captain sprints when the stage suits him
+    title_da: Kaptajnen spurter, når etapen passer ham
+    state: building
+    flag: captain_bunch_sprint_9895
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 9895
+    verified: 2026-12-26
+    # Fuld note: Slukket. Mangler: assistentens forslag, rollekort og Hjælp.
+    note: "Slukket."
+    decision: goer-faerdigt
+    decide_by: 2027-01-05
+
   - id: race-time-limit-fatigue-7715
     area: race-engine
     title_en: Tired riders can miss the time limit, with a warning

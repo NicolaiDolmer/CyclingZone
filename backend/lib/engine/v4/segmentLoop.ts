@@ -110,6 +110,7 @@ import { longAttackStep7884 } from "./mechanics/longAttack7884.ts"; // #8828 (sl
 import { applyDayForm6649, dayForm6649Events, dayForm6649On } from "./mechanics/dayForm6649.ts"; // #6649
 import { breakawayCurve6912On } from "./mechanics/breakawayCurve6912.ts"; // #6912
 import { breakawayHold6912For } from "./mechanics/breakawayHold6912.ts"; // #6912
+import { captainBunchSprint9895On } from "./mechanics/captainSprint9895.ts"; // #9895
 import { hillyFinish8189On } from "./mechanics/hillyFinish8189.ts"; // #8189
 import { finalKmTerrainPiece7383, isFinalKmBoundary7383, routeWithFinalKmBoundary7383 } from "./adapters/finalKmBoundary7383.ts"; // #7383
 
@@ -1578,7 +1579,9 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       const preFinaleGroups = state.groups;
       const planFinale = stagePlan ? advanceStagePlanAtFinish(stagePlan, { state, segment, entrants: baseEntrantsById }) : null; // #7333
       if (planFinale) timeline.push(...planFinale.events);
-      const result = hooks.finale(state, planFinale ? { ...ctx, entrants: planFinale.entrants } : ctx);
+      // #9895 (slukket = udeladt): opgaverne EFTER finaleskiftet, ikke dem fra segmentets start.
+      const captain9895 = captainBunchSprint9895On(input) ? { captainBunchSprint9895: { tasks: stagePlan ? stagePlanCurrentTasks(stagePlan, follower) : {} } } : null;
+      const result = hooks.finale(state, planFinale || captain9895 ? { ...ctx, ...(planFinale ? { entrants: planFinale.entrants } : {}), ...captain9895 } : ctx);
       acceptMovement(result);
       finaleTrace = { entryGroups: lastSegmentEntryGroups, preFinaleGroups, postFinaleGroups: state.groups };
     }
