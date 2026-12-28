@@ -1,4 +1,6 @@
 {
+  "version": "7.761",
+  "date": "2026-12-28",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Taktikken bliver gemt efter et rolleskift",
         "body": "Giv en rytter en ny rolle, og din taktik bliver gemt i første forsøg. Passer hans gamle opgave ikke til den nye rolle, får han rollens foreslåede plan, og du ser den, før du gemmer. Dine andre ryttere beholder deres planer."
       },
-      "refs": [9993]
+      "refs": [
+        9993
+      ]
     }
   ]
 }
