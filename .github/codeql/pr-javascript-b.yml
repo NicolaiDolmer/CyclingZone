@@ -11,7 +11,7 @@ query-filters:
   - exclude:
       query path:
         - /^(Performance|AngularJS|RegExp|Security\/CWE-0[0-8][0-9])\//
-        - /^Security\/CWE-([3-9][0-9][0-9]|1[0-9][0-9][0-9])\//
+        - /^Security\/CWE-([7-9][0-9][0-9]|1[0-9][0-9][0-9])\//
 
 paths-ignore:
   - 'docs/**'
