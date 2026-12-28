@@ -15,6 +15,8 @@ export interface StageListScene {
   longName?: boolean;
   /** Navne og hold så lange som de længste i spillet, og ikonet til rytterkortet foran navnet. */
   fullNames?: boolean;
+  /** Holdkonkurrencen har tider og point. */
+  teamPoints?: boolean;
   /** Historie-mærker og dagsform ved din første rytter. */
   tags?: boolean;
   shield?: boolean;
@@ -65,7 +67,7 @@ function build(scene: StageListScene) {
     finish_time: i === 0 ? "4:02:10" : mmss(Math.floor(i / 4) * 9), points_earned: i < 25 ? Math.max(1, 60 - i * 2) : 0,
     prize_money: 0, in_breakaway: false, breakaway_caught: false, rider: r,
   });
-  const team = (id: string, name: string, i: number) => ({ id: `team-${id}`, race_id: RACE_ID, stage_number: 1, result_type: "team", rank: i + 1, rider_id: null, rider_name: null, team_id: id, team_name: name, finish_time: null, points_earned: 0, prize_money: 0, rider: null, team: { id, name } });
+  const team = (id: string, name: string, i: number) => ({ id: `team-${id}`, race_id: RACE_ID, stage_number: 1, result_type: "team", rank: i + 1, rider_id: null, rider_name: null, team_id: id, team_name: name, finish_time: scene.teamPoints ? (i ? "+0:12" : "12:06:30") : null, points_earned: scene.teamPoints ? 120 - i : 0, prize_money: 0, rider: null, team: { id, name } });
   const types = scene.gcOnly ? ["gc"] : ["stage", "gc"];
   const results = [
     ...types.flatMap((type) => field.map((r, i) => row(type, r, i))),

@@ -2539,7 +2539,7 @@ function ResultEntityCell({ row, highlightWinner, isMine, t, moments, stageNumbe
   const isWinner = highlightWinner && row.rank === 1;
   if (entity.kind === "team") {
     return (
-      <span className="inline-flex items-center gap-2">
+      <span className="inline-flex flex-wrap items-center gap-x-2">
         <TeamLink id={entity.linkId}
           className={`hover:text-cz-accent-t transition-colors ${isWinner ? "text-cz-accent-t font-semibold" : "text-cz-1"}`}>
           {entity.name || "—"}
@@ -2597,6 +2597,8 @@ function V6ResultsControlsSpace() {
 // værdi pr. celle. Står listen ved siden af højre spalte og er bred, er luften som før. På en tablet er rækkerne
 // som før (36 px, dine egne 44 px på grund af knappen). Rækker med én linje (Hold) er heller ikke højere end før.
 const RESULT_CELL = "h-11 py-1 @min-[32rem]/results:h-9 @min-[32rem]/results:not-pointer-coarse:h-[33px] @4xl/page:@2xl/results:py-2";
+/** En tabel i et smalt kort (Holdkonkurrence i højre spalte): mindre luft, så point og overskrift ikke skæres af. */
+const NARROW_CARD = "@max-[26rem]/results:[&_:is(td,th)]:px-1.5 @max-[26rem]/results:[&_tr>*:first-child]:ps-3 @max-[26rem]/results:[&_tr>*:last-child]:pe-3";
 const SINGLE_LINE_CELL = "h-9 py-1 @min-[32rem]/results:not-pointer-coarse:h-[33px] @4xl/page:@2xl/results:py-2";
 const NAME_LINE = "leading-[18px] @min-[32rem]/results:leading-5";
 /** Navnet får plads før de andre kolonner (TASTE P21): i tabellen bryder kun et navn på over 24 tegn (det længste i spillet har 23). */
@@ -2750,13 +2752,13 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
   const wideCell = searchable ? "@min-[32rem]/results:table-cell" : "sm:table-cell";
   const cell = !searchable ? "py-2" : isRiderList ? RESULT_CELL : SINGLE_LINE_CELL;
   // Mindre luft mellem kolonnerne, undtagen i den brede liste ved siden af højre spalte, så navn og hold bliver på én linje.
-  const tight = searchable ? "@max-[32rem]/results:[&_tr>*:first-child]:ps-2 @max-[32rem]/results:[&_tr>*:first-child]:pe-0 @max-[32rem]/results:[&_tr>*:last-child]:pe-2 @min-[32rem]/results:@max-2xl/results:[&_:is(td,th)]:px-1.5 @min-[32rem]/results:@max-2xl/results:[&_tr>*:first-child]:ps-3 @min-[32rem]/results:@max-2xl/results:[&_tr>*:last-child]:pe-3 @max-4xl/page:@min-[32rem]/results:[&_:is(td,th)]:px-1.5 @max-4xl/page:@min-[32rem]/results:[&_tr>*:first-child]:ps-3 @max-4xl/page:@min-[32rem]/results:[&_tr>*:last-child]:pe-3" : "";
+  const tight = searchable ? "@max-[32rem]/results:[&_tr>*:first-child]:ps-2 @max-[32rem]/results:[&_tr>*:first-child]:pe-0 @max-[32rem]/results:[&_tr>*:last-child]:pe-2 @min-[32rem]/results:@max-2xl/results:[&_:is(td,th)]:px-1.5 @min-[32rem]/results:@max-2xl/results:[&_tr>*:first-child]:ps-3 @min-[32rem]/results:@max-2xl/results:[&_tr>*:last-child]:pe-3 @max-4xl/page:@min-[32rem]/results:[&_:is(td,th)]:px-1.5 @max-4xl/page:@min-[32rem]/results:[&_tr>*:first-child]:ps-3 @max-4xl/page:@min-[32rem]/results:[&_tr>*:last-child]:pe-3" : NARROW_CARD;
   // Den korte overskrift står, til listen er bred ved siden af højre spalte.
-  const shortHead = searchable ? "@4xl/page:@2xl/results:hidden" : "sm:hidden";
-  const fullHead = searchable ? "@4xl/page:@2xl/results:inline" : "sm:inline";
+  const shortHead = searchable ? "@4xl/page:@2xl/results:hidden" : "sm:@min-[26rem]/results:hidden";
+  const fullHead = searchable ? "@4xl/page:@2xl/results:inline" : "sm:@min-[26rem]/results:inline";
   // Trøjepoint må ikke læses som præmiepoint (#3913), så det hele ord står i hver tabelform.
-  const shortJersey = searchable ? "@min-[32rem]/results:hidden" : "sm:hidden";
-  const fullJersey = searchable ? "@min-[32rem]/results:inline" : "sm:inline";
+  const shortJersey = searchable ? "@min-[32rem]/results:hidden" : shortHead;
+  const fullJersey = searchable ? "@min-[32rem]/results:inline" : fullHead;
   const teamText = searchable ? "leading-[15px] @max-2xl/results:whitespace-normal" : "";
   const resultRow = (r) => {
     const isWinner = highlightWinner && r.rank === 1;
@@ -2923,7 +2925,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
       {totalCount === 0 ? (
         searchable && isFiltering(mineControls.shown) ? <Suspense fallback={null}><V6ResultsNoMatch /></Suspense> : <p className="text-center text-cz-3 text-sm py-6">{t("detail.noResults")}</p>
       ) : (
-        <div className={searchable ? "@container/results max-sm:-mx-4 max-sm:last:-mb-4" : undefined}><div className={`${WRAP} ${searchable ? "max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0" : ""}`}>
+        <div className={`@container/results ${searchable ? "max-sm:-mx-4 max-sm:last:-mb-4" : ""}`}><div className={`${WRAP} ${searchable ? "max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0" : ""}`}>
           {/* #8501: foldet står top 10 og alle dine ryttere uden lodret rul; kun hele listen ruller i boksen. */}
           <div className={view?.collapsed ? "overflow-x-auto" : SCROLLER}>
             <table data-sort-exempt="Loebsresultat, sorteret paa placering (rank)" className={`w-full text-sm ${tight}`}>

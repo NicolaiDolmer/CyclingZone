@@ -245,6 +245,16 @@ test("smal computer: Hvorfor?-kolonnen findes ikke, når historien mangler", asy
   await expect(list(page).getByRole("columnheader", { name: "Hvorfor?" })).toHaveCount(0);
 });
 
+test("Holdkonkurrence: point og overskrift skæres ikke af i den smalle spalte", async ({ page }) => {
+  await openStageResults(page, { oneDay: true, mine: [3], teamPoints: true });
+  const team = page.locator("table").filter({ hasText: "12:06:30" });
+  for (const width of [390, 1024, 1168, 1208, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(team.getByText("120 pt")).toBeVisible();
+    await expect.poll(() => team.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
 test("mærker og dagsform må bryde, så listen aldrig ruller til siden", async ({ page }) => {
   await openStageResults(page, { mine: [7, 17], fullNames: true, tags: true });
   for (const width of [360, 641, 1024, 1280, 1440]) {
