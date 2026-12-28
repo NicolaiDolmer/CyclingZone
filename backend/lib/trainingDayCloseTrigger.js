@@ -58,6 +58,7 @@ import { isTrainingConditionPerDateEnabled } from './trainingDateConditionFlag.j
 import { isLegacyCalendarTickTeam, runNormalizedTrainingDateSweep } from './trainingDateClose.js';
 import { isCalendarTickAiOnly } from './trainingCalendarTickFlag.js'; // #6110 ejer 19/11
 import { startRaceSessionSettlementAfterStages } from './trainingSettleRaceSession7982.js';
+import { withFixedDateGameDays } from './trainingFixedDateDays9727.js';
 import { captureException as sentryCapture } from "./sentry.js"; // #8914
 import { trainingDateContractApplies } from "./trainingCalendarGuard8914.js"; // #8914
 import { isSeniorSquadRow, withSeniorSquadScope } from "./squads.js"; // #8914
@@ -575,7 +576,23 @@ export async function resolveDayCloseStatus({
     const { data: races, error: racesError } = await loadDayCloseRaces(supabase, seasonId, divisionId);
     if (racesError) return { ...empty, reason: "races_error" };
     const raceRows = races ?? [];
-    if (!raceRows.length) return { closed: true, reason: "no_races", gameDays: [], pending: 0 };
+    // #9727: samme datoregel som sweepen og "Traen nu", ogsaa for en ny gruppe uden etape i dag.
+    // Fejler opslaget, gaelder etapernes egne dage: faerre dage er den sikre side (se ovenfor).
+    const withDateDays = async (stages, gameDaysByDivision) => {
+      try {
+        return await withFixedDateGameDays({
+          supabase, season: { id: seasonId, number: seasonNumber ?? undefined }, tickDate: copenhagenDateString(now),
+          races: raceRows, divisionIds: divisionId ? [divisionId] : null, stages, gameDaysByDivision,
+        });
+      } catch (error) {
+        captureExceptionFn?.(error, { tags: { flow: "training_day_close_status", read: "fixed_date_days" } });
+        return gameDaysByDivision;
+      }
+    };
+    if (!raceRows.length) {
+      const own = divisionId ? (await withDateDays([], new Map())).get(divisionId) : null;
+      return { closed: true, reason: "no_races", gameDays: own ?? [], pending: 0 };
+    }
 
     const raceById = new Map(raceRows.map((r) => [r.id, r]));
 
@@ -624,9 +641,8 @@ export async function resolveDayCloseStatus({
         return Number.isFinite(n) ? resolveCalendarRaceDayTarget({ seasonNumber: n }) : null;
       },
     });
-    const gameDays = [...new Set(
-      [...spansByDivision.values()].flatMap((s) => s.gameDays),
-    )].sort((a, b) => a - b);
+    const daysByDivision = await withDateDays(todaysStages, new Map([...spansByDivision].map(([id, span]) => [id, span.gameDays])));
+    const gameDays = [...new Set([...daysByDivision.values()].flat())].sort((a, b) => a - b);
 
     const stageContext = includeStages ? {
       stages: todaysStages,
@@ -1198,7 +1214,7 @@ export async function dryRunTomorrowTrainingDate({ supabase, now = new Date(), m
   const empty = { tickDate, breaches: [], perDateSkippedGameDays: [] };
 
   const { data: season, error: seasonError } = await supabase
-    .from("seasons").select("id, number").eq("status", "active").maybeSingle();
+    .from("seasons").select("id, number, start_date").eq("status", "active").maybeSingle();
   if (seasonError) throw new Error(`seasons: ${seasonError.message}`);
   if (!season) return { ran: false, skipped: "no_active_season", ...empty };
 
@@ -1252,22 +1268,30 @@ export async function dryRunTomorrowTrainingDate({ supabase, now = new Date(), m
   if (trainingDateContractApplies(season.number)) {
     // Kun puljer med hold traener paa divisionens akse: senioren (ungdomsgrupperne har
     // ingen hold). Samme senior-scope som alle andre puljelaesere (#5517).
+    // schema-columns-ok: overflow_season_id tilfoejes af database/2026-12-08-9307-smart-signup-z-overflow.sql (set i drift 28/12).
     const { data: divisions, error: divisionsError } = await withSeniorSquadScope((senior) =>
-      senior(supabase.from("league_divisions").select("id")));
+      senior(supabase.from("league_divisions").select("id, overflow_season_id")));
     if (divisionsError) throw new Error(`league_divisions: ${divisionsError.message}`);
     const senior = new Set((divisions ?? []).map((d) => String(d.id)));
     const seasonDivisions = new Set(raceRows.map((r) => r.league_division_id).filter((id) => id != null).map(String));
+    // #9727: en ekstragruppe uden etape i morgen traener datoens faste loebsdage og er ikke et brud.
+    // En ordinaer gruppe uden etape traener ogsaa, men dens kalender er i stykker og meldes stadig.
+    const daysByDivision = await withFixedDateGameDays({
+      supabase, season, tickDate, races: raceRows, stages: todaysStages,
+      divisionIds: (divisions ?? []).filter((d) => d.overflow_season_id === season.id).map((d) => d.id),
+      gameDaysByDivision: new Map([...spans].map(([id, span]) => [id, span.gameDays])),
+    });
     for (const divisionId of [...seasonDivisions].filter((id) => senior.has(id)).sort()) {
       divisionsChecked += 1;
-      const span = spans.get(divisionId) ?? spans.get(Number(divisionId));
-      if (!span) {
+      const gameDays = daysByDivision.get(divisionId) ?? daysByDivision.get(Number(divisionId));
+      if (!gameDays) {
         breaches.push({ divisionId, date: tickDate, code: "no_span", message: `division ${divisionId} ${tickDate}: no stage, no training span` });
         continue;
       }
-      if (span.gameDays.length !== maxPerDate) {
+      if (gameDays.length !== maxPerDate) {
         breaches.push({
-          divisionId, date: tickDate, code: "cardinality", gameDays: span.gameDays,
-          message: `division ${divisionId} ${tickDate}: training span has ${span.gameDays.length} race day(s), the date contract requires ${maxPerDate}`,
+          divisionId, date: tickDate, code: "cardinality", gameDays,
+          message: `division ${divisionId} ${tickDate}: training span has ${gameDays.length} race day(s), the date contract requires ${maxPerDate}`,
         });
       }
     }
