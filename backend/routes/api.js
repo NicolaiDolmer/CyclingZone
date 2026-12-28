@@ -1948,7 +1948,7 @@ async function assertRiderNotOnActiveAuction(riderId) {
 async function loadOwnedAcademyRiderForAction(req, riderId) {
   const { data: rider, error: riderErr } = await supabase
     .from("riders")
-    .select("id, firstname, lastname, team_id, is_retired, is_academy, salary, market_value, base_value, prize_earnings_bonus, current_production_value, contract_length, contract_end_season")
+    .select("id, firstname, lastname, team_id, pending_team_id, is_retired, is_academy, salary, market_value, base_value, prize_earnings_bonus, current_production_value, contract_length, contract_end_season")
     .eq("id", riderId)
     .single();
   if (riderErr) captureException(new Error(`loadOwnedAcademyRiderForAction (${riderId}): ${riderErr.message}`));
@@ -2365,6 +2365,8 @@ router.get("/riders/:id/academy-release-quote", requireAuth, async (req, res) =>
   const result = await loadOwnedAcademyRiderForAction(req, req.params.id);
   if (result.error) return res.status(result.error.status).json(result.error.body);
   const { rider } = result;
+  const parkedIssue = getParkedRiderReleaseIssue(rider); // #9988: solgt og venter på sit nye hold, som senior (#6181)
+  if (parkedIssue) return res.status(parkedIssue.status).json(parkedIssue.body);
   // #3963/#4048: samme delte auktions-guard som senior-release-quote — en
   // rytter der lige er sat på (graduerings-)auktion via academy/graduate
   // action=sell forbliver is_academy=true indtil auktionens finalization, så
@@ -2404,6 +2406,8 @@ router.post("/riders/:id/academy-release", requireAuth, marketWriteLimiter, asyn
   const result = await loadOwnedAcademyRiderForAction(req, req.params.id);
   if (result.error) return res.status(result.error.status).json(result.error.body);
   const { rider } = result;
+  const parkedIssue = getParkedRiderReleaseIssue(rider); // #9988: solgt og venter på sit nye hold, som senior (#6181)
+  if (parkedIssue) return res.status(parkedIssue.status).json(parkedIssue.body);
 
   const auctionGuard = await assertRiderNotOnActiveAuction(rider.id);
   if (auctionGuard.error) return res.status(auctionGuard.error.status).json(auctionGuard.error.body);

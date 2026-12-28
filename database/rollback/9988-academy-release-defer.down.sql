@@ -5,6 +5,9 @@
 -- ord for ord som foer. Ryttere, der allerede venter paa loebets slut, roeres ikke: udfoerelsen
 -- frigiver ogsaa en akademirytter med den gamle udgave. Filen ligger uden for auto-migrate
 -- (database/2026-*.sql) og er idempotent.
+--
+-- Skal rettelsen ud igen senere: koer de to migrationer i haanden, foer serveren rulles frem.
+-- auto-migrate springer dem over, fordi navnene stadig staar i schema_migrations.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 

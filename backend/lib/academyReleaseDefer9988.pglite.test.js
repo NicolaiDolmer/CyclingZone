@@ -16,6 +16,7 @@ import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
 import { FINANCE_ACTOR_TYPE, FINANCE_REASON, FINANCE_RELATED_ENTITY } from "./economyConstants.js";
 import { executePendingReleasesForRace } from "./deferredTransferHealSweep.js";
 import { isEligibleRider } from "./riderEligibility.js";
+import { getParkedRiderReleaseIssue } from "./parkedRiderGuard6181.js";
 
 const JUNIOR = id(301), SENIOR_MATE = id(302);
 const FEE = 500;
@@ -60,7 +61,7 @@ async function call(db, method, path, riderId) {
     captureException: (err) => { throw err; },
     orderPendingRelease: (sb, args) => defer.orderPendingRelease(sb, { ...args, now: ORDERED, notifyTeamOwner: async () => {} }),
     loadOwnedAcademyRiderForAction: async () => ({ rider: (await db.query("SELECT * FROM riders WHERE id = $1", [riderId])).rows[0] }),
-    assertRiderNotOnActiveAuction: async () => ({}), lockedRiderIssueById: async () => null,
+    getParkedRiderReleaseIssue, assertRiderNotOnActiveAuction: async () => ({}), lockedRiderIssueById: async () => null,
     resolveContractSeasonNumber: async () => 7, computeReleaseBuyoutFee: () => FEE, releaseFeeAvailableResponse6181: async () => null,
     clearFutureRaceEntriesSafe: async ({ riderId: r }) => {
       cleared.push(r);
@@ -127,6 +128,15 @@ test("koden er ude foer migrationen: intet trukket, intet aendret, og svaret paa
   assert.deepEqual([(await rider(db)).team_id, await rides(db), await charged(db), await graduation(db)], [TEAM, true, [], "pending"]);
   for (const name of [DEFER_SQL, ACTOR_SQL]) await db.exec(await file(name));
   assert.equal((await release(db)).body.pending, true, "samme klik lykkes, naar migrationen er koert");
+});
+
+test("en solgt junior, der venter paa sit nye hold, kan ikke frigives, og svaret siger hvorfor", async (t) => {
+  const db = await database(t);
+  await db.query("UPDATE riders SET pending_team_id = $1 WHERE id = $2", [id(9), JUNIOR]);
+  for (const out of [await quote(db), await release(db)]) {
+    assert.deepEqual([out.status, out.body.errorCode], [409, "rider_pending_transfer_release"]);
+  }
+  assert.deepEqual(await charged(db), []);
 });
 
 test("uden for et etapeloeb frigives junioren straks, og haendelsen naevner manageren", async (t) => {
