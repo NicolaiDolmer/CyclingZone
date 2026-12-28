@@ -150,9 +150,9 @@ export async function loadWithRetry(importFn, options = {}) {
   let failure;
   try {
     // Transient? Ét retry. Hjælper ikke hvis chunk-hash'en permanent er væk,
-    // men det redder den fejlede CSS-preload: Vites `seen`-map springer dep'en
-    // over anden gang, så modulet loader. Ved vedvarende fejl kaster vi nedenfor
-    // en genkendelig fejl der trigger reload (frisk index.html).
+    // men det redder en kortvarigt fejlet CSS-preload: Vite glemmer den fejlede
+    // hentning og prøver igen. Ved vedvarende fejl kaster vi nedenfor en
+    // genkendelig fejl der trigger reload (frisk index.html).
     return await load();
   } catch (retryErr) {
     failure = retryErr;
@@ -164,12 +164,14 @@ export async function loadWithRetry(importFn, options = {}) {
   // der alligevel husker fejlen, ender i den normale genindlæsning herunder.
   const wait = startNetworkWait({ ...options, fetchFn: resolveFetch(options) });
   try {
-    if ((await purgeAndDetectOffline(failure, options)) && (await wait.waitForNetwork())) {
+    let offline = await purgeAndDetectOffline(failure, options);
+    // Ryger nettet igen, før filen er hentet, ventes der videre på samme ur.
+    while (offline && (await wait.waitForNetwork())) {
       try {
         return await load();
       } catch (onlineErr) {
         failure = onlineErr;
-        await purgeAndDetectOffline(failure, options);
+        offline = await purgeAndDetectOffline(failure, options);
       }
     }
   } finally {

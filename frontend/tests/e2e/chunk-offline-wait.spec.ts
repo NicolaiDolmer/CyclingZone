@@ -68,7 +68,11 @@ for (const [name, outage] of Object.entries(OUTAGES)) {
   test(`${name} hele tiden: samme fejl som før, efter ventetiden`, async ({ page, context }) => {
     const { down } = outage(page, context);
     await down();
+    const failed = page.waitForEvent("requestfailed", (request) => CHUNK.test(request.url()));
     await openHelp(page);
+    await failed;
+    await page.waitForTimeout(4000);
+    await expect(page.getByText(ERROR_TITLE), "der ventes først").toHaveCount(0);
     await expect(page.getByRole("alert")).toContainText(ERROR_TITLE, { timeout: 20_000 });
     await expect(page.getByRole("button", { name: "Genindlæs siden" })).toBeVisible();
   });

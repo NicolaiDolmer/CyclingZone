@@ -143,3 +143,30 @@ test("filen er vaek, da nettet kommer tilbage: cachen renses, og fejlen gaar vid
   assert.equal(w.state.purges.at(-1)[1], CHUNK_URL, "cachen renses, mens nettet virker, saa genindlaesningen hjaelper");
   assert.ok(w.state.purges.at(-1)[0] >= 1000);
 });
+
+test("nettet ryger igen, foer filen er hentet: der ventes videre paa samme ur", async () => {
+  let drops = 1;
+  const w = world({ status: () => { if (drops > 0) { drops -= 1; w.state.online = false; } return 200; } });
+  const result = w.run();
+  await w.advance(1000);
+  w.state.online = true;
+  await w.advance(3000);
+  assert.equal(drops, 0, "nettet var tilbage et oejeblik");
+  assert.equal(result.state, "venter", "ingen fejl, saa laenge der er ventetid tilbage");
+  w.state.online = true;
+  await w.advance(2000);
+  assert.equal(result.state, "aaben");
+  assert.equal(w.state.timers.size, 0);
+  assert.equal(w.state.onOnline.size, 0);
+});
+
+test("ustabilt net hele tiden: fejlen kommer stadig efter ca. 8 sekunder", async () => {
+  const w = world({ status: () => { w.state.online = false; return 200; } });
+  const result = w.run();
+  await w.advance(0);
+  for (let i = 0; i < 79; i += 1) { w.state.online = true; await w.advance(100); }
+  assert.equal(result.state, "venter");
+  await w.advance(200);
+  assert.equal(result.state, "fejl");
+  assert.ok(w.state.imports.length <= 20, "pauserne holder ogsaa her");
+});
