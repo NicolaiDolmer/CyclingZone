@@ -559,7 +559,9 @@ migration `database/2026-11-03-4211-auction-transfer-list-pause.sql`.
 **Ejerskifte-loggen dækker alle udgange fra et hold (#6504).** Overgangen hold → intet hold
 (frigivelse, akademi-frigivelse, kontraktudløb, pension, graduering, beta-reset) logges af
 DB-triggeren `trg_record_rider_team_exit` (`database/2026-10-19-6504-release-ownership-trigger.sql`)
-med `reason = retirement` for en pensioneret rytter, ellers `release`, og `actor_type = system`.
+med `reason = retirement` for en pensioneret rytter, ellers `release`, og `actor_type = system`,
+medmindre transaktionen har sat aktøren i `cz.ownership_actor_type`/`cz.ownership_actor_id` (#9988): managerens egen
+frigivelse under holdlåsen (`auto_accept_release_paid_2176`) og hans bestilling midt i et etapeløb står som `api` med hans id.
 Efter #7246-migrationen gemmer samme trigger kontrakten fra rækken **før** holdskiftet
 i `rider_ownership_events.meta.contract_end_season` og `.contract_length`, også når
 `contractExpiryRelease.js` nulstiller felterne i samme UPDATE. Manglende kontraktfelter
@@ -784,14 +786,14 @@ selv i Discord (#3330, `deferredTransferHealSweep.js:1-22`).
 
 ### 10.1 Frigivelse midt i et etapeløb venter (#8153, bag kontakten `release_defer_8153`, tændt for alle 19/11)
 
-Slukket (seed `off`; kun `on` tænder, `beta` tæller som slukket) frigives en rytter straks som i dag. Tændt: fyrer holdet en seniorrytter, der kører et aktivt etapeløb (samme afgrænsning som tabellen ovenfor, og holdet er ikke afmeldt løbet), bestilles frigivelsen i stedet. Rytteren kører løbet færdigt og forlader holdet efter sidste etape.
+Slukket (seed `off`; kun `on` tænder, `beta` tæller som slukket) frigives en rytter straks som i dag. Tændt: fyrer holdet en rytter, senior eller ungdom (#9988), der kører et aktivt etapeløb (samme afgrænsning som tabellen ovenfor, og holdet er ikke afmeldt løbet), bestilles frigivelsen i stedet. Rytteren kører løbet færdigt og forlader holdet efter sidste etape.
 
 | Element | Regel | Fil |
 |---|---|---|
-| Bestilling | `POST /riders/:id/release` opretter én aktiv række i `pending_rider_releases`; `team_id` rører sig ikke. Prisoverslaget (`release-quote`) viser `pendingRace` | `riderReleaseDefer8153.js` `orderPendingRelease`, RPC `order_rider_release_8153` |
+| Bestilling | `POST /riders/:id/release` (senior) og `POST /riders/:id/academy-release` (ungdom, #9988) opretter én aktiv række i `pending_rider_releases`; `team_id` rører sig ikke. Prisoverslaget (`release-quote`, `academy-release-quote`) viser `pendingRace` | `riderReleaseDefer8153.js` `orderPendingRelease`, RPC `order_rider_release_8153` |
 | Gebyr | samme buyout-gebyr som en almindelig frigivelse trækkes straks, i samme transaktion som rækken, med nøglen `rider_release_pending:<række-id>`. Saldo minus bundne penge skal kunne bære det | `order_rider_release_8153` |
 | Endelig | en bestilling kan ikke fortrydes, og gebyret refunderes ikke. En ny bestilling på samme rytter afvises (409 `rider_release_already_pending`) | samme |
-| Truppen | rytteren tæller i truppen, til han er væk. I gulvtjekket ved næste frigivelse tæller holdets ventende frigivelser som afgående | `countPendingReleasesForTeam`, `order_rider_release_8153` |
+| Truppen | rytteren tæller i truppen, til han er væk. I gulvtjekket ved næste frigivelse tæller holdets ventende frigivelser som afgående. Gulvet gælder seniortruppen: en ungdomsrytter er ikke bundet af det og tæller ikke som senior-afgang (#9988) | `countPendingReleasesForTeam`, `order_rider_release_8153` |
 | Udførelse | ved løbets finalisering frigives rytteren som ved en almindelig frigivelse (hold og kontrakt ryddes, han står som senior uden akademi), åbne salgsopslag lukkes, fremtidige løbstilmeldinger ryddes, og holdet får besked. Kører han et andet aktivt etapeløb, venter den til også det er slut | `executePendingReleasesForRace` (`raceRunner.js`), RPC `execute_pending_rider_release_8153` |
 | Sikkerhedsnet | heal-sweepet (hvert 300. sekund) udfører enhver bestilling, hvis løb er slut, også med kontakten slukket. Har rytteren forladt holdet ad en anden vej, lukkes rækken som `cancelled_by_system` uden at røre ham | `runPendingReleaseHealSweep` |
 | Låst af "Træn nu" (#9499, ejer 17/12) | har rytteren en plads i et løb, der ikke er startet, på låsens dato, venter frigivelsen, til løbet er kørt; heal-sweepet udfører den derefter. Det samme gælder et parkeret holdskifte, både når etapeløbet afsluttes og i heal-sweepet. Kan låsen ikke læses, sker intet for ham i den kørsel. Afvisningerne og mærket på Mit hold nævner det løb, han faktisk forlader holdet efter | `findTrainNowHoldRace` (`lockedRiderRace9499.js`), `flushDeferredTransfersForRace`, `raceNameHeLeavesAfter` |

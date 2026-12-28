@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
 import { getAuthedUser } from "../lib/getAuthedUser.js";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5089: Retry-After-respekt for development-historik
+import { sharedApiFetch, TAB_SHARE_MS } from "../lib/tabShare.ts"; // #9369
+import { whenTabVisible } from "../lib/whenTabVisible.ts"; // #9369
 import { formatCz, getRiderMarketValue, getRiderSalary, isSalaryEstimate, detectStartPriceTypo, computeBidValueDelta } from "../lib/marketValues.js";
 import { refreshMarketBalance } from "../data/marketBalance.ts";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS, invalidateTransferListings2176, transferListingsKeyForHeaders2176 } from "../lib/sharedRequestCache.js";
@@ -1720,7 +1722,11 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     // Fyrer én gang pr. profil-mount (useEffect [id]) — ikke pr. re-render.
     if (riderRes.data?.id) {
       const h = await authHeaders();
-      if (h) apiFetch(`${API}/api/riders/${id}/view`, { method: "POST", headers: h }).catch(() => {});
+      // #9369: et besøg tæller, når fanen vises første gang, ikke når den åbnes i baggrunden.
+      if (h) whenTabVisible(() => {
+        if (riderFetchIdRef.current !== fetchId) return;
+        apiFetch(`${API}/api/riders/${id}/view`, { method: "POST", headers: h }).catch(() => {});
+      });
     }
   }, [id, fetchActiveAuctionRow, loadActiveAuctionFull, loadTransferListing, reputationOn]);
 
@@ -1737,7 +1743,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
         async () => {
           // catch-ok: bobler ud gennem sharedRequestCache.get() til loadDdStatus'
           // egen try/catch (non-critical: banneret falder tilbage til inaktiv).
-          const res = await apiFetch(`${API}/api/deadline-day/status`, { headers: h }); // catch-ok
+          const res = await sharedApiFetch(`${API}/api/deadline-day/status`, { headers: h }, { name: "deadline-day", maxAgeMs: TAB_SHARE_MS.deadlineDay }); // catch-ok
           if (!res.ok) throw new Error("dd_status_failed"); // apiFetch: ok:false ogsaa ved networkError, saa uaendret
           return res.data;
         },

@@ -1285,6 +1285,11 @@
       "team_orders_work_with_break": "Een renner die voor de kopman werkt, kan de vlucht niet proberen.",
       "team_orders_train_with_break": "Een renner in de sprinttrein kan de vlucht niet proberen.",
 
+      "stage_plan_task_not_for_role": "Niet voor deze rol.",
+      "stage_plan_train_after_breakaway": "Een renner in de vlucht kan de sprint niet aantrekken.",
+      "stage_plan_breakaway_not_first": "De vlucht kan alleen zijn eerste taak zijn.",
+      "stage_plan_too_many_legs": "Hij kan hooguit drie taken hebben.",
+      "stage_plan_terminal_not_last": "Na deze taak kan geen andere taak meer komen.",
       "stage_plan_unknown_task": "Een van de taken is niet beschikbaar in deze koers. Kies een andere taak en sla opnieuw op.",
 
       "stage_plan_hunt_no_sprint": "Er ligt geen tussensprint op zijn deel van de etappe. Kies een andere taak of verplaats het punt waar hij van taak wisselt.",

@@ -316,6 +316,24 @@ test("buildTransitionPlan — sæson 1 → 2 preview bruger kontrakt-basen, ikke
   assert.ok(plan.sponsor_base_total < 1_245_000, "kontrakt-modellen må aldrig give mere end den kontraktfri");
 });
 
+test("#9987: default-aftalen i planen følger sæsonen før den, der slutter, også for et hold i tilbagegang", async () => {
+  const row = (season_id, team_id, rank_in_division, total_points) => ({ season_id, team_id, division: 3, rank_in_division, total_points });
+  const supabase = createMockSupabase({
+    seasons: [
+      { id: "season-1", number: 1, status: "completed", start_date: "2026-05-15", end_date: "2026-06-15" },
+      { id: "season-2", number: 2, status: "active", start_date: "2026-06-16", end_date: null },
+    ],
+    teams: [{ id: "team-1", name: "Falling Team", sponsor_income: 240000, division: 3, is_ai: false, is_bank: false, is_frozen: false, is_test_account: false }],
+    season_standings: [
+      row("season-1", "team-1", 1, 180), row("season-1", "team-2", 2, 120), row("season-1", "team-3", 3, 60),
+      row("season-2", "team-1", 3, 0), row("season-2", "team-2", 1, 180), row("season-2", "team-3", 2, 120),
+    ],
+  });
+  const plan = await buildTransitionPlan({ supabase, fromSeasonId: "season-2" });
+  assert.equal(plan.sponsor_breakdown[0].sponsor_contract_source, "default");
+  assert.equal(plan.sponsor_breakdown[0].sponsor_base, 437_920);
+});
+
 // ─── #2926 · Kontraktbestand-bevidst sponsor-preview ──────────────────────────
 
 test("buildTransitionPlan — managerens pending valg aktiveres og bærer basen", async () => {

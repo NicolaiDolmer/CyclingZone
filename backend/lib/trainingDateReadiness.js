@@ -6,6 +6,7 @@ import { isEligibleRider, raceSquadOf, ANY_SQUAD } from './riderEligibility.js';
 import { teamPoolIdForSquad } from './raceBinding.js';
 import { loadTrainNowLockedRidersByDate, loadTrainNowFrozenDateSlots } from './trainNowLock.js';
 import { isRaceCancelled } from './raceCancellation.js';
+import { withFixedDateGameDays } from './trainingFixedDateDays9727.js';
 
 // #6006/#6139: a rider locked by a "Train now" press for the date is decided (I3).
 // The assistant cannot add him afterwards, so only a real entry can still hold him
@@ -259,7 +260,10 @@ export async function loadTrainingDateContext({ supabase, season, tickDate, load
   }
   const riderById = new Map(riders.map(rider => [rider.id, rider]));
   const validEntries = entries.filter(entry => isEligibleRider(riderById.get(entry.rider_id), { teamId: entry.team_id, squad: ANY_SQUAD }));
-  const gameDaysByDivision = new Map([...spans].map(([id, span]) => [id, span.gameDays]));
+  // #9727: a new pool has the date's race days from its creation, also without a stage today.
+  const gameDaysByDivision = new Map(await withFixedDateGameDays({
+    supabase, season, tickDate, races, teams, stages, gameDaysByDivision: new Map([...spans].map(([id, span]) => [id, span.gameDays])),
+  }));
   // #7282: a bridge date has no stages, so no spans; every division gets the bridge days.
   if (!stages.length) {
     const bridgeDays = bridgeGameDays({ tickDate, ...await loadSeasonBridgeBounds(supabase, season) });

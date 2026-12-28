@@ -3,7 +3,7 @@
 // måtte vente på hinanden. Kun invented data; ingen rigtige spillere eller hold.
 import http from "node:http";
 
-const FK = { races: "race_id", riders: "rider_id", teams: "team_id" };
+const FK = { races: "race_id", riders: "rider_id", teams: "team_id", seasons: "season_id" };
 const cmp = (a, b) => (a === b ? 0 : a == null ? 1 : b == null ? -1 : typeof a === "number" && typeof b === "number" ? a - b : String(a) < String(b) ? -1 : 1);
 
 function splitTop(text) {

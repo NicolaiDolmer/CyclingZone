@@ -2150,7 +2150,7 @@ function WizardStep3({ finalGoals, planType, onSign, saving, onBack, hasExisting
 export default function BoardPage() {
   const { t } = useTranslation("board");
   // #1663 · separat sponsor-namespace til CTA + tilbuds-modal (forhandling for kommende sæson)
-  const { t: tSponsor } = useTranslation("sponsor");
+  const { t: tSponsor, ready: sponsorReady } = useTranslation("sponsor");
   // Plandata
   const [plans, setPlans] = useState({ "5yr": null, "3yr": null, "1yr": null });
   // #955 · aktiv plan-fane (5/3/1-år vises én ad gangen, fuld bredde)
@@ -2725,7 +2725,7 @@ export default function BoardPage() {
     && !(renewalQueue.length > 1 && renewalQueueIdx > 0);
   const wizardDialogRef = useModalA11y(wizardClosable ? closeWizard : null, Boolean(wizardPlanType));
 
-  if (loading) return (
+  if (loading || !sponsorReady) return (
     <PageLoader />
   );
 

@@ -11,6 +11,7 @@
 // reglerne (hvem må hvad, låst etape, udgået rytter) kommer færdige fra værten.
 import { useRef, useState, type ReactNode } from "react";
 import { useTableFit } from "./useTableFit.ts";
+import { RoleNoteMark9993, RoleWithNote9993 } from "./RoleNote9993.tsx";
 import { RiderLink } from "../race/stagePageV2/ui.ts";
 import { Flag as FlagJs } from "../Flag.jsx";
 import { SENTENCE_CASE } from "../ui/sentenceCase.ts";
@@ -75,6 +76,10 @@ export interface TacticsRiderRow {
   extra: ReactNode | null;
   /** "Hvis han bliver sat: Grupetto" o.l., eller null. */
   note: string | null;
+  /** #9993: rollen har skiftet hans opgave (allerede oversat). Ligger oven på rækken og flytter intet. */
+  roleNote?: string | null;
+  /** Etapen, rollen gælder: et etapeskift må ikke åbne noten. */
+  roleStage?: number | null;
   /**
    * #8458: én advarende linje (allerede oversat), fx "Kør roligt i mål" til kaptajnen. Ingen blokering.
    * Udeladt/null = ingen linje.
@@ -291,7 +296,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
               return [
                 <tr key={row.id} data-tactics-rider={row.id} className={shown || row.warning ? "" : "border-b border-cz-border"}>
                   <td className={`${TD} ${LONG_WORDS} max-w-[200px] font-medium`}><Name row={row} /></td>
-                  <td className={`${TD} ${TWO_LINES} ${LONG_WORDS}`}>{row.roleButton}</td>
+                  <td className={`${TD} ${TWO_LINES} ${LONG_WORDS}`}><RoleWithNote9993 text={row.roleNote} role={row.roleLabel} stage={row.roleStage}>{row.roleButton}</RoleWithNote9993></td>
                   <td className={`${TD} text-right`}><NumPlate value={row.rating} /></td>
                   <td className={`${TD} text-right`}><NumPlate value={row.form} /></td>
                   <td className={`${TD} text-right`}>
@@ -364,7 +369,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                       <span className="min-w-0 break-words">{row.name || "—"}</span>
                     </span>
                     <span className="text-2xs text-cz-3">
-                      {row.roleLabel}{row.dayLoad ? " · " : ""}{row.dayLoad && <DayLoadCell load={row.dayLoad} label={words.dayLoad} />}
+                      {row.roleLabel}{row.roleNote && <> <RoleNoteMark9993 text={row.roleNote} /></>}{row.dayLoad ? " · " : ""}{row.dayLoad && <DayLoadCell load={row.dayLoad} label={words.dayLoad} />}
                     </span>
                   </span>
                   {row.parts?.length
@@ -376,7 +381,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     <p className="m-0 font-data text-2xs tabular-nums text-cz-2">{words.numbers(row)}</p>
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="min-w-0 flex-1">{row.effortMobile}</div>
-                      {row.roleButton}
+                      <RoleWithNote9993 text={row.roleNote} role={row.roleLabel} stage={row.roleStage}>{row.roleButton}</RoleWithNote9993>
                       <LockButton lock={row.lock} />
                     </div>
                     {row.rolePicker}
