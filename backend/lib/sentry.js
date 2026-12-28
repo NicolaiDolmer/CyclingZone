@@ -255,6 +255,8 @@ export function applySupabaseUnavailableFingerprint(event, now = new Date()) {
 // begge dele i en brødkrumme på det samme request, og den nyeste kopieres til fejlens tags.
 const SUPABASE_FAILURE_CATEGORY = "supabase.fetch";
 const SUPABASE_FAILURE_MAX_AGE_S = 10;
+// Samme udfald uden HTML-side; de samles ikke i nedbrudsklassen, men skal have status med.
+const GATEWAY_MESSAGE_RE = /\bbad gateway\b|\bgateway time-?out\b|acquiring connection from connection pool/i;
 
 /** @param {{ table: string, method: string, status: number, attempts: number }} failure */
 export function noteSupabaseFailure({ table, method, status, attempts }) {
@@ -270,12 +272,19 @@ export function noteSupabaseFailure({ table, method, status, attempts }) {
 export function applySupabaseFailureTags(event) {
   if (!event || typeof event !== "object") return event;
   const messages = [event.message, ...(event.exception?.values || []).map((value) => value?.value)];
-  if (!messages.some(isSupabaseUnavailableMessage)) return event;
+  const message = messages.find((text) => isSupabaseUnavailableMessage(text) || GATEWAY_MESSAGE_RE.test(text || ""));
+  if (!message) return event;
 
   const occurredAt = Number.isFinite(event.timestamp) ? event.timestamp : Date.now() / 1000;
-  const crumb = (event.breadcrumbs || []).findLast((item) => item?.category === SUPABASE_FAILURE_CATEGORY);
   // I baggrundsjob deler alle kald brødkrummer; en gammel hører ikke til denne fejl.
-  if (!crumb?.data || occurredAt - crumb.timestamp > SUPABASE_FAILURE_MAX_AGE_S) return event;
+  const recent = (event.breadcrumbs || []).filter((item) => item?.category === SUPABASE_FAILURE_CATEGORY
+    && item.data && occurredAt - item.timestamp <= SUPABASE_FAILURE_MAX_AGE_S);
+  const crumb = recent.at(-1);
+  if (!crumb) return event;
+  // Er det tvivlsomt, hvilket kald fejlen hører til, er intet tag bedre end et forkert.
+  const ownStatus = /Supabase unavailable \((\d{3})\b/.exec(message)?.[1];
+  if (recent.some((item) => item.data.status !== crumb.data.status)) return event;
+  if (ownStatus && ownStatus !== String(crumb.data.status)) return event;
   event.tags = {
     ...event.tags,
     supabase_status: String(crumb.data.status),

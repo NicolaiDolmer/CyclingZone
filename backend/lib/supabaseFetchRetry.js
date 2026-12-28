@@ -23,7 +23,8 @@
 // GET/HEAD igen ved netværksfejl og status 503 og 520 (op til 3 gange). Ligger vi under den og
 // også prøver igen på det samme, ganges antallet af forsøg op under et udfald. For læsninger
 // dækker wrapperen derfor kun det SDK'et ikke dækker (502, 504 og 521-525), og SDK'ets egne
-// gentagelser (X-Retry-Count) trækkes fra vores. Opgraderes SDK'et til at dække flere koder,
+// gentagelser (X-Retry-Count) trækkes fra vores. Én slags fejl giver højst 3 kald her eller 4 fra
+// SDK'et; skifter koden undervejs, er loftet 7 (og det meldte antal forsøg er så et mindstetal). Opgraderes SDK'et til at dække flere koder,
 // bør listen herunder følge med.
 // Resultater ændres aldrig: lykkes et forsøg, returneres det uændret; slår alle forsøg fejl,
 // returneres det sidste svar / den sidste fejl, så normalizeSupabaseErrorMessage ser det samme
@@ -55,6 +56,9 @@ const REPORTED_STATUSES = new Set([502, 503, 504, ...CLOUDFLARE_STATUSES]);
 const JITTER = 0.25;
 // Status som PostgREST-klienten selv prøver igen ved læsninger.
 const SDK_RETRIED_READ_STATUS = 520;
+// SDK'ets egne koder meldes først ved dets sidste forsøg, så et kald, det redder, ikke ligner en fejl.
+const SDK_READ_STATUSES = new Set([503, SDK_RETRIED_READ_STATUS]);
+const SDK_MAX_RETRIES = 3;
 
 function headerValue(headers, name) {
   if (!headers) return "";
@@ -127,9 +131,11 @@ export function createSupabaseFetchWithRetry(baseFetch = globalThis.fetch, {
 } = {}) {
   const retrying = async function supabaseFetchWithRetry(input, init) {
     const method = requestMethod(input, init);
+    const isRead = method === "GET" || method === "HEAD";
     const sdkRetries = sdkRetryCount(input, init);
     const finish = (response, attempts) => {
-      if (REPORTED_STATUSES.has(response?.status)) {
+      const sdkRetriesAgain = isRead && SDK_READ_STATUSES.has(response?.status) && sdkRetries < SDK_MAX_RETRIES;
+      if (REPORTED_STATUSES.has(response?.status) && !sdkRetriesAgain) {
         try {
           reportFailure({ table: tableName(input), method, status: response.status, attempts: attempts + sdkRetries });
         } catch { /* best-effort: meldingen må aldrig ændre svaret */ }
@@ -138,11 +144,11 @@ export function createSupabaseFetchWithRetry(baseFetch = globalThis.fetch, {
     };
     if (!isRetryableRequest(input, init) || isStreamBody(init)) return finish(await baseFetch(input, init), 1);
 
-    const isRead = method === "GET" || method === "HEAD";
     const maxRetries = Math.max(0, delaysMs.length - sdkRetries);
+    // Ét fælles ur for alle forsøg, så langsomme fejl ikke lægges oven i hinanden.
+    const startedAt = now();
     let attempt = 0;
     for (;;) {
-      const startedAt = now();
       let response;
       /** @type {any} */
       let failure = null;

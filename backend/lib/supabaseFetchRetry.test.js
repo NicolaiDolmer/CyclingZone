@@ -312,6 +312,27 @@ test("et langsomt 502/504 prøves ikke igen (databasen er presset, ikke kort væ
   }
 });
 
+test("grænsen på 5 sekunder gælder alle forsøg samlet", async () => {
+  let time = 0;
+  let calls = 0;
+  const wrapped = createSupabaseFetchWithRetry(async () => { calls += 1; time += 3000; return html(504); }, {
+    sleep: async () => {}, now: () => time, reportFailure: () => {},
+  });
+  assert.equal((await wrapped(URL_, { method: "GET" })).status, 504);
+  assert.equal(calls, 2);
+});
+
+test("SDK'ets egne koder på læsninger meldes først ved dets sidste forsøg", async () => {
+  for (const status of [503, 520]) {
+    const first = build([html(status)]);
+    await first.wrapped(URL_, { method: "GET" });
+    assert.deepEqual(first.failures, []);
+    const last = build([html(status)]);
+    await last.wrapped(URL_, { method: "GET", headers: { "X-Retry-Count": "3" } });
+    assert.deepEqual(last.failures, [{ table: "race_team_orders", method: "GET", status, attempts: 4 }]);
+  }
+});
+
 test("pauserne spredes højst 25 % til hver side", async () => {
   for (const [value, expected] of [[0, [225, 750]], [0.5, [300, 1000]], [1, [375, 1250]]]) {
     const { wrapped, sleeps } = build([html(502), html(502), html(502)], { random: () => value });
@@ -329,7 +350,7 @@ test("gennem createClient: vedvarende 502 giver 3 kald, ikke flere", async () =>
   assert.equal(fetchCalls.length, 3);
 });
 
-test("SDK'ets egne gentagelser og vores deler samme loft", async () => {
+test("SDK'ets egne gentagelser trækkes fra vores", async () => {
   for (const [count, expected] of [["1", 2], ["2", 1], ["3", 1]]) {
     const { wrapped, calls, failures } = build([html(502), html(502), html(502)]);
     await wrapped(URL_, { method: "GET", headers: { "X-Retry-Count": count } });

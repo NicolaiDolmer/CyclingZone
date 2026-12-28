@@ -539,8 +539,22 @@ const unavailable = (breadcrumbs) => ({
 });
 
 test("applySupabaseFailureTags — den nyeste status og antal forsøg kommer på databasefejlen", () => {
-  const event = applySupabaseFailureTags(unavailable([crumbAt(995, 522, 1), crumbAt(999, 502, 3), { category: "http", timestamp: 1000 }]));
+  const event = applySupabaseFailureTags(unavailable([crumbAt(980, 522, 1), crumbAt(999, 502, 3), { category: "http", timestamp: 1000 }]));
   assert.deepEqual(event.tags, { supabase_status: "502", supabase_attempts: "3" });
+});
+
+test("applySupabaseFailureTags — også gateway-beskeder uden HTML-side", () => {
+  for (const message of ["x: Bad Gateway", "Gateway Timeout", "Timed out acquiring connection from connection pool."]) {
+    const event = applySupabaseFailureTags({ timestamp: 1000, message, breadcrumbs: [crumbAt(999, 504, 1)] });
+    assert.equal(event.tags?.supabase_status, "504", message);
+  }
+});
+
+test("applySupabaseFailureTags — ingen tags, når det er tvivlsomt, hvilket kald fejlen kom fra", () => {
+  assert.equal(applySupabaseFailureTags(unavailable([crumbAt(998, 504, 1), crumbAt(999, 502, 3)])).tags, undefined);
+  const other = unavailable([crumbAt(999, 502, 3)]);
+  other.exception.values[0].value = "x: Supabase unavailable (522 Connection timed out)";
+  assert.equal(applySupabaseFailureTags(other).tags, undefined);
 });
 
 test("applySupabaseFailureTags — gamle brødkrummer og andre fejl får ingen tags", () => {
