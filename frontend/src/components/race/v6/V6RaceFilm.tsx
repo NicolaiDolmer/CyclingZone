@@ -8,7 +8,7 @@
 // står ved har aria-current. Referatet viser kun linjerne op til filmens position,
 // så vinderen først står der, når filmen er i mål. "Din dag" og resultatet står i
 // Resultater, ikke her. Kilde: kun løbsloggens historie (samme model som før).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import I18nReadyGate from "../../I18nReadyGate.jsx";
 import { useStageTimeline } from "../../../hooks/useStageTimeline.js";
@@ -259,6 +259,13 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const report = useMemo(() => (clock ? v6OwnTimeReport(lines, clock, narrative.events as V6ClockEvent[] | null, D, narrative.effortByRider, cast.mine) : null), [clock, lines, narrative, D, cast.mine]);
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: report?.chapters ?? highlights }), [D, climbs, profile, report, highlights]);
   const filmBelowFinish = useRef(false);
+  const groupList = useRef<HTMLUListElement>(null);
+  // #6350: mens filmen spiller, holder gruppelisten sin højde, når en gruppe forsvinder. Ellers hopper det, man læser nedenunder.
+  useLayoutEffect(() => {
+    const list = groupList.current;
+    if (!list || !clock) return;
+    list.style.minHeight = playing ? `${Math.max(parseFloat(list.style.minHeight) || 0, list.offsetHeight)}px` : "";
+  });
   useEffect(() => {
     if (!spoiler.active) { filmBelowFinish.current = false; return; }
     if (!filmAtFinish(km, D)) { filmBelowFinish.current = true; return; }
@@ -426,7 +433,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
             </p>
           )}
           {shown.length > 0 && (
-            <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2">
+            <ul ref={groupList} className={`m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2${clock ? " content-start" : ""}`}>
               {shown.map((g) => {
                 const turn = chaseDetail(visibleTurns, g, km, clock ? time : null);
                 const reference = turn?.frontGap != null ? null : gapReference(g);

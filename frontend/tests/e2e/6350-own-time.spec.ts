@@ -339,6 +339,26 @@ test("#6350: tapping the winner keeps the messages from behind the winner", asyn
   await expect(ring).toHaveCount(1);
 });
 
+test("#6350: while the film plays, the group list never shrinks, so the report below does not jump up", async ({ page }) => {
+  const { slider, groups } = await openFilm(page, mistvale([...twoPlaces(), { km: 80, type: "group_merged", params: { group_id: "gruppetto-1000", into_group_id: "peloton-0", rider_ids: ["r3", "r4"], exact_km: 70, exact_time: 6300 } },
+    { km: 80, type: "gap_update", params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: 80, exact_time: 7200 } },
+    { km: 80, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 120, exact_km: 80, exact_time: 7320 } }].sort((a, b) => a.km - b.km)));
+  const list = groups.first().locator("..");
+  const height = async () => Math.round((await list.boundingBox())?.height ?? 0);
+  await slider.fill("66");
+  await page.clock.pauseAt(NOW);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  const seen = [{ rows: await groups.count(), height: await height() }];
+  for (let i = 0; i < 40 && Number(await slider.inputValue()) < 78; i++) {
+    await page.clock.runFor(100);
+    seen.push({ rows: await groups.count(), height: await height() });
+  }
+  expect(Math.min(...seen.map((step) => step.rows)), "a group disappears on the way").toBeLessThan(Math.max(...seen.map((step) => step.rows)));
+  for (let i = 1; i < seen.length; i++) expect(seen[i].height, JSON.stringify(seen.slice(0, i + 1))).toBeGreaterThanOrEqual(seen[i - 1].height);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect.poll(() => list.evaluate((el) => (el as HTMLElement).style.minHeight)).toBe("");
+});
+
 test("#6350: behind the winner, Play goes on from message to message instead of starting over", async ({ page }) => {
   // Tre ting sker ved km 99, efter at vinderen er i mål: North bliver sat 2:30:50, Calder ti minutter senere, og så styrter Pike.
   const split = (group: string, source: string, rider: string, exact_time: number): Event => ({ km: 99, type: "peloton_splits", params: { group_id: group, source_group_id: source, rider_ids: [rider], cause: "wprime_depleted", gap_seconds: 20, exact_km: 99, exact_time } });
