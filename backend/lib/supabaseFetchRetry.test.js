@@ -188,7 +188,7 @@ test("#7917 ikke-idempotente skrivninger sendes kun én gang, også ved Cloudfla
 test("#7917 gennem createClient: vedvarende JSON-521 giver en fejl og 3 kald, ikke flere", async () => {
   const fetchCalls = [];
   const client = clientWith([cloudflareJson(521), cloudflareJson(521), cloudflareJson(521), cloudflareJson(521)], fetchCalls);
-  const { error } = await client.from("race_team_orders").select("*");
+  const { error } = await client.from("race_team_orders").select("*").limit(1);
   assert.ok(error);
   assert.equal(fetchCalls.length, 3);
 });
@@ -352,7 +352,7 @@ test("pauserne spredes højst 25 % til hver side", async () => {
 test("gennem createClient: vedvarende 502 giver 3 kald, ikke flere", async () => {
   const fetchCalls = [];
   const client = clientWith([html(502), html(502), html(502), html(502)], fetchCalls);
-  const { error, status } = await client.from("race_team_orders").select("*");
+  const { error, status } = await client.from("race_team_orders").select("*").limit(1);
   assert.ok(error);
   assert.equal(status, 502);
   assert.equal(fetchCalls.length, 3);
