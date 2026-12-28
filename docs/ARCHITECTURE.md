@@ -345,7 +345,7 @@ Season flow notes:
   | Limiter | Limit | Routes |
   |---------|-------|--------|
   | `bidLimiter` | 60/min | `POST /api/auctions/:id/bid`, `PATCH /api/auctions/:id/proxy` |
-  | `apiBackgroundLimiter` / `apiNonActionLimiter` / `apiBaselineLimiter` | se `backend/lib/apiQuotaShares.ts` | hele `/api`, pr. IP, før login. Baggrundskald og hentninger har hvert sit loft inden for den samlede grænse, så handlinger og de opslag, de kræver, har plads, som siden ikke kan bruge (#9369) |
+  | `apiBackgroundLimiter` / `apiNonActionLimiter` / `apiBaselineLimiter` | se `backend/lib/apiQuotaShares.ts` | hele `/api`, pr. IP, før login. Baggrundskald og hentninger har hvert sit loft inden for den samlede grænse, så de ikke kan bruge pladsen til handlinger og de opslag, handlinger kræver (#9369). Undtagelse: prisen for at forlænge hentes af sig selv i hver fane med en egen rytter |
   | `trainingWriteLimiter` | se koden | træningsvalg: celler, programmer, grupper, træthedsregler, ugeplaner |
   | `pageLimiter` | se koden | det, den viste side selv skal bruge |
   | `actionLookupLimiter` | se koden | opslag, en handling kræver (pris før forlæng, løb ved flytning), og notifikation læst |

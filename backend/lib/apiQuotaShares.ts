@@ -1,5 +1,5 @@
 /**
- * Fordeler API'ets samlede kvote pr. minut, så kald, siden selv laver, aldrig kan bruge den plads,
+ * Fordeler API'ets samlede kvote pr. minut, så baggrundskald og hentninger ikke kan bruge den plads,
  * spillerens egne handlinger skal bruge (#9369). Selve grænserne står i backend/routes/api.js.
  *
  * - background: siden klarer sig uden svaret og prøver igen senere.
@@ -40,7 +40,7 @@ const READS_SENT_AS_POST = new Set([
 ]);
 
 // Uden svaret er bekræft-knappen spærret. Prisen for at forlænge hentes også af sig selv, når spilleren
-// åbner en af sine egne ryttere, altså højst ét kald pr. fane.
+// åbner en af sine egne ryttere. Mange af dem i samme minut bruger derfor stadig af pladsen til handlinger.
 const LOOKUPS_FOR_ACTIONS = new Set([
   "GET /riders/:id/extend-quote",
   "GET /riders/:id/release-quote",

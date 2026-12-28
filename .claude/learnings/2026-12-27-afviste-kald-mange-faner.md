@@ -12,7 +12,7 @@ hele kvoten, og så var der ikke plads til spillerens klik.
 Kun én af grænserne skrev i loggen. De fleste afvisninger var usynlige, indtil http-loggen blev talt.
 
 ## Rettelse
-- Baggrundskald og hentninger har hvert sit loft inden for den samme samlede grænse. Handlinger og de opslag, de kræver, har plads, som siden ikke kan bruge.
+- Baggrundskald og hentninger har hvert sit loft inden for den samme samlede grænse. De kan ikke bruge pladsen til handlinger og de opslag, handlinger kræver.
 - Træningsvalg, den viste side og forumkontakter har egne grænser.
 - Alle grænser logger, samlet pr. minut og uden id'er.
 
