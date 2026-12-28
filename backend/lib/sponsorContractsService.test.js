@@ -503,6 +503,70 @@ test("#4860 A: getOffers falder tilbage til 1,00 når HVERKEN start_season − 1
   );
 });
 
+// ─── #9987: en igangværende sæson har rækker for alle hold fra dag ét ─────────
+// seasonStandingsBootstrap opretter dem med 0 løb og 0 point, og placeringen sættes
+// alligevel. Rækken findes altså, men den siger intet om holdet.
+
+const standingRow = (season, teamId, rank, points, races, division = 2) =>
+  ({ season_id: season, team_id: teamId, division, rank_in_division: rank, total_points: points, races_completed: races });
+const FINISHED_S6 = [standingRow("s6", "t1", 1, 900, 30), standingRow("s6", "t2", 2, 300, 30), standingRow("s6", "t3", 3, 100, 30)];
+const EMPTY_S7 = [standingRow("s7", "t1", 3, 0, 0), standingRow("s7", "t2", 1, 0, 0), standingRow("s7", "t3", 2, 0, 0)];
+const seasonSwitchWorld = ({ s7 = EMPTY_S7, s6 = FINISHED_S6, s7Status = "active", ...over } = {}) => makeSupabase({
+  team: { id: "t1", division: 2 },
+  seasonsByNumber: { 6: { id: "s6", number: 6, status: "completed" }, 7: { id: "s7", number: 7, status: s7Status } },
+  standingsBySeasonId: { s7, s6 },
+  ...over,
+});
+const offersFrom = (rows) => generateOffers({
+  teamId: "t1", seasonNumber: 8,
+  renownTargetValue: renownTarget({ division: 2, lastSeasonStanding: rows?.find((r) => r.team_id === "t1") ?? null, divisionStandings: rows ?? [] }),
+});
+
+test("#9987: tomme rækker for alle hold tæller som ingen stilling, så sidste sæson bestemmer prisen", async () => {
+  const offers = await getOffers({ supabase: seasonSwitchWorld(), teamId: "t1", seasonNumber: 8 });
+  assert.deepEqual(offers, offersFrom(FINISHED_S6));
+  assert.notDeepEqual(offers, offersFrom(null), "vinderen af sidste sæson må ikke få prisen for et nyt hold");
+});
+
+test("#9987: reglen er holdets egen række, også når andre hold i gruppen har kørt", async () => {
+  const s7 = [EMPTY_S7[0], standingRow("s7", "t2", 1, 25, 1), standingRow("s7", "t3", 2, 10, 1)];
+  assert.deepEqual(await getOffers({ supabase: seasonSwitchWorld({ s7 }), teamId: "t1", seasonNumber: 8 }), offersFrom(FINISHED_S6));
+});
+
+test("#9987: et kørt løb er en stilling, også uden point", async () => {
+  const s7 = [standingRow("s7", "t1", 3, 0, 1), standingRow("s7", "t2", 1, 25, 1), standingRow("s7", "t3", 2, 10, 1)];
+  assert.deepEqual(await getOffers({ supabase: seasonSwitchWorld({ s7 }), teamId: "t1", seasonNumber: 8 }), offersFrom(s7));
+});
+
+test("#9987: et nyt hold uden sidste sæson får grundprisen", async () => {
+  const s6 = FINISHED_S6.filter((r) => r.team_id !== "t1");
+  assert.deepEqual(await getOffers({ supabase: seasonSwitchWorld({ s6 }), teamId: "t1", seasonNumber: 8 }), offersFrom(null));
+});
+
+test("#9987: en hel sæson uden løb er et resultat, så et hold på pause får ikke sin gamle pris", async () => {
+  const s7 = [EMPTY_S7[0], standingRow("s7", "t2", 1, 900, 30), standingRow("s7", "t3", 2, 300, 30)];
+  const supabase = seasonSwitchWorld({ s7, s7Status: "completed" });
+  assert.deepEqual(await getOffers({ supabase, teamId: "t1", seasonNumber: 8 }), offersFrom(null));
+});
+
+test("#9987: valgt aftale og prognosens sikre aftale får samme pris som tilbuddet", async () => {
+  const safe = offersFrom(FINISHED_S6).find((o) => o.variant === DEFAULT_RENEW_VARIANT);
+  const row = await acceptOffer({ supabase: seasonSwitchWorld(), teamId: "t1", upcomingSeasonNumber: 8, variant: DEFAULT_RENEW_VARIANT });
+  const forecast = await getDefaultRenewOffer({ supabase: seasonSwitchWorld(), teamId: "t1", newSeasonNumber: 8 });
+  assert.equal(row.guaranteed_base, safe.guaranteedBase);
+  assert.equal(forecast.guaranteedBase, safe.guaranteedBase);
+});
+
+// Sæsonskiftet fornyer, mens den gamle sæson stadig står som active (den bliver først
+// completed, når den nye udgives). Fornyelsen må derfor ikke udlede slutningen af status.
+test("#9987: ved sæsonskiftet er 0 løb holdets resultat, også mens sæsonen står som active", async () => {
+  const s7 = [EMPTY_S7[0], standingRow("s7", "t2", 1, 900, 30), standingRow("s7", "t3", 2, 300, 30)];
+  const supabase = seasonSwitchWorld({ s7, activeContractByTeam: { t1: { id: "old", team_id: "t1", status: "active", expires_after_season: 7 } } });
+  await expireAndRenewContracts({ supabase, newSeasonNumber: 8, teamIds: ["t1"] });
+  const renewed = supabase.state.inserts.find((row) => row.start_season === 8);
+  assert.equal(renewed.guaranteed_base, offersFrom(null).find((o) => o.variant === DEFAULT_RENEW_VARIANT).guaranteedBase);
+});
+
 // ─── #4860 D: tavshed må aldrig give mere end handling samme dag ──────────────
 // Default-'safe' ved sæsonskiftet prissættes til den pris tilbuddet blev VIST til
 // da tilbudsvinduet åbnede (starten af sæson N−1, hvor standings var tom og

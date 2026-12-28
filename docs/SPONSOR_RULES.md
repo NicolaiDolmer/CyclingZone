@@ -44,6 +44,11 @@ valgte sponsor før første løb fik 1,00, mens nøjagtig samme valg en uge sene
 `start_season − 1`, bruges nu `start_season − 2`s SLUTSTILLING; findes heller ikke den, 1,00 som før.
 Prisen låses fortsat ved underskrift, og en underskrevet aftale prissættes aldrig om.
 
+**#9987 (28/12):** alle hold har nu en række fra sæsonens start (`seasonStandingsBootstrap.js`), også med
+en placering. En række med `races_completed = 0` i en **igangværende** sæson tæller derfor som ingen
+stilling. I en afsluttet sæson er 0 løb et resultat, så et hold på pause får ikke sin gamle pris.
+Det gælder også fornyelsen ved sæsonskiftet, som kører, mens den gamle sæson endnu står som `active`.
+
 **Renown-multiplieren** (`renownEngine.js`): `clamp(1 + W_RESULTS × resultsScore, 1.00, MAX_MULTIPLIER)`
 med `W_RESULTS = 0,45` og `MAX_MULTIPLIER = 1,40`, harness-kalibreret 21/6
 (`audits/2026-06-21-renown-sponsor-calibration.md`). `resultsScore ∈ [0,1]` = sidste sæsons point mod

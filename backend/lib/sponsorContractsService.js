@@ -341,11 +341,11 @@ export async function loadTeamDivision({ supabase, teamId }) {
 // sæsoner findes IKKE i sin NYE division sidste sæson — filtrér derfor aldrig FØR
 // opslag på team_id. Præcis samme mønster som udbetalings-stien (economyEngine.js
 // processSeasonStart / seasonTransition.js preview).
-async function loadStandingsForSeasonNumber({ supabase, seasonNumber }) {
+async function loadStandingsForSeasonNumber({ supabase, seasonNumber, seasonOver = false }) {
   if (!Number.isFinite(seasonNumber) || seasonNumber < 1) return [];
   const { data: season, error: seasonError } = await supabase
     .from("seasons")
-    .select("id, number")
+    .select("id, number, status")
     .eq("number", seasonNumber)
     .maybeSingle();
   if (seasonError) throw seasonError;
@@ -353,10 +353,15 @@ async function loadStandingsForSeasonNumber({ supabase, seasonNumber }) {
 
   const { data: rows, error: standingsError } = await supabase
     .from("season_standings")
-    .select("season_id, team_id, division, rank_in_division, total_points")
+    .select("season_id, team_id, division, rank_in_division, total_points, races_completed")
     .eq("season_id", season.id);
   if (standingsError) throw standingsError;
-  return rows || [];
+  // #9987: seasonStandingsBootstrap giver alle hold en række ved sæsonens start, og den
+  // får en placering uden et eneste løb. I en igangværende sæson er det ingen stilling.
+  // I en afsluttet sæson er 0 løb holdets resultat og gælder som før. `seasonOver`: sæson-
+  // skiftet fornyer, FØR den gamle sæson går fra active til completed, og siger det selv.
+  const running = season.status === "active" && !seasonOver;
+  return (rows || []).map((row) => ({ ...row, isStanding: !(running && row.races_completed === 0) }));
 }
 
 async function loadRenownTargetValue({
@@ -365,6 +370,7 @@ async function loadRenownTargetValue({
   seasonNumber,
   priceDivision = null,
   renownSeasonNumber = null,
+  seasonOver = false,
 }) {
   const { data: team, error: teamError } = await supabase
     .from("teams")
@@ -380,12 +386,13 @@ async function loadRenownTargetValue({
   let allStandings = await loadStandingsForSeasonNumber({
     supabase,
     seasonNumber: asOfSeason - 1,
+    seasonOver,
   });
-  let lastSeasonStanding = allStandings.find((s) => s.team_id === teamId) || null;
+  let lastSeasonStanding = allStandings.find((s) => s.team_id === teamId && s.isStanding) || null;
 
   // #4860 A (ejer-beslutning 17/9): findes der INGEN stilling for holdet i den
-  // sæson — typisk fordi sæsonen lige er begyndt og season_standings stadig er
-  // tom — så brug sidste AFSLUTTEDE sæsons SLUTSTILLING (asOfSeason - 2) i stedet
+  // sæson — typisk fordi sæsonen lige er begyndt og holdet ikke har kørt et løb
+  // endnu (#9987: rækken kan godt findes) — så brug sidste AFSLUTTEDE sæsons SLUTSTILLING (asOfSeason - 2) i stedet
   // for tavst at falde til multiplier 1,00. Et etableret hold der vælger sponsor
   // FØR sæsonens første løb fik ellers 1,00, mens nøjagtig samme valg en uge
   // senere gav op til 1,40 (målt i prod 6/9: 30 af 43 pending S4-aftaler).
@@ -459,12 +466,13 @@ async function loadDefaultRenewTargetValue({
   teamId,
   newSeasonNumber,
   priceDivision,
+  seasonOver,
 }) {
   // Findes der ingen AFSLUTTET sæson før vinduet åbnede (sæson 1 → 2), er der ingen
   // vist pris at fryse til, og alle ville ellers lande på den flade 1,00. Dér gælder
   // den hidtidige regel uændret.
   if (newSeasonNumber - 2 < 1) {
-    return loadRenownTargetValue({ supabase, teamId, seasonNumber: newSeasonNumber, priceDivision });
+    return loadRenownTargetValue({ supabase, teamId, seasonNumber: newSeasonNumber, priceDivision, seasonOver });
   }
 
   const windowOpenTarget = await loadRenownTargetValue({
@@ -479,6 +487,7 @@ async function loadDefaultRenewTargetValue({
     teamId,
     seasonNumber: newSeasonNumber,
     priceDivision,
+    seasonOver,
   });
   return Math.min(windowOpenTarget, finalStandingTarget);
 }
@@ -493,12 +502,14 @@ export async function getDefaultRenewOffer({
   teamId,
   newSeasonNumber,
   priceDivision = null,
+  seasonOver = false,
 }) {
   const renownTargetValue = await loadDefaultRenewTargetValue({
     supabase,
     teamId,
     newSeasonNumber,
     priceDivision,
+    seasonOver,
   });
   const offers = await getOffers({
     supabase,
@@ -1019,6 +1030,7 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
       teamId,
       newSeasonNumber,
       priceDivision,
+      seasonOver: true,
     });
     if (!chosen) throw new Error(`Ukendt variant: ${DEFAULT_RENEW_VARIANT}`);
 

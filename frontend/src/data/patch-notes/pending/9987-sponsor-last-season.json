@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsors",
+      "area": "economy",
+      "en": {
+        "title": "Sponsor offers count last season until you have raced",
+        "body": "Offers for next season were too low for many teams, because they were based on a season your team had not raced in yet. Your last completed season now sets the price until your team has finished its first race. If you have already picked a deal for next season, you can open Sponsors and pick again at the price shown there."
+      },
+      "da": {
+        "title": "Sponsortilbud tæller sidste sæson, til du har kørt løb",
+        "body": "Tilbuddene til næste sæson var for lave for mange hold, fordi de blev regnet ud fra en sæson, dit hold ikke havde kørt i endnu. Nu bestemmer din sidste afsluttede sæson prisen, indtil dit hold har kørt sit første løb. Har du allerede valgt en aftale til næste sæson, kan du åbne Sponsorer og vælge igen til den pris, der står der."
+      },
+      "refs": [
+        9987
+      ]
+    }
+  ]
+}
