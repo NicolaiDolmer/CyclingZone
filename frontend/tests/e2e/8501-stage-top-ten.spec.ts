@@ -593,3 +593,10 @@ test("telefon med større tekst i browseren: ingen linjer overlapper", async ({ 
   expect(lines.length).toBeGreaterThan(10);
   expect(Math.min(...lines)).toBeGreaterThanOrEqual(1.2);
 });
+
+test("bred computer 1440 px: årsagen til en udgået står på én linje, som før", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openStageResults(page, { mine: [3, 7, 17], mineOut: true, fullNames: true });
+  const reason = list(page).locator("[data-own-rows]").getByText("Uden for tidsgrænsen, træt", { exact: true }).filter({ visible: true });
+  expect((await reason.boundingBox())!.height).toBeLessThan(20);
+});

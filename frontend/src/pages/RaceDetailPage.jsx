@@ -2877,7 +2877,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
         )}
         {trailingCols > 0 && (
           // Aarsagen maa bryde paa telefon, saa den ikke goer tabellen bredere end tidskolonnen (#6684).
-          <td colSpan={trailingCols} className={`ps-1 pe-1.5 sm:px-3 ${cell} text-right text-cz-3 text-xs ${searchable ? "leading-[1.25]" : "sm:whitespace-nowrap"}`}>{searchable ? <>{/* En lang årsag bryder i sin egen række i stedet for at tage pladsen fra navn og hold i alle rækker. */}<span className="hidden @min-[32rem]/results:block @max-2xl/results:w-0 @max-2xl/results:min-w-full">{reason}</span>{why?.button("out")}</> : reason}</td>
+          <td colSpan={trailingCols} className={`ps-1 pe-1.5 sm:px-3 ${cell} text-right text-cz-3 text-xs ${searchable ? "leading-[1.25] @2xl/results:ps-1" : "sm:whitespace-nowrap"}`}>{searchable ? <>{/* En lang årsag bryder i sin egen række i stedet for at tage pladsen fra navn og hold i alle rækker. */}<span className="hidden @min-[32rem]/results:block @max-2xl/results:w-0 @max-2xl/results:min-w-full">{reason}</span>{why?.button("out")}</> : reason}</td>
         )}
         {whyCol && <td className={`${WHY_COLUMN} py-0! ps-1 pe-3 text-right`}>{why?.button("column")}</td>}
       </tr>
