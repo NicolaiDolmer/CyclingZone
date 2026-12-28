@@ -6,7 +6,8 @@ import { installNetworkMocks, login, stabilizePage, json, corsHeaders, raceResul
 import { planRole, stagePlanRouteFromRaw, validateStagePlanLegs, type StagePlanLeg } from '../../src/components/race/StagePlanModel.ts';
 
 const RACE='00000000-0000-4000-8000-000000009993';
-const RIDERS=['captain','sprint_captain','helper','helper'].map((race_role,i)=>({rider_id:`r${i+1}`,name:`Rider ${i+1}`,race_role,abandoned:false,stage_fit:{2:70-i,3:70-i}}));
+// Rider 5 er udgået med en gemt hjælperplan: den må hverken ændres eller spærre et gem.
+const RIDERS=['captain','sprint_captain','helper','helper','helper'].map((race_role,i)=>({rider_id:`r${i+1}`,name:`Rider ${i+1}`,race_role,abandoned:i===4,stage_fit:{2:70-i,3:70-i}}));
 const HELPER_PLAN:StagePlanLeg[]=[{task:'shelter_leader'},{task:'sprint_train',from:{at:'final_km'}}];
 type Override={stage_number:number;rider_id:string;race_role:string;effort:string};
 type Order={breakaway_stance:string;riders:Array<{rider_id:string;plan?:StagePlanLeg[]}>};
@@ -17,9 +18,10 @@ const visible=(l:ReturnType<Page['locator']>)=>l.filter({visible:true}).first();
 /** `atomic`: serveren gemmer roller og ordrer samlet. Ellers en server fra før rettelsen. */
 async function setup(page:Page,{atomic}:{atomic:boolean}){
   await stabilizePage(page);await page.clock.setFixedTime(new Date('2026-11-10T10:00:00Z'));await installNetworkMocks(page);
+  await page.route('**/api/feature-flags**',route=>json(route,{flags:{race_page_v6:true,tactics_ready_7864:true}}));
   const race={id:RACE,name:'9993 Synthetic',race_type:'stage_race',race_class:'OtherWorldTourA',stages:3,stages_completed:1,edition_year:2026,status:'running',engine_rules_revision:'s5_profiles_v3',season:{id:'season-e2e',number:1},pool_race:null};
   const plain=(r:typeof RIDERS[number])=>({rider_id:r.rider_id,effort:'normal',try_break:false,leadout:false});
-  const state={roles:[] as Override[],orders:new Map<number,Order>([2,3].map(sn=>[sn,{breakaway_stance:'neutral',riders:RIDERS.map(r=>r.rider_id==='r3'?{...plain(r),leadout:true,plan:HELPER_PLAN}:plain(r))}])),refused:[] as string[]};
+  const state={roles:[] as Override[],orders:new Map<number,Order>([2,3].map(sn=>[sn,{breakaway_stance:'neutral',riders:RIDERS.map(r=>r.rider_id==='r3'||r.abandoned?{...plain(r),leadout:true,plan:HELPER_PLAN}:plain(r))}])),refused:[] as string[],started:new Set([1])};
   const orderError=(sn:number,order:Order,roles:Override[])=>{
     for(const row of order.riders){
       if(!row.plan)continue;
@@ -39,6 +41,7 @@ async function setup(page:Page,{atomic}:{atomic:boolean}){
     if(req.method()==='PUT'){
       const body=req.postDataJSON() as RolesPut;
       const next=[...state.roles.filter(o=>!body.stages.includes(o.stage_number)),...body.overrides.filter(o=>body.stages.includes(o.stage_number))];
+      if(body.stages.some(sn=>state.started.has(sn)))return refuse(route,'stage_roles_stage_locked');
       const orders=atomic?body.orders??[]:[];
       for(const o of orders){const error=orderError(o.stage_number,o.order,next);if(error)return refuse(route,error);}
       state.roles=next;for(const o of orders)state.orders.set(o.stage_number,o.order);
@@ -53,29 +56,73 @@ async function setup(page:Page,{atomic}:{atomic:boolean}){
       if(error)return refuse(route,error);
       state.orders.set(sn,order);return json(route,{ok:true});
     }
-    return json(route,{stage_count:3,stages_completed:1,riders:RIDERS,stage_plan_enabled:true,stages:[1,2,3].map(stage_number=>({stage_number,locked:stage_number===1,scheduled_at:null})),orders:[...state.orders].map(([stage_number,o])=>({stage_number,...o}))});
+    return json(route,{stage_count:3,stages_completed:1,riders:RIDERS,stage_plan_enabled:true,stages:[1,2,3].map(stage_number=>({stage_number,locked:state.started.has(stage_number),scheduled_at:null})),orders:[...state.orders].map(([stage_number,o])=>({stage_number,...o}))});
   });
-  await login(page);await page.goto(`/races/${RACE}?tab=tactics`);
-  await expect(page.getByTestId('stage-plan-board')).toBeVisible();
+  await login(page);await page.goto(`/races/${RACE}?stage=2&tab=tactics`);
+  await expect(visible(page.getByRole('button',{name:'Gem etape 2',exact:true}))).toBeVisible();
   return {state,planOf:(sn:number,id:string)=>state.orders.get(sn)?.riders.find(r=>r.rider_id===id)?.plan,orderError:(sn:number)=>orderError(sn,state.orders.get(sn)!,state.roles)};
 }
 
+const isPhone=()=>test.info().project.name.startsWith('mobile');
+/** Rytterens række på computer, hans ark på telefon. */
+async function openRider(page:Page,name:string){
+  if(!isPhone())return page.locator('tr[data-tactics-rider]').filter({hasText:name});
+  if(!await page.getByRole('dialog').count())await page.locator('[data-tactics-phone-rider]').filter({hasText:name}).getByRole('button').first().click();
+  return page.getByRole('dialog');
+}
+async function pickRole(page:Page,name:string,from:string,to:RegExp){
+  await (await openRider(page,name)).getByRole('button',{name:from,exact:true}).first().click();
+  await visible(page.getByRole('button',{name:to})).click();
+}
+async function save(page:Page){
+  if(await page.getByRole('dialog').count())await page.keyboard.press('Escape');
+  await visible(page.getByRole('button',{name:'Gem etape 2',exact:true})).click();
+}
+const NOTE='Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan. Etape 2, 3.';
+const FREE=/^Fri rolle/,HELPER=/^Hjælper/;
+
 for(const atomic of [true,false]){
   test(`#9993 rolleskift til fri rolle gemmes i første forsøg (${atomic?'ny':'gammel'} server)`,async({page})=>{
-    const f=await setup(page,{atomic});const panel=page.getByTestId('race-tactics-tab');
-    await visible(panel.getByRole('button',{name:'Skift Rider 3s rolle',exact:true})).click();
-    await visible(panel.getByRole('button',{name:/^Fri rolle/})).click();
-    await panel.getByRole('button',{name:'Gem etape 2',exact:true}).click();
-    await expect(visible(panel.getByText('Intentionerne er gemt.'))).toBeVisible();
-    await expect(panel.getByTestId('tactics-save-status')).toHaveCount(0);
+    const f=await setup(page,{atomic});
+    await pickRole(page,'Rider 3','Hjælper',FREE);
+    // Skiftet sker ikke i stilhed: ved rytteren står, hvad der sker, og på hvilke etaper.
+    await expect(visible(page.getByText(NOTE))).toBeVisible();
+    await save(page);
+    await expect.poll(()=>f.planOf(3,'r3')).not.toEqual(HELPER_PLAN);
     expect(f.state.refused).toEqual([]);
-    // Rollen gælder også etape 3, så dens gemte plan må heller ikke blive ugyldig uden et ord.
+    // Rollen gælder også etape 3, så dens gemte plan må heller ikke blive ugyldig.
     for(const sn of [2,3]){
       expect(f.state.roles.find(o=>o.stage_number===sn&&o.rider_id==='r3')?.race_role).toBe('free_role');
       expect(f.orderError(sn)).toBeNull();
       expect(f.planOf(sn,'r3')).not.toEqual(HELPER_PLAN);
     }
-    await page.reload();
-    await expect(visible(panel.getByText('Fri rolle',{exact:true}))).toBeVisible();
+    await expect(page.getByText(NOTE)).toHaveCount(0);
+    for(const sn of [2,3])expect(f.planOf(sn,'r5')).toEqual(HELPER_PLAN);
   });
 }
+
+test('#9993 skiftes rollen tilbage før et gem, kommer den gamle opgave igen',async({page})=>{
+  const f=await setup(page,{atomic:true});
+  await pickRole(page,'Rider 3','Hjælper',FREE);
+  await expect(visible(page.getByText(NOTE))).toBeVisible();
+  await pickRole(page,'Rider 3','Fri rolle',HELPER);
+  await expect(page.getByText(NOTE)).toHaveCount(0);
+  expect(f.state.refused).toEqual([]);
+  expect(f.planOf(2,'r3')).toEqual(HELPER_PLAN);
+  await expect(page.getByText('Ikke gemt',{exact:true})).toHaveCount(0);
+});
+
+test('#9993 en etape starter, mens fanen er åben: resten kan gemmes uden at genindlæse siden',async({page})=>{
+  const f=await setup(page,{atomic:true});
+  await pickRole(page,'Rider 3','Hjælper',FREE);
+  f.state.started.add(2);
+  await save(page);
+  await expect.poll(()=>f.state.refused).toEqual(['stage_roles_stage_locked']);
+  await expect(page.getByRole('button',{name:'Gem etape 2',exact:true}).filter({visible:true})).toHaveCount(0);
+  await page.locator('[data-race-strip] [data-stage="3"]').filter({visible:true}).first().click();
+  await visible(page.getByRole('button',{name:'Gem etape 3',exact:true})).click();
+  await expect.poll(()=>f.planOf(3,'r3')).not.toEqual(HELPER_PLAN);
+  expect(f.state.refused).toHaveLength(1);
+  expect(f.state.roles.map(o=>o.stage_number)).toEqual([3]);
+  expect(f.planOf(2,'r3')).toEqual(HELPER_PLAN);
+});

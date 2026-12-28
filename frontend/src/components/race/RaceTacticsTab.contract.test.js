@@ -69,7 +69,7 @@ test("rollen redigeres for resten af løbet, aldrig pr. etape og aldrig i et <se
   // Uden beta-flaget rammer skrivningen editableStages (de ULÅSTE etaper).
   // #6095 (beta): "etape N og løbet ud" = ulåste etaper >= den åbne; "kun etape N"
   // = kun den åbne. Aldrig en etape FØR den åbne.
-  assert.match(source, /applyRoleForRest\(\{ matrix: draftMatrix, riderId, role, stages \}\)/);
+  assert.match(source, /applyRoleForRest\(\{ matrix: m, riderId, role, stages \}\)/);
   assert.match(source, /scope === "stage" \? \[activeStage\] : editableStages\.filter\(\(sn\) => sn >= activeStage\)/);
   assert.match(source, /: editableStages;/);
   // Rollerne kommer fra den delte liste, ikke fra en lokal opremsning i fladen.
@@ -292,7 +292,7 @@ test("#8013 g: gem fra en kopi-etape sender kildeetapens beskidte ordrer foer fi
   // Kvitteringen lander paa kildeetapen, og fill koerer kun efter et helt gemt forloeb.
   // #8381: pr. etape; kun en bekraeftet ordre faar kvittering, resten staar som ugemt (null).
   assert.match(source, /orderStages\.map\(\(sn\) => \[sn, outcome\.ordersSaved\.includes\(sn\) \? orderSnapshotOf\(sn\) : null\]\)/);
-  assert.match(source, /const orderStages = \[\.\.\.new Set\(\[\.\.\.\(ordersNeeded \? \[ordersStage\] : \[\]\), \.\.\.otherDirtyOrderStages, \.\.\.fittedStages\]\)\];/);
+  assert.match(source, /const orderStages = \[\.\.\.new Set\(\[\.\.\.\(ordersNeeded \? \[ordersStage\] : \[\]\), \.\.\.otherDirtyOrderStages\]\)\];/);
   assert.match(source, /if \(outcome\.status !== "saved" \|\| !Object\.keys\(bulkSnapshot\)\.length\) \{/);
 });
 

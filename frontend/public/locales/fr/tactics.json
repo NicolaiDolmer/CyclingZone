@@ -80,6 +80,8 @@
     "nothingAfter": "Aucune autre tâche ne peut suivre celle-ci.",
     "tryBreak": "Tenter l'échappée",
     "sprintTrain": "Train de sprint",
+    "rolePlan": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle.",
+    "rolePlanStages": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
     "notForRole": "Pas pour ce rôle.",
     "noSprintCaptain": "Aucun coureur n'a le rôle Sprinteur.",
     "trainAfterBreak": "Un coureur dans l'échappée ne peut pas lancer le sprint.",

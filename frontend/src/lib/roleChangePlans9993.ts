@@ -4,8 +4,11 @@
 // serveren afviste ordren, efter rollen var gemt (stage_plan_task_not_for_role). "Gem resten"
 // sendte den samme ugyldige plan igen, til spilleren genindlæste siden.
 //
-// Nu får en rytter, hvis plan ikke er gyldig i hans rolle, rollens eget forslag: den plan, fladen
-// i forvejen viser for en rytter uden egne valg. En plan, der stadig passer, røres aldrig.
+// Nu er kladden spillerens egne valg, og det, der vises og gemmes, udledes af kladden og rollerne: en
+// rytter, hvis plan ikke er gyldig i hans rolle, får rollens eget forslag (den plan, fladen i forvejen
+// viser for en rytter uden egne valg). Skiftes rollen tilbage før et gem, passer hans egen plan igen.
+// En plan, der stadig passer, røres aldrig. Reglen er den samme, uanset hvad der ændrede rollen:
+// vælgeren, holdplanen, en konflikt, en ny kaptajn i udtagelsen eller en ugyldig plan fra før.
 //
 // Ren: ingen React, intet netværk. Uændret ordre = samme objekt.
 import {
@@ -38,12 +41,13 @@ export function riderForRole9993<R extends Rider>(rider: R, stage: StageRoles999
   const role = planRole(rawRole);
   const saved = rider.plan as StagePlanLeg[];
   const attackKey = attackPlaceKey7884(saved);
-  const legs = planWithoutAttack7884(saved);
-  const fits = validateStagePlanLegs(legs, role, stage.route) === null;
+  // Serveren tager ikke længere imod et angreb fra en stignings top, når løbet har "Angrib på"-stederne (ejer 12/11).
+  const retired = stage.places != null && saved.some((leg, i) => i > 0 && leg.task === "attack" && leg.from?.at === "kom");
+  const fits = !retired && validateStagePlanLegs(planWithoutAttack7884(saved), role, stage.route) === null;
   const mayAttack = TASK_ROLES.attack.includes(role);
   if (fits && (attackKey === null || mayAttack)) return rider;
 
-  const next = fits ? legs : suggestStagePlan({ role, route: stage.route, teamHasSprintCaptain: hasSprintCaptain(stage), luxuryHelper: isLuxuryHelperRole(rawRole) });
+  const next = suggestStagePlan({ role, route: stage.route, teamHasSprintCaptain: hasSprintCaptain(stage), luxuryHelper: isLuxuryHelperRole(rawRole) });
   const place = attackKey !== null && mayAttack ? stage.places?.places.find((p) => p.key === attackKey) ?? null : null;
   const plan = next && place ? planWithAttack7884(next, place, stage.route) ?? next : next;
   return withAttackRoute7884({ ...rider, plan } as R, stage.places?.fingerprint ?? null);
@@ -53,29 +57,48 @@ export function riderForRole9993<R extends Rider>(rider: R, stage: StageRoles999
 export function orderForRoles9993<O extends Order>(order: O, stage: StageRoles9993): O {
   if (isTimeTrialProfile(stage.route.profile_type) || !(stage.route.distance_km > 0)) return order;
   const riders = order?.riders ?? [];
-  const next = riders.map((r) => riderForRole9993(r, stage));
+  // En udgået rytter kører ikke og kan ikke redigeres: hans gemte plan røres aldrig.
+  const riding = new Set(stage.riderIds);
+  const next = riders.map((r) => (riding.has(r.rider_id) ? riderForRole9993(r, stage) : r));
   return next.some((r, i) => r !== riders[i]) ? { ...order, riders: next } : order;
 }
 
 /**
- * Efter et rolleskift: planerne som ovenfor, og ryttere uden plan må ikke ende med to ordrer, der
- * udelukker hinanden, fordi rollen er en anden ("Arbejd" + udbrud). Kun en modsætning, som skiftet
- * selv skaber, løses. En gammel modsætning vælger spilleren selv (oppositeOrders.js).
+ * Ordren, som den vises og gemmes: planerne som ovenfor, og ryttere uden plan må ikke ende med to
+ * ordrer, der udelukker hinanden, fordi rollen er en anden end den gemte ("Arbejd" + udbrud). Kun en
+ * modsætning, som skiftet selv skaber, løses. En gammel vælger spilleren selv (oppositeOrders.js).
  */
-export function orderAfterRoleChange9993<O extends Order>(
+export function shownOrder9993<O extends Order>(
   order: O,
-  { before, after, effortOf }: { before: StageRoles9993; after: StageRoles9993; effortOf: (riderId: string) => string },
+  { saved, draft, effortOf }: { saved: StageRoles9993; draft: StageRoles9993; effortOf: (riderId: string) => string },
 ): O {
-  const fitted = orderForRoles9993(order, after);
+  const fitted = orderForRoles9993(order, draft);
   const riders = fitted?.riders ?? [];
   const errorIn = (r: Rider, stage: StageRoles9993) => oppositeOrderError(
     { effort: effortOf(r.rider_id), try_break: r.try_break === true, leadout: r.leadout === true },
     stage.roleOf(r.rider_id), { teamHasSprintCaptain: hasSprintCaptain(stage) });
   const next = riders.map((r) => {
-    if (Array.isArray(r.plan) && r.plan.length) return r;
-    const error = errorIn(r, after);
-    if (!error || errorIn(r, before)) return r;
+    if ((Array.isArray(r.plan) && r.plan.length) || !draft.riderIds.includes(r.rider_id)) return r;
+    const error = errorIn(r, draft);
+    if (!error || errorIn(r, saved)) return r;
     return error.endsWith("_with_break") && !(r.leadout === true && error === "team_orders_train_with_break") ? { ...r, try_break: false } : { ...r, leadout: false };
   });
   return next.some((r, i) => r !== riders[i]) ? { ...fitted, riders: next } : fitted;
+}
+
+/** Etaperne, hvor rytteren kører rollens forslag i stedet for sin egen plan. Tom = hans plan passer. */
+export function replacedStages9993(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): number[] {
+  const planOf = (order?: Order) => order?.riders?.find((r) => r.rider_id === riderId)?.plan;
+  return Object.keys(shown).map(Number).filter((sn) => shown[sn] !== own[sn] && planOf(shown[sn]) !== planOf(own[sn])).sort((a, b) => a - b);
+}
+
+/**
+ * Et valg på den viste ordre skrives tilbage i spillerens egen kladde. Ryttere, valget ikke rørte,
+ * beholder deres egen plan i kladden, så den kommer igen, hvis rollen skiftes tilbage.
+ */
+export function writeShown9993<O extends Order>(own: O | undefined, shown: O, next: O): O {
+  if (!own || own === shown) return next;
+  const untouched = new Set(shown.riders ?? []);
+  const ownById = new Map((own.riders ?? []).map((r) => [r.rider_id, r]));
+  return { ...next, riders: (next.riders ?? []).map((r) => (untouched.has(r) ? ownById.get(r.rider_id) ?? r : r)) };
 }

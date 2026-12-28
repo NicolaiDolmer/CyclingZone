@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { orderAfterRoleChange9993, orderForRoles9993, type StageRoles9993 } from "./roleChangePlans9993.ts";
+import { orderForRoles9993, replacedStages9993, shownOrder9993, writeShown9993, type StageRoles9993 } from "./roleChangePlans9993.ts";
 import { planRole, suggestStagePlan, validateStagePlanLegs, type StagePlanLeg, type StagePlanRoute } from "../components/race/StagePlanModel.ts";
 import { runTacticsSave, type TacticsSaveDeps, type TacticsSavePlan } from "./tacticsSaveFlow.ts";
 
@@ -34,27 +34,55 @@ test("kun den rytter, hvis plan ikke passer, får rollens forslag", () => {
   assert.equal("plan" in next.riders[2], false);
 });
 
+test("en udgået rytters plan røres aldrig: serveren kender stadig hans rolle", () => {
+  const before = order(row("ude", [{ task: "shelter_leader" }]), row("a", [{ task: "stay_sheltered" }]));
+  assert.equal(orderForRoles9993(before, stage({ a: "captain" })), before);
+  assert.equal(shownOrder9993(before, { saved: stage({ a: "captain" }), draft: stage({ a: "captain" }), effortOf: () => "normal" }), before);
+});
+
 test("tidskørsel og en ukendt rute røres ikke", () => {
   const before = order(row("a", [{ task: "shelter_leader" }]));
   for (const route of [TT, { distance_km: 0, profile_type: null, climbs: [] }]) assert.equal(orderForRoles9993(before, stage({ a: "captain" }, route)), before);
 });
 
-test("'Angrib på': en rolle, der ikke må angribe, mister kun angrebet", () => {
+test("'Angrib på': en rolle, der ikke må angribe, får rollens forslag uden angreb", () => {
   const places = { fingerprint: "f", places: [{ key: "climb:0", kind: "climb", trigger: { at: "climb_start", kom_index: 0 }, label: { key: "climb", name: "A", summit_finish: false }, facts: { foot_km: 60, climbs_after: 1, summit_finish: false } }] } as StageRoles9993["places"];
   const plan = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "climb_start", kom_index: 0 } }];
   const before = order(row("a", plan, { long_attack_route_7884: "f" }));
   assert.equal(orderForRoles9993(before, stage({ a: "hunter" }, HIGH, places)), before);
+  // Det gamle angreb fra toppen afviser serveren, når stederne er der; uden steder gælder det stadig.
+  const top = order(row("a", [{ task: "stay_sheltered" }, { task: "attack", from: { at: "kom", kom_index: 0 } }]));
+  assert.equal(orderForRoles9993(top, stage({ a: "hunter" }, HIGH)), top);
+  const replaced = orderForRoles9993(top, stage({ a: "hunter" }, HIGH, places)).riders[0].plan as StagePlanLeg[];
+  assert.notDeepEqual(replaced, top.riders[0].plan);
+  assert.ok(!replaced.some((leg) => leg.task === "attack" && leg.from?.at === "kom"));
   const helper = orderForRoles9993(before, stage({ a: "helper" }, HIGH, places)).riders[0];
-  assert.deepEqual(helper.plan, [{ task: "stay_sheltered" }]);
+  assert.deepEqual(helper.plan, suggestStagePlan({ role: "helper", route: HIGH, teamHasSprintCaptain: false }));
   assert.equal("long_attack_route_7884" in helper, false);
 });
 
 test("en modsætning, som rolleskiftet skaber, løses; en gammel røres ikke", () => {
-  const before = stage({ a: "captain" }), after = stage({ a: "helper" });
-  const args = { before, after, effortOf: () => "protect" };
-  assert.equal(orderAfterRoleChange9993(order(row("a", undefined, { try_break: true })), args).riders[0].try_break, false);
-  const old = order(row("a", undefined, { try_break: true }));
-  assert.equal(orderAfterRoleChange9993(old, { ...args, before: after }), old);
+  const saved = stage({ a: "captain" }), draft = stage({ a: "helper" });
+  const args = { saved, draft, effortOf: () => "protect" };
+  const own = order(row("a", undefined, { try_break: true }));
+  assert.equal(shownOrder9993(own, args).riders[0].try_break, false);
+  assert.equal(shownOrder9993(own, { ...args, saved: draft }), own);
+});
+
+test("skiftes rollen tilbage før et gem, kommer hans egen plan igen, også efter et valg på en anden rytter", () => {
+  const helperPlan: StagePlanLeg[] = [{ task: "shelter_leader" }];
+  const own = order(row("a", helperPlan), row("b", [{ task: "stay_sheltered" }]));
+  const show = (o: typeof own, role: string) => shownOrder9993(o, { saved: stage({ a: "helper", b: "captain" }), draft: stage({ a: role, b: "captain" }), effortOf: () => "normal" });
+  const shown = show(own, "free_role");
+  assert.deepEqual(replacedStages9993({ 2: own, 3: own, 4: own }, { 2: shown, 3: shown, 4: own }, "a"), [2, 3]);
+  assert.deepEqual(replacedStages9993({ 2: own }, { 2: shown }, "b"), []);
+  // Spilleren giver b en ny opgave, mens a kører rollens forslag.
+  const draft = writeShown9993(own, shown, { ...shown, riders: shown.riders.map((r) => (r.rider_id === "b" ? { ...r, plan: [{ task: "ride_in" }] } : r)) });
+  const back = show(draft, "helper");
+  assert.deepEqual(back.riders.map((r) => (r as { plan?: unknown }).plan), [helperPlan, [{ task: "ride_in" }]]);
+  // Vælger han selv en ny opgave til a, er det hans plan fra nu af.
+  const chosen = writeShown9993(own, shown, { ...shown, riders: shown.riders.map((r) => (r.rider_id === "a" ? { ...r, plan: [{ task: "breakaway" }] } : r)) });
+  assert.deepEqual((show(chosen, "helper").riders[0] as { plan?: unknown }).plan, [{ task: "breakaway" }]);
 });
 
 // ── gemmeflowet ──

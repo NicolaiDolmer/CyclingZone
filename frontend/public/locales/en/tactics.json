@@ -80,6 +80,8 @@
     "nothingAfter": "No other task can follow this one.",
     "tryBreak": "Try the break",
     "sprintTrain": "Lead-out",
+    "rolePlan": "His old task doesn't fit this role. He gets the role's suggested plan.",
+    "rolePlanStages": "His old task doesn't fit this role. He gets the role's suggested plan. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
     "notForRole": "Not for this role.",
     "noSprintCaptain": "No rider has the Sprinter role.",
     "trainAfterBreak": "A rider in the break can't lead out the sprint.",
