@@ -1,4 +1,6 @@
 {
+  "version": "7.759",
+  "date": "2026-12-28",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Fyrede ungdomsryttere kører etapeløbet færdigt",
         "body": "Fyrer du en ungdomsrytter mellem to etaper, kører han nu løbet færdigt og forlader dit hold efter sidste etape, ligesom en senior. Gebyret trækkes med det samme, og det kan ikke fortrydes."
       },
-      "refs": [9988]
+      "refs": [
+        9988
+      ]
     }
   ]
 }
