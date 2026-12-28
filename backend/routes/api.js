@@ -2462,6 +2462,9 @@ router.post("/riders/:id/academy-release", requireAuth, marketWriteLimiter, asyn
   };
   if (releaseDefer?.pendingRace) { // #9988: junioren kører et etapeløb -> bestil; gebyret nu, holdskiftet efter sidste etape
     const ordered = await orderPendingRelease(supabase, { riderId: rider.id, teamId: req.team.id, race: releaseDefer.pendingRace, fee, feePayload: academyReleaseFeePayment2176.payload, orderedBy: req.user.id, riderName: `${rider.firstname} ${rider.lastname}` });
+    // Ruten har lige set ham på holdet: afviser databasen ham alligevel, er migrationen ikke kørt endnu (minutterne efter en udgivelse).
+    // Intet er trukket. Uden fejltekst viser siden "prøv igen" i stedet for "ikke længere på dit hold".
+    if (ordered.error?.body.errorCode === "rider_state_changed") return res.status(503).json({ errorCode: "academy_release_not_ready" });
     if (ordered.error) return res.status(ordered.error.status).json(ordered.error.body);
     await closePendingGraduationOnRelease(supabase, { teamId: req.team.id, riderId: rider.id }); // frigivelsen er endelig
     invalidateNamespace("riders");

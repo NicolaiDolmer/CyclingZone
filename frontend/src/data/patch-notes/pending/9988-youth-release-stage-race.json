@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Academy",
+      "area": "academy",
+      "en": {
+        "title": "Released youth riders finish their stage race",
+        "body": "Release a youth rider between two stages, and he now rides the race to the end and leaves your team after the final stage, just like a senior. The fee is charged right away, and the release cannot be undone."
+      },
+      "da": {
+        "title": "Fyrede ungdomsryttere kører etapeløbet færdigt",
+        "body": "Fyrer du en ungdomsrytter mellem to etaper, kører han nu løbet færdigt og forlader dit hold efter sidste etape, ligesom en senior. Gebyret trækkes med det samme, og det kan ikke fortrydes."
+      },
+      "refs": [9988]
+    }
+  ]
+}

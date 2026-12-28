@@ -116,6 +116,15 @@ test("frigiv en junior mellem to etaper: han koerer faerdig og forlader holdet b
     meta: { contract_length: 2, contract_end_season: 9 } }]);
 });
 
+test("koden er ude foer migrationen: intet trukket, intet aendret, og svaret paastaar ikke, at han er vaek", async (t) => {
+  const db = await database(t, { migrated: false });
+  const out = await release(db);
+  assert.deepEqual([out.status, out.body], [503, { errorCode: "academy_release_not_ready" }]);
+  assert.deepEqual([(await rider(db)).team_id, await rides(db), await charged(db), await graduation(db)], [TEAM, true, [], "pending"]);
+  for (const name of [DEFER_SQL, ACTOR_SQL]) await db.exec(await file(name));
+  assert.equal((await release(db)).body.pending, true, "samme klik lykkes, naar migrationen er koert");
+});
+
 test("uden for et etapeloeb frigives junioren straks, og haendelsen naevner manageren", async (t) => {
   const db = await database(t);
   await db.query("DELETE FROM race_entries WHERE rider_id = $1", [JUNIOR]);
