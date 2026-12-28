@@ -473,6 +473,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // gemt eller hentet igen: `base` er de gemte ordrer, som hukommelsen hører til.
   const [effortMemory, setEffortMemory] = useState(/** @type {Record<string, import("../tactics/tacticsUndo8419.ts").EffortMemory | null>} */ ({}));
   // #8419: det sidste "sæt alle tilbage" eller Kassér. Vises, til kladden ændres igen (samme objekter).
+  /** Et gem uden sikkert svar: gælder, til det gemte er hentet, også når spilleren ændrer noget imens. */
+  const unsureSave = useRef(false);
+  useEffect(() => { if (status === "error" || status === "partial") unsureSave.current = true; else if (status === "saved") unsureSave.current = false; }, [status]);
   const [undoNote, setUndoNote] = useState(/** @type {any} */ (null));
   const [undoMoves, setUndoMoves] = useState({ reset: 0, discard: 0 }); // tæller op, så fokus følger med til Fortryd
   const [readyChoice, setReadyChoice] = useState(/** @type {import("./tacticsReady7864.ts").TeamPlanChoice | null} */ (null));
@@ -554,6 +557,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setOrdersByStage(seededOrders);
     setInitialOrdersByStage(seededOrders);
     setEffortMemory({}); // #8419: serverens svar er nu grundlaget
+    unsureSave.current = false;
     setActiveStage((current) => {
       // #8800: en etape styret udefra (v6-striben) vinder altid over fanens egen startregel.
       if (stageRef.current != null && stageNumbers.includes(stageRef.current)) return stageRef.current;
@@ -836,7 +840,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const snapshot = undoSnapshot();
     let saved = { matrix: initialMatrix, orders: initialOrdersByStage };
     // Også når spilleren har ændret noget efter det gem: en etape uden kendt grundlag kan ikke stilles tilbage herfra.
-    const reloaded = status === "error" || status === "partial" || (showOrders && stages.some((sn) => initialOrdersByStage[sn] == null));
+    const reloaded = status === "error" || status === "partial" || unsureSave.current || (showOrders && stages.some((sn) => initialOrdersByStage[sn] == null));
     if (reloaded) {
       // Et gem uden sikkert svar: det sidst gemte hentes, før siden siger, at det er det, man ser.
       const before = status;
@@ -1690,7 +1694,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         // #8419: tryk igen. Rækken fra før valget, ellers holdets plan, ellers rollen.
         const row = orderByRider.get(id);
         const memory = effortMemory[whenId] ?? null;
-        const lostOwn = memoryHolds(memory, row) && memory.own;
+        const lostOwn = memoryHolds(memory, row) && (memory.own || !!memory.draft);
         const back = row && planEditable(rider) && (level || lostOwn)
           ? withoutEffort({ memory, row, team: medium, hasTeamPlan: !!activePlan, role, route: planRoute, places: places7884, roleDefault: roleDefaultFor(defaultOrderForStage(orders, stageProfileType), id) })
           : null;

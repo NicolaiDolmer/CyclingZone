@@ -90,6 +90,9 @@ export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, pla
   const back = hasTeamPlan ? "team" : "role";
 
   if (memoryHolds(memory, row)) {
+    // Må rollen nu køre den plan, der var skjult, er det den, han får igen.
+    const hidden = bare(memory.draft);
+    if (memory.draft && hidden && validateStagePlanLegs(hidden, role, route) === null) return { row: lock(memory.draft), draft: lock(memory.draft), back: "own", wanted: memory.wanted };
     const legs = bare(memory.row);
     const sameRole = memory.role === role;
     const usable = memory.own

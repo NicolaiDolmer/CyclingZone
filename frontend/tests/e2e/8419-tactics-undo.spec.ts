@@ -160,6 +160,14 @@ test("en plan, rollen har skjult, er der stadig efter tryk igen og rollen tilbag
   await pickRole("Fri rolle", /^Hjælper/);
   expect(await row(page, id).innerText()).toBe(before);
   await expect(saveButton(page)).toBeDisabled();
+  // Også når rollen skiftes tilbage før det andet tryk.
+  await pickRole("Hjælper", /^Fri rolle/);
+  await step(page, id, EASY).click();
+  await pickRole("Fri rolle", /^Hjælper/);
+  await pause(page);
+  await step(page, id, EASY).click();
+  expect(await row(page, id).innerText()).toBe(before);
+  await expect(saveButton(page)).toBeDisabled();
 });
 
 test("sæt alle tilbage og Fortryd; låste ryttere røres ikke", async ({ page }) => {

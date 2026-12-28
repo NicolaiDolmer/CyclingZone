@@ -65,13 +65,16 @@ test("rolleskift: egne ordrer hentes kun, når den nye rolle må køre dem", () 
 });
 
 test("skjulte rollen hans egen plan, kommer den tilbage i kladden", () => {
+  // Hold lederen fremme er en hjælpers opgave: i fri rolle vises rollens plan i stedet.
   const shownRow = rider(legs({ task: "stay_sheltered" }));
   const mine = rider(own);
-  const after = rider(applyQuickEffort(team, "helper", "hard", route).legs);
-  const memory = rememberEffort({ memory: null, before: shownRow, draft: mine, after, shown: "easy", team, role: "helper", route, wanted: null, pick: "hard" });
-  const back = undo(memory, { ...after, locked: true });
+  const after = rider(applyQuickEffort(team, "free_role", "hard", route).legs);
+  const memory = rememberEffort({ memory: null, before: shownRow, draft: mine, after, shown: "easy", team, role: "free_role", route, wanted: null, pick: "hard" });
+  const back = undo(memory, { ...after, locked: true }, { role: "free_role" });
   assert.deepEqual(back.row, { ...shownRow, locked: true });
   assert.deepEqual(back.draft, { ...mine, locked: true });
+  // Er rollen skiftet tilbage før det andet tryk, er det hans egen plan, der vises igen.
+  assert.deepEqual(undo(memory, after).row, mine);
   // Er kladden og det viste ens, er der intet skjult.
   assert.equal(rememberEffort({ memory: null, before: mine, draft: mine, after, shown: null, team, role: "helper", route, wanted: null, pick: "hard" })?.draft, null);
 });
