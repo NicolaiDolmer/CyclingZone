@@ -37,6 +37,7 @@
     "climbPace": "The pace on the climb was too high.",
     "happenedAt": "at km {at}",
     "measuredAt": "measured at km {at}",
+    "measuredBehindFront": "measured at km {at} · {km} km behind the front of the race",
     "behindFront": "at km {at} · {km} km behind the front of the race",
     "beforeFinish": "at km {at} · {km} km from the finish",
     "riderDropped": "{name} is dropped"

@@ -27,7 +27,7 @@ export function FilmPlace({ line }: { line: object }) {
   const race = stampOf(line);
   if (race?.atKm == null) return null;
   const at = oneDecimal(race.atKm), km = race.behindKm == null ? null : oneDecimal(race.behindKm);
-  const text = race.measured ? t("raceFilm:report.measuredAt", { at }) : km === null ? t("raceFilm:report.happenedAt", { at })
+  const text = race.measured ? t(km === null || race.home ? "raceFilm:report.measuredAt" : "raceFilm:report.measuredBehindFront", { at, km }) : km === null ? t("raceFilm:report.happenedAt", { at })
     : race.home ? t("raceFilm:report.beforeFinish", { at, km }) : t("raceFilm:report.behindFront", { at, km });
   return <span data-film-place className="mt-0.5 block text-xs tabular-nums text-cz-2">{text}</span>;
 }

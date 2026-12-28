@@ -765,7 +765,7 @@ test("sted og tid på en linje er løbets: de forreste er længere fremme, når 
   assert.ok(lines[0].race.km > 50 && lines[1].race.km > lines[0].race.km);
 });
 
-test("en afstand mellem to grupper siger, hvor den er målt, men aldrig, at den er bag de forreste", () => {
+test("en afstand mellem to grupper siger, hvor den er målt. Kender loggen ikke hullet, siger den ikke, at den er bag de forreste", () => {
   const { clock } = reportOf(twoPlaces());
   const at = (phase: AttackStoryLine["phase"]) => ({ id: phase, kind: "attackStory", phase, km: 50, kmTo: null, time: 5222, rider_ids: ["p5"], mineIds: [] }) as unknown as AttackStoryLine;
   const lines = v6OwnTimeReport([at("started"), at("caught"), at("held"), at("checkpoint")], clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);
@@ -775,6 +775,15 @@ test("en afstand mellem to grupper siger, hvor den er målt, men aldrig, at den 
   // Hos de forreste er linjens kilometer stedet, og der står intet ekstra.
   const [formed] = only(reportOf(twoPlaces()).report.at(100, Infinity), "formed");
   assert.deepEqual([formed.race.atKm, formed.race.behindKm], [null, null]);
+});
+
+test("er begge grupper i en målt afstand langt bag de forreste, siger linjen det", () => {
+  // Fronten er på km 50 ved 4500. Den bageste gruppe er der ved 5222, ti minutter efter.
+  const held = (gap_seconds: number | null) => attacksAt({ phase: "held", km: 50, time: 5222, gap_seconds })[0].race;
+  const near = held(20);
+  assert.deepEqual([near.measured, near.atKm, near.behindKm], [true, 50, 8], "gruppen foran var der tyve sekunder før, også længe efter fronten");
+  // Var gruppen foran selv de forreste, er de ikke otte kilometer bag nogen.
+  assert.deepEqual([held(722).behindKm, held(700).behindKm, held(null).behindKm], [null, null, null]);
 });
 
 test("bliver et udbrud til længere tilbage end de forreste, siger linjen også dér, hvor det skete", () => {
@@ -793,7 +802,7 @@ test("under en kilometer bag de forreste siger linjen stadig, hvor det skete", (
 });
 
 /** Løsthængende angrebslinjer på det samme løb: kun sted og tid betyder noget. */
-const attacksAt = (...told: { phase: AttackStoryLine["phase"]; km: number; time: number | null; known_time?: number }[]) => {
+const attacksAt = (...told: { phase: AttackStoryLine["phase"]; km: number; time: number | null; known_time?: number; gap_seconds?: number | null }[]) => {
   const { clock } = reportOf(twoPlaces());
   const lines = told.map((t, i) => ({ id: `a${i}`, kind: "attackStory", kmTo: null, rider_ids: ["p5"], mineIds: [], ...t }) as unknown as AttackStoryLine);
   return v6OwnTimeReport(lines, clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);

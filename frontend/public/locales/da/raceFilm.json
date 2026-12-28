@@ -37,6 +37,7 @@
     "climbPace": "Tempoet på stigningen var for højt.",
     "happenedAt": "ved km {at}",
     "measuredAt": "målt ved km {at}",
+    "measuredBehindFront": "målt ved km {at} · {km} km bag de forreste",
     "behindFront": "ved km {at} · {km} km bag de forreste",
     "beforeFinish": "ved km {at} · {km} km før mål",
     "riderDropped": "{name} bliver sat"

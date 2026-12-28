@@ -37,6 +37,7 @@
     "climbPace": "Le rythme dans la montée était trop élevé.",
     "happenedAt": "au km {at}",
     "measuredAt": "mesuré au km {at}",
+    "measuredBehindFront": "mesuré au km {at} · à {km} km de la tête de course",
     "behindFront": "au km {at} · à {km} km de la tête de course",
     "beforeFinish": "au km {at} · à {km} km de l'arrivée",
     "riderDropped": "{name} est lâché"

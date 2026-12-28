@@ -37,6 +37,7 @@
     "climbPace": "El ritmo en la subida era demasiado alto.",
     "happenedAt": "en el km {at}",
     "measuredAt": "medido en el km {at}",
+    "measuredBehindFront": "medido en el km {at} · a {km} km de la cabeza de carrera",
     "behindFront": "en el km {at} · a {km} km de la cabeza de carrera",
     "beforeFinish": "en el km {at} · a {km} km de meta",
     "riderDropped": "{name} se descuelga"

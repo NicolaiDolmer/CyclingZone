@@ -65,7 +65,7 @@ export interface V6RaceStamp {
   sameTime: boolean;
   /** Hvor på vejen det skete, når det er et andet sted end km. null = samme sted, eller ingen målt tid. */
   atKm: number | null;
-  /** Så langt bag de forreste skete det: km minus atKm, som de vises. null = under en kilometer, eller en afstand mellem to grupper. */
+  /** Så langt bag de forreste skete det: km minus atKm, som de vises. null = under en kilometer, eller en målt afstand, hvor gruppen foran selv er de forreste. */
   behindKm: number | null;
   /** atKm er stedet, hvor en afstand mellem to grupper er målt. */
   measured: boolean;
@@ -349,6 +349,9 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
   });
   const filmOf = (line: Told) => (line.kind === "finish" ? { km: distanceKm, known_time: null } : film({ km: placeOf(line), known: line.known }));
   const isPlaced = (line: Told) => (line.kind === "attackStory" ? PLACED_PHASES.has(line.phase) : PLACED_KINDS.has(line.kind));
+  /** En målt afstand: gruppen foran var på stedet, da den bageste manglede hullet. Var den da også langt bag de forreste? */
+  const bothBehind = (line: Told) => line.kind === "attackStory" && line.time != null && line.gap_seconds != null
+    && clock.kmAt(line.time - line.gap_seconds) - placeOf(line) > MARK_KM;
   const at = (km: number, time: number): V6OwnTimeLine[] => entries
     .flatMap((entry) => {
       const known = entry.parts.filter((p) => happened(p, km, time));
@@ -365,7 +368,7 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
       // Uden tid ville forskellen være filmens eget skøn.
       const elsewhere = line.time != null && behind > 0;
       const sameTime = joined && line.time != null && before.line.time != null && Math.round(line.time) === Math.round(before.line.time);
-      return { ...line, race: { km: shown, joined, sameTime, atKm: elsewhere ? own : null, behindKm: elsewhere && placed && behind > MARK_KM ? behind : null, measured: !placed, home: place >= distanceKm - SAME_PLACE_KM } };
+      return { ...line, race: { km: shown, joined, sameTime, atKm: elsewhere ? own : null, behindKm: elsewhere && behind > MARK_KM && (placed || bothBehind(line)) ? behind : null, measured: !placed, home: place >= distanceKm - SAME_PLACE_KM } };
     });
 
   return {

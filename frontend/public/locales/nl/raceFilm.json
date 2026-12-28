@@ -37,6 +37,7 @@
     "climbPace": "Het tempo op de klim was te hoog.",
     "happenedAt": "bij km {at}",
     "measuredAt": "gemeten bij km {at}",
+    "measuredBehindFront": "gemeten bij km {at} · {km} km achter de kop van de koers",
     "behindFront": "bij km {at} · {km} km achter de kop van de koers",
     "beforeFinish": "bij km {at} · {km} km voor de finish",
     "riderDropped": "{name} moet lossen"
