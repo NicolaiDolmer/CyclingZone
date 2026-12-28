@@ -618,6 +618,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         roleOf: (id) => byId.get(id) ?? "free_role",
         riderIds: [...byId.keys()],
         places: stagePlaces7884(orders?.longAttack7884, sn),
+        captainBunchSprint: orders?.captainBunchSprint9895 === true, // #9895
       };
     };
     // Kopi-etaper bygger allerede på etapens roller og gemmes samlet for sig.
