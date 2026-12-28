@@ -268,6 +268,20 @@ test("nåede et usikkert gem frem, står der ikke kasseret", async ({ page }) =>
   await expect(page.getByText(/kasseret/i).filter({ visible: true })).toHaveCount(0);
 });
 
+test("linjen ved Gem siger, hvad de kører, hvis man ikke gemmer", async ({ page }) => {
+  const { riders } = await setup(page, RACE);
+  await openBench(page);
+  const line = (text: string) => expect(tab(page).getByText(text, { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await line("Gør du intet, kører de præcis sådan her");
+  await step(page, riders[1].rider_id, EASY).click();
+  await line("Gør du intet, kører de efter deres roller");
+  await saveButton(page).click();
+  await expect(saveButton(page)).toBeDisabled();
+  await line("Gør du intet, kører de præcis sådan her");
+  await step(page, riders[1].rider_id, HARD).click();
+  await line("Gør du intet, kører de din sidst gemte taktik");
+});
+
 test("tidskørsel: tryk igen giver Normal, og Normal kan ikke fjernes", async ({ page }) => {
   const { riders } = await setup(page, RACE);
   await openBench(page);

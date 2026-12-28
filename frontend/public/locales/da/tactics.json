@@ -151,7 +151,9 @@
     "sort": "Klik på en kolonne for at sortere. En låst rytter beholder sin plan, når du skifter holdplan."
   },
   "footer": {
-    "notSavedLine": "Gør du intet, kører de præcis sådan her"
+    "notSavedLine": "Gør du intet, kører de præcis sådan her",
+    "lastSavedLine": "Gør du intet, kører de din sidst gemte taktik",
+    "byRoleLine": "Gør du intet, kører de efter deres roller"
   },
   "rideInCaptainWarning": "Han kører roligt i finalen og kan miste tid i klassementet.",
   "hero": {

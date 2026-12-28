@@ -151,7 +151,9 @@
     "sort": "Haz clic en una columna para ordenar. Un corredor bloqueado mantiene su plan cuando cambias el plan del equipo."
   },
   "footer": {
-    "notSavedLine": "Si no haces nada, corren exactamente así"
+    "notSavedLine": "Si no haces nada, corren exactamente así",
+    "lastSavedLine": "Si no haces nada, corren con tu última táctica guardada",
+    "byRoleLine": "Si no haces nada, corren según su rol"
   },
   "rideInCaptainWarning": "Afloja en el final y puede perder tiempo en la general.",
   "hero": {

@@ -1933,6 +1933,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       doneShort: discardNote ? tt("undo.discardedShort") : null,
     };
     const badge = saveBadge({ status: /** @type {import("../tactics/tacticsPanelModel.ts").TacticsSaveStatus} */ (status), dirty });
+    // Hvad de kører, hvis intet mere gemmes: det viste, det sidst gemte, eller (uden gemt taktik på etapen) efter deres rolle.
+    const sn = /** @type {number} */ (activeStage);
+    const stageUnsaved = manualDraftStages.has(sn) || bulkDrafts[sn] !== undefined;
+    const footerLine = !stageUnsaved ? "notSavedLine" : savedStageNumbers.has(sn) ? "lastSavedLine" : "byRoleLine";
     const statusLine = (
       <div className="space-y-0.5">
         {status === "error" && errorKey && (
@@ -1943,7 +1947,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             reason={saveReason} />
         )}
         {status === "idle" && reloadFailed && <p className="m-0 text-xs text-cz-danger">{t("racePage.tactics.loadError")}</p>}
-        {status !== "error" && status !== "partial" && status !== "conflict" && <p className="m-0 text-xs text-cz-2">{tt("footer.notSavedLine")}</p>}
+        {status !== "error" && status !== "partial" && status !== "conflict" && <p className="m-0 text-xs text-cz-2">{tt(`footer.${footerLine}`)}</p>}
       </div>
     );
     const costWords = ["easy", "medium", "hard", "veryHard"];

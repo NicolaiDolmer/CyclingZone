@@ -151,7 +151,9 @@
     "sort": "Klik op een kolom om te sorteren. Een vergrendelde renner houdt zijn plan als je het teamplan wijzigt."
   },
   "footer": {
-    "notSavedLine": "Doe je niets, dan rijden ze precies zo"
+    "notSavedLine": "Doe je niets, dan rijden ze precies zo",
+    "lastSavedLine": "Doe je niets, dan rijden ze je laatst opgeslagen tactiek",
+    "byRoleLine": "Doe je niets, dan rijden ze volgens hun rol"
   },
   "rideInCaptainWarning": "Hij laat het lopen in de finale en kan tijd verliezen in het klassement.",
   "hero": {

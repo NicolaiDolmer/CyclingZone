@@ -151,7 +151,9 @@
     "sort": "Click a column to sort. A locked rider keeps his plan when you change the team plan."
   },
   "footer": {
-    "notSavedLine": "If you do nothing, they ride exactly this"
+    "notSavedLine": "If you do nothing, they ride exactly this",
+    "lastSavedLine": "If you do nothing, they ride your last saved tactics",
+    "byRoleLine": "If you do nothing, they ride by their roles"
   },
   "rideInCaptainWarning": "He eases off in the finale and can lose time in the overall.",
   "hero": {

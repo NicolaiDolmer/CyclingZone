@@ -151,7 +151,9 @@
     "sort": "Clique sur une colonne pour trier. Un coureur verrouillé garde son plan quand tu changes le plan d'équipe."
   },
   "footer": {
-    "notSavedLine": "Si tu ne fais rien, ils courent exactement ainsi"
+    "notSavedLine": "Si tu ne fais rien, ils courent exactement ainsi",
+    "lastSavedLine": "Si tu ne fais rien, ils suivent ta tactique enregistrée",
+    "byRoleLine": "Si tu ne fais rien, ils courent selon leur rôle"
   },
   "rideInCaptainWarning": "Il lève le pied dans le final et peut perdre du temps au général.",
   "hero": {
