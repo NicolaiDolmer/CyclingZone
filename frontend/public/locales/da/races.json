@@ -14,7 +14,7 @@
       "team": "Hold",
       "start": "Startliste"
     },
-    "mode": { "aria": "Etapens visning", "story": "Historie · film og referat", "results": "Resultater · hele listen" },
+    "mode": { "aria": "Etapens visning", "story": "Historie · film og referat", "results": "Resultater · placeringer" },
     "hero": {
       "stageLocks": "Etape {number} låses kl. {time} · {countdown}",
       "locks": "Låses kl. {time} · {countdown}",
@@ -580,8 +580,7 @@
       "riderLabel": "Rytter",
       "earlier": "Før",
       "later": "Senere",
-      "windowStatus": "Dage {first}-{last} af {total}",
-      "gameDay": "Dag {day}"
+      "windowStatus": "Dage {first}-{last} af {total}"
     },
     "lens": {
       "entries": "Udtagelser",

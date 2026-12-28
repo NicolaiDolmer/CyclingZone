@@ -14,7 +14,7 @@
       "team": "Équipe",
       "start": "Liste de départ"
     },
-    "mode": { "aria": "Vue de l'étape", "story": "Récit · film et compte rendu", "results": "Résultats · liste complète" },
+    "mode": { "aria": "Vue de l'étape", "story": "Récit · film et compte rendu", "results": "Résultats · classement" },
     "hero": {
       "stageLocks": "L'étape {number} se verrouille à {time} · {countdown}",
       "locks": "Se verrouille à {time} · {countdown}",
@@ -599,8 +599,7 @@
       "riderLabel": "Coureur",
       "earlier": "Plus tôt",
       "later": "Plus tard",
-      "windowStatus": "Jours {first}-{last} sur {total}",
-      "gameDay": "Jour {day}"
+      "windowStatus": "Jours {first}-{last} sur {total}"
     },
     "lens": {
       "entries": "Engagements",

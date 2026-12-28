@@ -1,0 +1,24 @@
+{
+  "version": "7.754",
+  "date": "2026-12-28",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race results",
+      "area": "races",
+      "en": {
+        "title": "Your riders right under the top 10",
+        "body": "Stage and one-day results now show the top 10, then your own riders with their real placing, including any who did not finish and why. On a computer, one-day races keep your riders in Your day at the top right. Open the full list with Show all. The Why? button is now next to each of your riders."
+      },
+      "da": {
+        "title": "Dine ryttere lige under top 10",
+        "body": "Resultatet af etaper og endagsløb viser nu top 10 og derefter dine egne ryttere med deres rigtige placering, også dem, der udgik, og hvorfor. På computer står dine ryttere i endagsløb stadig i Din dag øverst til højre. Åbn hele listen med Vis alle. Knappen Hvorfor? står nu ved hver af dine ryttere."
+      },
+      "refs": [
+        8501
+      ]
+    }
+  ]
+}
