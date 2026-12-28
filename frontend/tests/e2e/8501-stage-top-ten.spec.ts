@@ -219,7 +219,12 @@ for (const oneDay of [false, true]) {
     await openStageResults(page, { oneDay, mine: [3, 5, 17], fullNames: true, noOut: true });
     for (const name of ["Hold", "Præmie", "Hvorfor?"]) await expect(list(page).getByRole("columnheader", { name, exact: true })).toBeVisible();
     await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(oneDay ? 2 : 3);
-    expect(new Set(await rowHeights(page, FINISHED))).toEqual(new Set(isMobile ? [36, 44] : [33]));
+    if (isMobile) {
+      // Skillelinjen er under 1 px på en telefonskærm, så rækken med knappen er 43,3-44 px. Trykfladen er altid 44.
+      const heights = await list(page).locator(FINISHED).evaluateAll((trs) => trs.map((tr) => tr.getBoundingClientRect().height));
+      for (const h of heights) expect(h === 36 || (h > 43 && h <= 44), `rækken er ${h} px`).toBe(true);
+      for (const button of await list(page).getByRole("button", { name: /^Hvorfor/ }).all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    } else expect(new Set(await rowHeights(page, FINISHED))).toEqual(new Set([33]));
     await noOverflow(page);
     if (!oneDay) return;
     // Listen har hele bredden; Din dag og Holdkonkurrence står under den.
