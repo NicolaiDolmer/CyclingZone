@@ -143,7 +143,7 @@ const SAME_PLACE_KM = 0.051;
  * (foden uden resultat, derefter udfaldet), ellers én linje ved toppen.
  * `within` afgør om linjen hører til trinnet (efter motorens eget stempel).
  */
-function climbAttackLines(shown: readonly SpanTimelineEvent[], riderId: string, within: (km: number) => boolean, facts: readonly AttackFact[] = []): { lines: StepLine[]; held: boolean } | null {
+function climbAttackLines(shown: readonly SpanTimelineEvent[], riderId: string, within: (km: number) => boolean, facts: readonly AttackFact[] = []): { lines: StepLine[]; held: boolean | null } | null {
   const line = (key: string, km: number | null, climb?: string | null): StepLine => (climb
     ? { key: `racePageV6.tacticsAfter.line.${key}Named`, params: { climb }, km } : { key: `racePageV6.tacticsAfter.line.${key}`, km });
   const mine = shown.filter((e) => CLIMB_ATTACKS.has(e.type ?? "") && str(e.params?.rider_id) === riderId);
@@ -160,7 +160,11 @@ function climbAttackLines(shown: readonly SpanTimelineEvent[], riderId: string, 
       else if (fact.start_km != null && fact.result !== "failed" && fact.result !== "unknown") lines.push(line(fact.tried ? "attackFailed" : "attackOn", fact.start_km, fact.climb_name));
       continue;
     }
-    if (fact?.result === "unknown") continue;
+    // Filmen viser angrebet, men ikke hvordan det endte. Så gør fanen det samme.
+    if (fact?.result === "unknown") {
+      if (fact.start_km != null) lines.push(line("attackOn", fact.start_km, fact.climb_name));
+      continue;
+    }
     held = fact ? fact.result === "held" : e.type === "all_out_gain";
     if (fact?.result === "failed") lines.push(line("attackFailed", fact.km, fact.climb_name));
     else if (fact?.result === "caught") lines.push(line("attackCaught", fact.km));
@@ -168,7 +172,7 @@ function climbAttackLines(shown: readonly SpanTimelineEvent[], riderId: string, 
     else if (fact?.result === "cracked") lines.push(line("attackCrackedOnly", km));
     else lines.push(line(held ? "attackHeld" : "attackCracked", km));
   }
-  return lines.length && held !== null ? { lines, held } : null;
+  return lines.length && (held !== null || facts.length) ? { lines, held } : null;
 }
 
 /** Kom han i udbruddet? Kun når optegnelsen navngiver ham. */
@@ -268,7 +272,7 @@ export function planVsActual(input: PlanVsActualInput): RiderPlanVsActual[] {
         const attack = climbAttackLines(shown, riderId, (km) => km > from && km <= to, attackFacts);
         if (attack) {
           lines = attack.lines;
-          mark = attack.held ? "seen" : "differs";
+          if (attack.held !== null) mark = attack.held ? "seen" : "differs";
         }
       }
       const endFrom = item.endLeg == null ? undefined : legs[item.endLeg]?.from;

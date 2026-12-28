@@ -95,6 +95,7 @@ test("#8045: taktikfanen siger det samme om angrebet som filmen, og starten stå
   assert.deepEqual(rows(told({ result: "cracked", top_km: 146.4, log_km: 150 }, crackedLog)), [["attackOnNamed", 144.2], ["attackCrackedOnly", 150]], "knækket har sit eget sted, men er det samme angreb");
   assert.deepEqual(rows(told({ climb_name: null })), [["attackOn", 144.2], ["attackHeld", 150]]);
   assert.ok(!rows(told({ result: "unknown", start_km: null })).some(([key]) => String(key).startsWith("attack")), "filmen tier, så fanen påstår intet");
+  assert.deepEqual([rows(told({ result: "unknown" })), told({ result: "unknown" }).mark], [[["attackOnNamed", 144.2]], "fact"], "filmen viser angrebet, men ikke hvordan det endte");
   for (const other of [{ rider_id: "x" }, { top_km: 90 }]) assert.deepEqual(rows(told({ ...other, result: "failed" })), [["attackFootNamed", 142], ["attackHeld", 150]], "kun hans eget angreb på den stigning");
 });
 
@@ -103,6 +104,7 @@ test("#8045: en rytter uden plan får kun de linjer, filmen også har", () => {
   const day = (attackFacts?: AttackFact[]) => byId(planVsActual(input({ events, attackFacts }))).get("c")!.dayLines.map((l) => l.key.split(".").pop());
   assert.deepEqual(day(), ["attackFootNamed", "attackHeld"], "slukket som før");
   assert.deepEqual(day([{ ...fact, rider_id: "c", start_km: null, result: "unknown" }]), []);
+  assert.deepEqual(day([{ ...fact, rider_id: "c", result: "unknown" }]), ["attackOnNamed"], "angrebet er vist, men ikke hvordan det endte");
 });
 
 test("et angreb der knaekker er gult, ikke en samlet dom over dagen", () => {

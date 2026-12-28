@@ -938,8 +938,11 @@ function climbTries(events, opts) {
     // Et skift på samme sted som hændelsen hører til det næste led.
     const task = events.findLast((x) => x?.type === "stage_plan_leg" && x.params?.rider_id === id && placeKm(x) < top);
     const from = task?.params.task === "attack" ? Math.max(climb.foot, placeKm(task)) : null;
-    const told = story.filter((x) => x.rider_id === id && x.km >= (from ?? climb.foot) - EPS_KM && x.km <= climb.crest + EPS_KM);
-    return [{ e, id, top, climb, km: told.some((x) => x.phase === "started") ? null : from, told, fieldCount }];
+    const his = story.filter((x) => x.rider_id === id);
+    const told = his.filter((x) => x.km >= (from ?? climb.foot) - EPS_KM && x.km <= climb.crest + EPS_KM);
+    // Efter toppen, til han eventuelt angriber igen: dér kan angrebet stadig ende.
+    const rest = his.slice(told.length ? his.indexOf(told.at(-1)) + 1 : his.length), again = rest.findIndex((x) => x.phase === "started");
+    return [{ e, id, top, climb, km: told.some((x) => x.phase === "started") ? null : from, told, later: again < 0 ? rest : rest.slice(0, again), fieldCount }];
   });
 }
 
@@ -971,7 +974,7 @@ export function climbAttackOutcomes8045(events, opts = {}) {
 /**
  * Hvordan hvert angreb på en stigning endte, som filmen fortæller det. Taktik og Hvorfor? læser samme liste, så de aldrig
  * siger noget andet. `result`: `held`, `partly`, `failed`, `caught`, `dropped`, `cracked` (knækkede, men loggen viser
- * ikke, at han blev sat) eller `unknown` (loggen viser hverken et angreb eller en gevinst, så filmen tier).
+ * ikke, at han blev sat) eller `unknown` (loggen viser ikke, hvordan det endte, så filmen tier om det; `start_km` siger, om angrebet selv er vist).
  * `top_km` er hændelsens præcise sted og `log_km` vejstykkets ende, som loggen også skriver den ved.
  * `start_km` er stedet, hvor filmen viser, at han angreb, og `tried`, når den dér siger, at han prøvede uden at komme fri.
  *
@@ -982,15 +985,21 @@ export function climbAttackOutcomes8045(events, opts = {}) {
 export function climbAttackFacts8045(events, opts = {}) {
   const same = (id, top) => (x) => x.rider_id === id && (x.top_km ?? x.km) === top;
   const failed = failedClimbAttacks8045(events, opts), ends = climbAttackOutcomes8045(events, opts), gains = provenClimbGains8045(events, opts);
-  return climbTries(events, opts).map(({ e, id, top, climb, km, told, fieldCount }) => {
+  return climbTries(events, opts).map(({ e, id, top, climb, km, told, later, fieldCount }) => {
     const miss = failed.find(same(id, top)), end = ends.find(same(id, top));
-    const last = told.findLast((x) => x.phase === "caught" || x.phase === "dropped" || x.phase === "held" || x.phase === "level");
+    const ending = (x) => x.phase === "caught" || x.phase === "dropped" || x.phase === "held" || x.phase === "level";
+    let last = told.findLast(ending);
     let result = "unknown";
     if (e.type === "all_out_cracked") result = end?.cause === "dropped" || last?.phase === "dropped" ? "dropped" : "cracked";
     else if (last?.phase === "caught") result = "caught";
     else if (miss) result = "failed";
     else if (end?.phase === "partly") result = "partly";
     else if (last?.phase === "held" || gains.some(same(id, top))) result = "held";
+    // Så loggen ikke udfaldet på stigningen, gælder det, filmen fortæller bagefter: hentet, eller aldrig hentet.
+    if (result === "unknown" && !last) {
+      last = later.find(ending);
+      if (last?.phase === "caught" || last?.phase === "held") result = last.phase;
+    }
     let start = told.find((x) => x.phase === "started")?.km ?? miss?.km ?? null;
     // Opgaven og udfaldet viser angrebet, også når motoren ikke skrev selve rykket. Uden en gruppe var der ingen at angribe.
     const fromTask = start == null && km != null && result !== "unknown";

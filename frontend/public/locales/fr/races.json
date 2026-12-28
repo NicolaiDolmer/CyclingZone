@@ -74,7 +74,7 @@
         "attackCrackedOnly": "Se vide après l'attaque",
         "attackFailed": "Tente d'attaquer, mais ne parvient pas à se détacher",
         "attackFailedNamed": "Tente d'attaquer dans {climb}, mais ne parvient pas à se détacher",
-        "attackCaught": "L'attaque est reprise",
+        "attackCaught": "Est repris après l'attaque",
         "attackCracked": "Se vide après l'attaque et est lâché"
       }
     }
