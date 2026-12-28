@@ -4,6 +4,7 @@
       "category": "fixed",
       "audience": "player",
       "rollout": "beta",
+      "flag": "planning_workbench",
       "topic": "Planning",
       "area": "races",
       "en": {
