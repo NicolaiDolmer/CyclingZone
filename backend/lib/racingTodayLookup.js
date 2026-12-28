@@ -133,31 +133,9 @@ async function loadStartsByRaceId({ supabase, now, teamId, entryRows, raceRows, 
   const notStarting = new Map();
   let injured = new Set();
   try {
+    const entryRiderIds = entryRows.map((e) => e.rider_id);
     const raceById = new Map(raceRows.map((r) => [r.id, r]));
     const squads = [...new Set(raceRows.filter((r) => todaySet.has(r.id)).map((r) => raceSquadOf(r)))];
-    const rosterBySquad = new Map();
-    await Promise.all(squads.map(async (squad) => {
-      const { data, error } = await applyRiderEligibilityFilter(
-        // pagination-safe: .eq("team_id") afgraenser til ÉT holds egen trup (typisk < 30 ryttere),
-        // langt under PostgREST's 1000-raekkers-loft.
-        supabase.from("riders").select("id").eq("team_id", teamId),
-        { squad },
-      );
-      if (!error) rosterBySquad.set(squad, (data ?? []).map((r) => r.id));
-    }));
-    const conditionIds = [...new Set([...rosterBySquad.values()].flat().concat(entryRows.map((e) => e.rider_id)))];
-    try {
-      const { data, error } = conditionIds.length
-        ? await supabase.from("rider_condition").select("rider_id, injured_until").in("rider_id", conditionIds)
-        : { data: [], error: null };
-      if (!error) {
-        const todayStr = copenhagenDateString(now);
-        injured = new Set((data ?? []).filter((c) => isRiderInjured(c.injured_until ?? null, todayStr)).map((c) => c.rider_id));
-      }
-    } catch {
-      // best-effort: skadesopslaget er berigelse; uden det tæller ingen som skadet.
-      injured = new Set();
-    }
     const stagesCompletedByRace = new Map(raceRows.map((r) => [r.id, Number(r.stages_completed) || 0]));
     const entriesByRace = new Map();
     for (const e of entryRows) {
@@ -170,15 +148,50 @@ async function loadStartsByRaceId({ supabase, now, teamId, entryRows, raceRows, 
     // best-effort for sig: svigter den, gælder reglen fra før #6740 for netop den del.
     const raceIds = [...entriesByRace.keys()];
     const startedIds = raceIds.filter((id) => (stagesCompletedByRace.get(id) ?? 0) > 0);
-    const [withdrawnIds, inFieldByRace, lockByRace, windowByRace] = await Promise.all([
+    // #8389: disse tre afhænger kun af løbene og hentes samtidig med rosteret.
+    const byRacesP = Promise.all([
       loadWithdrawnRaceIdsForTeam({ supabase, teamId, raceIds }).catch(() => new Set()),
       startedIds.length ? loadTeamsInStartedField({ supabase, raceIds: startedIds, teamId }).catch(() => new Map()) : new Map(),
-      loadTrainNowLocksForRaces({ supabase, raceIds, riderIds: conditionIds, teamId }).catch(() => new Map()),
       // #6739 (Codex P2): overlap måles på startens game_day, som motoren
       // (startDayOverlapRiderIds), ikke på kalenderdagen. Svigter opslaget, tæller ingen
       // binding som overlap (samme retning som motoren: holdet stiller ikke op).
       loadRaceWindows({ supabase, raceIds }).catch(() => new Map()),
     ]);
+    const rosterBySquad = new Map();
+    await Promise.all(squads.map(async (squad) => {
+      const { data, error } = await applyRiderEligibilityFilter(
+        // pagination-safe: .eq("team_id") afgraenser til ÉT holds egen trup (typisk < 30 ryttere),
+        // langt under PostgREST's 1000-raekkers-loft.
+        supabase.from("riders").select("id").eq("team_id", teamId),
+        { squad },
+      );
+      if (!error) rosterBySquad.set(squad, (data ?? []).map((r) => r.id));
+    }));
+    const conditionIds = [...new Set([...rosterBySquad.values()].flat().concat(entryRiderIds))];
+    // Låsen afhænger af hvem rytterne er, ikke af deres skader, så den hentes samtidig med dem.
+    const lockP = loadTrainNowLocksForRaces({ supabase, raceIds, riderIds: conditionIds, teamId }).catch(() => new Map());
+    try {
+      const { data, error } = conditionIds.length
+        ? await supabase.from("rider_condition").select("rider_id, injured_until").in("rider_id", conditionIds)
+        : { data: [], error: null };
+      if (!error) {
+        const todayStr = copenhagenDateString(now);
+        injured = new Set((data ?? []).filter((c) => isRiderInjured(c.injured_until ?? null, todayStr)).map((c) => c.rider_id));
+      }
+    } catch {
+      // best-effort: skadesopslaget er berigelse; uden det tæller ingen som skadet.
+      injured = new Set();
+    }
+    const [withdrawnIds, inFieldByRace, windowByRace] = await byRacesP;
+    // #6740 (Codex P2): en rytter der allerede har brugt løbsdagen fjernes af motoren før
+    // regel B og fyldes aldrig ind. Best-effort: svigter opslaget, tæller ingen som spent.
+    // #8389: ét opslag pr. ikke-startet løb, alle samtidig.
+    const spentByRace = new Map(await Promise.all([...entriesByRace].map(async ([raceId, entered]) => {
+      const roster = rosterBySquad.get(raceSquadOf(raceById.get(raceId)));
+      if (!roster || withdrawnIds.has(raceId) || (stagesCompletedByRace.get(raceId) ?? 0) > 0) return [raceId, []];
+      return [raceId, await loadSpentRaceDays({ supabase, raceId, riderIds: [...new Set([...entered, ...roster])] }).catch(() => [])];
+    })));
+    const lockByRace = await lockP;
     for (const [raceId, entered] of entriesByRace) {
       const stagesCompleted = stagesCompletedByRace.get(raceId) ?? 0;
       const withdrawn = withdrawnIds.has(raceId);
@@ -207,9 +220,7 @@ async function loadStartsByRaceId({ supabase, now, teamId, entryRows, raceRows, 
         }
       }
       const locked = lockByRace.get(raceId)?.riderIds ?? new Set();
-      // #6740 (Codex P2): en rytter der allerede har brugt løbsdagen fjernes af motoren før
-      // regel B og fyldes aldrig ind. Best-effort: svigter opslaget, tæller ingen som spent.
-      const spentRows = await loadSpentRaceDays({ supabase, raceId, riderIds: [...new Set([...entered, ...roster])] }).catch(() => []);
+      const spentRows = spentByRace.get(raceId) ?? [];
       const spent = new Set(spentRows.map((row) => row.rider_id));
       // #6739: kun spent på startdagen er overlap (regel A, kun etapeløb).
       const spentStart = overlapRuleApplies(raceById.get(raceId)) ? await loadStartDaySpentRiderIds({ supabase, raceId, spentRows }) : new Set();

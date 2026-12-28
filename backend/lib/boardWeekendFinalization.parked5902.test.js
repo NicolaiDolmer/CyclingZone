@@ -249,23 +249,20 @@ test("#5902 · halvsæson-tjek med ægte konsekvens-motor: parkeret hold får 0 
   assert.equal(parked.events.length, 0);
   assert.equal(calls.notify.filter((n) => n.teamId === PARKED).length, 0, "ingen beskeder");
 
-  // Aktivt hold med samme tal: samme straffe som i dag (lønloft, købsstop,
-  // tvangssalg, sponsor-exit), én salgsliste og beskeder for tvangssalg og
-  // sponsor-exit.
+  // Aktivt hold med samme tal: lønloft, købsstop og sponsor-exit, besked om
+  // sponsor-exit, og ingen salgsliste (#9930).
   const active = rowsFor(state, ACTIVE);
   assert.deepEqual(
     active.consequences.map((r) => r.layer).sort(),
     [
       CONSEQUENCE_LAYERS.SALARY_CAP,
       CONSEQUENCE_LAYERS.SIGNING_RESTRICTION,
-      CONSEQUENCE_LAYERS.FORCED_LISTING,
       CONSEQUENCE_LAYERS.SPONSOR_PULLOUT,
     ].sort(),
   );
-  assert.equal(active.listings.length, 1);
-  assert.equal(active.listings[0].rider_id, `rider-${ACTIVE}-1`);
-  assert.equal(calls.notify.filter((n) => n.teamId === ACTIVE).length, 2);
-  assert.equal(summary.consequences_applied, 4);
+  assert.equal(active.listings.length, 0);
+  assert.equal(calls.notify.filter((n) => n.teamId === ACTIVE).length, 1);
+  assert.equal(summary.consequences_applied, 3);
 });
 
 test("#5902 · halvsæson-tjek: et parkeret holds eksisterende aktive rækker står urørte (frosset, ikke nulstillet)", async () => {

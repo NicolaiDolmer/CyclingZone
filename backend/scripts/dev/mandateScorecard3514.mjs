@@ -69,10 +69,10 @@ export function buildScorecardMarkdown({ projectRef, activeSeasonNumber, plan, w
     afterCounts[bucket(p.confidence)] += 1;
   }
 
-  const LAYER_NAMES = { 2: "Lønloft", 3: "Signerings-restriktion", 4: "Tvangslistning", 5: "Sponsor-pullout" };
+  const LAYER_NAMES = { 2: "Lønloft", 3: "Signerings-restriktion", 5: "Sponsor-pullout" };
   const layerRows = [];
   const crossings = [];
-  for (const layer of [2, 3, 4, 5]) {
+  for (const layer of [2, 3, 5]) {
     let oldCount = 0, newCount = 0;
     for (const p of plan) {
       const olds = Object.values(p.satisfactions).filter((v) => v != null);

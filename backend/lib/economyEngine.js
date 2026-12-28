@@ -1707,7 +1707,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
   }
 
   // #805 · board test-mode hentes én gang her og videregives til hver
-  // processTeamSeasonEnd så lag 4/5-konsekvenser suppress under test-perioden.
+  // processTeamSeasonEnd så lag 5-konsekvenser suppress under test-perioden.
   const boardTestMode = deps.boardTestMode ?? await isBoardTestModeActive(supabaseClient);
 
   for (const team of teams || []) {

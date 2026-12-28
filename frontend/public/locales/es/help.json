@@ -52,7 +52,7 @@
       },
       "whatBoard": {
         "title": "¿Qué hace la directiva?",
-        "text": "La directiva fija objetivos para tu equipo y sigue tu temporada en directo: la satisfacción ahora se actualiza después de cada fin de semana de carreras (se mueve como máximo 5 puntos por fin de semana) hacia lo que daría una evaluación completa de la temporada. La satisfacción determina tu modificador de patrocinio, es decir, cuánto de los ingresos de patrocinio se paga, y el modificador sigue a la satisfacción en directo. Las consecuencias duras (tope salarial, restricción de fichajes, venta forzosa) solo se evalúan en dos puntos de control previsibles: a mitad de temporada y al final de la temporada. No te pueden despedir; las consecuencias son graduales y siempre previsibles. Puedes seguirlo carrera a carrera en los detalles del plan de la página de la Directiva, donde un historial fin de semana a fin de semana muestra si la satisfacción subió o bajó y qué área de objetivos la movió."
+        "text": "La directiva fija objetivos para tu equipo y sigue tu temporada en directo: la satisfacción ahora se actualiza después de cada fin de semana de carreras (se mueve como máximo 5 puntos por fin de semana) hacia lo que daría una evaluación completa de la temporada. La satisfacción determina tu modificador de patrocinio, es decir, cuánto de los ingresos de patrocinio se paga, y el modificador sigue a la satisfacción en directo. Las consecuencias duras (tope salarial, restricción de fichajes, retirada del patrocinador) solo se evalúan en dos puntos de control previsibles: a mitad de temporada y al final de la temporada. No te pueden despedir; las consecuencias son graduales y siempre previsibles. Puedes seguirlo carrera a carrera en los detalles del plan de la página de la Directiva, donde un historial fin de semana a fin de semana muestra si la satisfacción subió o bajó y qué área de objetivos la movió."
       },
       "season1Baseline": {
         "title": "Tu directiva está abierta desde el primer día",
@@ -75,7 +75,7 @@
         "text": "Cuando se crea tu equipo eliges uno de 5 arquetipos de ADN de club antes de que se forme la directiva: equipo de desarrollo escandinavo, tradicionalista de las clásicas italianas, comercial centrado en el sprint, herencia escaladora francesa, todoterreno británico. El ADN afecta a tres cosas: (1) los planes a 5 años reciben un objetivo de tradición extra (p. ej. un podio en una clásica, incl. Monuments, para italian_classics), (2) los objetivos que coinciden con las prioridades del ADN reciben una bonificación y una penalización de satisfacción reforzadas, (3) los miembros de la directiva y los futuros cambios de presidente se inclinan hacia los arquetipos que encajan. Todavía puedes cambiar tu ADN hasta que termine tu primera temporada; después queda fijado. Cambiarlo reasigna a los miembros de tu directiva y la ponderación de los objetivos."
       },
       "consequenceTiers": {
-        "title": "Niveles de consecuencias (6 capas)",
+        "title": "Niveles de consecuencias (5 capas)",
         "rows": [
           [
             "Capa",
@@ -99,16 +99,11 @@
           ],
           [
             "4",
-            "Satisfacción <15 %",
-            "Venta forzosa: tu ciclista de menor valor se pone en venta automáticamente. Los ciclistas de perfil alto y los de valor de mercado muy alto están protegidos."
-          ],
-          [
-            "5",
             "<10 % o 2× caducidad de plan por debajo del 30 %",
             "Retirada del patrocinador: −10 % de patrocinio durante una temporada"
           ],
           [
-            "6 (positiva)",
+            "5 (positiva)",
             ">75 % de satisfacción + ≥75 % de objetivos cumplidos",
             "Oferta de bonus: +200K por un objetivo extra"
           ]
@@ -2388,7 +2383,7 @@
     },
     "boardUnsatisfiedConsequences": {
       "q": "¿Qué pasa cuando la directiva está muy descontenta? ¿Me pueden despedir?",
-      "a": "No te pueden despedir. A medida que baja la satisfacción, la directiva responde gradualmente: primero con un tope salarial, luego con restricciones de fichajes, una venta forzosa y presión sobre el acuerdo de patrocinio. Una venta forzosa pone en venta a tu ciclista no protegido de menor valor a su valor de mercado. Los ciclistas de perfil alto y los de valor de mercado muy alto están protegidos. Puedes ver las consecuencias activas en la página de la Directiva, y los cambios graves te envían una notificación. Si la satisfacción vuelve a subir, las restricciones más ligeras se levantan."
+      "a": "No te pueden despedir. A medida que baja la satisfacción, la directiva responde gradualmente: primero con un tope salarial, luego con restricciones de fichajes y presión sobre el acuerdo de patrocinio. Una satisfacción baja nunca te obliga a vender a un ciclista. Puedes ver las consecuencias activas en la página de la Directiva, y los cambios graves te envían una notificación. Si la satisfacción vuelve a subir, las restricciones más ligeras se levantan."
     },
     "bonusOffer": {
       "q": "¿Qué es la oferta de bonus que acabo de recibir de la directiva?",
