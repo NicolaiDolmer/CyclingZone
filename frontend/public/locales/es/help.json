@@ -2311,7 +2311,7 @@
     },
     "sponsorAmountVariesByClub": {
       "q": "¿Por qué otro equipo recibió una oferta distinta del mismo tipo de patrocinador?",
-      "a": "Porque el importe está calculado para tu propio club, no fijado por tipo de patrocinador. Cada uno de los cinco tipos de patrocinador ofrece su propia parte de lo que vale ahora mismo tu club como acuerdo, y ese valor viene de la reputación de tu club: tu división más el puesto en que terminaste en tu grupo la temporada pasada. Dos clubes pueden elegir, por ejemplo, el acuerdo de carrera y firmar por importes distintos, porque su reputación difiere. Construye una posición más fuerte y el mismo tipo de patrocinador valdrá más la próxima vez que negocies."
+      "a": "Porque el importe está calculado para tu propio club, no fijado por tipo de patrocinador. Cada uno de los cinco tipos de patrocinador ofrece su propia parte de lo que vale ahora mismo tu club como acuerdo, y ese valor viene de la reputación de tu club: tu división más el puesto en que terminaste en tu grupo la temporada pasada. Dos clubes pueden elegir, por ejemplo, el acuerdo de carrera y firmar por importes distintos, porque su reputación difiere. Termina más arriba esta temporada y el mismo tipo de patrocinador valdrá más después del cambio de temporada."
     },
     "seasonFinanceReport": {
       "q": "¿Qué muestra el informe financiero de la temporada y dónde lo encuentro?",

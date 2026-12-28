@@ -139,7 +139,7 @@
     "divisionPicker": "Previsualizar la tarifa de una división",
     "divisionPill": "División {division} · {count} etapas",
     "deadline": "El importe se fija en el momento de firmar, calculado según tu división ese día y tu última temporada terminada, y se mantiene fijo durante todo el contrato. El acuerdo en sí empieza con la temporada {season}. Si no eliges, el club firma por ti el acuerdo seguro de 1 temporada al precio con el que se abrieron estas ofertas.",
-    "amountFollowsClub": "El importe sigue a tu propio club: tu reputación, tu división y tu posición en tu grupo. Dos clubes pueden elegir el mismo patrocinador y recibir ofertas distintas.",
+    "amountFollowsClub": "El importe sigue a tu propio club: tu reputación, tu división y el puesto en que terminaste en tu grupo la temporada pasada. Dos clubes pueden elegir el mismo patrocinador y recibir ofertas distintas.",
     "empty": "Ahora mismo no hay ofertas disponibles. Se podrá negociar un acuerdo nuevo cuando el contrato actual llegue a su renovación.",
     "choose": "Elegir",
     "pending": "Elegido",

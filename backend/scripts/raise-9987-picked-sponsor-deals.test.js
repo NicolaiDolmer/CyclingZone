@@ -96,6 +96,7 @@ test("en aftale, der ikke ligner holdets tilbud, meldes og røres ikke", () => {
   assert.equal(plan([deal("best", "safe", FLAT, { sponsor_name: "Someone Else" })]).untouched[0].reason, "offer-mismatch");
   assert.equal(plan([deal("best", "safe", FLAT, { variant: "unknown" })]).untouched[0].reason, "offer-mismatch");
   assert.equal(plan([deal("best", "safe", FLAT, { signed_division: null })]).untouched[0].reason, "no-division");
+  assert.equal(plan([deal("newcomer", "safe", FLAT)]).untouched[0].reason, "no-last-season");
 });
 
 test("backup skrives, og anden kørsel ændrer intet", () => withFile(async (file) => {

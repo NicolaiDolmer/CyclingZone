@@ -139,7 +139,7 @@
     "divisionPicker": "Tarief bekijken voor een divisie",
     "divisionPill": "Divisie {division} · {count} etappes",
     "deadline": "Het bedrag ligt vast op het moment dat je tekent, geprijsd op basis van je divisie op die dag en je laatste afgeronde seizoen, en blijft vastliggen voor het hele contract. De deal zelf begint met seizoen {season}. Als je niet kiest, tekent de club de veilige deal van 1 seizoen voor je tegen de prijs waarmee deze aanbiedingen opende.",
-    "amountFollowsClub": "Het bedrag volgt je eigen club: je reputatie, je divisie en waar je staat in je groep. Twee clubs kunnen dezelfde sponsor kiezen en verschillende aanbiedingen krijgen.",
+    "amountFollowsClub": "Het bedrag volgt je eigen club: je reputatie, je divisie en je eindplaats in je groep vorig seizoen. Twee clubs kunnen dezelfde sponsor kiezen en verschillende aanbiedingen krijgen.",
     "empty": "Er zijn nu geen aanbiedingen beschikbaar. Een nieuwe deal kan worden onderhandeld zodra het huidige contract aan verlenging toe is.",
     "choose": "Kiezen",
     "pending": "Gekozen",

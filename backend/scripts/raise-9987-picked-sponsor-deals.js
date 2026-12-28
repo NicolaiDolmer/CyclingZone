@@ -63,11 +63,13 @@ export function planRaises({ contracts, standings, seasonNumber, calendarDays, u
     if (!Number.isInteger(contract.signed_division)) { skip("no-division"); continue; }
 
     const flatTarget = renownTarget({ division: contract.signed_division, lastSeasonStanding: null, divisionStandings: [] });
-    const own = standings.find((row) => row.team_id === contract.team_id) ?? null;
+    // Uden stilling i sidste sæson kan spillet bruge en ældre sæson. Den kender scriptet ikke.
+    const own = standings.find((row) => row.team_id === contract.team_id);
+    if (!own) { skip("no-last-season"); continue; }
     const target = renownTarget({
       division: contract.signed_division,
       lastSeasonStanding: own,
-      divisionStandings: own ? standings.filter((row) => row.division === own.division) : [],
+      divisionStandings: standings.filter((row) => row.division === own.division),
     });
     const offer = generateOffers({ teamId: contract.team_id, seasonNumber, renownTargetValue: target, calendarDays })
       .find((o) => o.variant === contract.variant);

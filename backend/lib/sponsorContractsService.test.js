@@ -558,7 +558,7 @@ test("#9987: et hold uden aftale vælger til den igangværende sæson og får og
 // ─── #4860 D: tavshed må aldrig give mere end handling samme dag ──────────────
 // Default-'safe' ved sæsonskiftet prissættes til den pris tilbuddet blev VIST til
 // da tilbudsvinduet åbnede (starten af sæson N−1, hvor standings var tom og
-// A-fallbacken derfor gælder), begrænset opad af slutstillingen.
+// A-fallbacken derfor gælder). Siden #9987 får et manuelt valg samme pris.
 
 // Samme verden, to stier: manageren der klikker 'safe' på skiftedagen, og
 // manageren der aldrig svarede. Begge prissættes mod D2.
@@ -639,9 +639,8 @@ test("#4860 D: tavshed giver ALDRIG en højere base end et manuelt valg af samme
 });
 
 test("#4860 D: tavshed giver ALDRIG en højere base end et manuelt valg samme dag — hold i tilbagegang", async () => {
-  // Modsat vej: holdet var nr. 1 da vinduet åbnede og sluttede som nr. 5. En ren
-  // frysning ville lade tavsheden vinde på den gamle form; ejerens invariant
-  // vejer tungere, så der tages min af vindues- og slutstillings-prisen.
+  // Modsat vej: holdet var nr. 1 da vinduet åbnede og sluttede som nr. 5. #9987:
+  // valget koster også vindues-prisen, så tavsheden vinder intet på den gamle form.
   const world = makeSilenceVsActionWorld({ windowOpenRank: 1, finalRank: 5 });
 
   const silence = await baseFromSilence(world);
@@ -653,7 +652,7 @@ test("#4860 D: tavshed giver ALDRIG en højere base end et manuelt valg samme da
   );
 });
 
-test("#7928 F1: prognosens default-tilbud er sæsonskiftets vindues-minimum — hold i fremgang ser den lave garanti", async () => {
+test("#7928 F1: prognosens default-tilbud er det, sæsonskiftet giver — hold i fremgang", async () => {
   // Nr. 5 da vinduet åbnede, nr. 1 nu. #9987: tilbuddet, prognosen og tavsheden
   // følger alle sidste afsluttede sæson, så den nye placering tæller først næste gang.
   const world = makeSilenceVsActionWorld({ windowOpenRank: 5, finalRank: 1 });
@@ -1377,7 +1376,7 @@ test("expireAndRenewContracts default-fornyer med ELEVERET renown for et hold de
   // ikke falde tilbage til 1,0-multiplikatoren.
   //
   // #4860 D: default-fornyelsen prissættes nu til den pris tilbudsvinduet åbnede
-  // på (sæson 1s slutstilling), begrænset opad af slutstillingen. Fixturen bærer
+  // på (sæson 1s slutstilling). Fixturen bærer
   // derfor BEGGE sæsoner, med samme D3-rank-1-form i dem begge, så det er
   // #2909/#4376-adfærden testen måler — ikke et hul i fixturen.
   const expiring = { id: "c-exp", team_id: "t1", status: "active", expires_after_season: 2 };
