@@ -31,6 +31,7 @@ export function startNetworkWait({
   clearTimer = (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
 }: NetworkWaitOptions) {
   let expired = false;
+  let attempt = 0;
   let cameOnline = false;
   let wake = () => {};
   let expire = () => {};
@@ -54,8 +55,8 @@ export function startNetworkWait({
   return {
     async waitForNetwork(): Promise<boolean> {
       if (!fetchFn || !url) return false;
-      for (let attempt = 0; !expired; attempt += 1) {
-        await pause(PAUSES_MS[Math.min(attempt, PAUSES_MS.length - 1)]);
+      while (!expired) {
+        await pause(PAUSES_MS[Math.min(attempt++, PAUSES_MS.length - 1)]);
         if (expired) break;
         const reachable = documentIsStillLoadable({
           fetchFn, url, timers: { set: setTimer, clear: clearTimer },

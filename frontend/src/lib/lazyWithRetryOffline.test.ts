@@ -176,5 +176,5 @@ test("ustabilt net hele tiden: fejlen kommer stadig efter ca. 8 sekunder", async
   assert.equal(result.state, "venter");
   await w.advance(200);
   assert.equal(result.state, "fejl");
-  assert.ok(w.state.imports.length <= 20, "pauserne holder ogsaa her");
+  assert.ok(w.state.imports.length <= 9, "pauserne bliver ved med at stige");
 });
