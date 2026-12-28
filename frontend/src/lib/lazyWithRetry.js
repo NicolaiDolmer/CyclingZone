@@ -1,5 +1,6 @@
 import { lazy } from "react";
 import { getErrorText, isChunkLoadError } from "./chunkErrors.js";
+import { startNetworkWait } from "./networkWait.ts";
 
 // Wraps React.lazy så stale-chunk-fejl efter et deploy bliver recoverable.
 //
@@ -53,6 +54,13 @@ export function moduleUrlsFromDocument(doc) {
   return urls;
 }
 
+// Uden et dokument er der ingen browser-cache at rense — og ingen grund til at
+// lade en unit-test ramme netværket. `fetch` bindes: en løs reference kaldt
+// uden `this` giver "Illegal invocation" i Chromium.
+function resolveFetch(options, doc = options.doc ?? (typeof document === "undefined" ? null : document)) {
+  return options.fetchFn ?? (doc && typeof fetch === "function" ? fetch.bind(globalThis) : null);
+}
+
 // Renser browser-cachen FØR vi beder om et reload (#4595).
 //
 // Hvorfor det er nødvendigt: en 404 fra edgen midt i et deploy bliver stemplet
@@ -65,13 +73,12 @@ export function moduleUrlsFromDocument(doc) {
 //
 // Best-effort: hver fetch swallower sin egen fejl, og hele operationen har en
 // timeout, så en død forbindelse ikke udskyder recovery-stien.
+//
+// `onResponse` kaldes for hvert kald der får et SVAR, uanset status. Får ingen af
+// dem svar, er det nettet der mangler, ikke filen (se loadWithRetry).
 export async function purgeStaleChunkFromCache(error, options = {}) {
   const doc = options.doc ?? (typeof document === "undefined" ? null : document);
-  // Uden et dokument er der ingen browser-cache at rense — og ingen grund til at
-  // lade en unit-test ramme netværket. `fetch` bindes: en løs reference kaldt
-  // uden `this` giver "Illegal invocation" i Chromium.
-  const fetchFn =
-    options.fetchFn ?? (doc && typeof fetch === "function" ? fetch.bind(globalThis) : null);
+  const fetchFn = resolveFetch(options, doc);
   const timeoutMs = options.timeoutMs ?? 3000;
   const setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
   if (typeof fetchFn !== "function") return [];
@@ -87,6 +94,7 @@ export async function purgeStaleChunkFromCache(error, options = {}) {
     urls.map(async (url) => {
       try {
         await fetchFn(url, { cache: "reload", credentials: "same-origin" });
+        options.onResponse?.();
       } catch {
         // best-effort: en fejlende refetch må ikke blokere reload-stien. Selve
         // reload'et er stadig den bedste chance vi har.
@@ -109,34 +117,65 @@ export async function purgeStaleChunkFromCache(error, options = {}) {
   return urls;
 }
 
-export async function loadWithRetry(importFn, options = {}) {
+// #4595: rens en evt. cachet 404 ud af browser-cachen FØR fejlen bobler op til
+// reload-stien. Uden dette reloader vi ind i præcis samme cachede 404.
+// Returnerer true, når der blev spurgt, men intet svarede: nettet er væk.
+async function purgeAndDetectOffline(error, options) {
+  let responses = 0;
   try {
-    return await validateModule(await importFn());
+    const urls = await purgeStaleChunkFromCache(error, { ...options, onResponse: () => { responses += 1; } });
+    return urls.length > 0 && responses === 0;
+  } catch {
+    // best-effort: recovery må aldrig maskere den oprindelige chunk-fejl.
+    return false;
+  }
+}
+
+function chunkReloadError(cause) {
+  const wrapped = new Error(
+    `Failed to fetch dynamically imported module (chunk reload needed): ${cause?.message || cause}`,
+  );
+  wrapped.name = "ChunkLoadError";
+  wrapped.cause = cause;
+  return wrapped;
+}
+
+export async function loadWithRetry(importFn, options = {}) {
+  const load = async () => validateModule(await importFn());
+  try {
+    return await load();
   } catch (err) {
     if (!isChunkLoadError(err)) throw err;
-    try {
-      // Transient? Ét retry. Hjælper ikke hvis chunk-hash'en permanent er væk
-      // (browserens module map husker en fejlet modul-load) — men det redder
-      // den fejlede CSS-preload: Vites `seen`-map springer dep'en over anden
-      // gang, så modulet loader. Ved vedvarende fejl kaster vi nedenfor en
-      // genkendelig fejl der trigger reload (frisk index.html).
-      return await validateModule(await importFn());
-    } catch (retryErr) {
-      // #4595: rens en evt. cachet 404 ud af browser-cachen FØR fejlen bobler op
-      // til reload-stien. Uden dette reloader vi ind i præcis samme cachede 404.
-      try {
-        await purgeStaleChunkFromCache(retryErr, options);
-      } catch {
-        // best-effort: recovery må aldrig maskere den oprindelige chunk-fejl.
-      }
-      const wrapped = new Error(
-        `Failed to fetch dynamically imported module (chunk reload needed): ${retryErr?.message || retryErr}`,
-      );
-      wrapped.name = "ChunkLoadError";
-      wrapped.cause = retryErr;
-      throw wrapped;
-    }
   }
+  let failure;
+  try {
+    // Transient? Ét retry. Hjælper ikke hvis chunk-hash'en permanent er væk,
+    // men det redder den fejlede CSS-preload: Vites `seen`-map springer dep'en
+    // over anden gang, så modulet loader. Ved vedvarende fejl kaster vi nedenfor
+    // en genkendelig fejl der trigger reload (frisk index.html).
+    return await load();
+  } catch (retryErr) {
+    failure = retryErr;
+  }
+  // CYCLINGZONE-56: telefonen mangler nettet et øjeblik. Vent på det og hent
+  // filen igen, mens siden viser sin normale indlæsning. Svarer serveren — også
+  // med 404 efter et deploy — venter vi ikke, og fejlen går straks videre.
+  // Målt i Chromium og WebKit: import() henter et fejlet modul igen. En browser
+  // der alligevel husker fejlen, ender i den normale genindlæsning herunder.
+  const wait = startNetworkWait({ ...options, fetchFn: resolveFetch(options) });
+  try {
+    if ((await purgeAndDetectOffline(failure, options)) && (await wait.waitForNetwork())) {
+      try {
+        return await load();
+      } catch (onlineErr) {
+        failure = onlineErr;
+        await purgeAndDetectOffline(failure, options);
+      }
+    }
+  } finally {
+    wait.stop();
+  }
+  throw chunkReloadError(failure);
 }
 
 // #9181 (LCP): `preload()` starter hentningen af chunken nu, uden at rendere.
