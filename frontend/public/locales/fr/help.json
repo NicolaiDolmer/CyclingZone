@@ -2311,7 +2311,7 @@
     },
     "sponsorAmountVariesByClub": {
       "q": "Pourquoi une autre équipe a-t-elle eu une offre différente du même type de sponsor ?",
-      "a": "Parce que le montant est tarifé pour ton propre club, pas fixé par type de sponsor. Chacun des cinq types de sponsor offre sa propre part de ce que vaut ton club comme contrat en ce moment, et cette valeur vient de la réputation de ton club : ta division plus ta place finale dans ton groupe la saison dernière. Deux clubs peuvent choisir, disons, le contrat de course et signer pour des montants différents, car leur réputation diffère. Termine plus haut cette saison et le même type de sponsor vaudra plus après le changement de saison."
+      "a": "Parce que le montant est tarifé pour ton propre club, pas fixé par type de sponsor. Chacun des cinq types de sponsor offre sa propre part de ce que vaut ton club comme contrat en ce moment, et cette valeur vient de la réputation de ton club : ta division plus ta place finale dans ton groupe la saison dernière. Deux clubs peuvent choisir, disons, le contrat de course et signer pour des montants différents, car leur réputation diffère. Termine plus haut cette saison et les offres que tu recevras après le changement de saison vaudront plus."
     },
     "seasonFinanceReport": {
       "q": "Que montre le rapport financier de la saison, et où le trouver ?",

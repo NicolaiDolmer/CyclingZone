@@ -2311,7 +2311,7 @@
     },
     "sponsorAmountVariesByClub": {
       "q": "Hvorfor fik et andet hold et andet tilbud fra samme sponsortype?",
-      "a": "Fordi beløbet er prissat til din egen klub, ikke fast pr. sponsortype. Hver af de fem sponsortyper tilbyder sin egen andel af hvad din klub er værd som aftale lige nu, og den værdi kommer fra din klubs omdømme: din division plus hvor du sluttede i din pulje i sidste sæson. To klubber kan begge vælge fx løbsaftalen og skrive under til forskellige beløb, fordi deres omdømme er forskelligt. Slut højere i denne sæson, og den samme sponsortype er mere værd efter sæsonskiftet."
+      "a": "Fordi beløbet er prissat til din egen klub, ikke fast pr. sponsortype. Hver af de fem sponsortyper tilbyder sin egen andel af hvad din klub er værd som aftale lige nu, og den værdi kommer fra din klubs omdømme: din division plus hvor du sluttede i din pulje i sidste sæson. To klubber kan begge vælge fx løbsaftalen og skrive under til forskellige beløb, fordi deres omdømme er forskelligt. Slut højere i denne sæson, og de tilbud, du får efter sæsonskiftet, er mere værd."
     },
     "seasonFinanceReport": {
       "q": "Hvad viser sæson-finansrapporten, og hvor finder jeg den?",

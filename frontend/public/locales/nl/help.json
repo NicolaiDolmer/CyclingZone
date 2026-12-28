@@ -2311,7 +2311,7 @@
     },
     "sponsorAmountVariesByClub": {
       "q": "Waarom kreeg een ander team een ander aanbod van hetzelfde sponsortype?",
-      "a": "Omdat het bedrag voor je eigen club wordt geprijsd, niet vast per sponsortype. Elk van de vijf sponsortypes biedt zijn eigen aandeel van wat je club als deal nu waard is, en die waarde komt uit de reputatie van je club: je divisie plus je eindplaats in je groep vorig seizoen. Twee clubs kunnen allebei bijvoorbeeld de koersdeal kiezen en voor verschillende bedragen tekenen, omdat hun reputatie verschilt. Eindig dit seizoen hoger en hetzelfde sponsortype is na de seizoenswissel meer waard."
+      "a": "Omdat het bedrag voor je eigen club wordt geprijsd, niet vast per sponsortype. Elk van de vijf sponsortypes biedt zijn eigen aandeel van wat je club als deal nu waard is, en die waarde komt uit de reputatie van je club: je divisie plus je eindplaats in je groep vorig seizoen. Twee clubs kunnen allebei bijvoorbeeld de koersdeal kiezen en voor verschillende bedragen tekenen, omdat hun reputatie verschilt. Eindig dit seizoen hoger, en de aanbiedingen die je na de seizoenswissel krijgt, zijn meer waard."
     },
     "seasonFinanceReport": {
       "q": "Wat toont het financiële seizoensrapport, en waar vind ik het?",

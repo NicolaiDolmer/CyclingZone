@@ -2311,7 +2311,7 @@
     },
     "sponsorAmountVariesByClub": {
       "q": "Why did another team get a different offer from the same sponsor type?",
-      "a": "Because the amount is priced for your own club, not fixed per sponsor type. Each of the five sponsor types offers its own share of what your club is worth as a deal right now, and that worth comes from your club's reputation: your division plus how you finished in your group last season. Two clubs can both pick, say, the racing deal and sign for different amounts, because their reputation differs. Finish this season higher and the same sponsor type is worth more after the season change."
+      "a": "Because the amount is priced for your own club, not fixed per sponsor type. Each of the five sponsor types offers its own share of what your club is worth as a deal right now, and that worth comes from your club's reputation: your division plus how you finished in your group last season. Two clubs can both pick, say, the racing deal and sign for different amounts, because their reputation differs. Finish this season higher, and the offers you get after the season change are worth more."
     },
     "seasonFinanceReport": {
       "q": "What does the season finance report show, and where do I find it?",
