@@ -80,7 +80,8 @@ test("cellen viser ordet, aldrig en farvet pille; kun Ikke gemt staar med vaegt"
 
 test("siden henter Taktiks data igen, naar Taktik aabnes, skifter etape, gemmer eller forlades", () => {
   const page = read("./RacePageV6.tsx");
-  assert.match(page, /fetchTeamOrders\(\{ raceId \}\)/);
+  assert.match(page, /const savedStages = useSavedStages\(/);
+  assert.match(read("../../../hooks/useTacticsButton9951.ts"), /fetchTeamOrders\(\{ raceId \}\)/);
   assert.match(page, /v6SavedStagesRefreshKey\(\{ activeTab, tacticsStage, saves: tacticsSaves \}\)/);
   const first = v6SavedStagesRefreshKey({ activeTab: "tactics", tacticsStage: 4, saves: 0 });
   assert.notEqual(v6SavedStagesRefreshKey({ activeTab: "tactics", tacticsStage: 5, saves: 0 }), first, "etapeskift henter igen");

@@ -52,7 +52,7 @@
       },
       "whatBoard": {
         "title": "Wat doet het bestuur?",
-        "text": "Het bestuur stelt doelen voor je team en volgt je seizoen live: de tevredenheid wordt nu na elk koersweekend bijgewerkt (hij beweegt maximaal 5 punten per weekend) richting wat een volledige seizoensbeoordeling zou geven. De tevredenheid bepaalt je sponsormodifier, oftewel hoeveel van de sponsorinkomsten wordt uitbetaald, en de modifier volgt de tevredenheid live. Harde gevolgen (salarisplafond, contracteerbeperking, gedwongen verkoop) worden alleen op twee voorspelbare controlemomenten beoordeeld: halverwege het seizoen en aan het eind van het seizoen. Je kunt niet worden ontslagen; gevolgen zijn gradueel en altijd voorspelbaar. Je kunt dit koers voor koers volgen in de plandetails op de pagina Bestuur, waar een weekend-voor-weekendgeschiedenis laat zien of de tevredenheid steeg of daalde en welk doelgebied daarvoor zorgde."
+        "text": "Het bestuur stelt doelen voor je team en volgt je seizoen live: de tevredenheid wordt nu na elk koersweekend bijgewerkt (hij beweegt maximaal 5 punten per weekend) richting wat een volledige seizoensbeoordeling zou geven. De tevredenheid bepaalt je sponsormodifier, oftewel hoeveel van de sponsorinkomsten wordt uitbetaald, en de modifier volgt de tevredenheid live. Harde gevolgen (salarisplafond, contracteerbeperking, sponsorterugtrekking) worden alleen op twee voorspelbare controlemomenten beoordeeld: halverwege het seizoen en aan het eind van het seizoen. Je kunt niet worden ontslagen; gevolgen zijn gradueel en altijd voorspelbaar. Je kunt dit koers voor koers volgen in de plandetails op de pagina Bestuur, waar een weekend-voor-weekendgeschiedenis laat zien of de tevredenheid steeg of daalde en welk doelgebied daarvoor zorgde."
       },
       "season1Baseline": {
         "title": "Je bestuur is open vanaf dag één",
@@ -75,7 +75,7 @@
         "text": "Wanneer je team wordt aangemaakt, kies je een van 5 club-DNA-archetypes voordat het bestuur wordt samengesteld: Scandinavisch ontwikkelteam, Italiaanse klassiekertraditionalist, Sprintgericht commercieel, Frans klimmerserfgoed, Britse allrounder. DNA beïnvloedt drie dingen: (1) plannen van 5 jaar krijgen een extra traditiedoel (bijvoorbeeld een podium in een klassieker, incl. Monuments, voor italian_classics), (2) doelen die bij de DNA-prioriteiten passen, krijgen een versterkte tevredenheidsbonus en straf, (3) bestuursleden en toekomstige voorzitterswissels neigen naar passende archetypes. Je kunt je DNA nog wijzigen tot je eerste seizoen eindigt; daarna ligt het vast. Overstappen wijst je bestuursleden en de weging van doelen opnieuw toe."
       },
       "consequenceTiers": {
-        "title": "Gevolgniveaus (6 lagen)",
+        "title": "Gevolgniveaus (5 lagen)",
         "rows": [
           [
             "Laag",
@@ -99,16 +99,11 @@
           ],
           [
             "4",
-            "Tevredenheid <15%",
-            "Gedwongen verkoop: je renner met de laagste waarde wordt automatisch te koop gezet. Renners met een groot profiel en renners met een zeer hoge marktwaarde zijn beschermd."
-          ],
-          [
-            "5",
             "<10% of 2× planverloop onder 30%",
             "Sponsorterugtrekking: −10% sponsor voor één seizoen"
           ],
           [
-            "6 (positief)",
+            "5 (positief)",
             ">75% tevredenheid + ≥75% van de doelen gehaald",
             "Bonusaanbod: +200K voor één extra doel"
           ]
@@ -2388,7 +2383,7 @@
     },
     "boardUnsatisfiedConsequences": {
       "q": "Wat gebeurt er als het bestuur zeer ontevreden is, kan ik worden ontslagen?",
-      "a": "Je kunt niet worden ontslagen. Naarmate de tevredenheid daalt, reageert het bestuur geleidelijk: eerst met een salarisplafond, dan beperkingen op aankopen, een gedwongen verkoop en druk op de sponsordeal. Een gedwongen verkoop zet je onbeschermde renner met de laagste waarde tegen marktwaarde te koop. Renners met een groot profiel en renners met een zeer hoge marktwaarde zijn beschermd. Je ziet actieve gevolgen op de pagina Bestuur, en ernstige veranderingen sturen je een melding. Als de tevredenheid weer stijgt, worden de lichtere beperkingen opgeheven."
+      "a": "Je kunt niet worden ontslagen. Naarmate de tevredenheid daalt, reageert het bestuur geleidelijk: eerst met een salarisplafond, dan beperkingen op aankopen en druk op de sponsordeal. Lage tevredenheid dwingt je nooit om een renner te verkopen. Je ziet actieve gevolgen op de pagina Bestuur, en ernstige veranderingen sturen je een melding. Als de tevredenheid weer stijgt, worden de lichtere beperkingen opgeheven."
     },
     "bonusOffer": {
       "q": "Wat is het bonusaanbod dat ik zojuist van het bestuur kreeg?",

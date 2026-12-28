@@ -212,9 +212,9 @@ test("misset milepæl bruger målets egen straf, skaleret efter vægt", () => {
 test("et enkelt misset mål kan aldrig alene kaste et hold gennem to konsekvens-lag", () => {
   const worst = computeMilestoneMissPenalty({ satisfaction_penalty: 99 }, 2);
   assert.equal(worst, MILESTONE_MISS_MAX_PENALTY);
-  // 40 (løncap) minus det værst tænkelige slag må stadig ligge over 15 (tvangssalg).
+  // 40 (løncap) minus det værst tænkelige slag må stadig ligge over 10 (sponsor-exit).
   assert.ok(CONSEQUENCE_CONSTANTS.SATISFACTION_THRESHOLDS.SALARY_CAP - worst
-    > CONSEQUENCE_CONSTANTS.SATISFACTION_THRESHOLDS.FORCED_LISTING);
+    > CONSEQUENCE_CONSTANTS.SATISFACTION_THRESHOLDS.SPONSOR_PULLOUT);
 });
 
 test("mål uden eksplicit straf/bonus falder tilbage på en defineret standard", () => {
@@ -281,7 +281,7 @@ test("konsekvens-tærsklerne er UÆNDREDE - samme tal som boardConsequences", ()
   const byLayer = Object.fromEntries(MANDATE_CONSEQUENCE_BANDS.map((b) => [b.layer, b.below]));
   assert.equal(byLayer[2], live.SALARY_CAP);
   assert.equal(byLayer[3], live.SIGNING_RESTRICTION);
-  assert.equal(byLayer[4], live.FORCED_LISTING);
+  assert.equal(4 in byLayer, false, "lag 4 (tvangssalg) er fjernet (#9930)");
   assert.equal(byLayer[5], live.SPONSOR_PULLOUT);
   assert.equal(MANDATE_BONUS_OFFER_ABOVE, live.BONUS_OFFER);
 });
@@ -290,7 +290,8 @@ test("konsekvens-lag aflæses korrekt af et tillidstal", () => {
   assert.deepEqual(consequenceLayersFor(80), []);
   assert.deepEqual(consequenceLayersFor(39), [2]);
   assert.deepEqual(consequenceLayersFor(29).sort(), [2, 3]);
-  assert.deepEqual(consequenceLayersFor(9).sort(), [2, 3, 4, 5]);
+  assert.deepEqual(consequenceLayersFor(14).sort(), [2, 3]);
+  assert.deepEqual(consequenceLayersFor(9).sort(), [2, 3, 5]);
   assert.equal(isBonusBand(76), true);
   assert.equal(isBonusBand(75), false, "lag 6 kræver STRENGT over 75, som i dag");
 });

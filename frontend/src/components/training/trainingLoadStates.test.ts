@@ -8,17 +8,21 @@ import { readFileSync } from "node:fs";
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 test("useTraining marks a failed first read as loadError", () => {
+  // #8389: the read lives in the data layer; `failed` = no answer to show, `refreshFailed` = only an old one.
   const src = read("../../lib/useTraining.js");
-  assert.match(src, /if \(!res\.ok && !hasLoaded\.current\) setLoadError\(true\);/);
-  assert.match(src, /catch \{[^}]*if \(!hasLoaded\.current\) setLoadError\(true\);/);
-  assert.match(src, /hasLoaded\.current = true;\s+setLoadError\(false\);/);
+  assert.match(src, /failed: loadError, refreshFailed/);
   assert.match(src, /loading, loadError, savingIds/);
+  assert.match(read("../../data/usePageRead.ts"), /failed: !hasData && settled,/);
 });
 
 test("the training page shows ErrorState before any content when the first read failed", () => {
   const src = read("../../pages/TrainingPage.jsx");
-  const gate = src.indexOf("if (training.loadError)");
+  const gate = src.indexOf("if (readFailed)");
   assert.ok(gate > 0, "the page needs a loadError gate");
+  assert.match(src, /const readFailed = training\.loadError \|\| training\.refreshFailed;/);
+  // #8389: a rider list that is slow or failed never holds Train now, only the tabs that show it.
+  assert.match(src, /const dayWaits = !training\.fresh \|\| !trainNow\.confirmed;/);
+  assert.match(src, /inert=\{dayWaits\}>\{primaryButton\}/);
   assert.ok(gate < src.indexOf("<OnboardingTour pageKey=\"training\""), "the gate comes before the page content");
   assert.match(src.slice(gate, gate + 600), /<ErrorState[\s\S]*t\("pageLoadError"\)[\s\S]*training\.refresh\(\)/);
 });

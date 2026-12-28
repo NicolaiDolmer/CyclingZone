@@ -70,6 +70,7 @@ jobs:
   key-coverage:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # BLOKERENDE siden #4733 (var advisory i Fase 1, Refs #410/#414).
@@ -128,6 +129,7 @@ jobs:
   delta-pending:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # REQUIRED (Refs #4733) — den spillervendte besked-guard for retningen
@@ -157,6 +159,7 @@ jobs:
   namespace-inline:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # REQUIRED — fanger den bug-klasse hvor t() returnerer raw key på first
@@ -179,6 +182,7 @@ jobs:
   nav-strings:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # REQUIRED — fanger hardkodede label-strings i navigation/sidebar/layout-
@@ -202,6 +206,7 @@ jobs:
   page-untranslated:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # REQUIRED (Refs #678) — fanger HELE player-facing sider uden useTranslation
@@ -225,6 +230,7 @@ jobs:
   lib-strings:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # REQUIRED (Refs #1170) — fanger danske string-literals i lib/ og
@@ -248,6 +254,7 @@ jobs:
   terrain-coverage:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # REQUIRED (Refs #2896) — forward-guard for dynamisk-byggede terræn-i18n-nøgler
@@ -276,6 +283,7 @@ jobs:
   error-code-coverage:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # REQUIRED (Refs #2848) — forward-guard for backend errorCode-literaler uden
@@ -306,6 +314,7 @@ jobs:
   leak-check:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # REQUIRED (Refs #1068) — forward-guard for de to leak-mønstre #678 fandt
@@ -333,6 +342,7 @@ jobs:
   backend-player-strings:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # Refs #6801 (ejer 17/10, startprompt sprog punkt 5) — spillertekst uden for
@@ -365,6 +375,7 @@ jobs:
   hardcoded-formats:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # Refs #6785 - forward-guard mod hardcodede tal/dato/valuta-formater i
@@ -392,6 +403,7 @@ jobs:
   tone-em-dash:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # REQUIRED (Refs #1172/#671) — tone-guard: ingen em-dash i player-facing
@@ -434,6 +446,7 @@ jobs:
   tone-terms:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     # Refs #5048 - tone-guard: doede produkttermer i spillervendt copy.

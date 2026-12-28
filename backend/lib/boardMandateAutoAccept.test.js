@@ -117,7 +117,11 @@ function makeCronSupabase({
       if (table === "seasons") {
         // #6773 · isMandateSeasonEnded slår op på id/number; uden fixtures
         // findes sæsonen ikke (= ikke afsluttet), som før.
-        return { select: () => selectChain(seasons) };
+        return { select: () => ({
+          ...selectChain(seasons),
+          // #9950 · sæsonen før planens: ingen i denne fixture (nyt hold).
+          lt: () => ({ order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }),
+        }) };
       }
       if (table === "riders") return { select: () => ({ eq: async () => ({ data: [], error: null }) }) };
       if (table === "season_standings") {

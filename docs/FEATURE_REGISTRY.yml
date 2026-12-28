@@ -1056,14 +1056,12 @@ features:
     area: squad
     title_en: Join the youth races
     title_da: Deltag i ungdomsløb
-    state: building
+    state: live
     flag: youth_join
     ssot: docs/YOUTH_RULES.md
     epic: 8931
-    verified: 2026-12-23
-    note: 'Slukket. Siden er bygget; ejeren ser den før tænding.'
-    decision: goer-faerdigt
-    decide_by: 2027-01-04
+    verified: 2026-12-27
+    note: 'On for alle 27/12 (ejer-ja).'
 
   - id: rider-primary-type-from-distribution
     area: squad

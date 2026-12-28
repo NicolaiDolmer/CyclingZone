@@ -359,7 +359,6 @@ function hardLayersFor(satisfaction) {
   const layers = [];
   if (satisfaction < SATISFACTION_THRESHOLDS.SALARY_CAP) layers.push(2);
   if (satisfaction < SATISFACTION_THRESHOLDS.SIGNING_RESTRICTION) layers.push(3);
-  if (satisfaction < SATISFACTION_THRESHOLDS.FORCED_LISTING) layers.push(4);
   if (satisfaction < SATISFACTION_THRESHOLDS.SPONSOR_PULLOUT) layers.push(5);
   return layers;
 }
@@ -672,7 +671,7 @@ function buildReport({ fixture, variants, todayBaseline, deterministic, seed, we
   lines.push(`- **Samme timeline for alle clamp-varianter:** performance-trækkene genereres én gang pr. seed; ±3/±5/±10 evalueres på identiske sæsonforløb.`);
   lines.push(`- **Plan-mål:** holdenes FAKTISKE \`current_goals\` fra prod (inkl. DNA-traditionsmål og forhandlede mål). Lån-status fra prod. Transfer-balance + U25-udviklings-baseline simuleres ikke → de mål får \`awaiting_data\` (score 0,6), præcis som live når data mangler.`);
   lines.push(`- **Sponsor-bånd:** pro-rata udbetaling pr. weekend (sponsor_income/${weekends}) × den LIVE modifier efter weekendens opdatering, vs. dagens faste 1,0-baseline. Wiring-detaljen (om udbetaling reelt flyttes ind i sæsonen) afgøres ved live-wiring — båndet her viser den økonomiske effekt af beslutning 4.`);
-  lines.push(`- **Checkpoints:** hårde lag (2=salary cap <40, 3=signing-restriktion <30, 4=tvangssalg <15, 5=pullout <10) aflæses KUN ved mid-season (weekend ${Math.floor(weekends / 2)}) og sæson-slut (weekend ${weekends}). Blød genforhandlings-trigger (<50) uændret.`);
+  lines.push(`- **Checkpoints:** hårde lag (2=salary cap <40, 3=signing-restriktion <30, 5=pullout <10) aflæses KUN ved mid-season (weekend ${Math.floor(weekends / 2)}) og sæson-slut (weekend ${weekends}). Blød genforhandlings-trigger (<50) uændret.`);
   lines.push(`- **board_test_mode:** neutraliseres via \`resolveWeekendEconomyModifier\` (testet i unit-tests); prod-scenariet her kører med test-mode slået fra.`);
   lines.push("");
 
