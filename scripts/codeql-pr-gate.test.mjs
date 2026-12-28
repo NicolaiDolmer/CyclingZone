@@ -241,12 +241,26 @@ test('CodeQL-delene daekker tilsammen alle regler og ignorerer de samme mapper',
   assert.equal(filter(b), `  - exclude:\n      query path:\n        - ${included(a)}\n        - ${included(c)}`);
   for (const part of [a, b, c]) assert.equal(ignored(part), ignored(full));
   assert.doesNotMatch(full, /query-filters/, 'main koerer alle regler samlet');
+  // Et nyt topfelt (fx queries) skal i alle filer, ellers koerer PR'er faerre regler end main.
+  const keys = (text) => [...text.matchAll(/^([\w-]+):/gm)].map((m) => m[1]);
+  assert.deepEqual(keys(full), ['name', 'paths-ignore']);
+  for (const part of [a, b, c]) assert.deepEqual(keys(part), ['name', 'query-filters', 'paths-ignore']);
 
   const regex = (text) => new RegExp(included(text).slice(1, -1));
   const cwes = Array.from({ length: 1500 }, (_, n) => `Security/CWE-${String(n).padStart(3, '0')}/X.ql`);
   const paths = [...cwes, 'Performance/ReDoS.ql', 'AngularJS/X.ql', 'RegExp/X.ql', 'Electron/X.ql', 'Diagnostics/X.ql', 'Summary/X.ql'];
   assert.deepEqual(paths.filter((p) => regex(a).test(p) && regex(c).test(p)), []);
   assert.ok(regex(a).test('Security/CWE-079/Xss.ql') && regex(c).test('Security/CWE-918/RequestForgery.ql'));
+});
+
+test('gate: en fund-fil uden findings-liste er en fejl, ikke nul fund', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codeql-gate-'));
+  const run = (content) => {
+    fs.writeFileSync(path.join(dir, 'head-python.json'), content);
+    return spawnSync(process.execPath, ['scripts/codeql-pr-gate.mjs', 'gate', '--dir', dir, '--languages', '["python"]', '--changes', 'success', '--analyze', 'success', '--baseline', 'success'], { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '' } });
+  };
+  assert.equal(run('{"findings":[]}').status, 0);
+  assert.notEqual(run('{}').status, 0);
 });
 
 test('gate: mangler den ene del, er tjekket roedt', () => {

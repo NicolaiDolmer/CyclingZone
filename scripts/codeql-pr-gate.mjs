@@ -316,7 +316,9 @@ function cmdGate(args) {
   const readFindings = (kind, lang) => {
     const file = path.join(dir, `${kind}-${lang}.json`);
     if (!fs.existsSync(file)) return null;
-    return readJson(file).findings ?? [];
+    const { findings } = readJson(file);
+    if (!Array.isArray(findings)) throw new Error(`${file}: findings-listen mangler og maa ikke taelle som nul fund`);
+    return findings;
   };
   const { ok, lines } = decideGate({
     languages: args.languages,
