@@ -600,3 +600,26 @@ test("bred computer 1440 px: årsagen til en udgået står på én linje, som f�
   const reason = list(page).locator("[data-own-rows]").getByText("Uden for tidsgrænsen, træt", { exact: true }).filter({ visible: true });
   expect((await reason.boundingBox())!.height).toBeLessThan(20);
 });
+
+for (const lang of ["da", "en", "es", "fr"] as const) {
+  test(`computer på ${lang}: den længste årsag står på én linje, og listen ruller ikke til siden`, async ({ page, isMobile }) => {
+    await openStageResults(page, { lang, outKind: "withdrawal", mine: [3, 7, 17], mineOut: true, fullNames: true });
+    for (const width of [1024, 1100, 1167, 1240, 1265, 1280, 1300, 1366, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(list(page).locator("[data-own-rows] [data-dnf]")).toHaveCount(1);
+      await noOverflow(page);
+      // I den brede tabel er rækken lige så lav som resten.
+      if ([1024, 1100, 1167, 1440, 1920].includes(width) && !isMobile) expect(await rowHeights(page, "[data-own-rows] [data-dnf], [data-own-rows] [data-dns]")).toEqual([33, 33]);
+    }
+  });
+}
+
+test("telefon: et tryk på et historiemærke åbner rytteren, som før", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openStageResults(page, { mine: [3], tags: true });
+  const badge = list(page).locator(TOP).nth(2).locator("[title]").filter({ hasText: /\S/, visible: true }).filter({ hasNot: page.locator("a") }).last();
+  await badge.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const box = (await badge.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL(/\/riders\/r-3$/);
+});

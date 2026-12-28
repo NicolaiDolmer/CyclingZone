@@ -25,7 +25,7 @@ export interface StageListScene {
   /** Endagsløb med klassementsrækker alene (ingen etaperækker). */
   gcOnly?: boolean;
   tab?: string;
-  lang?: "da" | "en" | "es";
+  lang?: "da" | "en" | "es" | "fr";
   /** Årsagen til, at din første udgåede ikke kom i mål. */
   outKind?: string;
   storyFails?: boolean;
