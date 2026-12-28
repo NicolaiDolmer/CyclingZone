@@ -1891,3 +1891,106 @@ test("#9307 a signup replay cannot bootstrap a second starter squad", async () =
   assert.equal(result.team.league_division_id, 8);
   assert.deepEqual(calls, []);
 });
+
+// #9920: to samtidige kald fra samme nye manager. Reservationen efterligner
+// smart_signup_bootstrap (claim/complete/release); den rigtige SQL prøves i
+// smartSignupPlacement.integration.test.js.
+function pendingSignup9920() {
+  const supabase = createSupabaseDouble({
+    teams: [{ id: "placed-team", user_id: "user-9920", name: "Hemmeligt Hold", manager_name: "Hemmelig Manager",
+      league_division_id: 8, division: 4, smart_signup_bootstrap_pending: true }],
+  });
+  const row = supabase.state.teams[0];
+  let owner = null;
+  supabase.rpc = async (name, { p_token, p_action }) => {
+    assert.equal(name, "smart_signup_bootstrap");
+    if (!row.smart_signup_bootstrap_pending) return { data: "complete", error: null };
+    if (p_action === "claim" && (owner === null || owner === p_token)) {
+      owner = p_token;
+      return { data: "acquired", error: null };
+    }
+    if (p_action !== "claim" && owner === p_token) {
+      owner = null;
+      if (p_action === "complete") row.smart_signup_bootstrap_pending = false;
+      return { data: p_action, error: null };
+    }
+    return { data: "busy", error: null };
+  };
+  let time = 0, onWait = () => {};
+  const waits = [];
+  const request = (extra = {}) => upsert({
+    supabase, userId: "user-9920", name: "Hemmeligt Hold", managerName: "Hemmelig Manager",
+    smartSignupEnabled: async () => true, signupNow: new Date("2026-12-28T10:00:00Z"),
+    bootstrapClock: () => time,
+    bootstrapWait: async (ms) => { waits.push(ms); time += ms; await onWait(waits.length); },
+    ...extra,
+  });
+  return { supabase, row, waits, request, onWait: (fn) => { onWait = fn; } };
+}
+
+test("#9920 det andet samtidige kald venter på det første i stedet for at fejle med 503", async () => {
+  const signup = pendingSignup9920();
+  let release, reserved;
+  const held = new Promise((resolve) => { release = resolve; });
+  const started = new Promise((resolve) => { reserved = resolve; });
+  const allocations = [];
+  const allocateStarterSquad = async (_supabase, teamId) => {
+    allocations.push(teamId);
+    reserved();
+    await held;
+    signup.row.balance = 4242; // sat af opstarten, efter det andet kald læste holdet
+  };
+  const first = signup.request({ allocateStarterSquad });
+  await started;
+  signup.onWait(async (n) => { if (n === 3) { release(); await first; } });
+  const second = await signup.request({ allocateStarterSquad });
+
+  assert.equal((await first).created, true);
+  assert.equal(second.created, false, "velkomst og måling hører kun til det første kald");
+  assert.equal(second.team.id, "placed-team");
+  assert.equal(second.team.balance, 4242, "svaret viser det færdige hold");
+  assert.equal(second.team.smart_signup_bootstrap_pending, false);
+  assert.deepEqual(allocations, ["placed-team"], "startholdet tildeles én gang");
+  assert.equal(signup.waits.length, 3);
+});
+
+test("#9920 fejler det første kald, gør det ventende kald holdet færdigt", async () => {
+  const signup = pendingSignup9920();
+  let fail, reserved;
+  const held = new Promise((_resolve, reject) => { fail = reject; });
+  const started = new Promise((resolve) => { reserved = resolve; });
+  const first = signup.request({ allocateStarterSquad: () => { reserved(); return held; } });
+  const firstFails = assert.rejects(first, { statusCode: 500 });
+  await started;
+  signup.onWait(async (n) => { if (n === 1) { fail(new Error("afbrudt")); await firstFails; } });
+  const second = await signup.request();
+  assert.equal(second.created, true);
+  assert.equal(signup.row.smart_signup_bootstrap_pending, false);
+});
+
+test("#9920 ventetiden har et loft under klar-skærmens 45 sekunder, og årsagen logges uden persondata", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const signup = pendingSignup9920();
+  await signup.supabase.rpc("smart_signup_bootstrap", { p_token: "anden-server", p_action: "claim" });
+  await assert.rejects(signup.request(), { statusCode: 503, message: "Kunne ikke gemme holdprofil" });
+  const waited = signup.waits.reduce((sum, ms) => sum + ms, 0);
+  assert.ok(waited >= 20_000 && waited <= 35_000, String(waited));
+  const lines = log.mock.calls.map((call) => call.arguments.join(" "));
+  assert.equal(lines.length, 1, lines.join("\n"));
+  assert.match(lines[0], /reason=bootstrap_busy waited_ms=\d+/);
+  assert.doesNotMatch(lines[0], /Hemmelig|user-9920|placed-team/);
+});
+
+test("#9920 afvist, fordi sæsonen lukker: 503 med årsagen i loggen", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const supabase = createSupabaseDouble({ leagueDivisions: seedDiv4Pools() });
+  supabase.rpc = async () => ({ data: { status: "season_closing" }, error: null });
+  await assert.rejects(upsert({
+    supabase, userId: "user-9920", name: "Hemmeligt Hold", managerName: "Hemmelig Manager",
+    smartSignupEnabled: async () => true, signupNow: new Date("2026-12-28T10:00:00Z"),
+  }), { statusCode: 503 });
+  const lines = log.mock.calls.map((call) => call.arguments.join(" "));
+  assert.equal(lines.length, 1, lines.join("\n"));
+  assert.match(lines[0], /reason=season_closing/);
+  assert.doesNotMatch(lines[0], /Hemmelig|user-9920/);
+});
