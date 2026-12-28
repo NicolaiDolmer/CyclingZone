@@ -16,7 +16,7 @@ class FixedDate extends Date {constructor(value:string|number=fixed){super(value
 const routes=[['put','/races/:raceId/stage-roles'],['put','/races/:raceId/team-orders/:stageNumber'],['post','/races/:raceId/tactics-fill']] as const;
 
 function fixture({stage='on',flagError=null,raceError=null,markerError=null,markerData=[],throwFlag=false,failure=null}:{stage?:unknown;flagError?:unknown;raceError?:unknown;markerError?:unknown;markerData?:unknown;throwFlag?:boolean;failure?:unknown}={}){
- const reads:string[]=[],captured:unknown[]=[],writes:string[]=[];
+ const reads:string[]=[],captured:unknown[]=[],writes:string[]=[],validated:any[]=[];
  const chain=(result:unknown,shouldThrow=false)=>({select(){return this;},eq(){return this;},async maybeSingle(){if(shouldThrow)throw new Error('read unavailable');return result;},then(resolve:(v:unknown)=>unknown,reject?:(e:unknown)=>unknown){return Promise.resolve(result).then(resolve,reject);}});
  const race={id:'race',status:'scheduled',stages:1,stages_completed:0};
  const supabase={from(table:string){reads.push(table);return chain(table==='races'?{data:race,error:raceError}:table==='app_config'?{data:stage===undefined?null:{value:stage},error:flagError}:{data:markerData,error:markerError},table==='app_config'&&throwFlag);},async rpc(){writes.push('rpc');return {data:{applied:[1],preserved:[],locked:[]},error:null};}};
@@ -24,7 +24,7 @@ function fixture({stage='on',flagError=null,raceError=null,markerError=null,mark
  const deps={...transport,supabase,Date:FixedDate,captureException:(e:unknown)=>captured.push(e),getStageRolesContext:async()=>ctx,getTeamOrdersContext:async()=>ctx,
   resolveWriteScope:()=>({ok:true,stages:[1],overrides:[]}),validateStageRoleOverrides:()=>({ok:true}),raceAllowsCoCaptain:()=>false,
   saveStageRoleOverrides:async()=>{writes.push('legacy-roles');},saveTeamOrder:async()=>{writes.push('legacy-orders');return ctx.default_order;},
-  loadStageRoleRows:async()=>[],loadAbandonedRiderIds:async()=>new Set(),loadStageRoleByRider:async()=>ctx.baseRoleByRider,orderHasStagePlan:()=>false,stagePlanRevisionOk:()=>false,validateTeamOrder:()=>({ok:true}),normalizeTeamOrder:()=>ctx.default_order,
+  loadStageRoleRows:async()=>[],loadAbandonedRiderIds:async()=>new Set(['out']),loadStageRoleByRider:async()=>ctx.baseRoleByRider,orderHasStagePlan:()=>false,stagePlanRevisionOk:()=>false,validateTeamOrder:(args:any)=>{validated.push(args);return {ok:true};},normalizeTeamOrder:()=>ctx.default_order,
   isStageLocked:()=>false,sprintTrainFlatOnlyForRace:()=>false,VALID_EFFORTS_FIVE_STEP:['normal'],isViewerBetaTester:async()=>false,
   fillRaceTactics7864:async()=>{if(failure)throw failure;return {applied:[1],preserved:[],locked:[]};},
   ...(failure?{writeTacticsStages7864:async()=>{throw failure;}}:{}),
@@ -39,7 +39,7 @@ function fixture({stage='on',flagError=null,raceError=null,markerError=null,mark
   await handler(request??{team:{id:'team'},params:{raceId:'race',stageNumber:'1'},body:{overrides:[],stages:[1],base_versions:{1:'empty'}}},response);
   return response;
  }
- return {invoke,reads,captured,writes,ctx};
+ return {invoke,reads,captured,writes,validated,ctx};
 }
 
 for(const [method,path] of routes.slice(0,2)){
@@ -186,6 +186,10 @@ test('#9667 stage two saves compare the stored selection, not the replacement on
  assert.deepEqual(receipt,{applied:[2],locked:[],preserved:[]});
 });
 
+test('#9993 PUT team-orders siger til valideringen, hvem der er udgået',async()=>{
+ const f=fixture();assert.equal((await f.invoke('put','/races/:raceId/team-orders/:stageNumber')).statusCode,200);
+ assert.deepEqual([...f.validated[0].abandonedRiderIds],['out']);
+});
 test('#9993 PUT stage-roles med ordrer: alt eller intet, og en ældre database gemmer rollerne som før',async()=>{
  const put=async(bindings:Record<string,unknown>,stage='on')=>{
   const f=fixture({stage});let plan=0;

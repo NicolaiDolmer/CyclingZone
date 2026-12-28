@@ -82,6 +82,8 @@
     "sprintTrain": "Leadout",
     "rolePlan": "Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan.",
     "rolePlanStages": "Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
+    "roleOrderOff": "Hans ordre om udbrud eller leadout passer ikke til rollen og er slået fra.",
+    "roleOrderOffStages": "Hans ordre om udbrud eller leadout passer ikke til rollen og er slået fra. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
     "notForRole": "Ikke for denne rolle.",
     "noSprintCaptain": "Ingen rytter har rollen Sprinter.",
     "trainAfterBreak": "En rytter i udbruddet kan ikke trække spurten.",

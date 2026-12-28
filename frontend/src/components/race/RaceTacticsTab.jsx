@@ -951,6 +951,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setRoles(receipt);
     setDraftMatrix(next.draft);
     setInitialMatrix(next.baseline);
+    // #9993: har serveren allerede etapens nye roller, er det viste spillerens egen plan (som efter et gem).
+    const settled = Object.keys(ordersByStage).filter((sn) => !stageEqual(draftMatrix, initialMatrix, Number(sn)) && stageEqual(next.draft, next.baseline, Number(sn)));
+    setOrdersByStage((cur) => ({ ...cur, ...Object.fromEntries(settled.map((sn) => [sn, ordersByStage[sn]])) }));
     setReloadFailed(false);
     setSaveOutcome(null);
     setStatus("idle");
@@ -1485,7 +1488,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     // #9993: intet skiftes i stilhed. Ved rytteren står, at planen er rollens, og på hvilke etaper.
     const roleplanNote = (id) => {
       const replaced = replacedStages9993(ownOrders, ordersByStage, id);
-      return !replaced.length ? null : isOneDay ? tt("orders.rolePlan") : tt("orders.rolePlanStages", { count: replaced.length, stages: replaced.join(", ") });
+      if (!replaced) return null;
+      const values = { count: replaced.stages.length, stages: replaced.stages.join(", ") };
+      if (replaced.plan) return isOneDay ? tt("orders.rolePlan") : tt("orders.rolePlanStages", values);
+      return isOneDay ? tt("orders.roleOrderOff") : tt("orders.roleOrderOffStages", values);
     };
 
     const boardRiders = visibleRiders.map((rider) => {

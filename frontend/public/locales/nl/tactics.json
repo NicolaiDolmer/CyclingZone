@@ -82,6 +82,8 @@
     "sprintTrain": "Sprinttrein",
     "rolePlan": "Zijn oude taak past niet bij deze rol. Hij krijgt het voorgestelde plan van de rol.",
     "rolePlanStages": "Zijn oude taak past niet bij deze rol. Hij krijgt het voorgestelde plan van de rol. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
+    "roleOrderOff": "Zijn opdracht voor de vlucht of de sprinttrein past niet bij deze rol en staat uit.",
+    "roleOrderOffStages": "Zijn opdracht voor de vlucht of de sprinttrein past niet bij deze rol en staat uit. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
     "notForRole": "Niet voor deze rol.",
     "noSprintCaptain": "Geen renner heeft de rol Sprinter.",
     "trainAfterBreak": "Een renner in de vlucht kan de sprint niet aantrekken.",

@@ -82,6 +82,8 @@
     "sprintTrain": "Train de sprint",
     "rolePlan": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle.",
     "rolePlanStages": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
+    "roleOrderOff": "Sa consigne d'échappée ou de train de sprint ne convient pas à ce rôle et est désactivée.",
+    "roleOrderOffStages": "Sa consigne d'échappée ou de train de sprint ne convient pas à ce rôle et est désactivée. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
     "notForRole": "Pas pour ce rôle.",
     "noSprintCaptain": "Aucun coureur n'a le rôle Sprinteur.",
     "trainAfterBreak": "Un coureur dans l'échappée ne peut pas lancer le sprint.",

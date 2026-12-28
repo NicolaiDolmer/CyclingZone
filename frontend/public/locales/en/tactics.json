@@ -82,6 +82,8 @@
     "sprintTrain": "Lead-out",
     "rolePlan": "His old task doesn't fit this role. He gets the role's suggested plan.",
     "rolePlanStages": "His old task doesn't fit this role. He gets the role's suggested plan. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
+    "roleOrderOff": "His break or lead-out order doesn't fit this role, so it is switched off.",
+    "roleOrderOffStages": "His break or lead-out order doesn't fit this role, so it is switched off. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
     "notForRole": "Not for this role.",
     "noSprintCaptain": "No rider has the Sprinter role.",
     "trainAfterBreak": "A rider in the break can't lead out the sprint.",

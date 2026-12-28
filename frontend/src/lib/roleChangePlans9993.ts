@@ -86,14 +86,21 @@ export function shownOrder9993<O extends Order>(
   return next.some((r, i) => r !== riders[i]) ? { ...fitted, riders: next } : fitted;
 }
 
-/** Etaperne, hvor rytteren kører rollens forslag i stedet for sit eget valg. Tom = hans valg passer. */
-export function replacedStages9993(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): number[] {
+/**
+ * Etaperne, hvor rollen har skiftet rytterens eget valg ud. null = hans valg passer. `plan`: han kører
+ * rollens forslag; ellers er kun udbrud eller leadout slået fra.
+ */
+export function replacedStages9993(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): { plan: boolean; stages: number[] } | null {
   const rowOf = (order?: Order) => order?.riders?.find((r) => r.rider_id === riderId);
-  return Object.keys(shown).map(Number).filter((sn) => {
+  const changed = (keys: readonly string[]) => Object.keys(shown).map(Number).filter((sn) => {
     if (shown[sn] === own[sn]) return false;
     const a = rowOf(shown[sn]), b = rowOf(own[sn]);
-    return a !== b && DERIVED.some((key) => a?.[key] !== b?.[key]);
+    return a !== b && keys.some((key) => a?.[key] !== b?.[key]);
   }).sort((a, b) => a - b);
+  const plans = changed(["plan"]);
+  if (plans.length) return { plan: true, stages: plans };
+  const off = changed(DERIVED);
+  return off.length ? { plan: false, stages: off } : null;
 }
 
 /** Det, rollen kan skifte ud på en rytters række. */

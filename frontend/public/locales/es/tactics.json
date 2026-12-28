@@ -82,6 +82,8 @@
     "sprintTrain": "Tren de sprint",
     "rolePlan": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol.",
     "rolePlanStages": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "roleOrderOff": "Su orden de escapada o de tren de sprint no encaja con este rol y queda desactivada.",
+    "roleOrderOffStages": "Su orden de escapada o de tren de sprint no encaja con este rol y queda desactivada. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
     "notForRole": "No para este rol.",
     "noSprintCaptain": "Ningún ciclista tiene el rol Sprinter.",
     "trainAfterBreak": "Un corredor en la escapada no puede lanzar el sprint.",
