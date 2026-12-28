@@ -599,8 +599,7 @@
       "riderLabel": "Renner",
       "earlier": "Eerder",
       "later": "Later",
-      "windowStatus": "Dagen {first}-{last} van {total}",
-      "gameDay": "Dag {day}"
+      "windowStatus": "Dagen {first}-{last} van {total}"
     },
     "lens": {
       "entries": "Inschrijvingen",
