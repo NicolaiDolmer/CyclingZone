@@ -299,7 +299,8 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       }) ?? null,
       extra: extraFor(r, "desktop"),
       note: r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null),
-      warning: [r.roleNote, r.rideInWarning ? t("rideInCaptainWarning") : null].filter(Boolean).join(" ") || null, // #8458
+      roleNote: r.roleNote ?? null, // #9993
+      warning: r.rideInWarning ? t("rideInCaptainWarning") : null, // #8458
       steps: r.steps ? (
         <EffortSegmented
           label={`${t("orders.steps")}: ${r.name || "—"}`}

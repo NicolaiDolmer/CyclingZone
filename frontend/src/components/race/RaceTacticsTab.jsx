@@ -1488,10 +1488,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     // #9993: intet skiftes i stilhed. Ved rytteren står, at planen er rollens, og på hvilke etaper.
     const roleplanNote = (id) => {
       const replaced = replacedStages9993(ownOrders, ordersByStage, id);
-      if (!replaced) return null;
-      const values = { count: replaced.stages.length, stages: replaced.stages.join(", ") };
-      if (replaced.plan) return isOneDay ? tt("orders.rolePlan") : tt("orders.rolePlanStages", values);
-      return isOneDay ? tt("orders.roleOrderOff") : tt("orders.roleOrderOffStages", values);
+      const values = (stages) => ({ count: stages.length, stages: stages.join(", ") });
+      return [
+        replaced.plan.length ? (isOneDay ? tt("orders.rolePlan") : tt("orders.rolePlanStages", values(replaced.plan))) : null,
+        replaced.off.length ? (isOneDay ? tt("orders.roleOrderOff") : tt("orders.roleOrderOffStages", values(replaced.off))) : null,
+      ].filter(Boolean).join(" ") || null;
     };
 
     const boardRiders = visibleRiders.map((rider) => {

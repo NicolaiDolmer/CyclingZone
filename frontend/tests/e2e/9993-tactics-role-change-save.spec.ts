@@ -79,6 +79,16 @@ async function save(page:Page){
   await visible(page.getByRole('button',{name:'Gem etape 2',exact:true})).click();
 }
 const NOTE='Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan. Etape 2, 3.';
+/** Hvor de andre ryttere og Gem står, målt fra den første rytter. Noten må ikke flytte dem. */
+async function layout(page:Page){
+  if(await page.getByRole('dialog').count()){await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);}
+  return page.evaluate((phone)=>{
+    const seen=(q:string)=>[...document.querySelectorAll<HTMLElement>(q)].filter((e)=>e.offsetParent!==null).map((e)=>e.getBoundingClientRect());
+    const rows=seen(phone?'[data-tactics-phone-rider]':'tr[data-tactics-rider]'),button=[...document.querySelectorAll('button')].find((b)=>b.textContent==='Gem etape 2'&&b.offsetParent!==null)!;
+    const list=button.getBoundingClientRect();
+    return {rows:rows.map((b)=>[Math.round(b.top-rows[0].top),Math.round(b.height)]),save:Math.round(phone?list.top:list.top-rows[0].top)};
+  },isPhone());
+}
 const FREE=/^Fri rolle/,HELPER=/^Hjælper/;
 
 for(const atomic of [true,false]){
@@ -87,6 +97,7 @@ for(const atomic of [true,false]){
     await pickRole(page,'Rider 3','Hjælper',FREE);
     // Skiftet sker ikke i stilhed: ved rytteren står, hvad der sker, og på hvilke etaper.
     await expect(visible(page.getByText(NOTE))).toBeVisible();
+    const withNote=await layout(page);
     await save(page);
     await expect.poll(()=>f.planOf(3,'r3')).not.toEqual(HELPER_PLAN);
     expect(f.state.refused).toEqual([]);
@@ -97,6 +108,8 @@ for(const atomic of [true,false]){
       expect(f.planOf(sn,'r3')).not.toEqual(HELPER_PLAN);
     }
     await expect(page.getByText(NOTE)).toHaveCount(0);
+    await expect(page.getByTestId('role-note-mark')).toHaveCount(0);
+    expect(await layout(page)).toEqual(withNote);
     for(const sn of [2,3])expect(f.planOf(sn,'r5')).toEqual(HELPER_PLAN);
   });
 }
@@ -110,6 +123,19 @@ test('#9993 skiftes rollen tilbage før et gem, kommer den gamle opgave igen',as
   expect(f.state.refused).toEqual([]);
   expect(f.planOf(2,'r3')).toEqual(HELPER_PLAN);
   await expect(page.getByText('Ikke gemt',{exact:true})).toHaveCount(0);
+});
+
+test('#9993 noten kan lukkes og åbnes igen ved rytteren',async({page})=>{
+  test.skip(isPhone(),'på telefon står teksten i rytterens ark');
+  await setup(page,{atomic:true});
+  await pickRole(page,'Rider 3','Hjælper',FREE);
+  const note=page.getByTestId('role-note').filter({visible:true}),mark=page.getByTestId('role-note-mark').filter({visible:true});
+  await expect(note).toContainText(NOTE);
+  await page.keyboard.press('Escape');
+  await expect(note).toHaveCount(0);
+  await expect(mark).toHaveAccessibleName(NOTE);
+  await mark.click();
+  await expect(note).toContainText(NOTE);
 });
 
 test('#9993 en etape starter, mens fanen er åben: resten kan gemmes uden at genindlæse siden',async({page})=>{

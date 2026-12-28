@@ -38,7 +38,7 @@ test("#8458: taktikfanen bruger reglen på spillerens egen plan (legs), ikke for
 });
 
 test("#8458: tabellen, telefonens kort og arket viser den samme linje", () => {
-  assert.match(src("../tactics/TacticsBoardV6c.tsx"), /warning:\s*\[r\.roleNote, r\.rideInWarning \? t\("rideInCaptainWarning"\) : null\]/);
+  assert.match(src("../tactics/TacticsBoardV6c.tsx"), /warning:\s*r\.rideInWarning \? t\("rideInCaptainWarning"\)/);
   const table = src("../tactics/TacticsRiderTable.tsx");
   assert.match(table, /export function TacticsWarningLine/);
   assert.match(table, /!shown && row\.warning/, "ses også uden åbne ordrer");

@@ -74,8 +74,8 @@ test("skiftes rollen tilbage før et gem, kommer hans egen plan igen, også efte
   const own = order(row("a", helperPlan), row("b", [{ task: "stay_sheltered" }]));
   const show = (o: typeof own, role: string) => shownOrder9993(o, { saved: stage({ a: "helper", b: "captain" }), draft: stage({ a: role, b: "captain" }), effortOf: () => "normal" });
   const shown = show(own, "free_role");
-  assert.deepEqual(replacedStages9993({ 2: own, 3: own, 4: own }, { 2: shown, 3: shown, 4: own }, "a"), { plan: true, stages: [2, 3] });
-  assert.deepEqual(replacedStages9993({ 2: own }, { 2: shown }, "b"), null);
+  assert.deepEqual(replacedStages9993({ 2: own, 3: own, 4: own }, { 2: shown, 3: shown, 4: own }, "a"), { plan: [2, 3], off: [] });
+  assert.deepEqual(replacedStages9993({ 2: own }, { 2: shown }, "b"), { plan: [], off: [] });
   // Spilleren giver b en ny opgave, mens a kører rollens forslag.
   const draft = writeShown9993(own, shown, { ...shown, riders: shown.riders.map((r) => (r.rider_id === "b" ? { ...r, plan: [{ task: "ride_in" }] } : r)) });
   const back = show(draft, "helper");
@@ -91,12 +91,14 @@ test("låsen ved rytteren sletter ikke hans egen plan, og et udbrud, rollen fjer
   const show = (o: typeof own, role: string) => shownOrder9993(o, { saved: stage({ a: "helper", b: "helper" }), draft: stage({ a: role, b: "helper" }), effortOf: () => "normal" });
   const shown = show(own, "free_role");
   const locked = writeShown9993(own, shown, { ...shown, riders: shown.riders.map((r) => (r.rider_id === "a" ? { ...r, locked: true } : r)) });
-  assert.deepEqual(replacedStages9993({ 2: locked }, { 2: show(locked, "free_role") }, "a"), { plan: true, stages: [2] });
+  assert.deepEqual(replacedStages9993({ 2: locked }, { 2: show(locked, "free_role") }, "a"), { plan: [2], off: [] });
   assert.deepEqual(show(locked, "helper").riders[0], { ...row("a", helperPlan), locked: true });
 
   const breaking = order(row("a", undefined, { try_break: true }));
   const without = order(row("a", undefined, { try_break: false }));
-  assert.deepEqual(replacedStages9993({ 2: breaking }, { 2: without }, "a"), { plan: false, stages: [2] });
+  assert.deepEqual(replacedStages9993({ 2: breaking }, { 2: without }, "a"), { plan: [], off: [2] });
+  // Forskellige etaper kan have hver sin grund: begge nævnes.
+  assert.deepEqual(replacedStages9993({ 2: own, 3: breaking }, { 2: shown, 3: without }, "a"), { plan: [2], off: [3] });
   // En ændring af noget andet på rækken bevarer hans eget valg i kladden; et nyt valg slår igennem.
   const effort = writeShown9993(breaking, without, order(row("a", undefined, { effort: "save" })));
   assert.equal(effort.riders[0].try_break, true);
