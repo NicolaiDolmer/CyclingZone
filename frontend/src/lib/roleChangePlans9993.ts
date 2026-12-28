@@ -87,18 +87,19 @@ export function shownOrder9993<O extends Order>(
 }
 
 /**
- * Etaperne, hvor rollen har skiftet rytterens eget valg ud. `plan`: han kører rollens forslag. `off`: kun
- * udbrud eller leadout er slået fra. Begge tomme = hans valg passer.
+ * Etaperne, hvor rollen har skiftet rytterens eget valg ud. `plan`: han kører rollens forslag. `breakaway`
+ * og `leadout`: kun den ordre er slået fra. Alle tomme = hans valg passer.
  */
-export function replacedStages9993(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): { plan: number[]; off: number[] } {
+export function replacedStages9993(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): { plan: number[]; breakaway: number[]; leadout: number[] } {
   const rowOf = (order?: Order) => order?.riders?.find((r) => r.rider_id === riderId);
-  const changed = (keys: readonly string[]) => Object.keys(shown).map(Number).filter((sn) => {
+  const changed = (key: string) => Object.keys(shown).map(Number).filter((sn) => {
     if (shown[sn] === own[sn]) return false;
     const a = rowOf(shown[sn]), b = rowOf(own[sn]);
-    return a !== b && keys.some((key) => a?.[key] !== b?.[key]);
+    return a !== b && a?.[key] !== b?.[key];
   }).sort((a, b) => a - b);
-  const plan = changed(["plan"]);
-  return { plan, off: changed(DERIVED).filter((sn) => !plan.includes(sn)) };
+  const plan = changed("plan");
+  const only = (key: string) => changed(key).filter((sn) => !plan.includes(sn));
+  return { plan, breakaway: only("try_break"), leadout: only("leadout") };
 }
 
 /** Det, rollen kan skifte ud på en rytters række. */

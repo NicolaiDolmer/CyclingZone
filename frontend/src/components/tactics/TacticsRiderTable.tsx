@@ -78,6 +78,8 @@ export interface TacticsRiderRow {
   note: string | null;
   /** #9993: rollen har skiftet hans opgave (allerede oversat). Ligger oven på rækken og flytter intet. */
   roleNote?: string | null;
+  /** Etapen, rollen gælder: et etapeskift må ikke åbne noten. */
+  roleStage?: number | null;
   /**
    * #8458: én advarende linje (allerede oversat), fx "Kør roligt i mål" til kaptajnen. Ingen blokering.
    * Udeladt/null = ingen linje.
@@ -294,7 +296,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
               return [
                 <tr key={row.id} data-tactics-rider={row.id} className={shown || row.warning ? "" : "border-b border-cz-border"}>
                   <td className={`${TD} ${LONG_WORDS} max-w-[200px] font-medium`}><Name row={row} /></td>
-                  <td className={`${TD} ${TWO_LINES} ${LONG_WORDS}`}><RoleWithNote9993 text={row.roleNote} role={row.roleLabel}>{row.roleButton}</RoleWithNote9993></td>
+                  <td className={`${TD} ${TWO_LINES} ${LONG_WORDS}`}><RoleWithNote9993 text={row.roleNote} role={row.roleLabel} stage={row.roleStage}>{row.roleButton}</RoleWithNote9993></td>
                   <td className={`${TD} text-right`}><NumPlate value={row.rating} /></td>
                   <td className={`${TD} text-right`}><NumPlate value={row.form} /></td>
                   <td className={`${TD} text-right`}>
@@ -379,7 +381,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     <p className="m-0 font-data text-2xs tabular-nums text-cz-2">{words.numbers(row)}</p>
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="min-w-0 flex-1">{row.effortMobile}</div>
-                      <RoleWithNote9993 text={row.roleNote} role={row.roleLabel}>{row.roleButton}</RoleWithNote9993>
+                      <RoleWithNote9993 text={row.roleNote} role={row.roleLabel} stage={row.roleStage}>{row.roleButton}</RoleWithNote9993>
                       <LockButton lock={row.lock} />
                     </div>
                     {row.rolePicker}

@@ -634,9 +634,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // Beregnes her — foer de tidlige returns — fordi et hook skal kaldes
   // ubetinget; `dirty` nedenfor er den samme sandhed, blot stage-lock-filtreret
   // til knappens tilstand.
+  const ordersChanged = (value) => JSON.stringify(value) !== JSON.stringify(initialOrdersByStage);
   const draftDirty =
     isDirty(draftMatrix, initialMatrix) ||
-    (showOrders && JSON.stringify(ordersByStage) !== JSON.stringify(initialOrdersByStage));
+    // #9993: en gammel plan, rollen ikke må køre, er ikke spillerens ændring. Den må ikke udløse "forlad uden at gemme".
+    (showOrders && ordersChanged(ownOrders) && ordersChanged(ordersByStage));
   useReloadBlock(draftDirty || status === "saving", RELOAD_BLOCK_REASONS.DIRTY);
   // #9504: planlægningssiden spørger før et skift; den skal kende netop denne kladde, ikke andres spærrer.
   useEffect(() => { onDirtyChange?.(draftDirty || status === "saving"); }, [draftDirty, status, onDirtyChange]);
@@ -960,8 +962,13 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   }
 
   // Grunden i status-boksen: genindlæsningen fejlede, eller serverens egen fejlkode efter et delvist gem.
+  // #9993: de fem ordrefejl er korte grunde til opgavemenuen ("Ikke til denne rolle."). Ved Gem står den hele sætning.
+  const menuReason = /^stage_plan_(task_not_for_role|train_after_breakaway|breakaway_not_first|too_many_legs|terminal_not_last)$/.test(errorKey ?? "");
+  const saveErrorText = (key) => t(menuReason ? "intention.errors.generic" : [`intention.errors.${key}`, "intention.errors.generic"]);
   const saveReason = reloadFailed ? t("racePage.tactics.loadError")
-    : status === "partial" && errorKey && i18n.exists(`races:intention.errors.${errorKey}`) ? t(`intention.errors.${errorKey}`) : null;
+    : status === "partial" && errorKey && !menuReason && i18n.exists(`races:intention.errors.${errorKey}`) ? t(`intention.errors.${errorKey}`) : null;
+  /** På en låst etape er statuslinjen væk: grunden til, at gemmet ikke lykkedes, står ved låsen. */
+  const lockedReason = status === "error" && errorKey ? (reloadFailed ? t("racePage.tactics.loadError") : saveErrorText(errorKey)) : saveReason;
 
   const scopeLabel = isOneDay
     ? t("intention.raceDayLower")
@@ -1486,12 +1493,21 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     let assistantCount = 0;
 
     // #9993: intet skiftes i stilhed. Ved rytteren står, at planen er rollens, og på hvilke etaper.
+    // Kun etaper med den rolle, han har på den viste etape: ellers passer ordene ikke til rollen ved siden af.
     const roleplanNote = (id) => {
+      if (stageLocked) return null;
+      const rider = riders.find((r) => r.rider_id === id);
+      const roleOn = (sn) => draftMatrix[sn]?.[id]?.race_role ?? baseRoleForRider(rider);
       const replaced = replacedStages9993(ownOrders, ordersByStage, id);
-      const values = (stages) => ({ count: stages.length, stages: stages.join(", ") });
+      const line = (all, oneDay, perStage) => {
+        const stages = all.filter((sn) => roleOn(sn) === roleOn(activeStage));
+        if (!stages.length) return null;
+        return isOneDay ? tt(oneDay) : tt(perStage, { count: stages.length, stages: stages.join(", ") });
+      };
       return [
-        replaced.plan.length ? (isOneDay ? tt("orders.rolePlan") : tt("orders.rolePlanStages", values(replaced.plan))) : null,
-        replaced.off.length ? (isOneDay ? tt("orders.roleOrderOff") : tt("orders.roleOrderOffStages", values(replaced.off))) : null,
+        line(replaced.plan, "orders.rolePlan", "orders.rolePlanStages"),
+        line(replaced.breakaway, "orders.roleBreakOff", "orders.roleBreakOffStages"),
+        line(replaced.leadout, "orders.roleLeadoutOff", "orders.roleLeadoutOffStages"),
       ].filter(Boolean).join(" ") || null;
     };
 
@@ -1609,6 +1625,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           dropped: droppedLeg(shown)?.task ?? null,
           noPlanNote: legs ? null : t("stagePlan.noPlan"),
           roleNote: roleplanNote(id),
+          roleStage: activeStage,
           // #8458: kun spillerens egen plan (legs); den automatiske sidste del "når han er sat" tæller ikke.
           rideInWarning: rideInWarning(legs, tacticsRoleValue),
           steps: null,
@@ -1659,6 +1676,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         dropped: null,
         noPlanNote: null,
         roleNote: roleplanNote(id),
+          roleStage: activeStage,
         steps: { steps, value: effort, labelFor: effortLabel(rider), blocked: effortReason(rider), editable },
         extras: roadOn ? [
           { key: "tryBreak", on: ro.try_break === true, disabled: !editable || !!breakBlocked, reason: reasonText(breakBlocked), toggle: () => updateOrder((o) => toggleTryBreak(o, id)) },
@@ -1737,7 +1755,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const statusLine = (
       <div className="space-y-0.5">
         {status === "error" && errorKey && (
-          <p className="m-0 text-xs text-cz-danger">{reloadFailed ? t("racePage.tactics.loadError") : t([`intention.errors.${errorKey}`, "intention.errors.generic"])}</p>
+          <p className="m-0 text-xs text-cz-danger">{reloadFailed ? t("racePage.tactics.loadError") : saveErrorText(errorKey)}</p>
         )}
         {(status === "partial" || status === "conflict") && saveOutcome && (
           <TacticsSaveStatus t={t} parts={saveOutcome.parts} conflict={status === "conflict"} busy={saving} onLoadNew={loadNewAfterConflict} onKeepMine={keepMine}
@@ -1875,7 +1893,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         phone={phone}
         footer={{
           locked: stageLocked,
-          lockedNote: t("tacticsOrders.lockedNote"),
+          // #9993: startede etapen, mens fanen var åben, står grunden her. Ellers forsvinder ændringen uden et ord.
+          lockedNote: <span>{lockedReason && <span className="block text-cz-danger">{lockedReason}</span>}{t("tacticsOrders.lockedNote")}</span>,
           badge,
           badgeLabels: { saved: t("racePage.tactics.saveStatus.saved"), notSaved: t("racePage.tactics.saveStatus.notSaved") },
           statusLine,
@@ -2170,7 +2189,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
 
       {stageLocked ? (
         <p className="px-4 py-3 border-t border-cz-border text-3xs text-cz-3 flex items-center gap-1.5">
-          <LockIcon size={12} aria-hidden="true" /> {t("tacticsOrders.lockedNote")}
+          <LockIcon size={12} aria-hidden="true" /> <span>{lockedReason && <span className="block text-cz-danger">{lockedReason}</span>}{t("tacticsOrders.lockedNote")}</span>
         </p>
       ) : (
         <div className="px-4 py-3 border-t border-cz-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2180,7 +2199,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             </p>}
             {status === "error" && errorKey && (
               <p className="text-xs text-cz-danger">
-                {reloadFailed ? t("racePage.tactics.loadError") : t([`intention.errors.${errorKey}`, "intention.errors.generic"])}
+                {reloadFailed ? t("racePage.tactics.loadError") : saveErrorText(errorKey)}
               </p>
             )}
             {(status === "partial" || status === "conflict") && saveOutcome && (

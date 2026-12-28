@@ -226,7 +226,7 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders }: Tacti
               <button
                 type="button"
                 aria-haspopup="dialog"
-                aria-label={t("phone.open", { name: row.name || "—" })}
+                aria-label={[t("phone.open", { name: row.name || "—" }), row.roleNote].filter(Boolean).join(". ")}
                 onClick={() => setOpenId(row.id)}
                 className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-0.5 text-left"
               >
