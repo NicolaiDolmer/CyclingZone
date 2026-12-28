@@ -78,8 +78,8 @@ test("GET/POST /riders/:id/academy-release(-quote) genbruger den delte #3963/#40
   assert.match(postBlock, /assertRiderNotOnActiveAuction/, "academy-release skal afvise en rytter med en aktiv auktion");
 });
 
-test("#9258 · POST /riders/:id/academy-release svarer 409, når frigivelsen allerede venter på løbet, før gebyr og ændring", () => {
+test("#9258/#9988 · POST /riders/:id/academy-release svarer 409, når frigivelsen allerede venter på løbet, før gebyr og ændring", () => {
   const block = routeBlock("post", "/riders/:id/academy-release");
-  const check = block.indexOf("pendingReleaseAlreadyOrderedIssue(");
+  const check = block.indexOf("if (releaseDefer?.issue) return");
   assert.ok(check > 0 && check < block.indexOf("computeReleaseBuyoutFee"), "tjekket skal ligge før gebyret");
 });

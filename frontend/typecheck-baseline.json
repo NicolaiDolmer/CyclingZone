@@ -312,7 +312,7 @@
     "TS2740": 1
   },
   "../backend/lib/raceStory.js": {
-    "TS18047": 3,
+    "TS18047": 1,
     "TS2322": 12,
     "TS2339": 35,
     "TS2345": 3,
@@ -851,7 +851,7 @@
   "src/components/race/RaceTacticsTab.jsx": {
     "TS18047": 6,
     "TS2322": 8,
-    "TS2339": 14,
+    "TS2339": 13,
     "TS2345": 1,
     "TS2464": 1,
     "TS2538": 3

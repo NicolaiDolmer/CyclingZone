@@ -12,7 +12,7 @@
 //   - buildReport:      3-5 saetninger, deterministisk, fra linjerne + resultatet
 //   - groupMembersAt:   hvem kører i hvilken gruppe ved et km (replay-navne)
 //   - finaleData/…:     "Final 5 km"-grafikkens tidsmodel og gruppevalg
-import { leaderKmAt as leaderKmAtJs, replayFrames as replayFramesJs, checkpointGapForRider as checkpointGapJs, riderOutBy as riderOutByJs, ridersBehindField as ridersBehindFieldJs } from "../../../../../backend/lib/raceStory.js";
+import { leaderKmAt as leaderKmAtJs, replayFrames as replayFramesJs, checkpointGapForRider as checkpointGapJs, riderOutBy as riderOutByJs, ridersBehindField as ridersBehindFieldJs, orderMergeChains as orderMergeChainsJs } from "../../../../../backend/lib/raceStory.js";
 import { withNarrativeCauses, isTimeTrialNarrative, type NarrativeEvent } from "../../../../../backend/lib/engine/v4/mechanics/narrativeCauses6469.ts";
 import { collectRiderIds, describeEvent } from "../../../lib/stageTimelineFilm.js";
 import { classificationRowsForStage } from "../../../lib/raceStageClassifications.js";
@@ -104,6 +104,9 @@ export const replayFrames = replayFramesJs as unknown as (story: RaceStory, opts
 export const checkpointGapForRider = checkpointGapJs as unknown as (checkpoint: StoryCheckpoint, riderId: string) => RiderGap | null;
 const riderOutBy = riderOutByJs as unknown as (story: RaceStory, a: StorySnapshot) => (riderId: string, km: number) => boolean;
 const ridersBehindField = ridersBehindFieldJs as unknown as (rows: Array<{ rider_id: string; gap_s: number | null }>, riderIds: Iterable<string>) => string[];
+
+/** Overgangene i den orden, de kan spilles af: en gruppe går først op i en anden, når alle er nået frem til den. */
+const orderMergeChains = orderMergeChainsJs as unknown as <T extends { km: number; order: number; span: GroupSpan }>(transitions: T[]) => T[];
 
 /** Kun et svar der ligner kontrakten bruges; alt andet = ingen historie. */
 export function asStory(value: unknown): RaceStory | null {
@@ -940,7 +943,7 @@ export function groupMembersAt(story: RaceStory, km: number): Map<string, Member
     for (const join of s.late_joins ?? []) if (join.km >= a.km - EPS && join.km <= km + EPS) transitions.push({ km: join.km, order: 1, span: s, join });
   }
   transitions.sort((x, y) => x.km - y.km || x.order - y.order);
-  for (const { order, span, join } of transitions) {
+  for (const { order, span, join } of orderMergeChains(transitions)) {
     if (join) {
       const target = state.get(span.group_id);
       if (!target) continue;
@@ -1014,12 +1017,15 @@ export function replayGroupsAt(story: RaceStory, frames: ReplayFrame[], km: numb
     if (g) mineByGroup.set(g, [...(mineByGroup.get(g) ?? []), id]);
   }
   const main = mainGroupId(frame.groups);
+  // Er der kun een gruppe paa vejen, er der ingen at vaere efter: hullet er regnet mellem to maalinger mod en front, der er vaek.
+  // Billedet er fra seneste hele kilometer. Er nogen koert vaek siden, staar de i members, og saa er gruppen ikke alene.
+  const alone = frame.groups.length === 1 && [...members.values()].filter((g) => g.includesRest || g.riders.size > 0).length <= 1;
   return frame.groups.map((g) => ({
     groupId: g.group_id,
-    km: g.km_behind == null ? (g.gap_s === 0 ? km : null) : Math.max(0, km - g.km_behind),
-    gapS: g.gap_s,
+    km: alone ? km : g.km_behind == null ? (g.gap_s === 0 ? km : null) : Math.max(0, km - g.km_behind),
+    gapS: alone ? 0 : g.gap_s,
     size: g.size,
-    front: g.gap_s === 0,
+    front: alone || g.gap_s === 0,
     peloton: g.group_id === main,
     mine: mineByGroup.get(g.group_id) ?? [],
     riderIds: [...(members.get(g.group_id)?.riders ?? [])],

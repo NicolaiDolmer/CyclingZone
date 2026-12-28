@@ -1,13 +1,19 @@
-import { apiFetch } from "./apiFetch.ts";
+import { sharedApiFetch, TAB_SHARE_MS } from "./tabShare.ts"; // #9369: faner deler svaret
 
 type PlayerFlags = Record<string, boolean>;
 
 type Headers = Record<string, string>;
 
 let generation = 0;
+let roleChangedAt = 0;
 
-export function invalidatePlayerReads() {
+/**
+ * @param roleChanged #9369: spillerens rolle er ændret, så et svar, en anden fane hentede før, gælder
+ *   heller ikke. Et kontoskift behøver det ikke: svarene ligger pr. konto, og hver sideindlæsning melder et.
+ */
+export function invalidatePlayerReads(roleChanged = false) {
   generation += 1;
+  if (roleChanged) roleChangedAt = Date.now();
 }
 
 function authorizationScope(authorization: string): string {
@@ -86,7 +92,12 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
 
 async function requestFlags(headers: Record<string, string>): Promise<PlayerFlags | null> {
   try {
-    const response = await apiFetch("/api/feature-flags", { headers });
+    // Uden login er svaret ens for alle og har sin egen nøgle.
+    const anonymous = !(headers.Authorization ?? headers.authorization);
+    const response = await sharedApiFetch("/api/feature-flags", { headers }, {
+      name: "feature-flags", maxAgeMs: TAB_SHARE_MS.flags, notBefore: anonymous ? 0 : roleChangedAt, anonymous,
+      usable: (data) => (data as { degraded?: boolean } | null)?.degraded !== true,
+    });
     const body = response.data as { flags?: PlayerFlags; degraded?: boolean } | null;
     if (!response.ok || !body?.flags || body.degraded === true) return null;
     if (typeof body.flags !== "object" || Array.isArray(body.flags)) return null;
@@ -101,7 +112,9 @@ async function requestFlags(headers: Record<string, string>): Promise<PlayerFlag
 export const readPlayerFeatureFlags = sessionRead(requestFlags);
 
 export const readAcademyMenuVisibility = sessionRead(async (headers) => {
-  const response = await apiFetch("/api/academy/visibility", { headers }, { source: "academy-visibility" });
+  const response = await sharedApiFetch("/api/academy/visibility", { headers }, {
+    name: "academy-visibility", maxAgeMs: TAB_SHARE_MS.flags, notBefore: roleChangedAt,
+  }, { source: "academy-visibility" });
   const body = response.data as { visible?: boolean } | null;
   return response.status === 200 && typeof body?.visible === "boolean" ? body.visible : null;
 });

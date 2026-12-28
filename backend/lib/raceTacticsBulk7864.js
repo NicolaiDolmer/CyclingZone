@@ -4,6 +4,7 @@ import {getTeamOrdersContext,validateTeamOrder,normalizeTeamOrder,isTimeTrialPro
 import {stagePlanRouteFromRaw,withJerseyHunt7855} from './stagePlan.ts';
 import {isStagePlanEnabled,stagePlanRevisionOk} from './stagePlanApi.js';
 import {jerseyHunt7855OpenForRace} from './jerseyHunt7855Flag.js';
+import {ifCaptainDropped5574Open,takeIfCaptainDropped5574} from './ifCaptainDropped5574Api.js'; // #5574
 import {evaluateFlagStage} from './featureStage.js';
 import {raceAllowsCoCaptain} from './raceSelection.js';
 import {fetchAllRows} from './supabasePagination.js';
@@ -41,7 +42,7 @@ async function loadFillContexts7864({supabase,race,teamId,now}){
  ]);
  return {rolesCtx,ordersCtx,profiles,jerseyHunt};
 }
-export async function fillRaceTactics7864({supabase,race,teamId,body,isBetaTester,now,writeNow,loadContexts=loadFillContexts7864}){
+export async function fillRaceTactics7864({supabase,race,teamId,body,isBetaTester,now,writeNow,loadContexts=loadFillContexts7864,ifCaptainDropped=ifCaptainDropped5574Open}){
  if(!object(body)||!Number.isInteger(body.source_stage)||body.source_stage<1||body.source_stage>race.stages
    ||!Array.isArray(body.plans)||body.plans.length===0||body.plans.length>race.stages
    ||body.plans.some(plan=>!object(plan)||!Number.isInteger(plan.stage_number)||plan.stage_number<1||plan.stage_number>race.stages||plan.stage_number===body.source_stage)
@@ -54,15 +55,18 @@ export async function fillRaceTactics7864({supabase,race,teamId,body,isBetaTeste
  const source=byStage.get(body.source_stage);
  if(!source?.profile_type||isTimeTrialProfileType(source.profile_type)||body.plans.some(plan=>byStage.get(plan.stage_number)?.profile_type!==source.profile_type))invalid();
  const saved=new Set([...capability.savedStages,...ordersCtx.orders.map(row=>row.stage_number),...rolesCtx.overrides.map(row=>row.stage_number)]);
- const preserved=[],locked=[],plans=[];
- for(const plan of [...body.plans].sort((a,b)=>a.stage_number-b.stage_number)){
+ const preserved=[],locked=[],plans=[],omitted=new Set();
+ const ifCaptainOpen=await ifCaptainDropped({supabase,race,orders:body.plans.map(plan=>plan.order)}); // #5574
+ for(const raw of [...body.plans].sort((a,b)=>a.stage_number-b.stage_number)){
+  const taken=takeIfCaptainDropped5574(raw.order,ifCaptainOpen),plan=taken.order===raw.order?raw:{...raw,order:taken.order};
   const sn=plan.stage_number;
   if(ordersCtx.race_completed||isStageLocked({stageNumber:sn,stagesCompleted:ordersCtx.stages_completed,scheduledAt:ordersCtx.scheduleByStage.get(sn)??null,now})){
    locked.push(sn);continue;
   }
   if(saved.has(sn)){preserved.push(sn);continue;}
+  taken.omitted.forEach(id=>omitted.add(id));
   plans.push(prepareFillStage7864({plan,rolesCtx,ordersCtx,profile:byStage.get(sn),race,coCaptainAllowed:raceAllowsCoCaptain(race),jerseyHunt,now}));
  }
  const receipt=plans.length?await writeTacticsStages7864({supabase,teamId,raceId:race.id,mode:'fill',plans,now:writeNow}):{applied:[],preserved:[],locked:[]};
- return {applied:receipt.applied,preserved:[...preserved,...receipt.preserved].sort((a,b)=>a-b),locked:[...locked,...receipt.locked].sort((a,b)=>a-b)};
+ return {applied:receipt.applied,preserved:[...preserved,...receipt.preserved].sort((a,b)=>a-b),locked:[...locked,...receipt.locked].sort((a,b)=>a-b),...(omitted.size?{omitted_if_captain_dropped:[...omitted]}:{})};
 }

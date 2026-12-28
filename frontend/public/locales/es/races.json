@@ -14,7 +14,7 @@
       "team": "Equipo",
       "start": "Lista de salida"
     },
-    "mode": { "aria": "Vista de la etapa", "story": "Historia · película y crónica", "results": "Resultados · lista completa" },
+    "mode": { "aria": "Vista de la etapa", "story": "Historia · película y crónica", "results": "Resultados · puestos" },
     "hero": {
       "stageLocks": "La etapa {number} se cierra a las {time} · {countdown}",
       "locks": "Se cierra a las {time} · {countdown}",
@@ -51,6 +51,23 @@
       "openStage": "Ver la etapa"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "label": "Si el jefe de filas se descuelga",
+        "own": "Correr su propia carrera",
+        "dropped": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} ya se había descolgado. Corrió su propia carrera desde el km {km}.",
+        "captainOut": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} abandonó. Corrió su propia carrera desde el km {km}.",
+        "captainOutLate": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} abandonó demasiado cerca de meta.{plan, select, yes { Siguió el plan.} other {}}",
+        "captainBack": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} volvió en el km {km}.{plan, select, yes { Siguió el plan otra vez.} other {}}",
+        "ownDropped": "Se descolgó en el km {km}.{plan, select, yes { Siguió el plan otra vez.} other {}}",
+        "helpedFrom": "Ayudó a {name} desde el km {km}.",
+        "notDropped": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} no se descolgó.{plan, select, yes { Siguió el plan.} other {}}",
+        "helperDropped": "Fue él quien se descolgó.{plan, select, yes { Siguió el plan.} other {}}",
+        "helperAway": "Iba por delante en una escapada o un ataque.{plan, select, yes { Siguió el plan.} other {}}",
+        "tooLate": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} se descolgó demasiado cerca de meta.{plan, select, yes { Siguió el plan.} other {}}",
+        "helped": "Ayudó a {name} en lugar del {lead, select, sprinter {Sprinter} other {jefe de filas}}.",
+        "captainChasing": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} volvía al grupo tras un percance.{plan, select, yes { Siguió el plan.} other {}}",
+        "noCaptain": "El equipo no tenía jefe de filas.{plan, select, yes { Siguió el plan.} other {}}"
+      },
       "title": "Tu plan frente a lo que pasó",
       "metaStage": "Etapa {number}",
       "metaRace": "La carrera",
@@ -599,8 +616,7 @@
       "riderLabel": "Ciclista",
       "earlier": "Antes",
       "later": "Después",
-      "windowStatus": "Días {first}-{last} de {total}",
-      "gameDay": "Día {day}"
+      "windowStatus": "Días {first}-{last} de {total}"
     },
     "lens": {
       "entries": "Inscripciones",
@@ -1286,6 +1302,11 @@
       "team_orders_work_with_break": "Un corredor que trabaja para el líder no puede intentar la fuga.",
       "team_orders_train_with_break": "Un corredor del tren de sprint no puede intentar la fuga.",
 
+      "stage_plan_task_not_for_role": "No para este rol.",
+      "stage_plan_train_after_breakaway": "Un corredor en la escapada no puede lanzar el sprint.",
+      "stage_plan_breakaway_not_first": "La fuga solo puede ser su primera tarea.",
+      "stage_plan_too_many_legs": "Puede tener tres tareas como máximo.",
+      "stage_plan_terminal_not_last": "Ninguna otra tarea puede ir después de esta.",
       "stage_plan_unknown_task": "Una de las tareas no está disponible en esta carrera. Elige otra y guarda de nuevo.",
 
       "stage_plan_hunt_no_sprint": "No hay sprint intermedio en su parte de la etapa. Elige otra tarea o mueve el punto donde cambia de tarea.",

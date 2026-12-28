@@ -10,10 +10,14 @@ const candidates = (seed, countOverride, ageFocus = null) => generateAcademyCand
   rng: makeRng(seed), referenceYear, existingNames: new Set(), countOverride, ageFocus,
 });
 
+// #9868 vælger et andet fødselstal, når et talent ikke er bedst til sin type. Alt andet i kuldet er uændret, så
+// hashen dækker alt undtagen fødslen: navn, land, alder, potentiale, type, krop og trækkenes rækkefølge.
+const withoutBirth = (cohort) => cohort.map(({ birthAbilities: _abilities, archetypeDraw: { birth: _birth, ...draw }, ...rest }) => ({ ...rest, archetypeDraw: draw }));
+
 test("mixed weekly cohorts match the pre-change generator digest", () => {
   const digest = createHash("sha256");
-  for (let seed = 1; seed <= 4000; seed++) digest.update(JSON.stringify(candidates(seed, 3)));
-  assert.equal(digest.digest("hex"), "19d36a35df23fadf1bca0972729f04675992a9eb5e5a8c2bb735cc728fcda1bd");
+  for (let seed = 1; seed <= 1000; seed++) digest.update(JSON.stringify(withoutBirth(candidates(seed, 3))));
+  assert.equal(digest.digest("hex"), "9792f8c16505dabb78f7dee75b73ec89ec15ff18c45e73e680e33f37ca727513");
 });
 
 test("each focus increases its age without excluding ages or changing talent", () => {

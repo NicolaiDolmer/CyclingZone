@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useId } from "react";
 import { supabase } from "../lib/supabase";
-import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
+import { sharedApiFetch, TAB_SHARE_MS } from "../lib/tabShare.ts"; // #5242: apiFetch (Retry-After + 401) · #9369: delt mellem faner
 import { useRealtimeRefetch } from "./useRealtimeRefetch";
 import { normalizeActionSummary } from "../lib/actionSummaryShape.js";
 
@@ -47,13 +47,16 @@ export function useActionSummary() {
   const instanceId = useId();
 
   const refetch = useCallback(async () => {
+    // #9369: kun et svar, der er hentet efter dette øjeblik. Ellers kunne en ny fane vise et tilbud,
+    // spilleren lige har besvaret. Faner, der henter samtidig (en ny besked), deler ét kald.
+    const notBefore = Date.now();
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { setPending(EMPTY); return; }
-      const res = await apiFetch(`${API}/api/inbox/pending`, {
+      const res = await sharedApiFetch(`${API}/api/inbox/pending`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
-      });
+      }, { name: "inbox-pending", maxAgeMs: TAB_SHARE_MS.inbox, notBefore });
       // #5242: kun et ægte 2xx opdaterer state — et limited (429-vindue),
       // unauthorized eller networkError lader den forrige liste stå, præcis som
       // den kastede fetch-fejl gjorde før.
