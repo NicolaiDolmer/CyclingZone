@@ -37,13 +37,13 @@ export const ALL_LANGUAGES = ['javascript-typescript', 'actions', 'python'];
 const DEFAULT_CONFIG = './.github/codeql/codeql-config.yml';
 
 /**
- * Jobbene for en PR (#8505). JavaScript/TypeScript deles i to samtidige job, der
+ * Jobbene for en PR (#8505). JavaScript/TypeScript deles i tre samtidige job, der
  * tilsammen koerer alle regler; de andre sprog er eet job. `id` navngiver
  * fund-filerne, og samlejobbet kraever en fund-fil for hvert id.
  */
 export function partsForLanguages(languages) {
   return languages.flatMap((language) => (language === 'javascript-typescript'
-    ? ['a', 'b'].map((x) => ({ id: `${language}-${x}`, language, config: `./.github/codeql/pr-javascript-${x}.yml` }))
+    ? ['a', 'b', 'c'].map((x) => ({ id: `${language}-${x}`, language, config: `./.github/codeql/pr-javascript-${x}.yml` }))
     : [{ id: language, language, config: DEFAULT_CONFIG }]));
 }
 

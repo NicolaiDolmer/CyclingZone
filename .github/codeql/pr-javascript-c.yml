@@ -1,0 +1,16 @@
+# Del c af JavaScript/TypeScript-analysen paa pull requests (#8505).
+#
+# Reglerne koerer i tre samtidige job, saa PR'en ikke venter paa et langt. Del a
+# og c tager hver sit moenster, og del b tager ALLE andre. En ny regel fra GitHub
+# lander derfor altid i praecis een del. Moenstrene skal vaere ens i filerne, og
+# paths-ignore ens med codeql-config.yml (scripts/codeql-pr-gate.test.mjs).
+# Main og den ugentlige koersel bruger codeql-config.yml og koerer alt samlet.
+name: "CyclingZone CodeQL PR, del c"
+
+query-filters:
+  - include:
+      query path: /^Security\/CWE-([3-9][0-9][0-9]|1[0-9][0-9][0-9])\//
+
+paths-ignore:
+  - 'docs/**'
+  - 'pr-screens/**'

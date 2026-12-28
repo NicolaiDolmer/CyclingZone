@@ -39,7 +39,7 @@ jobs:
       pull-requests: read
     outputs:
       languages: ${{ steps.pick.outputs.languages }}
-      # Kun PR'er: JavaScript/TypeScript som to samtidige job (#8505).
+      # Kun PR'er: JavaScript/TypeScript som tre samtidige job (#8505).
       parts: ${{ steps.pick.outputs.parts }}
       part_ids: ${{ steps.pick.outputs.part_ids }}
     steps:
