@@ -256,7 +256,8 @@ test("Kassér gælder alle ugemte etaper, og Fortryd henter dem igen", async ({ 
   await expect(discard(page).getByRole("button", { name: /^Kassér/ })).toBeFocused();
   await saveButton(page).click();
   await expect(saveButton(page)).toBeDisabled();
-  expect(new Set(state.calls.filter((c) => c.kind === "orders").map((c) => c.stage))).toEqual(new Set([1, 2]));
+  // Knappen er også slukket, mens der gemmes, så begge etaper skal ventes ind.
+  await expect.poll(() => state.calls.filter((c) => c.kind === "orders").map((c) => c.stage).sort()).toEqual([1, 2]);
 });
 
 test("Kassér kan fortrydes fra en anden etape; et nyt valg fjerner beskeden", async ({ page }) => {
