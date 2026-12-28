@@ -48,7 +48,7 @@ for (const [i, kind] of KINDS.entries()) {
       // En travl maskine kan kun få kæden til at se længere ud, aldrig kortere: bedste måling
       // tæller. Er kæden for lang efter tre målinger, måles der op til syv gange mere med
       // langsommere svar. Med 12 ms når et samtidigt opslag på en presset maskine at blive talt
-      // som et ekstra trin (28/12: 11 mod loftet 10 i alle ti målinger). Med 60 ms gør det ikke.
+      // som et ekstra trin (28/12: 11 mod loftet 10 i alle ti målinger). Med 60 ms sker det langt sjældnere.
       // En side, der virkelig venter for længe, er for lang i alle ti og bliver stadig rød.
       const { chain: maxChain } = BUDGET[path];
       for (let n = 0; n < 3 || (n < 10 && best.chain > maxChain); n += 1) {
