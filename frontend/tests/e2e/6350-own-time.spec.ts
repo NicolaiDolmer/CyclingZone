@@ -365,7 +365,7 @@ test("#6350: behind the winner, Play goes on from message to message instead of 
   const crash: Event = { km: 99, type: "incident", params: { rider_id: "r8", kind: "crash", outcome: "time_loss", exact_km: 99, exact_time: 9900 } };
   const together = twoPlaces([split("gruppetto-1002", "gruppetto-1000", "r3", 9050), split("gruppetto-1003", "chase-900", "r7", 9640), crash])
     .filter((e) => (e.params as { group_id?: string }).group_id !== "gruppetto-1001"); // Calder sidder i sin gruppe til km 99
-  const { slider, film, rows, groups } = await openFilm(page, mistvale(together));
+  const { slider, film, rows, groups, status } = await openFilm(page, mistvale(together));
   const first = lineAt(rows, "km 100", "North");
   const later = lineAt(rows, "km 100", "Calder");
   const last = lineAt(rows, "km 100", "Pike");
@@ -375,8 +375,19 @@ test("#6350: behind the winner, Play goes on from message to message instead of 
   await first.click();
   await expect(film).toContainText("km 100 · 2:30:50");
   await expect(later).toHaveCount(0);
+  // Skyderen står allerede yderst til højre. Et tryk dér eller End viser resten alligevel.
+  const box = await slider.boundingBox();
+  await slider.click({ position: { x: (box?.width ?? 0) - 3, y: (box?.height ?? 0) / 2 } });
+  await expect(later).toHaveCount(1);
+  await first.click();
+  await expect(later).toHaveCount(0);
+  await slider.press("End");
+  await expect(later).toHaveCount(1);
+  await first.click();
+  await expect(status).toContainText("2:30:50");
   await page.clock.pauseAt(NOW);
   await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(status, "the screen reader is not interrupted while the film plays").toHaveText("");
   // Trykket kan ses med det samme: uret går frem til den næste melding, og grupperne bliver stående.
   await expect(film).toContainText("km 100 · 2:40:40");
   await expect(later).toHaveAttribute("aria-current", "step");

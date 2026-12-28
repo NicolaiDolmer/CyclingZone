@@ -8,6 +8,7 @@
   "gapPeloton": "het peloton",
   "gapBehind": "achter {group}",
   "gapAhead": "{gap} achter {group}, de groep er vlak voor",
+  "showGapAhead": "Toon het verschil met de groep er vlak voor",
   "chaptersAria": "Hoofdstukken",
   "chapter": {
     "start": "Start",

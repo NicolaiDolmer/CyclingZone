@@ -52,6 +52,7 @@ const loader = registerHooks({
   },
 });
 const { default: V6RaceFilm } = await import("./V6RaceFilm.tsx");
+const { FilmStamp } = await import("./V6FilmStamp.tsx");
 loader.deregister();
 
 const riders = Array.from({ length: 12 }, (_, i) => `r${i}`);
@@ -144,7 +145,7 @@ test("#6350: tændt kommer den, når gruppen selv er fremme, og grupperne står 
     assert.match(text(attack, 65, true), /0, 1 Leads 2 riders Peloton \+2:00 You: 3, 7 \+1/);
     assert.match(text(attack, 67, true), SPLIT_OWN);
     assert.match(text(attack, 67, true), /km 67 · 1:40:30/);
-    assert.match(text(attack, 67, true), /8 riders \+2:00 You: 3, 11 behind 0, 1 7, 8 \+2:15 You: 7 behind 0, 1/);
+    assert.match(text(attack, 67, true), /8 riders \+2:00 You: 3, 11 behind 0, 1 Show the gap to the group just ahead 7, 8 \+2:15 You: 7 behind 0, 1/);
   }
 });
 
@@ -159,7 +160,7 @@ test("#6350: i mål er hele løbet fortalt, også det, der skete efter vinderens
 test("#6350: tændt siger hver tid, hvem den er målt til, og et tryk viser afstanden til gruppen lige foran", () => {
   const rows = (own: boolean) => [...markup(true, 67, own).matchAll(/<li[^>]*>(?:(?!<\/li>).)*(?:Leads|\+\d+:\d\d)(?:(?!<\/li>).)*<\/li>/gs)].map(([row]) => row).filter((row) => !row.includes("aria-current=\"step\""));
   const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-  assert.match(text(true, 67, true), /0, 1 Leads 2 riders 8 riders \+2:00 You: 3, 11 behind 0, 1 7, 8 \+2:15 You: 7 behind 0, 1/);
+  assert.match(text(true, 67, true), /0, 1 Leads 2 riders 8 riders \+2:00 You: 3, 11 behind 0, 1 Show the gap to the group just ahead 7, 8 \+2:15 You: 7 behind 0, 1/);
   assert.doesNotMatch(text(true, 67, false), /behind 0, 1/, "slukket er listen som i dag");
   const on = rows(true);
   assert.equal(on.length, 3, on.map(plain).join(" | "));
@@ -178,6 +179,12 @@ test("#6350: en jagt kan stadig foldes ud, og linjen om den siger, hvor hullet e
   assert.equal(unfolds(markup(false, 6090 / 90, true, log)), 1);
   assert.match(text(false, 6090 / 90, true, log), /km 67\.7 1:41:30 7 has taken a turn on the front of the chase group\. The gap .*? measured at km 66/);
   assert.match(text(false, 66, false, log), /km 66 7 has taken a turn/, "slukket er linjen som i dag");
+  // Rækken følger filmens ur som de andre rækker og siger, hvem tiden er målt til. Det målte hul står i udfoldningen.
+  const measured = logOf([...events.slice(0, 7), { ...chase, params: { ...chase.params, front_gap_seconds: 147 } }, ...events.slice(7)]);
+  const row = (own: boolean, km: number, from: unknown) => (markup(false, km, own, from as typeof log).match(/<summary.*?<\/summary>/s)?.[0] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert.match(row(true, 6090 / 90, measured), /\+2:30 .*behind /);
+  assert.match(row(false, 66, log), /\+2:30/);
+  assert.doesNotMatch(row(false, 66, log), /behind /, "slukket som i dag");
 });
 
 test("#6350: navnene i gruppelisten bliver aldrig skåret af, og en række, der kan foldes ud, har en pil", () => {
@@ -186,6 +193,19 @@ test("#6350: navnene i gruppelisten bliver aldrig skåret af, og en række, der 
   assert.match(list(false), /truncate/, "slukket er listen som i dag");
   const rows = list(true).match(/<li.*?<\/li>/gs) ?? [];
   assert.deepEqual(rows.map((row) => [row.includes("<button"), /aria-hidden="true" class="flex-none text-cz-2"/.test(row)]), [[false, false], [true, true], [true, true]]);
+});
+
+test("#6350: har linjen ingen tid, og står kilometeren på linjen før, siger den, at tiden ikke er målt, så feltet aldrig er tomt", () => {
+  const stamp = (race: object, time: string | null) => renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(FilmStamp, { line: { race }, label: "km 50", time })));
+  assert.match(stamp({ km: 50, joined: true }, null), /<span class="sr-only">km 50<\/span><span[^>]*>Not timed<\/span>/);
+  assert.doesNotMatch(stamp({ km: 50, joined: false }, null), /Not timed/);
+  assert.doesNotMatch(stamp({ km: 50, joined: true }, "1:15:00"), /Not timed/);
+  assert.doesNotMatch(stamp({}, null).replace("race", ""), /Not timed/);
+});
+
+test("#6350: en række, der kan foldes ud, siger til skærmlæseren, hvad den viser", () => {
+  assert.match(markup(true, 67, true), /<button[^>]*aria-expanded="false".*?<span class="sr-only">Show the gap to the group just ahead<\/span>/s);
+  assert.doesNotMatch(markup(true, 67), /Show the gap to the group/);
 });
 
 test("#6350: et ryk fremad bliver ikke fortalt som en gruppe, der bliver sat", () => {

@@ -364,11 +364,11 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     // Løbet går kun fremad: først stedet, som det vises, så tiden.
     .sort((a, b) => a.shown - b.shown || orderTime(a.line, a.when) - orderTime(b.line, b.when)
       || a.when - b.when || Number(a.late) - Number(b.late) || a.order - b.order)
-    .map(({ line, place, shown }, i, all) => {
+    .map(({ line, place, shown, late }, i, all) => {
       const before = all[i - 1], joined = before?.shown === shown, placed = isPlaced(line), own = tenth(placeOf(line)), behind = tenth(shown - own);
-      // Uden tid ville forskellen være filmens eget skøn.
-      const elsewhere = line.time != null && behind > 0;
-      return { ...line, race: { km: shown, joined, atKm: elsewhere ? own : null, behindKm: elsewhere && behind > MARK_KM && (placed || bothBehind(line)) ? behind : null, measured: !placed, home: place >= distanceKm - SAME_PLACE_KM } };
+      // Uden tid er stedet stadig loggens, men afstanden ville være filmens eget skøn. Blev rytterne først hentet, ved loggen ikke, hvor de siden blev sat.
+      const timed = line.time != null, elsewhere = behind > 0 && (timed || !late);
+      return { ...line, race: { km: shown, joined, atKm: elsewhere ? own : null, behindKm: elsewhere && timed && behind > MARK_KM && (placed || bothBehind(line)) ? behind : null, measured: !placed, home: place >= distanceKm - SAME_PLACE_KM } };
     });
 
   return {

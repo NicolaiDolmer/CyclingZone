@@ -8,6 +8,7 @@
   "gapPeloton": "feltet",
   "gapBehind": "efter {group}",
   "gapAhead": "{gap} efter {group}, gruppen lige foran",
+  "showGapAhead": "Vis afstanden til gruppen lige foran",
   "chaptersAria": "Kapitler",
   "chapter": {
     "start": "Start",

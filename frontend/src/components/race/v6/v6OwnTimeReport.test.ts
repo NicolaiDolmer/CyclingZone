@@ -808,13 +808,13 @@ const attacksAt = (...told: { phase: AttackStoryLine["phase"]; km: number; time:
   return v6OwnTimeReport(lines, clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);
 };
 
-test("en linje uden tid siger hverken, hvor eller hvor langt bagude det var: afstanden ville være filmens eget skøn", () => {
+test("en linje uden tid siger, hvor det skete, men ikke hvor langt bagude: stedet er loggens, afstanden ville være filmens eget skøn", () => {
   // Gruppens egne målinger modsiger loggens tid. Filmen skønner, at den er der ti minutter efter fronten.
   const film = reportOf(twoPlaces({ second: { exact_time: 4550 } }), ["p5"]);
   const [line] = only(film.report.at(100, Infinity), "split").filter((l) => l.km === 50 && l.mineIds.length);
   assert.equal(line.time, null);
   assert.ok(film.report.film(line).km - 50 > 1, "prøven har en front, der er langt fremme");
-  assert.deepEqual([line.race.atKm, line.race.behindKm], [null, null]);
+  assert.deepEqual([line.race.atKm, line.race.behindKm], [50, null]);
 });
 
 test("tiden går heller ikke tilbage, når loggen er et par sekunder foran fronten: den er tidligst, når fronten er der", () => {

@@ -51,11 +51,11 @@ export function ChaseReportLine({ line, current, onJump }: { line: ChaseLine; cu
 
 const groupClass = "flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5";
 
-export function ChaseGroup({ line, children, onOpen }: { line: ChaseLine | null; children: ReactNode; onOpen: () => void }) {
+export function ChaseGroup({ line, marked = "", children, onOpen }: { line: ChaseLine | null; marked?: string; children: ReactNode; onOpen: () => void }) {
   const { t } = useTranslation("raceFilm");
-  if (!line || line.frontGap == null || !line.gap) return <li className={groupClass}>{children}</li>;
+  if (!line || line.frontGap == null || !line.gap) return <li aria-current={marked ? "true" : undefined} className={groupClass + marked}>{children}</li>;
   return (
-    <li>
+    <li aria-current={marked ? "true" : undefined} className={marked || undefined}>
       <details key={line.id} data-film-turns className="group/turn" onToggle={e => { if (e.currentTarget.open) onOpen(); }}>
         <summary className={groupClass + " cursor-pointer hover:bg-cz-subtle"}>
           {children}

@@ -400,6 +400,9 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
                 step={0.5}
                 value={km}
                 onChange={(e) => jump(Number(e.target.value))}
+                // #6350: på en melding efter vinderen står skyderen allerede yderst til højre og melder ingen ændring. Et tryk dér viser resten.
+                onClick={report && selected && km >= D ? (e) => { if (Number(e.currentTarget.value) >= D) jump(D); } : undefined}
+                onKeyDown={report && selected && km >= D ? (e) => { if (["End", "ArrowRight", "ArrowUp", "PageUp"].includes(e.key)) jump(D); } : undefined}
                 aria-label={t("stagePageV2.story.replay.scrubAria")}
                 aria-valuetext={chapter ? `${t("stagePageV2.story.kmAt", { km: kmText })} · ${chapterLabel(chapter)}` : t("stagePageV2.story.kmAt", { km: kmText })}
                 className="h-11 min-w-[140px] flex-1 accent-cz-accent"
@@ -426,20 +429,21 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               })}
             </div>
           )}
-          {/* #6350: det samme svar på et tryk, som man ellers ser: hvor filmen står, og hvor gruppen er. */}
+          {/* #6350: det samme svar på et tryk, som man ellers ser: hvor filmen står, og hvor gruppen er. Tavst, mens filmen spiller. */}
           {report && (
             <p role="status" className="sr-only">
-              {selected && [positionText, markedGroup && [groupName(markedGroup), groupGap(markedGroup), gapReference(markedGroup)].filter(Boolean).join(" ")].filter(Boolean).join(". ")}
+              {selected && !playing && [positionText, markedGroup && [groupName(markedGroup), groupGap(markedGroup), gapReference(markedGroup)].filter(Boolean).join(" ")].filter(Boolean).join(". ")}
             </p>
           )}
           {shown.length > 0 && (
             <ul ref={groupList} className={`m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2${clock ? " content-start" : ""}`}>
               {shown.map((g) => {
                 const turn = chaseDetail(visibleTurns, g, km, clock ? time : null);
-                const reference = turn?.frontGap != null ? null : gapReference(g);
+                const turnGap = clock ? null : turn?.frontGap ?? null; // på filmens ur står det målte hul i udfoldningen, ikke på rækken
+                const reference = turnGap != null ? null : gapReference(g);
                 const dot = <span className={`block h-2.5 w-2.5 flex-none rounded-full ${g.front ? "bg-cz-accent" : "bg-cz-1"} ${g.mine.length ? "ring-2 ring-cz-1 ring-offset-2 ring-offset-cz-card" : ""}`} aria-hidden="true" />;
                 const under = g.mine.length ? `${t("stagePageV2.story.you")}: ${namesList(g.mine, cast, 2)}` : g.size ? t("stagePageV2.story.group.riders", { count: g.size }) : "";
-                const gap = turn?.frontGap != null ? `+${chaseClock(turn.frontGap)}` : groupGap(g);
+                const gap = turnGap != null ? `+${chaseClock(turnGap)}` : groupGap(g);
                 // #6350: tiden siger også, hvem den er målt til. Navnene får hele bredden og bliver aldrig skåret af.
                 const row = clock ? (<>
                   {dot}
@@ -465,7 +469,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
                     {gap}
                   </span>
                 </>);
-                if (turn) return <ChaseGroup key={g.groupId} line={turn} onOpen={() => setPlaying(false)}>{row}</ChaseGroup>;
+                if (turn) return <ChaseGroup key={g.groupId} line={turn} marked={g.groupId === marked ? MARKED_ROW : ""} onOpen={() => setPlaying(false)}>{row}</ChaseGroup>;
                 const ahead = clock ? groupAhead(g, groups) : null;
                 if (ahead) {
                   const open = openGroup === g.groupId;
@@ -478,6 +482,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
                         className="flex min-h-11 w-full items-center gap-2.5 py-1.5 text-left hover:bg-cz-subtle"
                       >
                         {row}
+                        <span className="sr-only">{t("raceFilm:showGapAhead")}</span>
                         <span aria-hidden="true" className={`flex-none text-cz-2${open ? " rotate-180" : ""}`}><ChevronDownIcon size={14} /></span>
                       </button>
                       {open && <p data-gap-ahead className="m-0 break-words pb-2 pl-5 text-sm tabular-nums text-cz-1">{t("raceFilm:gapAhead", { gap: formatClock(ahead.gapS), group: nameInText(ahead.group) })}</p>}

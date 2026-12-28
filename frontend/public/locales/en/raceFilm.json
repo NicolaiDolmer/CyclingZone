@@ -8,6 +8,7 @@
   "gapPeloton": "the peloton",
   "gapBehind": "behind {group}",
   "gapAhead": "{gap} behind {group}, the group just ahead",
+  "showGapAhead": "Show the gap to the group just ahead",
   "chaptersAria": "Chapters",
   "chapter": {
     "start": "Start",
