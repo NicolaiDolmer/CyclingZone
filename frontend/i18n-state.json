@@ -24360,6 +24360,34 @@
         "detail.breakaway.legacyLabel": {
           "srcHash": "5284c91dfbcc19bc",
           "status": "reviewed"
+        },
+        "tacticsButton.set": {
+          "srcHash": "997175ceb98e67a2",
+          "status": "reviewed"
+        },
+        "tacticsButton.saved": {
+          "srcHash": "665b578f31c6ad87",
+          "status": "reviewed"
+        },
+        "tacticsButton.captain": {
+          "srcHash": "604232d1767b025a",
+          "status": "reviewed"
+        },
+        "tacticsButton.riders": {
+          "srcHash": "9b7deaa4d44ce3ae",
+          "status": "reviewed"
+        },
+        "tacticsButton.loading": {
+          "srcHash": "0a8e74a4c9755903",
+          "status": "reviewed"
+        },
+        "tacticsButton.forStage": {
+          "srcHash": "114575bc02ec7c93",
+          "status": "reviewed"
+        },
+        "tacticsButton.locks": {
+          "srcHash": "8e3deb2b771a75ae",
+          "status": "reviewed"
         }
       },
       "results": {
