@@ -77,6 +77,22 @@ test("en fane, der hænger, holder ikke de andre tilbage", async () => {
   assert.equal((await b.tab({ lockWaitMs: 10 }).get("u1", share, async () => ok("selv"))).data, "selv");
 });
 
+test("den fane, spilleren ser på, venter kun kort på en fane, der hænger", async () => {
+  const b = browser();
+  void b.tab().get("u1", share, () => new Promise(() => {}));
+  await new Promise((r) => setTimeout(r, 1));
+  const page = globalThis as { document?: unknown };
+  const before = page.document;
+  page.document = { visibilityState: "visible" };
+  try {
+    const started = Date.now();
+    assert.equal((await b.tab().get("u1", share, async () => ok("selv"))).data, "selv");
+    assert.ok(Date.now() - started < 1500);
+  } finally {
+    if (before === undefined) delete page.document; else page.document = before;
+  }
+});
+
 test("et ældre svar, der kommer sent, erstatter ikke et nyere", async () => {
   const b = browser();
   let late: (r: ApiFetchResult) => void = () => {};

@@ -16,6 +16,8 @@ import { registerViewerCache } from "./viewerCacheRegistry.ts";
 const PREFIX = "cz:tab-share:";
 /** En fane, der hænger, må ikke holde de andre tilbage. Derefter henter fanen selv. */
 const LOCK_WAIT_MS = 3000;
+// Den fane, spilleren ser på, må ikke mærke, at en anden fane hænger.
+const LOCK_WAIT_ON_SCREEN_MS = 300;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 interface LocksLike {
@@ -56,7 +58,9 @@ export function viewerIdFromHeaders(headers: HeadersInit | undefined): string | 
   }
 }
 
-export function createTabShare({ storage, locks, now = () => Date.now(), lockWaitMs = LOCK_WAIT_MS }: TabShareDeps) {
+export function createTabShare({ storage, locks, now = () => Date.now(), lockWaitMs }: TabShareDeps) {
+  const waitMs = () => lockWaitMs
+    ?? (globalThis.document?.visibilityState === "visible" ? LOCK_WAIT_ON_SCREEN_MS : LOCK_WAIT_MS);
   let generation = 0;
   const keyFor = (viewerId: string, name: string) => `${PREFIX}${viewerId}:${name}`;
 
@@ -102,7 +106,7 @@ export function createTabShare({ storage, locks, now = () => Date.now(), lockWai
     };
 
     const waiting = new AbortController();
-    const timer = setTimeout(() => waiting.abort(), lockWaitMs);
+    const timer = setTimeout(() => waiting.abort(), waitMs());
     try {
       return await manager.request(key, { signal: waiting.signal }, () => {
         clearTimeout(timer);
