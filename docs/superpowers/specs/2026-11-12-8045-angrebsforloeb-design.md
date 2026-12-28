@@ -223,6 +223,8 @@ Vis samme etape i to kolonner: "i dag" (ni ens "angriber og vinder tid"-linjer p
 
 Ejerens valg: "Skriv, at det mislykkes", for alle ryttere. Fasen `failed` siger, at rytteren prøver at angribe på stigningen, men ikke kommer fri. Den læses af `failedClimbAttacks8045` og kommer kun, når loggen viser, at rytteren angreb på stigningen, sad i en gruppe og aldrig kom fri. Linjen står dér, hvor forsøget begyndte (stigningens fod eller længere oppe), uden løbstid, for loggen kender den ikke. Kom rytteren fri, var alene i forvejen eller vandt tid, gælder den linje i stedet. Teksten nævner aldrig en ordre.
 
+En rytter, der aldrig blev sat og kørte fra flere af sin gruppe, end der kørte fra ham, får ikke linjen: han kom fri af de fleste, så "kommer ikke fri" ville være forkert.
+
 ## 6. Byggeplan i små PR'er
 
 1. **PR 1, golden + måling (ingen adfærd):** frys golden pr. løbsgruppe, RNG-træk-tæller, ydelsesmåling pr. etape. Ren test-PR.

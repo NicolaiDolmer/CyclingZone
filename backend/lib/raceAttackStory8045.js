@@ -851,13 +851,15 @@ function climbTo(route, km) {
 /**
  * Hvordan det gik rytteren mod hans egen gruppe fra `fromKm` til `top`: `behind`, når nogen derfra er bag ham,
  * `beaten`, når han selv blev sat, eller nogen kørte fra ham, og `size` for gruppen, han sidder i på toppen.
+ * `mostly`, når han aldrig blev sat og kørte fra flere, end der kørte fra ham.
  */
 function climbResult(events, id, fromKm, top, fieldCount) {
   const road = new Road(fieldCount);
   const joinedAt = new Map(); // rytter -> stedet, hvor han sidst kørte op til en gruppe
   const tierOf = new Map(); // i mål deler loggen gruppen i trin: vinderens tid, næste tid og så videre
   const dropped = new Set();
-  let beaten = false;
+  const ahead = new Set(); // dem, der kørte fra ham
+  let off = false; // han blev selv sat
   // Medlemskabet følger loggens rækkefølge; stedet er hændelsens eget. Loggen kan skrive en samling
   // før et split, der skete tidligere på vejen, så begge skal have siddet i gruppen på splittets sted.
   for (const e of events) {
@@ -874,10 +876,10 @@ function climbResult(events, id, fromKm, top, fieldCount) {
     if (!GROUP_STARTS.has(e.type) || !riders.length) continue;
     if (at >= fromKm) {
       const together = (r) => src === road.groupOf(id) && Math.max(joinedAt.get(id) ?? 0, joinedAt.get(r) ?? 0) <= at;
-      if (riders.includes(id)) beaten = true;
+      if (riders.includes(id)) off = true;
       else if (validId(src) && riders.some(together)) {
         if ((num(e.params.gap_seconds) ?? 0) > 0) riders.filter(together).forEach((r) => dropped.add(r));
-        else beaten = true;
+        else riders.filter(together).forEach((r) => ahead.add(r));
       }
     }
     for (const r of riders) road.move(r, grp);
@@ -885,17 +887,17 @@ function climbResult(events, id, fromKm, top, fieldCount) {
   const own = road.groupOf(id);
   const tier = (r) => tierOf.get(r) ?? Infinity;
   const sameGroup = [...tierOf.keys()].filter((r) => r !== id && road.groupOf(r) === own);
-  if (sameGroup.some((r) => tier(r) < tier(id))) beaten = true;
-  const behind = sameGroup.some((r) => tier(r) > tier(id))
-    || [...dropped].some((r) => road.groupOf(r) !== own && (tier(r) === Infinity || tier(r) > tier(id)));
-  return { behind, beaten, size: road.size(own) };
+  sameGroup.filter((r) => tier(r) < tier(id)).forEach((r) => ahead.add(r));
+  const behind = new Set([...sameGroup.filter((r) => tier(r) > tier(id)),
+    ...[...dropped].filter((r) => road.groupOf(r) !== own && (tier(r) === Infinity || tier(r) > tier(id)))]);
+  return { behind: behind.size > 0, beaten: off || ahead.size > 0, mostly: !off && behind.size > ahead.size, size: road.size(own) };
 }
 
 /**
  * Angreb på stigningen, der aldrig gav et hul (ejeren 28/12: "prøver at angribe, men kommer ikke fri").
  * Motorens hændelse på stigningen viser, at rytteren kørte alt ud, og opgaven, at det var et angreb. Linjen kommer
  * kun, når loggen også viser, at han havde en gruppe at komme fri af og ikke gjorde det. Er han kommet fri, alene i
- * forvejen eller har vundet tid på de andre, har han en anden historie. Loggen kender ikke forsøgets løbstid.
+ * forvejen eller kørt fra det meste af gruppen, har han en anden historie. Loggen kender ikke forsøgets løbstid.
  *
  * @param {any[] | null | undefined} events  race_stage_timelines.events
  * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
@@ -922,8 +924,8 @@ export function failedClimbAttacks8045(events, opts = {}) {
     if (told.some((x) => x.rider_id === id && x.km >= km - EPS_KM && x.km <= climb.crest + EPS_KM)) continue;
     const before = roadAt(events, km, fieldCount);
     if (before.size(before.groupOf(id)) < 2) continue;
-    const { behind, beaten, size } = climbResult(events, id, km, top, fieldCount);
-    if (!beaten && (behind || (e.type === "all_out_gain" && size < 2))) continue;
+    const { mostly, beaten, size } = climbResult(events, id, km, top, fieldCount);
+    if (mostly || (!beaten && e.type === "all_out_gain" && size < 2)) continue;
     out.push({ rider_id: id, phase: "failed", km, time: null, climb_name: climb.name });
   }
   return out;

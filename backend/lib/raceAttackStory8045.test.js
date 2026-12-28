@@ -1271,6 +1271,13 @@ test("#8045: den, der var alene i forvejen, vandt tid eller kom fri, har ikke et
   assert.deepEqual(failed([legEvent(50, "r1"), away, gainEvent("r1")]), []);
 });
 
+test("#8045: den, der kørte fra det meste af sin gruppe, kom fri af den, selv om nogen var stærkere", () => {
+  const ride = legEvent(50, "r1"), stronger = splitEvent(97, ["r9"], { gap_seconds: -20 });
+  assert.deepEqual(failed([ride, splitEvent(93, ["r5", "r6"]), stronger, gainEvent("r1")]), [], "én foran, to bagved");
+  assert.equal(failed([ride, splitEvent(93, ["r5"]), stronger, splitEvent(98, ["r8"], { gap_seconds: -15 }), gainEvent("r1")]).length, 1, "flere foran end bagved");
+  assert.equal(failed([ride, splitEvent(93, ["r5", "r6"]), splitEvent(97, ["r1"]), gainEvent("r1")]).length, 1, "selv sat til sidst");
+});
+
 test("#8045: ryttere, der prøver og mislykkes samme sted, bliver én linje", () => {
   const events = [{ km: 0, type: "stage_start", params: { distance_km: 100, field_count: 12 } },
     ...["r1", "r2", "r3"].flatMap((id) => [legEvent(50, id), gainEvent(id)])];
