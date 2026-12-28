@@ -185,3 +185,22 @@ test('#9667 stage two saves compare the stored selection, not the replacement on
  const receipt=await transport.writeTacticsStages7864({supabase,teamId:team,raceId:race,mode:'fill',plans:[fill],now:new FixedDate()});
  assert.deepEqual(receipt,{applied:[2],locked:[],preserved:[]});
 });
+
+test('#9993 PUT stage-roles med ordrer: alt eller intet, og en ældre database gemmer rollerne som før',async()=>{
+ const put=async(bindings:Record<string,unknown>,stage='on')=>{
+  const f=fixture({stage});let plan=0;
+  const response=await f.invoke('put','/races/:raceId/stage-roles',{
+   prepareOrdersWithRoles9993:async()=>({ok:true,plans:[{stage_number:1}]}),writeTacticsPlan9993:async()=>{plan++;return {orders:[1]};},...bindings},
+   {team:{id:'team'},params:{raceId:'race'},body:{overrides:[],stages:[1],base_versions:{1:'empty'},orders:[{stage_number:1,order:{}}]}});
+  return {response,plan,writes:f.writes};
+ };
+ const saved=await put({});
+ assert.deepEqual(saved.response.body,{ok:true,orders_saved:[1]});assert.equal(saved.plan,1);assert.deepEqual(saved.writes,[]);
+ const invalid=await put({prepareOrdersWithRoles9993:async()=>({ok:false,status:400,error:'stage_plan_task_not_for_role'})});
+ assert.equal(invalid.response.statusCode,400);assert.equal(invalid.response.body.error,'stage_plan_task_not_for_role');
+ assert.equal(invalid.plan,0);assert.deepEqual(invalid.writes,[],'rollen er heller ikke gemt');
+ const before=await put({writeTacticsPlan9993:async()=>null});
+ assert.deepEqual(before.response.body,{ok:true});assert.deepEqual(before.writes,['rpc']);
+ const off=await put({},'off');
+ assert.deepEqual(off.response.body,{ok:true});assert.equal(off.plan,0);assert.deepEqual(off.writes,['legacy-roles']);
+});

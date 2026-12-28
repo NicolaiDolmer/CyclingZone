@@ -1,0 +1,81 @@
+// #9993: et rolleskift på taktikfanen gemmes helt eller slet ikke, og en genindlæsning er aldrig nødvendig.
+// Serveren i prøven afviser som den rigtige: en opgave, rollen ikke må have, giver 400.
+import { test, expect } from './e2e-base.js';
+import type { Page, Route } from '@playwright/test';
+import { installNetworkMocks, login, stabilizePage, json, corsHeaders, raceResultsRoute } from './fixtures.js';
+import { planRole, stagePlanRouteFromRaw, validateStagePlanLegs, type StagePlanLeg } from '../../src/components/race/StagePlanModel.ts';
+
+const RACE='00000000-0000-4000-8000-000000009993';
+const RIDERS=['captain','sprint_captain','helper','helper'].map((race_role,i)=>({rider_id:`r${i+1}`,name:`Rider ${i+1}`,race_role,abandoned:false,stage_fit:{2:70-i,3:70-i}}));
+const HELPER_PLAN:StagePlanLeg[]=[{task:'shelter_leader'},{task:'sprint_train',from:{at:'final_km'}}];
+type Override={stage_number:number;rider_id:string;race_role:string;effort:string};
+type Order={breakaway_stance:string;riders:Array<{rider_id:string;plan?:StagePlanLeg[]}>};
+type RolesPut={stages:number[];overrides:Override[];orders?:Array<{stage_number:number;order:Order}>};
+const profile=(stage_number:number)=>({race_id:RACE,stage_number,profile_type:'flat',finale_type:'bunch_sprint',distance_km:150,elevation_gain_m:300,climbs:[],sprints:[],segments:[{kind:'flat',from_km:0,to_km:150}],weather:null});
+const visible=(l:ReturnType<Page['locator']>)=>l.filter({visible:true}).first();
+
+/** `atomic`: serveren gemmer roller og ordrer samlet. Ellers en server fra før rettelsen. */
+async function setup(page:Page,{atomic}:{atomic:boolean}){
+  await stabilizePage(page);await page.clock.setFixedTime(new Date('2026-11-10T10:00:00Z'));await installNetworkMocks(page);
+  const race={id:RACE,name:'9993 Synthetic',race_type:'stage_race',race_class:'OtherWorldTourA',stages:3,stages_completed:1,edition_year:2026,status:'running',engine_rules_revision:'s5_profiles_v3',season:{id:'season-e2e',number:1},pool_race:null};
+  const plain=(r:typeof RIDERS[number])=>({rider_id:r.rider_id,effort:'normal',try_break:false,leadout:false});
+  const state={roles:[] as Override[],orders:new Map<number,Order>([2,3].map(sn=>[sn,{breakaway_stance:'neutral',riders:RIDERS.map(r=>r.rider_id==='r3'?{...plain(r),leadout:true,plan:HELPER_PLAN}:plain(r))}])),refused:[] as string[]};
+  const orderError=(sn:number,order:Order,roles:Override[])=>{
+    for(const row of order.riders){
+      if(!row.plan)continue;
+      const role=roles.find(o=>o.stage_number===sn&&o.rider_id===row.rider_id)?.race_role??RIDERS.find(r=>r.rider_id===row.rider_id)?.race_role;
+      const error=validateStagePlanLegs(row.plan,planRole(role),stagePlanRouteFromRaw(profile(sn)));
+      if(error)return error;
+    }
+    return null;
+  };
+  const refuse=(route:Route,error:string)=>{state.refused.push(error);return route.fulfill({status:400,contentType:'application/json',headers:corsHeaders(route.request()),body:JSON.stringify({error})});};
+  await page.route('**/rest/v1/races**',route=>json(route,(route.request().headers().accept||'').includes('vnd.pgrst.object')?race:[race]));
+  await page.route('**/rest/v1/race_results**',raceResultsRoute([]));
+  await page.route('**/rest/v1/race_stage_profiles**',route=>json(route,[1,2,3].map(profile)));
+  await page.route('**/rest/v1/race_stage_schedule**',route=>json(route,[]));
+  await page.route(`**/api/races/${RACE}/stage-roles`,route=>{
+    const req=route.request();if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:corsHeaders(req)});
+    if(req.method()==='PUT'){
+      const body=req.postDataJSON() as RolesPut;
+      const next=[...state.roles.filter(o=>!body.stages.includes(o.stage_number)),...body.overrides.filter(o=>body.stages.includes(o.stage_number))];
+      const orders=atomic?body.orders??[]:[];
+      for(const o of orders){const error=orderError(o.stage_number,o.order,next);if(error)return refuse(route,error);}
+      state.roles=next;for(const o of orders)state.orders.set(o.stage_number,o.order);
+      return json(route,atomic?{ok:true,orders_saved:orders.map(o=>o.stage_number)}:{ok:true});
+    }
+    return json(route,{enabled:true,intention_enabled:true,valid_efforts:['grupetto','save','normal','protect','all_out'],special_roles_allowed:true,role_scope_choice:true,stages_completed:1,stage_count:3,riders:RIDERS,overrides:state.roles});
+  });
+  await page.route(`**/api/races/${RACE}/team-orders**`,route=>{
+    const req=route.request();if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:corsHeaders(req)});
+    if(req.method()==='PUT'){
+      const sn=Number(new URL(req.url()).pathname.split('/').at(-1)),order=req.postDataJSON() as Order,error=orderError(sn,order,state.roles);
+      if(error)return refuse(route,error);
+      state.orders.set(sn,order);return json(route,{ok:true});
+    }
+    return json(route,{stage_count:3,stages_completed:1,riders:RIDERS,stage_plan_enabled:true,stages:[1,2,3].map(stage_number=>({stage_number,locked:stage_number===1,scheduled_at:null})),orders:[...state.orders].map(([stage_number,o])=>({stage_number,...o}))});
+  });
+  await login(page);await page.goto(`/races/${RACE}?tab=tactics`);
+  await expect(page.getByTestId('stage-plan-board')).toBeVisible();
+  return {state,planOf:(sn:number,id:string)=>state.orders.get(sn)?.riders.find(r=>r.rider_id===id)?.plan,orderError:(sn:number)=>orderError(sn,state.orders.get(sn)!,state.roles)};
+}
+
+for(const atomic of [true,false]){
+  test(`#9993 rolleskift til fri rolle gemmes i første forsøg (${atomic?'ny':'gammel'} server)`,async({page})=>{
+    const f=await setup(page,{atomic});const panel=page.getByTestId('race-tactics-tab');
+    await visible(panel.getByRole('button',{name:'Skift Rider 3s rolle',exact:true})).click();
+    await visible(panel.getByRole('button',{name:/^Fri rolle/})).click();
+    await panel.getByRole('button',{name:'Gem etape 2',exact:true}).click();
+    await expect(visible(panel.getByText('Intentionerne er gemt.'))).toBeVisible();
+    await expect(panel.getByTestId('tactics-save-status')).toHaveCount(0);
+    expect(f.state.refused).toEqual([]);
+    // Rollen gælder også etape 3, så dens gemte plan må heller ikke blive ugyldig uden et ord.
+    for(const sn of [2,3]){
+      expect(f.state.roles.find(o=>o.stage_number===sn&&o.rider_id==='r3')?.race_role).toBe('free_role');
+      expect(f.orderError(sn)).toBeNull();
+      expect(f.planOf(sn,'r3')).not.toEqual(HELPER_PLAN);
+    }
+    await page.reload();
+    await expect(visible(panel.getByText('Fri rolle',{exact:true}))).toBeVisible();
+  });
+}

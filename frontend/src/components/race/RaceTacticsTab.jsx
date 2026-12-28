@@ -124,7 +124,8 @@ import {
   toggleTryBreak,
   withIntentionEfforts,
 } from "../../lib/tacticsPlan.js";
-import { defaultOrderForStage, fetchTeamOrders, orderForStage, saveTacticsCard } from "../../lib/tacticsOrdersAdapter.js";
+import { defaultOrderForStage, fetchTeamOrders, orderForStage, saveTacticsCard, tacticsCardBody } from "../../lib/tacticsOrdersAdapter.js";
+import { orderAfterRoleChange9993, orderForRoles9993 } from "../../lib/roleChangePlans9993.ts"; // #9993
 import { roadOrdersAvailable, withoutRoadOrders } from "../../lib/tacticsProfileGate.ts"; // #7317
 import { isStageLockedForTactics } from "../../lib/racePageTabs.js";
 import { tacticsStartStage } from "./stagePageV2/stagePageV2Model.ts"; // #6570
@@ -713,9 +714,32 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       ? (scope === "stage" ? [activeStage] : editableStages.filter((sn) => sn >= activeStage))
       : editableStages;
     detachBulkStages(stages);
-    setDraftMatrix((m) => applyRoleForRest({ matrix: m, riderId, role, stages }));
+    const nextMatrix = applyRoleForRest({ matrix: draftMatrix, riderId, role, stages });
+    setDraftMatrix(nextMatrix);
+    // #9993: en opgave, den nye rolle ikke må have, skifter til rollens forslag med det samme, på alle
+    // etaper rollen gælder. Ellers afviste serveren planen, efter rollen var gemt.
+    if (showOrders) setOrdersByStage((cur) => ({ ...cur, ...Object.fromEntries(stages.filter((sn) => cur[sn] && planStage(sn)).map((sn) => [sn, orderAfterRoleChange9993(cur[sn], {
+      before: stageRoles9993(draftMatrix, sn), after: stageRoles9993(nextMatrix, sn),
+      effortOf: (id) => effortForStage(intentionFor({ matrix: nextMatrix, stageNumber: sn, riderId: id }), profileTypeOfStage(sn)),
+    })])) }));
     setOpenRoleRiderId(null);
     if (status !== "idle") setStatus("idle");
+  }
+
+  /** #9993: kører etapen med etapeplaner? */
+  function planStage(sn) {
+    return profileByStage[sn] != null && stagePlanReplacesControls(orders?.stagePlanEnabled === true, profileTypeOfStage(sn));
+  }
+  /** #9993: rute og roller på en etape, som serveren prøver planerne mod. */
+  function stageRoles9993(matrix, sn) {
+    const active = riders.filter((r) => !r.abandoned);
+    const byId = new Map(active.map((r) => [r.rider_id, matrix[sn]?.[r.rider_id]?.race_role ?? baseRoleForRider(r)]));
+    return {
+      route: withJerseyHunt7855(teamPlanRouteFromProfile(profileByStage[sn]), !isOneDay && orders?.jerseyHunt7855 === true),
+      roleOf: (id) => byId.get(id) ?? "free_role",
+      riderIds: [...byId.keys()],
+      places: stagePlaces7884(orders?.longAttack7884, sn),
+    };
   }
 
   function updateOrder(transform) {
@@ -769,9 +793,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     // manglende sendes igen, og kladden kasseres aldrig. Snapshot: det der sendes.
     const stage = /** @type {number} */ (activeStage); // gem-knappen findes kun med en aaben etape
     const draftSnapshot = draftMatrix;
-    const orderSnapshot = order;
     const bulkSnapshot = { ...bulkDrafts };
-    const ordersSnapshot = ordersByStage;
+    // #9993: en gemt plan kan være blevet ugyldig et andet sted (rollen er skiftet i udtagelsen). Den rettes
+    // her, også i kladden, så et gem aldrig sidder fast på den. Kopi-etaper bygger allerede på rollerne.
+    const fitOrder = (sn, o) => (o && showOrders && planStage(sn) ? orderForRoles9993(o, stageRoles9993(draftSnapshot, sn)) : o);
+    const ordersSnapshot = Object.fromEntries(Object.entries(ordersByStage).map(([sn, o]) => [sn, bulkSnapshot[sn] === undefined && editableStages.includes(Number(sn)) ? fitOrder(Number(sn), o) : o]));
+    const orderSnapshot = ordersSnapshot[stage] ?? fitOrder(stage, order);
     // #7332: en enkeltstart gemmes aldrig med grupetto/protect fra fladen (bliver "save").
     // asStoredBySave: som serveren har etapen efter gemmet, saa kvitteringen kan sammenlignes.
     const normalize = (m, rs = riders) => asStoredBySave({ matrix: withIndividualTimeTrialEfforts({ matrix: m, profileByStage }), riders: rs });
@@ -788,8 +815,17 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       ? ordersDirty || stages.length > 0
       : JSON.stringify(ordersStageSnapshot) !== JSON.stringify(initialOrdersByStage[fillSource]) || stages.includes(fillSource));
     // #8381: ogsaa andre etapers aendrede ordrer sendes, hver med sin egen kvittering.
-    const orderStages = [...new Set([...(ordersNeeded ? [ordersStage] : []), ...otherDirtyOrderStages])];
+    // #9993: og de etaper, hvor de nye roller ændrede en plan.
+    const fittedStages = stages.filter((sn) => showOrders && ordersSnapshot[sn] !== ordersByStage[sn]);
+    const orderStages = [...new Set([...(ordersNeeded ? [ordersStage] : []), ...otherDirtyOrderStages, ...fittedStages])];
     const orderSnapshotOf = (sn) => (sn === ordersStage ? ordersStageSnapshot : ordersSnapshot[sn]);
+    const fitted = Object.fromEntries(orderStages.filter((sn) => ordersByStage[sn] !== undefined && orderSnapshotOf(sn) !== ordersByStage[sn]).map((sn) => [sn, orderSnapshotOf(sn)]));
+    if (Object.keys(fitted).length) setOrdersByStage((cur) => ({ ...cur, ...fitted }));
+    // Det ordren gemmes som, også når den følger med rollerne.
+    // #6647: bærer intentionens indsats; #7003: med etapeplanen foelger indsatsen opgaven.
+    // #7317: ingen vej-ordrer paa enkeltstart/holdtidskoersel.
+    const sentOrder = (sn) => withoutRoadOrders(withIntentionEfforts(orderSnapshotOf(sn), (riderId) => effortForStage(intentionFor({ matrix: draftSnapshot, stageNumber: sn, riderId }), profileTypeOfStage(sn))), profileTypeOfStage(sn));
+    const stagePlan = orders?.stagePlanEnabled === true;
     const outcome = await runTacticsSave({
       stages,
       baseVersions: Object.fromEntries(stages.map((sn) => [sn, roles?.stage_versions?.[sn] ?? "empty"])),
@@ -797,20 +833,20 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       baselineMatrix: normalize(initialMatrix),
       ordersNeeded: orderStages.length > 0,
       orderStages,
+      ordersWithRoles: true,
     }, {
       putRoles: async (sts, base) => {
-        const res = await apiFetch(`${API}/api/races/${raceId}/stage-roles`, { method: "PUT", headers, body: JSON.stringify({ overrides: diffToOverrides({ matrix: normalize(draftSnapshot), riders }), stages: sts, base_versions: base }) });
-        return res.ok ? { ok: true } : { ok: false, status: res.status, error: res.data?.error ?? null };
+        const res = await apiFetch(`${API}/api/races/${raceId}/stage-roles`, { method: "PUT", headers, body: JSON.stringify({ overrides: diffToOverrides({ matrix: normalize(draftSnapshot), riders }), stages: sts, base_versions: base,
+          // #9993: ordrerne følger med, så serveren gemmer hele planen eller intet. En server uden det svarer uden orders_saved, og ordrerne sendes for sig som før.
+          ...(orderStages.length ? { orders: orderStages.map((sn) => ({ stage_number: sn, order: tacticsCardBody({ order: sentOrder(sn), stagePlan }) })) } : {}) }) });
+        return res.ok ? { ok: true, ordersSaved: Array.isArray(res.data?.orders_saved) ? res.data.orders_saved : [] } : { ok: false, status: res.status, error: res.data?.error ?? null };
       },
       readRoles: async () => {
         const res = await apiFetch(`${API}/api/races/${raceId}/stage-roles`, { headers });
         return res.ok && res.data && typeof res.data === "object" ? /** @type {import("../../lib/tacticsSaveFlow.ts").RolesBody} */ (res.data) : null;
       },
       matrixOf: (body) => normalize(buildDraftMatrix({ riders: body.riders, overrides: body.overrides, stageNumbers, stagesCompleted: body.stages_completed ?? 0 }), body.riders),
-      // Ordren for DEN ÅBNE etape (én-etape-scopet). #6647: bærer intentionens indsats;
-      // #7003: med etapeplanen foelger indsatsen opgaven.
-      // #7317: ingen vej-ordrer paa enkeltstart/holdtidskoersel.
-      putOrders: (sn = ordersStage) => saveTacticsCard({ raceId, stage: sn, order: withoutRoadOrders(withIntentionEfforts(orderSnapshotOf(sn), (riderId) => effortForStage(intentionFor({ matrix: draftSnapshot, stageNumber: sn, riderId }), profileTypeOfStage(sn))), profileTypeOfStage(sn)), stagePlan: orders?.stagePlanEnabled === true }),
+      putOrders: (sn = ordersStage) => saveTacticsCard({ raceId, stage: sn, order: sentOrder(sn), stagePlan }),
     });
     if (outcome.status !== "conflict") {
       // Konflikt: versionerne flyttes FØRST ved "Behold mine" (overskrivningsbeskyttelsen).
@@ -1782,7 +1818,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             taskLabel={(task) => t(`stagePlan.task.${task}`)}
             choiceLabel={(choice) => choice.hunt ? t(`stagePlan.huntChoice.${choice.hunt}`) : t(`stagePlan.task.${choice.task}`)}
             choiceReason={(error) => error === "stage_plan_invalid_leg" ? tt("orders.quickInvalidPlan")
-              : !whenOn ? t(`intention.errors.${error}`) // Slukket (#7417): som før.
+              : !whenOn ? t(`intention.errors.${error}`, { defaultValue: tt("orders.quickInvalidPlan") }) // Slukket (#7417): som før.
               : error === "stage_plan_task_not_for_role" ? tt("orders.notForRole")
               : error === "stage_plan_train_after_breakaway" ? tt("orders.trainAfterBreak")
                 : error === "stage_plan_breakaway_not_first" ? tt("orders.breakNotFirst")

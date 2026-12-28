@@ -69,7 +69,7 @@ test("rollen redigeres for resten af løbet, aldrig pr. etape og aldrig i et <se
   // Uden beta-flaget rammer skrivningen editableStages (de ULÅSTE etaper).
   // #6095 (beta): "etape N og løbet ud" = ulåste etaper >= den åbne; "kun etape N"
   // = kun den åbne. Aldrig en etape FØR den åbne.
-  assert.match(source, /applyRoleForRest\(\{ matrix: m, riderId, role, stages \}\)/);
+  assert.match(source, /applyRoleForRest\(\{ matrix: draftMatrix, riderId, role, stages \}\)/);
   assert.match(source, /scope === "stage" \? \[activeStage\] : editableStages\.filter\(\(sn\) => sn >= activeStage\)/);
   assert.match(source, /: editableStages;/);
   // Rollerne kommer fra den delte liste, ikke fra en lokal opremsning i fladen.
@@ -104,7 +104,10 @@ test("ét gem rammer begge endpoints for den åbne etape", () => {
   // #6647: ordren gemmes med intentionens indsats, ikke rollens "normal".
   // #8013 g: paa en kopi-etape er det kildeetapens ordre (ordersStage), ellers den aabne etape.
   // #8381: putOrders faar etapen; default er ordersStage, og dens snapshot er ordersStageSnapshot.
-  assert.match(source, /putOrders: \(sn = ordersStage\) => saveTacticsCard\(\{ raceId, stage: sn, order: withoutRoadOrders\(withIntentionEfforts\(orderSnapshotOf\(sn\), /); // #7317
+  assert.match(source, /const sentOrder = \(sn\) => withoutRoadOrders\(withIntentionEfforts\(orderSnapshotOf\(sn\), /); // #7317
+  assert.match(source, /putOrders: \(sn = ordersStage\) => saveTacticsCard\(\{ raceId, stage: sn, order: sentOrder\(sn\), stagePlan \}\)/);
+  // #9993: den samme ordre følger med rollerne, så serveren gemmer begge dele eller intet.
+  assert.match(source, /orders: orderStages\.map\(\(sn\) => \(\{ stage_number: sn, order: tacticsCardBody\(\{ order: sentOrder\(sn\), stagePlan \}\) \}\)\)/);
   assert.match(source, /const orderSnapshotOf = \(sn\) => \(sn === ordersStage \? ordersStageSnapshot : ordersSnapshot\[sn\]\);/);
   assert.match(source, /const ordersStage = fillSource \?\? stage;/);
   assert.match(source, /const ordersStageSnapshot = fillSource === undefined \? orderSnapshot : /);
@@ -192,7 +195,7 @@ test("fog of war: ingen tal, procenter eller loft-signaler i fladens tekst", () 
 test("#6095 gem skriver kun ændrede etaper og respekterer konflikter", () => {
   // Same-type drafts use the atomic fill, never the ordinary role overwrite.
   assert.match(source, /const stages = changedStages\(draftMatrix, initialMatrix\)\.filter\(\(sn\) => editableStages\.includes\(sn\) && bulkSnapshot\[sn\] === undefined\);/);
-  assert.match(source, /stages: sts, base_versions: base \}\)/);
+  assert.match(source, /stages: sts, base_versions: base,/);
   // #7327: en konflikt kasserer ALDRIG kladden af sig selv. Versionerne flyttes
   // foerst ved "Behold mine"; "Hent den nye" er det eneste der genindlaeser.
   assert.doesNotMatch(source, /stage_roles_conflict"\) await load\(\)/);
@@ -289,7 +292,7 @@ test("#8013 g: gem fra en kopi-etape sender kildeetapens beskidte ordrer foer fi
   // Kvitteringen lander paa kildeetapen, og fill koerer kun efter et helt gemt forloeb.
   // #8381: pr. etape; kun en bekraeftet ordre faar kvittering, resten staar som ugemt (null).
   assert.match(source, /orderStages\.map\(\(sn\) => \[sn, outcome\.ordersSaved\.includes\(sn\) \? orderSnapshotOf\(sn\) : null\]\)/);
-  assert.match(source, /const orderStages = \[\.\.\.new Set\(\[\.\.\.\(ordersNeeded \? \[ordersStage\] : \[\]\), \.\.\.otherDirtyOrderStages\]\)\];/);
+  assert.match(source, /const orderStages = \[\.\.\.new Set\(\[\.\.\.\(ordersNeeded \? \[ordersStage\] : \[\]\), \.\.\.otherDirtyOrderStages, \.\.\.fittedStages\]\)\];/);
   assert.match(source, /if \(outcome\.status !== "saved" \|\| !Object\.keys\(bulkSnapshot\)\.length\) \{/);
 });
 
