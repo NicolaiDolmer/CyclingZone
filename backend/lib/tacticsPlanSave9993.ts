@@ -15,6 +15,7 @@ type Input={
  roleStages:number[];rolesAfter:OverrideRow[];
  /** Holdets rækker, som de står nu (også dem, der ikke startede). */
  rolesNow:OverrideRow[];
+ abandonedRiderIds:Set<string>;
  isBetaTester:()=>Promise<boolean>;
 };
 
@@ -23,7 +24,7 @@ const refused=(error:string):Prepared=>({ok:false,status:CONFLICT.has(error)?409
 const object=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 
 /** Er alle ordrer gyldige med de roller, holdet har efter gemmet? Skriver intet. */
-export async function prepareOrdersWithRoles9993({supabase,race,teamId,orders,now,roleStages,rolesAfter,rolesNow,isBetaTester}:Input,loadContext:(args:any)=>Promise<OrdersContext>=getTeamOrdersContext):Promise<Prepared>{
+export async function prepareOrdersWithRoles9993({supabase,race,teamId,orders,now,roleStages,rolesAfter,rolesNow,abandonedRiderIds,isBetaTester}:Input,loadContext:(args:any)=>Promise<OrdersContext>=getTeamOrdersContext):Promise<Prepared>{
  if(!Array.isArray(orders)||orders.length>race.stages||orders.some(row=>!object(row)||!Number.isInteger(row.stage_number)||!object(row.order))
    ||new Set(orders.map(row=>row.stage_number)).size!==orders.length)return refused('team_orders_invalid_body');
  if(!orders.length)return {ok:true,plans:[]};
@@ -38,7 +39,7 @@ export async function prepareOrdersWithRoles9993({supabase,race,teamId,orders,no
   const stagePlan=planned&&known&&orderHasStagePlan(order)
    ?await loadStagePlanContext({supabase,raceId:race.id,stageNumber,baseRoleByRider:ctx.baseRoleByRider,jerseyHunt7855,longAttack7884,overrideRows} as any):null;
   const roleByRider=await loadStageRoleByRider({supabase,raceId:race.id,stageNumber,baseRoleByRider:ctx.baseRoleByRider,overrideRows});
-  const result=validateTeamOrder({order,stagePlan,roleByRider,raceCompleted:ctx.race_completed,stageNumber,stageCount:ctx.stage_count,
+  const result=validateTeamOrder({order,stagePlan,roleByRider,abandonedRiderIds,raceCompleted:ctx.race_completed,stageNumber,stageCount:ctx.stage_count,
    stagesCompleted:ctx.stages_completed,scheduledAt:ctx.scheduleByStage.get(stageNumber)??null,teamRiderIds:ctx.teamRiderIds,
    profileType:ctx.profileTypeByStage.get(stageNumber)??null,now} as any);
   if(!result.ok)return refused(result.errors[0]);

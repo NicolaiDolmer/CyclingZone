@@ -24,7 +24,7 @@ function fixture({stage='on',flagError=null,raceError=null,markerError=null,mark
  const deps={...transport,supabase,Date:FixedDate,captureException:(e:unknown)=>captured.push(e),getStageRolesContext:async()=>ctx,getTeamOrdersContext:async()=>ctx,
   resolveWriteScope:()=>({ok:true,stages:[1],overrides:[]}),validateStageRoleOverrides:()=>({ok:true}),raceAllowsCoCaptain:()=>false,
   saveStageRoleOverrides:async()=>{writes.push('legacy-roles');},saveTeamOrder:async()=>{writes.push('legacy-orders');return ctx.default_order;},
-  loadStageRoleRows:async()=>[],loadStageRoleByRider:async()=>ctx.baseRoleByRider,orderHasStagePlan:()=>false,stagePlanRevisionOk:()=>false,validateTeamOrder:()=>({ok:true}),normalizeTeamOrder:()=>ctx.default_order,
+  loadStageRoleRows:async()=>[],loadAbandonedRiderIds:async()=>new Set(),loadStageRoleByRider:async()=>ctx.baseRoleByRider,orderHasStagePlan:()=>false,stagePlanRevisionOk:()=>false,validateTeamOrder:()=>({ok:true}),normalizeTeamOrder:()=>ctx.default_order,
   isStageLocked:()=>false,sprintTrainFlatOnlyForRace:()=>false,VALID_EFFORTS_FIVE_STEP:['normal'],isViewerBetaTester:async()=>false,
   fillRaceTactics7864:async()=>{if(failure)throw failure;return {applied:[1],preserved:[],locked:[]};},
   ...(failure?{writeTacticsStages7864:async()=>{throw failure;}}:{}),

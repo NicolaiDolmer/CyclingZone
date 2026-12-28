@@ -18,5 +18,6 @@ sende præcis det, serveren lige har afvist. En mock, der altid svarer `{ok:true
 afviser med de samme regler som serveren.
 
 **Fund i review:** Første udgave rettede også udgåede rytteres planer og gættede deres rolle, så serveren afviste hele gemmet,
-og ingen kunne rette det. Læring: når "alt eller intet" indføres, bliver hver enkelt afvisning en spærring af det hele. Gå
+og ingen kunne rette det. Bagefter viste serveren sig selv at have samme spærring: et rollegem sletter den udgåedes rolle på
+etapen, og så passede hans gemte plan ikke. Serveren kræver nu kun, at den er en plan, en rolle kan have. Læring: når "alt eller intet" indføres, bliver hver enkelt afvisning en spærring af det hele. Gå
 alle serverens afvisninger igennem, og giv hver en vej videre (her også en etape, der starter, mens fanen er åben).

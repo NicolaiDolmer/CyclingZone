@@ -850,11 +850,15 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     }
     // En ordre der ikke blev bekræftet har ingen kvittering (null = stadig ugemt).
     if (outcome.parts.orders !== "notNeeded") setInitialOrdersByStage((prev) => ({ ...prev, ...Object.fromEntries(orderStages.map((sn) => [sn, outcome.ordersSaved.includes(sn) ? orderSnapshotOf(sn) : null])) }));
-    // #9993: det gemte er nu spillerens egen plan.
-    if (outcome.ordersSaved.length) setOrdersByStage((cur) => ({ ...cur, ...Object.fromEntries(outcome.ordersSaved.map((sn) => [sn, orderSnapshotOf(sn)])) }));
+    // #9993: er rollen eller ordren gemt, er det viste nu spillerens egen plan (et nyt gem sender netop den).
+    const settled = [
+      ...(outcome.status === "conflict" ? [] : outcome.confirmedStages).filter((sn) => ordersSnapshot[sn]).map((sn) => [sn, ordersSnapshot[sn]]),
+      ...outcome.ordersSaved.map((sn) => [sn, orderSnapshotOf(sn)]),
+    ];
+    if (settled.length) setOrdersByStage((cur) => ({ ...cur, ...Object.fromEntries(settled) }));
     // En etape er startet, mens fanen stod åben: hent låsene, så et nyt tryk gemmer resten uden en genindlæsning.
     const started = /_(stage_locked|race_completed)$/.test(outcome.errorKey ?? "");
-    if (started) await refreshLocks();
+    if (started) await refreshLocks(Object.fromEntries(outcome.confirmedStages.map((sn) => [sn, draftSnapshot[sn]])));
     const savedNow = [...outcome.confirmedStages, ...outcome.ordersSaved];
     if (savedNow.length) setOrders(prev => prev ? { ...prev, savedStageNumbers: [...new Set([...prev.savedStageNumbers, ...savedNow])] } : prev);
     if (outcome.status !== "saved" || !Object.keys(bulkSnapshot).length) {
@@ -916,7 +920,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   }
 
   /** #9993: de etaper, der er startet siden sidste hentning, låses; deres kladde bliver det, holdet kører med. Resten af kladden står. */
-  async function refreshLocks() {
+  async function refreshLocks(savedRoles) {
     const fresh = await fetchTeamOrders({ raceId }).catch(() => null);
     if (!fresh) return;
     const started = fresh.stages.filter((s) => s.locked === true || fresh.raceCompleted).map((s) => s.stage_number).filter((sn) => editableStages.includes(sn));
@@ -924,7 +928,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setOrders(fresh);
     setOrdersByStage((cur) => ({ ...cur, ...theirs }));
     setInitialOrdersByStage((cur) => ({ ...cur, ...theirs }));
-    setDraftMatrix((m) => ({ ...m, ...Object.fromEntries(started.map((sn) => [sn, initialMatrix[sn]])) }));
+    setDraftMatrix((m) => ({ ...m, ...Object.fromEntries(started.map((sn) => [sn, savedRoles[sn] ?? initialMatrix[sn]])) }));
     detachBulkStages(started);
   }
 
@@ -1596,7 +1600,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             if (editable && next) updateOrder((o) => setRiderPlan7884(o, id, next));
           },
           dropped: droppedLeg(shown)?.task ?? null,
-          noPlanNote: legs ? roleplanNote(id) : t("stagePlan.noPlan"),
+          noPlanNote: legs ? null : t("stagePlan.noPlan"),
+          roleNote: roleplanNote(id),
           // #8458: kun spillerens egen plan (legs); den automatiske sidste del "når han er sat" tæller ikke.
           rideInWarning: rideInWarning(legs, tacticsRoleValue),
           steps: null,
@@ -1645,7 +1650,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         levelText: stageLocked ? (effort === DEFAULT_EFFORT ? t("intention.roleDefault") : effortLabel(rider)(effort)) : null,
         parts: null,
         dropped: null,
-        noPlanNote: roleplanNote(id),
+        noPlanNote: null,
+        roleNote: roleplanNote(id),
         steps: { steps, value: effort, labelFor: effortLabel(rider), blocked: effortReason(rider), editable },
         extras: roadOn ? [
           { key: "tryBreak", on: ro.try_break === true, disabled: !editable || !!breakBlocked, reason: reasonText(breakBlocked), toggle: () => updateOrder((o) => toggleTryBreak(o, id)) },

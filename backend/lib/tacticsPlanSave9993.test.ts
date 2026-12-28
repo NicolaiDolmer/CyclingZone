@@ -63,19 +63,25 @@ test('#9993 mangler funktionen, er intet skrevet; andre databasefejl er aldrig e
 
 // Ordren prøves mod de roller, der gemmes, ikke mod dem, der står i databasen.
 const HELPER_PLAN=[{task:'shelter_leader'}];
-function prepare({orders,roleStages=[1],after='free_role'}:{orders:unknown;roleStages?:number[];after?:string}){
+function prepare({orders,roleStages=[1],after='free_role',abandoned=[]}:{orders:unknown;roleStages?:number[];after?:string;abandoned?:string[]}){
  const profile={distance_km:160,profile_type:'flat',climbs:[],sprints:[]};
  const supabase={from:(table:string)=>{const q:any={select:()=>q,eq:()=>q,in:()=>q,maybeSingle:async()=>({data:table==='race_stage_profiles'?profile:table==='app_config'?{value:'on'}:null,error:null}),then:(ok:any)=>Promise.resolve({data:[],error:null}).then(ok)};return q;}};
  const base=new Map([[rider,'helper']]);
  const ctx={teamRiderIds:new Set([rider]),rawRoleByRider:base,baseRoleByRider:base,stage_count:3,stages_completed:0,race_completed:false,scheduleByStage:new Map([[3,'2026-11-11T09:00:00Z']]),profileTypeByStage:new Map([[1,'flat'],[2,'flat'],[3,'flat']])};
  return prepareOrdersWithRoles9993({supabase,race:{id:race,stages:3,stages_completed:0,engine_rules_revision:'s5_profiles_v3'},teamId:team,orders,now:new Date(now),roleStages,
-  rolesAfter:[{stage_number:1,...role(after)}],rolesNow:[],isBetaTester:async()=>false},async()=>ctx as any);
+  rolesAfter:[{stage_number:1,...role(after)}],rolesNow:[],abandonedRiderIds:new Set(abandoned),isBetaTester:async()=>false},async()=>ctx as any);
 }
 const row=(stage_number:number,plan?:unknown)=>({stage_number,order:order(plan)});
 
 test('#9993 en opgave, den nye rolle ikke må have, afvises før noget er skrevet',async()=>{
  assert.deepEqual(await prepare({orders:[row(1,HELPER_PLAN)]}),{ok:false,status:400,error:'stage_plan_task_not_for_role'});
  const kept=await prepare({orders:[row(1,HELPER_PLAN)],after:'helper'});assert.equal(kept.ok,true);
+});
+test('#9993 en udgået rytters gemte plan spærrer ikke, men skal stadig være en plan',async()=>{
+ // Hans egen rolle på etapen forsvinder ved et rollegem, så planen passer ikke længere til den, der er tilbage.
+ const kept=await prepare({orders:[row(1,HELPER_PLAN)],abandoned:[rider]});
+ assert.ok(kept.ok);assert.deepEqual((kept.plans[0].order as any).riders[0].plan,HELPER_PLAN);
+ assert.deepEqual(await prepare({orders:[row(1,[{task:'findes_ikke'}])],abandoned:[rider]}),{ok:false,status:400,error:'stage_plan_invalid_leg'});
 });
 test('#9993 en etape uden nye roller prøves mod dens nuværende roller',async()=>{
  const result=await prepare({orders:[row(1,[{task:'ride_for_result'}]),row(2,HELPER_PLAN)]});

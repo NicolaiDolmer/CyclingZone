@@ -86,19 +86,36 @@ export function shownOrder9993<O extends Order>(
   return next.some((r, i) => r !== riders[i]) ? { ...fitted, riders: next } : fitted;
 }
 
-/** Etaperne, hvor rytteren kører rollens forslag i stedet for sin egen plan. Tom = hans plan passer. */
+/** Etaperne, hvor rytteren kører rollens forslag i stedet for sit eget valg. Tom = hans valg passer. */
 export function replacedStages9993(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): number[] {
-  const planOf = (order?: Order) => order?.riders?.find((r) => r.rider_id === riderId)?.plan;
-  return Object.keys(shown).map(Number).filter((sn) => shown[sn] !== own[sn] && planOf(shown[sn]) !== planOf(own[sn])).sort((a, b) => a - b);
+  const rowOf = (order?: Order) => order?.riders?.find((r) => r.rider_id === riderId);
+  return Object.keys(shown).map(Number).filter((sn) => {
+    if (shown[sn] === own[sn]) return false;
+    const a = rowOf(shown[sn]), b = rowOf(own[sn]);
+    return a !== b && DERIVED.some((key) => a?.[key] !== b?.[key]);
+  }).sort((a, b) => a - b);
 }
+
+/** Det, rollen kan skifte ud på en rytters række. */
+const DERIVED = ["plan", "long_attack_route_7884", "try_break", "leadout"] as const;
 
 /**
  * Et valg på den viste ordre skrives tilbage i spillerens egen kladde. Ryttere, valget ikke rørte,
- * beholder deres egen plan i kladden, så den kommer igen, hvis rollen skiftes tilbage.
+ * beholder deres egen plan i kladden, så den kommer igen, hvis rollen skiftes tilbage. Det samme gælder
+ * de felter, valget ikke rørte på rytterens egen række (låsen må ikke slette hans plan).
  */
 export function writeShown9993<O extends Order>(own: O | undefined, shown: O, next: O): O {
   if (!own || own === shown) return next;
-  const untouched = new Set(shown.riders ?? []);
+  const shownById = new Map((shown.riders ?? []).map((r) => [r.rider_id, r]));
   const ownById = new Map((own.riders ?? []).map((r) => [r.rider_id, r]));
-  return { ...next, riders: (next.riders ?? []).map((r) => (untouched.has(r) ? ownById.get(r.rider_id) ?? r : r)) };
+  return { ...next, riders: (next.riders ?? []).map((r) => {
+    const mine = ownById.get(r.rider_id), was = shownById.get(r.rider_id);
+    if (!mine || !was || mine === was) return r;
+    if (r === was) return mine;
+    // En ny plan er spillerens valg for hele rækken; ellers er det kun de felter, han ændrede.
+    if (r.plan !== was.plan) return r;
+    const kept: Record<string, unknown> & { rider_id: string } = { ...r };
+    for (const key of DERIVED) if (r[key] === was[key]) { if (key in mine) kept[key] = mine[key]; else delete kept[key]; }
+    return kept as Rider;
+  }) };
 }

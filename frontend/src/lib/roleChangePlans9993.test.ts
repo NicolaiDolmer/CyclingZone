@@ -85,6 +85,24 @@ test("skiftes rollen tilbage før et gem, kommer hans egen plan igen, også efte
   assert.deepEqual((show(chosen, "helper").riders[0] as { plan?: unknown }).plan, [{ task: "breakaway" }]);
 });
 
+test("låsen ved rytteren sletter ikke hans egen plan, og et udbrud, rollen fjerner, bliver nævnt", () => {
+  const helperPlan = [{ task: "shelter_leader" }];
+  const own = order(row("a", helperPlan), row("b"));
+  const show = (o: typeof own, role: string) => shownOrder9993(o, { saved: stage({ a: "helper", b: "helper" }), draft: stage({ a: role, b: "helper" }), effortOf: () => "normal" });
+  const shown = show(own, "free_role");
+  const locked = writeShown9993(own, shown, { ...shown, riders: shown.riders.map((r) => (r.rider_id === "a" ? { ...r, locked: true } : r)) });
+  assert.deepEqual(replacedStages9993({ 2: locked }, { 2: show(locked, "free_role") }, "a"), [2]);
+  assert.deepEqual(show(locked, "helper").riders[0], { ...row("a", helperPlan), locked: true });
+
+  const breaking = order(row("a", undefined, { try_break: true }));
+  const without = order(row("a", undefined, { try_break: false }));
+  assert.deepEqual(replacedStages9993({ 2: breaking }, { 2: without }, "a"), [2]);
+  // En ændring af noget andet på rækken bevarer hans eget valg i kladden; et nyt valg slår igennem.
+  const effort = writeShown9993(breaking, without, order(row("a", undefined, { effort: "save" })));
+  assert.equal(effort.riders[0].try_break, true);
+  assert.equal(writeShown9993(without, breaking, order(row("a", undefined, { try_break: false }))).riders[0].try_break, false);
+});
+
 // ── gemmeflowet ──
 function flow(put: () => Promise<Awaited<ReturnType<TacticsSaveDeps["putRoles"]>>>) {
   const sent: Array<number | undefined> = [];
