@@ -18,8 +18,6 @@ const CLOSE_ENOUGH = 0.75;
 const MAX_BIRTHS = 50_000;
 /** Hos én ud af så mange må typens anden eller tredje evne være den højeste. */
 export const ONE_IN_OTHER_CORE = 6;
-/** Så meget tæller ét evnepoint i alt, når to fødsler sammenlignes. */
-const TOTAL_WEIGHT = 0.05;
 /** Den højeste evne, en ung rytter kan fødes med. Her står flere evner ofte lige. */
 const BIRTH_CEILING = Math.round(YOUTH_BIRTH_BAND.ceil);
 const CLASSIFIER_WEIGHTS = Object.fromEntries(
@@ -59,15 +57,18 @@ export function fitsBornType(abilities: Abilities, { primary, secondary }: Born,
     && bestRoleForAbilities(abilities, { primaryType: primary, secondaryType: secondary }).best_role === primary;
 }
 
-/** Fødslen, der opfylder `fits` og ellers ligner fødslen `like` mest muligt. Null, hvis ingen passer. */
-export function closestBirth({ rng, like, born, fits, totalWeight = 0 }: {
-  rng: Rng; like: number; born: Born; fits: (abilities: Abilities) => boolean; totalWeight?: number;
+/**
+ * Fødslen, der opfylder `fits` og ellers ligner fødslen `like` mest muligt. Null, hvis ingen passer.
+ * Med `likeAverage` skal gennemsnittet af alle evnerne også ligne.
+ */
+export function closestBirth({ rng, like, born, fits, likeAverage = false }: {
+  rng: Rng; like: number; born: Born; fits: (abilities: Abilities) => boolean; likeAverage?: boolean;
 }): number | null {
   const core = coreAbilities(born.primary);
   const level = (abilities: Abilities) => ({
     best: Math.max(...Object.values(abilities)),
     rating: roleOutputRaw(abilities, born.primary) as number,
-    total: Object.values(abilities).reduce((sum, value) => sum + value, 0),
+    average: likeAverage ? Object.values(abilities).reduce((sum, value) => sum + value, 0) / Object.keys(abilities).length : 0,
   });
   const likeAbilities = abilitiesAtBirth(like, born);
   const target = level(likeAbilities);
@@ -79,7 +80,7 @@ export function closestBirth({ rng, like, born, fits, totalWeight = 0 }: {
     const seed = drawSeed(rng);
     const abilities = abilitiesAtBirth(seed, born);
     const at = level(abilities);
-    const distance = Math.abs(at.rating - rating) + Math.abs(at.best - best) / 2 + totalWeight * Math.abs(at.total - target.total);
+    const distance = Math.abs(at.rating - rating) + Math.abs(at.best - best) / 2 + Math.abs(at.average - target.average);
     if ((closest && distance >= closest.distance) || !fits(abilities)) continue;
     closest = { seed, distance };
     if (distance <= CLOSE_ENOUGH) break;
@@ -97,5 +98,5 @@ export function academyBirthSeed({ seed, ...born }: Born & { seed: number }): nu
   const signature = rng() >= 1 / ONE_IN_OTHER_CORE;
   const fits = (abilities: Abilities): boolean => fitsBornType(abilities, born, signature, { ceilingTies: true });
   if (fits(abilitiesAtBirth(seed, born))) return seed;
-  return closestBirth({ rng, like: seed, born, fits, totalWeight: TOTAL_WEIGHT }) ?? seed;
+  return closestBirth({ rng, like: seed, born, fits, likeAverage: true }) ?? seed;
 }
