@@ -189,7 +189,7 @@ async function runTransfer(opts) {
 test("#6181 B16 transfer, ikke parkeret: saelgeren faar beskeden fra foer", async () => {
   const { seller, buyer, db } = await runTransfer({ parked: false, locked: false });
   assert.equal(seller.metadata.messageCode, "notif.transfer.completed.message");
-  assert.equal(buyer.metadata.messageCode, "notif.transfer.completed.message");
+  assert.equal(buyer.metadata.messageCode, "notif.transfer.completed.messageBuyer"); // #9955
   assert.deepEqual(seller.metadata.messageParams, buyer.metadata.messageParams);
   assert.equal(db.sale_escrows.length, 0);
 });
@@ -197,7 +197,7 @@ test("#6181 B16 transfer, ikke parkeret: saelgeren faar beskeden fra foer", asyn
 test("#6181 B16 transfer, parkeret uden laas (kontakten slukket): saelgeren faar den parkerede besked fra foer", async () => {
   const { seller, buyer, db } = await runTransfer({ parked: true, locked: false });
   assert.equal(seller.metadata.messageCode, "notif.transfer.completed.messageDeferred");
-  assert.equal(buyer.metadata.messageCode, "notif.transfer.completed.messageDeferred");
+  assert.equal(buyer.metadata.messageCode, "notif.transfer.completed.messageBuyerDeferred");
   assert.equal(db.sale_escrows.length, 0);
   assert.equal(db.riders.find((r) => r.id === "rider-1").pending_team_id, "buyer", "handlen er parkeret");
 });
@@ -208,7 +208,7 @@ test("#6181 B16 transfer, parkeret med holdt laas: kun saelgeren faar ejerens la
   assert.equal(seller.metadata.messageCode, LOCKED);
   assert.deepEqual(seller.metadata.messageParams, { riderName: "Rytter En", price: 200 });
   assert.equal(seller.metadata.titleCode, "notif.transfer.completed.title", "titlen er den, saelgeren faar i dag");
-  assert.equal(buyer.metadata.messageCode, "notif.transfer.completed.messageDeferred", "koeberens besked er som uden laas");
+  assert.equal(buyer.metadata.messageCode, "notif.transfer.completed.messageBuyerDeferred", "koeberens besked er som uden laas");
   assert.equal(db.teams.find((t) => t.id === "seller").balance, 500, "saelgeren er ikke krediteret endnu");
 });
 

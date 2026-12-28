@@ -288,9 +288,14 @@ test(`#3570 NEGATIV-TEST (original defekt): bootstrap-caps + voksen-baseline fal
 // skal give MARKANT lavere G1 end produktionen (draw-caps). Beviser at fase 2's
 // arkitektur-fix (archetype_draw former caps) er det der driver forbedringen — ikke
 // blot støj fra GC-guard-sletningen alene (som gælder BEGGE linjer her ens).
+//
+// #9868: nye talenter fødes nu bedst til deres type, så bootstrap-gættet rammer oftere, og forskellen
+// er mindre. Produktionens egen genkendelse er uændret. Kravet er det samme, men forskellen måles på et
+// større kuld, for med N ryttere svinger den mere end afstanden til kravet.
+const N_COMPARE = 5 * N;
 test("#3570 FASE 2 NEGATIV-TEST: bootstrap-caps (fase 1-kæden) giver markant LAVERE G1 end draw-caps (produktion)", () => {
-  const production = g1Pct(runCohort(N, SEED));
-  const phase1Chain = g1Pct(runCohort(N, SEED, { useBootstrapCaps: true }));
+  const production = g1Pct(runCohort(N_COMPARE, SEED));
+  const phase1Chain = g1Pct(runCohort(N_COMPARE, SEED, { useBootstrapCaps: true }));
   assert.ok(
     phase1Chain < production - G1_DRAW_CAPS_MIN_ADVANTAGE_PP,
     `fase 1-kæden (bootstrap-caps) gav G1 ${phase1Chain.toFixed(1)}% mod produktionens ${production.toFixed(1)}% — ` +
