@@ -13,6 +13,7 @@ import {
   createVolumeLimiter,
   normalizeEventMessages,
   applySupabaseUnavailableFingerprint,
+  applySupabaseFailureTags,
   setCronHeartbeatRecorder,
   SENTRY_V10_COMPAT_OPTIONS,
   setupSentryExpressErrorHandler,
@@ -527,4 +528,24 @@ test("beforeSend sætter fingerprint efter normalisering og før grupperingsnøg
   const fingerprint = body.indexOf("applySupabaseUnavailableFingerprint(event);");
   const groupKey = body.indexOf("getEventGroupKey(event);");
   assert.ok(normalize > -1 && normalize < fingerprint && fingerprint < groupKey);
+});
+
+// ── CYCLINGZONE-CB: statuskode og antal forsøg på fejlen ─────────────────────
+const crumbAt = (timestamp, status, attempts) => ({ category: "supabase.fetch", timestamp, data: { status, attempts } });
+const unavailable = (breadcrumbs) => ({
+  timestamp: 1000,
+  exception: { values: [{ value: "dm: could not load conversations: Supabase unavailable (HTML error page)" }] },
+  breadcrumbs,
+});
+
+test("applySupabaseFailureTags — den nyeste status og antal forsøg kommer på databasefejlen", () => {
+  const event = applySupabaseFailureTags(unavailable([crumbAt(995, 522, 1), crumbAt(999, 502, 3), { category: "http", timestamp: 1000 }]));
+  assert.deepEqual(event.tags, { supabase_status: "502", supabase_attempts: "3" });
+});
+
+test("applySupabaseFailureTags — gamle brødkrummer og andre fejl får ingen tags", () => {
+  assert.equal(applySupabaseFailureTags(unavailable([crumbAt(980, 502, 3)])).tags, undefined);
+  assert.equal(applySupabaseFailureTags(unavailable(undefined)).tags, undefined);
+  const other = { timestamp: 1000, message: "permission denied", breadcrumbs: [crumbAt(999, 502, 3)] };
+  assert.equal(applySupabaseFailureTags(other).tags, undefined);
 });

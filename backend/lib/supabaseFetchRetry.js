@@ -14,16 +14,22 @@
 // #7917: Cloudflare svarer også med JSON, når klienten beder om det, og det gør PostgREST-
 // klienten. Statuskoderne bruges kun af Cloudflare, så indholdstypen er ligegyldig.
 //
-// Undgå gange-effekt: PostgREST-klienten (@supabase/postgrest-js) prøver i forvejen GET/HEAD
-// igen ved netværksfejl og status 520 (op til 3 gange). Ligger vi under den og også prøver
-// igen på det samme, ganges antallet af forsøg op under et udfald. For læsninger dækker
-// wrapperen derfor kun det SDK'et ikke dækker (521-525); upserts (som SDK'et aldrig prøver
-// igen) dækkes fuldt ud. Opgraderes SDK'et til at dække flere koder, bør listen herunder følge med.
+// CYCLINGZONE-CB: læsninger prøves også igen ved 502/504, men kun når svaret kom hurtigt.
+// PostgREST svarer selv 504, når den har ventet ca. 10 s på en ledig databaseforbindelse;
+// dér ville et nyt forsøg øge presset. Upserts prøves IKKE igen ved 502/504: skrivningen kan
+// være lykkedes, og en gentagelse kan overskrive en nyere værdi, der er skrevet imens.
+//
+// Undgå gange-effekt: PostgREST-klienten (@supabase/postgrest-js 2.120.1) prøver i forvejen
+// GET/HEAD igen ved netværksfejl og status 503 og 520 (op til 3 gange). Ligger vi under den og
+// også prøver igen på det samme, ganges antallet af forsøg op under et udfald. For læsninger
+// dækker wrapperen derfor kun det SDK'et ikke dækker (502, 504 og 521-525), og SDK'ets egne
+// gentagelser (X-Retry-Count) trækkes fra vores. Opgraderes SDK'et til at dække flere koder,
+// bør listen herunder følge med.
 // Resultater ændres aldrig: lykkes et forsøg, returneres det uændret; slår alle forsøg fejl,
 // returneres det sidste svar / den sidste fejl, så normalizeSupabaseErrorMessage ser det samme
 // som før.
 
-import { captureException } from "./sentry.js";
+import { captureException, noteSupabaseFailure } from "./sentry.js";
 import { withRowCapAlarm, rowCapAlarmMessage, rowCapAlarmFingerprint } from "./supabaseRowCapAlarm.js";
 
 // #8797: alle backend-klienter går gennem denne fabrik (håndhævet af testen nederst i
@@ -40,6 +46,13 @@ function reportRowCap(finding) {
 
 const RETRY_DELAYS_MS = [300, 1000];
 const CLOUDFLARE_STATUSES = new Set([520, 521, 522, 523, 524, 525]);
+// Prøves kun igen på læsninger, og kun når svaret kom hurtigere end grænsen herunder.
+const GATEWAY_READ_STATUSES = new Set([502, 504]);
+const GATEWAY_FAST_FAILURE_MS = 5000;
+// 503 er SDK'ets, men meldes med, så statuskoden altid kan ses bagefter.
+const REPORTED_STATUSES = new Set([502, 503, 504, ...CLOUDFLARE_STATUSES]);
+// Pauserne spredes +/- 25 %, så alle kald ikke prøver igen i samme øjeblik.
+const JITTER = 0.25;
 // Status som PostgREST-klienten selv prøver igen ved læsninger.
 const SDK_RETRIED_READ_STATUS = 520;
 
@@ -73,9 +86,28 @@ export function isRetryableRequest(input, init) {
   return /resolution=merge-duplicates/i.test(headerValue(requestHeaders(input, init), "prefer"));
 }
 
-function isCloudflareErrorResponse(response, isRead) {
-  if (!response || !CLOUDFLARE_STATUSES.has(response.status)) return false;
+function isRetryableResponse(response, isRead, elapsedMs) {
+  if (!response) return false;
+  if (GATEWAY_READ_STATUSES.has(response.status)) return isRead && elapsedMs < GATEWAY_FAST_FAILURE_MS;
+  if (!CLOUDFLARE_STATUSES.has(response.status)) return false;
   return !(isRead && response.status === SDK_RETRIED_READ_STATUS);
+}
+
+// Kun tabellens eller funktionens navn; resten af adressen kan bære filtre og id'er.
+function tableName(input) {
+  const match = /\/rest\/v1\/((?:rpc\/)?\w+)(?=[?#]|$)/.exec(String(input?.url ?? input ?? ""));
+  return match ? match[1] : "(ikke en tabel)";
+}
+
+function sdkRetryCount(input, init) {
+  const count = Number.parseInt(headerValue(requestHeaders(input, init), "x-retry-count"), 10);
+  return count > 0 ? count : 0;
+}
+
+/** @param {{ table: string, method: string, status: number, attempts: number }} failure */
+function reportSupabaseFailure(failure) {
+  console.warn(`[supabase-fetch] ${failure.method} ${failure.table}: status ${failure.status} efter ${failure.attempts} forsøg`);
+  noteSupabaseFailure(failure);
 }
 
 function isStreamBody(init) {
@@ -87,16 +119,30 @@ function isStreamBody(init) {
 export function createSupabaseFetchWithRetry(baseFetch = globalThis.fetch, {
   delaysMs = RETRY_DELAYS_MS,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now = () => performance.now(),
+  random = Math.random,
+  reportFailure = reportSupabaseFailure,
   rowCapReport = reportRowCap,
   rowCapNow = () => Date.now(),
 } = {}) {
   const retrying = async function supabaseFetchWithRetry(input, init) {
-    if (!isRetryableRequest(input, init) || isStreamBody(init)) return baseFetch(input, init);
-
     const method = requestMethod(input, init);
+    const sdkRetries = sdkRetryCount(input, init);
+    const finish = (response, attempts) => {
+      if (REPORTED_STATUSES.has(response?.status)) {
+        try {
+          reportFailure({ table: tableName(input), method, status: response.status, attempts: attempts + sdkRetries });
+        } catch { /* best-effort: meldingen må aldrig ændre svaret */ }
+      }
+      return response;
+    };
+    if (!isRetryableRequest(input, init) || isStreamBody(init)) return finish(await baseFetch(input, init), 1);
+
     const isRead = method === "GET" || method === "HEAD";
+    const maxRetries = Math.max(0, delaysMs.length - sdkRetries);
     let attempt = 0;
     for (;;) {
+      const startedAt = now();
       let response;
       /** @type {any} */
       let failure = null;
@@ -110,17 +156,17 @@ export function createSupabaseFetchWithRetry(baseFetch = globalThis.fetch, {
       // Netværksfejl på læsninger prøves allerede igen af PostgREST-klienten.
       const retryable = failure
         ? !isRead && failure?.name !== "AbortError"
-        : isCloudflareErrorResponse(response, isRead);
-      if (!retryable || attempt >= delaysMs.length || init?.signal?.aborted) {
+        : isRetryableResponse(response, isRead, now() - startedAt);
+      if (!retryable || attempt >= maxRetries || init?.signal?.aborted) {
         if (failure) throw failure;
-        return response;
+        return finish(response, attempt + 1);
       }
 
       if (!failure) {
         // Frigiv forbindelsen før næste forsøg.
         try { await response.arrayBuffer(); } catch { /* best-effort: body er ligegyldig, vi prøver igen */ }
       }
-      await sleep(delaysMs[attempt]);
+      await sleep(Math.round(delaysMs[attempt] * (1 - JITTER + 2 * JITTER * random())));
       attempt += 1;
     }
   };

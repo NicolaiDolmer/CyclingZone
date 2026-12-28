@@ -76,6 +76,7 @@
     "starterSquadHealSweep": 10,
     "teamProfileEngine": 10,
     "smart-signup": 3,
+    "supabase-fetch": 25,
     "season-end": 1,
     "welcome-notification": 5,
     "outage-monitor": 1,
@@ -85,6 +86,7 @@
   },
     "saleEscrow": "#6181 (backend/lib/saleEscrowFlow6181.js): pengelaasens kaldere. console.warn naar en parkeret handel betales uden escrow (rytteren var allerede flyttet) eller escrow-opslaget fejlede i flushen; console.error naar en refusion eller reconcile-afregning fejlede (heal-sweepet proever igen hvert 5. min). Penge-kode og bag en kontakt, der er slukket, saa enhver linje er vaerd at se: lav taerskel.",
   "_tagNotes": {
+    "supabase-fetch": "CYCLINGZONE-CB (backend/lib/supabaseFetchRetry.js): console.warn, når et databasekald endte i 502-504 eller 520-525. Linjen har kun metode, tabel, status og antal forsøg. Enkelte linjer er korte udfald; 25 for samme tabel og status på et døgn er et udfald, der er værd at se på.",
     "smart-signup": "#9307: console.error ved fejlet holdplacering eller fejlet afsendelse af kapacitetsvarsel. Lav tærskel for gentagne fejl i tilmeldingen eller varslingen.",
     "season-end": "#9307: console.error når sæsonafslutningen ikke kan frigive sit claim efter afvist kapacitetskontrol. Én fejl kan blokere næste forsøg.",
     "pendingRelease8153": "#8153 (backend/lib/riderReleaseDefer8153.js): ventende frigivelser. console.error naar en udfoerelse, en besked eller en vagt-laesning fejlede (heal-sweepet proever igen hvert 5. min). Penge-kode bag en kontakt, der er slukket, saa enhver linje er vaerd at se: lav taerskel.",
