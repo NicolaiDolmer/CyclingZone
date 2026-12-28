@@ -350,8 +350,8 @@ test('refs are plain branch names or full SHAs', () => {
 });
 
 test('migrations and owners are found as production does it', () => {
-  assert.deepEqual(pendingMigrations(['2026-12-22-b.sql', '2026-12-01-a.sql', '2025-01-01-x.sql', 'README.md', '2026-12-22-B.sql'], ['database/2026-12-01-a.sql']),
-    ['database/2026-12-22-B.sql', 'database/2026-12-22-b.sql']);
+  assert.deepEqual(pendingMigrations(['2026-12-22-b.sql', '2026-12-01-a.sql', '2027-01-01-x.sql', 'schema.sql', 'README.md', '2026-12-22-B.sql'], ['database/2026-12-01-a.sql']),
+    ['database/2026-12-22-B.sql', 'database/2026-12-22-b.sql', 'database/2027-01-01-x.sql']);
   assert.deepEqual(authUserColumns('ALTER TABLE ONLY public.users\n    ADD CONSTRAINT users_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;'),
     [{ table: 'users', column: 'id' }]);
 });

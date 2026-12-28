@@ -11,7 +11,6 @@
 
 import { buildProfileSeries, elevationScaleFor } from "../../../lib/stageRouteProfile.js";
 import { topDemands } from "../../../lib/stageTerrain.js";
-import { stageHasIntention } from "../../../lib/raceOverviewLogic.js";
 import { classificationRowsForStage } from "../../../lib/raceStageClassifications.js";
 import { parseGapSeconds } from "../../../lib/raceLiveStandings.js";
 import { firstOpenStage } from "../../../lib/racePageTabs.js";
@@ -484,26 +483,6 @@ export function lineupFor(riders: RoleRider[], overrides: RoleOverride[], stageN
 /** Ryttere der stadig er i loebet (udgaaede taeller ikke med nogen steder). */
 export function activeRiders(riders: RoleRider[]): RoleRider[] {
   return (riders || []).filter((r) => !r.abandoned);
-}
-
-/**
- * "x of 3 done" for etape N, regnet fra den AKTIVE opstilling for netop den
- * etape (samme kilde som lineupFor): udgaaede ryttere taeller ikke, og en
- * kaptajn sat via etapens overrides taeller (en override der fratager basis-
- * kaptajnen rollen, goer ogsaa).
- */
-export function tacticsProgress(riders: RoleRider[], overrides: RoleOverride[], stageNumber: number): { done: number; total: number } {
-  const lineup = lineupFor(riders, overrides, stageNumber);
-  const activeIds = new Set(lineup.map((r) => r.riderId));
-  const picked = lineup.length > 0;
-  const captain = lineup.some((r) => r.role === "captain");
-  const intention = stageHasIntention({
-    overrides: (overrides || [])
-      .filter((o) => activeIds.has(o.rider_id))
-      .map((o) => ({ stage_number: o.stage_number, rider_id: o.rider_id, effort: o.effort ?? undefined })),
-    stageNumber,
-  });
-  return { done: [picked, captain, intention].filter(Boolean).length, total: 3 };
 }
 
 /**

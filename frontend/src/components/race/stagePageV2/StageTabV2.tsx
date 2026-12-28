@@ -25,7 +25,8 @@ import { stageWeather, type StageWeather } from "./stageWeather.ts";
 import { WeatherTag } from "./WeatherTag.tsx";
 import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
-import { Button, Flag, RiderLink, Section, SectionHeader, SectionStack, SkeletonLines, TerrainTypeGlyph } from "./ui.ts";
+import { Flag, RiderLink, Section, SectionHeader, SectionStack, SkeletonLines, TerrainTypeGlyph } from "./ui.ts";
+import TacticsButton, { type TacticsAction } from "../TacticsButton9951.tsx";
 
 function FitBar({ fit }: { fit: number }) {
   const { t } = useTranslation("races");
@@ -113,7 +114,7 @@ export interface StageTabV2Props {
   careerEvents: CareerEvent[];
   /** #7330: etapens udgaaede (dnfRowsForStage) til "Your riders". */
   dnfRows?: DnfRowInput[];
-  tacticsAction: { label: string; onClick: () => void } | null;
+  tacticsAction: TacticsAction | null;
   onOpenStandings: () => void;
   emptyState: ReactNode;
   /** #6570 spor 2: loebshistorien fra loebsloggen; null = ingen (nuvaerende visning). */
@@ -243,7 +244,7 @@ export default function StageTabV2({
               </ul>
             )}
             {tacticsAction && (
-              <Button variant="primary" size="md" className="w-full sm:w-auto" onClick={tacticsAction.onClick}>{tacticsAction.label}</Button>
+              <TacticsButton {...tacticsAction} />
             )}
           </Section>
           {favourites.length > 0 && (

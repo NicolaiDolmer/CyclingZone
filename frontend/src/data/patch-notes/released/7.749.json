@@ -1,0 +1,24 @@
+{
+  "version": "7.749",
+  "date": "2026-12-27",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Low board satisfaction no longer puts a rider up for sale",
+        "body": "If satisfaction falls below 15%, the board no longer puts one of your riders on the transfer list. The salary cap, the limit on expensive signings and lower sponsor income still apply when satisfaction is low."
+      },
+      "da": {
+        "title": "Lav tilfredshed sætter ikke længere en rytter til salg",
+        "body": "Falder tilfredsheden under 15 %, sætter bestyrelsen ikke længere en af dine ryttere på transferlisten. Lønloftet, grænsen for dyre køb og lavere sponsorindtægt gælder stadig, når tilfredsheden er lav."
+      },
+      "refs": [
+        9930
+      ]
+    }
+  ]
+}

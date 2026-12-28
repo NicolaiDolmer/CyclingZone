@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   elevationSeries, elevationAt, gradeBand, colouredSegments, climbDetail, sortedClimbs,
   surfaceOf, sectorKindsOf, dayDemands, defaultStage, stagePhase, shortName, formatGap, myBestByStage,
-  yourDay, DAY_TOP_COUNT, lineupFor, tacticsProgress, favouritesFor, winningMargin, tacticsStartStage, todaysStage, todaysStages,
+  yourDay, DAY_TOP_COUNT, lineupFor, favouritesFor, winningMargin, tacticsStartStage, todaysStage, todaysStages,
   activeRiders, profileScale, favouriteTerrain, perKmGradeCeil, PER_KM_GRADE_CEIL_PCT,
   type StageProfile, type ResultRow,
 } from "./stagePageV2Model.ts";
@@ -244,7 +244,7 @@ test("myBestByStage: bedste egne placering pr. etape, navn fra egne ryttere", ()
   assert.deepEqual(myBestByStage(rows, null, names), {});
 });
 
-test("lineupFor + tacticsProgress", () => {
+test("lineupFor", () => {
   const riders = [
     { rider_id: "a", name: "Ana Ibarra", race_role: "captain", stage_fit: { "3": 88 } },
     { rider_id: "b", name: "Mads Holm", race_role: "helper", stage_fit: { "3": 61 } },
@@ -253,30 +253,15 @@ test("lineupFor + tacticsProgress", () => {
   const overrides = [{ stage_number: 3, rider_id: "b", race_role: "hunter", effort: "protect" }];
   const l = lineupFor(riders, overrides, 3);
   assert.deepEqual(l.map((r) => [r.name, r.role, r.fit]), [["Ana Ibarra", "captain", 88], ["Mads Holm", "hunter", 61]]);
-  assert.deepEqual(tacticsProgress(riders, [], 3), { done: 2, total: 3 });
-  assert.equal(tacticsProgress([], [], 3).done, 0);
 });
 
-test("tacticsProgress: regnes fra den aktive opstilling for maaletapen", () => {
-  // Udgaaet kaptajn taeller ikke som "kaptajn sat".
-  const abandonedCaptain = [
+test("lineupFor: udgaaede ryttere er ikke med", () => {
+  const riders = [
     { rider_id: "a", name: "Ana Ibarra", race_role: "captain", abandoned: true },
     { rider_id: "b", name: "Mads Holm", race_role: "helper" },
   ];
-  assert.deepEqual(tacticsProgress(abandonedCaptain, [], 3), { done: 1, total: 3 });
-  // Kaptajn sat via etapens override taeller, men kun for netop den etape.
-  const promote = [{ stage_number: 3, rider_id: "b", race_role: "captain" }];
-  assert.deepEqual(tacticsProgress(abandonedCaptain, promote, 3), { done: 2, total: 3 });
-  assert.deepEqual(tacticsProgress(abandonedCaptain, promote, 4), { done: 1, total: 3 });
-  // En override der fratager basis-kaptajnen rollen paa etapen, fjerner fluebenet.
-  const base = [{ rider_id: "a", name: "Ana Ibarra", race_role: "captain" }];
-  assert.equal(tacticsProgress(base, [{ stage_number: 3, rider_id: "a", race_role: "helper" }], 3).done, 1);
-  // Kun udgaaede ryttere: intet hold, og en udgaaet rytters intention taeller ikke.
-  const allOut = [{ rider_id: "a", name: "Ana Ibarra", race_role: "captain", abandoned: true }];
-  assert.deepEqual(tacticsProgress(allOut, [{ stage_number: 3, rider_id: "a", effort: "protect" }], 3), { done: 0, total: 3 });
-  // Intention fra en aktiv rytter paa maaletapen taeller.
-  assert.deepEqual(tacticsProgress(base, [{ stage_number: 3, rider_id: "a", effort: "protect" }], 3), { done: 3, total: 3 });
-  assert.deepEqual(activeRiders(abandonedCaptain).map((r) => r.rider_id), ["b"]);
+  assert.deepEqual(activeRiders(riders).map((r) => r.rider_id), ["b"]);
+  assert.deepEqual(lineupFor(riders, [], 3).map((r) => r.riderId), ["b"]);
 });
 
 test("profileScale: fast terraenskala pr. profile_type, aldrig etapens egen top", () => {

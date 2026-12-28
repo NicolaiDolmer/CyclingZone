@@ -1,4 +1,6 @@
 {
+  "version": "7.746",
+  "date": "2026-12-27",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Dit placeringsmål følger din senest afsluttede sæson",
         "body": "Når du skifter fokus i årsmødet, regnes dit placeringsmål nu altid ud fra din senest afsluttede sæson. Planer, du allerede har skrevet under på, bliver, som de er."
       },
-      "refs": [9950]
+      "refs": [
+        9950
+      ]
     }
   ]
 }

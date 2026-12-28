@@ -60,7 +60,7 @@
 // Tabellens oprettelsesfil findes ved at scanne HELE korpus i filnavns-
 // (dvs. kronologisk) rækkefølge efter `CREATE TABLE [IF NOT EXISTS]
 // [public.]<table>` og tage den FØRSTE forekomst. Findes tabellen slet ikke i
-// 2026-*.sql-korpus (dvs. den stammer fra database/schema.sql / bootstrap),
+// YYYY-*.sql-korpus (dvs. den stammer fra database/schema.sql / bootstrap),
 // antages den ældre end cutover og springes over — det er den samme retning
 // som fejlen kan gå (false negative på en meget gammel tabel), aldrig støj.
 //
@@ -255,7 +255,7 @@ export function scanCorpus(allSources, checkSources) {
       for (const { table, ops, policyName } of findPolicies(stmt.text)) {
         const createdDate = createdOn.get(table);
         // Unknown creation date (bootstrap/schema.sql table, predates the
-        // 2026-*.sql corpus) → assume pre-cutover, skip (false-negative-safe).
+        // YYYY-*.sql corpus) → assume pre-cutover, skip (false-negative-safe).
         if (!createdDate || createdDate < CUTOVER_DATE) continue;
         const granted = grantedOps.get(table) ?? new Set();
         for (const op of ops) {

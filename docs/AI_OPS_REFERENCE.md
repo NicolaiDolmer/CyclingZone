@@ -145,13 +145,13 @@ Hvis valgfri CodeRabbit CLI-review bruges, kan det fx køres med `coderabbit rev
 
 ## Backend-tests: fordeling efter målt køretid ([#6864](https://github.com/NicolaiDolmer/CyclingZone/issues/6864))
 
-Det påkrævede check `backend-tests` er et samle-job over fem dele (`backend-test-shard 1/5`..`5/5`). Filerne fordeles ikke efter antal, men efter en committet tidsliste:
+Det påkrævede check `backend-tests` er et samle-job over syv dele (`backend-test-shard 1/7`..`7/7`). Filerne fordeles ikke efter antal, men efter en committet tidsliste:
 
 - **Tidslisten** er `scripts/ci/backend-test-durations.json` (ms pr. testfil, `defaultMs` til filer uden post, `overheadMs` for de ekstra CI-trin pr. del, `parallelism` = hvor mange filer node:test kører ad gangen, når tiderne er rå CI-målinger). Fordelingen er en simpel, deterministisk greedy i `scripts/ci/backend-test-assign.mjs`: tungeste fil først til den letteste del (node:test sorterer selv filerne i en del efter navn, så rækkefølgen inden for en del styres ikke).
 - **Nye og ukendte filer** får `defaultMs` (gennemsnittet) og falder aldrig ud: alle dele udregner den samme fordeling af hele listen af testfiler.
 - **Beviset** står på hver kørsel: `backend-tests` er rødt, hvis en testfil mangler, kører to gange, kører i en anden del end tidslisten tildeler den, eller hvis en del-log mangler. Job-summary viser forventet og målt filtid pr. del.
 - **Fornyelse:** hent artefakterne `backend-test-files-*` fra en grøn main-kørsel (de bærer nu filtiden) og kør `node scripts/ci/backend-test-shards.mjs durations --logs-dir <mappe> --write`. Gør det, når job-summary viser, at en del afviger tydeligt fra de andre, eller når mange nye testfiler er kommet til. En forældet liste er aldrig farlig, kun mindre balanceret.
-- **Lokalt:** `npm test` kører hele suiten som før; `npm test -- --backend-shard=2/5` kører kun del 2 (samme fordeling som CI).
+- **Lokalt:** `npm test` kører hele suiten som før; `npm test -- --backend-shard=2/7` kører kun del 2 (samme fordeling som CI).
 
 ---
 
@@ -174,7 +174,7 @@ _Flyttet hertil fra `AGENTS.md` regel 9 den 2026-09-17 per [#5331](https://githu
 - **Idempotens:** alle filer følger `IF NOT EXISTS`/`DROP POLICY IF EXISTS`-mønstret (håndhævet af migration-idempotency-CI).
 - **Post-apply-verifikation:** read-only-tjek (`information_schema`/`pg_*`) + notér resultatet i issue- eller PR-kommentar. ⚠️ Skaber migrationen en NY tabel/kolonne der tilgås via supabase-js/PostgREST: kør OGSÅ `NOTIFY pgrst, 'reload schema';` — API'ets schema-cache genindlæser IKKE selv efter MCP-apply (bidt 19/7: drip-boot fandt ikke `academy_intake_ticks` trods verificeret CREATE; auto-migrate/psql-stien har samme hul).
 - **Destruktive klasser er FORTSAT ejer-gated pr. tilfælde:** `DROP TABLE`/kolonne, masse-DELETE/UPDATE af spillerdata, RLS-lempelser — jf. "ejer ser live-tilstand før atombomber".
-- **Mekanik:** filer i `database/2026-*.sql` (top-niveau) auto-applies desuden af `auto-migrate.yml` ved push til main (~3 min delay). MCP-apply bruges til at fremrykke/verificere en merged migration samt til one-off data-SQL under rammerne ovenfor — begge veje er idempotente via `schema_migrations`-tracking hhv. filkonventionen. ⚠️ **"Forberedt-men-ikke-kørt" SQL må derfor ALDRIG committes som `database/2026-*.sql`** — den KØRER ved merge uanset kommentarer i filen (bidt 18/7: backfill-2623 auto-applied trods "IKKE KØRT"-header). Udkast/forslag til ejer-review → `database/proposals/` (uden for auto-migrate-globben). **Anvender du en fil derfra i hånden, SKAL den flyttes til top-niveau bagefter** — ellers er den ikke længere til at skelne fra et uanvendt udkast (kostede #3765). Håndhæves hver 6. time af `scripts/proposals-reconcile.mjs`.
+- **Mekanik:** filer i `database/YYYY-*.sql` (top-niveau) auto-applies desuden af `auto-migrate.yml` ved push til main (~3 min delay). MCP-apply bruges til at fremrykke/verificere en merged migration samt til one-off data-SQL under rammerne ovenfor — begge veje er idempotente via `schema_migrations`-tracking hhv. filkonventionen. ⚠️ **"Forberedt-men-ikke-kørt" SQL må derfor ALDRIG committes som `database/YYYY-*.sql`** — den KØRER ved merge uanset kommentarer i filen (bidt 18/7: backfill-2623 auto-applied trods "IKKE KØRT"-header). Udkast/forslag til ejer-review → `database/proposals/` (uden for auto-migrate-globben). **Anvender du en fil derfra i hånden, SKAL den flyttes til top-niveau bagefter** — ellers er den ikke længere til at skelne fra et uanvendt udkast (kostede #3765). Håndhæves hver 6. time af `scripts/proposals-reconcile.mjs`.
 - **Backup-forudsætning:** Supabase-org er på Pro-plan (daglige automatiske backups) — verificeret 2026-07-18. PITR-add-on-status kan ikke aflæses via MCP; ejer bekræfter i dashboard.
 
 ---

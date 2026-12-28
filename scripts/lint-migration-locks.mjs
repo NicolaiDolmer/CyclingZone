@@ -20,7 +20,7 @@
 //                       CONCURRENTLY. Tables created in the same file are
 //                       exempt (nobody can be using them yet).
 //   refresh-concurrently  REFRESH MATERIALIZED VIEW without CONCURRENTLY is
-//                       forbidden in database/2026-*.sql and in backend/ code.
+//                       forbidden in database/YYYY-*.sql and in backend/ code.
 //   grant-atomic        REVOKE and GRANT on the same object must be in the
 //                       same transaction (explicit BEGIN..COMMIT, or inside one
 //                       DO block). Otherwise there is a window where the object
@@ -47,6 +47,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { splitStatements } from './lint-migration-idempotency.mjs';
+import { isMigrationPath } from './lib/migration-files.mjs';
 
 export const RULE_IDS = [
   'lock-timeout',
@@ -306,13 +307,12 @@ function walk(dir, acc = []) {
 }
 
 const toPosix = (p) => p.split('\\').join('/');
-const isMigration = (rel) => /^database\/2026-[^/]*\.sql$/.test(rel);
 
 export function scanFile(rel, source) {
   const base = basename(rel);
   const found = [];
-  if (isMigration(rel)) found.push(...scanMigration(source, base));
-  if (isMigration(rel) || rel.startsWith('backend/')) {
+  if (isMigrationPath(rel)) found.push(...scanMigration(source, base));
+  if (isMigrationPath(rel) || rel.startsWith('backend/')) {
     found.push(...scanRefresh(source, base));
   }
   return found.map((f) => ({ ...f, file: rel }));
@@ -338,7 +338,7 @@ function main() {
     files = explicit.map((p) => toPosix(relative(root, resolve(p))));
   } else {
     files = [
-      ...walk(join(root, 'database')).filter((p) => isMigration(toPosix(relative(root, p)))),
+      ...walk(join(root, 'database')).filter((p) => isMigrationPath(toPosix(relative(root, p)))),
       ...walk(join(root, 'backend')),
     ]
       .map((p) => toPosix(relative(root, p)))
@@ -350,7 +350,7 @@ function main() {
   let grandfathered = 0;
   const raw = {};
   for (const rel of files) {
-    if (!isMigration(rel) && !rel.startsWith('backend/')) continue;
+    if (!isMigrationPath(rel) && !rel.startsWith('backend/')) continue;
     let src;
     try {
       src = readFileSync(join(root, rel), 'utf8');

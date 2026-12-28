@@ -11,7 +11,7 @@
 //   3. ADD COLUMN / ADD CONSTRAINT handling (per-add IF NOT EXISTS; file-level
 //      DROP CONSTRAINT IF EXISTS coverage).
 //   4. Comments + dollar-quoted bodies are not mis-scanned.
-//   5. Zero NEW findings on the current database/2026-*.sql tree (whitelist +
+//   5. Zero NEW findings on the current database/YYYY-*.sql tree (whitelist +
 //      idempotent migrations only).
 
 import { test } from 'node:test';
@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMigrationName } from './lib/migration-files.mjs';
 import {
   splitStatements,
   countDropIfExists,
@@ -228,9 +229,9 @@ test('countDropIfExists tallies POLICY / TRIGGER / CONSTRAINT drops', () => {
 
 // --- corpus regression (the load-bearing test) ------------------------------
 
-test('zero NEW non-idempotent findings on the current database/2026-*.sql tree', () => {
+test('zero NEW non-idempotent findings on the current database/YYYY-*.sql tree', () => {
   const files = readdirSync(DB_DIR)
-    .filter((f) => /^2026-.*\.sql$/.test(f))
+    .filter(isMigrationName)
     .filter((f) => statSync(join(DB_DIR, f)).isFile());
   assert.ok(files.length > 100, `expected the full migration corpus, got ${files.length}`);
 
@@ -265,13 +266,15 @@ test('CLI rejects manual markers only in actual top-level auto-migrate inputs', 
   const { relative, resolve } = await import('node:path');
   const root = mkdtempSync(join(tmpdir(), 'cz-migration-marker-'));
   try {
-    mkdirSync(join(root, 'scripts'));
+    mkdirSync(join(root, 'scripts', 'lib'), { recursive: true });
+    writeFileSync(join(root, 'scripts', 'lib', 'migration-files.mjs'), readFileSync(new URL('./lib/migration-files.mjs', import.meta.url)));
     mkdirSync(join(root, 'database', 'manual'), { recursive: true });
     mkdirSync(join(root, 'database', 'proposals'));
     const cli = join(root, 'scripts', 'lint-migration-idempotency.mjs');
     writeFileSync(cli, readFileSync(new URL('./lint-migration-idempotency.mjs', import.meta.url), 'utf8'));
     const files = [
       ['database/2026-fixture.sql', true],
+      ['database/2027-fixture.sql', true], // #9836
       ['database/manual/2026-fixture.sql', false],
       ['database/proposals/2026-fixture.sql', false],
       ['2026-fixture.sql', false],
