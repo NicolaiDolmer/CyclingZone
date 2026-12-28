@@ -72,6 +72,37 @@ test("en ekstra rytterfane bruger de svar, de andre faner allerede har", async (
   }
 });
 
+test("serverens fejlsvar om visningskontakter deles ikke med en ny fane", async ({ page, context }) => {
+  await prepare(page);
+  await login(page);
+  await page.goto("/riders/rider-2");
+  await settle(page);
+
+  // Ordret det svar, ruten i backend/routes/api.js giver, når kontakterne ikke kunne læses.
+  const failSafe = { rider_best_role_display: true, youth_squad_pages: false, rider_reputation_enabled: false };
+  const calls: string[] = [];
+  for (let i = 0; i < 2; i += 1) {
+    const tab = await context.newPage();
+    await prepare(tab);
+    await tab.route("**/api/display-flags", (route: Route) => (
+      route.request().method() === "GET" ? json(route, failSafe) : route.fallback()));
+    await tab.addInitScript(() => {
+      const first = !sessionStorage.getItem("e2e:cleared");
+      sessionStorage.setItem("e2e:cleared", "1");
+      if (!first) return;
+      for (const key of Object.keys(localStorage)) {
+        // Kun den første fanes gode svar fjernes; fejlsvaret ville blive liggende.
+        if (key.startsWith("cz:tab-share:") && key.endsWith(":display-flags") && !localStorage.getItem("e2e:fail-seen")) localStorage.removeItem(key);
+      }
+      localStorage.setItem("e2e:fail-seen", "1");
+    });
+    countCalls(tab, calls);
+    await tab.goto("/riders/rider-2");
+    await settle(tab);
+  }
+  expect(calls.filter((c) => c === "GET /api/display-flags")).toHaveLength(2);
+});
+
 test("en rytterfane i baggrunden tæller først som besøg, når den vises, og kun én gang", async ({ page }) => {
   await prepare(page);
   await login(page);

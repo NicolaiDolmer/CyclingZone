@@ -28,8 +28,11 @@ async function fetchDisplayFlags(): Promise<DisplayFlags | null> {
   const res = await sharedApiFetch(`${API}/api/display-flags`, { headers }, {
     name: "display-flags",
     maxAgeMs: TAB_SHARE_MS.flags,
-    // Ruten svarer også 200 med alt slukket, når den ikke kunne læse kontakterne. Det deles ikke.
-    usable: (body) => Object.values((body as DisplayFlags | null) ?? {}).some((on) => on === true),
+    // Kan ruten ikke læse kontakterne, svarer den 200 med begge slukket (og det pensionerede felt tændt). Det deles ikke.
+    usable: (body) => {
+      const flags = body as DisplayFlags | null;
+      return flags?.youth_squad_pages === true || flags?.rider_reputation_enabled === true;
+    },
   }, { source: "display-flags" });
   if (!res.ok || res.limited || res.unauthorized) return null;
   const data = res.data;
