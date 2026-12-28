@@ -14,7 +14,7 @@
       "team": "Team",
       "start": "Start list"
     },
-    "mode": { "aria": "Stage view", "story": "Story · film and report", "results": "Results · full list" },
+    "mode": { "aria": "Stage view", "story": "Story · film and report", "results": "Results · placings" },
     "hero": {
       "stageLocks": "Stage {number} locks at {time} · {countdown}",
       "locks": "Locks at {time} · {countdown}",
@@ -580,8 +580,7 @@
       "riderLabel": "Rider",
       "earlier": "Earlier",
       "later": "Later",
-      "windowStatus": "Days {first}-{last} of {total}",
-      "gameDay": "Day {day}"
+      "windowStatus": "Days {first}-{last} of {total}"
     },
     "lens": {
       "entries": "Entries",

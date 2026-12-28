@@ -341,16 +341,25 @@ const attackAndCrash = (rider: string, behind: number, measured: number): V6Cloc
   { km: 55, type: "incident", params: { rider_id: rider, kind: "crash", outcome: "time_loss", time_loss_seconds: 40, exact_km: 55 } },
 ];
 
-test("har loggen aldrig skrevet en gruppe, der ikke fører, er dens afstand ukendt og ikke nul", () => {
-  // p1 angriber fra feltet, godt to minutter efter fronten. Ved km 60 skriver loggen ham som solo-1001.
-  const { clock } = clockOf([...BEHIND.slice(0, 4), ...attackAndCrash("p1", 135, 60),
-    gap(60, "breakaway-0", 0), gap(60, "peloton-0", 150), gap(60, "solo-1001", 200), gap(80, "breakaway-0", 0), gap(80, "peloton-0", 200), FINISH]);
-  for (const time of [clock.timeAt(60), clock.timeAt(70), clock.timeAt(90)]) {
-    const groups = at(clock, time);
-    assert.equal(groups.get("breakaway-0")?.front, true);
-    const old = groups.get("solo-1000");
-    assert.deepEqual([old?.front, old?.unmeasured, Math.round(old?.gapS ?? 0)], [false, true, 135], `kl. ${time}`);
+test("styrter en angriber, følger filmen ham over i den nye gruppe, når loggen måler den. Er det uvist, hvem det er, gættes der ikke", () => {
+  // p1 angriber fra feltet, godt to minutter efter fronten, og styrter på nedkørslen. Ved km 60 skriver loggen en ny gruppe, solo-1001, uden navn.
+  const attack = attackAndCrash("p1", 135, 60).map((e) => (e.type === "incident" ? { ...e, params: { ...e.params, cause: "descent" } } : e));
+  const other: V6ClockEvent = { km: 57, type: "incident", params: { rider_id: "p9", kind: "crash", outcome: "time_loss", cause: "descent", exact_km: 57 } };
+  const race = (...more: V6ClockEvent[]) => clockOf([...BEHIND.slice(0, 4), ...attack, ...more,
+    gap(60, "breakaway-0", 0), gap(60, "peloton-0", 150), gap(60, "solo-1001", 200), gap(80, "breakaway-0", 0), gap(80, "peloton-0", 200), FINISH]).clock;
+  const alone = race(), unsure = race(other);
+  for (const clock of [alone, unsure]) {
+    const before = at(clock, 52 * 90 + 140).get("solo-1000");
+    assert.deepEqual([before?.front, before?.unmeasured, Math.round(before?.gapS ?? 0)], [false, false, 135], "før styrtet kører han foran feltet");
+    for (const time of [60, 70, 90].map((km) => clock.timeAt(km) + 140)) {
+      const groups = at(clock, time);
+      assert.equal(groups.get("breakaway-0")?.front, true);
+      assert.equal(groups.has("solo-1000"), false, "angrebet sluttede ved styrtet");
+    }
   }
+  const after = at(alone, alone.timeAt(70) + 140).get("solo-1001");
+  assert.deepEqual([after?.front, after?.unmeasured, Math.round(after?.gapS ?? 0)], [false, false, 200]);
+  assert.equal(at(unsure, unsure.timeAt(70) + 140).has("solo-1001"), false);
 });
 
 test("et uheld giver kun et nyt gruppenavn, når det koster tid, og rytteren kører alene", () => {

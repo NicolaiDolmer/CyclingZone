@@ -236,7 +236,7 @@ test.describe("Sæsonmatrix (#1146)", () => {
     await mobile.getByRole("button", { name: "Senere" }).click();
     await expect(mobile.getByText("Dage 2-4 af 4")).toBeVisible();
     await expect(mobile.getByRole("button", { name: "Senere" })).toBeDisabled();
-    await expect(mobile.getByText("Dag 17")).toBeVisible();
+    await expect(mobile.getByText("Løbsdag 18", { exact: true })).toBeVisible();
 
     // Hele siden og selve matrixen holder sig inden for telefonens bredde.
     const bodyOverflowX = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
@@ -276,7 +276,7 @@ test.describe("Sæsonmatrix (#1146)", () => {
     const mobile = page.getByTestId("season-matrix-mobile");
     await expect(mobile).toBeVisible();
     await mobile.getByLabel("Løb").selectOption("r4");
-    await expect(mobile.getByText("Dag 15")).toBeVisible();
+    await expect(mobile.getByText("Løbsdag 16", { exact: true })).toBeVisible();
     await mobile.getByTitle(/Bo Madsen, Ocean Road Classic: ikke udtaget/).click();
     await page.getByRole("dialog").getByRole("option", { name: "C Kaptajn" }).click();
     await expect(mobile.getByTitle(/Bo Madsen, Ocean Road Classic: Kaptajn/)).toBeVisible();
