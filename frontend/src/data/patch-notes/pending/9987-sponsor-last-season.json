@@ -7,12 +7,12 @@
       "topic": "Sponsors",
       "area": "economy",
       "en": {
-        "title": "Sponsor offers count last season until you have raced",
-        "body": "Offers for next season were too low for many teams, because they were based on a season your team had not raced in yet. Your last completed season now sets the price until your team has finished its first race."
+        "title": "Sponsor offers follow your last completed season",
+        "body": "Offers for next season were too low for many teams, because they were based on a season that had only just started. Your last completed season now sets the price all season, and you get the same price if you don't choose. Results in the running season count after the season change."
       },
       "da": {
-        "title": "Sponsortilbud tæller sidste sæson, til du har kørt løb",
-        "body": "Tilbuddene til næste sæson var for lave for mange hold, fordi de blev regnet ud fra en sæson, dit hold ikke havde kørt i endnu. Nu bestemmer din sidste afsluttede sæson prisen, indtil dit hold har kørt sit første løb."
+        "title": "Sponsortilbud følger din sidste afsluttede sæson",
+        "body": "Tilbuddene til næste sæson var for lave for mange hold, fordi de blev regnet ud fra en sæson, der lige var begyndt. Nu bestemmer din sidste afsluttede sæson prisen hele sæsonen, og du får samme pris, hvis du ikke vælger. Resultater i den igangværende sæson tæller efter sæsonskiftet."
       },
       "refs": [
         9987

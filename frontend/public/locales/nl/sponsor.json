@@ -138,7 +138,7 @@
     "divisionNote": "De deal zelf betaalt hetzelfde maximum, welke divisie je hierboven ook kiest. De divisie bepaalt alleen over hoeveel etappes je het verdient, en dat bepaalt het tarief per etappe. De divisieaanpassing is een aparte regel en wordt hierboven getoond als die van toepassing is.",
     "divisionPicker": "Tarief bekijken voor een divisie",
     "divisionPill": "Divisie {division} · {count} etappes",
-    "deadline": "Het bedrag ligt vast op het moment dat je tekent, geprijsd op basis van de divisie en de resultaten die je die dag hebt, en blijft vastliggen voor het hele contract. De deal zelf begint met seizoen {season}. Als je niet kiest, tekent de club de veilige deal van 1 seizoen voor je tegen de prijs waarmee deze aanbiedingen opende.",
+    "deadline": "Het bedrag ligt vast op het moment dat je tekent, geprijsd op basis van je divisie op die dag en je laatste afgeronde seizoen, en blijft vastliggen voor het hele contract. De deal zelf begint met seizoen {season}. Als je niet kiest, tekent de club de veilige deal van 1 seizoen voor je tegen de prijs waarmee deze aanbiedingen opende.",
     "amountFollowsClub": "Het bedrag volgt je eigen club: je reputatie, je divisie en waar je staat in je groep. Twee clubs kunnen dezelfde sponsor kiezen en verschillende aanbiedingen krijgen.",
     "empty": "Er zijn nu geen aanbiedingen beschikbaar. Een nieuwe deal kan worden onderhandeld zodra het huidige contract aan verlenging toe is.",
     "choose": "Kiezen",

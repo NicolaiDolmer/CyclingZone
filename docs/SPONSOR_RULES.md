@@ -44,10 +44,11 @@ valgte sponsor før første løb fik 1,00, mens nøjagtig samme valg en uge sene
 `start_season − 1`, bruges nu `start_season − 2`s SLUTSTILLING; findes heller ikke den, 1,00 som før.
 Prisen låses fortsat ved underskrift, og en underskrevet aftale prissættes aldrig om.
 
-**#9987 (28/12):** alle hold har nu en række fra sæsonens start (`seasonStandingsBootstrap.js`), også med
-en placering. En række med `races_completed = 0` i en **igangværende** sæson tæller derfor som ingen
-stilling. I en afsluttet sæson er 0 løb et resultat, så et hold på pause får ikke sin gamle pris.
-Det gælder også fornyelsen ved sæsonskiftet, som kører, mens den gamle sæson endnu står som `active`.
+**#9987 (ejer 28/12), gælder nu og afløser rækkefølgen ovenfor:** tilbud til sæson N regnes altid ud fra
+slutstillingen i sæson N−2, altså den sidst afsluttede, hele vejen gennem den igangværende sæson N−1. Den
+igangværende stilling bruges aldrig. Mangler holdet en række i N−2, bruges N−3, ellers 1,00.
+`getUpcomingOffers` er den ene kilde til det viste tilbud, det valgte, default-'safe' og prognosen. Et hold uden
+aftale, der vælger til den igangværende sæson N, bruger N−1. Reglen gælder, til den nye økonomi er designet (#9479).
 
 **Renown-multiplieren** (`renownEngine.js`): `clamp(1 + W_RESULTS × resultsScore, 1.00, MAX_MULTIPLIER)`
 med `W_RESULTS = 0,45` og `MAX_MULTIPLIER = 1,40`, harness-kalibreret 21/6
@@ -99,13 +100,9 @@ Der findes ingen CI-gate eller prod-vagt der fanger det i dag — se §8.
 | **Udløb** | `status = 'expired'` | Nye tilbud genereres mod da-aktuel division + renown |
 
 **Default-'safe' ved et ikke-valg prissættes til vindues-prisen (#4860 D, ejer 17/9).**
-Auto-tildelingen kaldte `getOffers` på selve skiftedagen og ramte dermed den netop afsluttede sæsons
-SLUTSTILLING — tavshed gav altså mere end et tidligt manuelt valg af samme variant. Den prissættes nu
-til den pris safe-tilbuddet blev VIST til da tilbudsvinduet åbnede (starten af `start_season − 1`, hvor
-standings var tom og fallbacken i §1 derfor gælder), via `loadDefaultRenewTargetValue`. Ejerens
-invariant står over frysningen: der tages `min` af vindues-prisen og slutstillings-prisen, så et hold
-i tilbagegang ikke kan vinde på at tie. **Tavshed må aldrig give mere end handling samme dag.**
-Manuelle valg er uændrede: de prissættes stadig mod dagens stilling og fryses ved underskrift.
+Prisen er den, safe-tilbuddet blev VIST til, da tilbudsvinduet åbnede (starten af `start_season − 1`).
+Siden #9987 giver et manuelt valg samme pris hele sæsonen, så `min` med slutstillingen er fjernet.
+**Tavshed må aldrig give mere end handling samme dag.**
 
 Højst **én** `active` og højst **én** `pending` pr. hold — håndhævet af to delvise UNIQUE-indekser.
 Flip altid den eksisterende væk FØR insert af en ny af samme status.

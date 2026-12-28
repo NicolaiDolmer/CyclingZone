@@ -9,14 +9,14 @@ Ejerens regel (#4860) siger, at sidste sæson gælder, når den igangværende en
 0 løb og 0 point til alle hold ved sæsonens start, så reservevejen blev aldrig brugt.
 
 ## Fix
-`loadStandingsForSeasonNumber` i `backend/lib/sponsorContractsService.js` markerer en række uden kørte løb i en
-igangværende sæson som "ingen stilling". Afsluttede sæsoner er uændrede.
-Sæsonskiftet fornyer, mens den gamle sæson stadig er `active`. Fornyelsen siger derfor selv, at sæsonen er slut
-(`seasonOver`). Den uafhængige læser fandt det, før rettelsen kom ud.
+Ejeren valgte 28/12, at sidste afsluttede sæson gælder hele vejen gennem den igangværende. `getUpcomingOffers` i
+`backend/lib/sponsorContractsService.js` er nu den ene kilde til det viste tilbud, det valgte, standardaftalen og prognosen.
+Første udgave tolkede kørte løb og sæsonens status. Den ramte forkert ved sæsonskiftet, fordi fornyelsen kører, mens
+den gamle sæson stadig er `active`. Reglen uden status fjernede problemet.
 
 ## Forhindret-fremover
-Prøverne bruger nu tomme rækker for alle hold, som driften har, og ikke kun en tom tabel.
-Samme fejltype: #9950.
+En prøve kræver samme pris de fire steder: før løb, efter løb og når sæsonen er afsluttet.
+Prøverne bruger rækker for alle hold, som driften har. Samme fejltype: #9950.
 
 ## Læring
 Når noget begynder at oprette rækker på forhånd, skal alle steder, der tolker "rækken mangler", findes og rettes.
