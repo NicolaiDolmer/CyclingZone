@@ -437,8 +437,8 @@ test("et tryk på vinderen viser løbet i mål, også det, der skete efter vinde
   assert.deepEqual(report.film(finish), { km: 100, known_time: null }, "målets tid skjuler ikke det, der kom efter den");
   // Vinderen er først i mål. Gruppen delte sig efter vinderens tid, og linjen siger, hvor langt den havde hjem.
   assert.deepEqual(home.slice(-2).map((l) => [l.kind, l.race]), [
-    ["finish", { km: 100, joined: false, sameTime: false, atKm: null, behindKm: null, measured: true, home: true }],
-    ["split", { km: 100, joined: true, sameTime: false, atKm: 97, behindKm: 3, measured: false, home: true }],
+    ["finish", { km: 100, joined: false, atKm: null, behindKm: null, measured: true, home: true }],
+    ["split", { km: 100, joined: true, atKm: 97, behindKm: 3, measured: false, home: true }],
   ]);
   assert.equal(report.at(100, 9000).some((l) => l.km === 97), false, "gruppen er der først mere end elleve minutter efter vinderen");
   assert.equal(report.at(100, Infinity).some((l) => l.km === 97), true);
@@ -828,7 +828,22 @@ test("i mål står linjerne efter den tid, de viser, også når den enes afstand
   assert.deepEqual(lines.map((l) => l.time), [9100, 9115]);
 });
 
-test("sker to ting samme sted i samme sekund, er tiden den samme. Ellers har hver linje sin", () => {
-  const lines = attacksAt({ phase: "started", km: 55, time: 4950 }, { phase: "started", km: 55, time: 4950.2 }, { phase: "started", km: 55, time: 4953 });
-  assert.deepEqual(lines.map((l) => [l.race.joined, l.race.sameTime]), [[false, false], [true, true], [true, false]]);
+test("vinderen står efter toppen og det, der skete senest samtidig med ham, og før det, der skete efter", () => {
+  // Toppen er mål. b1 vinder på 2:30:00, p5's angreb holder også til kl. 2:30:00, og p6 kommer ni sekunder efter.
+  const events = twoPlaces();
+  events.splice(-1, 0, { km: 100, type: "kom_passage", params: { name: "Col de Test", category: "1", top: [{ rider_id: "b1", points: 10 }], exact_km: 100, exact_time: 9000 } });
+  const { clock, report } = reportOf(events, [], { splits: true });
+  const home = report.at(100, Infinity).filter((l) => l.race.km === 100);
+  assert.deepEqual(home.map((l) => l.kind), ["splitTime", "finish"]);
+  const held = (id: string, time: number) => ({ id, kind: "attackStory", phase: "held", at: "finish", km: 100, kmTo: null, time, known_time: 9130, rider_ids: [id], mineIds: [] }) as unknown as AttackStoryLine;
+  const winner = home.at(-1) as V6OwnTimeLine;
+  const all = v6OwnTimeReport([held("p6", 9009), winner, held("b1", 9000.3)], clock, events, 100).at(100, Infinity);
+  assert.deepEqual(all.map((l) => l.id), ["b1", winner.id, "p6"], "uret går aldrig tilbage");
+});
+
+test("en jagtlinje siger, at hullet er målt dér, og en reaktion, at den skete dér", () => {
+  const { clock } = reportOf(twoPlaces());
+  const turn = (role: string) => ({ id: role, kind: "chase8824", role, km: 50, known_time: 4622, mineIds: [], riderIds: ["p1"], names: ["P"] }) as never;
+  const lines = v6OwnTimeReport([turn("chase"), turn("defend"), turn("reaction")], clock, twoPlaces(), 100).at(100, Infinity);
+  assert.deepEqual(lines.map((l) => [l.id, l.time, l.race.atKm, l.race.measured]), [["chase", 4622, 50, true], ["defend", 4622, 50, false], ["reaction", 4622, 50, false]]);
 });

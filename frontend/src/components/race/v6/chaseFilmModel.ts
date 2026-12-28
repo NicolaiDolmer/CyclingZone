@@ -60,12 +60,14 @@ export function chaseLines(
   return lines.sort((a, b) => a.km - b.km);
 }
 
-/** Spol aldrig en fremtidig eller interpoleret måling ind i gruppen. */
+/** Spol aldrig en fremtidig eller interpoleret måling ind i gruppen. `time` er filmens eget ur (#6350): så gælder linjens
+ * øjeblik, for dér er de forreste kørt videre fra linjens kilometer, og gruppens afstand er målt et andet sted. */
 export function chaseDetail(
-  lines: readonly ChaseLine[], g: Pick<ReplayGroup, "groupId" | "gapS" | "size" | "riderIds">, km: number,
+  lines: readonly (ChaseLine & { known?: number | null })[], g: Pick<ReplayGroup, "groupId" | "gapS" | "size" | "riderIds">, km: number, time: number | null = null,
 ): ChaseLine | null {
-  return lines.find(l => l.role === "chase" && l.km === km && l.groupId === g.groupId && l.gap &&
-    l.frontGap != null && Math.abs(g.gapS - l.frontGap) < 0.01 && l.groupSize === g.size && g.size === g.riderIds.length &&
+  const isNow = (l: ChaseLine & { known?: number | null }) => (time != null && l.known != null ? Math.abs(l.known - time) < 0.006 : l.km === km);
+  return lines.find(l => l.role === "chase" && isNow(l) && l.groupId === g.groupId && l.gap &&
+    l.frontGap != null && (time != null || Math.abs(g.gapS - l.frontGap) < 0.01) && l.groupSize === g.size && g.size === g.riderIds.length &&
     l.riderIds.every(r => g.riderIds.includes(r))) ?? null;
 }
 

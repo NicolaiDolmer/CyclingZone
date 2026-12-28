@@ -128,7 +128,7 @@ test("#8045: tændt beholder filmen kun linjen om vundet tid, når loggen viser 
 // Feltet deles ved km 65, to minutter efter at udbruddet kørte forbi stedet (1:37:30).
 const SPLIT = /km 65 1:39:30 A group splits off You 7/;
 // Tændt er både sted og tid løbets: kl. 1:39:30 er udbruddet ved km 66,3, og feltet deles 1,3 km bag det.
-const SPLIT_OWN = /km 66\.3 1:39:30 A group splits off at km 65 · 1\.3 km behind the front of the race You 7/;
+const SPLIT_OWN = /km 66\.3 1:39:30 A group splits off You at km 65 · 1\.3 km behind the front of the race 7/;
 
 test("#6350: slukket kommer meldingen, når fronten passerer stedet, som i dag", () => {
   for (const attack of [false, true]) {
@@ -141,10 +141,10 @@ test("#6350: slukket kommer meldingen, når fronten passerer stedet, som i dag",
 test("#6350: tændt kommer den, når gruppen selv er fremme, og grupperne står på samme tid", () => {
   for (const attack of [false, true]) {
     assert.doesNotMatch(text(attack, 65, true), /splits off/);
-    assert.match(text(attack, 65, true), /0, 1 2 riders Leads Peloton You: 3, 7 \+1 \+2:00/);
+    assert.match(text(attack, 65, true), /0, 1 Leads 2 riders Peloton \+2:00 You: 3, 7 \+1/);
     assert.match(text(attack, 67, true), SPLIT_OWN);
     assert.match(text(attack, 67, true), /km 67 · 1:40:30/);
-    assert.match(text(attack, 67, true), /8 riders You: 3, 11 \+2:00 behind 0, 1 7, 8 You: 7 \+2:15 behind 0, 1/);
+    assert.match(text(attack, 67, true), /8 riders \+2:00 You: 3, 11 behind 0, 1 7, 8 \+2:15 You: 7 behind 0, 1/);
   }
 });
 
@@ -159,13 +159,33 @@ test("#6350: i mål er hele løbet fortalt, også det, der skete efter vinderens
 test("#6350: tændt siger hver tid, hvem den er målt til, og et tryk viser afstanden til gruppen lige foran", () => {
   const rows = (own: boolean) => [...markup(true, 67, own).matchAll(/<li[^>]*>(?:(?!<\/li>).)*(?:Leads|\+\d+:\d\d)(?:(?!<\/li>).)*<\/li>/gs)].map(([row]) => row).filter((row) => !row.includes("aria-current=\"step\""));
   const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-  assert.match(text(true, 67, true), /0, 1 2 riders Leads 8 riders You: 3, 11 \+2:00 behind 0, 1 7, 8 You: 7 \+2:15 behind 0, 1/);
+  assert.match(text(true, 67, true), /0, 1 Leads 2 riders 8 riders \+2:00 You: 3, 11 behind 0, 1 7, 8 \+2:15 You: 7 behind 0, 1/);
   assert.doesNotMatch(text(true, 67, false), /behind 0, 1/, "slukket er listen som i dag");
   const on = rows(true);
   assert.equal(on.length, 3, on.map(plain).join(" | "));
   assert.doesNotMatch(on[0], /<button/, "den, der fører, har ingen foran sig");
   for (const row of on.slice(1)) assert.match(row, /<button type="button" aria-expanded="false"/);
   for (const row of rows(false)) assert.doesNotMatch(row, /<button|aria-expanded/);
+});
+
+test("#6350: en jagt kan stadig foldes ud, og linjen om den siger, hvor hullet er målt, og hvornår", () => {
+  // r7's gruppe er ved km 66 kl. 1:41:30. Da er de forreste ved km 67,7.
+  const chase = { km: 66, type: "valley_chase_8824", params: { role: "chase", group_id: "dropped-1", reference_group_id: "peloton-0", rider_ids: ["r7"], group_size: 2,
+    from_gap_seconds: 40, to_gap_seconds: 30, front_gap_seconds: 150, exact_km: 66, known_time: 6090 } };
+  const log = logOf([...events.slice(0, 7), chase, ...events.slice(7)]);
+  const unfolds = (html: string) => (html.match(/<details data-film-turns/g) ?? []).length;
+  assert.equal(unfolds(markup(false, 66, false, log)), 1, "sådan er det i dag");
+  assert.equal(unfolds(markup(false, 6090 / 90, true, log)), 1);
+  assert.match(text(false, 6090 / 90, true, log), /km 67\.7 1:41:30 7 has taken a turn on the front of the chase group\. The gap .*? measured at km 66/);
+  assert.match(text(false, 66, false, log), /km 66 7 has taken a turn/, "slukket er linjen som i dag");
+});
+
+test("#6350: navnene i gruppelisten bliver aldrig skåret af, og en række, der kan foldes ud, har en pil", () => {
+  const list = (own: boolean) => markup(true, 67, own).match(/<ul class="m-0 mt-3 grid.*?<\/ul>/s)?.[0] ?? "";
+  assert.doesNotMatch(list(true), /truncate/);
+  assert.match(list(false), /truncate/, "slukket er listen som i dag");
+  const rows = list(true).match(/<li.*?<\/li>/gs) ?? [];
+  assert.deepEqual(rows.map((row) => [row.includes("<button"), /aria-hidden="true" class="flex-none text-cz-2"/.test(row)]), [[false, false], [true, true], [true, true]]);
 });
 
 test("#6350: et ryk fremad bliver ikke fortalt som en gruppe, der bliver sat", () => {
@@ -184,7 +204,7 @@ test("#6350: et angreb uden tid eller målt afstand får ikke feltet til at fors
   // Feltet er to minutter efter udbruddet, da rytter 5 kører. Loggen kender stedet, men hverken tiden eller afstanden.
   const start = { km: 68, type: "attack_story", params: { phase: "started", rider_id: "r5", exact_km: 65.5, reference_group_id: "peloton-0", group_id: "solo-2" } };
   const log = logOf([...events.slice(0, 5), start, ...events.slice(5)]);
-  const groups = (attack: boolean) => text(attack, 66, true, log).match(/0, 1 2 riders Leads .*? \+2:00/)?.[0];
+  const groups = (attack: boolean) => text(attack, 66, true, log).match(/0, 1 Leads 2 riders .*? \+2:00/)?.[0];
   assert.match(text(true, 66, true, log), /5 attacks/, "angrebet er fortalt");
   assert.ok(groups(false));
   assert.equal(groups(true), groups(false));
@@ -200,23 +220,23 @@ test("#6350: med begge kontakter får en angriber sin egen plads på listen, nå
   ];
   const log = logOf([...events.slice(0, 5), ...events68, ...events.slice(5)]);
   // Angrebsfilmen har rettet de to første tider efter loggen. Dem har uret ikke målt til den, der fører, så de siger det ikke.
-  assert.match(text(true, 69.5, true, log), /0, 1 2 riders Leads 5 1 rider \+1:00 7 riders You: 3, 11 \+1:50 7, 8 You: 7 \+2:30 behind 0, 1/);
-  assert.match(text(false, 69.5, true, log), /0, 1 2 riders Leads 8 riders You: 3, 11 /);
-  assert.match(text(true, 67.5, true, log), /0, 1 2 riders Leads 8 riders You: 3, 11 /, "før målingen er han ikke flyttet");
+  assert.match(text(true, 69.5, true, log), /0, 1 Leads 2 riders 5 \+1:00 1 rider 7 riders \+1:50 You: 3, 11 7, 8 \+2:30 You: 7 behind 0, 1/);
+  assert.match(text(false, 69.5, true, log), /0, 1 Leads 2 riders 8 riders \S+ You: 3, 11 /);
+  assert.match(text(true, 67.5, true, log), /0, 1 Leads 2 riders 8 riders \S+ You: 3, 11 /, "før målingen er han ikke flyttet");
 });
 
 test("#6350: så længe dine ordrer ikke er hentet, står årsagen kun, når alle i gruppen er dine", () => {
   // Ordrerne svarer aldrig her. Rytter 7 kører sammen med rytter 8 fra et andet hold; rytter 11 er alene.
   const log = logOf(events.map((e) => (e.type === "peloton_splits" ? { ...e, params: { ...e.params, cause: "climb_deficit" } } : e)));
   const end = text(false, 100, true, log);
-  assert.match(end, /km 66\.3 1:39:30 A group splits off at km 65 · 1\.3 km behind the front of the race You 7 /);
+  assert.match(end, /km 66\.3 1:39:30 A group splits off You at km 65 · 1\.3 km behind the front of the race 7 /);
   assert.match(end, /km 100 2:30:15 11 is dropped You at km 99 The pace on the climb was too high\. /);
 });
 
 test("#6350: loggen sætter en udbryder af feltet, før det har hentet ham; på skærmen kører han i udbruddet så længe", () => {
   const early = { ...at(66, 6090, "peloton_splits", { group_id: "dropped-3", source_group_id: "peloton-0", rider_ids: ["r1", "r9"], gap_seconds: 60, cause: "out_of_strength" }), km: 75 };
   const log = logOf([...events.slice(0, 10), early, ...events.slice(10)]);
-  for (const attack of [false, true]) assert.match(text(attack, 69.5, true, log), /0, 1 2 riders Leads /);
+  for (const attack of [false, true]) assert.match(text(attack, 69.5, true, log), /0, 1 Leads 2 riders /);
 });
 
 test("#6350: har loggen aldrig målt en gruppe, mens den kørte for sig selv, står der ikke et tal ud for den", () => {
@@ -227,8 +247,8 @@ test("#6350: har loggen aldrig målt en gruppe, mens den kørte for sig selv, st
     at(64, 5760, "group_merged", { ...alone, into_group_id: "breakaway-0" }), ...events.slice(5)]);
   assert.match(text(false, 63, false, log), /0 1 rider Leads 1 1 rider Leads Peloton/, "i dag fører de begge to");
   for (const attack of [false, true]) {
-    assert.match(text(attack, 63, true, log), /0 1 rider Leads 1 1 rider Not timed Peloton You: 3, 7 \+1 \+2:00/);
-    assert.match(text(attack, 65, true, log), /0, 1 2 riders Leads Peloton You: 3, 7 \+1 \+2:00/);
+    assert.match(text(attack, 63, true, log), /0 Leads 1 rider 1 Not timed 1 rider Peloton \+2:00 You: 3, 7 \+1/);
+    assert.match(text(attack, 65, true, log), /0, 1 Leads 2 riders Peloton \+2:00 You: 3, 7 \+1/);
   }
 });
 

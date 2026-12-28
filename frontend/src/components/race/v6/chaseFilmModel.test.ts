@@ -24,6 +24,17 @@ test("føringen tilhører kun den målte gruppe ved den præcise passage", () =>
   }
 });
 
+test("#6350: på filmens ur vises føringen i linjens eget øjeblik, også når de forreste er længere fremme", () => {
+  const turns = read({ known_time: 450 }).map((l) => ({ ...l, known: 450 }));
+  const now = { ...group, gapS: 47.3 };
+  assert.equal(chaseDetail(turns, now, 43.6, 450)?.frontGap, 50);
+  assert.equal(chaseDetail(turns, now, 43.6, 451), null);
+  assert.equal(chaseDetail(turns, { ...now, riderIds: ["b", "c"] }, 43.6, 450), null);
+  assert.equal(chaseDetail(turns, now, 42.5), null, "uden uret gælder kilometeren og hullet som i dag");
+  // Kender uret ikke linjens øjeblik, står filmen ved linjens egen kilometer.
+  assert.equal(chaseDetail(turns.map((l) => ({ ...l, known: null })), now, 42.5, 440)?.frontGap, 50);
+});
+
 test("ny reference, huller i loggen og navneløse føringer giver ingen opdigtet tidsforskel", () => {
   for (const bad of [{to_gap_seconds:null},{to_gap_seconds:-1},{reference_group_id:"chase"},{from_gap_seconds:NaN}]) {
     const lines = read(bad);

@@ -108,8 +108,8 @@ for (const theme of ["light", "dark"] as const) {
     await slider.fill("119.5");
     await expect(split).toHaveCount(1);
     await expect(split).toContainText("2:50:05");
-    // Ejerens rækkefølge (2A): hændelsen, gruppens forklaring, dine ryttere.
-    await expect(split).toHaveText(/A group splits off.*The pace on the climb was too high\..*You.*Halvorsen, Damgaard/i);
+    // Ejerens rækkefølge (2A): hændelsen, gruppens forklaring, dine ryttere. Mærket har ét fast sted: lige efter hændelsen.
+    await expect(split).toHaveText(/A group splits off.*You.*The pace on the climb was too high\..*Halvorsen, Damgaard/i);
     await slider.fill("168");
     await split.click();
     await expect(slider).toHaveValue("119.5");
@@ -193,7 +193,14 @@ test("#6350: every gap says who it is measured to, and a tap shows the gap to th
   const leaders = row("Vale, Orris"), north = row("North, Sorel"), field = groups.filter({ hasText: "+2:00" });
   await expect(leaders).toContainText("Leads");
   await expect(leaders.getByRole("button")).toHaveCount(0);
-  await expect(north).toContainText("+2:40behind Vale, Orris");
+  await expect(north).toContainText("+2:40");
+  await expect(north.locator("[data-gap-reference]")).toHaveText("behind Vale, Orris");
+  // Navne og tid bliver aldrig skåret af, og en række, der kan foldes ud, viser en pil.
+  await expect(groups.locator(".truncate")).toHaveCount(0);
+  await expect(north.locator("button svg")).toHaveCount(1);
+  await expect(leaders.locator("svg")).toHaveCount(0);
+  const right = async (group: Locator, name: string) => { const box = await group.getByText(name, { exact: true }).boundingBox(); return Math.round((box?.x ?? 0) + (box?.width ?? 0)); };
+  if (info.project.name.startsWith("mobile")) expect(await right(leaders, "Leads")).toBe(await right(north, "+2:40"));
   await expect(field).toContainText("behind Vale, Orris");
   const ahead = page.locator("[data-gap-ahead]");
   await expect(ahead).toHaveCount(0);
@@ -314,12 +321,13 @@ test("#6350: tapping the winner keeps the messages from behind the winner", asyn
   await expect(behind).toHaveCount(0);
   await slider.fill("100");
   await expect(behind).toContainText("2:30:50");
-  // Vinderen står først i mål og er filmens linje dér. Den næste i sættet gentager ikke kilometeren på skærmen, kun for skærmlæseren.
+  // Vinderen er filmens linje i mål. Det, der sker senere, står efter ham med sin egen tid og gentager ikke kilometeren på skærmen, kun for skærmlæseren.
   const winner = lineAt(rows, "km 100", "wins");
   await expect(winner).toHaveAttribute("aria-current", "step");
   await expect(rows.last()).toContainText("North");
   await expect(winner.getByText("km 100", { exact: true })).not.toHaveClass(/sr-only/);
   await expect(behind.getByText("km 100", { exact: true })).toHaveClass(/sr-only/);
+  await expect(behind.getByText("2:30:50", { exact: true })).not.toHaveClass(/sr-only/);
   await winner.click();
   await expect(winner).toHaveAttribute("aria-current", "step");
   await expect(behind).toHaveCount(1);

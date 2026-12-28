@@ -42,9 +42,10 @@ import {
   isClimbAttackLine, isSplitTimeLine, v6ChapterAt, v6ClimbAttackCopyKey, v6ClimbAttackLines, v6CurrentLine, v6FilmChapters, v6FilmProfileGeometry, v6MoreAhead,
   v6NextChapter, v6PlayStep, v6ReportLines, v6SplitLines, v6SplitPointText, v6VisibleLines, v6WithSplitLines, type V6Chapter, type V6ClimbAttackLine, type V6FilmLine, type V6SplitLine,
 } from "./v6RaceFilmModel.ts";
+import { ChevronDownIcon } from "./v6Ui.ts"; // #6350
 import { groupAhead, v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts"; // #6350
 import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts"; // #6350
-import { FilmPlace, FilmStamp, filmLineBorder } from "./V6FilmStamp.tsx"; // #6350
+import { FilmPlace, FilmStamp } from "./V6FilmStamp.tsx"; // #6350
 import V6OwnTimeDetails, { aloneText, useFilmOwnTime6350Enabled } from "./V6OwnTimeDetails.tsx"; // #6350
 
 export interface V6RaceFilmProps {
@@ -427,19 +428,34 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
           {shown.length > 0 && (
             <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2">
               {shown.map((g) => {
-                const turn = chaseDetail(visibleTurns, g, km);
+                const turn = chaseDetail(visibleTurns, g, km, clock ? time : null);
                 const reference = turn?.frontGap != null ? null : gapReference(g);
-                const row = (<>
-                  <span className={`block h-2.5 w-2.5 flex-none rounded-full ${g.front ? "bg-cz-accent" : "bg-cz-1"} ${g.mine.length ? "ring-2 ring-cz-1 ring-offset-2 ring-offset-cz-card" : ""}`} aria-hidden="true" />
+                const dot = <span className={`block h-2.5 w-2.5 flex-none rounded-full ${g.front ? "bg-cz-accent" : "bg-cz-1"} ${g.mine.length ? "ring-2 ring-cz-1 ring-offset-2 ring-offset-cz-card" : ""}`} aria-hidden="true" />;
+                const under = g.mine.length ? `${t("stagePageV2.story.you")}: ${namesList(g.mine, cast, 2)}` : g.size ? t("stagePageV2.story.group.riders", { count: g.size }) : "";
+                const gap = turn?.frontGap != null ? `+${chaseClock(turn.frontGap)}` : groupGap(g);
+                // #6350: tiden siger også, hvem den er målt til. Navnene får hele bredden og bliver aldrig skåret af.
+                const row = clock ? (<>
+                  {dot}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex items-baseline gap-2.5 text-sm font-semibold text-cz-1">
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{groupName(g)}</span>
+                      <span className="flex-none font-data tabular-nums">{gap}</span>
+                    </span>
+                    <span className="flex flex-wrap justify-between gap-x-2.5 text-2xs text-cz-2">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{under}</span>
+                      {reference && <span data-gap-reference className="ms-auto min-w-0 text-right [overflow-wrap:anywhere]">{reference}</span>}
+                    </span>
+                  </span>
+                </>) : (<>
+                  {dot}
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-semibold text-cz-1">{groupName(g)}</span>
                     <span className="truncate text-2xs text-cz-2">
-                      {g.mine.length ? `${t("stagePageV2.story.you")}: ${namesList(g.mine, cast, 2)}` : g.size ? t("stagePageV2.story.group.riders", { count: g.size }) : ""}
+                      {under}
                     </span>
                   </span>
-                  <span className={`font-data text-sm font-semibold tabular-nums text-cz-1 ${reference ? "flex max-w-[55%] flex-none flex-col text-right" : "flex-none"}`}>
-                    {turn?.frontGap != null ? `+${chaseClock(turn.frontGap)}` : groupGap(g)}
-                    {reference && <span data-gap-reference className="break-words font-sans text-2xs font-normal text-cz-2">{reference}</span>}
+                  <span className="flex-none font-data text-sm font-semibold tabular-nums text-cz-1">
+                    {gap}
                   </span>
                 </>);
                 if (turn) return <ChaseGroup key={g.groupId} line={turn} onOpen={() => setPlaying(false)}>{row}</ChaseGroup>;
@@ -455,12 +471,13 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
                         className="flex min-h-11 w-full items-center gap-2.5 py-1.5 text-left hover:bg-cz-subtle"
                       >
                         {row}
+                        <span aria-hidden="true" className={`flex-none text-cz-2${open ? " rotate-180" : ""}`}><ChevronDownIcon size={14} /></span>
                       </button>
                       {open && <p data-gap-ahead className="m-0 break-words pb-2 pl-5 text-sm tabular-nums text-cz-1">{t("raceFilm:gapAhead", { gap: formatClock(ahead.gapS), group: nameInText(ahead.group) })}</p>}
                     </li>
                   );
                 }
-                return <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5${g.groupId === marked ? MARKED_ROW : ""}`}>{row}</li>;
+                return <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5${g.groupId === marked ? MARKED_ROW : ""}`}>{row}{clock && <span aria-hidden="true" className="w-3.5 flex-none" />}</li>;
               })}
               {rest && (
                 <li className="flex min-h-11 items-center border-t border-cz-border py-1.5 text-xs tabular-nums text-cz-2 @xl:col-span-2">
@@ -576,7 +593,7 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark }: {
         onClick={onJump}
         aria-current={current ? "step" : undefined}
         data-film-line={`climb-attack-${line.phase}`}
-        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t ${filmLineBorder(line)} px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
+        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
       >
         <FilmStamp line={line} label={t("stagePageV2.story.kmAt", { km: text.km(line.km) })} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1">
@@ -638,7 +655,7 @@ function SplitTimeReportLine({ line, showOwnGap, current, cast, text, onJump }: 
         onClick={onJump}
         aria-current={current ? "step" : undefined}
         data-film-line="split-time"
-        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t ${filmLineBorder(line)} px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
+        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
       >
         <FilmStamp line={line} label={t("stagePageV2.story.kmAt", { km: text.km(line.km) })} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1">
@@ -661,7 +678,7 @@ function ReportLine({ line, current, cast, text, onJump, attackStoryOn, ownTime 
         type="button"
         onClick={onJump}
         aria-current={current ? "step" : undefined}
-        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t ${filmLineBorder(line)} px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
+        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
       >
         <FilmStamp line={line} label={text.kmLabel(line)} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1">
