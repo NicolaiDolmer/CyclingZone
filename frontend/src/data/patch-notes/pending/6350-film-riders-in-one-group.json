@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "Riders are in the right group in the race film",
+        "body": "After a crash, or when several groups came together at the same place, the race film could show a rider in the wrong group or leave riders out. Now it follows who rode together, also in races that are already finished. And when everyone rides in one group, it leads instead of standing some seconds behind. Results were right all along and have not changed."
+      },
+      "da": {
+        "title": "Rytterne er i den rigtige gruppe i løbsfilmen",
+        "body": "Efter et styrt, eller når flere grupper samlede sig på samme sted, kunne løbsfilmen vise en rytter i den forkerte gruppe eller udelade ryttere. Nu følger den, hvem der kørte sammen, også i løb, der allerede er kørt. Og kører alle i én gruppe, fører den i stedet for at stå nogle sekunder efter. Resultaterne var rigtige hele tiden og er ikke ændret."
+      },
+      "refs": [6350]
+    }
+  ]
+}
