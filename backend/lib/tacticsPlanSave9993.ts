@@ -2,13 +2,15 @@
 // skrives, og begge dele skrives i samme transaktion. Reglerne bor stadig i raceTeamOrdersApi.js.
 import {getTeamOrdersContext,loadStageRoleByRider,validateTeamOrder,normalizeTeamOrder} from './raceTeamOrdersApi.js';
 import {isStagePlanEnabled,loadStagePlanContext,longAttack7884OpenForRaceApi,orderHasStagePlan,stagePlanRevisionOk} from './stagePlanApi.js';
+import {ifCaptainDropped5574Open,takeIfCaptainDropped5574} from './ifCaptainDropped5574Api.js'; // #5574
 import {jerseyHunt7855OpenForRace} from './jerseyHunt7855Flag.js';
 import {entrySnapshot7864,roleSnapshot7864,TacticsSaveError7864,type RoleRow7864,type StageWrite7864} from './tacticsStageSave7864.ts';
 
 type Race={id:string;stages:number}&Record<string,unknown>;
 type OverrideRow=RoleRow7864&{stage_number:number};
 type OrdersContext=Awaited<ReturnType<typeof getTeamOrdersContext>>;
-type Prepared={ok:true;plans:StageWrite7864[]}|{ok:false;status:number;error:string};
+/** `omittedIfCaptainDropped`: rytterne, hvis valg "Hvis kaptajnen er sat" løbet ikke kører med (#5574). Udeladt = ingen. */
+type Prepared={ok:true;plans:StageWrite7864[];omittedIfCaptainDropped?:string[]}|{ok:false;status:number;error:string};
 type Input={
  supabase:any;race:Race;teamId:string;orders:unknown;now:Date;
  /** Etaperne, der får nye roller i samme gem, og hele holdets rækker, som de står bagefter. */
@@ -24,15 +26,20 @@ const refused=(error:string):Prepared=>({ok:false,status:CONFLICT.has(error)?409
 const object=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 
 /** Er alle ordrer gyldige med de roller, holdet har efter gemmet? Skriver intet. */
-export async function prepareOrdersWithRoles9993({supabase,race,teamId,orders,now,roleStages,rolesAfter,rolesNow,abandonedRiderIds,isBetaTester}:Input,loadContext:(args:any)=>Promise<OrdersContext>=getTeamOrdersContext):Promise<Prepared>{
+export async function prepareOrdersWithRoles9993({supabase,race,teamId,orders,now,roleStages,rolesAfter,rolesNow,abandonedRiderIds,isBetaTester}:Input,loadContext:(args:any)=>Promise<OrdersContext>=getTeamOrdersContext,ownRaceOpen:(args:any)=>Promise<boolean>=ifCaptainDropped5574Open):Promise<Prepared>{
  if(!Array.isArray(orders)||orders.length>race.stages||orders.some(row=>!object(row)||!Number.isInteger(row.stage_number)||!object(row.order))
    ||new Set(orders.map(row=>row.stage_number)).size!==orders.length)return refused('team_orders_invalid_body');
  if(!orders.length)return {ok:true,plans:[]};
  const ctx=await loadContext({supabase,race,teamId});
  const planned=orders.some(row=>orderHasStagePlan(row.order))&&stagePlanRevisionOk(race)&&await isStagePlanEnabled(supabase,{isBetaTester:await isBetaTester()});
  const [jerseyHunt7855,longAttack7884]=planned?await Promise.all([jerseyHunt7855OpenForRace({supabase,race}),longAttack7884OpenForRaceApi({supabase,race} as any)]):[false,false];
+ const ifCaptainOpen=await ownRaceOpen({supabase,race,orders:orders.map(row=>row.order)}); // #5574
+ const omittedRiders=new Set<string>();
  const plans:StageWrite7864[]=[];
- for(const {stage_number:stageNumber,order} of orders as Array<{stage_number:number;order:Record<string,unknown>}>){
+ for(const {stage_number:stageNumber,order:sentOrder} of orders as Array<{stage_number:number;order:Record<string,unknown>}>){
+  // Kører løbet ikke med valget, gemmes resten, som når ordren gemmes for sig.
+  const {order,omitted}=takeIfCaptainDropped5574(sentOrder,ifCaptainOpen) as {order:Record<string,unknown>;omitted:string[]};
+  for(const riderId of omitted)omittedRiders.add(riderId);
   const stageRows=(roleStages.includes(stageNumber)?rolesAfter:rolesNow).filter(row=>row.stage_number===stageNumber);
   const overrideRows=stageRows.filter(row=>ctx.teamRiderIds.has(row.rider_id));
   const known=stageNumber>=1&&stageNumber<=ctx.stage_count;
@@ -46,7 +53,7 @@ export async function prepareOrdersWithRoles9993({supabase,race,teamId,orders,no
   plans.push({stage_number:stageNumber,expected_entries:entrySnapshot7864(ctx.rawRoleByRider as Map<string,string|null>),
    expected_roles:roleSnapshot7864(stageRows,stageNumber),order:normalizeTeamOrder(order)});
  }
- return {ok:true,plans};
+ return {ok:true,plans,...(omittedRiders.size?{omittedIfCaptainDropped:[...omittedRiders]}:{})};
 }
 
 /**

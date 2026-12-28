@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import StatusBadgeJs from "../ui/StatusBadge.jsx";
 import { LockIcon as LockIconJs } from "../ui/index.js";
 import { Button } from "../race/stagePageV2/ui.ts";
+import { TacticsWarningLine } from "./TacticsRiderTable.tsx"; // #5574
 import type { TacticsSaveBadge } from "./tacticsPanelModel.ts";
 import { useTacticsStatusSlot, useTacticsUndoHost } from "./tacticsLayout.ts";
 import UndoControl, { type UndoState } from "./UndoControl.tsx"; // #8419
@@ -57,6 +58,8 @@ export interface TacticsPanelProps {
   team: ReactNode | null;
   /** Linjen der erstatter holdets linje på en tidskørsel. */
   teamNote?: ReactNode;
+  /** #5574: én advarende linje for hele holdet (allerede oversat), eller null. */
+  warning?: string | null;
   board: ReactNode;
   /** Forklaringen under tabellen (pris, dagens belastning, sortering og lås). */
   legend?: ReactNode;
@@ -86,7 +89,7 @@ function SaveBadge({ badge, labels }: { badge: TacticsSaveBadge; labels: Tactics
     : <StatusBadge state="closing">{labels.notSaved}</StatusBadge>;
 }
 
-export default function TacticsPanel({ route, teamPlan, title, actions = null, note = null, team, teamNote = null, board, legend = null, footer, reset = null, discard: discardState = null, onDiscard, phone = null }: TacticsPanelProps) {
+export default function TacticsPanel({ route, teamPlan, title, actions = null, note = null, team, teamNote = null, warning = null, board, legend = null, footer, reset = null, discard: discardState = null, onDiscard, phone = null }: TacticsPanelProps) {
   const discard: UndoState | null = discardState && onDiscard ? { ...discardState, onAction: onDiscard } : null;
   const undoHost = useTacticsUndoHost();
   const onNote = undoHost?.onNote, shownNote = discard?.done ? "discard" as const : reset?.done ? "reset" as const : null;
@@ -138,6 +141,7 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
           </div>
         )}
         {teamNote}
+        <TacticsWarningLine text={warning} className="mb-2" />
 
         {board}
 

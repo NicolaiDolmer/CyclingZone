@@ -35,6 +35,22 @@ test("en rytter på holdets plan er tilbage, som han var; låsen er den nuværen
   assert.deepEqual(back.row, rider(team, { locked: true }));
 });
 
+test("eget løb (#5574) er valgt for sig: tryk igen lader det stå, som det er nu", () => {
+  const chosen = { if_captain_dropped: "own_race" };
+  for (const plan of [own, team]) {
+    const one = press(null, rider(plan), "easy", null);
+    assert.deepEqual(undo(one.memory, { ...one.after, ...chosen }).row, rider(plan, chosen), "valgt efter trykket");
+    const two = press(null, rider(plan, chosen), "easy", null);
+    assert.deepEqual(undo(two.memory, two.after).row, rider(plan, chosen), "valgt før trykket");
+    assert.deepEqual(undo(two.memory, { ...two.after, if_captain_dropped: undefined }).row.if_captain_dropped, undefined);
+    const { if_captain_dropped: _off, ...without } = two.after;
+    assert.deepEqual(undo(two.memory, without as UndoRider).row, rider(plan), "slået fra efter trykket");
+    assert.deepEqual(undo(two.memory, { ...without, own_race_off: true } as UndoRider).row, rider(plan, { own_race_off: true }), "reglen er lukket imens");
+  }
+  const saved = { ...press(null, rider(own), "easy", null).after, ...chosen };
+  assert.equal(undo(null, saved, { hasTeamPlan: false }).row.if_captain_dropped, "own_race", "efter Gem");
+});
+
 test("efter Gem (ingen hukommelse) følger han holdets plan, uden holdplan sin rolle", () => {
   const saved = press(null, rider(own), "hard", null).after;
   assert.deepEqual(undo(null, saved).row.plan, team);

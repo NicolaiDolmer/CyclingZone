@@ -3,6 +3,7 @@ import {
   normalizeSupabaseErrorMessage,
   normalizeSentrySupabaseErrorMessage,
   isSupabaseUnavailableMessage,
+  isSupabaseGatewayMessage,
 } from "./supabaseErrorNormalize.js";
 import { shouldReportToSentry } from "./errorMiddleware.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
@@ -250,6 +251,47 @@ export function applySupabaseUnavailableFingerprint(event, now = new Date()) {
   return event;
 }
 
+// CYCLINGZONE-CB: beskeden "Supabase unavailable (HTML error page)" siger hverken, hvilken
+// status databasen svarede, eller hvor mange forsøg der blev gjort. Fetch-wrapperen lægger
+// begge dele i en brødkrumme på det samme request, og den nyeste kopieres til fejlens tags.
+const SUPABASE_FAILURE_CATEGORY = "supabase.fetch";
+const SUPABASE_FAILURE_MAX_AGE_S = 10;
+
+/** @param {{ table: string, method: string, status: number, attempts: number }} failure */
+export function noteSupabaseFailure({ table, method, status, attempts }) {
+  if (!enabled) return;
+  Sentry.addBreadcrumb({
+    category: SUPABASE_FAILURE_CATEGORY,
+    level: "warning",
+    message: `${method} ${table}`,
+    data: { status, attempts },
+  });
+}
+
+export function applySupabaseFailureTags(event) {
+  if (!event || typeof event !== "object") return event;
+  const messages = [event.message, ...(event.exception?.values || []).map((value) => value?.value)];
+  const message = messages.find(isSupabaseGatewayMessage);
+  if (!message) return event;
+
+  const occurredAt = Number.isFinite(event.timestamp) ? event.timestamp : Date.now() / 1000;
+  // I baggrundsjob deler alle kald brødkrummer; en gammel hører ikke til denne fejl.
+  const recent = (event.breadcrumbs || []).filter((item) => item?.category === SUPABASE_FAILURE_CATEGORY
+    && item.data && occurredAt - item.timestamp <= SUPABASE_FAILURE_MAX_AGE_S);
+  const crumb = recent.at(-1);
+  if (!crumb) return event;
+  // Er det tvivlsomt, hvilket kald fejlen hører til, er intet tag bedre end et forkert.
+  const ownStatus = /Supabase unavailable \((\d{3})\b/.exec(message)?.[1];
+  if (recent.some((item) => item.data.status !== crumb.data.status)) return event;
+  if (ownStatus && ownStatus !== String(crumb.data.status)) return event;
+  event.tags = {
+    ...event.tags,
+    supabase_status: String(crumb.data.status),
+    supabase_attempts: String(crumb.data.attempts),
+  };
+  return event;
+}
+
 export function initSentry() {
   if (enabled || !process.env.SENTRY_DSN) return;
 
@@ -273,6 +315,7 @@ export function initSentry() {
 
       // #7917: efter normaliseringen, før grupperingsnøglen til volumen-guarden.
       applySupabaseUnavailableFingerprint(event);
+      applySupabaseFailureTags(event);
 
       // #2900: volumen-guard — se kommentaren ved VOLUME_LIMIT_* ovenfor.
       const groupKey = getEventGroupKey(event);

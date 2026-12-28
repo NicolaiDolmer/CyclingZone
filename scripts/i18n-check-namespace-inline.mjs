@@ -72,6 +72,8 @@ const INLINE_EXEMPT = new Set([
   "training", // #8709: protected game routes
   "trainingR5", // #7947 R5 I dag-fanen (TodayR5) — I18nReadyGate i TrainingPage
   "standings",
+  "sponsor", // SponsorsPage (I18nReadyGate i App.jsx), SponsorFinanceSummary + BoardPage: ready indgaar i deres loader
+  "klub", // KlubPage + TeamClubTab: ready indgaar i deres loader
   "squad", // #5519 SquadPage (U23 team / Junior team): I18nReadyGate i App.jsx
   "pwa", // #6584 InstallPrompt: mountInstallPrompt venter paa loadNamespaces + ready-gate
   "raceFilm", // #7861 V6RaceFilm (Etape-fanens Historie paa RaceDetailPage) — I18nReadyGate

@@ -9,7 +9,7 @@ const FLAGS = Object.fromEntries("planning_workbench,planning_v2_default_8419,ra
 
 type Role = { stage_number: number; rider_id: string; race_role: string; effort: string };
 
-async function setup(page: Page, raceId: string, { lang = "", ready = true, roles = [] as Role[], orders = [] as Array<[number, any]>, raceExtra = {}, failPut = false } = {}) {
+async function setup(page: Page, raceId: string, { lang = "", ready = true, roles = [] as Role[], orders = [] as Array<[number, any]>, raceExtra = {}, failPut = false, ownRace = false } = {}) {
   const seed = PLANNING_SEASON_SEED.races.find((r) => r.id === raceId)!;
   const sel = planningSelectionSeed(raceId)!;
   const ids = sel.selection!.rider_ids;
@@ -56,7 +56,7 @@ async function setup(page: Page, raceId: string, { lang = "", ready = true, role
     }
     return json(route, {
       stage_count: seed.stages, stages_completed: 0, race_completed: false, riders, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"],
-      stage_plan_enabled: true, atomic_stage_save: true, saved_stage_numbers: [...state.marks], jersey_hunt_7855: false, long_attack_7884: false,
+      stage_plan_enabled: true, atomic_stage_save: true, helper_if_captain_dropped_5574: ownRace, saved_stage_numbers: [...state.marks], jersey_hunt_7855: false, long_attack_7884: false,
       stages: Array.from({ length: seed.stages }, (_, i) => ({ stage_number: i + 1, locked: false, scheduled_at: PLANNING_STAGE_SCHEDULE.filter((p) => p.race_id === raceId)[i].scheduled_at })),
       orders: [...state.orders].map(([stage_number, b]) => ({ stage_number, ...b })),
     });
@@ -114,6 +114,44 @@ test("tryk igen fjerner valget; et dobbelttryk er ét valg, og fokus bliver", as
   await pause(page);
   await page.keyboard.press("Enter");
   await pressed(easy, true);
+});
+
+test("eget løb (#5574) bliver stående: tryk igen, sæt alle tilbage, og Kassér med Fortryd", async ({ page }) => {
+  const { state, riders } = await setup(page, RACE, { ownRace: true });
+  await openBench(page);
+  if (phone()) await tab(page).getByRole("button", { name: "Alle ordrer", exact: true }).click(); // kun dér står valget på telefon
+  const id = riders[1].rider_id, easy = step(page, id, EASY);
+  const mark = tab(page).getByText("Eget løb, hvis kaptajnen er sat").filter({ visible: true });
+  await easy.click();
+  await expect(mark).toHaveCount(0);
+  const openOrders = () => row(page, id).getByRole("button", { name: /Ordrer/ }).first().click(); // computer: valget står i rytterens åbne ordrer
+  if (phone()) await row(page, id).locator("button[aria-haspopup=dialog]").first().click();
+  else await openOrders();
+  await page.getByRole("button", { name: /^Hvis kaptajnen er sat:/ }).filter({ visible: true }).first().click();
+  await page.getByRole("menuitemradio", { name: /Kør dit eget løb/ }).click();
+  if (phone()) { await page.keyboard.press("Escape"); await expect(page.getByTestId("tactics-phone-rider-sheet")).toHaveCount(0); }
+  await expect(mark.first()).toBeVisible();
+  await pause(page);
+  await easy.click();
+  await pressed(easy, false);
+  await expect(mark.first(), "tryk igen").toBeVisible();
+  await pause(page);
+  await easy.click();
+  await pressed(easy, true);
+  await reset(page).getByRole("button").click();
+  await pressed(easy, false);
+  await expect(mark.first(), "sæt alle tilbage").toBeVisible();
+  await pause(page);
+  await discard(page).getByRole("button").click();
+  if (!phone()) await openOrders();
+  await expect(mark, "Kassér").toHaveCount(0);
+  await pause(page);
+  await discard(page).getByRole("button").click();
+  await expect(mark.first(), "Fortryd").toBeVisible();
+  await saveButton(page).click();
+  await expect(saveButton(page)).toBeDisabled();
+  const sent = state.calls.filter((c) => c.kind === "orders").at(-1).body.riders;
+  expect(sent.filter((r: any) => r.if_captain_dropped).map((r: any) => r.rider_id)).toEqual([id]);
 });
 
 test("rytterens egne ordrer kommer tilbage, til der er gemt", async ({ page }) => {

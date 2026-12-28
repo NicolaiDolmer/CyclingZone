@@ -51,6 +51,23 @@
       "openStage": "Bekijk de etappe"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "label": "Als de kopman gelost is",
+        "own": "Rijd je eigen koers",
+        "dropped": "{lead, select, sprinter {De Sprinter} other {De kopman}} was al gelost. Reed vanaf km {km} zijn eigen koers.",
+        "captainOut": "{lead, select, sprinter {De Sprinter} other {De kopman}} gaf op. Reed vanaf km {km} zijn eigen koers.",
+        "captainOutLate": "{lead, select, sprinter {De Sprinter} other {De kopman}} gaf te dicht bij de finish op.{plan, select, yes { Volgde het plan.} other {}}",
+        "captainBack": "{lead, select, sprinter {De Sprinter} other {De kopman}} was terug op km {km}.{plan, select, yes { Volgde het plan weer.} other {}}",
+        "ownDropped": "Werd zelf gelost op km {km}.{plan, select, yes { Volgde het plan weer.} other {}}",
+        "helpedFrom": "Hielp {name} vanaf km {km}.",
+        "notDropped": "{lead, select, sprinter {De Sprinter} other {De kopman}} werd niet gelost.{plan, select, yes { Volgde het plan.} other {}}",
+        "helperDropped": "Werd zelf gelost.{plan, select, yes { Volgde het plan.} other {}}",
+        "helperAway": "Zat zelf vooruit in een ontsnapping of een aanval.{plan, select, yes { Volgde het plan.} other {}}",
+        "tooLate": "{lead, select, sprinter {De Sprinter} other {De kopman}} werd te dicht bij de finish gelost.{plan, select, yes { Volgde het plan.} other {}}",
+        "helped": "Hielp {name} in plaats van de {lead, select, sprinter {Sprinter} other {kopman}}.",
+        "captainChasing": "{lead, select, sprinter {De Sprinter} other {De kopman}} reed terug na pech.{plan, select, yes { Volgde het plan.} other {}}",
+        "noCaptain": "De ploeg had geen kopman.{plan, select, yes { Volgde het plan.} other {}}"
+      },
       "title": "Jouw plan tegenover wat er gebeurde",
       "metaStage": "Etappe {number}",
       "metaRace": "De koers",

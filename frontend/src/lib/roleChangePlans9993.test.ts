@@ -34,6 +34,14 @@ test("kun den rytter, hvis plan ikke passer, får rollens forslag", () => {
   assert.equal("plan" in next.riders[2], false);
 });
 
+test("#5574: en ny kaptajn får ingen ordre om at spurte mod holdets egen Sprinter, når løbet har kaptajnens regel", () => {
+  const before = order(row("a", [{ task: "shelter_leader" }]), row("s", [{ task: "ride_for_result" }]));
+  const roles = stage({ a: "captain", s: "sprint_captain" }, { ...FLAT, bunch_finish: true });
+  assert.deepEqual(orderForRoles9993(before, { ...roles, captainBunchSprint: true }).riders[0].plan, [{ task: "stay_sheltered" }]);
+  assert.deepEqual(orderForRoles9993(before, roles).riders[0].plan, suggestStagePlan({ role: "captain", route: roles.route, teamHasSprintCaptain: true }), "slukket: som før");
+  assert.notDeepEqual(orderForRoles9993(before, roles).riders[0].plan, [{ task: "stay_sheltered" }]);
+});
+
 test("en udgået rytters plan røres aldrig: serveren kender stadig hans rolle", () => {
   const before = order(row("ude", [{ task: "shelter_leader" }]), row("a", [{ task: "stay_sheltered" }]));
   assert.equal(orderForRoles9993(before, stage({ a: "captain" })), before);
