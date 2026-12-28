@@ -835,7 +835,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const res = await apiFetch(`${API}/api/races/${raceId}/stage-roles`, { method: "PUT", headers, body: JSON.stringify({ overrides: diffToOverrides({ matrix: normalize(draftSnapshot), riders }), stages: sts, base_versions: base,
           // #9993: ordrerne følger med, så serveren gemmer hele planen eller intet. En server uden det svarer uden orders_saved, og ordrerne sendes for sig som før.
           ...(orderStages.length ? { orders: orderStages.map((sn) => ({ stage_number: sn, order: tacticsCardBody({ order: sentOrder(sn), stagePlan }) })) } : {}) }) });
-        return res.ok ? { ok: true, ordersSaved: Array.isArray(res.data?.orders_saved) ? res.data.orders_saved : [] } : { ok: false, status: res.status, error: res.data?.error ?? null };
+        const data = /** @type {{ orders_saved?: number[], error?: string } | null} */ (res.data);
+        return res.ok ? { ok: true, ordersSaved: Array.isArray(data?.orders_saved) ? data.orders_saved : [] } : { ok: false, status: res.status, error: data?.error ?? null };
       },
       readRoles: async () => {
         const res = await apiFetch(`${API}/api/races/${raceId}/stage-roles`, { headers });
