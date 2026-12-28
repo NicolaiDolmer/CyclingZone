@@ -55,6 +55,9 @@ export interface BoardRider {
   dropped: StagePlanTask | null;
   /** "No plan yet. He rides on his role." (allerede oversat), eller null. */
   noPlanNote: string | null;
+  /** #9993: rollen har skiftet hans opgave (allerede oversat). Ses på rækken, også når ordrerne er lukkede. */
+  roleNote?: string | null;
+  roleStage?: number | null;
   /** #8458: spilleren har selv givet kaptajnen/co-kaptajnen "Kør roligt i mål" (rideInWarning). */
   rideInWarning?: boolean;
   /** #5574: "Hvis kaptajnen er sat". Udeladt/null = intet felt (ikke en hjælper, eller løbet har ikke reglen). */
@@ -319,6 +322,8 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       } : null,
       extra: extraFor(r, "desktop"),
       note: r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null),
+      roleNote: r.roleNote ?? null, // #9993
+      roleStage: r.roleStage ?? null,
       warning: r.rideInWarning ? t("rideInCaptainWarning") : r.ownRaceOff ? t("ifCaptain5574.off") : r.ifCaptain?.own && r.ifCaptain.noLeader ? t("ifCaptain5574.noLeader") : null, // #8458, #5574
       steps: r.steps ? (
         <EffortSegmented

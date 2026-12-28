@@ -172,7 +172,7 @@ import { getParkedRiderReleaseIssue, getParkedRiderTradeIssue } from "../lib/par
 import { loadRiderIdsWaitingForRelease, overrideRiderWhileRacing } from "../lib/stageRaceTransferDefer.js"; // #9258
 import { loadSingleActiveSeason } from "../lib/activeSeasonLookup.js";
 import { loadLeavingRiderIds8153, withoutLeavingRiders8153 } from "../lib/riderRelease8153.js"; // #8153: auto-udtagelse
-import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseForRider, pendingReleaseAlreadyOrderedIssue, getPendingReleaseTradeIssue, pendingReleaseTradeIssue, isPendingReleaseGuardError, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
+import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseForRider, getPendingReleaseTradeIssue, pendingReleaseTradeIssue, isPendingReleaseGuardError, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
 import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnabled, getListingPriceUpdateErrorResponse, getOfferAutoAcceptIssue, registerAutoAcceptRoutes, releaseRiderUnderTeamLock } from "../lib/autoAccept2176.js"; // #2176
 import { sanitizeDmPrefs } from "../lib/discordDmPrefs.js";
 import { mergeEmailPrefs, resolveEmailPrefs, sanitizeEmailPrefs } from "../lib/emailPrefs.js";
@@ -338,7 +338,9 @@ import { resolveSelectionWarnings } from "../lib/selectionWarningResolve.ts"; //
 import { validateTeamOrder, getTeamOrdersContext, saveTeamOrder, normalizeTeamOrder, isStageLocked, sprintTrainFlatOnlyForRace, loadStageRoleByRider, loadStageRoleRows } from "../lib/raceTeamOrdersApi.js";
 import { loadTacticsStageCapability7864, writeTacticsStages7864, roleSnapshot7864, entrySnapshot7864, tacticsSaveFailure7864 } from "../lib/tacticsStageSave7864.ts";
 import { fillRaceTactics7864 } from "../lib/raceTacticsBulk7864.js";
+import { prepareOrdersWithRoles9993, writeTacticsPlan9993 } from "../lib/tacticsPlanSave9993.ts";
 import { isStagePlanEnabled, loadLongAttack7884Places, loadStagePlanContext, longAttack7884OpenForRaceApi, orderHasStagePlan, stagePlanRevisionOk } from "../lib/stagePlanApi.js"; // #7003, #8828
+import { loadAbandonedRiderIds } from "../lib/raceIncidents.js"; // #9993
 import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #7855
 import { breakawayHold6912OpenForRace } from "../lib/breakawayHold6912Flag.js"; // #6912
 import { helperIfCaptainDropped5574Rule } from "../lib/helperIfCaptainDropped5574Flag.js"; // #5574
@@ -373,7 +375,7 @@ import { ACADEMY, isAcademyEnabled } from "../lib/academyFlag.ts";
 import { isSeasonSignupEnabled } from "../lib/seasonSignupFlag.js";
 import { isDormantManager } from "../lib/managerActivity.js";
 import { intakeOfferExpiryDaysFor, signingFeeForSource, isMissingSchemaError as isMissingIntakeSourceSchema } from "../lib/academyIntakeSource.ts";
-import { findPendingGraduation } from "../lib/academyGraduation.js";
+import { findPendingGraduation, closePendingGraduationOnRelease } from "../lib/academyGraduation.js";
 import { promote as promoteAcademyRider, demote as demoteAcademyRider, resolveDemoteSalary, hasCompleteContract, demoteTargetSquad, handleMoveSquadRequest } from "../lib/academyTransfer.js";
 import { loadMoveRaceImpact, lockedRiderIssueById } from "../lib/lockedRiderRace9499.js"; // #9499
 import { countFutureRaceEntries, countOngoingRaceEntries, clearFutureRaceEntriesSafe } from "../lib/raceEntryCleanup.js";
@@ -1951,7 +1953,7 @@ async function assertRiderNotOnActiveAuction(riderId) {
 async function loadOwnedAcademyRiderForAction(req, riderId) {
   const { data: rider, error: riderErr } = await supabase
     .from("riders")
-    .select("id, firstname, lastname, team_id, is_retired, is_academy, salary, market_value, base_value, prize_earnings_bonus, current_production_value, contract_length, contract_end_season")
+    .select("id, firstname, lastname, team_id, pending_team_id, is_retired, is_academy, salary, market_value, base_value, prize_earnings_bonus, current_production_value, contract_length, contract_end_season")
     .eq("id", riderId)
     .single();
   if (riderErr) captureException(new Error(`loadOwnedAcademyRiderForAction (${riderId}): ${riderErr.message}`));
@@ -2368,12 +2370,16 @@ router.get("/riders/:id/academy-release-quote", requireAuth, async (req, res) =>
   const result = await loadOwnedAcademyRiderForAction(req, req.params.id);
   if (result.error) return res.status(result.error.status).json(result.error.body);
   const { rider } = result;
+  const parkedIssue = getParkedRiderReleaseIssue(rider); // #9988: solgt og venter på sit nye hold, som senior (#6181)
+  if (parkedIssue) return res.status(parkedIssue.status).json(parkedIssue.body);
   // #3963/#4048: samme delte auktions-guard som senior-release-quote — en
   // rytter der lige er sat på (graduerings-)auktion via academy/graduate
   // action=sell forbliver is_academy=true indtil auktionens finalization, så
   // den samme entity ellers ville matche her.
   const auctionGuard = await assertRiderNotOnActiveAuction(rider.id);
   if (auctionGuard.error) return res.status(auctionGuard.error.status).json(auctionGuard.error.body);
+  const releaseDefer = await releaseDeferContext8153(supabase, rider.id); // #9988: midt i et etapeløb venter en junior også
+  if (releaseDefer?.issue) return res.status(releaseDefer.issue.status).json(releaseDefer.issue.body);
   const currentSeason = await resolveContractSeasonNumber(supabase); // #7138
   const lockedIssue = await lockedRiderIssueById(supabase, { riderId: rider.id, teamId: req.team.id, seasonNumber: currentSeason, action: "release" }); // #9499
   if (lockedIssue) return res.status(lockedIssue.status).json(lockedIssue.body);
@@ -2382,7 +2388,7 @@ router.get("/riders/:id/academy-release-quote", requireAuth, async (req, res) =>
     contractEndSeason: rider.contract_end_season,
     currentSeason,
   });
-  res.json({ fee, balance: req.team.balance ?? 0, affordable: (req.team.balance ?? 0) >= fee });
+  res.json({ fee, balance: req.team.balance ?? 0, affordable: (req.team.balance ?? 0) >= fee, ...(releaseDefer ? { pendingRace: releaseDefer.pendingRace } : {}) });
 });
 
 // POST /api/riders/:id/academy-release — fyr en AKADEMI-rytter mod samme
@@ -2405,14 +2411,13 @@ router.post("/riders/:id/academy-release", requireAuth, marketWriteLimiter, asyn
   const result = await loadOwnedAcademyRiderForAction(req, req.params.id);
   if (result.error) return res.status(result.error.status).json(result.error.body);
   const { rider } = result;
+  const parkedIssue = getParkedRiderReleaseIssue(rider); // #9988: solgt og venter på sit nye hold, som senior (#6181)
+  if (parkedIssue) return res.status(parkedIssue.status).json(parkedIssue.body);
 
   const auctionGuard = await assertRiderNotOnActiveAuction(rider.id);
   if (auctionGuard.error) return res.status(auctionGuard.error.status).json(auctionGuard.error.body);
-  const academyPendingRelease = await getPendingReleaseForRider(supabase, rider.id); // #9258: systemets frigivelse venter på løbet
-  if (academyPendingRelease) {
-    const issue = pendingReleaseAlreadyOrderedIssue(academyPendingRelease.raceName);
-    return res.status(issue.status).json(issue.body);
-  }
+  const releaseDefer = await releaseDeferContext8153(supabase, rider.id); // #9988: som senior-frigivelsen; issue = en frigivelse venter allerede (#9258)
+  if (releaseDefer?.issue) return res.status(releaseDefer.issue.status).json(releaseDefer.issue.body);
 
   const { data: season, error: seasonErr } = await supabase
     .from("seasons").select("id, number").eq("status", "active").maybeSingle();
@@ -2464,6 +2469,16 @@ router.post("/riders/:id/academy-release", requireAuth, marketWriteLimiter, asyn
       related_entity_id: rider.id,
     },
   };
+  if (releaseDefer?.pendingRace) { // #9988: junioren kører et etapeløb -> bestil; gebyret nu, holdskiftet efter sidste etape
+    const ordered = await orderPendingRelease(supabase, { riderId: rider.id, teamId: req.team.id, race: releaseDefer.pendingRace, fee, feePayload: academyReleaseFeePayment2176.payload, orderedBy: req.user.id, riderName: `${rider.firstname} ${rider.lastname}` });
+    // Ruten har lige set ham på holdet: afviser databasen ham alligevel, er migrationen ikke kørt endnu (minutterne efter en udgivelse).
+    // Intet er trukket. Derfor "ikke tilgængeligt lige nu" og ikke "ikke længere på dit hold".
+    if (ordered.error?.body.errorCode === "rider_state_changed") return res.status(503).json({ error: "The academy isn't available right now", errorCode: "academy_disabled" });
+    if (ordered.error) return res.status(ordered.error.status).json(ordered.error.body);
+    await closePendingGraduationOnRelease(supabase, { teamId: req.team.id, riderId: rider.id }); // frigivelsen er endelig
+    invalidateNamespace("riders");
+    return res.json(ordered.data);
+  }
   const lockedAcademyRelease = await releaseRiderUnderTeamLock(supabase, { riderId: rider.id, teamId: req.team.id, academy: true, marketBeta: await isMarketAtomicPayments2176(supabase), fee, feePayload: academyReleaseFeePayment2176.payload });
   if (lockedAcademyRelease?.error) return res.status(lockedAcademyRelease.error.status).json(lockedAcademyRelease.error.body);
   const { data: released, error: releaseErr } = lockedAcademyRelease ?? await supabase
@@ -6862,17 +6877,28 @@ router.put("/races/:raceId/stage-roles", requireAuth, marketWriteLimiter, async 
       return res.status(status).json({ error: result.errors[0], errors: result.errors });
     }
 
+    // The RPC replaces all team rows. Preserve the nonstarters' original choices.
+    const rolesAfter = [...scope.overrides, ...ctx.rawOverrides.filter(row => !ctx.teamRiderIds.has(row.rider_id))];
+    // #9993: ordrerne følger med rollerne og prøves mod de nye roller, FØR noget skrives.
+    const prepared = req.body?.orders === undefined ? null : await prepareOrdersWithRoles9993({
+      supabase, race, teamId: req.team.id, orders: req.body.orders, now,
+      roleStages: scope.stages, rolesAfter, rolesNow: ctx.rawOverrides, abandonedRiderIds: ctx.abandonedRiderIds,
+      isBetaTester: async () => (await isViewerBetaTester(req)) === true,
+    });
+    if (prepared && !prepared.ok) return res.status(prepared.status).json({ error: prepared.error, errors: [prepared.error] });
+
     const capability = await loadTacticsStageCapability7864({ supabase, teamId: req.team.id, raceId: race.id });
+    const rolePlans = scope.stages.map((stage_number) => ({ stage_number,
+      expected_entries: entrySnapshot7864(ctx.rawRoleByRider),
+      expected_roles: roleSnapshot7864(ctx.rawOverrides, stage_number),
+      roles: roleSnapshot7864(rolesAfter, stage_number),
+    }));
+    if (capability.available && prepared?.plans.length) {
+      const saved = await writeTacticsPlan9993({ supabase, teamId: req.team.id, raceId: race.id, rolePlans, orderPlans: prepared.plans, now: null });
+      if (saved) return res.json({ ok: true, orders_saved: saved.orders, ...(prepared.omittedIfCaptainDropped ? { omitted_if_captain_dropped: prepared.omittedIfCaptainDropped } : {}) }); // #5574
+    }
     if (capability.available && scope.stages.length) {
-      await writeTacticsStages7864({ supabase, teamId: req.team.id, raceId: race.id, mode: "roles", now: null,
-        plans: scope.stages.map((stage_number) => ({ stage_number,
-          expected_entries: entrySnapshot7864(ctx.rawRoleByRider),
-          expected_roles: roleSnapshot7864(ctx.rawOverrides, stage_number),
-          // The RPC replaces all team rows. Preserve the nonstarters' original choices.
-          roles: roleSnapshot7864([...scope.overrides,
-            ...ctx.rawOverrides.filter(row => !ctx.teamRiderIds.has(row.rider_id))], stage_number),
-        })),
-      });
+      await writeTacticsStages7864({ supabase, teamId: req.team.id, raceId: race.id, mode: "roles", now: null, plans: rolePlans });
     } else if (!capability.available) {
       await saveStageRoleOverrides({ supabase, raceId: race.id, teamRiderIds: ctx.teamRiderIds, stages: scope.stages, overrides: scope.overrides, now });
     }
@@ -6998,6 +7024,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
       scheduledAt: ctx.scheduleByStage.get(stageNumber) ?? null,
       teamRiderIds: ctx.teamRiderIds,
       profileType: ctx.profileTypeByStage.get(stageNumber) ?? null, // #7317
+      abandonedRiderIds: await loadAbandonedRiderIds({ supabase, raceId: race.id }), // #9993
       now,
     });
     if (!result.ok) {

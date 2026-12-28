@@ -14,7 +14,7 @@
       "team": "Équipe",
       "start": "Liste de départ"
     },
-    "mode": { "aria": "Vue de l'étape", "story": "Récit · film et compte rendu", "results": "Résultats · liste complète" },
+    "mode": { "aria": "Vue de l'étape", "story": "Récit · film et compte rendu", "results": "Résultats · classement" },
     "hero": {
       "stageLocks": "L'étape {number} se verrouille à {time} · {countdown}",
       "locks": "Se verrouille à {time} · {countdown}",
@@ -616,8 +616,7 @@
       "riderLabel": "Coureur",
       "earlier": "Plus tôt",
       "later": "Plus tard",
-      "windowStatus": "Jours {first}-{last} sur {total}",
-      "gameDay": "Jour {day}"
+      "windowStatus": "Jours {first}-{last} sur {total}"
     },
     "lens": {
       "entries": "Engagements",
@@ -1303,6 +1302,11 @@
       "team_orders_work_with_break": "Un coureur qui roule pour le leader ne peut pas tenter l’échappée.",
       "team_orders_train_with_break": "Un coureur du train du sprint ne peut pas tenter l’échappée.",
 
+      "stage_plan_task_not_for_role": "Pas pour ce rôle.",
+      "stage_plan_train_after_breakaway": "Un coureur dans l'échappée ne peut pas lancer le sprint.",
+      "stage_plan_breakaway_not_first": "L'échappée ne peut être que sa première tâche.",
+      "stage_plan_too_many_legs": "Il peut avoir trois tâches au maximum.",
+      "stage_plan_terminal_not_last": "Aucune autre tâche ne peut suivre celle-ci.",
       "stage_plan_unknown_task": "L’une des tâches n’est pas disponible sur cette course. Choisis-en une autre et enregistre à nouveau.",
 
       "stage_plan_hunt_no_sprint": "Il n'y a pas de sprint intermédiaire sur sa partie de l'étape. Choisis une autre tâche ou déplace le point où il change de tâche.",

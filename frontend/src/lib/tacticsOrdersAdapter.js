@@ -110,10 +110,14 @@ export function orderForStage(context, stage, profileType = null) {
   );
 }
 
-/** Gem ÉN etapes overlay. Kaster med serverens fejlkode, så kortet kan vise den. */
-export async function saveTacticsCard({ raceId, stage, order: rawOrder, stagePlan = false }) {
+/** Kroppen for én etapes ordre: den samme, uanset om den gemmes alene eller sammen med rollerne (#9993). */
+export function tacticsCardBody({ order, stagePlan = false }) {
   // #7003: med etapeplanen udledes de gamle felter af kaeden (planen vinder over intentionen).
-  const order = stagePlan ? withStagePlanFields(rawOrder) : rawOrder;
+  return tacticsOrderPayload7864(stagePlan ? withStagePlanFields(order) : order, stagePlan);
+}
+
+/** Gem ÉN etapes overlay. Kaster med serverens fejlkode, så kortet kan vise den. */
+export async function saveTacticsCard({ raceId, stage, order, stagePlan = false }) {
   const headers = await authHeaders();
   if (!headers) throw new Error("not_authenticated");
   // TacticsCard.handleSave() fanger, rydder loading-tilstanden og viser
@@ -121,7 +125,7 @@ export async function saveTacticsCard({ raceId, stage, order: rawOrder, stagePla
   const res = await apiFetch(`${API}/api/races/${raceId}/team-orders/${stage}`, { // catch-ok: TacticsCard.handleSave()
     method: "PUT",
     headers,
-    body: JSON.stringify(tacticsOrderPayload7864(order, stagePlan)),
+    body: JSON.stringify(tacticsCardBody({ order, stagePlan })),
   });
   if (!res.ok) { // #5242, se fetchTeamOrders()
     const body = res.data || {};

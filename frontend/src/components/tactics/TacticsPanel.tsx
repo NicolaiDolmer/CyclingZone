@@ -28,7 +28,7 @@ const LockIcon = LockIconJs as unknown as (props: { size?: number; "aria-hidden"
 export interface TacticsPanelFooter {
   /** Låst etape: bunden er kun en linje, ingen knapper. */
   locked: boolean;
-  lockedNote: string;
+  lockedNote: ReactNode;
   badge: TacticsSaveBadge;
   badgeLabels: { saved: string; notSaved: string };
   /** Linjen ved mærket ("If you do nothing, they ride exactly this", fejl, delvist gem, konflikt). */

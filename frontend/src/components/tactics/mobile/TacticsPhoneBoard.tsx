@@ -19,6 +19,7 @@ import RiderNameCellJs from "../../rider/RiderNameCell.jsx";
 import { ChevronDownIcon as ChevronDownIconJs, LockIcon as LockIconJs, SortIcon as SortIconJs } from "../../ui/index.js";
 import { useDismiss } from "../../ui/useDismiss.js";
 import { RouteMatchPlate } from "../../planning/SquadTable.tsx";
+import { RoleNoteMark9993 } from "../RoleNote9993.tsx";
 import { COST_CLASS, DayLoadCell, TacticsWarningLine, type TacticsRiderRow } from "../TacticsRiderTable.tsx";
 import type { DayLoad } from "../tacticsV6cModel.ts";
 import PhoneSheet from "./PhoneSheet.tsx";
@@ -99,6 +100,7 @@ function Meta({ row, dayLoad }: { row: TacticsRiderRow; dayLoad: (l: DayLoad) =>
       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-cz-2">
         {row.lock?.on && <LockIcon size={11} aria-hidden="true" className="text-cz-accent-t" />}
         <span>{row.roleLabel}</span>
+        <RoleNoteMark9993 text={row.roleNote} />
         {row.routeMatch != null && <><span aria-hidden="true">·</span><RouteMatchPlate value={row.routeMatch} /></>}
       </span>
       {row.dayLoad && <DayLoadCell load={row.dayLoad} label={dayLoad} />}
@@ -193,6 +195,7 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
         {row.steps && <div className="flex flex-col gap-1">{label("orders.steps")}{row.steps}</div>}
         {row.extra && <div className="flex flex-col gap-1.5">{label("orders.extra")}<div className="flex flex-wrap gap-1.5">{row.extra}</div></div>}
         {row.note && <p className="m-0 text-2xs text-cz-3">{row.note}</p>}
+        <TacticsWarningLine text={row.roleNote} />
         <TacticsWarningLine text={row.warning} />
       </div>
     </PhoneSheet>
@@ -232,7 +235,7 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders }: Tacti
               <button
                 type="button"
                 aria-haspopup="dialog"
-                aria-label={t("phone.open", { name: row.name || "—" })}
+                aria-label={[t("phone.open", { name: row.name || "—" }), row.roleNote].filter(Boolean).join(". ")}
                 onClick={() => setOpenId(row.id)}
                 className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-0.5 text-left"
               >

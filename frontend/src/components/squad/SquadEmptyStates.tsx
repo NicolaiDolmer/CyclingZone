@@ -15,6 +15,8 @@ import { BikeIcon, CalendarIcon, FlagIcon, PodiumIcon } from "../ui/index.js";
 import { buttonClass } from "../ui/buttonStyles.js";
 import { EmptyState } from "./squadUi.ts";
 import type { YouthSquad } from "../../lib/youthSquadPages.ts";
+import { hasNoPlace, riderShortage, type YouthSeat } from "./youthJoinModel.ts";
+import { youthJoinHref } from "./youthRoutes.ts";
 
 const SECONDARY_SM = `${buttonClass({ variant: "secondary", size: "sm" })} inline-flex`;
 
@@ -41,17 +43,25 @@ const RACE_ICON: Record<YouthRaceTab, typeof CalendarIcon> = {
 // #5843: noPool = holdet har ingen pulje for truppen. Samme flade og ikon, men
 // en tekst der siger hvorfor, så en tom fane kan skelnes fra "ingen løb endnu".
 // #8931: onJoin = holdet kan få en gruppe; knappen fører til fanen Deltag i stedet for roadmappen.
-export function YouthRacesEmptyState({ squad, tab, noPool = false, onJoin }: { squad: YouthSquad; tab: YouthRaceTab; noPool?: boolean; onJoin?: () => void }) {
+// #9955: seat = holdets plads. Mangler truppen ryttere, siger teksten hvor mange; uden onJoin er
+// vejen til Deltag et link (siden Ungdomsløb har ikke fanen selv).
+export function YouthRacesEmptyState({ squad, tab, noPool = false, seat = null, onJoin }: { squad: YouthSquad; tab: YouthRaceTab; noPool?: boolean; seat?: YouthSeat | null; onJoin?: () => void }) {
   const { t } = useTranslation("squad");
   const Icon = RACE_ICON[tab];
+  const shortage = noPool ? riderShortage(seat) : null;
+  const action = () => {
+    if (noPool && onJoin) return <button type="button" onClick={onJoin} className={SECONDARY_SM}>{t("join.tab")}</button>;
+    if (noPool && hasNoPlace(seat)) return <Link to={youthJoinHref(squad)} className={SECONDARY_SM}>{t("join.tab")}</Link>;
+    return <Link to="/roadmap" className={SECONDARY_SM}>{t("empty.races.action")}</Link>;
+  };
+  const noPoolTitle = shortage ? t(shortage.title.key, shortage.title.params ?? {}) : t("youthRaces.noPool.title");
+  const noPoolText = [t(`youthRaces.noPool.${squad}`), ...(shortage ? [t(shortage.needs.key, shortage.needs.params ?? {})] : [])].join(" ");
   return (
     <EmptyState
       icon={<Icon size={26} aria-hidden="true" />}
-      title={noPool ? t("youthRaces.noPool.title") : t("empty.races.title")}
-      description={noPool ? t(`youthRaces.noPool.${squad}`) : t(`empty.races.${tab}.${squad}`)}
-      action={noPool && onJoin
-        ? <button type="button" onClick={onJoin} className={SECONDARY_SM}>{t("join.tab")}</button>
-        : <Link to="/roadmap" className={SECONDARY_SM}>{t("empty.races.action")}</Link>}
+      title={noPool ? noPoolTitle : t("empty.races.title")}
+      description={noPool ? noPoolText : t(`empty.races.${tab}.${squad}`)}
+      action={action()}
     />
   );
 }

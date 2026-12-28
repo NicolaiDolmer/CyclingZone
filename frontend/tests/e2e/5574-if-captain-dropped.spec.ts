@@ -18,13 +18,14 @@ const riders = [
 const HELPER = [{ task: "shelter_leader" }, { task: "tempo", from: { at: "kom", kom_index: 0 } }];
 const PLAN: Order = { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER }] };
 
-async function openTactics(page: Page, on: boolean, { language = "da", plan = PLAN, closesOnSave = false, closesOnFill = false, team = riders, events = null as object[] | null } = {}) {
+async function openTactics(page: Page, on: boolean, { language = "da", plan = PLAN, closesOnSave = false, closesOnFill = false, atomic = false, team = riders, events = null as object[] | null } = {}) {
   const done = events ? STAGE : 1; // med et løbsreferat er etapen kørt
   const race = {
     id: RACE_ID, name: "Tour des Alpes", race_type: "stage_race", race_class: "OtherWorldTourA", stages: 3, stages_completed: done,
     edition_year: 2026, status: "active", engine_rules_revision: "s5_profiles_v3", season: { id: "season-e2e", number: 1 },
   };
   const saved: Order[] = [];
+  const together: number[][] = []; // etaperne, hvis roller og ordrer kom i ét gem
   let order: Order = plan, open = on;
   let overrides: Array<{ stage_number: number; rider_id: string }> = [];
   const filled = new Map<number, Order>();
@@ -46,8 +47,15 @@ async function openTactics(page: Page, on: boolean, { language = "da", plan = PL
   await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
   await page.route(`**/api/races/${RACE_ID}/stage-roles`, (route) => {
     if (route.request().method() === "PUT") {
-      const body = route.request().postDataJSON() as { stages: number[]; overrides: typeof overrides };
+      const body = route.request().postDataJSON() as { stages: number[]; overrides: typeof overrides; orders?: Array<{ stage_number: number; order: Order }> };
       overrides = [...overrides.filter((o) => !body.stages.includes(o.stage_number)), ...body.overrides.filter((o) => body.stages.includes(o.stage_number))];
+      if (atomic && body.orders) { // #9993: serveren gemmer roller og ordrer samlet og siger, hvem valget mangler for
+        const mine = body.orders.find((o) => o.stage_number === STAGE);
+        if (mine) { saved.push(mine.order); order = without(mine.order); }
+        open = false;
+        together.push(body.stages);
+        return json(route, { ok: true, orders_saved: body.orders.map((o) => o.stage_number), omitted_if_captain_dropped: body.orders.flatMap((o) => o.order.riders.filter((r) => r.if_captain_dropped).map((r) => r.rider_id)) });
+      }
       return json(route, { ok: true });
     }
     return json(route, { enabled: true, intention_enabled: true, stages_completed: done, stage_count: 3, riders: team, overrides });
@@ -82,7 +90,7 @@ async function openTactics(page: Page, on: boolean, { language = "da", plan = PL
   await page.goto(`/races/${RACE_ID}?stage=${STAGE}&tab=tactics`);
   const panel = page.locator('[data-race-page-version="v6"]').getByTestId("race-tactics-tab");
   if (!events) await expect(panel).toBeVisible({ timeout: 15_000 });
-  return { panel, phone, saved };
+  return { panel, phone, saved, together };
 }
 
 async function openRider(page: Page, panel: Locator, phone: boolean, id: string): Promise<Locator> {
@@ -137,12 +145,18 @@ test("#5574: har alle hjælpere ordren, advarer siden om, at kaptajnen bliver al
   await shot(page, "advarsel", phone);
 });
 
-test("#5574: lukker reglen, mens siden er åben, siger siden det, og planen er gemt", async ({ page }) => {
-  const { panel, phone, saved } = await openTactics(page, true, { closesOnSave: true, plan: { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER, if_captain_dropped: "own_race" }] } });
+for (const atomic of [false, true]) test(`#5574: lukker reglen, mens siden er åben, siger siden det, og planen er gemt (${atomic ? "samlet gem" : "hver for sig"})`, async ({ page }) => {
+  const { panel, phone, saved, together } = await openTactics(page, true, { closesOnSave: true, atomic, plan: { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER, if_captain_dropped: "own_race" }] } });
   const orders = await openRider(page, panel, phone, "r2");
   await (phone ? orders : panel.locator("[data-tactics-rider=r2]")).getByRole("button", { name: /^(Let|Hård)/ }).filter({ visible: true }).first().click();
+  if (atomic) { // kun et nyt rollevalg sender rollerne, og så følger ordren med i samme gem
+    if (phone) { await page.keyboard.press("Escape"); await expect(orders).toHaveCount(0); await openRider(page, panel, phone, "r3"); }
+    await (phone ? orders : panel.locator("tr[data-tactics-rider=r3]")).getByRole("button", { name: "Hjælper", exact: true }).first().click();
+    await (phone ? orders : panel.locator("tr[data-tactics-rider=r3]").locator("xpath=following-sibling::tr[1]")).getByRole("button", { name: /^Fri rolle/ }).filter({ visible: true }).first().click();
+  }
   await (phone ? orders : panel).getByRole("button", { name: /^Gem etape 2/ }).filter({ visible: true }).first().click();
   await expect.poll(() => saved.length).toBe(1);
+  expect(together.length, "roller og ordre i samme gem").toBe(atomic ? 1 : 0);
   await expect(page.getByText('"Hvis kaptajnen er sat" gælder ikke i dette løb.', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(field(page.locator("body"))).toHaveCount(0);
   await shot(page, "lukket", phone);

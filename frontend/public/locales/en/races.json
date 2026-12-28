@@ -14,7 +14,7 @@
       "team": "Team",
       "start": "Start list"
     },
-    "mode": { "aria": "Stage view", "story": "Story · film and report", "results": "Results · full list" },
+    "mode": { "aria": "Stage view", "story": "Story · film and report", "results": "Results · placings" },
     "hero": {
       "stageLocks": "Stage {number} locks at {time} · {countdown}",
       "locks": "Locks at {time} · {countdown}",
@@ -597,8 +597,7 @@
       "riderLabel": "Rider",
       "earlier": "Earlier",
       "later": "Later",
-      "windowStatus": "Days {first}-{last} of {total}",
-      "gameDay": "Day {day}"
+      "windowStatus": "Days {first}-{last} of {total}"
     },
     "lens": {
       "entries": "Entries",
@@ -1284,6 +1283,11 @@
       "team_orders_work_with_break": "A rider who works for the leader cannot try the break.",
       "team_orders_train_with_break": "A rider in the lead-out train cannot try the break.",
 
+      "stage_plan_task_not_for_role": "Not for this role.",
+      "stage_plan_train_after_breakaway": "A rider in the break can't lead out the sprint.",
+      "stage_plan_breakaway_not_first": "The break can only be his first task.",
+      "stage_plan_too_many_legs": "He can have three tasks at most.",
+      "stage_plan_terminal_not_last": "No other task can follow this one.",
       "stage_plan_unknown_task": "One of the tasks isn't available in this race. Pick another task and save again.",
 
       "stage_plan_hunt_no_sprint": "There is no intermediate sprint on his part of the stage. Pick another task, or move the point where he switches task.",

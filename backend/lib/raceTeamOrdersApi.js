@@ -167,6 +167,8 @@ export function validateTeamOrder({
   roleByRider = new Map(),
   // #7317: etapens profiltype. null/ukendt = ingen profilgate (som foer).
   profileType = null,
+  // #9993: udgaaede ryttere. Deres raekker kan ikke rettes og maa ikke spaerre for resten af holdet.
+  abandonedRiderIds = new Set(),
 }) {
   if (raceCompleted) return { ok: false, errors: ["team_orders_race_completed"] };
   if (!Number.isInteger(stageNumber) || stageNumber < 1 || stageNumber > stageCount) {
@@ -214,7 +216,7 @@ export function validateTeamOrder({
   for (const r of riders) {
     if (![undefined, null, IF_CAPTAIN_DROPPED_OWN_RACE].includes(r?.[IF_CAPTAIN_DROPPED_FIELD])) { errors.push("team_orders_invalid_if_captain_dropped"); break; }
   }
-  const planError = stagePlan ? validateRiderPlans(riders, stagePlan) : null; // #7003
+  const planError = stagePlan ? validateRiderPlans(riders, stagePlan, abandonedRiderIds) : null; // #7003
   if (planError) errors.push(planError);
   // #4632: femtrins-intentionen — se raceStageRolesApi.js. Begge skrivestier
   // deler ET vokabular (VALID_EFFORTS_FIVE_STEP) saa de aldrig kan diverge.
@@ -241,7 +243,7 @@ export function validateTeamOrder({
   // (de gamle felter udledes af kaeden ved gem), ikke af body-felterne.
   const teamHasSprintCaptain = [...roleByRider.values()].includes("sprint_captain");
   for (const r of riders) {
-    if (stagePlan && Array.isArray(r?.plan) && r.plan.length) continue;
+    if ((stagePlan && Array.isArray(r?.plan) && r.plan.length) || abandonedRiderIds.has(r?.rider_id)) continue;
     const opposite = oppositeOrderError(r, roleByRider.get(r?.rider_id), { teamHasSprintCaptain });
     if (opposite) { errors.push(opposite); break; }
   }

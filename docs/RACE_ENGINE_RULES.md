@@ -600,6 +600,16 @@ Alle led er 0 på `normal`, så et felt hvor alle kører `normal` er bit-uændre
 
 **Hurtigvalg på v6c-vejetaper (#8356, ejer 18/11).** Let, Normal og Hård sætter rollens kendte opgave i kladden via etapeplanen. Kun ens naboled slås sammen. Andre udløsere og slutopgaver bevares. Et ugyldigt valg er utilgængeligt med en forklaring. Den eksisterende Gem-knap sender planen. Kolonnen I dag viser opgaverne fra start til finale i rækkefølge. En betinget ordre ved afsætning står i ordredetaljerne.
 
+**Planen følger rollen, når den gemmes ([#9993](https://github.com/NicolaiDolmer/CyclingZone/issues/9993), ejer 28/12).** På taktikfanen kan en rytter ikke stå med en plan, hans rolle ikke må køre:
+- *Rollens forslag tager over.* Passer den gemte plan ikke til rollen, skifter kladden straks til rollens forslag (`suggestStagePlan`). Det er den ene undtagelse fra, at forslaget kun er et forslag: her bliver det gemt som rytterens plan ved næste gem. En plan, der stadig passer, røres aldrig.
+- *Kun den ordre, der ikke passer.* Har rytteren ingen plan, og gør rolleskiftet hans ordre om udbrud eller leadout umulig, bliver kun den ordre slået fra.
+- *Intet skifter i stilhed.* En note ved rytteren siger før gem, hvad der er skiftet, og på hvilke etaper.
+- *Tilbage før gem.* Skiftes rollen tilbage før gem, kommer spillerens egen plan og ordre igen.
+- *Samlet gem.* Roller og ordrer kontrolleres mod de nye roller, før noget skrives, og gemmes samlet: alt eller intet (`save_race_tactics_plan_9993`). Mangler funktionen i databasen, gemmes de efter hinanden som før.
+- *Udgåede ryttere* og deres gemte planer røres ikke og spærrer ikke for resten af holdet.
+
+Reglen gælder kun gem fra taktikfanen. Motoren og allerede gemte planer er uændrede. Kode: `frontend/src/lib/roleChangePlans9993.ts`, `backend/lib/tacticsPlanSave9993.ts`. Test: `roleChangePlans9993.test.ts`, `tacticsPlanSave9993.test.ts`, `tacticsPlanSave9993.pglite.test.ts`.
+
 **Vælg hvornår (kontakt `choose_when_7417` off, [#7417](https://github.com/NicolaiDolmer/CyclingZone/issues/7417), ejer 23/12).** På taktiksiden kan hvert af de to første felter i en rytters ordrer slutte ved en hvilken som helst stigning eller ved de sidste 10 km. Kun formularen er ny; den gemte plan, serverens kontrol og motoren er uændrede. Reglerne bor i `frontend/src/components/tactics/chooseWhen7417.ts`:
 - *Urørt er som i dag.* Uden et valg viser og gemmer siden samme plan som med kontakten slukket.
 - *Stedet hører til rytteren.* Hver rytter viser sin egen plans skift, også når alle ordrer er åbne på telefon.

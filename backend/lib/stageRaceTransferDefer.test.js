@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   getRidersInActiveStageRace,
@@ -192,6 +193,27 @@ test("flush: parkeret deltager flyttes pending_team_id → team_id + notificeres
   assert.equal(event.rider_id, "A");
   assert.equal(event.to_team_id, "T2");
   assert.equal(event.reason, "stage_race_deferred_flush");
+});
+
+// #9955: ankomstbeskeden siger, hvilken trup rytteren er på. Kendes truppen ikke, bruges den gamle tekst.
+test("flush: ankomstbeskeden nævner rytterens trup", async () => {
+  for (const [squad, code] of [["senior", "messageSenior"], ["u23", "messageU23"], ["junior", "messageJunior"], [undefined, "message"]]) {
+    const supa = makeSupabase({
+      raceEntries: [{ rider_id: "A" }],
+      parkedRiders: [{ id: "A", firstname: "Alpha", lastname: "Rider", pending_team_id: "T2", squad }],
+      activeRaces: [{ id: "R1" }],
+    });
+    await flushDeferredTransfersForRace(supa, { id: "R1", race_type: "stage_race", name: "Tour" }, { notifyTeamOwner: supa._notify });
+    const metadata = supa._spy.notifies[0][5];
+    assert.equal(metadata.messageCode, `notif.riderArrived.${code}`);
+    assert.deepEqual(metadata.messageParams, { riderName: "Alpha Rider", reason: "tourFinished", raceName: "Tour" });
+  }
+});
+
+test("#9955 begge veje til en ankomst læser rytterens trup", () => {
+  for (const file of ["./stageRaceTransferDefer.js", "./deferredTransferHealSweep.js"]) {
+    assert.match(readFileSync(new URL(file, import.meta.url), "utf8"), /select\("id, firstname, lastname, pending_team_id, squad"\)/, file);
+  }
 });
 
 test("flush: overlap-guard — rytter stadig i et ANDET aktivt etapeløb flushes IKKE", async () => {

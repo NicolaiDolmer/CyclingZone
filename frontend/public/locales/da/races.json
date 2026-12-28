@@ -14,7 +14,7 @@
       "team": "Hold",
       "start": "Startliste"
     },
-    "mode": { "aria": "Etapens visning", "story": "Historie · film og referat", "results": "Resultater · hele listen" },
+    "mode": { "aria": "Etapens visning", "story": "Historie · film og referat", "results": "Resultater · placeringer" },
     "hero": {
       "stageLocks": "Etape {number} låses kl. {time} · {countdown}",
       "locks": "Låses kl. {time} · {countdown}",
@@ -597,8 +597,7 @@
       "riderLabel": "Rytter",
       "earlier": "Før",
       "later": "Senere",
-      "windowStatus": "Dage {first}-{last} af {total}",
-      "gameDay": "Dag {day}"
+      "windowStatus": "Dage {first}-{last} af {total}"
     },
     "lens": {
       "entries": "Udtagelser",
@@ -1284,6 +1283,11 @@
       "team_orders_work_with_break": "En rytter der arbejder for lederen, kan ikke forsøge udbrud.",
       "team_orders_train_with_break": "En rytter i leadout-toget kan ikke forsøge udbrud.",
 
+      "stage_plan_task_not_for_role": "Ikke for denne rolle.",
+      "stage_plan_train_after_breakaway": "En rytter i udbruddet kan ikke trække spurten.",
+      "stage_plan_breakaway_not_first": "Udbruddet kan kun være hans første opgave.",
+      "stage_plan_too_many_legs": "Han kan højst have tre opgaver.",
+      "stage_plan_terminal_not_last": "Der kan ikke stå en opgave efter den her.",
       "stage_plan_unknown_task": "En af opgaverne findes ikke i dette løb. Vælg en anden opgave, og gem igen.",
 
       "stage_plan_hunt_no_sprint": "Der er ingen mellemspurt på hans del af etapen. Vælg en anden opgave, eller flyt det sted, hvor han skifter opgave.",
