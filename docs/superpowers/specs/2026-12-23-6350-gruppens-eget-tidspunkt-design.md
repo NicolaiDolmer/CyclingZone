@@ -49,7 +49,7 @@ En fast sammenligning med begge kontakter tændt fandt disse steder. De er rette
 - **Mærket "Dig"** står ét sted: lige efter hændelsens sætning. Egne ryttere står stadig sidst (2A).
 - **Streg og tid:** hver besked har sin streg, og tiden står altid, når den er kendt. Kun kilometeren er skjult, når den er den samme som på linjen før.
 - **Grupperækken:** navn og tid på første linje, egne ryttere og "efter ..." på den næste. Intet skæres af. En række, der kan foldes ud, har samme pil som jagten.
-- **Listen er rolig:** mens filmen spiller, bliver gruppelisten aldrig lavere, så referatet under den ikke hopper. Når filmen stopper, passer højden igen.
+- **Listen er rolig:** mens filmen spiller, bliver gruppelisten aldrig lavere, så referatet under den ikke hopper. Stopper man den, bliver teksten stående. Højden passer igen, når man selv flytter filmen, eller siden får en ny bredde.
 - **Uden tid:** står kilometeren allerede på linjen før, siger linjen "Ikke målt" i stedet for at stå tom. Kender loggen stedet, men er dens tid umulig, siger linjen stadig stedet, men ikke hvor langt bagude.
 - **Efter vinderen:** skyderen står allerede yderst. Et tryk dér eller End viser resten af meldingerne.
 - **Jagtens række** viser filmens afstand og hvem den er målt til, som de andre rækker. Det målte hul står i udfoldningen.

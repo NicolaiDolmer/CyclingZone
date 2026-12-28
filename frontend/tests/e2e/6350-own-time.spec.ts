@@ -355,8 +355,23 @@ test("#6350: while the film plays, the group list never shrinks, so the report b
   }
   expect(Math.min(...seen.map((step) => step.rows)), "a group disappears on the way").toBeLessThan(Math.max(...seen.map((step) => step.rows)));
   for (let i = 1; i < seen.length; i++) expect(seen[i].height, JSON.stringify(seen.slice(0, i + 1))).toBeGreaterThanOrEqual(seen[i - 1].height);
+  // Man stopper for at læse, så teksten bliver stående. Først når man selv flytter filmen, passer listen igen til sit indhold.
+  const kept = seen.at(-1)?.height;
   await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(page.getByRole("button", { name: /^Play/ })).toBeVisible();
+  expect(await height()).toBe(kept);
+  await slider.fill("79");
   await expect.poll(() => list.evaluate((el) => (el as HTMLElement).style.minHeight)).toBe("");
+});
+
+for (const own of [false, true]) test(`#6350: the groups stand in two equally wide columns when there is room · switch ${own ? "on" : "off"}`, async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop-chromium", "a phone has one column");
+  const { slider, groups } = await openFilm(page, mistvale(twoPlaces()), { own });
+  await slider.fill("66");
+  await expect(groups.nth(1)).toBeVisible();
+  const [left, right] = await Promise.all([groups.nth(0).boundingBox(), groups.nth(1).boundingBox()]);
+  expect(Math.round(left?.y ?? 0), "side by side").toBe(Math.round(right?.y ?? 1));
+  expect(Math.abs((left?.width ?? 0) - (right?.width ?? 99))).toBeLessThan(1.5);
 });
 
 test("#6350: behind the winner, Play goes on from message to message instead of starting over", async ({ page }) => {

@@ -260,12 +260,27 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: report?.chapters ?? highlights }), [D, climbs, profile, report, highlights]);
   const filmBelowFinish = useRef(false);
   const groupList = useRef<HTMLUListElement>(null);
-  // #6350: mens filmen spiller, holder gruppelisten sin højde, når en gruppe forsvinder. Ellers hopper det, man læser nedenunder.
+  // #6350: mens filmen spiller, og når man stopper den for at læse, holder gruppelisten sin højde.
+  // Ellers hopper det, man læser nedenunder. Højden slippes, når man selv flytter filmen, eller siden får en ny bredde.
+  const filmWas = useRef({ playing, km, passageCursor });
   useLayoutEffect(() => {
-    const list = groupList.current;
+    const list = groupList.current, was = filmWas.current;
+    filmWas.current = { playing, km, passageCursor };
     if (!list || !clock) return;
-    list.style.minHeight = playing ? `${Math.max(parseFloat(list.style.minHeight) || 0, list.offsetHeight)}px` : "";
+    if (playing || was.playing) list.style.minHeight = `${Math.max(parseFloat(list.style.minHeight) || 0, list.offsetHeight)}px`;
+    else if (km !== was.km || passageCursor !== was.passageCursor) list.style.minHeight = "";
   });
+  useEffect(() => {
+    if (!clock) return undefined;
+    let width = window.innerWidth;
+    const release = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      if (groupList.current) groupList.current.style.minHeight = "";
+    };
+    window.addEventListener("resize", release);
+    return () => window.removeEventListener("resize", release);
+  }, [clock]);
   useEffect(() => {
     if (!spoiler.active) { filmBelowFinish.current = false; return; }
     if (!filmAtFinish(km, D)) { filmBelowFinish.current = true; return; }
@@ -436,7 +451,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
             </p>
           )}
           {shown.length > 0 && (
-            <ul ref={groupList} className={`m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2${clock ? " content-start" : ""}`}>
+            <ul ref={groupList} className={"m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2" + (clock ? " content-start" : "")}>
               {shown.map((g) => {
                 const turn = chaseDetail(visibleTurns, g, km, clock ? time : null);
                 const turnGap = clock ? null : turn?.frontGap ?? null; // på filmens ur står det målte hul i udfoldningen, ikke på rækken
