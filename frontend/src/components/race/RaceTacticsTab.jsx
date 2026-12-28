@@ -772,12 +772,24 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   function undoLast() {
     const back = undoNote?.snapshot;
     if (!back || saving) return;
-    setDraftMatrix(back.draftMatrix);
-    setOrdersByStage(back.ownOrders);
-    setWantedWhen(back.wantedWhen);
-    setEffortMemory(back.effortMemory);
-    setReadyChoice(back.readyChoice);
-    setBulkDrafts(back.bulkDrafts);
+    if (undoNote.reloaded) {
+      // Det gemte er hentet på ny: kun de kasserede etaper, der stadig er åbne, må ændres.
+      const open = undoNote.stages.filter((sn) => editableStages.includes(sn));
+      const pick = (all) => Object.fromEntries(open.filter((sn) => all?.[sn] !== undefined).map((sn) => [sn, all[sn]]));
+      const ofStages = (all) => Object.fromEntries(Object.entries(all).filter(([id]) => open.includes(Number(id.split(":")[0]))));
+      setDraftMatrix((now) => ({ ...now, ...pick(back.draftMatrix) }));
+      setOrdersByStage((now) => ({ ...now, ...pick(back.ownOrders) }));
+      setWantedWhen(ofStages(back.wantedWhen));
+      setEffortMemory(ofStages(back.effortMemory));
+      setBulkDrafts(pick(back.bulkDrafts));
+    } else {
+      setDraftMatrix(back.draftMatrix);
+      setOrdersByStage(back.ownOrders);
+      setWantedWhen(back.wantedWhen);
+      setEffortMemory(back.effortMemory);
+      setReadyChoice(back.readyChoice);
+      setBulkDrafts(back.bulkDrafts);
+    }
     setUndoNote(null);
     moved(undoNote.action);
     setStatus("idle");
@@ -786,7 +798,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   function putRidersBack(entries) {
     const rows = new Map(entries.map((e) => [e.row.rider_id, e.row]));
     detachBulkStages([activeStage]);
-    const next = { ...ownOrders, [activeStage]: writeShown9993(ownOrders[activeStage], order, { ...order, riders: (order.riders ?? []).map((r) => rows.get(r.rider_id) ?? r) }) };
+    const written = writeShown9993(ownOrders[activeStage], order, { ...order, riders: (order.riders ?? []).map((r) => rows.get(r.rider_id) ?? r) });
+    // #9993: skjulte rollen hans egen plan, før han trykkede, er det den, der skal ligge i kladden igen.
+    const drafts = new Map(entries.filter((e) => e.draft).map((e) => [e.row.rider_id, e.draft]));
+    const next = { ...ownOrders, [activeStage]: drafts.size ? { ...written, riders: (written.riders ?? []).map((r) => drafts.get(r.rider_id) ?? r) } : written };
     setOrdersByStage(next);
     setWantedWhen((all) => {
       const kept = { ...all };
@@ -820,7 +835,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     let stages = [...new Set([...manualDraftStages, ...Object.keys(bulkDrafts).map(Number)])].sort((a, b) => a - b);
     const snapshot = undoSnapshot();
     let saved = { matrix: initialMatrix, orders: initialOrdersByStage };
-    if (status === "error" || status === "partial") {
+    // Også når spilleren har ændret noget efter det gem: en etape uden kendt grundlag kan ikke stilles tilbage herfra.
+    const reloaded = status === "error" || status === "partial" || (showOrders && stages.some((sn) => initialOrdersByStage[sn] == null));
+    if (reloaded) {
       // Et gem uden sikkert svar: det sidst gemte hentes, før siden siger, at det er det, man ser.
       const before = status;
       setReloadFailed(false);
@@ -834,6 +851,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       setOrdersByStage(saved.orders);
       setBulkDrafts({});
       setReadyChoice(null);
+      setEffortMemory({});
     }
     setWantedWhen({});
     setOpenRiderId(null);
@@ -843,7 +861,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setReloadFailed(false);
     if (!stages.length) { setStatus("saved"); return; }
     setStatus("idle");
-    setUndoNote({ action: "discard", stages, stage: activeStage, matrix: saved.matrix, orders: saved.orders, base: saved.orders, snapshot });
+    setUndoNote({ action: "discard", reloaded, stages, stage: activeStage, matrix: saved.matrix, orders: saved.orders, base: saved.orders, snapshot });
     moved("discard");
   }
 
@@ -1769,7 +1787,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             const withAttack = attackPlace ? planWithAttack7884(next, attackPlace, planRoute) : null;
             const write = (o) => (withAttack ? setRiderPlan7884(o, id, withAttack) : setRiderPlan(o, id, next));
             if (row) {
-              const remembered = rememberEffort({ memory, before: row, after: write({ riders: [row] }).riders[0], shown: level, team: medium, role, route: planRoute, wanted, pick: picked });
+              const remembered = rememberEffort({ memory, before: row, draft: ownOrders[activeStage]?.riders?.find((r) => r.rider_id === id) ?? null, after: write({ riders: [row] }).riders[0], shown: level, team: medium, role, route: planRoute, wanted, pick: picked });
               setEffortMemory((all) => ({ ...all, [whenId]: remembered }));
             }
             updateOrder(write);

@@ -17,6 +17,8 @@ export type UndoRider = { rider_id: string; plan?: unknown; locked?: boolean; lo
 /** Rytteren, som han var, før han fik Let, Normal eller Hård. */
 export interface EffortMemory {
   row: UndoRider;
+  /** Hans egen række i kladden, når rollen skjulte dens plan (#9993). Den kommer igen, hvis rollen skiftes tilbage. */
+  draft: UndoRider | null;
   role: StagePlanRole;
   /** Havde han sine egne ordrer (ikke holdets plan og ikke rollens forslag)? */
   own: boolean;
@@ -44,9 +46,11 @@ export function memoryHolds(memory: EffortMemory | null | undefined, row: UndoRi
 }
 
 /** Det, der skal huskes efter et tryk. Null = han havde kun et af de tre valg, så der er intet at hente. */
-export function rememberEffort({ memory, before, after, shown, team, role, route, wanted, pick }: {
+export function rememberEffort({ memory, before, draft = null, after, shown, team, role, route, wanted, pick }: {
   memory: EffortMemory | null | undefined;
   before: UndoRider;
+  /** Rytterens række i kladden før trykket; `before` er den, der vises. */
+  draft?: UndoRider | null;
   after: UndoRider;
   /** Det af de tre valg, der lyser før trykket (null = intet). */
   shown: QuickEffort | null;
@@ -60,8 +64,9 @@ export function rememberEffort({ memory, before, after, shown, team, role, route
   if (memoryHolds(memory, before)) return { ...memory, ...mark, place: attackPlaceKey7884(legsOf(before)) === memory.place ? mark.place : memory.place };
   const legs = bare(before);
   // Egne ordrer kan også lyse som Let, Normal eller Hård (fx i læ og roligt i mål): så er de stadig hans egne.
-  if (shown && key(legs) === key(applyQuickEffort(team, role, shown, route).legs)) return null;
-  return { row: before, role, own: legs !== null && key(legs) !== key(team ? [...team] : null), team: key(team ? [...team] : null), wanted, ...mark };
+  const hidden = draft && key(legsOf(draft)) !== key(legsOf(before)) ? draft : null;
+  if (!hidden && shown && key(legs) === key(applyQuickEffort(team, role, shown, route).legs)) return null;
+  return { row: before, draft: hidden, role, own: legs !== null && key(legs) !== key(team ? [...team] : null), team: key(team ? [...team] : null), wanted, ...mark };
 }
 
 /** Rytterens række uden hans valg af indsats, og hvad han så kører efter. */
@@ -74,7 +79,7 @@ export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, pla
   route: StagePlanRoute;
   places: StagePlaces7884 | null;
   roleDefault: Record<string, unknown> | null;
-}): { row: UndoRider; back: "own" | "team" | "role"; wanted: readonly string[] | null } {
+}): { row: UndoRider; draft?: UndoRider | null; back: "own" | "team" | "role"; wanted: readonly string[] | null } {
   const placeKey = attackPlaceKey7884(legsOf(row));
   const place = placeKey ? places?.places.find((p) => p.key === placeKey) ?? null : null;
   const fingerprint = places?.fingerprint ?? null;
@@ -93,7 +98,7 @@ export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, pla
     if (usable) {
       const moved = placeKey !== memory.place;
       const roleMayAttack = sameRole || attackPlaceKey7884(legsOf(memory.row)) === null;
-      if (!moved && roleMayAttack) return { row: lock(memory.row), back: memory.own ? "own" : back, wanted: memory.wanted };
+      if (!moved && roleMayAttack) return { row: lock(memory.row), draft: memory.draft && lock(memory.draft), back: memory.own ? "own" : back, wanted: memory.wanted };
       const base = legs ?? (place && team ? [...team] : null);
       const plan = base && place ? planWithAttack7884(base, place, route) ?? base : base;
       return { row: lock(withAttackRoute7884({ ...memory.row, plan }, fingerprint)), back: memory.own ? "own" : back, wanted: memory.wanted };

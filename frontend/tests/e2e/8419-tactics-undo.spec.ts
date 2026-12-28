@@ -138,6 +138,30 @@ test("rytterens egne ordrer kommer tilbage, til der er gemt", async ({ page }) =
   await expect(step(page, id, HARD)).toHaveAttribute("title", /rolle/);
 });
 
+test("en plan, rollen har skjult, er der stadig efter tryk igen og rollen tilbage", async ({ page }) => {
+  const own = [{ task: "shelter_leader" }, { task: "ride_in", from: { at: "final_km" } }];
+  const { state, riders } = await setup(page, RACE);
+  const { rider_id: id, name } = riders[1];
+  state.orders.set(1, { breakaway_stance: "neutral", riders: riders.map((r: { rider_id: string }) => ({ rider_id: r.rider_id, plan: r.rider_id === id ? own : null })) });
+  await openBench(page);
+  const before = await row(page, id).innerText();
+  const pickRole = async (from: string, to: RegExp) => {
+    if (phone()) await row(page, id).getByRole("button").first().click();
+    const card = phone() ? page.getByRole("dialog").last() : page.locator("tr[data-tactics-rider]").filter({ hasText: name });
+    await card.getByRole("button", { name: from, exact: true }).first().click();
+    const picker = phone() ? card : card.locator("xpath=following-sibling::tr[1]");
+    await picker.getByRole("button", { name: to }).filter({ visible: true }).first().click();
+    if (phone()) await page.keyboard.press("Escape");
+  };
+  await pickRole("Hjælper", /^Fri rolle/);
+  await step(page, id, EASY).click();
+  await pause(page);
+  await step(page, id, EASY).click();
+  await pickRole("Fri rolle", /^Hjælper/);
+  expect(await row(page, id).innerText()).toBe(before);
+  await expect(saveButton(page)).toBeDisabled();
+});
+
 test("sæt alle tilbage og Fortryd; låste ryttere røres ikke", async ({ page }) => {
   const { riders } = await setup(page, RACE);
   await openBench(page);
@@ -282,6 +306,37 @@ test("er et gem usikkert, hentes det gemte, før der står kasseret", async ({ p
   await read;
   await expect(discard(page).getByRole("status")).toContainText("Etape 1 kasseret");
   await pressed(step(page, id, EASY), false);
+});
+
+test("en ændring efter et usikkert gem: Kassér henter stadig det gemte, og Fortryd rører kun den etape", async ({ page }) => {
+  const { state, riders } = await setup(page, RACE);
+  await openBench(page);
+  const id = riders[1].rider_id;
+  await step(page, id, EASY).click();
+  state.failPut = true;
+  await saveButton(page).click();
+  await expect(discard(page).getByRole("button", { name: /^Kassér/ })).toBeEnabled({ timeout: 15000 });
+  await step(page, riders[2].rider_id, HARD).click();
+  // Imens er etape 2 gemt fra et andet sted, og etape 1 har fået en anden plan.
+  const plan = (task: string) => ({ chase_intent: "situational", riders: riders.map((r) => ({ rider_id: r.rider_id, effort: "normal", try_break: false, leadout: false, plan: [{ task }] })) });
+  state.orders.set(1, plan("stay_sheltered")); state.marks.add(1);
+  state.orders.set(2, plan("stay_sheltered")); state.marks.add(2);
+  const read = page.waitForRequest((r) => r.method() === "GET" && r.url().includes("/team-orders"));
+  await discard(page).getByRole("button", { name: /^Kassér/ }).click();
+  await read;
+  await expect(discard(page).getByRole("status")).toContainText("Etape 1 kasseret");
+  await pressed(step(page, riders[2].rider_id, EASY), true);
+  await expect(saveButton(page)).toBeDisabled();
+  await pause(page);
+  await discard(page).getByRole("button", { name: "Fortryd" }).click();
+  await pressed(step(page, riders[2].rider_id, HARD), true);
+  state.failPut = false;
+  state.calls.length = 0;
+  await saveButton(page).click();
+  await expect(saveButton(page)).toBeDisabled();
+  expect(state.calls.filter((c) => c.kind === "orders").map((c) => c.stage)).toEqual([1]);
+  await pickStage(page, 2);
+  await pressed(step(page, id, EASY), true);
 });
 
 test("telefon: rytterens ark kan trykke igen, og Kassér står der ikke", async ({ page }) => {
