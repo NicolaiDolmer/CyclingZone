@@ -93,7 +93,8 @@
     "quickInvalidPlan": "Deze keuze maakt het ritplan ongeldig.",
     "trainSelf": "Hij is de sprinter.",
     "noRoadOrders": "Geen wegorders in een tijdrit.",
-    "followTeam": "Teamplan volgen"
+    "followTeam": "Teamplan volgen",
+    "followRole": "Zijn rol volgen"
   },
   "short": {
     "stay_sheltered": "Uit de wind",
@@ -206,5 +207,30 @@
     "category": "Categorie {category}",
     "km": "km {km}",
     "noRoom": "Dan verdwijnt de taak ertussen."
+  },
+  "undo": {
+    "all": {
+      "team": "Alles terug naar plan",
+      "role": "Alles terug naar rol",
+      "normal": "Alles op Normaal"
+    },
+    "done": {
+      "team": "{count, plural, one {# renner terug naar het teamplan} other {# renners terug naar het teamplan}}",
+      "role": "{count, plural, one {# renner terug naar zijn rol} other {# renners terug naar hun rol}}",
+      "normal": "{count, plural, one {# renner op Normaal} other {# renners op Normaal}}"
+    },
+    "doneShort": "{count} teruggezet",
+    "undo": "Ongedaan maken",
+    "discard": "Negeren",
+    "discardTactics": "Tactiek negeren",
+    "discarded": "Etappe {stages} genegeerd",
+    "discardedOneDay": "Tactiek genegeerd",
+    "discardedShort": "Genegeerd",
+    "again": {
+      "own": "Druk nog eens om zijn eigen orders terug te halen",
+      "team": "Druk nog eens om het teamplan te volgen",
+      "role": "Druk nog eens om op zijn rol te rijden",
+      "normal": "Druk nog eens om naar Normaal te gaan"
+    }
   }
 }

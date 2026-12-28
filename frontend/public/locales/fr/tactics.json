@@ -93,7 +93,8 @@
     "quickInvalidPlan": "Ce choix rendrait le plan d’étape invalide.",
     "trainSelf": "C'est lui le sprinteur.",
     "noRoadOrders": "Pas de consignes de route en contre-la-montre.",
-    "followTeam": "Suivre le plan d'équipe"
+    "followTeam": "Suivre le plan d'équipe",
+    "followRole": "Suivre son rôle"
   },
   "short": {
     "stay_sheltered": "Abrité",
@@ -206,5 +207,30 @@
     "category": "Catégorie {category}",
     "km": "km {km}",
     "noRoom": "La tâche entre les deux disparaîtrait."
+  },
+  "undo": {
+    "all": {
+      "team": "Tout remettre au plan",
+      "role": "Tout remettre au rôle",
+      "normal": "Tout mettre en Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# coureur remis au plan d'équipe} other {# coureurs remis au plan d'équipe}}",
+      "role": "{count, plural, one {# coureur remis à son rôle} other {# coureurs remis à leur rôle}}",
+      "normal": "{count, plural, one {# coureur mis en Normal} other {# coureurs mis en Normal}}"
+    },
+    "doneShort": "{count, plural, one {# remis} other {# remis}}",
+    "undo": "Rétablir",
+    "discard": "Annuler",
+    "discardTactics": "Annuler la tactique",
+    "discarded": "Étape {stages} annulée",
+    "discardedOneDay": "Tactique annulée",
+    "discardedShort": "Annulé",
+    "again": {
+      "own": "Appuie encore pour retrouver ses propres consignes",
+      "team": "Appuie encore pour suivre le plan d'équipe",
+      "role": "Appuie encore pour courir selon son rôle",
+      "normal": "Appuie encore pour passer en Normal"
+    }
   }
 }

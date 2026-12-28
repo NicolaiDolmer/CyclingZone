@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Undo in tactics",
+        "body": "Press Easy, Normal or Hard again to remove the choice. Until you save, your rider gets his own orders back. You can also set all riders back to the team plan at once, or discard everything you haven't saved. Changed your mind? Press Undo."
+      },
+      "da": {
+        "title": "Fortryd i taktikken",
+        "body": "Tryk på Let, Normal eller Hård igen for at fjerne valget. Indtil du gemmer, får rytteren sine egne ordrer tilbage. Du kan også sætte alle ryttere tilbage til holdets plan på én gang eller kassere alt det, du ikke har gemt. Fortryder du, så tryk på Fortryd."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { applyQuickEffort } from "./quickEffort8356.ts";
+import { memoryHolds, rememberEffort, stageListText, teamPlanBehindEfforts, withoutEffort, type UndoRider } from "./tacticsUndo8419.ts";
+import { planWithAttack7884, stagePlaces7884 } from "./longAttack7884Model.ts";
+import type { StagePlanLeg, StagePlanRole, StagePlanRoute } from "../race/StagePlanModel.ts";
+
+const route = { profile_type: "mountain", distance_km: 150, climbs: [{ index: 0, crest_km: 60, foot_km: 50, category: "1" }] } as unknown as StagePlanRoute;
+const legs = (...l: unknown[]) => l as StagePlanLeg[];
+const own = legs({ task: "shelter_leader" }, { task: "ride_in", from: { at: "final_km" } });
+const team = legs({ task: "tempo" });
+const rider = (plan: unknown, extra = {}): UndoRider => ({ rider_id: "a", effort: "normal", plan, ...extra });
+const press = (memory: ReturnType<typeof rememberEffort>, before: UndoRider, pick: "easy" | "normal" | "hard", shown: "easy" | "normal" | "hard" | null, role: StagePlanRole = "helper", wanted: readonly string[] | null = null) => {
+  const after = { ...before, plan: applyQuickEffort((before.plan as StagePlanLeg[] | null) ?? team, role, pick, route).legs };
+  return { after, memory: rememberEffort({ memory, before, after, shown, team, role, wanted, pick }) };
+};
+const undo = (memory: ReturnType<typeof rememberEffort>, row: UndoRider, over = {}) =>
+  withoutEffort({ memory, row, team, hasTeamPlan: true, role: "helper", route, places: null, roleDefault: { effort: "normal", try_break: false, leadout: false }, ...over });
+
+test("egne ordrer kommer tilbage med steder, også efter flere skift", () => {
+  const start = rider(own);
+  const one = press(null, start, "hard", null, "helper", ["k1"]);
+  assert.notDeepEqual(one.after.plan, own);
+  const two = press(one.memory, one.after, "easy", "hard");
+  const back = undo(two.memory, two.after);
+  assert.equal(back.back, "own");
+  assert.deepEqual(back.row, start);
+  assert.deepEqual(back.wanted, ["k1"]);
+});
+
+test("en rytter på holdets plan er tilbage, som han var; låsen er den nuværende", () => {
+  const one = press(null, rider(team), "easy", null);
+  const back = undo(one.memory, { ...one.after, locked: true });
+  assert.equal(back.back, "team");
+  assert.deepEqual(back.row, rider(team, { locked: true }));
+});
+
+test("efter Gem (ingen hukommelse) følger han holdets plan, uden holdplan sin rolle", () => {
+  const saved = press(null, rider(own), "hard", null).after;
+  assert.deepEqual(undo(null, saved).row.plan, team);
+  const role = undo(null, saved, { hasTeamPlan: false });
+  assert.equal(role.back, "role");
+  assert.equal(role.row.plan, null);
+});
+
+test("havde han allerede et af de tre valg, er der intet at hente", () => {
+  assert.equal(press(null, rider(legs({ task: "stay_sheltered" })), "hard", "easy").memory, null);
+});
+
+test("rolleskift: egne ordrer hentes kun, når den nye rolle må køre dem", () => {
+  const one = press(null, rider(own), "easy", null);
+  const sheltered = undo(one.memory, one.after, { role: "sprint_captain" });
+  assert.equal(sheltered.back, "team");
+  const breakaway = legs({ task: "stay_sheltered" }, { task: "ride_in", from: { at: "final_km" } });
+  const two = press(null, rider(breakaway), "hard", null);
+  assert.deepEqual(undo(two.memory, two.after, { role: "free_role" }).row.plan, breakaway);
+});
+
+test("er planen ændret siden trykket, gælder hukommelsen ikke, og nye ordrer huskes ved næste tryk", () => {
+  const one = press(null, rider(own), "hard", null);
+  const changed = rider(legs({ task: "shelter_leader" }, { task: "tempo", from: { at: "final_km" } }));
+  assert.equal(memoryHolds(one.memory, changed), false);
+  const two = press(one.memory, changed, "easy", null);
+  assert.deepEqual(undo(two.memory, two.after).row.plan, changed.plan);
+});
+
+test("angrebssted: følger de egne ordrer, og et sted valgt bagefter bliver stående", () => {
+  const places = stagePlaces7884({ 1: { fingerprint: "f", places: [{ key: "finale", kind: "finale", trigger: { at: "finale" }, label: { key: "finale" }, facts: { foot_km: 140, climbs_after: 0, summit_finish: false } }] } }, 1);
+  assert.ok(places);
+  const base = legs({ task: "stay_sheltered" });
+  const withPlace = planWithAttack7884(base, places.places[0], route);
+  assert.ok(withPlace);
+  const start = rider(withPlace, { long_attack_route_7884: "f" });
+  const one = press(null, start, "easy", null, "free_role");
+  // Trykket fjernede stedet (det passer ikke altid i den nye plan), så rækken er tilbage, som den var.
+  const kept = { ...one.memory!, place: null };
+  assert.deepEqual(undo(kept, one.after, { role: "free_role", places }).row, start);
+  // Valgt bagefter: uden holdplan står stedet oven i rollens forslag, og ordren er stadig hans.
+  const later = { ...one.after, plan: withPlace };
+  const role = undo(null, later, { role: "free_role", places, hasTeamPlan: false, team: base });
+  assert.deepEqual(role.row, start);
+});
+
+test("holdplanen kendes, når de fleste har Let, Normal eller Hård oven i den", () => {
+  const plans = { gc: { rows: new Map(["a", "b", "c", "d", "e"].map((id) => [id, own])), roles: Object.fromEntries(["a", "b", "c", "d", "e"].map((id) => [id, "helper" as const])) }, stage: null };
+  const row = (id: string, plan: unknown) => ({ id, role: "helper" as const, plan });
+  const hard = applyQuickEffort(own, "helper", "hard", route).legs;
+  const kinds = ["stage", "gc"] as const;
+  const three = [row("a", hard), row("b", hard), row("c", hard), row("d", own), row("e", own)];
+  assert.equal(teamPlanBehindEfforts(kinds, plans, three, route), "gc");
+  const all = ["a", "b", "c", "d", "e"].map((id) => row(id, hard));
+  assert.equal(teamPlanBehindEfforts(kinds, plans, all, route), null); // intet at kende den på
+  assert.equal(teamPlanBehindEfforts(kinds, plans, all, route, "gc"), "gc"); // men den var valgt, sidst der blev gemt
+  const none = ["a", "b", "c", "d", "e"].map((id) => row(id, null));
+  assert.equal(teamPlanBehindEfforts(kinds, plans, [row("a", hard), ...none.slice(1)], route), null);
+});
+
+test("etaperne i beskeden", () => {
+  assert.equal(stageListText([1], " og "), "1");
+  assert.equal(stageListText([1, 3], " og "), "1 og 3");
+  assert.equal(stageListText([1, 3, 4], " og "), "1, 3 og 4");
+});

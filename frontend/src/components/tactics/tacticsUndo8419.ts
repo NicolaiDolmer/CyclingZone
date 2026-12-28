@@ -1,0 +1,146 @@
+// #8419 · Fortryd i Taktik (ejer 28/12, tegning 1e): reglerne bag "tryk igen", "sæt alle tilbage" og Kassér.
+//
+// Ren: ingen React, intet netværk. Værten (RaceTacticsTab) ejer kladden og spørger her.
+//
+// Et tryk på Let, Normal eller Hård skriver hele rytterens plan om. Derfor huskes hans række fra før
+// trykket, så et nyt tryk kan hente den igen, så længe der ikke er gemt. Reglerne:
+// - Huskes fra det første tryk og på tværs af skift mellem de tre valg.
+// - Har rytteren skiftet rolle imens, hentes hans egne ordrer kun, når den nye rolle må køre dem.
+// - Ellers følger han holdets plan; uden holdplan kører han efter sin rolle.
+// - Et angrebssted, spilleren har valgt efter trykket, bliver stående.
+import { clearRiderPlan, TERMINAL_TASKS, validateStagePlanLegs, type StagePlanLeg, type StagePlanRole, type StagePlanRoute } from "../race/StagePlanModel.ts";
+import { attackPlaceKey7884, planWithAttack7884, planWithoutAttack7884, withAttackRoute7884, type StagePlaces7884 } from "./longAttack7884Model.ts";
+import { applyQuickEffort, QUICK_EFFORTS, type QuickEffort } from "./quickEffort8356.ts";
+
+export type UndoRider = { rider_id: string; plan?: unknown; locked?: boolean; long_attack_route_7884?: unknown; [key: string]: unknown };
+
+/** Rytteren, som han var, før han fik Let, Normal eller Hård. */
+export interface EffortMemory {
+  row: UndoRider;
+  role: StagePlanRole;
+  /** Havde han sine egne ordrer (ikke holdets plan og ikke rollens forslag)? */
+  own: boolean;
+  /** Holdets plan for ham dengang: er den en anden nu, er rækken ikke længere "som før". */
+  team: string;
+  /** De steder, spilleren havde valgt (Vælg hvornår), før trykket. */
+  wanted: readonly string[] | null;
+  pick: QuickEffort;
+  /** Planen efter trykket uden angrebssted, og stedet: kendetegn for, at intet andet er ændret siden. */
+  result: string;
+  place: string | null;
+}
+
+const legsOf = (row: UndoRider | null | undefined): StagePlanLeg[] | null =>
+  (Array.isArray(row?.plan) && row.plan.length ? (row.plan as StagePlanLeg[]) : null);
+const bare = (row: UndoRider | null | undefined): StagePlanLeg[] | null => {
+  const legs = legsOf(row);
+  return legs ? planWithoutAttack7884(legs) : null;
+};
+const key = (legs: readonly StagePlanLeg[] | null) => JSON.stringify(legs);
+
+/** Er rytterens plan stadig netop den, hans sidste tryk gav? */
+export function memoryHolds(memory: EffortMemory | null | undefined, row: UndoRider | null | undefined): memory is EffortMemory {
+  return !!memory && key(bare(row)) === memory.result;
+}
+
+/** Det, der skal huskes efter et tryk. Null = han havde allerede et af de tre valg, så der er intet at hente. */
+export function rememberEffort({ memory, before, after, shown, team, role, wanted, pick }: {
+  memory: EffortMemory | null | undefined;
+  before: UndoRider;
+  after: UndoRider;
+  /** Det af de tre valg, der lyser før trykket (null = intet). */
+  shown: QuickEffort | null;
+  team: readonly StagePlanLeg[] | null;
+  role: StagePlanRole;
+  wanted: readonly string[] | null;
+  pick: QuickEffort;
+}): EffortMemory | null {
+  const mark = { pick, result: key(bare(after)), place: attackPlaceKey7884(legsOf(after)) };
+  if (memoryHolds(memory, before)) return { ...memory, ...mark, place: attackPlaceKey7884(legsOf(before)) === memory.place ? mark.place : memory.place };
+  if (shown) return null;
+  const legs = bare(before);
+  return { row: before, role, own: legs !== null && key(legs) !== key(team ? [...team] : null), team: key(team ? [...team] : null), wanted, ...mark };
+}
+
+/** Rytterens række uden hans valg af indsats, og hvad han så kører efter. */
+export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, places, roleDefault }: {
+  memory: EffortMemory | null | undefined;
+  row: UndoRider;
+  team: readonly StagePlanLeg[] | null;
+  hasTeamPlan: boolean;
+  role: StagePlanRole;
+  route: StagePlanRoute;
+  places: StagePlaces7884 | null;
+  roleDefault: Record<string, unknown> | null;
+}): { row: UndoRider; back: "own" | "team" | "role"; wanted: readonly string[] | null } {
+  const placeKey = attackPlaceKey7884(legsOf(row));
+  const place = placeKey ? places?.places.find((p) => p.key === placeKey) ?? null : null;
+  const fingerprint = places?.fingerprint ?? null;
+  const lock = (next: UndoRider): UndoRider => {
+    const { locked: _old, ...rest } = next;
+    return ("locked" in row ? { ...rest, locked: row.locked } : rest) as UndoRider;
+  };
+  const back = hasTeamPlan ? "team" : "role";
+
+  if (memoryHolds(memory, row)) {
+    const legs = bare(memory.row);
+    const sameRole = memory.role === role;
+    const usable = memory.own
+      ? !!legs && (sameRole || validateStagePlanLegs(legs, role, route) === null)
+      : sameRole && memory.team === key(team ? [...team] : null);
+    if (usable) {
+      const moved = placeKey !== memory.place;
+      const roleMayAttack = sameRole || attackPlaceKey7884(legsOf(memory.row)) === null;
+      if (!moved && roleMayAttack) return { row: lock(memory.row), back: memory.own ? "own" : back, wanted: memory.wanted };
+      const base = legs ?? (place && team ? [...team] : null);
+      const plan = base && place ? planWithAttack7884(base, place, route) ?? base : base;
+      return { row: lock(withAttackRoute7884({ ...memory.row, plan }, fingerprint)), back: memory.own ? "own" : back, wanted: memory.wanted };
+    }
+  }
+
+  if (team?.length && (hasTeamPlan || place)) {
+    const plan = place ? planWithAttack7884(team, place, route) ?? [...team] : [...team];
+    const { hunt_off: _handled, ...rest } = row;
+    return { row: withAttackRoute7884({ ...rest, plan } as UndoRider, fingerprint), back, wanted: null };
+  }
+  const cleared = clearRiderPlan({ riders: [row as never] }, row.rider_id, roleDefault).riders?.[0] as unknown as UndoRider;
+  return { row: withAttackRoute7884(cleared, null), back: "role", wanted: null };
+}
+
+/**
+ * Holdplanen, når mange ryttere har fået Let, Normal eller Hård. I dag skal over halvdelen køre planen præcist.
+ * Her tælles de, der har et af de tre valg oven i planen, ikke imod den, så den kan kendes igen efter et gem.
+ */
+export function teamPlanBehindEfforts<K extends string>(kinds: readonly K[], plans: Partial<Record<K, { rows: ReadonlyMap<string, unknown>; roles: Readonly<Record<string, StagePlanRole>> } | null>>, team: ReadonlyArray<{ id: string; role: StagePlanRole; plan: unknown }>, route: StagePlanRoute, fallback: K | null = null): K | null {
+  let best: K | null = null;
+  let bestCount = 0;
+  for (const kind of kinds) {
+    const plan = plans[kind];
+    if (!plan) continue;
+    let same = 0, changed = 0, other = 0;
+    for (const rider of team) {
+      const row = plan.rows.get(rider.id);
+      if (JSON.stringify(row ?? null) === JSON.stringify(rider.plan ?? null) && plan.roles[rider.id] === rider.role) same += 1;
+      else if (effortOnPlan(row, rider, route)) changed += 1;
+      else other += 1;
+    }
+    if (!changed || same <= bestCount && !(kind === fallback && same === 0 && best === null)) continue;
+    if (same > other && (same >= 2 || kind === fallback) || (kind === fallback && same === 0 && other === 0)) { best = kind; bestCount = same; }
+  }
+  return best;
+}
+
+function effortOnPlan(planRow: unknown, rider: { role: StagePlanRole; plan: unknown }, route: StagePlanRoute): boolean {
+  const legs = bare({ rider_id: "", plan: rider.plan });
+  if (!legs?.some((leg) => !TERMINAL_TASKS.has(leg.task))) return false;
+  const base = Array.isArray(planRow) && planRow.length ? planWithoutAttack7884(planRow as StagePlanLeg[]) : null;
+  return QUICK_EFFORTS.some((effort) => key(applyQuickEffort(base, rider.role, effort, route).legs) === key(legs));
+}
+
+/** "1", "1 og 3", "1, 3 og 4" med sprogets eget bindeord. */
+export function stageListText(stages: readonly number[], and: string): string {
+  return stages.length < 2 ? stages.join("") : [stages.slice(0, -1).join(", "), stages[stages.length - 1]].join(and);
+}
+
+/** To tryk så tæt på hinanden er ét dobbelttryk, ikke et valg og en fortrydelse. */
+export const DOUBLE_PRESS_MS = 400;

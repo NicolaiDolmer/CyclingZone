@@ -328,6 +328,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // genindlaesnings-spaerrer (Saeson, dags-tavlen, en dialog) er ikke denne flades aendringer.
   const tacticsDirtyRef = useRef(false);
   const [tacticsDirty, setTacticsDirtyState] = useState(false);
+  const [tacticsUndoShown, setTacticsUndoShown] = useState(false); // #8419: "Kasseret · Fortryd" staar ved Gem
   const setTacticsDirty = useCallback((value: boolean) => {
     tacticsDirtyRef.current = value;
     setTacticsDirtyState(value);
@@ -918,12 +919,13 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
   const discardButton = dirty ? (
     <Button variant="ghost" size="sm" onClick={() => void discard()} disabled={locked} className="shrink-0">
-      {t("race.discard")}
+      {/* #8419: er taktikken ogsaa ugemt, siger hver Kassér, hvad den gaelder. */}
+      {t(tacticsDirty ? "race.discardSquad" : "race.discard")}
     </Button>
   ) : null;
   // Paa computer staar Kassér og Gem fast nederst, naar hovedets knapper er rullet ud af syne (der er altid
   // kun ét saet at se). Telefonen har sin egen faste gem-linje.
-  const stickyBar = !inSheet && headOut && view !== "peak" && !!primaryButton && ((view === "tactics" ? dirty : squadUnsaved) || tacticsCanSave || (view === "tactics" && tacticsDirty));
+  const stickyBar = !inSheet && headOut && view !== "peak" && !!primaryButton && ((view === "tactics" ? dirty : squadUnsaved) || tacticsCanSave || (view === "tactics" && (tacticsDirty || tacticsUndoShown)));
   const squadTools = view === "squad" && !readOnly;
   const headHasActions = squadTools || (!inSheet && !!primaryButton) || (dirty && !readOnly) || (view === "peak" && peak.checked.size > 0);
 
@@ -960,6 +962,10 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const tacticsSummary = useV6TacticsSummaryNote();
   // Status og fejl fra taktikkens gem staar ved den knap, spilleren trykker paa: hovedet, eller den faste bjaelke.
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
+  // #8419: Kassér taktik staar ved den samme gem-knap. Paa telefonen staar den i panelets egen bjaelke.
+  const [undoSlot, setUndoSlot] = useState<HTMLElement | null>(null);
+  const undoHost = useMemo(() => (inSheet ? undefined : { slot: undoSlot, onNote: setTacticsUndoShown }), [inSheet, undoSlot]);
+  const undoPlace = !inSheet && view === "tactics" && !tacticsSquadFirst ? <span ref={setUndoSlot} className="contents" /> : null;
   // Telefonen: i Taktik er panelets egen bjaelke (med maerket) den ene gem-bjaelke; vores staar kun, naar truppen skal gemmes foerst.
   const panelSaves = inSheet && view === "tactics" && !tacticsSquadFirst;
   const matchSelect =
@@ -1146,7 +1152,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               savedCount={saved.riderIds.length}
               squadVersion={squadVersion}
               onShowSquad={() => onView?.("squad")}
-              extras={{ statusSlot, ownSaveBar: inSheet, barAtBottom: inSheet && !onPage, resultsHidden: tacticsResults.hidden, onSummary: tacticsSummary.report }}
+              extras={{ statusSlot, undoHost, ownSaveBar: inSheet, barAtBottom: inSheet && !onPage, resultsHidden: tacticsResults.hidden, onSummary: tacticsSummary.report }}
             />
           </div>
         )}
@@ -1312,6 +1318,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               </>
             )}
             {!inSheet && primaryButton && <span className={stickyBar ? "invisible" : undefined}>{primaryButton}</span>}
+            {!stickyBar && undoPlace}
             {/* En rytter udtaget fra Formtop er en ugemt trup: den kan gemmes her, uden at skifte fane. */}
             {view === "peak" && dirty && !readOnly && (
               <Button variant="secondary" size="sm" onClick={save} loading={saving} disabled={locked || clientErrors.length > 0} data-testid="planning-peak-save-squad">
@@ -1395,6 +1402,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           )}
           <span className="flex items-center gap-2">
             {discardButton}
+            {undoPlace}
             {primaryButton}
           </span>
         </div>

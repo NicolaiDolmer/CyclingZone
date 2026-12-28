@@ -93,7 +93,8 @@
     "quickInvalidPlan": "This choice would make the stage plan invalid.",
     "trainSelf": "He is the sprinter.",
     "noRoadOrders": "No road orders in a time trial.",
-    "followTeam": "Follow team plan"
+    "followTeam": "Follow team plan",
+    "followRole": "Follow his role"
   },
   "short": {
     "stay_sheltered": "Sheltered",
@@ -206,5 +207,30 @@
     "category": "Category {category}",
     "km": "km {km}",
     "noRoom": "That would drop the task in between."
+  },
+  "undo": {
+    "all": {
+      "team": "Set all back to the team plan",
+      "role": "Set all back to their role",
+      "normal": "Set all to Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# rider set back to the team plan} other {# riders set back to the team plan}}",
+      "role": "{count, plural, one {# rider set back to his role} other {# riders set back to their role}}",
+      "normal": "{count, plural, one {# rider set to Normal} other {# riders set to Normal}}"
+    },
+    "doneShort": "{count} set back",
+    "undo": "Undo",
+    "discard": "Discard",
+    "discardTactics": "Discard tactics",
+    "discarded": "Stage {stages} discarded",
+    "discardedOneDay": "Tactics discarded",
+    "discardedShort": "Discarded",
+    "again": {
+      "own": "Press again to get his own orders back",
+      "team": "Press again to follow the team plan",
+      "role": "Press again to ride on his role",
+      "normal": "Press again to go to Normal"
+    }
   }
 }

@@ -11,13 +11,14 @@
 //
 // TASTE/PAGE_TEMPLATES: hairline-kort med 5 px radius, ingen skygger, guld kun på den ene
 // knap og som guld-tekst på det aktive valg, tabulære tal.
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import StatusBadgeJs from "../ui/StatusBadge.jsx";
 import { LockIcon as LockIconJs } from "../ui/index.js";
 import { Button } from "../race/stagePageV2/ui.ts";
 import type { TacticsSaveBadge } from "./tacticsPanelModel.ts";
-import { useTacticsStatusSlot } from "./tacticsLayout.ts";
+import { useTacticsStatusSlot, useTacticsUndoHost } from "./tacticsLayout.ts";
+import UndoControl, { type UndoState } from "./UndoControl.tsx"; // #8419
 import { PhoneSaveContext, PhoneSaveLine } from "./mobile/PhoneSave.tsx"; // #8386: telefonen
 import { PhoneChoiceField, PhoneTeamPlanField, UnsavedStagesBar, type PhoneChoice } from "./mobile/PhoneTeamFields.tsx";
 
@@ -60,6 +61,10 @@ export interface TacticsPanelProps {
   /** Forklaringen under tabellen (pris, dagens belastning, sortering og lås). */
   legend?: ReactNode;
   footer: TacticsPanelFooter;
+  /** #8419: "sæt alle tilbage" ved overskriften, og Kassér ved Gem, hver med sin Fortryd. Null = låst etape. */
+  reset?: UndoState | null;
+  discard?: Omit<UndoState, "onAction"> | null;
+  onDiscard?: () => void;
   /**
    * #8386: telefonens udgave B (under PHONE-grænsen): holdets plan og jagten som ét felt hver med
    * et ark, en bjælke for andre etapers ugemte ændringer og Gem fast i bunden. Udelades = som før.
@@ -81,12 +86,18 @@ function SaveBadge({ badge, labels }: { badge: TacticsSaveBadge; labels: Tactics
     : <StatusBadge state="closing">{labels.notSaved}</StatusBadge>;
 }
 
-export default function TacticsPanel({ route, teamPlan, title, actions = null, note = null, team, teamNote = null, board, legend = null, footer, phone = null }: TacticsPanelProps) {
+export default function TacticsPanel({ route, teamPlan, title, actions = null, note = null, team, teamNote = null, board, legend = null, footer, reset = null, discard: discardState = null, onDiscard, phone = null }: TacticsPanelProps) {
+  const discard: UndoState | null = discardState && onDiscard ? { ...discardState, onAction: onDiscard } : null;
+  const undoHost = useTacticsUndoHost();
+  const onNote = undoHost?.onNote, discarded = !!discard?.done;
+  useEffect(() => { onNote?.(discarded); }, [onNote, discarded]);
+  useEffect(() => () => onNote?.(false), [onNote]);
+  const discardControl = discard && <UndoControl state={discard} look="button" testId="tactics-discard" />;
   // #8419: på planlægningssiden står status ved hovedets gem-knap; her i bunden kun, når ingen har bedt om den.
   const statusSlot = useTacticsStatusSlot();
   const statusAtSave = statusSlot && !footer.locked && (footer.badge === "saved" || footer.badge === "unsaved" || footer.badge === "problem") ? statusSlot : null;
   return (
-    <PhoneSaveContext.Provider value={phone ? footer : null}>
+    <PhoneSaveContext.Provider value={phone ? { ...footer, discard } : null}>
     {statusAtSave && createPortal(
       <div data-tactics-status-at-save className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-cz-2" role="status">
         <SaveBadge badge={footer.badge} labels={footer.badgeLabels} />
@@ -94,6 +105,7 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
       </div>,
       statusAtSave,
     )}
+    {undoHost?.slot && discardControl && createPortal(discardControl, undoHost.slot)}
     <div data-tactics-panel="v6c" className="@container/tactics flex min-w-0 flex-col gap-3">
       {phone && phone.unsavedStages.length > 0 && <div className={HIDE_ON_DESK}><UnsavedStagesBar stages={phone.unsavedStages} /></div>}
       {route}
@@ -111,7 +123,10 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
 
       <section data-testid="race-tactics-tab" className="min-w-0 rounded-cz border border-cz-border bg-cz-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h2 className="m-0 text-[15px] font-semibold text-cz-1">{title}</h2>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-5">
+            <h2 className="m-0 text-[15px] font-semibold text-cz-1">{title}</h2>
+            {reset && <div className={phone ? HIDE_ON_PHONE : ""}><UndoControl state={reset} look="inline" testId="tactics-reset" /></div>}
+          </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
         {note && <p className="m-0 mb-2 text-xs text-cz-2">{note}</p>}
@@ -144,6 +159,7 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
                   {footer.copyLabel}
                 </Button>
               )}
+              {!undoHost && discardControl && <div className={`order-2 sm:order-1 ${phone ? HIDE_ON_PHONE : ""}`}>{discardControl}</div>}
               <Button variant="primary" size="sm" disabled={footer.saveDisabled} onClick={footer.onSave} className={`order-1 w-full sm:order-2 sm:w-auto ${phone ? HIDE_ON_PHONE : ""}`}>
                 {footer.saveLabel}
               </Button>
@@ -153,7 +169,7 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
         {/* #8386: Gem fast i bunden på telefonen, over appens menu. */}
         {phone && !footer.locked && (
           <div className={`sticky bottom-(--cz-mobile-nav-offset,0px) z-20 -mx-4 -mb-4 mt-3 rounded-b-cz border-t border-cz-border bg-cz-card px-4 py-2.5 sm:-mx-5 sm:-mb-5 sm:px-5 ${HIDE_ON_DESK}`}>
-            <PhoneSaveLine save={footer} />
+            <PhoneSaveLine save={{ ...footer, discard }} />
           </div>
         )}
       </section>

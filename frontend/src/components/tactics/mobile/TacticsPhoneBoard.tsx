@@ -25,6 +25,7 @@ import type { DayLoad } from "../tacticsV6cModel.ts";
 import PhoneSheet from "./PhoneSheet.tsx";
 import { SENTENCE_CASE } from "../../ui/sentenceCase.ts";
 import { PhoneSaveLine, usePhoneSave } from "./PhoneSave.tsx";
+import UndoControl, { type UndoState } from "../UndoControl.tsx"; // #8419
 import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 import { DEFAULT_PHONE_SORT, PHONE_SORT_KEYS, neighbours, sortPhoneRiders, type PhoneSortKey } from "./tacticsPhoneModel.ts";
 
@@ -48,6 +49,8 @@ export interface TacticsPhoneBoardProps {
   /** Rutedelenes navne; tom = ingen etapeplan, eller hver rytter har sine egne steder (#7417). */
   partLabels: string[];
   allOrders: boolean;
+  /** #8419: "sæt alle tilbage" og dens Fortryd, på linjen med sorteringen. */
+  reset?: UndoState | null;
 }
 
 const SORT_LABEL: Readonly<Record<PhoneSortKey, string>> = Object.freeze({
@@ -193,7 +196,7 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
   );
 }
 
-export default function TacticsPhoneBoard({ rows, partLabels, allOrders }: TacticsPhoneBoardProps) {
+export default function TacticsPhoneBoard({ rows, partLabels, allOrders, reset = null }: TacticsPhoneBoardProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   // Standard er rolle, hver gang siden åbnes (ejer 17/11); et andet valg gælder kun visningen.
   const [sort, setSort] = useState<PhoneSortKey>(DEFAULT_PHONE_SORT);
@@ -211,8 +214,9 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders }: Tacti
 
   return (
     <div data-tactics-phone className="flex flex-col gap-2">
-      <div className="flex justify-end">
-        <SortMenu value={sort} onPick={setSort} />
+      <div className="flex items-center justify-end gap-3">
+        {reset && <div className="min-w-0 flex-1"><UndoControl state={reset} look="inline" short testId="tactics-reset-phone" /></div>}
+        <div className="shrink-0"><SortMenu value={sort} onPick={setSort} /></div>
       </div>
       {allOrders && partLabels.length > 0 && (
         <div className={`grid gap-x-2 px-0.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>

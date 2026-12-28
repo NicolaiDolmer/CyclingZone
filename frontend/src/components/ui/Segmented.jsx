@@ -24,6 +24,8 @@
 //   value     — det aktive segments value
 //   onChange  — (next) => void
 //   options   — [{ value, label, title?, disabled? }]
+//   onActive  — valgfri: et tryk paa det aktive segment (#8419: "tryk igen" fjerner valget). Uden den er
+//               det aktive segment stadig uden klik (#3188).
 //
 // #2491: `disabled` pr. option. Graduation Day skal vise "Move up" som
 // TILSTEDE men uvaelgeligt naar maal-truppen er fuld (ejer-godkendt mockup 3g:
@@ -46,7 +48,7 @@ function moveByArrow(e) {
   buttons[next].click();
 }
 
-export function Segmented({ label, value, onChange, options, className = "", arrowKeys = false }) {
+export function Segmented({ label, value, onChange, options, className = "", arrowKeys = false, onActive = undefined }) {
   return (
     <div
       role="group"
@@ -64,12 +66,12 @@ export function Segmented({ label, value, onChange, options, className = "", arr
             aria-pressed={active}
             title={option.title}
             disabled={blocked}
-            onClick={active ? undefined : () => onChange(option.value)}
+            onClick={active ? (onActive ? () => onActive(option.value) : undefined) : () => onChange(option.value)}
             className={`px-3 py-1.5 text-xs font-medium transition-colors duration-150 [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:min-w-11 ${
               blocked
                 ? "cursor-not-allowed bg-cz-card text-cz-3 opacity-40"
                 : active
-                  ? "cursor-default bg-cz-accent/10 text-cz-accent-t"
+                  ? `${onActive ? "" : "cursor-default "}bg-cz-accent/10 text-cz-accent-t`
                   : "bg-cz-card text-cz-2 hover:text-cz-1"
             }`}
           >

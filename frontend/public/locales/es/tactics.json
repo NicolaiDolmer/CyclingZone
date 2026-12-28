@@ -93,7 +93,8 @@
     "quickInvalidPlan": "Esta opción dejaría el plan de etapa sin validez.",
     "trainSelf": "Él es el sprinter.",
     "noRoadOrders": "Sin órdenes de ruta en una contrarreloj.",
-    "followTeam": "Seguir el plan del equipo"
+    "followTeam": "Seguir el plan del equipo",
+    "followRole": "Seguir su rol"
   },
   "short": {
     "stay_sheltered": "Resguardado",
@@ -206,5 +207,30 @@
     "category": "Categoría {category}",
     "km": "km {km}",
     "noRoom": "La tarea intermedia desaparecería."
+  },
+  "undo": {
+    "all": {
+      "team": "Volver todos al plan",
+      "role": "Volver todos a su rol",
+      "normal": "Poner todos en Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# corredor vuelve al plan del equipo} other {# corredores vuelven al plan del equipo}}",
+      "role": "{count, plural, one {# corredor vuelve a su rol} other {# corredores vuelven a su rol}}",
+      "normal": "{count, plural, one {# corredor en Normal} other {# corredores en Normal}}"
+    },
+    "doneShort": "{count} de vuelta",
+    "undo": "Deshacer",
+    "discard": "Descartar",
+    "discardTactics": "Descartar táctica",
+    "discarded": "Etapa {stages} descartada",
+    "discardedOneDay": "Táctica descartada",
+    "discardedShort": "Descartado",
+    "again": {
+      "own": "Pulsa otra vez para recuperar sus propias órdenes",
+      "team": "Pulsa otra vez para seguir el plan del equipo",
+      "role": "Pulsa otra vez para correr según su rol",
+      "normal": "Pulsa otra vez para pasar a Normal"
+    }
   }
 }

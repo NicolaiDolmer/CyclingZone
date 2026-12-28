@@ -93,7 +93,8 @@
     "quickInvalidPlan": "Valget gør etapeplanen ugyldig.",
     "trainSelf": "Han er sprinteren.",
     "noRoadOrders": "Ingen vej-ordrer på en tidskørsel.",
-    "followTeam": "Følg holdets plan"
+    "followTeam": "Følg holdets plan",
+    "followRole": "Følg hans rolle"
   },
   "short": {
     "stay_sheltered": "I ly",
@@ -206,5 +207,30 @@
     "category": "Kategori {category}",
     "km": "km {km}",
     "noRoom": "Så forsvinder opgaven imellem."
+  },
+  "undo": {
+    "all": {
+      "team": "Sæt alle tilbage til holdets plan",
+      "role": "Sæt alle tilbage til deres rolle",
+      "normal": "Sæt alle til Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# rytter sat tilbage til holdets plan} other {# ryttere sat tilbage til holdets plan}}",
+      "role": "{count, plural, one {# rytter sat tilbage til sin rolle} other {# ryttere sat tilbage til deres rolle}}",
+      "normal": "{count, plural, one {# rytter sat til Normal} other {# ryttere sat til Normal}}"
+    },
+    "doneShort": "{count} sat tilbage",
+    "undo": "Fortryd",
+    "discard": "Kassér",
+    "discardTactics": "Kassér taktik",
+    "discarded": "Etape {stages} kasseret",
+    "discardedOneDay": "Taktik kasseret",
+    "discardedShort": "Kasseret",
+    "again": {
+      "own": "Tryk igen for at få hans egne ordrer tilbage",
+      "team": "Tryk igen for at følge holdets plan",
+      "role": "Tryk igen for at køre efter hans rolle",
+      "normal": "Tryk igen for at gå til Normal"
+    }
   }
 }
