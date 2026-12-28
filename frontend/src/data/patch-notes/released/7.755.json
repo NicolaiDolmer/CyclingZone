@@ -1,4 +1,6 @@
 {
+  "version": "7.755",
+  "date": "2026-12-28",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Rytterne er i den rigtige gruppe i løbsfilmen",
         "body": "Efter et styrt, eller når flere grupper samlede sig på samme sted, kunne løbsfilmen vise en rytter i den forkerte gruppe eller udelade ryttere. Nu følger den, hvem der kørte sammen, også i løb, der allerede er kørt. Og kører alle i én gruppe, fører den i stedet for at stå nogle sekunder efter. Resultaterne var rigtige hele tiden og er ikke ændret."
       },
-      "refs": [6350]
+      "refs": [
+        6350
+      ]
     }
   ]
 }
