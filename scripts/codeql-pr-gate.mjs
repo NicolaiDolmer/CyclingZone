@@ -33,6 +33,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ALL_LANGUAGES = ['javascript-typescript', 'actions', 'python'];
+
+const DEFAULT_CONFIG = './.github/codeql/codeql-config.yml';
+
+/**
+ * Jobbene for en PR (#8505). JavaScript/TypeScript deles i to samtidige job, der
+ * tilsammen koerer alle regler; de andre sprog er eet job. `id` navngiver
+ * fund-filerne, og samlejobbet kraever en fund-fil for hvert id.
+ */
+export function partsForLanguages(languages) {
+  return languages.flatMap((language) => (language === 'javascript-typescript'
+    ? ['a', 'b'].map((x) => ({ id: `${language}-${x}`, language, config: `./.github/codeql/pr-javascript-${x}.yml` }))
+    : [{ id: language, language, config: DEFAULT_CONFIG }]));
+}
+
 export const HIGH_THRESHOLD = 7.0;
 export const CRITICAL_THRESHOLD = 9.0;
 
@@ -265,6 +279,8 @@ function cmdLanguages(args) {
     } else langs = languagesForFiles(files);
   }
   process.stdout.write(`languages=${JSON.stringify(langs)}\n`);
+  const parts = partsForLanguages(langs);
+  process.stdout.write(`parts=${JSON.stringify(parts)}\npart_ids=${JSON.stringify(parts.map((p) => p.id))}\n`);
 }
 
 function cmdExtract(args) {

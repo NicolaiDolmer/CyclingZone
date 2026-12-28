@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ALL_LANGUAGES,
   languagesForFiles,
+  partsForLanguages,
   extractFindings,
   newFindings,
   decideGate,
@@ -171,9 +172,9 @@ test('CLI: extract + gate end-to-end', () => {
 test('CLI: languages med ufuldstaendig liste giver alle sprog', () => {
   const root = tmpRoot({ 'files.txt': 'docs/a.md\n' });
   const out = execFileSync('node', [SCRIPT, 'languages', '--files', path.join(root, 'files.txt'), '--expected', '2'], { encoding: 'utf8' });
-  assert.equal(out.trim(), `languages=${JSON.stringify(ALL_LANGUAGES)}`);
+  assert.equal(out.split('\n')[0], `languages=${JSON.stringify(ALL_LANGUAGES)}`);
   const ok = execFileSync('node', [SCRIPT, 'languages', '--files', path.join(root, 'files.txt'), '--expected', '1'], { encoding: 'utf8' });
-  assert.equal(ok.trim(), 'languages=[]');
+  assert.equal(ok.trim(), 'languages=[]\nparts=[]\npart_ids=[]');
 });
 
 test('prefilter: fund der alle staar som alarmer paa main (samme regel, fil, linje) er daekket', () => {
@@ -220,4 +221,33 @@ test('gate: fund daekket af mains alarmer bestaar', () => {
   const res = gate({}, { 'head-javascript-typescript': [f], 'base-javascript-typescript': [{ ...f, source: 'main-alerts' }] });
   assert.equal(res.ok, true);
   assert.match(res.lines.join('\n'), /som alarmer paa main/);
+});
+
+test('parts: JavaScript i to job, andre sprog i eet, docs-only ingen', () => {
+  assert.deepEqual(partsForLanguages(ALL_LANGUAGES).map((p) => p.id), ['javascript-typescript-a', 'javascript-typescript-b', 'actions', 'python']);
+  assert.deepEqual(partsForLanguages([]), []);
+  for (const p of partsForLanguages(ALL_LANGUAGES)) assert.ok(fs.existsSync(p.config), p.config);
+});
+
+// Beviset for at ingen regel falder ud: a har EET include og b EET exclude med
+// samme moenster, saa b er praecis resten.
+test('CodeQL-delene daekker tilsammen alle regler og ignorerer de samme mapper', () => {
+  const read = (f) => fs.readFileSync(`.github/codeql/${f}`, 'utf8').replace(/\r\n/g, '\n').replace(/^\s*#.*\n/gm, '');
+  const filter = (text) => text.match(/query-filters:\n([\s\S]*?)\n\n/)[1];
+  const ignored = (text) => text.slice(text.indexOf('paths-ignore:')).trim();
+  const [a, b, full] = ['pr-javascript-a.yml', 'pr-javascript-b.yml', 'codeql-config.yml'].map(read);
+  assert.match(filter(a), /^ {2}- include:\n {6}query path: \/.+\/$/);
+  assert.equal(filter(b), filter(a).replace('include:', 'exclude:'));
+  assert.equal(ignored(a), ignored(full));
+  assert.equal(ignored(b), ignored(full));
+  assert.doesNotMatch(full, /query-filters/, 'main koerer alle regler samlet');
+});
+
+test('gate: mangler den ene del, er tjekket roedt', () => {
+  const files = { 'head-javascript-typescript-a': [] };
+  const result = decideGate({
+    languages: '["javascript-typescript-a","javascript-typescript-b"]', changes: 'success', analyze: 'success', baseline: 'success',
+    readFindings: (kind, id) => files[`${kind}-${id}`] ?? null,
+  });
+  assert.equal(result.ok, false);
 });

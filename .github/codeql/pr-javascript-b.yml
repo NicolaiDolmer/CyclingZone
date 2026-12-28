@@ -1,0 +1,16 @@
+# Del b af JavaScript/TypeScript-analysen paa pull requests (#8505).
+#
+# Reglerne koerer i to samtidige job, saa PR'en ikke venter paa et langt. Del a
+# tager reglerne i moensteret, del b tager ALLE andre. En ny regel fra GitHub
+# lander derfor altid i praecis een del. Moensteret skal vaere ens i de to filer,
+# og paths-ignore ens med codeql-config.yml (scripts/codeql-pr-gate.test.mjs).
+# Main og den ugentlige koersel bruger codeql-config.yml og koerer alt samlet.
+name: "CyclingZone CodeQL PR, del b"
+
+query-filters:
+  - exclude:
+      query path: /^(Performance|AngularJS|RegExp|Security\/CWE-0[0-8][0-9])\//
+
+paths-ignore:
+  - 'docs/**'
+  - 'pr-screens/**'
