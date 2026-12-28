@@ -580,8 +580,7 @@
       "riderLabel": "Rytter",
       "earlier": "Før",
       "later": "Senere",
-      "windowStatus": "Dage {first}-{last} af {total}",
-      "gameDay": "Dag {day}"
+      "windowStatus": "Dage {first}-{last} af {total}"
     },
     "lens": {
       "entries": "Udtagelser",
