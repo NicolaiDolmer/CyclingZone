@@ -141,7 +141,7 @@ export async function restoreRaises({ supabase, backupFile }) {
   return { restored, changedMeanwhile };
 }
 
-async function loadInputs(supabase, seasonNumber) {
+export async function loadInputs(supabase, seasonNumber) {
   const { data: seasons, error } = await supabase
     .from("seasons")
     .select("id, number, status, race_days_total")
