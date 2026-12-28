@@ -15,8 +15,10 @@ import {
 const { buildLimiter, userOrIpKey } = __testing__;
 
 test("retryAfterSeconds er den ventetid, der er tilbage, ikke hele vinduet (#9369)", () => {
-  const left = (ms) => retryAfterSeconds({ rateLimit: { resetTime: new Date(Date.now() + ms) } }, 60_000);
-  assert.equal(left(19_900), 20);
+  const now = Date.UTC(2026, 11, 28, 12);
+  const left = (ms) => retryAfterSeconds({ rateLimit: { resetTime: new Date(now + ms) } }, 60_000, now);
+  assert.equal(left(20_000), 20);
+  assert.equal(left(20_001), 21);
   assert.equal(left(-5), 1);
   assert.equal(left(90_000), 60);
   assert.equal(retryAfterSeconds({}, 60_000), 60);

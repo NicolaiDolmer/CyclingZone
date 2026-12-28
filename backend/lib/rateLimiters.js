@@ -26,8 +26,8 @@ export function userOrIpKey(req) {
 }
 
 /** Sekunder til kvoten nulstilles. Hele vinduet er for langt: spilleren skal kun vente det, der er tilbage. */
-export function retryAfterSeconds(req, windowMs) {
-  const left = req.rateLimit?.resetTime instanceof Date ? req.rateLimit.resetTime.getTime() - Date.now() : windowMs;
+export function retryAfterSeconds(req, windowMs, now = Date.now()) {
+  const left = req.rateLimit?.resetTime instanceof Date ? req.rateLimit.resetTime.getTime() - now : windowMs;
   return Math.min(Math.ceil(windowMs / 1000), Math.max(1, Math.ceil(left / 1000)));
 }
 
