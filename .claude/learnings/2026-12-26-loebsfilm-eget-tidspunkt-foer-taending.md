@@ -44,3 +44,7 @@ En kontrol mod loggen skal tælle det, den springer over. Den første sprang ræ
 andet sted, og meldte derfor nul forkerte.
 En liste, der går fremad, skal vise det samme mål, som den er ordnet efter. Kontrollen så kun på hver linje for sig, ikke på
 rækkefølgen, som en spiller læser den.
+
+Hver kontakt var prøvet for sig, og prøverne så efter, om det nye var rigtigt. Ingen så efter, hvad der var forsvundet, når
+begge var tændt: jagten kunne ikke foldes ud, navne blev skåret af, og vinderen stod midt i målbilledet. Hold altid den
+færdige skærm med alle kontakter tændt op mod i dag, før nogen spørges om at tænde (docs/design/UI_SAMMENLIGNING.md).

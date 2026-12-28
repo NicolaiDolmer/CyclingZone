@@ -40,6 +40,16 @@ Filmens ur har en fejl oveni. Mellem to målinger af afstanden er fronten tegnet
 - `V6OwnTimeDetails.tsx`: linjens indhold i ejerens rækkefølge (2A) og kontakten.
 - `V6RaceFilm.tsx` bruger dem kun, når kontakten svarer ja, og loggen har præcise tider. Ellers går hver linje samme vej som før.
 
+## Tilføjet 28/12: filmen må ikke være ringere end i dag på noget punkt
+
+En fast sammenligning med begge kontakter tændt fandt disse steder. De er rettet:
+
+- **Vinderen** står efter alt, der er sket, når uret viser hans tid. Det, der sker senere, står efter ham, for uret går aldrig tilbage. Tryk på vinderen er filmens linje i mål som før.
+- **Jagten** kan foldes ud i linjens eget øjeblik. De forreste er da kørt videre fra det sted, hvor hullet er målt, så stedet alene kan ikke bruges. Linjen siger "målt ved km".
+- **Mærket "Dig"** står ét sted: lige efter hændelsens sætning. Egne ryttere står stadig sidst (2A).
+- **Streg og tid:** hver besked har sin streg, og tiden står altid, når den er kendt. Kun kilometeren er skjult, når den er den samme som på linjen før.
+- **Grupperækken:** navn og tid på første linje, egne ryttere og "efter ..." på den næste. Intet skæres af. En række, der kan foldes ud, har samme pil som jagten.
+
 ## Hvad der ikke ændres
 
 Løbsmotoren, løbsloggen, resultater, løbshistoriens kontrakt, udvalget af linjer (højst otte plus mellemtider), referatet under filmen og filmen med kontakten slukket.
