@@ -953,15 +953,18 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
       // Aktivér managerens valg: pending -> active, MED genberegnet
       // per_race_day_rate mod holdets etape-divisor (#2589 + #2913).
       const perRaceDayRate = recomputeActivationRate(pending, divisor);
+      // Bonussen udbetales FØR aftalen bliver aktiv. En aktiv aftale springes over af
+      // næste kørsel, så et stop imellem ville ellers koste holdet bonussen. Nøglen pr.
+      // aftale sikrer, at den kun udbetales én gang.
+      await creditSigningBonus({
+        supabase,
+        contract: { ...pending, per_race_day_rate: perRaceDayRate },
+      });
       const { error } = await supabase
         .from("sponsor_contracts")
         .update({ status: "active", per_race_day_rate: perRaceDayRate, ...activation })
         .eq("id", pending.id);
       if (error) throw error;
-      await creditSigningBonus({
-        supabase,
-        contract: { ...pending, per_race_day_rate: perRaceDayRate },
-      });
       continue;
     }
 

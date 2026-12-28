@@ -48,6 +48,18 @@ function watched(supabase, { before = () => {}, after = () => {} }) {
   };
 }
 
+/** I drift er hvert saldokald sin egen transaktion. Inde i prøvens fælles BEGIN må et afvist
+ *  kald (allerede betalt) derfor kun rulle sig selv tilbage. */
+const ownCalls = (db, supabase) => ({
+  from: (table) => supabase.from(table),
+  rpc: async (name, args) => {
+    await db.exec("SAVEPOINT own_call");
+    const result = await supabase.rpc(name, args);
+    await db.exec(result.error ? "ROLLBACK TO SAVEPOINT own_call" : "RELEASE SAVEPOINT own_call");
+    return result;
+  },
+});
+
 async function sponsorWorld(t) {
   const w = await world(t, { sponsors: true });
   const { db, supabase, insert } = w;
@@ -181,10 +193,12 @@ test("#3316 eftertjek og løbspenge stoppes ved hvert skrivetrin og ender som en
   const ordinary = await team("Almindeligt"), chosen = await team("Eget valg"), standard = await team("Standard");
   await contract(ordinary, { start_season: 7, expires_after_season: 7 });
   await contract(chosen, {});
-  await contract(chosen, { status: "pending", variant: "loyal", length_seasons: 3, start_season: 7, expires_after_season: 9, guaranteed_fraction: 0.78, race_day_share: 0.18 });
+  await contract(chosen, { status: "pending", variant: "loyal", length_seasons: 3, start_season: 7, expires_after_season: 9, guaranteed_fraction: 0.78, race_day_share: 0.18,
+    bonus_clauses: [{ type: "signing", amount: 8_000 }] });
   await contract(standard, {});
   await ride(RACE_1, [ordinary]);
   const teams = [ordinary, chosen, standard];
+  const calls = ownCalls(db, supabase);
 
   const outcome = async () => ({
     contracts: (await db.query(`SELECT team_id, status, variant, start_season::int, expires_after_season::int, per_race_day_rate::float8 AS rate
@@ -198,20 +212,22 @@ test("#3316 eftertjek og løbspenge stoppes ved hvert skrivetrin og ender som en
     await db.exec("BEGIN");
     try {
       if (client) await quietly(() => sweep(LATER, client).catch(() => {}));
-      await sweep(LATER);
+      await sweep(LATER, calls);
       await ride("2099-12-31T14:00:00Z", teams, { raceId: id(990) });
-      await sweep("2099-12-31T14:05:00Z");
-      await sweep("2099-12-31T14:10:00Z");
+      await sweep("2099-12-31T14:05:00Z", calls);
+      await sweep("2099-12-31T14:10:00Z", calls);
       return await outcome();
     } finally { await db.exec("ROLLBACK"); }
   };
 
   let writes = 0;
-  const whole = await play(watched(supabase, { before: () => { writes += 1; } }));
+  const whole = await play(watched(calls, { before: () => { writes += 1; } }));
   assert.ok(writes >= 5, `kun ${writes} skrivninger`);
   assert.deepEqual(whole.contracts.filter((c) => c.status === "active").map((c) => c.start_season), [7, 7, 7]);
   assert.equal(whole.contracts.find((c) => c.team_id === chosen && c.status === "active").variant, "loyal");
-  assert.equal(whole.ledger.length, 4, "to løb til det almindelige hold, ét til hver af de to andre");
+  assert.deepEqual(whole.ledger.filter((row) => row.type === "sponsor_signing_bonus").map((row) => [row.team_id, row.amount]),
+    [[chosen, 8_000]], "underskriftsbonussen udbetales præcis én gang");
+  assert.equal(whole.ledger.length, 5, "to løb til det almindelige hold, ét til hver af de to andre, og bonussen");
 
   const { error } = console; console.error = () => {};
   t.after(() => { console.error = error; });
@@ -224,7 +240,7 @@ test("#3316 eftertjek og løbspenge stoppes ved hvert skrivetrin og ender som en
         if (seen === stop) { dead = true; throw new Error("server død"); }
       };
       const guard = () => { if (dead) throw new Error("server død"); };
-      const client = watched(supabase, side === "before" ? { before: count } : { before: guard, after: count });
+      const client = watched(calls, side === "before" ? { before: count } : { before: guard, after: count });
       assert.deepEqual(await play(client), whole, `stoppet ${side === "before" ? "før" : "efter"} skrivning ${stop}`);
       assert.ok(dead, `skrivning ${stop} blev nået`);
     }
