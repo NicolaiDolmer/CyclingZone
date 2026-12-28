@@ -97,10 +97,13 @@ function isRetryableResponse(response, isRead, elapsedMs) {
   return !(isRead && response.status === SDK_RETRIED_READ_STATUS);
 }
 
+// Auth og storage går uden om PostgREST-klienten, så dér prøver ingen anden igen.
+const NOT_A_TABLE = "(ikke en tabel)";
+
 // Kun tabellens eller funktionens navn; resten af adressen kan bære filtre og id'er.
 function tableName(input) {
   const match = /\/rest\/v1\/((?:rpc\/)?\w+)(?=[?#]|$)/.exec(String(input?.url ?? input ?? ""));
-  return match ? match[1] : "(ikke en tabel)";
+  return match ? match[1] : NOT_A_TABLE;
 }
 
 function sdkRetryCount(input, init) {
@@ -134,10 +137,11 @@ export function createSupabaseFetchWithRetry(baseFetch = globalThis.fetch, {
     const isRead = method === "GET" || method === "HEAD";
     const sdkRetries = sdkRetryCount(input, init);
     const finish = (response, attempts) => {
-      const sdkRetriesAgain = isRead && SDK_READ_STATUSES.has(response?.status) && sdkRetries < SDK_MAX_RETRIES;
+      const table = tableName(input);
+      const sdkRetriesAgain = isRead && table !== NOT_A_TABLE && SDK_READ_STATUSES.has(response?.status) && sdkRetries < SDK_MAX_RETRIES;
       if (REPORTED_STATUSES.has(response?.status) && !sdkRetriesAgain) {
         try {
-          reportFailure({ table: tableName(input), method, status: response.status, attempts: attempts + sdkRetries });
+          reportFailure({ table, method, status: response.status, attempts: attempts + sdkRetries });
         } catch { /* best-effort: meldingen må aldrig ændre svaret */ }
       }
       return response;

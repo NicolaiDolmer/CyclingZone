@@ -3,6 +3,7 @@ import {
   normalizeSupabaseErrorMessage,
   normalizeSentrySupabaseErrorMessage,
   isSupabaseUnavailableMessage,
+  isSupabaseGatewayMessage,
 } from "./supabaseErrorNormalize.js";
 import { shouldReportToSentry } from "./errorMiddleware.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
@@ -255,8 +256,6 @@ export function applySupabaseUnavailableFingerprint(event, now = new Date()) {
 // begge dele i en brødkrumme på det samme request, og den nyeste kopieres til fejlens tags.
 const SUPABASE_FAILURE_CATEGORY = "supabase.fetch";
 const SUPABASE_FAILURE_MAX_AGE_S = 10;
-// Samme udfald uden HTML-side; de samles ikke i nedbrudsklassen, men skal have status med.
-const GATEWAY_MESSAGE_RE = /\bbad gateway\b|\bgateway time-?out\b|acquiring connection from connection pool/i;
 
 /** @param {{ table: string, method: string, status: number, attempts: number }} failure */
 export function noteSupabaseFailure({ table, method, status, attempts }) {
@@ -272,7 +271,7 @@ export function noteSupabaseFailure({ table, method, status, attempts }) {
 export function applySupabaseFailureTags(event) {
   if (!event || typeof event !== "object") return event;
   const messages = [event.message, ...(event.exception?.values || []).map((value) => value?.value)];
-  const message = messages.find((text) => isSupabaseUnavailableMessage(text) || GATEWAY_MESSAGE_RE.test(text || ""));
+  const message = messages.find(isSupabaseGatewayMessage);
   if (!message) return event;
 
   const occurredAt = Number.isFinite(event.timestamp) ? event.timestamp : Date.now() / 1000;

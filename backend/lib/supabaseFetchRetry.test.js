@@ -333,6 +333,14 @@ test("SDK'ets egne koder på læsninger meldes først ved dets sidste forsøg", 
   }
 });
 
+test("503 og 520 fra auth meldes med det samme, for dér prøver ingen anden igen", async () => {
+  for (const status of [503, 520]) {
+    const { wrapped, failures } = build([html(status)]);
+    await wrapped("https://x.supabase.co/auth/v1/user", { method: "GET" });
+    assert.deepEqual(failures, [{ table: "(ikke en tabel)", method: "GET", status, attempts: 1 }]);
+  }
+});
+
 test("pauserne spredes højst 25 % til hver side", async () => {
   for (const [value, expected] of [[0, [225, 750]], [0.5, [300, 1000]], [1, [375, 1250]]]) {
     const { wrapped, sleeps } = build([html(502), html(502), html(502)], { random: () => value });

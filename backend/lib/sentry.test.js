@@ -550,6 +550,12 @@ test("applySupabaseFailureTags — også gateway-beskeder uden HTML-side", () =>
   }
 });
 
+test("applySupabaseFailureTags — fejl fra Discord og betalinger får aldrig databasens tags", () => {
+  for (const message of ["postDm 502: Bad Gateway", "Alunta GET /x -> 504: Gateway Timeout"]) {
+    assert.equal(applySupabaseFailureTags({ timestamp: 1000, message, breadcrumbs: [crumbAt(999, 504, 1)] }).tags, undefined);
+  }
+});
+
 test("applySupabaseFailureTags — ingen tags, når det er tvivlsomt, hvilket kald fejlen kom fra", () => {
   assert.equal(applySupabaseFailureTags(unavailable([crumbAt(998, 504, 1), crumbAt(999, 502, 3)])).tags, undefined);
   const other = unavailable([crumbAt(999, 502, 3)]);
