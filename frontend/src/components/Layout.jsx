@@ -4,6 +4,7 @@ import { useState, useEffect, useLayoutEffect, useId, useRef, useCallback, Suspe
 import { Outlet, Link, NavLink, useNavigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
+import { sharedApiFetch, TAB_SHARE_MS } from "../lib/tabShare.ts"; // #9369
 import { startPresenceHeartbeat, readOnlineCountFromPresence } from "../lib/presenceHeartbeat.ts"; // #6343
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej (afløser den lokale expireSessionIfRejected, se #5233 fund 2)
 import { subscribeAuthedChannel } from "../lib/realtimeChannel";
@@ -388,10 +389,10 @@ function applyUnread(userId, raw, setUnread) {
 // under en session-fornyelse) lader prikkens sidst kendte tilstand stå i
 // stedet for at fejle synligt — samme ikke-kritisk-UI-filosofi som patch-
 // notes-metaen ovenfor.
-async function fetchForumUnread(headers) {
+async function fetchForumUnread(headers, notBefore = 0) {
   if (!API || !headers) return null;
   try {
-    const res = await apiFetch(`${API}/api/forum/unread-status`, { headers }, { source: "forum-unread" });
+    const res = await sharedApiFetch(`${API}/api/forum/unread-status`, { headers }, { name: "forum-unread", maxAgeMs: TAB_SHARE_MS.forumUnread, notBefore }, { source: "forum-unread" });
     if (!res.ok) return null; // dækker også limited/unauthorized
     return typeof res.data?.has_unread === "boolean" ? res.data.has_unread : null;
   } catch {
@@ -856,7 +857,7 @@ export default function Layout({ viewerId } = {}) {
   async function sendPresence(h, source) {
     if (!API) return;
     try {
-      const res = await apiFetch(`${API}/api/presence`, { method: "POST", headers: h }, { source });
+      const res = await sharedApiFetch(`${API}/api/presence`, { method: "POST", headers: h }, { name: "presence", maxAgeMs: TAB_SHARE_MS.presence }, { source });
       if (!res.ok || res.limited || res.unauthorized) return;
       const count = readOnlineCountFromPresence(res.data);
       if (count !== null) { setOnlineCount(count); return; }
@@ -958,11 +959,11 @@ export default function Layout({ viewerId } = {}) {
       sendPresence(h, "presence");
       // Login-streak power-mekanik fjernet (#1139) — ingen daglig login-tvang.
       // Achievements-check kører fortsat (kosmetiske unlocks), uafhængigt af streak.
-      apiFetch(`${API}/api/achievements/check`, {
+      sharedApiFetch(`${API}/api/achievements/check`, {
         method: "POST",
         headers: h,
         body: JSON.stringify({ context: "team_update", data: {} }),
-      }).catch(() => {});
+      }, { name: "achievements-team-update", maxAgeMs: TAB_SHARE_MS.achievements }).catch(() => {});
     });
   }, []);
 
@@ -1009,9 +1010,10 @@ export default function Layout({ viewerId } = {}) {
     if (!session) return;
     return subscribeAuthedChannel("layout-forum-unread", channel => {
       const refetch = async () => {
+        const changedAt = Date.now();
         const h = await authHeaders();
         if (!h) return;
-        const hasUnread = await fetchForumUnread(h);
+        const hasUnread = await fetchForumUnread(h, changedAt);
         if (hasUnread != null) setForumUnread(hasUnread);
       };
       return channel
@@ -1027,9 +1029,10 @@ export default function Layout({ viewerId } = {}) {
   useEffect(() => {
     if (!session) return;
     async function handleForumRead() {
+      const readAt = Date.now();
       const h = await authHeaders();
       if (!h) return;
-      const hasUnread = await fetchForumUnread(h);
+      const hasUnread = await fetchForumUnread(h, readAt);
       if (hasUnread != null) setForumUnread(hasUnread);
     }
     window.addEventListener("cz:forum-thread-read", handleForumRead);

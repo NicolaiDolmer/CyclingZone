@@ -10,7 +10,7 @@
 // `null`. Kaldstedet beholder da sin sidst kendte værdi (default off) i stedet
 // for at blinke til "off".
 import { authHeaders } from "./supabase";
-import { apiFetch } from "./apiFetch.ts";
+import { sharedApiFetch, TAB_SHARE_MS } from "./tabShare.ts"; // #9369
 
 export interface DisplayFlags {
   youth_squad_pages?: boolean;
@@ -25,7 +25,7 @@ async function fetchDisplayFlags(): Promise<DisplayFlags | null> {
   if (!API) return null;
   const headers = await authHeaders();
   if (!headers) return null;
-  const res = await apiFetch(`${API}/api/display-flags`, { headers }, { source: "display-flags" });
+  const res = await sharedApiFetch(`${API}/api/display-flags`, { headers }, { name: "display-flags", maxAgeMs: TAB_SHARE_MS.flags }, { source: "display-flags" });
   if (!res.ok || res.limited || res.unauthorized) return null;
   const data = res.data;
   return data && typeof data === "object" ? (data as DisplayFlags) : null;

@@ -1,0 +1,120 @@
+// #9369: mange åbne faner må ikke bruge spillerens plads på serveren på baggrundskald.
+import type { Page, Route } from "@playwright/test";
+import { expect, test } from "./e2e-base.js";
+import { installNetworkMocks, json, login, RIDERS, stabilizePage, TEST_USER } from "./fixtures.js";
+
+// Faner deler kun svar, når login kan læses, så prøven bruger et login med et spiller-id.
+const TOKEN = `x.${Buffer.from(JSON.stringify({ iss: "e2e", sub: "e2e-user", session_id: "e2e", role: "authenticated" })).toString("base64url")}.y`;
+const PROFILE = { name: /Overblik|Overview/ };
+
+async function prepare(page: Page) {
+  await installNetworkMocks(page);
+  await stabilizePage(page);
+  // Samme svar som i fixtures.js; kun token er et andet.
+  await page.route("**/auth/v1/token?**", (route: Route) => json(route, {
+    access_token: TOKEN, token_type: "bearer", expires_in: 3600, refresh_token: "e2e-refresh-token", user: TEST_USER,
+  }));
+  await page.route("**/api/presence", (route: Route) => (
+    route.request().method() === "POST" ? json(route, { ok: true, online_count: 3 }) : route.fallback()));
+}
+
+function countCalls(page: Page, calls: string[]) {
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/") && request.method() !== "OPTIONS") calls.push(`${request.method()} ${pathname}`);
+  });
+}
+
+/** Fanen er åbnet i baggrunden; `show` viser den. Playwright kan ikke selv skjule en fane. */
+async function startHidden(page: Page) {
+  await page.addInitScript(() => {
+    let hidden = true;
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+    window.addEventListener("e2e:show", () => { hidden = false; document.dispatchEvent(new Event("visibilitychange")); });
+  });
+  return () => page.evaluate(() => { window.dispatchEvent(new Event("e2e:show")); });
+}
+
+async function settle(page: Page) {
+  await expect(page.getByRole("tab", PROFILE)).toBeVisible({ timeout: 20_000 });
+  await page.waitForLoadState("networkidle");
+}
+
+test("en ekstra rytterfane bruger de svar, de andre faner allerede har", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await prepare(page);
+  await login(page);
+  await page.goto("/riders/rider-2");
+  await settle(page);
+
+  const calls: string[] = [];
+  const extra = 4;
+  for (let i = 0; i < extra; i += 1) {
+    const tab = await context.newPage();
+    await prepare(tab);
+    countCalls(tab, calls);
+    await tab.goto("/riders/rider-2");
+    await settle(tab);
+  }
+  const shared = [
+    "POST /api/presence", "POST /api/achievements/check", "GET /api/deadline-day/status", "GET /api/me/selection-reminder",
+  ];
+  for (const call of shared) expect(calls.filter((c) => c === call), call).toHaveLength(0);
+  // 15 sekunders svar: højst ét nyt på vejen, aldrig ét pr. fane.
+  for (const call of ["GET /api/inbox/pending", "GET /api/display-flags", "GET /api/academy/visibility", "GET /api/forum/unread-status", "GET /api/me/seen-markers"]) {
+    expect(calls.filter((c) => c === call).length, call).toBeLessThanOrEqual(extra - 2);
+  }
+});
+
+test("en rytterfane i baggrunden tæller først som besøg, når den vises, og kun én gang", async ({ page }) => {
+  await prepare(page);
+  await login(page);
+  const show = await startHidden(page);
+  const calls: string[] = [];
+  countCalls(page, calls);
+  await page.goto("/riders/rider-2");
+  await settle(page);
+  const views = () => calls.filter((c) => c === "POST /api/riders/rider-2/view").length;
+  expect(views()).toBe(0);
+  await show();
+  await expect.poll(views).toBe(1);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForTimeout(300);
+  expect(views()).toBe(1);
+});
+
+test("egen rytter i baggrunden henter først prisen, når fanen vises", async ({ page }) => {
+  await prepare(page);
+  await login(page);
+  const show = await startHidden(page);
+  const calls: string[] = [];
+  countCalls(page, calls);
+  await page.goto("/riders/rider-1");
+  await settle(page);
+  const quotes = () => calls.filter((c) => c.endsWith("/api/riders/rider-1/extend-quote")).length;
+  expect(quotes()).toBe(0);
+  await show();
+  await expect.poll(quotes).toBe(1);
+});
+
+test("Flyt trup siger ikke, at flytning er slået fra, når pladserne ikke kunne hentes", async ({ page }) => {
+  await prepare(page);
+  const own = { ...RIDERS.find((r: { id: string }) => r.id === "rider-1"), birthdate: "2009-04-12", squad: "senior", is_academy: false };
+  await page.route("**/rest/v1/riders**", (route: Route) => {
+    const url = route.request().url();
+    if (route.request().method() !== "GET" || !url.includes("id=eq.rider-1")) return route.fallback();
+    return json(route, (route.request().headers().accept || "").includes("vnd.pgrst.object") ? own : [own]);
+  });
+  await login(page);
+  await page.goto("/riders/rider-1");
+  await expect(page.getByTestId("move-squad-button")).toBeVisible({ timeout: 20_000 });
+  await page.route("**/api/academy/me**", (route: Route) => (
+    route.request().method() === "OPTIONS" ? route.fallback() : json(route, { error: "rate_limited", retry_after_seconds: 30 }, 429)));
+  await page.getByTestId("move-squad-button").click();
+  const dialog = page.getByTestId("move-squad-dialog");
+  await expect(dialog.getByText("Serveren returnerede en fejl. Prøv igen om lidt")).toBeVisible();
+  await expect(dialog.getByText("Det er ikke muligt at flytte ryttere mellem trupper lige nu.")).toHaveCount(0);
+  await expect(dialog.getByTestId("move-squad-confirm")).toBeDisabled();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/flyt-${test.info().project.name}.png` });
+});

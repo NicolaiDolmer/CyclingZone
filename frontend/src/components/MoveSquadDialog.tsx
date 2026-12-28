@@ -125,8 +125,10 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
   // åbent) gælder forvalget fra squadTarget.defaultMoveTarget.
   const [picked, setPicked] = useState<Squad | null>(null);
   const pickedOpen = picked !== null && rows.some((r) => r.squad === picked && r.state === "open");
-  const academyOff = !academy.loading && !academy.enabled;
-  const selected: Squad | null = academyOff ? null : (pickedOpen ? picked : defaultMoveTarget(rows, currentSquad, seasonAge));
+  // #9369: kunne holdets trupper ikke hentes, er flytning ikke slået fra. Sig det rigtige.
+  const academyFailed = !academy.loading && !academy.enabled && academy.unreachable;
+  const academyOff = !academy.loading && !academy.enabled && !academyFailed;
+  const selected: Squad | null = academyOff || academyFailed ? null : (pickedOpen ? picked : defaultMoveTarget(rows, currentSquad, seasonAge));
 
   const direction: "promote" | "demote" | "move" = selected === "senior"
     ? "promote"
@@ -282,7 +284,7 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
       currentSquad={currentSquad}
       seasonAge={seasonAge}
       loading={loading}
-      error={academyOff ? t("academy:moveSquad.errors.academy_disabled") : error ?? (impactFailed ? t("errors:generic.serverError") : null)}
+      error={academyOff ? t("academy:moveSquad.errors.academy_disabled") : error ?? (impactFailed || academyFailed ? t("errors:generic.serverError") : null)}
       busy={busy}
       onCancel={() => { if (!busy) onClose(); }}
       onConfirm={confirm}

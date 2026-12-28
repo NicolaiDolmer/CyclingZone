@@ -25,6 +25,7 @@ import { resolveApiError } from "../../lib/apiError.js";
 import { getRiderAge } from "../../lib/riderAge.js";
 import { currentSquadOf, hasMoveTarget } from "../../lib/squadTarget.ts"; // #5748
 import { fetchRiderQuote, postRiderContractAction } from "../../lib/riderContractActions.js";
+import { useTabSeen } from "../../lib/whenTabVisible.ts"; // #9369
 import { extendCapGate } from "../../lib/extendCapGate.js";
 import { useAcademy } from "../../lib/useAcademy.js";
 import { reportActionFailure } from "../../lib/actionTelemetry.js";
@@ -189,6 +190,8 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
   // det #3186 fandt stadig blev udnyttet (mobilnet, hurtige tryk). Rammer
   // IKKE-kappede ryttere cacher vi tilbuddet med det samme, så openExtend()
   // ikke behøver hente det igen når panelet åbnes.
+  // #9369: en fane, der åbnes i baggrunden, henter først prisen, når den vises.
+  const tabSeen = useTabSeen();
   useEffect(() => {
     let cancelled = false;
     // #3597: nulstil FØR tjekket. Komponenten remountes ikke når man navigerer
@@ -204,6 +207,7 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
     setExtendCapSeason(null);
     setExtendCapInfo(null);
     setExtendImpossible(false);
+    if (!tabSeen) { setExtendLoading(true); return undefined; }
     (async () => {
       setExtendLoading(true);
       try {
@@ -224,7 +228,7 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
       finally { if (!cancelled) setExtendLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [rider.id, setExtendOpen]);
+  }, [rider.id, setExtendOpen, tabSeen]);
 
   // ── Forlæng kontrakt (#1720) ────────────────────────────────────────────────
   async function openExtend() {
@@ -529,7 +533,7 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
           handlinger (salg/auktion, injiceret af parent) · fyr (destruktiv
           sidst; ruten vælges af isAcademyRider, #4009). */}
       {extendPanel}
-      {canMoveSquad && (
+      {canMoveSquad && tabSeen && (
         <RiderMoveSquadAction rider={rider} seasonYear={seasonYear}
           onResult={flashResult} onChanged={onChanged} />
       )}
