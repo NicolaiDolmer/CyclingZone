@@ -35,14 +35,14 @@ for (const oneDay of [false, true]) {
     // Hvorfor? ved egne i mål og udgåede: 3, 17, 102 og DNF.
     await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(4);
     await noOverflow(page);
-    // Årsagen står på én linje, og egne rækker har lige meget luft over og under navnet.
+    // Årsagen står på én linje på telefon og fylder højst to i den smalle tabel, og egne rækker har lige meget luft over og under navnet.
     for (const text of ["Uden for tidsgrænsen, træt", "Skadet, startede ikke"]) {
       const lines = await list(page).locator("[data-own-rows]").getByText(text, { exact: true }).filter({ visible: true }).evaluate((el) => {
         const range = document.createRange();
         range.selectNodeContents(el);
         return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
       });
-      expect(lines, text).toBe(1);
+      expect(lines, text).toBeLessThanOrEqual((await list(page).evaluate((el) => el.parentElement!.clientWidth)) < 512 ? 1 : 2);
     }
     for (const gap of await list(page).locator("[data-own-rows] tr:has(td)").evaluateAll((trs) => trs.map((tr) => {
       const row = tr.getBoundingClientRect();
@@ -165,7 +165,7 @@ test("telefon på spansk: den længste årsag rammer aldrig knappen", async ({ p
 
 // Mit hold tømmer listen for tider og point, når alle egne er udgået. Knappen står så ved årsagen i stedet for i tidskolonnen.
 for (const oneDay of [false, true]) for (const width of [390, 600, 768, 900]) {
-  test(`${oneDay ? "endagsløb" : "etapeløb"} ${width} px: Mit hold har Hvorfor?, også når alle dine ryttere udgik`, async ({ page }) => {
+  test(`${oneDay ? "endagsløb" : "etapeløb"} ${width} px: Mit hold har Hvorfor?, også når alle dine ryttere udgik`, async ({ page, isMobile }) => {
     await page.setViewportSize({ width, height: 844 });
     await openStageResults(page, { oneDay, mine: [], mineOut: true });
     await page.getByRole("button", { name: "Mit hold", exact: true }).click();
@@ -174,7 +174,8 @@ for (const oneDay of [false, true]) for (const width of [390, 600, 768, 900]) {
     const why = row.getByRole("button", { name: /^Hvorfor/ });
     await expect(why).toHaveCount(1);
     const box = (await why.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(44);
+    // Tabellens kontroller er mindst 26 px med mus (TABLE_STANDARD) og 44 px med touch.
+    expect(box.height).toBeGreaterThanOrEqual(width !== 390 && width !== 768 && !isMobile ? 26 : 44);
     const reason = (await row.getByText(/^Uden for tidsgrænsen/).filter({ visible: true }).boundingBox())!;
     expect(reason.x + reason.width <= box.x + 6 || reason.y >= box.y + box.height - 12).toBe(true);
     await why.click();
@@ -182,6 +183,68 @@ for (const oneDay of [false, true]) for (const width of [390, 600, 768, 900]) {
     await noOverflow(page);
   });
 }
+
+// Ejerens billeder 28/12: 44 px på telefon, 33 px på en smal computer, hele navnet på én linje.
+const rowHeights = (page: Page, sel: string) => list(page).locator(sel).evaluateAll((trs) => trs.map((tr) => Math.round(tr.getBoundingClientRect().height)));
+const FINISHED = "tr:has(td):not([data-dnf]):not([data-dns])";
+/** Antal linjer i rytterens navn (linket), i hver række. */
+const nameLines = (page: Page) => list(page).locator("tr td:nth-child(2) a[href^='/riders/']").evaluateAll((links) => links.map((a) => Math.round(a.getBoundingClientRect().height / 19)));
+
+for (const oneDay of [false, true]) for (const [width, colorScheme, lang] of [[390, "light", "da"], [375, "dark", "en"]] as const) {
+  test(`telefon ${width} px ${colorScheme} ${lang}, ${oneDay ? "endagsløb" : "etapeløb"}: alle rækker er 44 px`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width, height: 844 });
+    await openStageResults(page, { oneDay, lang, mine: [3, 17, 102], noOut: true });
+    await expect(list(page).locator(OWN)).toHaveCount(2);
+    await expect(list(page).getByRole("button")).toHaveCount(3);
+    expect(new Set(await rowHeights(page, FINISHED))).toEqual(new Set([44]));
+    await noOverflow(page);
+  });
+}
+
+for (const width of [320, 360, 375, 390]) {
+  test(`telefon ${width} px: de længste navne i spillet kan læses helt, og intet ruller`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openStageResults(page, { mine: [3, 17, 102], fullNames: true });
+    await expect(list(page).locator("[data-rider-card-icon]").first()).toBeVisible();
+    await noOverflow(page);
+    expect(Math.max(...await nameLines(page))).toBeLessThanOrEqual(2);
+    expect(await list(page).locator("td a").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
+  });
+}
+
+for (const oneDay of [false, true]) {
+  test(`smal computer 1024 px, ${oneDay ? "endagsløb" : "etapeløb"}: 33 px, Hold, Præmie og Hvorfor? i egne kolonner`, async ({ page, isMobile }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await openStageResults(page, { oneDay, mine: [3, 5, 17], fullNames: true, noOut: true });
+    for (const name of ["Hold", "Præmie", "Hvorfor?"]) await expect(list(page).getByRole("columnheader", { name, exact: true })).toBeVisible();
+    await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(oneDay ? 2 : 3);
+    expect(new Set(await rowHeights(page, FINISHED))).toEqual(new Set([isMobile ? 44 : 33]));
+    await noOverflow(page);
+    if (!oneDay) return;
+    // Listen har hele bredden; Din dag og Holdkonkurrence står under den.
+    const box = (await list(page).boundingBox())!;
+    const day = (await yourDay(page).boundingBox())!;
+    const team = (await page.getByRole("heading", { name: "Holdkonkurrence", exact: true }).boundingBox())!;
+    expect(day.y).toBeGreaterThan(box.y + box.height);
+    expect(team.y).toBeGreaterThan(day.y);
+  });
+}
+
+test("navnene flytter sig ikke, når Hvorfor? kommer til", async ({ page }) => {
+  for (const width of [390, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await openStageResults(page, { mine: [3, 17], noOut: true, holdStory: gate });
+    await expect(list(page).locator(TOP)).toHaveCount(10);
+    const boxes = () => list(page).locator("tr td").evaluateAll((tds) => tds.map((td) => { const b = td.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }));
+    const before = await boxes();
+    release();
+    await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(2);
+    expect(await boxes()).toEqual(before);
+  }
+});
 
 test("telefon: egne udgåede har holdnavnet med, som resten af listen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -208,7 +271,7 @@ test("computer: Hvorfor? kan rammes i 44 px højde i hver af dine rækker", asyn
   }
 });
 
-for (const width of [1024, 1160, 1280, 1440]) {
+for (const width of [1280, 1440]) {
   test(`endagsløb ${width} px: Din dag står øverst i højre spalte, og listen har kun top 10`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openStageResults(page, { oneDay: true, mine: [3, 17, 102], mineOut: true });
@@ -385,7 +448,7 @@ test("kan historien ikke hentes, står listen uden Hvorfor?", async ({ page }) =
 });
 
 for (const width of [1024, 1100, 1168, 1208, 1280]) {
-  test(`endagsløb ${width} px: et langt holdnavn bryder aldrig rytternavnet, og Præmiepoint står helt ud`, async ({ page }) => {
+  test(`endagsløb ${width} px: et langt holdnavn bryder aldrig rytternavnet, og overskriften Præmie står helt ud`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openStageResults(page, { oneDay: true, mine: [12], longName: true });
     await expect(list(page).locator(TOP)).toHaveCount(10);
@@ -394,7 +457,7 @@ for (const width of [1024, 1100, 1168, 1208, 1280]) {
     expect(Math.max(...names)).toBeLessThan(32);
     const team = list(page).getByText("Konfederationen af Cykelvenner Nordvest").first();
     expect(await team.evaluate((el) => { const box = el.closest("span")!; return box.scrollWidth - box.clientWidth; })).toBeLessThanOrEqual(1);
-    await expect(list(page).getByText("Præmiepoint", { exact: true })).toBeVisible();
+    await expect(list(page).getByRole("columnheader", { name: "Præmie", exact: true })).toBeVisible();
     if (width < 1280) expect(await page.locator('[data-race-section="your_day"] li a').first().evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 }

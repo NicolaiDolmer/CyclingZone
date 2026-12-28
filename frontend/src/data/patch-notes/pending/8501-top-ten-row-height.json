@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "Easier to read race results",
+        "body": "The rows in the results are lower, so you see more riders at once. On a phone the team is under the rider's name, and points are visible without scrolling sideways. In a narrower window on a computer the list has the full width, with team, time, points and Why? in their own columns. Names are always shown in full."
+      },
+      "da": {
+        "title": "Løbsresultater er nemmere at læse",
+        "body": "Rækkerne i resultatet er lavere, så du ser flere ryttere på én gang. På telefon står holdet under rytterens navn, og point kan ses uden at rulle til siden. I et smallere vindue på computer har listen hele bredden, med hold, tid, point og Hvorfor? i hver sin kolonne. Navne vises altid helt."
+      },
+      "refs": [
+        8501
+      ]
+    }
+  ]
+}
