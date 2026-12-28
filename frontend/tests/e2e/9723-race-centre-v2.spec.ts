@@ -51,6 +51,16 @@ test("live: løbet øverst med profil, mærker, afstand, egne ryttere og sidste 
   await expect(main.getByText("Vælg de divisioner, du vil følge.")).toBeVisible();
 });
 
+for (const [scene, count] of [["lukket-gruppe", 0], ["gruppe-aabnet", 1]] as const) {
+  test(`#10002 ${scene}: løbet står ${count ? "der" : "ikke"} blandt de andre divisioners løb`, async ({ page }) => {
+    const { main } = await open(page, scene);
+    const others = main.locator("[data-other-divisions]");
+    await others.locator("summary").first().click();
+    await expect(others.getByText("Rundt om Fjorden").first()).toBeVisible();
+    await expect(others.locator("[data-race-row]").filter({ hasText: "Giro Senza Squadre" })).toHaveCount(count);
+  });
+}
+
 test("live uden løbshistorie: kun det, vi ved, og ingen opdigtet afstand", async ({ page }) => {
   const { main } = await open(page, "live-uden-historie");
   const lead = main.getByRole("region", { name: "Tour de Zone" });

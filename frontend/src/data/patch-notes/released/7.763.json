@@ -1,0 +1,24 @@
+{
+  "version": "7.763",
+  "date": "2026-12-28",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race Centre",
+      "area": "races",
+      "en": {
+        "title": "Only real races are live in the Race Centre",
+        "body": "The Race Centre could show youth races as live for the rest of the day, without riders or a result. They belonged to groups with no teams in them. Now you only see races that are actually ridden."
+      },
+      "da": {
+        "title": "Kun rigtige løb er live i Løbscenteret",
+        "body": "Løbscenteret kunne vise ungdomsløb som live resten af dagen, uden ryttere og uden resultat. De hørte til grupper uden hold. Nu ser du kun løb, der faktisk bliver kørt."
+      },
+      "refs": [
+        10002
+      ]
+    }
+  ]
+}
