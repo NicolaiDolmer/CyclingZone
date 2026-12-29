@@ -496,6 +496,15 @@ async function writeSweepMarker(supabase, seasonId, now) {
 }
 
 /**
+ * Forlader de ansatte holdet ved næste sæsonskifte? Samme regel som
+ * releaseStaffOfParkedTeams, så prognosen ikke viser en løn, der aldrig trækkes.
+ * @param {{ parked_at?: string|null, is_frozen?: boolean|null, next_season_signup_at?: string|null }} team
+ */
+export function staffLeavesAtSwitch(team) {
+  return isParkedTeam(team) && !team.is_frozen && !team.next_season_signup_at;
+}
+
+/**
  * #7136 (ejer 29/12): et hold, der er taget ud, fordi manageren er stoppet, har
  * ingen ansatte. De opsiges uden udgift for holdet, og vender manageren tilbage,
  * ansætter holdet nye. Dækker alle parkerede hold, så en afbrudt sweep og hold,
@@ -510,13 +519,17 @@ async function writeSweepMarker(supabase, seasonId, now) {
  * @returns {Promise<number>} antal opsagte
  */
 export async function releaseStaffOfParkedTeams({ supabase, firedSeason = null }) {
-  const parked = await fetchAllRows(() => supabase
+  const parkedTeams = () => supabase
     .from("teams").select("id")
     .eq("is_ai", false).eq("is_bank", false).eq("is_test_account", false).eq("is_frozen", false)
-    .not("parked_at", "is", null).is("next_season_signup_at", null)
-    .order("id"));
+    .not("parked_at", "is", null).is("next_season_signup_at", null);
+  const parked = await fetchAllRows(() => parkedTeams().order("id"));
   let released = 0;
   for (const { id } of parked) {
+    // Læst igen lige før: en manager kan være kommet tilbage, siden listen blev hentet.
+    const { data: still, error: readError } = await parkedTeams().eq("id", id);
+    if (readError) throw new Error(`teams (releaseStaffOfParkedTeams ${id}): ${readError.message}`);
+    if (!still?.length) continue;
     const { data, error } = await supabase
       .from("team_staff")
       .update({ status: "fired", fired_season: firedSeason })
@@ -547,7 +560,7 @@ export async function releaseStaffOfParkedTeams({ supabase, firedSeason = null }
  *           seasonId: string, now?: Date, days?: number,
  *           teams?: object[], users?: object[], subscriptions?: object[],
  *           pickDivision?: Function, reconcileAiTeams?: Function,
- *           mandateSeasonNumber?: number|null, ensureReturningMandate?: Function,
+ *           mandateSeasonNumber?: number|null, endingSeasonNumber?: number|null, ensureReturningMandate?: Function,
  *           abilitiesOn?: boolean }} args
  *   `abilitiesOn` (#9545): bestyrelsens kontakt, som processSeasonEnd allerede har læst.
  *   Mangler den (det manuelle script), læses den strengt her, før noget er skrevet.
@@ -563,6 +576,7 @@ export async function runParkingSweep({
   pickDivision,
   reconcileAiTeams,
   mandateSeasonNumber = null,
+  endingSeasonNumber = mandateSeasonNumber == null ? null : mandateSeasonNumber - 1,
   ensureReturningMandate,
   abilitiesOn: knownAbilitiesOn,
 } = {}) {
@@ -583,7 +597,7 @@ export async function runParkingSweep({
   const park = await parkDormantTeams({ supabase, ...inputs, now, days });
   const unpark = await unparkSignedUpTeams({ supabase, teams: inputs.teams, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate, now, abilitiesOn });
   const staffReleased = await releaseStaffOfParkedTeams({
-    supabase, firedSeason: mandateSeasonNumber == null ? null : mandateSeasonNumber - 1,
+    supabase, firedSeason: endingSeasonNumber,
   });
 
   /** @type {number|null} */

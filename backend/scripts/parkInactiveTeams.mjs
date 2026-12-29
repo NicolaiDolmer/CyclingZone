@@ -124,7 +124,7 @@ async function runApply() {
     console.error(`Kunne ikke finde den aktive sæson (${seasonError?.message ?? 'ingen aktiv sæson'}). Ingen writes udført.`);
     process.exit(1);
   }
-  const result = await runParkingSweep({ supabase, seasonId: activeSeason.id, now });
+  const result = await runParkingSweep({ supabase, seasonId: activeSeason.id, endingSeasonNumber: activeSeason.number, now });
   if (wantJson) {
     console.log(JSON.stringify({ mode: 'apply', generated_at: now.toISOString(), ...result }, null, 2));
     return;
