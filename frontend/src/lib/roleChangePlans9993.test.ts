@@ -7,6 +7,9 @@ import { attackKept7884, movedAttacks7884, orderForRoles9993, replacedStages9993
 import { planRole, suggestStagePlan, validateStagePlanLegs, type StagePlanLeg, type StagePlanRoute } from "../components/race/StagePlanModel.ts";
 import { runTacticsSave, type TacticsSaveDeps, type TacticsSavePlan } from "./tacticsSaveFlow.ts";
 
+/** Løbet tager imod et angreb fra et sted (#7884). */
+const takes = () => true;
+
 const FLAT: StagePlanRoute = { distance_km: 150, profile_type: "flat", climbs: [] };
 const HIGH: StagePlanRoute = { distance_km: 160, profile_type: "high_mountain", summit_finish: true, climbs: [{ index: 0, km: 70, name: "A", category: "1" }, { index: 1, km: 160, name: "B", category: "HC" }] };
 const TT: StagePlanRoute = { distance_km: 20, profile_type: "itt", climbs: [] };
@@ -84,18 +87,18 @@ test("#7884: et gammelt angreb fra toppen flyttes til foden, rolle og plan passe
   const moved = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "climb_start", kom_index: 0 } }, { task: "ride_in", from: { at: "final_km" } }];
   assert.deepEqual(shown.riders.map((r) => (r as { plan?: unknown }).plan), [moved, moved]);
   assert.deepEqual(shown.riders[0], { ...row("a", moved), locked: true, long_attack_route_7884: "f" });
-  assert.deepEqual(movedAttacks7884({ 2: own, 3: own }, { 2: shown, 3: own }, "a"), { moved: [2], gone: [] });
-  assert.deepEqual(replacedStages9993({ 2: own }, { 2: shown }, "a"), { plan: [], breakaway: [], leadout: [] }, "det er ikke rollen, der har skiftet planen");
+  assert.deepEqual(movedAttacks7884({ 2: own, 3: own }, { 2: shown, 3: own }, "a", takes), { moved: [2], gone: [] });
+  assert.deepEqual(replacedStages9993({ 2: own }, { 2: shown }, "a", takes), { plan: [], breakaway: [], leadout: [] }, "det er ikke rollen, der har skiftet planen");
   // Uden et sted ved den stigning: resten af planen, uden angrebet.
   const noPlace = orderForRoles9993(own, stage({ a: "hunter", b: "free_role" }, HIGH, { fingerprint: "f", places: [climb(7, "X", 20)] } as StageRoles9993["places"]));
   assert.deepEqual((noPlace.riders[0] as { plan?: unknown }).plan, [moved[0], moved[2]]);
-  assert.deepEqual(movedAttacks7884({ 2: own }, { 2: noPlace }, "a"), { moved: [], gone: [2] });
+  assert.deepEqual(movedAttacks7884({ 2: own }, { 2: noPlace }, "a", takes), { moved: [], gone: [2] });
   // Passer resten af planen heller ikke til rollen, er det rollens forslag og rollens note.
   const leading = order(row("a", [{ task: "ride_for_result" }, { task: "attack", from: { at: "kom", kom_index: 0 } }]));
   const helper = orderForRoles9993(leading, stage({ a: "helper", b: "free_role" }, HIGH, places));
   // Angrebet følger med op i rollens plan, og det er flyttet til foden: begge dele siges.
-  assert.deepEqual(movedAttacks7884({ 2: leading }, { 2: helper }, "a"), { moved: [2], gone: [] });
-  assert.deepEqual(replacedStages9993({ 2: leading }, { 2: helper }, "a").plan, [2]);
+  assert.deepEqual(movedAttacks7884({ 2: leading }, { 2: helper }, "a", takes), { moved: [2], gone: [] });
+  assert.deepEqual(replacedStages9993({ 2: leading }, { 2: helper }, "a", takes).plan, [2]);
   assert.equal(attackKept7884({ 2: helper }, "a", 2), true);
   assert.equal(attackKept7884({ 2: noPlace }, "a", 2), false);
 });
@@ -203,5 +206,17 @@ test("#7884: smelter to ens opgaver sammen, når det gamle angreb falder væk, e
   const own = order(row("a", [{ task: "stay_sheltered" }, { task: "attack", from: { at: "kom", kom_index: 0 } }, { task: "stay_sheltered", from: { at: "final_km" } }] as StagePlanLeg[]));
   const shown = orderForRoles9993(own, stage({ a: "free_role" }, HIGH, places));
   assert.deepEqual((shown.riders[0] as { plan?: unknown }).plan, [{ task: "stay_sheltered" }]);
-  assert.deepEqual(movedAttacks7884({ 2: own }, { 2: shown }, "a"), { moved: [], gone: [2] });
+  assert.deepEqual(movedAttacks7884({ 2: own }, { 2: shown }, "a", takes), { moved: [], gone: [2] });
+});
+
+test("#7884: tager løbet ikke imod et sted, er noten ved et rolleskift den samme som i dag", () => {
+  // Uden angrebet er jægerens plan det samme som hjælperens forslag: det er stadig rollen, der har skiftet den.
+  const plan = [{ task: "shelter_leader" }, { task: "attack", from: { at: "kom", kom_index: 0 } }, { task: "ride_in", from: { at: "dropped" } }] as StagePlanLeg[];
+  const own = { 2: order(row("a", plan)) };
+  const shown = { 2: order(row("a", [plan[0], plan[2]] as StagePlanLeg[])) };
+  assert.deepEqual(replacedStages9993(own, shown, "a"), { plan: [2], breakaway: [], leadout: [] });
+  assert.deepEqual(movedAttacks7884(own, shown, "a"), { moved: [], gone: [] }, "der er intet nyt sted at vælge");
+  const open = (sn: number) => sn === 2;
+  assert.deepEqual(replacedStages9993(own, shown, "a", open).plan, []);
+  assert.deepEqual(movedAttacks7884(own, shown, "a", open), { moved: [], gone: [2] });
 });

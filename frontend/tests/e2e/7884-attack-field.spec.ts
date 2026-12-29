@@ -154,7 +154,7 @@ test("#7884: et sted til angrebet afløser \"Bliv i feltet\", viser prisen og bl
   await expect(orders.getByText("Bliv i feltet", { exact: true })).toBeVisible();
   await opener(orders, phone).click();
   await choice(orders, "climb:3").click();
-  await expect(orders.getByText("Mont Salève, fra km 128")).toBeVisible();
+  await expect(opener(orders, phone)).toHaveAccessibleDescription(phone ? "Mont Salève, fra km 128 Meget hård" : "Mont Salève Meget hård");
   await expect(orders.getByText("Meget hård").first()).toBeVisible();
   await expect(today(panel, orders, phone)).toContainText("Angriber på Mont Salève");
   await expect(today(panel, orders, phone)).toContainText("Meget hård dag");
@@ -163,7 +163,7 @@ test("#7884: et sted til angrebet afløser \"Bliv i feltet\", viser prisen og bl
   // Opgavens eget skift flyttes; angrebet bliver.
   await orders.getByRole("button", { name: /^Vælg hvornår: Til Col de la Colombière/ }).click();
   await orders.locator('[data-when-place="kom:1"]').click();
-  await expect(orders.getByText("Mont Salève, fra km 128")).toBeVisible();
+  await expect(opener(orders, phone)).toHaveAccessibleDescription(phone ? "Mont Salève, fra km 128 Meget hård" : "Mont Salève Meget hård");
   await saveButton(panel, orders, phone).click();
   await expect.poll(() => saved.length).toBeGreaterThan(0);
   const mine = saved.at(-1)?.riders.find((r) => r.rider_id === "r1");
@@ -176,7 +176,7 @@ test("#7884: et gammelt angreb fra toppen begynder ved foden, siden siger det, o
   const top: Leg[] = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "kom", kom_index: 1 } }];
   const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan: top }, ...PLAN.riders.slice(1)] } });
   const orders = await openRider(page, panel, phone, "r1");
-  await expect(orders.getByText("Col du Granier, fra km 80")).toBeVisible();
+  await expect(opener(orders, phone)).toHaveAccessibleDescription(phone ? "Col du Granier, fra km 80 Meget hård" : "Col du Granier Meget hård");
   const note = "Når du gemmer, begynder hans angreb ved foden af stigningen i stedet for på toppen. Etape 2.";
   if (phone) await expect(orders.getByText(note)).toBeVisible();
   else {
@@ -418,3 +418,38 @@ for (const language of ["en", "es", "fr", "nl"]) {
     await shot(page, `aaben-${language}`, phone, choice(orders, "climb:1"));
   });
 }
+
+test("#7884: listen viser og siger, hvad der er valgt, og hvad det koster", async ({ page }) => {
+  const { panel, phone } = await openTactics(page);
+  const orders = await openRider(page, panel, phone, "r1");
+  if (phone) await expect(opener(orders, phone)).toHaveAccessibleDescription("Rytteren vælger selv");
+  await opener(orders, phone).click();
+  await expect(choice(orders, "climb:3")).toHaveAccessibleDescription(/^Meget hård\. Ét forsøg\./);
+  await expect(choice(orders, "climb:3").locator("svg")).toHaveCount(0);
+  await choice(orders, "climb:3").click();
+  await expect(opener(orders, phone)).toHaveAccessibleDescription(phone ? "Mont Salève, fra km 128 Meget hård" : "Mont Salève Meget hård");
+  await opener(orders, phone).click();
+  await expect(choice(orders, "climb:3").locator("svg")).toHaveCount(1);
+  await expect(choice(orders, "climb:1").locator("svg")).toHaveCount(0);
+  // Fokusrammen ligger inden i rækken, så listens kant ikke klipper den.
+  await page.keyboard.press("ArrowDown");
+  await choice(orders, "climb:3").focus();
+  expect(await choice(orders, "climb:3").evaluate((el) => getComputedStyle(el).outlineOffset)).toBe("-2px");
+});
+
+test("#7884: på en lav skærm kan hele listen ses, og et valgt sted flytter ikke de andre ordrer", async ({ page }) => {
+  const { panel, phone } = await openTactics(page);
+  test.skip(phone, "telefonen folder listen ud i arket");
+  await page.setViewportSize({ width: 1440, height: 800 });
+  const orders = await openRider(page, panel, phone, "r1");
+  const extra = orders.getByText("Ekstra ordrer", { exact: true });
+  const line = async () => Math.round(((await extra.boundingBox())?.y ?? 0) - ((await orders.getByText("Angreb", { exact: true }).boundingBox())?.y ?? 0));
+  const button = opener(orders, phone);
+  await button.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 560));
+  await button.click();
+  const menu = await page.getByRole("menu").boundingBox();
+  expect(menu && menu.y >= 0 && menu.y + menu.height <= 800, JSON.stringify(menu)).toBe(true);
+  expect(await line()).toBe(0);
+  await choice(orders, "climb:3").click();
+  expect(await line()).toBe(0);
+});

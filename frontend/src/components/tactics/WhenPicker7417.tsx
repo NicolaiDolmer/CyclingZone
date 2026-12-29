@@ -2,8 +2,11 @@
 // alle stigninger og de sidste 10 km. Reglerne bor i chooseWhen7417.ts.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
+import { CheckIcon as CheckIconJs } from "../ui/index.js";
 
 type TFn = (key: string, opts?: Record<string, unknown>) => string;
+type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
+const CheckIcon = CheckIconJs as unknown as (props: IconProps) => ReactNode;
 
 export interface WhenPlace {
   key: string;
@@ -37,8 +40,8 @@ export function useWhenList() {
   return { open, flip: () => setOpen((v) => !v), listId, toggle, box, close, onKey };
 }
 
-/** Navnet, eventuelt det valgte, og knappen "Vælg hvornår". */
-export function WhenHeader({ label, name, open, listId, toggleRef, onFlip, children = null }: { label: string; name: string; open: boolean; listId: string; toggleRef: RefObject<HTMLButtonElement | null>; onFlip: () => void; children?: ReactNode }) {
+/** Navnet, eventuelt det valgte, og knappen "Vælg hvornår". `describedBy`: det, skærmlæseren siger om valget nu. */
+export function WhenHeader({ label, name, open, listId, toggleRef, onFlip, describedBy, children = null }: { label: string; name: string; open: boolean; listId: string; toggleRef: RefObject<HTMLButtonElement | null>; onFlip: () => void; describedBy?: string; children?: ReactNode }) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   return (
     <span className="flex min-w-0 items-center justify-between gap-3">
@@ -52,6 +55,7 @@ export function WhenHeader({ label, name, open, listId, toggleRef, onFlip, child
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-label={t("when7417.aria", { part: label, name })}
+        aria-describedby={describedBy}
         onClick={onFlip}
         className="-my-1 inline-flex shrink-0 items-center whitespace-nowrap rounded-cz px-1 py-1 text-2xs font-semibold text-cz-accent-t hover:underline [@media(max-width:640px),(pointer:coarse)]:min-h-11"
       >
@@ -63,8 +67,8 @@ export function WhenHeader({ label, name, open, listId, toggleRef, onFlip, child
 
 export const placeRowClass = (on: boolean, blocked: boolean) => `flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-sm [@media(max-width:640px),(pointer:coarse)]:min-h-11 ${on ? "bg-cz-accent/10 font-semibold text-cz-accent-t" : blocked ? "cursor-not-allowed text-cz-3" : "text-cz-1 hover:bg-cz-subtle"}`;
 
-/** Et sted på ruten: stigningens mærke, navnet og kilometeren. */
-export function PlaceContent({ category, label, reason, km }: { category: string | null; label: string; reason: string | null; km: string }) {
+/** Et sted på ruten: stigningens mærke, navnet, et flueben ved det valgte og kilometeren. */
+export function PlaceContent({ on = false, category, label, reason, km }: { on?: boolean; category: string | null; label: string; reason: string | null; km: string }) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   const hard = category === "HC" || category === "1";
   return (
@@ -77,6 +81,7 @@ export function PlaceContent({ category, label, reason, km }: { category: string
         <span className="break-words">{label}</span>
         {reason && <span className="text-2xs font-normal text-cz-3">{reason}</span>}
       </span>
+      {on && <CheckIcon size={14} className="shrink-0" aria-hidden="true" />}
       <span className="shrink-0 font-data text-xs font-normal tabular-nums text-cz-2">{km}</span>
     </>
   );
@@ -102,7 +107,7 @@ export default function WhenPicker7417({ label, name, places, value, onPick }: {
                   onClick={() => { if (place.reason) return; if (!on) onPick(place.key); close(); }}
                   className={placeRowClass(on, !!place.reason)}
                 >
-                  <PlaceContent category={place.category} label={place.label} reason={place.reason} km={t("when7417.km", { km: place.km })} />
+                  <PlaceContent on={on} category={place.category} label={place.label} reason={place.reason} km={t("when7417.km", { km: place.km })} />
                 </button>
               </li>
             );

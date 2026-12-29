@@ -174,8 +174,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
     return {
       label: t("attack7884.label"),
       name: r.name || "—",
-      chosen: { key: a.value, label, price: place || a.value === ATTACK_OLD ? attackPrice : null, note: place ? t("attack7884.rule") : stay ? `${t("attack7884.stayNote")}.` : null, cleared: a.value === ATTACK_SELF },
-      showCleared: a.self,
+      chosen: { key: a.value, label, short: place ? placeTitle(place) : label, price: place || a.value === ATTACK_OLD ? attackPrice : null, note: place ? t("attack7884.rule") : stay ? `${t("attack7884.stayNote")}.` : null, cleared: a.value === ATTACK_SELF },
       top: [...(a.value === ATTACK_OLD ? [{ key: ATTACK_OLD, label, sub: null }] : []), { key: a.self || a.value === ATTACK_SELF ? ATTACK_SELF : ATTACK_REMOVE, label: self, sub: a.self ? t("attack7884.selfNote") : null }, ...(a.self ? [{ key: ATTACK_STAY, label: t("attack7884.stay"), sub: t("attack7884.stayNote") }] : [])],
       places: a.places.map((p) => ({ key: p.key, label: placeTitle(p), category: p.facts.category ?? null, km: t(p.kind === "finale" ? "when7417.km" : "attack7884.factFoot", { km: p.facts.foot_km }), reason: a.blocked.has(p.key) ? t("attack7884.blocked") : null })),
       placesLabel: t("attack7884.fromPlace"),

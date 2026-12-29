@@ -1,13 +1,14 @@
 // #8298 · Wireframe v6c's små kontroller i taktik-rækken: rollen som knap, Easy | Medium |
 // Hard på én linje, rutedelens dropdown med prisordet i farve, og "Extra orders"-chips.
 // Kontrollerne ejer ingen regler: valgene og hvad der er spærret kommer fra værten.
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useDismiss } from "../ui/useDismiss.js";
 import { CheckIcon as CheckIconJs, ChevronDownIcon as ChevronDownIconJs } from "../ui/index.js";
 import type { TaskCostWord } from "../race/tacticsReady7864.ts";
 import { COST_CLASS } from "./TacticsRiderTable.tsx";
 import { EFFORT_LEVELS, type EffortLevel } from "./tacticsV6cModel.ts";
 import AnchoredPanel from "../ui/AnchoredPanel.tsx";
+import { panelSide } from "../ui/overlayPlacement.ts";
 import { useSinglePress } from "./UndoControl.tsx";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
@@ -67,8 +68,9 @@ export interface PickOption {
 /**
  * Knappen med en menu under: tastatur, fokus og lukning ét sted. Menuens rækker er `menuitemradio` med
  * `data-task-choice`. Et tryk på en række, der ikke er spærret, lukker menuen og giver knappen fokus igen.
+ * `tall`: menuen kan være højere end pladsen under knappen, så den åbner opad eller ruller indeni.
  */
-export function MenuButton({ selected, current, ariaLabel, disabled, panelClass, children }: { selected: string; current: ReactNode; ariaLabel: string; disabled: boolean; panelClass: string; children: ReactNode }) {
+export function MenuButton({ selected, current, ariaLabel, disabled, panelClass, tall = false, children }: { selected: string; current: ReactNode; ariaLabel: string; disabled: boolean; panelClass: string; tall?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const currentLabelId = useId();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -81,6 +83,14 @@ export function MenuButton({ selected, current, ariaLabel, disabled, panelClass,
     trigger.current?.focus();
   };
   useDismissTyped(ref, () => setOpen(false), open);
+  // Før fokus sættes nedenfor: ellers ruller siden efter en menu, der bagefter flytter sig.
+  useLayoutEffect(() => {
+    const el = menu.current, button = trigger.current;
+    if (!open || !tall || !el || !button) return;
+    const { up, maxHeight } = panelSide(el.scrollHeight, button.getBoundingClientRect(), window.innerHeight);
+    el.style.maxHeight = `${maxHeight}px`;
+    if (up) { el.style.bottom = "100%"; el.style.marginTop = "0"; el.style.marginBottom = "4px"; }
+  }, [open, tall]);
   useEffect(() => {
     if (!open) return;
     const items = entries();

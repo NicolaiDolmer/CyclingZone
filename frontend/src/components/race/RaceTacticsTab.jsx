@@ -1676,13 +1676,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       if (stageLocked) return null;
       const rider = riders.find((r) => r.rider_id === id);
       const roleOn = (sn) => draftMatrix[sn]?.[id]?.race_role ?? baseRoleForRider(rider);
-      const replaced = replacedStages9993(ownOrders, ordersByStage, id);
+      const takesPlaces = (sn) => stagePlaces7884(orders?.longAttack7884, sn) !== null; // #7884
+      const replaced = replacedStages9993(ownOrders, ordersByStage, id, takesPlaces);
       const sameRole = (all) => all.filter((sn) => roleOn(sn) === roleOn(activeStage));
       const line = (stages, oneDay, perStage) => {
         if (!stages.length) return null;
         return isOneDay ? tt(oneDay) : tt(perStage, { count: stages.length, stages: stages.join(", ") });
       };
-      const attacks = movedAttacks7884(ownOrders, ordersByStage, id); // #7884
+      const attacks = movedAttacks7884(ownOrders, ordersByStage, id, takesPlaces); // #7884
       return [
         line(attacks.moved, "attack7884.moved", "attack7884.movedStages"),
         line(attacks.gone, "attack7884.gone", "attack7884.goneStages"),

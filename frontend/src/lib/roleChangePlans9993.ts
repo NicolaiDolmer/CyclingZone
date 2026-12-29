@@ -91,16 +91,17 @@ export function shownOrder9993<O extends Order>(
 
 /**
  * Etaperne, hvor rollen har skiftet rytterens eget valg ud. `plan`: han kører rollens forslag. `breakaway`
- * og `leadout`: kun den ordre er slået fra. Alle tomme = hans valg passer.
+ * og `leadout`: kun den ordre er slået fra. Alle tomme = hans valg passer. `takesPlaces`: tager etapen imod et
+ * angreb fra et sted (#7884)? Ellers er der intet sted at flytte et gammelt angreb til, og noten er rollens.
  */
-export function replacedStages9993(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): { plan: number[]; breakaway: number[]; leadout: number[] } {
+export function replacedStages9993(own: Record<string, Order>, shown: Record<string, Order>, riderId: string, takesPlaces: (stage: number) => boolean = () => false): { plan: number[]; breakaway: number[]; leadout: number[] } {
   const rowOf = (order?: Order) => order?.riders?.find((r) => r.rider_id === riderId);
   const changed = (key: string) => Object.keys(shown).map(Number).filter((sn) => {
     if (shown[sn] === own[sn]) return false;
     const a = rowOf(shown[sn]), b = rowOf(own[sn]);
     return a !== b && a?.[key] !== b?.[key];
   }).sort((a, b) => a - b);
-  const plan = changed("plan").filter((sn) => !onlyAttackMoved(legsOfRider(own[sn], riderId), legsOfRider(shown[sn], riderId)));
+  const plan = changed("plan").filter((sn) => !takesPlaces(sn) || !onlyAttackMoved(legsOfRider(own[sn], riderId), legsOfRider(shown[sn], riderId)));
   const only = (key: string) => changed(key).filter((sn) => !plan.includes(sn));
   return { plan, breakaway: only("try_break"), leadout: only("leadout") };
 }
@@ -120,11 +121,11 @@ export const attackKept7884 = (shown: Record<string, Order>, riderId: string, st
  * #7884: etaperne, hvor hans gamle angreb fra en top er flyttet til foden (`moved`), eller ikke kunne ligge
  * der, så han kører resten af planen uden (`gone`). Fik han rollens forslag uden et angreb, er det rollens note.
  */
-export function movedAttacks7884(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): { moved: number[]; gone: number[] } {
+export function movedAttacks7884(own: Record<string, Order>, shown: Record<string, Order>, riderId: string, takesPlaces: (stage: number) => boolean = () => false): { moved: number[]; gone: number[] } {
   const moved: number[] = [], gone: number[] = [];
   for (const sn of Object.keys(shown).map(Number).sort((a, b) => a - b)) {
     const before = legsOfRider(own[sn], riderId), after = legsOfRider(shown[sn], riderId);
-    if (before === after || !Array.isArray(before) || !Array.isArray(after) || !fromTop(before)) continue;
+    if (!takesPlaces(sn) || before === after || !Array.isArray(before) || !Array.isArray(after) || !fromTop(before)) continue;
     if (attackPlaceKey7884(after) !== null) moved.push(sn);
     else if (onlyAttackMoved(before, after)) gone.push(sn);
   }
