@@ -24,11 +24,11 @@
       "area": "tactics",
       "en": {
         "title": "The captain can sprint for the win",
-        "body": "The captain can now go for the win in a bunch sprint in stage races if he is fast enough. If the team has a Sprinter, the captain still rolls in safely. Your own order always decides first. Applies to races that start from now on."
+        "body": "The captain can now go for the win in a bunch sprint in stage races when sprinting is his strongest side, or when he is among the fastest and not riding for the overall. If the team's Sprinter is in the sprint, the captain still rolls in safely. Your own order always decides first. Applies to races that start from now on."
       },
       "da": {
         "title": "Kaptajnen kan køre om sejren i spurten",
-        "body": "Kaptajnen kan nu køre om sejren i en samlet spurt i etapeløb, hvis han er hurtig nok. Har holdet en Sprinter med, ruller kaptajnen stadig sikkert i mål. Din egen ordre afgør det altid først. Gælder løb, der starter fra nu af."
+        "body": "Kaptajnen kan nu køre om sejren i en samlet spurt i etapeløb, når spurt er hans stærkeste side, eller når han er blandt de hurtigste og ikke kører om klassementet. Er holdets Sprinter med i spurten, ruller kaptajnen stadig sikkert i mål. Din egen ordre afgør det altid først. Gælder løb, der starter fra nu af."
       },
       "refs": [9895]
     }
