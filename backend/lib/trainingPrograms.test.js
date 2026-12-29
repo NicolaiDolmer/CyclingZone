@@ -6,7 +6,7 @@ import {
   TRAINING_PROGRAMS, TRAINING_PROGRAM_KEYS, PROGRAM_SLOTS, PROGRAM_SESSIONS,
   programWeekDaysFor, isValidProgramWeekDays, setProgramCell, sessionForDayEntry,
   programSlotForRaceDay, resolveDayProgram, stripProgramFromWeekDays, weekDaysHaveSessions,
-  intensityForSession, trainingProgramCatalog,
+  intensityForSession, trainingProgramCatalog, findTrainingProgram,
 } from "./trainingPrograms.js";
 import { WEEKDAY_KEYS, resolveDayIntensity, isValidWeekPlanDays } from "./training.js";
 import { ALL_SESSIONS } from "./trainingDayTypes.js";
@@ -214,4 +214,16 @@ test("isTrainingProgramsEnabledForTeam: on/beta-ejer/ikke-beta/manglende flag, o
     isTrainingProgramsEnabledForTeam(fakeDb({ ...base, app_config: [{ key: "training_programs", value: "beta" }] }, "users"), "t1"),
     /owner beta load/,
   );
+});
+
+test("programteksterne passer med ugens dage: Sprinter og Bjergrytter (#8394)", () => {
+  const count = (key, ...sessions) => Object.values(findTrainingProgram(key).days).filter((s) => sessions.includes(s)).length;
+  assert.equal(count("sprinter", "sprint"), 2);
+  assert.equal(count("sprinter", "echelon_drills"), 1);
+  assert.match(findTrainingProgram("sprinter").taglineEn, /Sprint twice a week and echelon drills once/);
+  assert.match(findTrainingProgram("sprinter").taglineDa, /Sprint to gange og vifteøvelser én gang/);
+  assert.equal(count("hill_climber", "vo2max", "vo2max_climb"), 4);
+  assert.equal(count("hill_climber", "vo2max_climb"), 2);
+  assert.match(findTrainingProgram("hill_climber").taglineEn, /Four interval days a week, two of them/);
+  assert.match(findTrainingProgram("hill_climber").taglineDa, /Fire intervaldage om ugen, to af dem/);
 });
