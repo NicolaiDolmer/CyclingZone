@@ -1,0 +1,240 @@
+// #8419 · Spørgsmålet om ugemte ændringer på telefonen (ejer 29/12, tegning 4): det står nederst, hvor Gem
+// står, og ses altid. Computeren er uændret.
+import type { Page, Route } from "@playwright/test";
+import { expect, test } from "./e2e-base.js";
+import { corsHeaders, installNetworkMocks, json, login, raceResultsRoute, stabilizePage } from "./fixtures.js";
+import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, PLANNING_STAGE_PROFILES, PLANNING_STAGE_SCHEDULE, planningSelectionSeed, previewPeakBoard } from "../../src/preview/planningWorkbenchMock.ts";
+
+const FLAGS = Object.fromEntries("planning_workbench,planning_v2_default_8419,race_page_v6,stage_page_v2,stage_plan_v1,tactics_ready_7864,race_role_scope_choice,phone_nav_9465".split(",").map((k) => [k, true]));
+const RACE = "wb-preview";
+const LANGS = ["da", "en", "es", "fr", "nl"] as const;
+const CLOSE = { da: "Luk", en: "Close", es: "Cerrar", fr: "Fermer", nl: "Sluiten" };
+type Setup = { lang?: string; path?: string; selectionError?: boolean; tacticsError?: boolean; lockedStages?: number; loadError?: boolean; oldSheet?: boolean };
+
+async function open(page: Page, { lang = "", path = `/planning/workbench?show=list`, selectionError = false, tacticsError = false, lockedStages = 0, loadError = false, oldSheet = false }: Setup = {}) {
+  const seed = PLANNING_SEASON_SEED.races.find((r) => r.id === RACE)!;
+  const sel = planningSelectionSeed(RACE)!;
+  const riders = sel.selection!.rider_ids.map((id: string, i: number) => {
+    const r = sel.riders.find((x: { id: string }) => x.id === id)!;
+    return { rider_id: id, name: r.name, race_role: i === 0 ? "captain" : "helper", abandoned: false, form: r.form, fatigue: r.fatigue, stage_fit: Object.fromEntries(r.stageSuitability.map((v: number, s: number) => [s + 1, v])) };
+  });
+  const own = <T extends { race_id: string }>(rows: T[]) => rows.filter((p) => p.race_id === RACE);
+  const state = { calls: [] as string[], roles: [] as any[], orders: new Map<number, any>(), selectionError, tacticsError, loadError };
+  const on = (pattern: string, handle: (route: Route, url: URL) => unknown) => page.route(pattern, async (route) => {
+    const q = route.request();
+    if (q.method() === "OPTIONS") await route.fulfill({ status: 204, headers: corsHeaders(q) });
+    else await handle(route, new URL(q.url()));
+  });
+  await on("**/api/feature-flags**", (r) => json(r, { flags: { ...FLAGS, phone_nav_9465: !oldSheet } }));
+  await on("**/api/races/selection/season**", (r) => json(r, { ...PLANNING_SEASON_SEED, races: PLANNING_SEASON_SEED.races.map((x) => (x.id === RACE ? { ...x, stagesCompleted: lockedStages } : x)) }));
+  await on("**/api/races/*/selection", (r, u) => {
+    if (r.request().method() !== "PUT") return state.loadError ? r.abort() : json(r, planningSelectionSeed(u.pathname.split("/").at(-2)!));
+    state.calls.push("squad");
+    return state.selectionError ? r.fulfill({ status: 409, headers: corsHeaders(r.request()), contentType: "application/json", body: JSON.stringify({ error: "selection_race_started" }) }) : json(r, { ok: true, saved: 1 });
+  });
+  await on("**/api/peak-plans/board**", (r) => json(r, previewPeakBoard()));
+  await on("**/rest/v1/race_results**", raceResultsRoute([]));
+  await on("**/rest/v1/race_stage_profiles**", (r) => json(r, own(PLANNING_STAGE_PROFILES as any[])));
+  await on("**/rest/v1/race_stage_schedule**", (r) => json(r, own(PLANNING_STAGE_SCHEDULE)));
+  await on(`**/api/races/${RACE}/stage-roles`, (r) => {
+    if (r.request().method() === "PUT") {
+      if (state.tacticsError) return r.abort();
+      const body = r.request().postDataJSON();
+      state.calls.push("roles");
+      state.roles = [...state.roles.filter((o) => !body.stages.includes(o.stage_number)), ...body.overrides];
+      return json(r, { ok: true });
+    }
+    return json(r, { enabled: true, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stages_completed: lockedStages, stage_count: seed.stages, riders, overrides: state.roles, stage_versions: {} });
+  });
+  await on(`**/api/races/${RACE}/team-orders**`, (r, u) => {
+    if (r.request().method() === "PUT") {
+      if (state.tacticsError) return r.abort();
+      const stage = Number(u.pathname.split("/").at(-1)), body = r.request().postDataJSON();
+      state.calls.push(`orders ${stage}`);
+      state.orders.set(stage, body);
+      return json(r, { ok: true, order: body });
+    }
+    return json(r, {
+      stage_count: seed.stages, stages_completed: lockedStages, race_completed: false, riders, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"],
+      stage_plan_enabled: true, saved_stage_numbers: [...state.orders.keys()],
+      stages: Array.from({ length: seed.stages }, (_, i) => ({ stage_number: i + 1, locked: i < lockedStages, scheduled_at: own(PLANNING_STAGE_SCHEDULE)[i]?.scheduled_at })),
+      orders: [...state.orders].map(([stage_number, b]) => ({ stage_number, ...b })),
+    });
+  });
+  await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`));
+  await login(page);
+  if (lang) await page.addInitScript((l) => { localStorage.setItem("cz_lang", l); sessionStorage.setItem("e2e_lang", l); }, lang);
+  await page.goto(path);
+  return state;
+}
+
+const sheet = (page: Page) => page.getByTestId("planning-race-sheet");
+const bar = (page: Page) => page.getByTestId("planning-unsaved-bar").filter({ visible: true });
+const bench = (page: Page) => page.getByTestId("planning-workbench");
+const close = (page: Page) => sheet(page).getByRole("button", { name: "Luk", exact: true }).last();
+const openSheet = async (page: Page, name = "Tour de Preview") => {
+  await page.getByTestId("planning-race-row").filter({ hasText: name }).first().click();
+  await expect(bench(page)).toHaveAccessibleName(name);
+  await expect(bench(page).getByRole("checkbox").first()).toBeVisible();
+};
+/** Fjern den sidste valgte rytter, langt nede i listen. */
+const removeRider = async (page: Page) => bench(page).getByRole("checkbox", { checked: true }).last().click();
+const addRiders = async (page: Page, count: number) => { for (let i = 0; i < count; i++) await bench(page).locator('[role="checkbox"][aria-checked="false"]:not([aria-disabled="true"]), input[type="checkbox"]:not(:checked):not(:disabled)').filter({ visible: true }).first().click(); };
+const toTactics = async (page: Page) => {
+  await page.getByTestId("planning-view-switch").getByRole("button").nth(1).click();
+  await expect(page.getByTestId("race-tactics-tab").filter({ visible: true }).first()).toBeVisible();
+};
+const setHard = (page: Page) => page.locator("[data-tactics-phone-rider]").filter({ visible: true }).nth(1).getByRole("group").filter({ has: page.locator("button[aria-pressed]") }).first().getByRole("button").nth(2).click();
+/** Hele spørgsmålet står på skærmen, og hver knap er mindst 44 px høj. */
+async function inView(page: Page) {
+  const size = page.viewportSize()!, box = (await bar(page).boundingBox())!;
+  expect(box.y).toBeGreaterThan(size.height / 2);
+  expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+  for (const b of await bar(page).getByRole("button").all()) {
+    const r = (await b.boundingBox())!;
+    expect(Math.round(r.height)).toBeGreaterThanOrEqual(44);
+    expect(r.x).toBeGreaterThanOrEqual(box.x);
+    expect(r.x + r.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(await b.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+}
+
+test.beforeEach(async ({ page }) => {
+  test.skip(!test.info().project.name.startsWith("mobile"), "kun telefonen");
+  await installNetworkMocks(page);
+  await stabilizePage(page);
+});
+
+for (const oldSheet of [false, true]) test(`krydset: spørgsmålet står nederst, listen bliver, og tastaturet går frem og tilbage${oldSheet ? " (det gamle ark)" : ""}`, async ({ page }) => {
+  await open(page, { oldSheet });
+  await openSheet(page);
+  await removeRider(page);
+  const last = bench(page).getByRole("checkbox", { checked: true }).last(), y = (await last.boundingBox())!.y;
+  await close(page).click();
+  await expect(bar(page)).toHaveCount(1);
+  await inView(page);
+  expect(Math.abs((await last.boundingBox())!.y - y)).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId("planning-sheet-save")).toHaveCount(0); // i stedet for Kassér ændringer og Gem trup
+  await expect(bar(page).locator("button.bg-cz-accent")).toHaveText("Gem og luk");
+  await expect(bar(page).getByRole("button", { name: "Bliv her" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page.getByTestId("planning-sheet-save")).toBeVisible();
+  await expect(close(page)).toBeFocused();
+  await close(page).click();
+  await bar(page).getByRole("button", { name: "Kassér", exact: true }).click();
+  await expect(sheet(page)).toHaveCount(0);
+});
+
+test("Gem og luk gemmer truppen; går det galt, står grunden i spørgsmålet", async ({ page }) => {
+  const state = await open(page, { selectionError: true });
+  await openSheet(page);
+  await removeRider(page);
+  await close(page).click();
+  await bar(page).getByRole("button", { name: "Gem og luk" }).click();
+  await expect(bar(page).getByRole("alert")).toHaveText("Løbet er gået i gang, så truppen er låst.");
+  await inView(page);
+  state.selectionError = false;
+  await bar(page).getByRole("button", { name: "Gem og luk" }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(state.calls).toEqual(["squad", "squad"]);
+});
+
+test("for mange ryttere: grunden står over knapperne, og Gem og luk er grå", async ({ page }) => {
+  await open(page);
+  await openSheet(page);
+  const max = Number((await bench(page).innerText()).match(/\d+ af (\d+)\s+valgt/)![1]);
+  await addRiders(page, max + 1 - (await bench(page).getByRole("checkbox", { checked: true }).count()));
+  await close(page).click();
+  await expect(bar(page)).toContainText(`${max + 1} valgt, plads til ${max}. Fjern 1 rytter, så kan du gemme.`);
+  await expect(bar(page).getByRole("button", { name: "Gem og luk" })).toBeDisabled();
+  await inView(page);
+});
+
+test("Gem og luk gemmer også taktikken, også fra Trup og sammen med en ugemt trup", async ({ page }) => {
+  const state = await open(page);
+  await openSheet(page);
+  await toTactics(page);
+  await setHard(page);
+  await close(page).click();
+  await inView(page);
+  await expect(page.locator("[data-tactics-phone-save]").filter({ visible: true })).toHaveCount(0); // kun ét sæt knapper
+  await bar(page).getByRole("button", { name: "Bliv her" }).click();
+  await page.getByTestId("planning-view-switch").getByRole("button").first().click();
+  await removeRider(page);
+  await close(page).click();
+  await bar(page).getByRole("button", { name: "Gem og luk" }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(state.calls.at(-1)).toBe("squad"); // taktikken først, ellers går den tabt
+  expect(state.calls).toContain("orders 1");
+});
+
+test("taktikken kan ikke gemmes: arket bliver, og grunden står i spørgsmålet", async ({ page }) => {
+  const state = await open(page, { tacticsError: true });
+  await openSheet(page);
+  await toTactics(page);
+  await setHard(page);
+  await close(page).click();
+  await bar(page).getByRole("button", { name: "Gem og luk" }).click();
+  await expect(bar(page)).toContainText(/kunne ikke|ikke gemt/i);
+  await expect(bar(page).getByRole("button", { name: "Gem og luk" })).toBeEnabled();
+  await inView(page);
+  state.tacticsError = false;
+  await bar(page).getByRole("button", { name: "Gem og luk" }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(state.calls).toContain("orders 1");
+});
+
+test("står Taktik på en låst etape, gemmer Gem og luk stadig de andre etaper", async ({ page }) => {
+  const state = await open(page, { lockedStages: 1 });
+  await openSheet(page);
+  await toTactics(page);
+  await setHard(page);
+  await page.getByTestId("planning-stage-line").filter({ visible: true }).first().getByRole("button", { name: /Forrige etape/ }).click();
+  await expect(page.locator("[data-tactics-phone-save]").filter({ visible: true })).toHaveCount(0); // Gem er der ikke
+  await close(page).click();
+  await inView(page);
+  await bar(page).getByRole("button", { name: "Gem og luk" }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(state.calls).toContain("orders 2");
+});
+
+test("arkets pile: Gem og åbn gemmer taktikken og åbner næste løb", async ({ page }) => {
+  const state = await open(page);
+  await openSheet(page);
+  await toTactics(page);
+  await setHard(page);
+  await sheet(page).getByRole("button", { name: /Næste løb/ }).click();
+  await inView(page);
+  await bar(page).getByRole("button", { name: "Gem og åbn" }).click();
+  await expect(bar(page)).toHaveCount(0);
+  await expect(bench(page)).not.toHaveAccessibleName("Tour de Preview");
+  expect(state.calls).toContain("orders 1");
+});
+
+test("løbet direkte på siden: spørgsmålet står over bundmenuen, også bag Liste", async ({ page }) => {
+  await open(page, { path: `/planning/workbench?race=${RACE}&show=race` });
+  await expect(bench(page).getByRole("checkbox").first()).toBeVisible();
+  await removeRider(page);
+  await page.getByTestId("planning-race-nav").getByRole("button", { name: /Næste løb/ }).click();
+  await inView(page);
+  const nav = page.locator("nav").filter({ visible: true }).last();
+  if (await nav.count()) expect((await bar(page).boundingBox())!.y + (await bar(page).boundingBox())!.height).toBeLessThanOrEqual((await nav.boundingBox())!.y + 1);
+  await bar(page).getByRole("button", { name: "Bliv her" }).click();
+  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByTestId("planning-race-row").filter({ hasNotText: "Tour de Preview" }).first().click();
+  await expect(bar(page)).toHaveCount(1);
+  await inView(page);
+});
+
+for (const lang of LANGS) test(`der er plads ved 360 og 390 px (${lang})`, async ({ page }) => {
+  await open(page, { lang });
+  await openSheet(page);
+  await removeRider(page);
+  await sheet(page).getByRole("button", { name: CLOSE[lang], exact: true }).last().click();
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await inView(page);
+    expect((await bar(page).boundingBox())!.height).toBeLessThanOrEqual(150);
+  }
+});

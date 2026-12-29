@@ -8,6 +8,7 @@
 // forklaringstekst over tabellen: kolonnerne forklares med et ?-ikon, resten i Hjaelp (punkt 9).
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -102,6 +103,7 @@ import {
   type WriteGate,
 } from "../../lib/planningWorkbench.ts";
 import { BulkOpenRaceNote } from "./BulkActions.tsx";
+import { UnsavedAskBar } from "./UnsavedBar.tsx";
 
 const RaceDayOverlapRow = RaceDayOverlapRowBase as unknown as (props: Record<string, unknown>) => any;
 
@@ -128,11 +130,18 @@ function hoursUntil(iso: string | null | undefined, nowMs: number): number | nul
   return (ms - nowMs) / 3_600_000;
 }
 
+/** Vent (hoejst et sekund), til fanens kladde har meldt sig: den melder foerst, naar React har tegnet den. */
+async function settled(done: () => boolean) {
+  for (let i = 0; i < 50 && !done(); i++) await new Promise((resolve) => { setTimeout(resolve, 20); });
+}
+
 /** Loebet, som serveren har det efter en genlaesning: truppen og om holdet er meldt fra (#9504). */
 export type RereadRace = { entries: SeasonEntry[]; withdrawn: boolean };
 
 export interface RaceWorkbenchHandle {
   save: () => Promise<boolean>;
+  /** Gem alt ugemt i loebet: taktikken foerst, saa truppen (spoergsmaalet paa telefonen, #8419). */
+  saveAll: () => Promise<boolean>;
   /** Kassér kladden. Fik et gem intet svar, loeses foerst, hvad serveren har; loftet holder, til listen er afstemt. */
   discard: () => Promise<void>;
   /**
@@ -209,6 +218,18 @@ interface RaceWorkbenchProps {
   inSheet?: boolean;
   /** Kompakt, men direkte paa siden (telefonens visning Loeb): fanerne ruller med, og gem-linjen staar over bundmenuen. */
   onPage?: boolean;
+  /** Spoergsmaalet staar i stedet for fladens gem-linje, mens det vises. */
+  ask?: UnsavedAsk | null;
+}
+
+/** Telefonens spoergsmaal om ugemte aendringer (#8419): siden ejer valget, fladen tegner det nederst i `host`. */
+export interface UnsavedAsk {
+  host: HTMLElement | null;
+  /** Loebet, spilleren er paa vej til; null, naar arket lukkes. */
+  nextName: string | null;
+  onStay: () => void;
+  onDiscard: () => void;
+  onSave: () => void;
 }
 
 interface SaveError {
@@ -263,6 +284,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     onOpenRace,
     inSheet = false,
     onPage = false,
+    ask = null,
     boardDay = null,
   },
   ref,
@@ -571,20 +593,20 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
   // Gem koerer gennem sidens skrive-laas: holdes den (et andet gem, en afmelding, sidens masse-gem
   // eller et dobbeltklik), sendes intet. Det SENDTE oejebliksbillede er det, der bliver det gemte.
-  const save = useCallback(async () => {
+  const save = useCallback(async ({ tacticsSaved = false } = {}) => {
     const current = latest.current;
     if (!current || current.readOnly || current.clientErrors.length > 0) return false;
     // Viser fladen kladden fra Handlinger, er det den trup, spilleren ser og gemmer.
     const target = current.draft ?? current.sel;
     // Kun en taktik-kladde er ugemt: den gemmes med fanens egen knap, aldrig af et trup-gem ("Gem og aabn").
-    if (!current.unsure && !current.draft && !selectionDirty(current.sel, current.saved) && (tacticsDraftRef.current || tacticsDirtyRef.current) && !gate.current()) {
+    if (!tacticsSaved && !current.unsure && !current.draft && !selectionDirty(current.sel, current.saved) && (tacticsDraftRef.current || tacticsDirtyRef.current) && !gate.current()) {
       setNote(t("tactics.saveInTab"));
       onView?.("tactics");
       return false;
     }
     // En ugemt taktik-kladde ville gaa tabt, naar et trup-gem henter taktik-fanen paa ny: gem taktikken foerst.
     // Ogsaa en kladde, hvis gem ikke kan trykkes endnu (#9504).
-    if (hasTacticsDraft() && !gate.current()) {
+    if (!tacticsSaved && hasTacticsDraft() && !gate.current()) {
       setNote(t("tactics.saveFirst"));
       onView?.("tactics");
       return false;
@@ -725,8 +747,37 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     return current.unsure || selectionDirty(current.sel, current.saved) || tacticsDraftRef.current || tacticsDirtyRef.current;
   }, [race.id]);
 
+  // Telefonens "Gem og luk" / "Gem og aabn" (#8419): alt ugemt i loebet i ét tryk. Taktikken foerst, for et trup-gem
+  // henter fanen paa ny og ville tabe kladden. Staar Taktik paa en laast etape, aabnes den naeste aabne foerst,
+  // for fanen gemmer kun fra en aaben etape (alle etaper paa én gang).
+  const [tacticsFailed, setTacticsFailed] = useState(false);
+  const saveAll = async () => {
+    const current = latest.current;
+    if (!current?.ready || gate.current()) return false;
+    const squadDirty = current.unsure || selectionDirty(current.sel, current.saved);
+    if (squadDirty && (current.readOnly || current.clientErrors.length > 0)) return false;
+    setTacticsFailed(false);
+    if (hasTacticsDraft()) {
+      if (tacticsRef.current?.questionHidden()) onView?.("tactics");
+      if (!tacticsDraftRef.current && openTacticsStage !== tacticsStage) {
+        setStageIndex(openTacticsStage);
+        setStagePicked(true);
+      }
+      await gate.run("save", async () => {
+        await settled(() => tacticsDraftRef.current && !tacticsRef.current?.questionHidden());
+        await tacticsRef.current?.saveDraft();
+        await settled(() => !hasTacticsDraft());
+      });
+      if (hasTacticsDraft()) {
+        setTacticsFailed(true);
+        return false;
+      }
+    }
+    return squadDirty ? save({ tacticsSaved: true }) : true;
+  };
+
   latest.current = { ready: state === "ready", unsure, draft: draftShown, sel: ownSel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
-  useImperativeHandle(ref, () => ({ save, discard, markSaved, refreshAvailability, reread, isDirty }), [save, discard, markSaved, refreshAvailability, reread, isDirty]);
+  useImperativeHandle(ref, () => ({ save: () => save(), saveAll, discard, markSaved, refreshAvailability, reread, isDirty }));
 
   // Afmeld / deltag igen: samme endpoint, samme guards og samme tekster som loebstavlen paa /planning.
   // En afmelding smider en ugemt kladde (som tavlen), og fladen genindlaeses fra serveren bagefter.
@@ -941,13 +992,14 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const stripShown = stageCount > 1 && saved.riderIds.length > 0;
   const tacticsShown = state === "ready" && tacticsMounted && saved.riderIds.length > 0;
   const tacticsStages = useTacticsStages(race.id, tacticsShown, `${squadVersion}:${tacticsSaves}`);
-  const tacticsStage = stagePicked || stageCount < 2 ? stageIndex : tacticsStartIndex({
+  const openTacticsStage = tacticsStartIndex({
     total: stageCount,
     stagesCompleted: race.stagesCompleted ?? 0,
     raceFinished,
     schedule: tacticsStages?.schedule,
     nowMs: tacticsStages?.loadedAt ?? 0,
   });
+  const tacticsStage = stagePicked || stageCount < 2 ? stageIndex : openTacticsStage;
   // Et koert endagsloeb har ingen etapetaeller, men har resultater som et etapeloeb.
   const riddenStages = race.stages > 1 ? race.stagesCompleted ?? 0 : raceFinished ? 1 : 0;
   const tacticsResults = useTacticsResults({
@@ -1153,7 +1205,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               savedCount={saved.riderIds.length}
               squadVersion={squadVersion}
               onShowSquad={() => onView?.("squad")}
-              extras={{ statusSlot, undoHost, ownSaveBar: inSheet, barAtBottom: inSheet && !onPage, resultsHidden: tacticsResults.hidden, onSummary: tacticsSummary.report }}
+              extras={{ statusSlot, undoHost, ownSaveBar: inSheet, saveBarHidden: ask != null, barAtBottom: inSheet && !onPage, resultsHidden: tacticsResults.hidden, onSummary: tacticsSummary.report }}
             />
           </div>
         )}
@@ -1408,7 +1460,28 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           </span>
         </div>
       )}
-      {inSheet && primaryButton && !panelSaves && (
+      {ask?.host && createPortal(
+        <UnsavedAskBar
+          raceName={race.name}
+          nextName={ask.nextName}
+          busy={locked}
+          saving={saving}
+          // Over pladsen: hvor mange der skal fjernes. Ellers samme grund som ved Gem.
+          reason={!dirty || clientErrors.length === 0 ? null : sel.riderIds.length > size.max
+            ? t("unsavedBar.tooMany", { picked: sel.riderIds.length, max: size.max, count: sel.riderIds.length - size.max })
+            : blockReason}
+          error={saveError ? tr([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params) : null}
+          errorSlot={tacticsFailed ? setStatusSlot : null}
+          onStay={() => {
+            setTacticsFailed(false);
+            ask.onStay();
+          }}
+          onDiscard={ask.onDiscard}
+          onSave={ask.onSave}
+        />,
+        ask.host,
+      )}
+      {inSheet && !ask && primaryButton && !panelSaves && (
         <div className={`sticky z-sticky ${onPage ? "bottom-[var(--cz-mobile-nav-offset,0px)]" : "bottom-0"} border-t border-cz-border bg-cz-card px-3 py-2`} data-testid="planning-sheet-save">
           {blockReason && <p className="mb-1.5 text-xs text-cz-danger">{blockReason}</p>}
           {undoPlace && <div className="mb-1.5">{undoPlace}</div>}

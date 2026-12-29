@@ -203,7 +203,8 @@
     "stay": "Rester ici",
     "discard": "Effacer",
     "saveAndOpen": "Enregistrer et ouvrir",
-    "saveAndClose": "Enregistrer et fermer"
+    "saveAndClose": "Enregistrer et fermer",
+    "tooMany": "{picked} choisis, {max} places. {count, plural, one {Retire # coureur} other {Retire # coureurs}} pour enregistrer."
   },
   "bulk": {
     "menu": "Actions",

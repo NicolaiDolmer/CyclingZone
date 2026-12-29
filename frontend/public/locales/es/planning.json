@@ -203,7 +203,8 @@
     "stay": "Quedarme aquí",
     "discard": "Descartar",
     "saveAndOpen": "Guardar y abrir",
-    "saveAndClose": "Guardar y cerrar"
+    "saveAndClose": "Guardar y cerrar",
+    "tooMany": "{picked} elegidos, hay sitio para {max}. {count, plural, one {Quita # ciclista} other {Quita # ciclistas}} para guardar."
   },
   "bulk": {
     "menu": "Acciones",

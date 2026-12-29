@@ -60,7 +60,7 @@
 // Revisionen læses direkte fra races (RLS: offentlig SELECT); en fejlet
 // læsning betyder legacy, aldrig de nye regler. Prosaen bor i Hjælp.
 
-import { useState, useEffect, useMemo, useCallback, useRef, Suspense } from "react";
+import { useState, useContext, useEffect, useMemo, useCallback, useRef, Suspense } from "react";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js"; // #8297: panelets stykke med retry-vaernet (#5014)
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -144,7 +144,7 @@ import { advanceBaseline, dirtyOrderStages, keepMineAfterConflict, runTacticsSav
 import TacticsSaveStatus from "./TacticsSaveStatus.tsx"; // #7327
 import { useV6TacticsSaved } from "./v6/v6TacticsSaved.ts"; // #7778: løbssiden v6 får besked om et lykket gem
 // #8297: det fælles taktikpanel (wireframe v6c). Kun løbssiden v6 vælger det; ellers som før.
-import { useTacticsLayout, useTacticsRoute } from "../tactics/tacticsLayout.ts";
+import { TacticsSaveRefContext, useTacticsLayout, useTacticsRoute } from "../tactics/tacticsLayout.ts";
 import { mountainStanceNote6912 } from "../tactics/stanceNote6912.ts"; // #6912
 import { saveBadge } from "../tactics/tacticsPanelModel.ts";
 import { otherUnsavedStages } from "../tactics/mobile/tacticsPhoneModel.ts"; // #8386
@@ -410,6 +410,17 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
 // skjuler fanens egen vælger. Begge default = uændret.
 /** Ved et etapeskift: Kassér gælder alle etaper og kan stadig fortrydes; "sæt alle tilbage" gælder kun etapen. */
 const discardOnly = (note) => (note?.action === "discard" ? note : null);
+
+/** #8419: planlægningssidens "Gem og luk" bruger fanens eget gem, altid den nyeste udgave. @param {{ save: () => Promise<void> }} props */
+function HostSave({ save }) {
+  const hostRef = useContext(TacticsSaveRefContext);
+  useEffect(() => {
+    if (!hostRef) return undefined;
+    hostRef.current = save;
+    return () => { hostRef.current = null; };
+  }, [hostRef, save]);
+  return null;
+}
 
 export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders: showOrdersProp = false, initialStage = null, stage = null, hideStagePicker = false, onDirtyChange = /** @type {((dirty: boolean) => void) | undefined} */ (undefined) }) {
   const { t } = useTranslation("races");
@@ -2028,6 +2039,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     return (
       <I18nReadyGate ns="tactics" fallback={<Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>}>
       <Suspense fallback={<Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>}>
+      <HostSave save={save} />
       <TacticsPanel
         route={routeCard}
         teamPlan={ready7864 && stagePlanOn ? {
@@ -2154,6 +2166,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     <>
       {routeCard}
     <section data-testid="race-tactics-tab" className="bg-cz-card border border-cz-border rounded-cz overflow-hidden">
+      <HostSave save={save} />
       <div className="px-4 py-3 border-b border-cz-border flex flex-wrap items-baseline justify-between gap-2">
         <div className="min-w-0">
           <h2 className="font-semibold text-cz-1 text-sm">{t("racePage.tactics.title")}</h2>

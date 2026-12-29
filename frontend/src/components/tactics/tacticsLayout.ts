@@ -3,7 +3,7 @@
 // er der ingen provider, og editoren tegner præcis som før ("classic").
 // Logikken (gem-vejen, valideringen, holdplanerne) er den samme i begge udseender:
 // kun visningen skifter.
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode, type RefObject } from "react";
 
 export type TacticsLayout = "classic" | "v6c";
 
@@ -47,3 +47,7 @@ export function useTacticsUndoHost(): TacticsUndoHost | undefined {
 export function useTacticsStatusSlot(): HTMLElement | null {
   return useContext(TacticsStatusSlotContext);
 }
+
+// #8419: værten kan gemme fanens kladde uden panelets egen knap ("Gem og luk" på telefonen) og vente på svaret.
+// Fanen lægger sit gem her; om alt blev gemt, ses på, om kladden er væk.
+export const TacticsSaveRefContext = createContext<RefObject<(() => Promise<void>) | null> | null>(null);
