@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { orderForRoles9993, replacedStages9993, shownOrder9993, writeShown9993, type StageRoles9993 } from "./roleChangePlans9993.ts";
+import { attackPlaceKey7884, planWithoutAttack7884 } from "../components/tactics/longAttack7884Model.ts";
+import { movedAttacks7884, orderForRoles9993, replacedStages9993, shownOrder9993, writeShown9993, type StageRoles9993 } from "./roleChangePlans9993.ts";
 import { planRole, suggestStagePlan, validateStagePlanLegs, type StagePlanLeg, type StagePlanRoute } from "../components/race/StagePlanModel.ts";
 import { runTacticsSave, type TacticsSaveDeps, type TacticsSavePlan } from "./tacticsSaveFlow.ts";
 
@@ -53,7 +54,7 @@ test("tidskørsel og en ukendt rute røres ikke", () => {
   for (const route of [TT, { distance_km: 0, profile_type: null, climbs: [] }]) assert.equal(orderForRoles9993(before, stage({ a: "captain" }, route)), before);
 });
 
-test("'Angrib på': en rolle, der ikke må angribe, får rollens forslag uden angreb", () => {
+test("'Angrib på' et sted må alle roller få (ejer 11/11): stedet følger med rollen, også når resten af planen er rollens forslag", () => {
   const places = { fingerprint: "f", places: [{ key: "climb:0", kind: "climb", trigger: { at: "climb_start", kom_index: 0 }, label: { key: "climb", name: "A", summit_finish: false }, facts: { foot_km: 60, climbs_after: 1, summit_finish: false } }] } as StageRoles9993["places"];
   const plan = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "climb_start", kom_index: 0 } }];
   const before = order(row("a", plan, { long_attack_route_7884: "f" }));
@@ -64,9 +65,36 @@ test("'Angrib på': en rolle, der ikke må angribe, får rollens forslag uden an
   const replaced = orderForRoles9993(top, stage({ a: "hunter" }, HIGH, places)).riders[0].plan as StagePlanLeg[];
   assert.notDeepEqual(replaced, top.riders[0].plan);
   assert.ok(!replaced.some((leg) => leg.task === "attack" && leg.from?.at === "kom"));
-  const helper = orderForRoles9993(before, stage({ a: "helper" }, HIGH, places)).riders[0];
-  assert.deepEqual(helper.plan, suggestStagePlan({ role: "helper", route: HIGH, teamHasSprintCaptain: false }));
-  assert.equal("long_attack_route_7884" in helper, false);
+  assert.equal(orderForRoles9993(before, stage({ a: "helper" }, HIGH, places)), before, "en hjælper må angribe fra et sted, og resten af planen passer til ham");
+  // Passer resten af planen ikke, får han rollens forslag med det samme sted.
+  const leader = order(row("a", [{ task: "ride_for_result" }, { task: "attack", from: { at: "climb_start", kom_index: 0 } }], { long_attack_route_7884: "f" }));
+  const helper = orderForRoles9993(leader, stage({ a: "helper" }, HIGH, places)).riders[0];
+  assert.deepEqual(planWithoutAttack7884(helper.plan as StagePlanLeg[]), suggestStagePlan({ role: "helper", route: HIGH, teamHasSprintCaptain: false }));
+  assert.equal(attackPlaceKey7884(helper.plan as StagePlanLeg[]), "climb:0");
+  assert.equal((helper as { long_attack_route_7884?: string }).long_attack_route_7884, "f");
+});
+
+test("#7884: et gammelt angreb fra toppen flyttes til foden, rolle og plan passer sammen, og siden kan sige det", () => {
+  const climb = (index: number, name: string, foot: number) => ({ key: `climb:${index}`, kind: "climb", trigger: { at: "climb_start", kom_index: index }, label: { key: "climb", name, summit_finish: false }, facts: { foot_km: foot, climbs_after: 0, summit_finish: false } });
+  const places = { fingerprint: "f", places: [climb(0, "A", 60)] } as StageRoles9993["places"];
+  const top = (kom_index: number) => [{ task: "stay_sheltered" }, { task: "attack", from: { at: "kom", kom_index } }, { task: "ride_in", from: { at: "final_km" } }] as StagePlanLeg[];
+  const own = order(row("a", top(0), { locked: true }), row("b", top(0)));
+  const hunter = stage({ a: "hunter", b: "free_role" }, HIGH, places);
+  const shown = orderForRoles9993(own, hunter);
+  const moved = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "climb_start", kom_index: 0 } }, { task: "ride_in", from: { at: "final_km" } }];
+  assert.deepEqual(shown.riders.map((r) => (r as { plan?: unknown }).plan), [moved, moved]);
+  assert.deepEqual(shown.riders[0], { ...row("a", moved), locked: true, long_attack_route_7884: "f" });
+  assert.deepEqual(movedAttacks7884({ 2: own, 3: own }, { 2: shown, 3: own }, "a"), { moved: [2], gone: [] });
+  assert.deepEqual(replacedStages9993({ 2: own }, { 2: shown }, "a"), { plan: [], breakaway: [], leadout: [] }, "det er ikke rollen, der har skiftet planen");
+  // Uden et sted ved den stigning: resten af planen, uden angrebet.
+  const noPlace = orderForRoles9993(own, stage({ a: "hunter", b: "free_role" }, HIGH, { fingerprint: "f", places: [climb(7, "X", 20)] } as StageRoles9993["places"]));
+  assert.deepEqual((noPlace.riders[0] as { plan?: unknown }).plan, [moved[0], moved[2]]);
+  assert.deepEqual(movedAttacks7884({ 2: own }, { 2: noPlace }, "a"), { moved: [], gone: [2] });
+  // Passer resten af planen heller ikke til rollen, er det rollens forslag og rollens note.
+  const leading = order(row("a", [{ task: "ride_for_result" }, { task: "attack", from: { at: "kom", kom_index: 0 } }]));
+  const helper = orderForRoles9993(leading, stage({ a: "helper", b: "free_role" }, HIGH, places));
+  assert.deepEqual(movedAttacks7884({ 2: leading }, { 2: helper }, "a"), { moved: [], gone: [] });
+  assert.deepEqual(replacedStages9993({ 2: leading }, { 2: helper }, "a").plan, [2]);
 });
 
 test("en modsætning, som rolleskiftet skaber, løses; en gammel røres ikke", () => {

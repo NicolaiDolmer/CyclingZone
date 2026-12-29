@@ -278,7 +278,7 @@ export function normalizeTeamOrder(order) {
       leadout: r.leadout === true,
       ...(r.locked === true ? { locked: true } : {}), // #8298: kun gemt naar den er sat (validateTeamOrder tog kun imod den med etapeplanen)
       ...(r[IF_CAPTAIN_DROPPED_FIELD] === IF_CAPTAIN_DROPPED_OWN_RACE ? { [IF_CAPTAIN_DROPPED_FIELD]: IF_CAPTAIN_DROPPED_OWN_RACE } : {}), // #5574: kun gemt, naar den er valgt
-      ...stayInBunch7884Saved(r), // #7884: "Bliv i feltet", kun gemt, naar det er valgt, og aldrig sammen med et angreb fra et sted
+      ...stayInBunch7884Saved(r), // #7884: "Bliv i feltet", kun gemt, naar det er valgt, og aldrig sammen med et angreb i planen
     }, r)), // #7003: planens felter udledes af kaeden (kun naar validateTeamOrder tog imod en plan)
   };
 }

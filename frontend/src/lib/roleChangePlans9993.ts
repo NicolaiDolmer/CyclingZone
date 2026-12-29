@@ -12,10 +12,10 @@
 //
 // Ren: ingen React, intet netværk. Uændret ordre = samme objekt.
 import {
-  isLuxuryHelperRole, isTimeTrialProfile, planRole, suggestStagePlan, TASK_ROLES, validateStagePlanLegs,
+  isLuxuryHelperRole, isTimeTrialProfile, planRole, suggestStagePlan, validateStagePlanLegs,
   type StagePlanLeg, type StagePlanRoute,
 } from "../components/race/StagePlanModel.ts";
-import { attackPlaceKey7884, planWithAttack7884, planWithoutAttack7884, withAttackRoute7884, type StagePlaces7884 } from "../components/tactics/longAttack7884Model.ts";
+import { attackFromFoot7884, attackPlaceKey7884, planWithAttack7884, planWithoutAttack7884, withAttackRoute7884, type StagePlaces7884 } from "../components/tactics/longAttack7884Model.ts";
 import { oppositeOrderError } from "./oppositeOrders.js";
 
 type Rider = { rider_id: string; plan?: unknown; try_break?: boolean; leadout?: boolean; [key: string]: unknown };
@@ -41,16 +41,17 @@ export function riderForRole9993<R extends Rider>(rider: R, stage: StageRoles999
   if (!Array.isArray(rider.plan) || rider.plan.length === 0) return rider;
   const rawRole = stage.roleOf(rider.rider_id);
   const role = planRole(rawRole);
-  const saved = rider.plan as StagePlanLeg[];
-  const attackKey = attackPlaceKey7884(saved);
   // Serveren tager ikke længere imod et angreb fra en stignings top, når løbet har "Angrib på"-stederne (ejer 12/11).
-  const retired = stage.places != null && saved.some((leg, i) => i > 0 && leg.task === "attack" && leg.from?.at === "kom");
-  const fits = !retired && validateStagePlanLegs(planWithoutAttack7884(saved), role, stage.route) === null;
-  const mayAttack = TASK_ROLES.attack.includes(role);
-  if (fits && (attackKey === null || mayAttack)) return rider;
+  // Så ligger det ved foden af samme stigning i stedet, og siden siger det (movedAttacks7884).
+  const fromFoot = stage.places ? attackFromFoot7884(rider.plan as StagePlanLeg[], stage.places.places, stage.route) : null;
+  const saved = (fromFoot?.legs ?? rider.plan) as StagePlanLeg[];
+  // Et angreb fra et sted må alle roller få (ejer 11/11, som serveren): kun resten af planen skal passe til rollen.
+  const attackKey = attackPlaceKey7884(saved);
+  const fits = validateStagePlanLegs(planWithoutAttack7884(saved), role, stage.route) === null;
+  if (fits) return fromFoot ? withAttackRoute7884({ ...rider, plan: saved } as R, stage.places?.fingerprint ?? null) : rider;
 
   const next = suggestStagePlan({ role, route: stage.route, teamHasSprintCaptain: hasSprintCaptain(stage), luxuryHelper: isLuxuryHelperRole(rawRole), captainBunchSprint: stage.captainBunchSprint === true });
-  const place = attackKey !== null && mayAttack ? stage.places?.places.find((p) => p.key === attackKey) ?? null : null;
+  const place = attackKey !== null ? stage.places?.places.find((p) => p.key === attackKey) ?? null : null;
   const plan = next && place ? planWithAttack7884(next, place, stage.route) ?? next : next;
   return withAttackRoute7884({ ...rider, plan } as R, stage.places?.fingerprint ?? null);
 }
@@ -99,9 +100,27 @@ export function replacedStages9993(own: Record<string, Order>, shown: Record<str
     const a = rowOf(shown[sn]), b = rowOf(own[sn]);
     return a !== b && a?.[key] !== b?.[key];
   }).sort((a, b) => a - b);
-  const plan = changed("plan");
+  const attacks = movedAttacks7884(own, shown, riderId);
+  const plan = changed("plan").filter((sn) => !attacks.moved.includes(sn) && !attacks.gone.includes(sn));
   const only = (key: string) => changed(key).filter((sn) => !plan.includes(sn));
   return { plan, breakaway: only("try_break"), leadout: only("leadout") };
+}
+
+/**
+ * #7884: etaperne, hvor hans gamle angreb fra en top er flyttet til foden (`moved`), eller ikke kunne ligge
+ * der, så han kører resten af planen uden (`gone`). Fik han rollens forslag i stedet, er det rollens note.
+ */
+export function movedAttacks7884(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): { moved: number[]; gone: number[] } {
+  const moved: number[] = [], gone: number[] = [];
+  const legsOf = (order?: Order) => order?.riders?.find((r) => r.rider_id === riderId)?.plan as StagePlanLeg[] | undefined;
+  const rest = (legs: readonly StagePlanLeg[]) => JSON.stringify(legs.filter((leg) => leg.task !== "attack"));
+  for (const sn of Object.keys(shown).map(Number).sort((a, b) => a - b)) {
+    const before = legsOf(own[sn]), after = legsOf(shown[sn]);
+    if (before === after || !Array.isArray(before) || !Array.isArray(after)) continue;
+    if (!before.some((leg, i) => i > 0 && leg.task === "attack" && leg.from?.at === "kom") || rest(before) !== rest(after)) continue;
+    (attackPlaceKey7884(after) === null ? gone : moved).push(sn);
+  }
+  return { moved, gone };
 }
 
 /** Det, rollen kan skifte ud på en rytters række. */

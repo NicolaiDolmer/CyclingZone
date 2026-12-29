@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  attackPlaceKey7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, stagePlaces7884, valleyWord7884, withAttackRoute7884,
+  attackFromFoot7884, attackPlaceKey7884, oldAttack7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884,
   type AttackPlace7884,
 } from "./longAttack7884Model.ts";
 import { tacticsOrderPayload7864 } from "../../lib/tacticsOrderPayload7864.ts";
@@ -60,12 +60,36 @@ test("gem sender fingeraftrykket kun med en plan med et sted", () => {
   assert.equal("long_attack_route_7884" in payload.riders[1], false);
 });
 
-test("stederne for én etape fra serverens svar; dalen i ord", () => {
+// Gamle angreb: fra toppen, de sidste 10 km eller hele etapen.
+const FROM_TOP: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "kom", kom_index: 1 } }, { task: "ride_in", from: { at: "final_km" } }];
+
+test("et gammelt angreb fra toppen flyttes til foden af samme stigning, og resten af planen er uændret", () => {
+  assert.deepEqual(attackFromFoot7884(FROM_TOP, [B, FIN], ROUTE), { legs: [FROM_TOP[0], { task: "attack", from: { at: "climb_start", kom_index: 1 } }, FROM_TOP[2]], place: "climb:1" });
+  assert.equal(attackFromFoot7884(BASE, [B, FIN], ROUTE), null, "intet angreb fra en top");
+  assert.equal(attackFromFoot7884([{ task: "attack" }], [B], ROUTE), null);
+});
+
+test("kan angrebet ikke ligge ved foden, kører han resten af planen uden det", () => {
+  const without = { legs: [FROM_TOP[0], FROM_TOP[2]], place: null };
+  assert.deepEqual(attackFromFoot7884(FROM_TOP, [C, FIN], ROUTE), without, "stedet findes ikke");
+  const early: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "kom", kom_index: 0 } }];
+  assert.deepEqual(attackFromFoot7884(early, [place("climb:0", "climb", 0, { at: "climb_start", kom_index: 0 })], ROUTE), { legs: [early[0]], place: null }, "foden ligger ved starten");
+  const tight: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }, FROM_TOP[1]];
+  assert.deepEqual(attackFromFoot7884(tight, [place("climb:1", "climb", 60, { at: "climb_start", kom_index: 1 })], ROUTE), { legs: tight.slice(0, 2), place: null }, "foden ligger før det forrige skift");
+});
+
+test("det gamle angreb findes og fjernes; et sted er ikke et gammelt angreb", () => {
+  assert.deepEqual(oldAttack7884(FROM_TOP), FROM_TOP[1]);
+  assert.equal(oldAttack7884(planWithAttack7884(BASE, B, ROUTE)), null);
+  assert.equal(oldAttack7884(null), null);
+  assert.deepEqual(planWithoutOldAttack7884(FROM_TOP, "stay_sheltered"), [FROM_TOP[0], FROM_TOP[2]]);
+  assert.deepEqual(planWithoutOldAttack7884([{ task: "attack" }, FROM_TOP[2]], "ride_for_result"), [{ task: "ride_for_result" }, FROM_TOP[2]]);
+  assert.deepEqual(planWithoutOldAttack7884([{ task: "attack" }, { task: "stay_sheltered", from: { at: "final_km" } }], "stay_sheltered"), [{ task: "stay_sheltered" }], "ens naboer bliver til én");
+  assert.equal(planWithoutOldAttack7884(BASE, "stay_sheltered"), BASE);
+});
+
+test("stederne for én etape fra serverens svar", () => {
   assert.equal(stagePlaces7884(false, 1), null);
   assert.equal(stagePlaces7884({ 2: { fingerprint: "x", places: [B] } }, 1), null);
   assert.deepEqual(stagePlaces7884({ 2: { fingerprint: "x", places: [B] } }, 2), { fingerprint: "x", places: [B] });
-  assert.equal(valleyWord7884({ foot_km: 1, climbs_after: 0, summit_finish: false, valley_after_km: 53 }), "longValley");
-  assert.equal(valleyWord7884({ foot_km: 1, climbs_after: 0, summit_finish: false, valley_after_km: 32 }), "valley");
-  assert.equal(valleyWord7884({ foot_km: 1, climbs_after: 0, summit_finish: false, valley_after_km: 5 }), null);
-  assert.equal(valleyWord7884({ foot_km: 1, climbs_after: 0, summit_finish: true, valley_after_km: 50 }), null);
 });

@@ -66,8 +66,8 @@ export interface TacticsRiderRow {
   routeMatch: number | null;
   timeLimitMark: ReactNode | null;
   today: string;
-  /** #5574: ordren "Hvis kaptajnen er sat" i ord. `today` har den med; telefonens liste viser den for sig. */
-  ownRace?: string | null;
+  /** Ordrer uden for rutedelene i ord: angrebet (#7884) og "Hvis kaptajnen er sat" (#5574). `today` har dem med; telefonens liste viser dem for sig. */
+  orderNotes?: string[];
   effort: ReactNode;
   effortMobile: ReactNode;
   /** #8386: indsatsen uden opgavetekst til telefonlistens linje (ellers effort). */
@@ -76,6 +76,8 @@ export interface TacticsRiderRow {
   parts: TacticsPartCell[] | null;
   /** #5574: "Hvis kaptajnen er sat" (kun hjælpere, kun når løbet har reglen). Udeladt = som i dag. */
   ifCaptain?: { label: string; control: ReactNode } | null;
+  /** #7884: feltet "Angreb": computerens menu og telefonens felt med eget navn. Udeladt = som i dag. */
+  attack?: { label: string; menu: ReactNode; field: ReactNode } | null;
   /** "Extra orders"-chips, eller null. */
   extra: ReactNode | null;
   /** "Hvis han bliver sat: Grupetto" o.l., eller null. */
@@ -244,6 +246,12 @@ function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTa
           {row.ifCaptain.control}
         </div>
       )}
+      {row.attack && ( // #7884
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className={label}>{row.attack.label}</span>
+          {row.attack.menu}
+        </div>
+      )}
       {row.steps && (
         <div className="flex min-w-0 flex-col gap-1">
           <span className={label}>{words.steps}</span>
@@ -408,6 +416,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                         <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]]:justify-center">{row.ifCaptain.control}</div>
                       </div>
                     )}
+                    {row.attack?.field}
                     {row.steps && (
                       <div className="flex flex-col gap-1">
                         <span className="text-2xs text-cz-3">{words.steps}</span>

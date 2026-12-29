@@ -125,7 +125,7 @@ import {
   withIntentionEfforts,
 } from "../../lib/tacticsPlan.js";
 import { defaultOrderForStage, fetchTeamOrders, orderForStage, saveTacticsCard, tacticsCardBody } from "../../lib/tacticsOrdersAdapter.js";
-import { replacedStages9993, shownOrder9993, writeShown9993 } from "../../lib/roleChangePlans9993.ts"; // #9993
+import { movedAttacks7884, replacedStages9993, shownOrder9993, writeShown9993 } from "../../lib/roleChangePlans9993.ts"; // #9993
 import { roadOrdersAvailable, withoutRoadOrders } from "../../lib/tacticsProfileGate.ts"; // #7317
 import { isStageLockedForTactics } from "../../lib/racePageTabs.js";
 import { tacticsStartStage } from "./stagePageV2/stagePageV2Model.ts"; // #6570
@@ -162,8 +162,9 @@ import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quick
 import { canPressAgain, memoryHolds, rememberEffort, stageListText as joinStages, teamPlanBehindEfforts, withoutEffort } from "../tactics/tacticsUndo8419.ts"; // #8419
 import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
 import { allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasLeader5574, hasOwnRace5574, orderWithoutOwnRace5574, ownRaceClosedByFill5574, setOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
-import { attackPlaceKey7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
-import { isLuxuryHelperRole, isTimeTrialProfile, setRiderPlan, suggestStagePlan, TASK_ROLES, withJerseyHunt7855 } from "./StagePlanModel.ts";
+import { attackPlaceKey7884, oldAttack7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
+import { ATTACK_OLD, ATTACK_SELF, ATTACK_STAY, copyStay7884, hasStay7884, mayAttackSelf7884, orderWithoutStay7884, setStay7884, STAY_OFF, stayClosedByFill7884 } from "../tactics/stayInBunch7884.ts"; // #7884
+import { isLuxuryHelperRole, isTimeTrialProfile, setRiderPlan, suggestStagePlan, TASK_ROLES, validateStagePlanLegs, withJerseyHunt7855 } from "./StagePlanModel.ts";
 import { waypointsFor } from "../../lib/stageRouteProfile.js";
 import I18nReadyGate from "../I18nReadyGate.jsx"; // #8298: "tactics" er route-gatet
 
@@ -945,6 +946,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const orderStages = [...new Set([...(ordersNeeded ? [ordersStage] : []), ...otherDirtyOrderStages])];
     const orderSnapshotOf = (sn) => (sn === ordersStage ? ordersStageSnapshot : ordersSnapshot[sn]);
     let ownRaceClosed = false; // #5574: lukkede reglen, mens siden var åben?
+    let stayClosed = false; // #7884: det samme for "Bliv i feltet"
     // Det ordren gemmes som, også når den følger med rollerne.
     // #6647: bærer intentionens indsats; #7003: med etapeplanen foelger indsatsen opgaven.
     // #7317: ingen vej-ordrer paa enkeltstart/holdtidskoersel.
@@ -963,8 +965,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const res = await apiFetch(`${API}/api/races/${raceId}/stage-roles`, { method: "PUT", headers, body: JSON.stringify({ overrides: diffToOverrides({ matrix: normalize(draftSnapshot), riders }), stages: sts, base_versions: base,
           // #9993: ordrerne følger med, så serveren gemmer hele planen eller intet. En server uden det svarer uden orders_saved, og ordrerne sendes for sig som før.
           ...(orderStages.length ? { orders: orderStages.map((sn) => ({ stage_number: sn, order: tacticsCardBody({ order: sentOrder(sn), stagePlan }) })) } : {}) }) });
-        const data = /** @type {{ orders_saved?: number[], omitted_if_captain_dropped?: string[], error?: string } | null} */ (res.data);
+        const data = /** @type {{ orders_saved?: number[], omitted_if_captain_dropped?: string[], omitted_stay_in_bunch?: string[], error?: string } | null} */ (res.data);
         if (res.ok && data?.omitted_if_captain_dropped?.length) ownRaceClosed = true; // #5574: gemt samlet, men uden valget
+        if (res.ok && data?.omitted_stay_in_bunch?.length) stayClosed = true;
         return res.ok ? { ok: true, ordersSaved: Array.isArray(data?.orders_saved) ? data.orders_saved : [] } : { ok: false, status: res.status, error: data?.error ?? null };
       },
       readRoles: async () => {
@@ -973,7 +976,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       },
       matrixOf: (body) => normalize(buildDraftMatrix({ riders: body.riders, overrides: body.overrides, stageNumbers, stagesCompleted: body.stages_completed ?? 0 }), body.riders),
       putOrders: (sn = ordersStage) => saveTacticsCard({ raceId, stage: sn, order: sentOrder(sn), stagePlan })
-        .then((saved) => { if (saved.ownRaceOff) ownRaceClosed = true; return saved; }),
+        .then((saved) => { if (saved.ownRaceOff) ownRaceClosed = true; if (saved.stayOff) stayClosed = true; return saved; }),
     });
     if (outcome.status !== "conflict") {
       // Konflikt: versionerne flyttes FØRST ved "Behold mine" (overskrivningsbeskyttelsen).
@@ -990,14 +993,15 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     ];
     if (settled.length) setOrdersByStage((cur) => ({ ...cur, ...Object.fromEntries(settled) }));
     if (outcome.ordersSaved.length) forgetEfforts(outcome.ordersSaved);
-    const dropOwnRace = () => {
-      if (!ownRaceClosed) return;
-      const withoutChoice = (byStage) => Object.fromEntries(Object.entries(byStage).map(([sn, o]) => [sn, o ? orderWithoutOwnRace5574(o) : o]));
-      setOrders((prev) => (prev ? { ...prev, helperIfCaptainDropped5574: false } : prev));
+    const dropClosed = () => {
+      if (!ownRaceClosed && !stayClosed) return;
+      const strip = (o) => { const kept = ownRaceClosed ? orderWithoutOwnRace5574(o) : o; return stayClosed ? orderWithoutStay7884(kept) : kept; };
+      const withoutChoice = (byStage) => Object.fromEntries(Object.entries(byStage).map(([sn, o]) => [sn, o ? strip(o) : o]));
+      setOrders((prev) => (prev ? { ...prev, ...(ownRaceClosed ? { helperIfCaptainDropped5574: false } : {}), ...(stayClosed ? { ownLateAttack7884: null } : {}) } : prev));
       setOrdersByStage(withoutChoice);
       setInitialOrdersByStage(withoutChoice);
     };
-    dropOwnRace();
+    dropClosed();
     // En etape er startet, mens fanen stod åben: hent låsene, så et nyt tryk gemmer resten uden en genindlæsning.
     const started = /_(stage_locked|race_completed)$/.test(outcome.errorKey ?? "");
     if (started) await refreshLocks(Object.fromEntries(outcome.confirmedStages.map((sn) => [sn, draftSnapshot[sn]])));
@@ -1037,11 +1041,13 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         rolesMatch: (fresh, sn) => stageEqual(fresh.matrix, normalize(draftSnapshot), sn),
         ordersMatch: (fresh, sn) => {
           const server = orderForStage(fresh.orderCtx, sn, profileTypeOfStage(sn));
-          return sameStageOrder7864(fresh.orderCtx.helperIfCaptainDropped5574 ? sent[sn] : orderWithoutOwnRace5574(sent[sn]), { ...server, riders: server.riders.filter(row => fresh.activeIds.has(row.rider_id)) });
+          const kept = fresh.orderCtx.helperIfCaptainDropped5574 ? sent[sn] : orderWithoutOwnRace5574(sent[sn]);
+          return sameStageOrder7864(fresh.orderCtx.ownLateAttack7884 ? kept : orderWithoutStay7884(kept), { ...server, riders: server.riders.filter(row => fresh.activeIds.has(row.rider_id)) });
         },
       });
       confirmedBulk.push(...result.confirmed);
       if (orders?.helperIfCaptainDropped5574 && ownRaceClosedByFill5574(result)) ownRaceClosed = true;
+      if (orders?.ownLateAttack7884 && stayClosedByFill7884(result)) stayClosed = true;
       if (result.errorKey) bulkError = result.errorKey;
       const freshBody = result.readback?.body;
       if (freshBody) setRoles(prev => withConfirmedVersions(prev || null, freshBody, result.confirmed));
@@ -1051,7 +1057,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setInitialMatrix(prev => advanceBaseline(prev, draftSnapshot, confirmedBulk));
     setInitialOrdersByStage(prev => ({ ...prev, ...Object.fromEntries(confirmedBulk.map(sn => [sn, ordersSnapshot[sn]])) }));
     forgetEfforts(confirmedBulk);
-    dropOwnRace(); // efter linjen over, som ellers lægger valget tilbage
+    dropClosed(); // efter linjen over, som ellers lægger valget tilbage
     setBulkDrafts(prev => Object.fromEntries(Object.entries(prev).filter(([sn]) => !confirmedBulk.includes(Number(sn)))));
     const pending = Object.keys(bulkSnapshot).length - confirmedBulk.length;
     const someSaved = confirmedBulk.length > 0 || outcome.parts.roles === "saved" || outcome.parts.orders === "saved";
@@ -1261,7 +1267,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   function applySameTypePlans() {
     if (saving || stageLocked || activeStage == null || Object.keys(bulkDrafts).length || !sameTypePlans.length) return;
     setDraftMatrix(matrix => sameTypePlans.reduce((next, item) => applyTeamPlanRoles(next, item.stage, item.plan.roleChanges, item.plan.editableRiderIds), matrix));
-    setOrdersByStage(current => ({ ...current, ...Object.fromEntries(sameTypePlans.map(item => [item.stage, copyOwnRace5574(order, item.plan.order)])) }));
+    setOrdersByStage(current => ({ ...current, ...Object.fromEntries(sameTypePlans.map(item => [item.stage, copyStay7884(order, copyOwnRace5574(order, item.plan.order))])) }));
     forgetEfforts(sameTypePlans.map((item) => item.stage));
     setBulkDrafts(Object.fromEntries(sameTypePlans.map(item => [item.stage, activeStage])));
     setStatus("idle");
@@ -1639,10 +1645,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const namedClimbs = waypointsFor(profileByStage[/** @type {number} */ (activeStage)] ?? null)
       .filter((w) => w.kind === "kom")
       .map((w) => ({ km: Number(w.km), name: w.name ?? null, summit: w.summit_finish === true }));
-    // #8828 (Fable-dom 28/11): en rutedel pr. stigning kun når løbet tager imod "Angrib på"; slukket er delene som før.
-    // #7417: hver rytter har sine egne steder. "Angrib på" (#7884) deler ruten op på sin egen måde, så dér gælder det ikke.
-    const whenOn = chooseWhen7417 && !orders?.longAttack7884;
-    const sharedParts = stagePlanOn ? routeParts(planRoute, namedClimbs, { everyClimb: !!orders?.longAttack7884 }) : [];
+    // #7417: hver rytter har sine egne steder. Angrebets sted (#7884) vælges for sig, så felterne er de samme med og uden det.
+    const whenOn = chooseWhen7417;
+    const sharedParts = stagePlanOn ? routeParts(planRoute, namedClimbs) : [];
     // #8828: "Angrib på"-stederne for etapen, kun når løbet tager imod dem (ellers null og intet valg).
     const places7884 = stagePlanOn ? stagePlaces7884(orders?.longAttack7884, activeStage) : null;
     const setRiderPlan7884 = (o, id, plan) => { const next = setRiderPlan(o, id, plan); return { ...next, riders: (next.riders ?? []).map((r) => (r.rider_id === id ? withAttackRoute7884(r, places7884?.fingerprint ?? null) : r)) }; };
@@ -1673,7 +1678,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         if (!stages.length) return null;
         return isOneDay ? tt(oneDay) : tt(perStage, { count: stages.length, stages: stages.join(", ") });
       };
+      const attacks = movedAttacks7884(ownOrders, ordersByStage, id); // #7884
       return [
+        line(attacks.moved, "attack7884.moved", "attack7884.movedStages"),
+        line(attacks.gone, "attack7884.gone", "attack7884.goneStages"),
         line(replaced.plan, "orders.rolePlan", "orders.rolePlanStages"),
         line(replaced.breakaway, "orders.roleBreakOff", "orders.roleBreakOffStages"),
         line(replaced.leadout, "orders.roleLeadoutOff", "orders.roleLeadoutOffStages"),
@@ -1740,12 +1748,22 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const orderParts = activeChoices.map((choice, index) => ({
           choice,
           editable,
-          options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown, { explain: whenOn }).map((option) => {
+          // #7884: angrebet vælges i sit eget felt, når løbet tager imod steder. Et gammelt angreb i planen står, til det skiftes.
+          options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown, { explain: whenOn }).filter((option) => !places7884 || option.choice.task !== "attack" || choice.task === "attack").map((option) => {
             if (option.error || !attackPlace || taskChoiceKey(option.choice) === taskChoiceKey(choice)) return { ...option, attackLegs: null };
             const attackLegs = planWithAttack7884(option.legs, attackPlace, planRoute);
             return { ...option, attackLegs, error: attackLegs ? null : "stage_plan_invalid_leg" };
           }) : [],
         }));
+        // #7884: et gammelt angreb i hans egen plan (de sidste 10 km eller fra starten) står i feltet "Angreb". Et nyt valg tager dets plads.
+        const oldAttack = legs ? oldAttack7884(legs) : null;
+        const attacksSelf = activeStage != null && orders?.ownLateAttack7884?.includes(activeStage) === true && mayAttackSelf7884(tacticsRoleValue, !!legs);
+        const planWith = (place) => {
+          if (!shown) return null;
+          const opening = medium?.[0]?.task;
+          const bare = oldAttack ? planWithoutOldAttack7884(shown, opening && opening !== "attack" ? opening : "stay_sheltered") : shown;
+          return validateStagePlanLegs(bare, role, planRoute) === null ? planWithAttack7884(bare, place, planRoute) : null;
+        };
         const tryExtraPlan = (next) => {
           const legsNext = legsFromParts(next, parts, role, planRoute, droppedLeg(shown), shown);
           if (!preservesHuntAndDropped(shown, legsNext)) return null;
@@ -1784,25 +1802,35 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             labels: parts.map((p) => p.label),
             ends: parts.map((_, index) => {
               const places = editable && index < parts.length - 1
-                ? whenOptions(planRoute).flatMap((option) => { const next = changeWhen(shown, index, option.key, role, planRoute, wanted); return next ? [{ option, error: next.error }] : []; })
+                ? whenOptions(planRoute).flatMap((option) => { const next = changeWhen(shown, index, option.key, role, planRoute, wanted); return next ? [{ option, error: next.error ?? (attackPlace && !planWithAttack7884(next.legs, attackPlace, planRoute) ? "stage_plan_invalid_leg" : null) }] : []; })
                 : [];
               return places.length > 1 ? { value: whenKeyOf(shown, planRoute, wanted, index), places } : null;
             }),
           } : null,
           onWhen: (index, key) => {
             const next = editable && shown ? changeWhen(shown, index, key, role, planRoute, wanted) : null;
-            if (!shown || !next || next.error) return;
+            const withAttack = next && attackPlace ? planWithAttack7884(next.legs, attackPlace, planRoute) : null; // stedet for angrebet bliver stående
+            if (!shown || !next || next.error || (attackPlace && !withAttack)) return;
             setWantedWhen((all) => ({ ...all, [whenId]: next.wanted }));
             // Er opgaven ens på begge sider, er planen den samme. Så er der intet at gemme endnu.
-            if (!samePlan(next.legs, shown)) updateOrder((o) => setRiderPlan(o, id, next.legs));
+            if (!samePlan(next.legs, shown)) updateOrder((o) => (withAttack ? setRiderPlan7884(o, id, withAttack) : setRiderPlan(o, id, next.legs)));
           },
-          // #8828: "Angrib på <sted>" (wireframet). Steder der ikke passer i planens rækkefølge, kan ikke vælges.
-          attack: places7884 ? { value: attackPlace ? attackKey : null, places: places7884.places, blocked: new Set(places7884.places.filter((p) => !shown || planWithAttack7884(shown, p, planRoute) === null).map((p) => p.key)), editable } : null,
+          // #7884: ét valg af angreb: et sted, "Bliv i feltet" eller intet. Steder, der ikke passer i planens rækkefølge, kan ikke vælges.
+          attack: places7884 || attacksSelf ? {
+            value: attackPlace ? attackPlace.key : oldAttack ? ATTACK_OLD : attacksSelf && hasStay7884(row) ? ATTACK_STAY : ATTACK_SELF,
+            self: attacksSelf, places: places7884?.places ?? [], blocked: new Set((places7884?.places ?? []).filter((p) => !planWith(p)).map((p) => p.key)),
+            old: oldAttack && legs ? todayTasks(legs, planRoute.climbs, leaderName).find((x) => x.key === "attack" || x.key === "attackFinale" || x.key === "attackUnspecified") ?? null : null,
+            editable,
+          } : null,
           onAttack: (key) => {
-            const place = key && places7884 ? places7884.places.find((p) => p.key === key) ?? null : null;
-            const next = shown ? planWithAttack7884(shown, place, planRoute) : null;
-            if (editable && next) updateOrder((o) => setRiderPlan7884(o, id, next));
+            const place = places7884?.places.find((p) => p.key === key) ?? null;
+            if (!editable || (!place && key !== ATTACK_SELF && key !== ATTACK_STAY)) return;
+            // Uden et angreb i planen er der kun valget at skrive; en rytter uden egen plan får ikke en.
+            const next = place || attackPlace || oldAttack ? planWith(place) : null;
+            if (place && !next) return;
+            updateOrder((o) => { const chosen = setStay7884(o, id, key === ATTACK_STAY); return next ? setRiderPlan7884(chosen, id, next) : chosen; });
           },
+          stayOff: row?.[STAY_OFF] === true && mayAttackSelf7884(tacticsRoleValue, !!legs),
           dropped: droppedLeg(shown)?.task ?? null,
           noPlanNote: legs ? null : t("stagePlan.noPlan"),
           roleNote: roleplanNote(id),

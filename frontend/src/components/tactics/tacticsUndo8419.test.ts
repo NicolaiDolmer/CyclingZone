@@ -47,6 +47,7 @@ test("eget løb (#5574) er valgt for sig: tryk igen lader det stå, som det er n
     const { if_captain_dropped: _off, ...without } = two.after as UndoRider;
     assert.deepEqual(undo(two.memory, without as UndoRider).row, rider(plan), "slået fra efter trykket");
     assert.deepEqual(undo(two.memory, { ...without, own_race_off: true } as UndoRider).row, rider(plan, { own_race_off: true }), "reglen er lukket imens");
+    assert.equal(undo(two.memory, { ...without, stay_in_bunch_7884: true } as UndoRider).row.stay_in_bunch_7884, true, "Bliv i feltet, valgt efter trykket, bliver");
   }
   const saved = { ...press(null, rider(own), "easy", null).after, ...chosen };
   assert.equal(undo(null, saved, { hasTeamPlan: false }).row.if_captain_dropped, "own_race", "efter Gem");

@@ -10,6 +10,7 @@
 // - Et tryk igen må aldrig slette egne ordrer: uden hukommelse virker det kun på netop den plan, knappen selv sætter.
 // - Et angrebssted, spilleren har valgt efter trykket, bliver stående.
 import { IF_CAPTAIN_DROPPED_FIELD } from "./ifCaptainDropped5574.ts";
+import { STAY_IN_BUNCH_7884_FIELD, STAY_OFF } from "./stayInBunch7884.ts";
 import { clearRiderPlan, TERMINAL_TASKS, validateStagePlanLegs, type StagePlanLeg, type StagePlanRole, type StagePlanRoute } from "../race/StagePlanModel.ts";
 import { attackPlaceKey7884, planWithAttack7884, planWithoutAttack7884, withAttackRoute7884, type StagePlaces7884 } from "./longAttack7884Model.ts";
 import { applyQuickEffort, QUICK_EFFORTS, type QuickEffort } from "./quickEffort8356.ts";
@@ -78,7 +79,7 @@ export function rememberEffort({ memory, before, draft = null, after, shown, tea
   return { row: before, draft: hidden, role, own: legs !== null && key(legs) !== key(team ? [...team] : null), team: key(team ? [...team] : null), wanted, ...mark };
 }
 
-const NOT_EFFORT = ["locked", IF_CAPTAIN_DROPPED_FIELD, "own_race_off"];
+const NOT_EFFORT = ["locked", IF_CAPTAIN_DROPPED_FIELD, "own_race_off", STAY_IN_BUNCH_7884_FIELD, STAY_OFF];
 
 /** Rytterens række uden hans valg af indsats, og hvad han så kører efter. */
 export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, places, roleDefault }: {
@@ -94,7 +95,7 @@ export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, pla
   const placeKey = attackPlaceKey7884(legsOf(row));
   const place = placeKey ? places?.places.find((p) => p.key === placeKey) ?? null : null;
   const fingerprint = places?.fingerprint ?? null;
-  // Låsen og "eget løb" (#5574) hører ikke til indsatsen: de er, som de er nu, ikke som før trykket.
+  // Låsen, "eget løb" (#5574) og "Bliv i feltet" (#7884) hører ikke til indsatsen: de er, som de er nu, ikke som før trykket.
   // Felterne beholder deres plads: etapen sammenlignes med den gemte som tekst.
   const lock = (next: UndoRider): UndoRider => ({
     ...Object.fromEntries(Object.entries(next).filter(([field]) => !NOT_EFFORT.includes(field) || field in row).map(([field, value]) => [field, NOT_EFFORT.includes(field) ? row[field] : value])),

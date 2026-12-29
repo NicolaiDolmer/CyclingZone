@@ -89,22 +89,47 @@ export function planWithAttack7884(legs: readonly StagePlanLeg[], place: AttackP
   return out;
 }
 
+/**
+ * Et angreb i planen, der ikke ligger ved et sted: fra en stignings top (gamle planer), på de sidste 10 km
+ * eller fra starten ("Hård"). Null = intet.
+ */
+export function oldAttack7884(legs: readonly LegWithPlace[] | null | undefined): LegWithPlace | null {
+  return (legs ?? []).find((leg, i) => leg.task === "attack" && !(i > 0 && isPlaceTrigger7884(leg.from))) ?? null;
+}
+
+/** Planen uden det angreb: opgaven før fortsætter. Kører han angreb fra starten, får han `opening`. Uden angreb: samme array. */
+export function planWithoutOldAttack7884<T extends LegWithPlace>(legs: readonly T[], opening: StagePlanLeg["task"]): T[] {
+  if (!oldAttack7884(legs)) return legs as T[];
+  const out: T[] = [];
+  legs.forEach((leg, i) => {
+    const next = i === 0 && leg.task === "attack" ? { ...leg, task: opening } : leg;
+    if (i > 0 && leg.task === "attack" && !isPlaceTrigger7884(leg.from)) return;
+    if (out[out.length - 1]?.task === next.task) return;
+    out.push(next);
+  });
+  return out;
+}
+
+/**
+ * Gamle planer angreb fra toppen af en stigning. Nu begynder et angreb ved foden (ejer 12/11), så planen
+ * vises med angrebet ved foden af den samme stigning, og resten er uændret. Kan det ikke ligge der, køres
+ * resten af planen uden det (`place` null). Null = planen har ikke sådan et angreb.
+ */
+export function attackFromFoot7884(legs: readonly StagePlanLeg[], places: readonly AttackPlace7884[], route: StagePlanRoute): { legs: LegWithPlace[]; place: string | null } | null {
+  const at = legs.findIndex((leg, i) => i > 0 && leg.task === "attack" && leg.from?.at === "kom");
+  if (at < 0) return null;
+  const komIndex = (legs[at].from as { kom_index?: number }).kom_index;
+  const place = places.find((p) => p.trigger.at === "climb_start" && p.trigger.kom_index === komIndex) ?? null;
+  const foot = place && footKm7884(place, route);
+  const before = at === 1 ? 0 : triggerKm(legs[at - 1].from, route);
+  if (!place || foot === null || before === null || !(foot > before)) return { legs: planWithoutOldAttack7884(legs as LegWithPlace[], "stay_sheltered"), place: null };
+  return { legs: legs.map((leg, i): LegWithPlace => (i === at ? { ...leg, from: place.trigger } : leg)), place: place.key };
+}
+
 /** Foden i km. Finalen ligger hvor "de sidste km" begynder; en stigning ved sin fod (serverens fakta). */
 export function footKm7884(place: AttackPlace7884, route: StagePlanRoute): number | null {
   if (place.kind === "finale") return Math.max(0, route.distance_km - STAGE_PLAN_FINAL_KM);
   return Number.isFinite(place.facts?.foot_km) ? place.facts.foot_km : null;
-}
-
-/** Dalen efter stigningen i ord (kun rutens geometri, ingen tal fra motoren). */
-export type ValleyWord7884 = "longValley" | "valley" | null;
-const LONG_VALLEY_KM = 40;
-const VALLEY_KM = 15;
-export function valleyWord7884(facts: AttackPlaceFacts7884): ValleyWord7884 {
-  const km = facts.valley_after_km;
-  if (facts.summit_finish || typeof km !== "number" || !Number.isFinite(km)) return null;
-  if (km >= LONG_VALLEY_KM) return "longValley";
-  if (km >= VALLEY_KM) return "valley";
-  return null;
 }
 
 /** Rytterens gemte række med eller uden sted: fingeraftrykket følger kun en plan med et sted. */

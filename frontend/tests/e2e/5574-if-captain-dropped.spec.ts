@@ -211,7 +211,7 @@ test("#5574: telefonens liste over alle ordrer viser valget ved siden af planens
   test.skip((page.viewportSize()?.width ?? 1280) >= 768, "listen findes kun på telefonen");
   const { panel, phone } = await openTactics(page, true, { plan: { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER, if_captain_dropped: "own_race" }] } });
   await panel.getByRole("button", { name: "Alle ordrer", exact: true }).click();
-  await expect(panel.locator("[data-own-race-order]")).toHaveText("Eget løb, hvis kaptajnen er sat");
+  await expect(panel.locator("[data-order-note]")).toHaveText("Eget løb, hvis kaptajnen er sat");
   await panel.evaluate((el) => el.scrollIntoView({ block: "start" }));
   await shot(page, "alle-ordrer", phone);
 });

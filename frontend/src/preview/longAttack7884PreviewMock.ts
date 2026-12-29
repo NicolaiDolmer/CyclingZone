@@ -58,6 +58,22 @@ function view(p: Profile) {
   };
 }
 
+/** #7884 (`?ownLateAttack=1`): etaperne, hvor en rytter kan angribe selv, med serverens regel (stayInBunch7884Api.ownLateAttackStages7884). */
+const OWN_LATE_KEY = "cz-preview-own-late-attack-7884", OWN_LATE_WINDOW_KM = 25;
+export function withOwnLateAttackPreview<T extends object>(body: T, raceId: string): T {
+  try {
+    if (new URLSearchParams(window.location.search).get("ownLateAttack") === "1") window.sessionStorage.setItem(OWN_LATE_KEY, "1");
+    if (window.sessionStorage.getItem(OWN_LATE_KEY) !== "1") return body;
+  } catch {
+    return body;
+  }
+  const stages = (SEED_STAGE_PROFILES as Array<Profile & { finale_type?: string }>).filter((p) => p.race_id === raceId && p.finale_type !== "long_climb").filter((p) => {
+    const last = placesOf(p).filter((x) => x.kind === "climb").at(-1);
+    return last !== undefined && p.distance_km - last.foot_km <= OWN_LATE_WINDOW_KM;
+  }).map((p) => p.stage_number);
+  return { ...body, own_late_attack_7884: stages };
+}
+
 /** GET team-orders med stederne for løbets etaper (som serveren, når løbet tager imod dem). */
 export function withLongAttackPreview<T extends object>(body: T, raceId: string): T & { long_attack_7884: Record<string, unknown> } {
   const byStage: Record<string, unknown> = {};

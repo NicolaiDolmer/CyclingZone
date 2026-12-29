@@ -1,0 +1,137 @@
+// #7884: feltet "Angreb" i rytterens ordrer (ejer 28/12 og 29/12): lad ham vælge selv, hold ham i feltet,
+// eller lad ham angribe fra et sted på ruten. Ét valg. Telefonen folder listen ud i arket, computeren åbner den
+// som menu. Teksterne er allerede oversat af værten.
+import { useId, type ReactNode } from "react";
+import { XIcon as XIconJs } from "../ui/index.js";
+import { MenuButton } from "./TacticsControls.tsx";
+import { PlaceContent, placeRowClass, useWhenList, WhenHeader } from "./WhenPicker7417.tsx";
+
+type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
+const XIcon = XIconJs as unknown as (props: IconProps) => ReactNode;
+
+export interface AttackPlaceRow { key: string; label: string; category: string | null; km: string; reason: string | null }
+
+export interface AttackPickerProps {
+  /** Feltets navn, og rytterens til skærmlæseren. */
+  label: string;
+  name: string;
+  /** Det valgte: nøglen, teksten, prisen og forklaringen under det. `cleared` = intet valgt, så der er intet at fjerne. */
+  chosen: { key: string; label: string; price: string | null; note: string | null; cleared: boolean };
+  /** Skal rækken på telefon sige, hvad der sker uden et valg? */
+  showCleared: boolean;
+  /** Valgene uden et sted, øverst. `sub` tom = kun på computeren, hvor listen også fjerner et valg. */
+  top: Array<{ key: string; label: string; sub: string | null }>;
+  places: AttackPlaceRow[];
+  placesLabel: string;
+  price: string;
+  rule: string;
+  removeLabel: string;
+  editable: boolean;
+  /** Nøglen, krydset vælger. */
+  clearKey: string;
+  onPick: (key: string) => void;
+}
+
+function Radio({ on }: { on: boolean }) {
+  return (
+    <span className="inline-flex w-6 shrink-0 justify-center" aria-hidden="true">
+      <span className={"inline-flex h-4 w-4 items-center justify-center rounded-full border " + (on ? "border-cz-1 bg-cz-1" : "border-cz-3")}>{on && <span className="h-1.5 w-1.5 rounded-full bg-cz-card" />}</span>
+    </span>
+  );
+}
+
+function TopContent({ on, label, sub }: { on: boolean; label: string; sub: string | null }) {
+  return (
+    <>
+      <Radio on={on} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span>{label}</span>
+        {sub && <span className="text-2xs font-normal text-cz-2">{sub}</span>}
+      </span>
+    </>
+  );
+}
+
+const topClass = (on: boolean) => `flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-sm text-cz-1 [@media(max-width:640px),(pointer:coarse)]:min-h-11 ${on ? "bg-cz-accent/10" : "hover:bg-cz-subtle"}`;
+const PLACES_HEAD = "border-y border-cz-border bg-cz-subtle px-2.5 py-1.5 text-2xs text-cz-2";
+
+function Rule({ price, rule, className = "" }: { price: string; rule: string; className?: string }) {
+  return <p className={"m-0 text-2xs text-cz-2 " + className}><b className="font-semibold text-cz-danger">{price}.</b> {rule}</p>;
+}
+
+/** Telefon: én række, indtil der er valgt noget. */
+export function AttackField7884({ label, name, chosen, showCleared, top, places, placesLabel, price, rule, removeLabel, editable, clearKey, onPick }: AttackPickerProps): ReactNode {
+  const { open, flip, listId, toggle, box, close, onKey } = useWhenList();
+  const choices = top.filter((x) => x.sub);
+  const pick = (key: string) => { if (key !== chosen.key) onPick(key); close(); };
+  const text = <span className="text-sm font-semibold text-cz-1">{chosen.label}</span>;
+  if (!editable) return <div data-attack-field="" className="flex items-center gap-2"><span className="text-xs text-cz-2">{label}</span>{text}</div>;
+  return (
+    <div ref={box} data-attack-field="" data-when-picker={open ? "open" : "closed"} className="flex min-w-0 flex-col gap-1" onKeyDown={onKey}>
+      <WhenHeader label={label} name={name} open={open} listId={listId} toggleRef={toggle} onFlip={flip}>{chosen.cleared && showCleared ? text : null}</WhenHeader>
+      {open && (
+        <>
+          <ul id={listId} aria-label={label} className="m-0 list-none overflow-hidden rounded-cz border border-cz-border bg-cz-card p-0">
+            {choices.map((x) => (
+              <li key={x.key} className="border-b border-cz-border last:border-b-0">
+                <button type="button" data-attack-choice={x.key} aria-pressed={x.key === chosen.key} onClick={() => pick(x.key)} className={topClass(x.key === chosen.key)}>
+                  <TopContent on={x.key === chosen.key} label={x.label} sub={x.sub} />
+                </button>
+              </li>
+            ))}
+            {choices.length > 0 && places.length > 0 && <li className={PLACES_HEAD + " border-t-0"}>{placesLabel}</li>}
+            {places.map((p) => (
+              <li key={p.key} className="border-b border-cz-border last:border-b-0">
+                <button type="button" data-attack-choice={p.key} aria-pressed={p.key === chosen.key} aria-disabled={p.reason ? true : undefined} onClick={() => { if (!p.reason) pick(p.key); }} className={placeRowClass(p.key === chosen.key, !!p.reason)}>
+                  <PlaceContent category={p.category} label={p.label} reason={p.reason} km={p.km} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {places.length > 0 && <Rule price={price} rule={rule} />}
+        </>
+      )}
+      {!open && !chosen.cleared && (
+        <>
+          <div data-attack-chosen={chosen.key} className="flex min-h-11 items-center justify-between gap-2 rounded-cz border border-cz-border bg-cz-card ps-2.5 text-xs text-cz-1">
+            <span className="min-w-0 break-words py-1">{chosen.label}{chosen.price && <> <b className="whitespace-nowrap font-semibold text-cz-danger">{chosen.price}</b></>}</span>
+            <button type="button" aria-label={removeLabel} onClick={() => { onPick(clearKey); toggle.current?.focus(); }} className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-cz-2 hover:text-cz-1"><XIcon size={14} aria-hidden="true" /></button>
+          </div>
+          {chosen.note && <p className="m-0 text-2xs text-cz-2">{chosen.note}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Computer: et felt på samme linje som rutedelene. */
+export function AttackMenu7884({ label, name, chosen, top, places, placesLabel, price, rule, editable, onPick }: AttackPickerProps): ReactNode {
+  const headId = useId();
+  const pick = (key: string) => { if (key !== chosen.key) onPick(key); };
+  return (
+    <MenuButton
+      selected={chosen.key}
+      ariaLabel={`${label}: ${name}`}
+      disabled={!editable}
+      panelClass="w-[28.5rem] overflow-hidden"
+      current={<><span className="truncate">{chosen.label}</span>{chosen.price && <span className="font-semibold text-cz-danger">{chosen.price}</span>}</>}
+    >
+      {top.map((x) => (
+        <button key={x.key} type="button" role="menuitemradio" tabIndex={-1} data-task-choice={x.key} data-attack-choice={x.key} aria-checked={x.key === chosen.key} onClick={() => pick(x.key)} className={topClass(x.key === chosen.key) + " border-b border-cz-border last:border-b-0"}>
+          <TopContent on={x.key === chosen.key} label={x.label} sub={x.sub} />
+        </button>
+      ))}
+      {places.length > 0 && (
+        <div role="group" aria-labelledby={headId}>
+          <div id={headId} className={PLACES_HEAD + " border-t-0"}>{placesLabel}</div>
+          {places.map((p) => (
+            <button key={p.key} type="button" role="menuitemradio" tabIndex={-1} data-task-choice={p.key} data-attack-choice={p.key} aria-checked={p.key === chosen.key} aria-disabled={p.reason ? true : undefined} onClick={() => { if (!p.reason) pick(p.key); }} className={placeRowClass(p.key === chosen.key, !!p.reason) + " border-b border-cz-border"}>
+              <PlaceContent category={p.category} label={p.label} reason={p.reason} km={p.km} />
+            </button>
+          ))}
+          <Rule price={price} rule={rule} className="px-2.5 py-2" />
+        </div>
+      )}
+    </MenuButton>
+  );
+}

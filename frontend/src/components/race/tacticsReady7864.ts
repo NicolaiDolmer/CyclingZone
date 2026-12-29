@@ -2,6 +2,7 @@ import { isTimeTrialProfile, legacyOrderFromPlan, planRole, setRiderPlan, stageP
 import { applyRoleForRest } from '../../lib/stageRoleMatrixLogic.js';
 import { waypointsFor } from '../../lib/stageRouteProfile.js';
 import { hasOwnRace5574, OWN_RACE } from '../tactics/ifCaptainDropped5574.ts';
+import { hasStay7884, STAY_IN_BUNCH_7884_FIELD } from '../tactics/stayInBunch7884.ts';
 export type TeamPlanKind = 'gc' | 'stage' | 'sprint' | 'break' | 'save';
 export type TeamPlanRider = { rider_id: string; name?: string | null; role: unknown; baseRole?: unknown; routeMatch: number | null; abandoned?: boolean };
 export type TeamPlanRow = { rider_id: string; plan?: StagePlanLeg[] | null } & Record<string, unknown>;
@@ -173,5 +174,5 @@ export function applyTeamPlanRoles<T extends Matrix>(matrix: T, stage: number, c
 }
 
 export function teamPlanFingerprint(order: TeamPlanOrder, roles: Record<string, StagePlanRole>): string {
-  return JSON.stringify([order.breakaway_stance,(order.riders??[]).map(r=>[r.rider_id,roles[r.rider_id],r.plan??null,...(hasOwnRace5574(r)?[OWN_RACE]:[])]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en'))]);
+  return JSON.stringify([order.breakaway_stance,(order.riders??[]).map(r=>[r.rider_id,roles[r.rider_id],r.plan??null,...(hasOwnRace5574(r)?[OWN_RACE]:[]),...(hasStay7884(r)?[STAY_IN_BUNCH_7884_FIELD]:[])]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en'))]);
 }

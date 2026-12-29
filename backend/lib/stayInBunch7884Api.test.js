@@ -36,10 +36,12 @@ test("#7884 valget tages imod uden en etapeplan, kun som ja eller tomt, og stand
   assert.equal("stay_in_bunch_7884" in normalizeTeamOrder(body(row({ stay_in_bunch_7884: null }))).riders[0], false);
 });
 
-test("#7884 et angreb fra et bestemt sted vinder: de to valg gemmes aldrig sammen", () => {
+test("#7884 et angreb i planen vinder: de to valg gemmes aldrig sammen", () => {
   const plan = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "climb_start", kom_index: 0 } }];
   const [withPlace, without] = normalizeTeamOrder(body(row({ plan, long_attack_route_7884: "f", stay_in_bunch_7884: true }), row({ rider_id: "b", plan: [{ task: "stay_sheltered" }], stay_in_bunch_7884: true }))).riders;
   assert.equal("stay_in_bunch_7884" in withPlace, false);
+  const [last10] = normalizeTeamOrder(body(row({ plan: [{ task: "stay_sheltered" }, { task: "attack", from: { at: "final_km" } }], stay_in_bunch_7884: true }))).riders;
+  assert.equal("stay_in_bunch_7884" in last10, false, "ogsaa et angreb paa de sidste 10 km");
   assert.equal(without.stay_in_bunch_7884, true);
 });
 
