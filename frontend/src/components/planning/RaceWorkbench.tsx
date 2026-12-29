@@ -593,20 +593,20 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
   // Gem koerer gennem sidens skrive-laas: holdes den (et andet gem, en afmelding, sidens masse-gem
   // eller et dobbeltklik), sendes intet. Det SENDTE oejebliksbillede er det, der bliver det gemte.
-  const save = useCallback(async ({ tacticsSaved = false } = {}) => {
+  const save = useCallback(async () => {
     const current = latest.current;
     if (!current || current.readOnly || current.clientErrors.length > 0) return false;
     // Viser fladen kladden fra Handlinger, er det den trup, spilleren ser og gemmer.
     const target = current.draft ?? current.sel;
     // Kun en taktik-kladde er ugemt: den gemmes med fanens egen knap, aldrig af et trup-gem ("Gem og aabn").
-    if (!tacticsSaved && !current.unsure && !current.draft && !selectionDirty(current.sel, current.saved) && (tacticsDraftRef.current || tacticsDirtyRef.current) && !gate.current()) {
+    if (!current.unsure && !current.draft && !selectionDirty(current.sel, current.saved) && (tacticsDraftRef.current || tacticsDirtyRef.current) && !gate.current()) {
       setNote(t("tactics.saveInTab"));
       onView?.("tactics");
       return false;
     }
     // En ugemt taktik-kladde ville gaa tabt, naar et trup-gem henter taktik-fanen paa ny: gem taktikken foerst.
     // Ogsaa en kladde, hvis gem ikke kan trykkes endnu (#9504).
-    if (!tacticsSaved && hasTacticsDraft() && !gate.current()) {
+    if (hasTacticsDraft() && !gate.current()) {
       setNote(t("tactics.saveFirst"));
       onView?.("tactics");
       return false;
@@ -773,11 +773,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         return false;
       }
     }
-    return squadDirty ? save({ tacticsSaved: true }) : true;
+    return squadDirty ? save() : true;
   };
 
   latest.current = { ready: state === "ready", unsure, draft: draftShown, sel: ownSel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
-  useImperativeHandle(ref, () => ({ save: () => save(), saveAll, discard, markSaved, refreshAvailability, reread, isDirty }));
+  useImperativeHandle(ref, () => ({ save, saveAll, discard, markSaved, refreshAvailability, reread, isDirty }));
 
   // Afmeld / deltag igen: samme endpoint, samme guards og samme tekster som loebstavlen paa /planning.
   // En afmelding smider en ugemt kladde (som tavlen), og fladen genindlaeses fra serveren bagefter.
