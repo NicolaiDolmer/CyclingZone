@@ -194,3 +194,11 @@ test("hver fejl, en etapeplan kan give, har ord på alle fem sprog", () => {
     for (const code of codes) assert.ok(errors[code], `${lang}: ${code}`);
   }
 });
+
+test("#7884: smelter to ens opgaver sammen, når det gamle angreb falder væk, er det stadig angrebets note", () => {
+  const places = { fingerprint: "f", places: [{ key: "climb:7", kind: "climb", trigger: { at: "climb_start", kom_index: 7 }, label: { key: "climb", name: "X", summit_finish: false }, facts: { foot_km: 20, climbs_after: 0, summit_finish: false } }] } as StageRoles9993["places"];
+  const own = order(row("a", [{ task: "stay_sheltered" }, { task: "attack", from: { at: "kom", kom_index: 0 } }, { task: "stay_sheltered", from: { at: "final_km" } }] as StagePlanLeg[]));
+  const shown = orderForRoles9993(own, stage({ a: "free_role" }, HIGH, places));
+  assert.deepEqual((shown.riders[0] as { plan?: unknown }).plan, [{ task: "stay_sheltered" }]);
+  assert.deepEqual(movedAttacks7884({ 2: own }, { 2: shown }, "a"), { moved: [], gone: [2] });
+});

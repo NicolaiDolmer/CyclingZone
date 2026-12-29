@@ -9,6 +9,8 @@ export const STAY_OFF = "stay_in_bunch_off";
 export const ATTACK_SELF = "self";
 export const ATTACK_STAY = "stay";
 export const ATTACK_OLD = "old";
+/** Krydset på telefonen: fjern valget, og giv rytteren det, han havde før. */
+export const ATTACK_REMOVE = "remove";
 
 type Row = Record<string, unknown>;
 type OrderLike = { riders?: Array<{ rider_id: string } & Row> };
@@ -19,10 +21,18 @@ const HELPERS: ReadonlySet<unknown> = new Set(["helper", "luxury_helper"]);
 /** Kan han finde på at angribe selv? En hjælper kun uden opgaver, og en udbrudsjæger aldrig. Ellers intet valg. */
 export const mayAttackSelf7884 = (role: unknown, hasPlan: boolean): boolean => LEADERS.has(role) || (HELPERS.has(role) && !hasPlan);
 
+const attacks = (row: Row): boolean => Array.isArray(row.plan) && row.plan.some((leg) => (leg as Row | null)?.task === "attack");
+
 /** Er valget sat? Et angreb i planen er spillerens eget og vinder (samme regel som serveren). */
 export function hasStay7884(row: object | null | undefined): boolean {
   const r = row as Row | null | undefined;
-  return r?.[STAY_IN_BUNCH_7884_FIELD] === true && !(Array.isArray(r.plan) && r.plan.some((leg) => (leg as Row | null)?.task === "attack"));
+  return r?.[STAY_IN_BUNCH_7884_FIELD] === true && !attacks(r);
+}
+
+/** Vælger spilleren et angreb, er "Bliv i feltet" fravalgt for alvor: det må ikke dukke op igen af sig selv. */
+export function withoutHiddenStay7884<T extends object>(order: T): T {
+  const riders = (order as OrderLike).riders ?? [], hidden = (r: Row) => r[STAY_IN_BUNCH_7884_FIELD] === true && attacks(r);
+  return riders.some(hidden) ? { ...order, riders: riders.map((r) => (hidden(r) ? withChoice(r, false) : r)) } : order;
 }
 
 function withChoice<R extends object>(row: R, on: boolean): R {

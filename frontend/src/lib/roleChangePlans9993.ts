@@ -15,7 +15,7 @@ import {
   isLuxuryHelperRole, isTimeTrialProfile, planRole, suggestStagePlan, validateStagePlanLegs,
   type StagePlanLeg, type StagePlanRoute,
 } from "../components/race/StagePlanModel.ts";
-import { attackFromFoot7884, attackPlaceKey7884, planWithAttack7884, planWithoutAttack7884, withAttackRoute7884, type StagePlaces7884 } from "../components/tactics/longAttack7884Model.ts";
+import { attackFromFoot7884, attackPlaceKey7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, withAttackRoute7884, type StagePlaces7884 } from "../components/tactics/longAttack7884Model.ts";
 import { oppositeOrderError } from "./oppositeOrders.js";
 
 type Rider = { rider_id: string; plan?: unknown; try_break?: boolean; leadout?: boolean; [key: string]: unknown };
@@ -113,7 +113,7 @@ export function replacedStages9993(own: Record<string, Order>, shown: Record<str
 export function movedAttacks7884(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): { moved: number[]; gone: number[] } {
   const moved: number[] = [], gone: number[] = [];
   const legsOf = (order?: Order) => order?.riders?.find((r) => r.rider_id === riderId)?.plan as StagePlanLeg[] | undefined;
-  const rest = (legs: readonly StagePlanLeg[]) => JSON.stringify(legs.filter((leg) => leg.task !== "attack"));
+  const rest = (legs: readonly StagePlanLeg[]) => JSON.stringify(planWithoutOldAttack7884(planWithoutAttack7884(legs), "stay_sheltered"));
   for (const sn of Object.keys(shown).map(Number).sort((a, b) => a - b)) {
     const before = legsOf(own[sn]), after = legsOf(shown[sn]);
     if (before === after || !Array.isArray(before) || !Array.isArray(after)) continue;

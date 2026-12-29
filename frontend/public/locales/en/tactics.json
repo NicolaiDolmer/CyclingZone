@@ -195,10 +195,10 @@
     "rule": "One attempt. If he is caught, he rides on with the strength he has left.",
     "remove": "Remove: {choice}",
     "blocked": "Does not fit the order of his plan on this stage",
-    "moved": "His attack now starts at the foot of the climb, not at the top.",
-    "gone": "His old attack started at the top of a climb. That can't be chosen any more. Pick a new place for it.",
-    "movedStages": "His attack now starts at the foot of the climb, not at the top. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
-    "goneStages": "His old attack started at the top of a climb. That can't be chosen any more. Pick a new place for it. {count, plural, one {Stage {stages}} other {Stages {stages}}}."
+    "moved": "When you save, his attack starts at the foot of the climb instead of at the top.",
+    "gone": "When you save, he loses his old attack from the top of a climb. Pick a new place for it.",
+    "movedStages": "When you save, his attack starts at the foot of the climb instead of at the top. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
+    "goneStages": "When you save, he loses his old attack from the top of a climb. Pick a new place for it. {count, plural, one {Stage {stages}} other {Stages {stages}}}."
   },
   "ifCaptain5574": {
     "label": "If the captain is dropped",

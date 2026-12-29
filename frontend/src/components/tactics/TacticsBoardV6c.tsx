@@ -20,7 +20,7 @@ import type { WhenOption } from "./chooseWhen7417.ts"; // #7417
 import type { UndoState } from "./UndoControl.tsx"; // #8419
 import { FOLLOW_PLAN, OWN_RACE } from "./ifCaptainDropped5574.ts"; // #5574
 import type { AttackPlace7884 } from "./longAttack7884Model.ts"; // #8828
-import { ATTACK_OLD, ATTACK_SELF, ATTACK_STAY } from "./stayInBunch7884.ts"; // #7884
+import { ATTACK_OLD, ATTACK_REMOVE, ATTACK_SELF, ATTACK_STAY } from "./stayInBunch7884.ts"; // #7884
 
 type TFn = { (key: string): string; (key: string, opts: Record<string, unknown>): string };
 
@@ -142,8 +142,9 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
     return t(`orders.${label.key}`);
   };
   const labels = partLabels.map(partLabel);
-  const todayText = (today: BoardToday): string => {
+  const todayText = (today: BoardToday, places: readonly AttackPlace7884[] = []): string => {
     switch (today.key) {
+      case "attackPlace": { const place = places.find((p) => p.key === today.place); return place ? t("attack7884.today", { place: placeTitle(place) }) : t("short.attack"); }
       case "abandoned": return today.text;
       case "effort": return t(`today.effort.${today.effort}`);
       case "attack": return t("today.attack", { climb: today.climb });
@@ -157,10 +158,11 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
 
   // #7884: feltet "Angreb", ens på telefon og computer.
   const attackPlaceOf = (r: BoardRider): AttackPlace7884 | null => r.attack?.places.find((p) => p.key === r.attack!.value) ?? null;
+  const stayToday = (r: BoardRider): string | null => (r.attack?.value === ATTACK_STAY ? t("attack7884.stayToday") : null);
   const attackToday = (r: BoardRider): string | null => {
     const place = attackPlaceOf(r);
     if (place) return place.kind === "finale" ? t("today.attackFinale") : t("attack7884.today", { place: placeTitle(place) });
-    return r.attack?.value === ATTACK_STAY ? t("attack7884.stayToday") : null;
+    return stayToday(r);
   };
   const attackField = (r: BoardRider): AttackPickerProps | null => {
     const a = r.attack;
@@ -174,14 +176,14 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
       name: r.name || "—",
       chosen: { key: a.value, label, price: place || a.value === ATTACK_OLD ? attackPrice : null, note: place ? t("attack7884.rule") : stay ? `${t("attack7884.stayNote")}.` : null, cleared: a.value === ATTACK_SELF },
       showCleared: a.self,
-      top: [{ key: ATTACK_SELF, label: self, sub: a.self ? t("attack7884.selfNote") : null }, ...(a.self ? [{ key: ATTACK_STAY, label: t("attack7884.stay"), sub: t("attack7884.stayNote") }] : [])],
+      top: [...(a.value === ATTACK_OLD ? [{ key: ATTACK_OLD, label, sub: null }] : []), { key: ATTACK_SELF, label: self, sub: a.self ? t("attack7884.selfNote") : null }, ...(a.self ? [{ key: ATTACK_STAY, label: t("attack7884.stay"), sub: t("attack7884.stayNote") }] : [])],
       places: a.places.map((p) => ({ key: p.key, label: placeTitle(p), category: p.facts.category ?? null, km: t(p.kind === "finale" ? "when7417.km" : "attack7884.factFoot", { km: p.facts.foot_km }), reason: a.blocked.has(p.key) ? t("attack7884.blocked") : null })),
       placesLabel: t("attack7884.fromPlace"),
       price: attackPrice,
       rule: t("attack7884.rule"),
       removeLabel: t("attack7884.remove", { choice: label }),
       editable: a.editable,
-      clearKey: ATTACK_SELF,
+      clearKey: ATTACK_REMOVE,
       onPick: (key) => onAttack(r.id, key),
     };
   };
@@ -249,11 +251,11 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
       fatigue: r.fatigue,
       routeMatch: r.routeMatch,
       timeLimitMark: r.timeLimitMark,
-      today: [...r.today.map(todayText), attackToday(r), r.ifCaptain?.own ? t("ifCaptain5574.today") : null].filter(Boolean).join(" · "), // #7884, #5574
+      today: [...r.today.map((x) => todayText(x, r.attack?.places)), stayToday(r), r.ifCaptain?.own ? t("ifCaptain5574.today") : null].filter(Boolean).join(" · "), // #7884, #5574
       orderNotes: [attackToday(r), r.ifCaptain?.own ? t("ifCaptain5574.today") : null].filter((x) => x !== null),
       effort: level(false),
       effortMobile: level(true),
-      effortPhone: r.abandoned ? <span className="text-xs text-cz-2">{r.today.map(todayText).join(" · ")}</span> : level(false, true), // #8386: telefonlisten viser kun Easy, Normal, Hard; opgaveteksten staar i arket
+      effortPhone: r.abandoned ? <span className="text-xs text-cz-2">{r.today.map((x) => todayText(x)).join(" · ")}</span> : level(false, true), // #8386: telefonlisten viser kun Easy, Normal, Hard; opgaveteksten staar i arket
       parts: r.parts?.map((part, index) => {
         const opt = ({ choice, error }: Pick<PartTaskChoice, "choice" | "error">) => ({
           value: taskChoiceKey(choice),

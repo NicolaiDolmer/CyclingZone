@@ -12,7 +12,7 @@ type Leg = { task: string; from?: { at: string; kom_index?: number } };
 type Rider = { rider_id: string; plan?: Leg[]; stay_in_bunch_7884?: boolean; long_attack_route_7884?: string };
 type Order = { breakaway_stance: string; riders: Rider[] };
 const riders = [
-  { rider_id: "r1", name: "Ada Pedersen", race_role: "captain", nationality_code: "dk", rating: 61, form: 82, fatigue: 26 },
+  { rider_id: "r1", name: "Ada Pedersen", race_role: "captain", nationality_code: "dk", rating: 61, form: 82, fatigue: 26, stage_fit: { 2: 90, 3: 90 } },
   { rider_id: "r2", name: "Mikkel Hansen", race_role: "helper", nationality_code: "nl", rating: 58, form: 77, fatigue: 33 },
   { rider_id: "r3", name: "Pavel Novak", race_role: "hunter", nationality_code: "fr", rating: 56, form: 79, fatigue: 30 },
 ];
@@ -37,12 +37,13 @@ const PLAN: Order = { breakaway_stance: "let_go", riders: [
   { rider_id: "r3", plan: [{ task: "breakaway" }] },
 ] };
 
-async function openTactics(page: Page, { language = "da", plan = PLAN, own = true, places = true, when = true }: { language?: string; plan?: Order; own?: boolean; places?: boolean; when?: boolean } = {}) {
+async function openTactics(page: Page, { language = "da", plan = PLAN, own = true, places = true, when = true, fill = false }: { language?: string; plan?: Order; own?: boolean; places?: boolean; when?: boolean; fill?: boolean } = {}) {
   const race = {
     id: RACE_ID, name: "Tour des Alpes", race_type: "stage_race", race_class: "OtherWorldTourA", stages: 3, stages_completed: 1,
     edition_year: 2026, status: "active", engine_rules_revision: "s5_profiles_v3", season: { id: "season-e2e", number: 1 },
   };
   const saved: Order[] = [];
+  const filled = new Map<number, Order>();
   let order: Order = plan;
   await stabilizePage(page);
   await installNetworkMocks(page);
@@ -56,6 +57,11 @@ async function openTactics(page: Page, { language = "da", plan = PLAN, own = tru
   }))));
   await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
   await page.route(`**/api/races/${RACE_ID}/stage-roles`, (route) => json(route, { enabled: true, intention_enabled: true, stages_completed: 1, stage_count: 3, riders, overrides: [] }));
+  await page.route(`**/api/races/${RACE_ID}/tactics-fill`, (route) => {
+    const body = route.request().postDataJSON() as { plans: Array<{ stage_number: number; order: Order }> };
+    for (const row of body.plans) filled.set(row.stage_number, row.order);
+    return json(route, { ok: true, applied: body.plans.map((x) => x.stage_number), preserved: [], locked: [] });
+  });
   await page.route(`**/api/races/${RACE_ID}/team-orders**`, (route) => {
     if (route.request().method() === "PUT") {
       order = route.request().postDataJSON() as Order;
@@ -63,10 +69,10 @@ async function openTactics(page: Page, { language = "da", plan = PLAN, own = tru
       return json(route, { ok: true });
     }
     return json(route, {
-      stages_completed: 1, stage_count: 3, riders, stage_plan_enabled: true,
+      stages_completed: 1, stage_count: 3, riders, stage_plan_enabled: true, atomic_stage_save: fill,
       long_attack_7884: places ? { 2: PLACES, 3: PLACES } : false, own_late_attack_7884: own ? [2, 3] : false,
       stages: [1, 2, 3].map((n) => ({ stage_number: n, locked: n === 1, scheduled_at: new Date(NOW.getTime() + (n - 1) * 86_400_000).toISOString() })),
-      orders: [{ stage_number: STAGE, ...order }],
+      orders: [{ stage_number: STAGE, ...order }, ...[...filled].map(([stage_number, row]) => ({ stage_number, ...row }))],
     });
   });
   const phone = (page.viewportSize()?.width ?? 1280) < 768;
@@ -76,7 +82,7 @@ async function openTactics(page: Page, { language = "da", plan = PLAN, own = tru
   await page.goto(`/races/${RACE_ID}?stage=${STAGE}&tab=tactics`);
   const panel = page.locator('[data-race-page-version="v6"]').getByTestId("race-tactics-tab");
   await expect(panel).toBeVisible({ timeout: 15_000 });
-  return { panel, phone, saved };
+  return { panel, phone, saved, filled };
 }
 
 /** Rytterens ordrer: arket på telefonen, rækken under rytteren på computeren. */
@@ -171,7 +177,7 @@ test("#7884: et gammelt angreb fra toppen begynder ved foden, siden siger det, o
   const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan: top }, ...PLAN.riders.slice(1)] } });
   const orders = await openRider(page, panel, phone, "r1");
   await expect(orders.getByText("Col du Granier, fra km 80")).toBeVisible();
-  const note = "Hans angreb begynder nu ved foden af stigningen, ikke på toppen. Etape 2.";
+  const note = "Når du gemmer, begynder hans angreb ved foden af stigningen i stedet for på toppen. Etape 2.";
   if (phone) await expect(orders.getByText(note)).toBeVisible();
   else {
     await panel.locator("[data-tactics-rider=r1]").filter({ visible: true }).getByTestId("role-note-mark").click();
@@ -194,11 +200,89 @@ test("#7884: et gammelt angreb på de sidste 10 km står i feltet, og et nyt val
   await expect(orders.getByText("Rytteren vælger selv")).toHaveCount(0);
   await expect(phone ? orders.locator("[data-attack-chosen=old]") : opener(orders, phone)).toContainText("Angriber i finalen");
   await opener(orders, phone).click();
+  await expect(choice(orders, "old"), "det gamle angreb er markeret i listen").toHaveAttribute(phone ? "aria-pressed" : "aria-checked", "true");
   await choice(orders, "stay").click();
   await expect(today(panel, orders, phone)).toContainText("Bliver i ly · Bliver i feltet");
   await saveButton(panel, orders, phone).click();
   await expect.poll(() => saved.length).toBeGreaterThan(0);
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")).toMatchObject({ plan: [{ task: "stay_sheltered" }], stay_in_bunch_7884: true });
+});
+
+test("#7884: angrebet står i rutens rækkefølge, og hverken let, normal eller hård lyser", async ({ page }) => {
+  const calm: Leg[] = [{ task: "stay_sheltered" }, { task: "ride_in", from: { at: "final_km" } }];
+  const { panel, phone } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan: calm }, ...PLAN.riders.slice(1)] } });
+  const orders = await openRider(page, panel, phone, "r1");
+  const lit = today(panel, orders, phone).getByRole("button", { pressed: true }).filter({ hasText: /^(Let|Normal|Hård)/ });
+  await expect(lit).toHaveCount(1);
+  await opener(orders, phone).click();
+  await choice(orders, "climb:1").click();
+  await expect(today(panel, orders, phone)).toContainText("Bliver i ly · Angriber på Col du Granier · Kører roligt i mål");
+  await expect(today(panel, orders, phone)).toContainText("Meget hård dag");
+  await expect(lit).toHaveCount(0);
+});
+
+test("#7884: et angreb på de sidste 10 km er opgaven dér, og den gamle opgave kommer igen", async ({ page }) => {
+  const plan: Leg[] = [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }];
+  const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan, stay_in_bunch_7884: true }, ...PLAN.riders.slice(1)] } });
+  const orders = await openRider(page, panel, phone, "r1");
+  await opener(orders, phone).click();
+  await choice(orders, "finale").click();
+  await expect(today(panel, orders, phone)).toContainText("Bliver i ly · Angriber i finalen");
+  const lastPart = orders.getByRole("button", { name: /^(De sidste 10 km|Sidste 10 km)/i }).filter({ hasText: /Angrib/ }).first();
+  await expect(lastPart).toBeVisible();
+  await shot(page, "finalen", phone);
+  // Krydset på telefonen giver alt igen, også "Bliv i feltet". På computeren vælges "Bliv i feltet" i listen.
+  if (phone) await orders.getByRole("button", { name: /^Fjern: / }).click();
+  else { await opener(orders, phone).click(); await choice(orders, "stay").click(); }
+  await expect(today(panel, orders, phone)).toContainText("Kører for et resultat · Bliver i feltet");
+  // En anden opgave på de sidste 10 km tager angrebets plads.
+  await opener(orders, phone).click();
+  await choice(orders, "finale").click();
+  await lastPart.click();
+  await orders.locator('[data-task-choice="follow_moves"]').click();
+  await expect(today(panel, orders, phone)).not.toContainText("Angriber");
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  const mine = saved.at(-1)?.riders.find((r) => r.rider_id === "r1");
+  expect(mine?.plan).toEqual([{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "final_km" } }]);
+  expect(mine?.long_attack_route_7884).toBeUndefined();
+  expect(mine?.stay_in_bunch_7884, "et valgt angreb fjerner det for alvor").toBeUndefined();
+});
+
+test("#7884: en hjælper uden egne opgaver står igen uden plan, når angrebet fjernes", async ({ page }) => {
+  const { panel, phone } = await openTactics(page, { plan: { ...PLAN, riders: [PLAN.riders[0], { rider_id: "r2", stay_in_bunch_7884: true }, PLAN.riders[2]] } });
+  const orders = await openRider(page, panel, phone, "r2");
+  await expect(orders.getByText("Bliv i feltet", { exact: true })).toBeVisible();
+  await opener(orders, phone).click();
+  await choice(orders, "climb:3").click();
+  await expect(today(panel, orders, phone, "r2")).toContainText("Angriber på Mont Salève");
+  if (phone) { await orders.getByRole("button", { name: /^Fjern: / }).click(); await expect(orders.getByText("Bliv i feltet", { exact: true })).toBeVisible(); }
+  else { await opener(orders, phone).click(); await choice(orders, "self").click(); await expect(opener(orders, phone)).toContainText("Rytteren vælger selv"); }
+  await opener(orders, phone).click();
+  await expect(choice(orders, "stay"), "han har ingen plan, så han kan stadig vælge selv").toBeVisible();
+});
+
+test("#7884: holdplanen Etapesejr angriber fra foden med det samme, også når den bruges på flere etaper", async ({ page }) => {
+  const { panel, phone, saved, filled } = await openTactics(page, { fill: true });
+  if (phone) await page.getByTestId("tactics-phone-plan-field").click();
+  await page.getByTestId("team-plan-stage").locator("visible=true").click();
+  if (phone) await page.getByTestId("tactics-phone-plan-field").click();
+  await page.getByTestId("team-plan-same-type").locator("visible=true").click();
+  const save = page.getByRole("button", { name: "Gem taktik", exact: true }).filter({ visible: true }).first();
+  await save.hover();
+  await save.click();
+  await expect.poll(() => filled.size).toBe(1);
+  const attack = { task: "attack", from: { at: "climb_start", kom_index: 3 } };
+  for (const order of [saved.at(-1), filled.get(3)]) {
+    const mine = order?.riders.find((r) => r.rider_id === "r1");
+    expect(mine?.plan).toEqual([{ task: "stay_sheltered" }, attack]);
+    expect(mine?.long_attack_route_7884).toBe("e2e-7884");
+  }
+  await expect(page.getByTestId("team-plan-multi-stage")).toHaveCount(0);
+  const orders = await openRider(page, panel, phone, "r1");
+  await expect(today(panel, orders, phone)).toContainText("Bliver i ly · Angriber på Mont Salève");
+  await expect(page.getByText(/ved foden af stigningen/)).toHaveCount(0);
+  await expect(orders.getByRole("button", { name: /Følg holdets plan/ })).toHaveCount(0);
 });
 
 test("#7884: en hjælper med opgaver angriber aldrig selv, så han får kun stederne", async ({ page }) => {

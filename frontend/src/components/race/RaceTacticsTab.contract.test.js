@@ -329,15 +329,15 @@ test("#8297/#8298: panelet bruger samme gem, kopi, holdplaner og spærrede valg 
   has(panelV6c, "rolePicker: rolePickerFor(rider),");
   has(panelV6c, "teamPlan={ready7864 && stagePlanOn ? {");
   // Etapeplanen skrives som serverens kæde (setRiderPlan), valideret af modellen.
-  has(panelV6c, "options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown, { explain: whenOn })");
+  has(panelV6c, "options: editable ? partTaskChoices(lastAttack && index === lastPart ? tasks : under, index, parts, role, planRoute, lastAttack && index === lastPart ? lastAttack : shown, { explain: whenOn })");
   const partPicker = panelV6c.slice(panelV6c.indexOf("onPart: (index, choiceKey)"), panelV6c.indexOf("// Uden etapeplan"));
   assert.match(partPicker, /const part = orderParts\[index\];\s*if \(!editable \|\| !part \|\| taskChoiceKey\(part.choice\) === choiceKey\) return;/);
   assert.match(partPicker, /const picked = part.options.find\(\(option\) => taskChoiceKey\(option.choice\) === choiceKey && !option.error\);\s*if \(!picked\) return;/);
   has(partPicker, "const { attackLegs, legs: pickedLegs } = picked;");
-  has(partPicker, "updateOrder((o) => attackLegs ? setRiderPlan7884(o, id, attackLegs) : setRiderPlan(o, id, pickedLegs));");
+  has(partPicker, "updateOrder((o) => attackPlace ? setRiderPlan7884(o, id, attackLegs ?? pickedLegs) : setRiderPlan(o, id, pickedLegs));");
   has(panelV6c, "const legsNext = legsFromParts(next, parts, role, planRoute, droppedLeg(shown), shown);");
   has(panelV6c, "if (!preservesHuntAndDropped(shown, legsNext)) return null;");
-  has(panelV6c, "updateOrder((o) => next.withAttack ? setRiderPlan7884(o, id, next.legs) : setRiderPlan(o, id, next.legs));");
+  has(panelV6c, "updateOrder((o) => attackPlace ? setRiderPlan7884(o, id, next.legs) : setRiderPlan(o, id, next.legs));");
   // Udgået rytter og låst etape: ingen vælgere, kun det der blev sendt.
   has(panelV6c, "if (rider.abandoned) {");
   has(panelV6c, "levelText: stageLocked ?");
@@ -358,7 +358,7 @@ test("#8298: låste ryttere beholder planen, og det valgte kort afledes af rytte
   const payload = readFileSync(join(__dirname, "../../lib/tacticsOrderPayload7864.ts"), "utf8");
   has(payload, "...(stagePlan&&rider.locked===true?{locked:true}:{})");
   // Holdets plan markerer intet, og spilleren kan vælge den igen via rowens genvej.
-  has(panelV6c, "const selected = JSON.stringify(legs) === JSON.stringify(medium) ? null : quickEffortOf(legs, role);");
+  has(panelV6c, "const selected = JSON.stringify(legsWithPlace) === JSON.stringify(medium) ? null : quickEffortOf(legs, role);");
   has(panelV6c, "const next = quickPlans.get(picked)?.legs;");
   has(panelV6c, "onFollowTeam={(id) => byId.get(id)?.followTeam?.()}");
   // Teksterne ligger i det route-gatede namespace "tactics"; panelet venter på dem.

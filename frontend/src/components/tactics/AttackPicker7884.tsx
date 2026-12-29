@@ -62,10 +62,10 @@ function Rule({ price, rule, className = "" }: { price: string; rule: string; cl
 /** Telefon: én række, indtil der er valgt noget. */
 export function AttackField7884({ label, name, chosen, showCleared, top, places, placesLabel, price, rule, removeLabel, editable, clearKey, onPick }: AttackPickerProps): ReactNode {
   const { open, flip, listId, toggle, box, close, onKey } = useWhenList();
-  const choices = top.filter((x) => x.sub);
+  const choices = top.filter((x) => x.sub || (x.key === chosen.key && !chosen.cleared));
   const pick = (key: string) => { if (key !== chosen.key) onPick(key); close(); };
   const text = <span className="text-sm font-semibold text-cz-1">{chosen.label}</span>;
-  if (!editable) return <div data-attack-field="" className="flex items-center gap-2"><span className="text-xs text-cz-2">{label}</span>{text}</div>;
+  if (!editable) return <div data-attack-field="" className="flex items-center gap-2"><span className="text-xs text-cz-2">{label}</span>{text}{chosen.price && <b className="whitespace-nowrap text-xs font-semibold text-cz-danger">{chosen.price}</b>}</div>;
   return (
     <div ref={box} data-attack-field="" data-when-picker={open ? "open" : "closed"} className="flex min-w-0 flex-col gap-1" onKeyDown={onKey}>
       <WhenHeader label={label} name={name} open={open} listId={listId} toggleRef={toggle} onFlip={flip}>{chosen.cleared && showCleared ? text : null}</WhenHeader>

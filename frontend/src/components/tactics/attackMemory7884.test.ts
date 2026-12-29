@@ -1,0 +1,49 @@
+// #7884 · Fjernes et angreb igen, står rytteren, som han gjorde før det blev valgt.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { attackMemoryHolds, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884 } from "./attackMemory7884.ts";
+import { STAY_IN_BUNCH_7884_FIELD } from "./stayInBunch7884.ts";
+import type { StagePlanLeg } from "../race/StagePlanModel.ts";
+
+const BASE: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }];
+const climb = [BASE[0], { task: "attack", from: { at: "climb_start", kom_index: 1 } }, BASE[1]];
+const finale = [BASE[0], { task: "attack", from: { at: "finale" } }];
+
+test("en rytter uden plan får intet andet igen end sit eget valg, og låsen er, som den er nu", () => {
+  const before = { rider_id: "a", [STAY_IN_BUNCH_7884_FIELD]: true, locked: false };
+  const memory = rememberAttack7884({ memory: null, row: before, plan: climb, base: BASE });
+  const row = { rider_id: "a", locked: true, plan: climb, long_attack_route_7884: "f" };
+  assert.ok(attackMemoryHolds(memory, row));
+  assert.deepEqual(restoreBeforeAttack7884(memory, row), { rider_id: "a", [STAY_IN_BUNCH_7884_FIELD]: true, locked: true });
+});
+
+test("skifter han sted, huskes stadig rækken fra før det første angreb", () => {
+  const before = { rider_id: "a", plan: BASE };
+  const first = rememberAttack7884({ memory: null, row: before, plan: climb, base: BASE });
+  const second = rememberAttack7884({ memory: first, row: { rider_id: "a", plan: climb }, plan: finale, base: BASE });
+  assert.deepEqual(restoreBeforeAttack7884(second, { rider_id: "a", plan: finale }), before);
+});
+
+test("er planen ændret siden, hentes den gamle række ikke", () => {
+  const memory = rememberAttack7884({ memory: null, row: { rider_id: "a", plan: BASE }, plan: climb, base: BASE });
+  const changed = { rider_id: "a", plan: [{ task: "follow_moves" }, ...climb.slice(1)] };
+  assert.equal(attackMemoryHolds(memory, changed), false);
+  assert.equal(restoreBeforeAttack7884(memory, changed), null);
+});
+
+test("havde han allerede et angreb, er der ingen række at gå tilbage til", () => {
+  const old = { rider_id: "a", plan: [BASE[0], { task: "attack", from: { at: "final_km" } }] };
+  const memory = rememberAttack7884({ memory: null, row: old, plan: climb, base: [BASE[0]] });
+  assert.equal(restoreBeforeAttack7884(memory, { rider_id: "a", plan: climb }), null);
+});
+
+test("opgaven, som angrebet på de sidste 10 km dækker, kommer igen, også når resten er ændret", () => {
+  const memory = rememberAttack7884({ memory: null, row: { rider_id: "a", plan: BASE }, plan: finale, base: BASE });
+  assert.deepEqual(planUnderAttack7884([{ task: "follow_moves" }], memory), [{ task: "follow_moves" }, BASE[1]]);
+  const dropped: StagePlanLeg = { task: "ride_in", from: { at: "dropped" } };
+  assert.deepEqual(planUnderAttack7884([{ task: "follow_moves" }, dropped], memory), [{ task: "follow_moves" }, BASE[1], dropped]);
+  assert.equal(planUnderAttack7884(BASE, memory), BASE, "har planen allerede en opgave der, er den uændret");
+  const same: StagePlanLeg[] = [{ task: "ride_for_result" }];
+  assert.equal(planUnderAttack7884(same, memory), same);
+  assert.equal(planUnderAttack7884(same, null), same);
+});

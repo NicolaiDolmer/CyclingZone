@@ -297,3 +297,9 @@ test("#9032 a flat profile without climbs keeps real intermediate sprints and ex
   });
   assert.deepEqual(profile.sprints, [{ index: 0, km: 41, name: null }]);
 });
+
+test("#7884: et angreb fra et sted står i rutens rækkefølge i dagens linje", () => {
+  const legs = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "climb_start", kom_index: 1 } }, { task: "ride_for_result", from: { at: "final_km" } }] as unknown as StagePlanLeg[];
+  assert.deepEqual(todayTasks(legs, [], null), [{ key: "stay_sheltered" }, { key: "attackPlace", place: "climb:1" }, { key: "ride_for_result" }]);
+  assert.deepEqual(todayTasks([{ task: "stay_sheltered" }, { task: "attack", from: { at: "finale" } }] as unknown as StagePlanLeg[], [], null), [{ key: "stay_sheltered" }, { key: "attackFinale" }]);
+});

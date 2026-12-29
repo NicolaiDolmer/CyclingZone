@@ -313,7 +313,7 @@ export function fatigueTone(value: number | null | undefined): { tone: "neutral"
 
 export type TodayLine =
   | { key: "breakaway"; hunt?: StagePlanTaskChoice["hunt"] }
-  | { key: "attack"; climb: string } | { key: "attackFinale" } | { key: "attackUnspecified" }
+  | { key: "attack"; climb: string } | { key: "attackPlace"; place: string } | { key: "attackFinale" } | { key: "attackUnspecified" }
   | { key: "shelterLeader"; leader: string | null }
   | { key: Exclude<StagePlanTask, "attack" | "shelter_leader" | "breakaway" | "hunt_points" | "hunt_kom"> }
   | { key: "huntPoints" } | { key: "huntKom" };
@@ -324,7 +324,9 @@ export function todayTasks(legs: readonly StagePlanLeg[], climbs: StagePlanRoute
   return (positioned.length ? positioned : legs).map(({ task, from, hunt }): TodayLine => {
     switch (task) {
       case "attack": {
-        if (from?.at === "final_km") return { key: "attackFinale" };
+        const at = (from as { at?: string } | undefined)?.at;
+        if (at === "climb_start") return { key: "attackPlace", place: `climb:${(from as unknown as { kom_index: number }).kom_index}` }; // #7884
+        if (at === "final_km" || at === "finale") return { key: "attackFinale" };
         const climb = from?.at === "kom" ? climbs.find(c => c.index === from.kom_index)?.name : null;
         return climb ? { key: "attack", climb } : { key: "attackUnspecified" };
       }

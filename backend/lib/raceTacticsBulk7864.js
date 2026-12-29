@@ -2,7 +2,7 @@
 import {getStageRolesContext,validateStageRoleOverrides} from './raceStageRolesApi.js';
 import {getTeamOrdersContext,validateTeamOrder,normalizeTeamOrder,isTimeTrialProfileType,isStageLocked} from './raceTeamOrdersApi.js';
 import {stagePlanRouteFromRaw,withJerseyHunt7855} from './stagePlan.ts';
-import {isStagePlanEnabled,stagePlanRevisionOk} from './stagePlanApi.js';
+import {isStagePlanEnabled,longAttack7884OpenForRaceApi,stagePlanRevisionOk,withLongAttack7884Context} from './stagePlanApi.js';
 import {jerseyHunt7855OpenForRace} from './jerseyHunt7855Flag.js';
 import {ifCaptainDropped5574Open,takeIfCaptainDropped5574} from './ifCaptainDropped5574Api.js'; // #5574
 import {stayInBunch7884Open,takeStayInBunch7884} from './stayInBunch7884Api.js'; // #7884
@@ -15,7 +15,7 @@ function invalid(code='team_orders_invalid_body',status=400){throw new TacticsSa
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 
 /** Pure boundary: validate proposed roles and the order against THIS profile. */
-export function prepareFillStage7864({plan,rolesCtx,ordersCtx,profile,race,coCaptainAllowed,jerseyHunt,now}){
+export function prepareFillStage7864({plan,rolesCtx,ordersCtx,profile,race,coCaptainAllowed,jerseyHunt,longAttack7884=false,now}){
  const stage=plan.stage_number;
  if(!profile||isTimeTrialProfileType(profile.profile_type)||!Array.isArray(plan.overrides)
    ||plan.overrides.some(row=>!object(row)||row.stage_number!==stage))invalid();
@@ -25,8 +25,9 @@ export function prepareFillStage7864({plan,rolesCtx,ordersCtx,profile,race,coCap
  const roleByRider=new Map(rolesCtx.baseRoleByRider);
  for(const row of plan.overrides)roleByRider.set(row.rider_id,row.race_role);
  const activeIds=new Set([...rolesCtx.teamRiderIds].filter(id=>!rolesCtx.abandonedRiderIds.has(id)));
- const stagePlan={route:withJerseyHunt7855(stagePlanRouteFromRaw(profile),jerseyHunt),hasRoute:true,
+ const base={route:withJerseyHunt7855(stagePlanRouteFromRaw(profile),jerseyHunt),hasRoute:true,
   roleByRider:new Map([...roleByRider].map(([id,role])=>[id,role==='luxury_helper'?'helper':role]))};
+ const stagePlan=longAttack7884?withLongAttack7884Context(base,profile):base; // #7884: etapens egne angrebssteder
  const result=validateTeamOrder({order:plan.order,stagePlan,roleByRider,raceCompleted:ordersCtx.race_completed,stageNumber:stage,stageCount:ordersCtx.stage_count,
   stagesCompleted:ordersCtx.stages_completed,scheduledAt:ordersCtx.scheduleByStage.get(stage)??null,teamRiderIds:activeIds,profileType:profile.profile_type,now});
  if(!result.ok)invalid(result.errors[0]);
@@ -36,12 +37,12 @@ export function prepareFillStage7864({plan,rolesCtx,ordersCtx,profile,race,coCap
 }
 
 async function loadFillContexts7864({supabase,race,teamId,now}){
- const [rolesCtx,ordersCtx,profiles,jerseyHunt]=await Promise.all([
+ const [rolesCtx,ordersCtx,profiles,jerseyHunt,longAttack7884]=await Promise.all([
   getStageRolesContext({supabase,race,teamId,now,forWrite:true}),getTeamOrdersContext({supabase,race,teamId}),
   fetchAllRows(()=>supabase.from('race_stage_profiles').select('stage_number,distance_km,profile_type,climbs,sprints').eq('race_id',race.id).order('stage_number',{ascending:true})),
-  jerseyHunt7855OpenForRace({supabase,race}),
+  jerseyHunt7855OpenForRace({supabase,race}),longAttack7884OpenForRaceApi({supabase,race}),
  ]);
- return {rolesCtx,ordersCtx,profiles,jerseyHunt};
+ return {rolesCtx,ordersCtx,profiles,jerseyHunt,longAttack7884};
 }
 export async function fillRaceTactics7864({supabase,race,teamId,body,isBetaTester,now,writeNow,loadContexts=loadFillContexts7864,ifCaptainDropped=ifCaptainDropped5574Open,stayInBunch=stayInBunch7884Open}){
  if(!object(body)||!Number.isInteger(body.source_stage)||body.source_stage<1||body.source_stage>race.stages
@@ -51,7 +52,7 @@ export async function fillRaceTactics7864({supabase,race,teamId,body,isBetaTeste
  const capability=await loadTacticsStageCapability7864({supabase,teamId,raceId:race.id});
  if(!capability.available||!evaluateFlagStage(capability.stage,{isBetaTester})||!stagePlanRevisionOk(race)
    ||!await isStagePlanEnabled(supabase,{isBetaTester}))invalid();
- const {rolesCtx,ordersCtx,profiles,jerseyHunt}=await loadContexts({supabase,race,teamId,now});
+ const {rolesCtx,ordersCtx,profiles,jerseyHunt,longAttack7884}=await loadContexts({supabase,race,teamId,now});
  const byStage=new Map(profiles.map(profile=>[profile.stage_number,profile]));
  const source=byStage.get(body.source_stage);
  if(!source?.profile_type||isTimeTrialProfileType(source.profile_type)||body.plans.some(plan=>byStage.get(plan.stage_number)?.profile_type!==source.profile_type))invalid();
@@ -68,7 +69,7 @@ export async function fillRaceTactics7864({supabase,race,teamId,body,isBetaTeste
   if(saved.has(sn)){preserved.push(sn);continue;}
   taken.omitted.forEach(id=>omitted.add(id));
   stay.omitted.forEach(id=>omittedStay.add(id));
-  plans.push(prepareFillStage7864({plan,rolesCtx,ordersCtx,profile:byStage.get(sn),race,coCaptainAllowed:raceAllowsCoCaptain(race),jerseyHunt,now}));
+  plans.push(prepareFillStage7864({plan,rolesCtx,ordersCtx,profile:byStage.get(sn),race,coCaptainAllowed:raceAllowsCoCaptain(race),jerseyHunt,longAttack7884,now}));
  }
  const receipt=plans.length?await writeTacticsStages7864({supabase,teamId,raceId:race.id,mode:'fill',plans,now:writeNow}):{applied:[],preserved:[],locked:[]};
  return {applied:receipt.applied,preserved:[...preserved,...receipt.preserved].sort((a,b)=>a-b),locked:[...locked,...receipt.locked].sort((a,b)=>a-b),...(omitted.size?{omitted_if_captain_dropped:[...omitted]}:{}),...(omittedStay.size?{omitted_stay_in_bunch:[...omittedStay]}:{})};

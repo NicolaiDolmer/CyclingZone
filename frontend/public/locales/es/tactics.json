@@ -195,10 +195,10 @@
     "rule": "Un intento. Si lo alcanzan, sigue con las fuerzas que le quedan.",
     "remove": "Quitar: {choice}",
     "blocked": "No encaja en el orden de su plan en esta etapa",
-    "moved": "Su ataque empieza ahora al pie de la subida, no en la cima.",
-    "gone": "Su ataque anterior empezaba en la cima de una subida. Eso ya no se puede elegir. Elige un nuevo punto.",
-    "movedStages": "Su ataque empieza ahora al pie de la subida, no en la cima. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
-    "goneStages": "Su ataque anterior empezaba en la cima de una subida. Eso ya no se puede elegir. Elige un nuevo punto. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}."
+    "moved": "Al guardar, su ataque empieza al pie de la subida y no en la cima.",
+    "gone": "Al guardar, pierde su antiguo ataque desde la cima de una subida. Elige un nuevo punto.",
+    "movedStages": "Al guardar, su ataque empieza al pie de la subida y no en la cima. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "goneStages": "Al guardar, pierde su antiguo ataque desde la cima de una subida. Elige un nuevo punto. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}."
   },
   "ifCaptain5574": {
     "label": "Si el jefe de filas se descuelga",

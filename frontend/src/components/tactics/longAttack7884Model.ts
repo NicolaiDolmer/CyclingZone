@@ -11,7 +11,8 @@ export type AttackPlaceLabel7884 =
   | { key: "climbUnnamed"; category: string; km: number; summit_finish: boolean }
   | { key: "finale"; from_km: number };
 export type AttackPlaceFacts7884 = { foot_km: number; climbs_after: number; summit_finish: boolean; valley_after_km?: number | null; category?: string | null };
-export type AttackPlace7884 = { key: string; kind: "climb" | "finale"; trigger: AttackPlaceTrigger7884; label: AttackPlaceLabel7884; facts: AttackPlaceFacts7884 };
+/** `foot_km` er den nøjagtige fod, planen bygges med; `facts.foot_km` er hele kilometer til siden. */
+export type AttackPlace7884 = { key: string; kind: "climb" | "finale"; trigger: AttackPlaceTrigger7884; label: AttackPlaceLabel7884; facts: AttackPlaceFacts7884; foot_km?: number };
 export type StagePlaces7884 = { fingerprint: string; places: AttackPlace7884[] };
 
 /** Stederne for én etape fra serverens svar, eller null (løbet tager ikke imod dem). */
@@ -89,6 +90,12 @@ export function planWithAttack7884(legs: readonly StagePlanLeg[], place: AttackP
   return out;
 }
 
+/** Et angreb på de sidste 10 km er opgaven på de sidste 10 km: planen, som felterne viser den. Et andet sted: null. */
+export function planAsLastTask7884(legs: readonly StagePlanLeg[] | null, place: AttackPlace7884 | null, route: StagePlanRoute): StagePlanLeg[] | null {
+  if (!legs || place?.kind !== "finale") return null;
+  return planWithAttack7884(legs, place, route)?.map((leg): StagePlanLeg => (isPlaceTrigger7884(leg.from) ? { task: leg.task, from: { at: "final_km" } } : leg as StagePlanLeg)) ?? null;
+}
+
 /**
  * Et angreb i planen, der ikke ligger ved et sted: fra en stignings top (gamle planer), på de sidste 10 km
  * eller fra starten ("Hård"). Null = intet.
@@ -110,6 +117,12 @@ export function planWithoutOldAttack7884<T extends LegWithPlace>(legs: readonly 
   return out;
 }
 
+/** Planerne uden det gamle angreb i den rækkefølge, de skal prøves: med holdplanens første opgave, ellers i læ. */
+export function plansWithoutOldAttack7884(legs: readonly StagePlanLeg[], team: readonly StagePlanLeg[] | null): StagePlanLeg[][] {
+  const opening = team?.[0]?.task;
+  return (opening && opening !== "attack" ? [opening, "stay_sheltered" as const] : ["stay_sheltered" as const]).map((task) => planWithoutOldAttack7884(legs, task));
+}
+
 /**
  * Gamle planer angreb fra toppen af en stigning. Nu begynder et angreb ved foden (ejer 12/11), så planen
  * vises med angrebet ved foden af den samme stigning, og resten er uændret. Kan det ikke ligge der, køres
@@ -129,7 +142,8 @@ export function attackFromFoot7884(legs: readonly StagePlanLeg[], places: readon
 /** Foden i km. Finalen ligger hvor "de sidste km" begynder; en stigning ved sin fod (serverens fakta). */
 export function footKm7884(place: AttackPlace7884, route: StagePlanRoute): number | null {
   if (place.kind === "finale") return Math.max(0, route.distance_km - STAGE_PLAN_FINAL_KM);
-  return Number.isFinite(place.facts?.foot_km) ? place.facts.foot_km : null;
+  const foot = place.foot_km ?? place.facts?.foot_km;
+  return Number.isFinite(foot) ? foot : null;
 }
 
 /** Rytterens gemte række med eller uden sted: fingeraftrykket følger kun en plan med et sted. */
@@ -141,8 +155,7 @@ export function withAttackRoute7884<R extends { plan?: unknown; long_attack_rout
 
 /**
  * Ordren uden stederne (samme objekt, naar ingen rytter har et sted). Bruges naar loebet ikke tager imod
- * dem (kontakten slukket eller noedstop) og ved kopi til andre etaper: "Brug paa flere etaper" kopierer
- * aldrig en stigning (designets afsnit 2).
+ * dem (kontakten slukket eller noedstop).
  */
 export function orderWithoutAttack7884<O>(order: O): O {
   type Row = { plan?: unknown; long_attack_route_7884?: unknown };

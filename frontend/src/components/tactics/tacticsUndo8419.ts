@@ -42,6 +42,8 @@ const bare = (row: UndoRider | null | undefined): StagePlanLeg[] | null => {
   return legs ? planWithoutAttack7884(legs) : null;
 };
 const key = (legs: readonly StagePlanLeg[] | null) => JSON.stringify(legs);
+/** Holdets plan kan have et angrebssted (#7884). Stedet er for sig, så indsatsen sammenlignes uden det. */
+const withoutPlace = (team: readonly StagePlanLeg[] | null) => (team ? planWithoutAttack7884(team) : null);
 
 /** Er rytterens plan stadig netop den, hans sidste tryk gav? */
 export function memoryHolds(memory: EffortMemory | null | undefined, row: UndoRider | null | undefined): memory is EffortMemory {
@@ -52,7 +54,7 @@ export function memoryHolds(memory: EffortMemory | null | undefined, row: UndoRi
 export function canPressAgain({ memory, row, team, role, route, level }: {
   memory: EffortMemory | null | undefined; row: UndoRider; team: readonly StagePlanLeg[] | null; role: StagePlanRole; route: StagePlanRoute; level: QuickEffort;
 }): boolean {
-  return memoryHolds(memory, row) || key(bare(row)) === key(applyQuickEffort(team, role, level, route).legs);
+  return memoryHolds(memory, row) || key(bare(row)) === key(applyQuickEffort(withoutPlace(team), role, level, route).legs);
 }
 
 /** Det, der skal huskes efter et tryk. Null = han havde kun et af de tre valg, så der er intet at hente. */
@@ -75,8 +77,8 @@ export function rememberEffort({ memory, before, draft = null, after, shown, tea
   const legs = bare(before);
   // Egne ordrer kan også lyse som Let, Normal eller Hård (fx i læ og roligt i mål): så er de stadig hans egne.
   const hidden = draft && key(legsOf(draft)) !== key(legsOf(before)) ? draft : null;
-  if (!hidden && shown && key(legs) === key(applyQuickEffort(team, role, shown, route).legs)) return null;
-  return { row: before, draft: hidden, role, own: legs !== null && key(legs) !== key(team ? [...team] : null), team: key(team ? [...team] : null), wanted, ...mark };
+  if (!hidden && shown && key(legs) === key(applyQuickEffort(withoutPlace(team), role, shown, route).legs)) return null;
+  return { row: before, draft: hidden, role, own: legs !== null && key(legs) !== key(withoutPlace(team)), team: key(team ? [...team] : null), wanted, ...mark };
 }
 
 const NOT_EFFORT = ["locked", IF_CAPTAIN_DROPPED_FIELD, "own_race_off", STAY_IN_BUNCH_7884_FIELD, STAY_OFF];
@@ -97,9 +99,12 @@ export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, pla
   const fingerprint = places?.fingerprint ?? null;
   // Låsen, "eget løb" (#5574) og "Bliv i feltet" (#7884) hører ikke til indsatsen: de er, som de er nu, ikke som før trykket.
   // Felterne beholder deres plads: etapen sammenlignes med den gemte som tekst.
+  // Undtagelsen: gav trykket et angreb, slettede det selv "Bliv i feltet". Så kommer valget igen sammen med rækken.
+  const now = memoryHolds(memory, row) && legsOf(row)?.some((leg) => leg.task === "attack") && memory.row[STAY_IN_BUNCH_7884_FIELD] === true
+    ? { ...row, [STAY_IN_BUNCH_7884_FIELD]: true } : row;
   const lock = (next: UndoRider): UndoRider => ({
-    ...Object.fromEntries(Object.entries(next).filter(([field]) => !NOT_EFFORT.includes(field) || field in row).map(([field, value]) => [field, NOT_EFFORT.includes(field) ? row[field] : value])),
-    ...Object.fromEntries(NOT_EFFORT.filter((field) => field in row && !(field in next)).map((field) => [field, row[field]])),
+    ...Object.fromEntries(Object.entries(next).filter(([field]) => !NOT_EFFORT.includes(field) || field in now).map(([field, value]) => [field, NOT_EFFORT.includes(field) ? now[field] : value])),
+    ...Object.fromEntries(NOT_EFFORT.filter((field) => field in now && !(field in next)).map((field) => [field, now[field]])),
   }) as UndoRider;
   const back = hasTeamPlan ? "team" : "role";
 

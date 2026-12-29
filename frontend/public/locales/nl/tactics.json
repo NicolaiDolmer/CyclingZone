@@ -195,10 +195,10 @@
     "rule": "Eén poging. Wordt hij ingelopen, dan rijdt hij verder met de krachten die hij nog heeft.",
     "remove": "Verwijderen: {choice}",
     "blocked": "Past niet in de volgorde van zijn plan in deze etappe",
-    "moved": "Zijn aanval begint nu aan de voet van de klim, niet op de top.",
-    "gone": "Zijn oude aanval begon op de top van een klim. Dat kan niet meer. Kies een nieuwe plek.",
-    "movedStages": "Zijn aanval begint nu aan de voet van de klim, niet op de top. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
-    "goneStages": "Zijn oude aanval begon op de top van een klim. Dat kan niet meer. Kies een nieuwe plek. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}."
+    "moved": "Als je opslaat, begint zijn aanval aan de voet van de klim in plaats van op de top.",
+    "gone": "Als je opslaat, verliest hij zijn oude aanval vanaf de top van een klim. Kies een nieuwe plek.",
+    "movedStages": "Als je opslaat, begint zijn aanval aan de voet van de klim in plaats van op de top. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
+    "goneStages": "Als je opslaat, verliest hij zijn oude aanval vanaf de top van een klim. Kies een nieuwe plek. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}."
   },
   "ifCaptain5574": {
     "label": "Als de kopman gelost is",

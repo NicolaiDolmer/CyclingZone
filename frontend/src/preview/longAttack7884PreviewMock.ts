@@ -53,7 +53,7 @@ function view(p: Profile) {
       const label = pl.kind === "finale" ? { key: "finale", from_km: Math.round(pl.foot_km) }
         : pl.name ? { key: "climb", name: pl.name, summit_finish: pl.summit_finish }
           : { key: "climbUnnamed", category: pl.category, km: Math.round(pl.crest_km ?? 0), summit_finish: pl.summit_finish };
-      return { key: pl.key, kind: pl.kind, trigger: pl.trigger, label, facts: { foot_km: Math.round(pl.foot_km), climbs_after: after, summit_finish: pl.summit_finish, valley_after_km: valley, category: pl.category } };
+      return { key: pl.key, kind: pl.kind, trigger: pl.trigger, label, facts: { foot_km: Math.round(pl.foot_km), climbs_after: after, summit_finish: pl.summit_finish, valley_after_km: valley, category: pl.category }, foot_km: pl.foot_km };
     }),
   };
 }

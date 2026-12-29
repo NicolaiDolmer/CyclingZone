@@ -2,6 +2,7 @@ import { isTimeTrialProfile, legacyOrderFromPlan, planRole, setRiderPlan, stageP
 import { applyRoleForRest } from '../../lib/stageRoleMatrixLogic.js';
 import { waypointsFor } from '../../lib/stageRouteProfile.js';
 import { hasOwnRace5574, OWN_RACE } from '../tactics/ifCaptainDropped5574.ts';
+import { planWithAttack7884, planWithoutAttack7884, withAttackRoute7884, type StagePlaces7884 } from '../tactics/longAttack7884Model.ts';
 import { hasStay7884, STAY_IN_BUNCH_7884_FIELD } from '../tactics/stayInBunch7884.ts';
 export type TeamPlanKind = 'gc' | 'stage' | 'sprint' | 'break' | 'save';
 export type TeamPlanRider = { rider_id: string; name?: string | null; role: unknown; baseRole?: unknown; routeMatch: number | null; abandoned?: boolean };
@@ -44,7 +45,7 @@ export function teamPlanTarget(kind: TeamPlanKind, riders: TeamPlanRider[]): Tea
 }
 
 /** Only existing role/task contracts. This chooses drafts, never writes them. */
-export function buildTeamPlan(kind: TeamPlanKind, { riders, route, order, locked = false, sourceRoles: priorRoles, captainBunchSprint = false }: { riders: TeamPlanRider[]; route: StagePlanRoute; order: TeamPlanOrder; locked?: boolean; sourceRoles?: Record<string,unknown>; captainBunchSprint?: boolean }): TeamPlanResult | null {
+export function buildTeamPlan(kind: TeamPlanKind, { riders, route, order, locked = false, sourceRoles: priorRoles, captainBunchSprint = false, places = null }: { riders: TeamPlanRider[]; route: StagePlanRoute; order: TeamPlanOrder; locked?: boolean; sourceRoles?: Record<string,unknown>; captainBunchSprint?: boolean; /** #7884: "Angrib på"-stederne, når løbet tager imod dem. */ places?: StagePlaces7884 | null }): TeamPlanResult | null {
   if (locked || !TEAM_PLAN_KINDS.includes(kind) || !Number.isFinite(route.distance_km) || route.distance_km <= STAGE_PLAN_FINAL_KM || !route.profile_type || isTimeTrialProfile(route.profile_type)) return null;
   const available = riders.filter(r => !r.abandoned);
   if (!available.length || new Set(riders.map(r=>r.rider_id)).size !== riders.length) return null;
@@ -67,6 +68,14 @@ export function buildTeamPlan(kind: TeamPlanKind, { riders, route, order, locked
   const roleChanges:TeamPlanRoleChange[] = available.filter(r=>tacticsRole(r.role)!==desiredRoles[r.rider_id]).map(r=>({riderId:r.rider_id,role:desiredRoles[r.rider_id]}));
   const final = (task: StagePlanTask): StagePlanLeg[] => [{task:'stay_sheltered'}, {task,from:{at:'final_km'}}];
   const save = () => final('ride_in');
+  // #7884: with places open, the stage plan attacks on the last climb, from its foot (design section 2). On a day whose
+  // decisive point is the final 10 km, it attacks there. The server takes no attack from the top of a climb any more.
+  const attackFrom = (from: StagePlanLeg['from'] | null | undefined): StagePlanLeg[] | null => {
+    if (!places) return null;
+    const sheltered: StagePlanLeg[] = [{task:'stay_sheltered'}];
+    const climb = from?.at === 'kom' ? places.places.filter(p => p.kind === 'climb').at(-1) : null, finale = places.places.find(p => p.kind === 'finale');
+    return ((climb && planWithAttack7884(sheltered,climb,route)) ?? (finale && planWithAttack7884(sheltered,finale,route)) ?? null) as StagePlanLeg[] | null;
+  };
   const storedIds = new Set((order.riders ?? []).map(r=>r.rider_id));
   let next: TeamPlanOrder & {riders:TeamPlanRow[]} = {
     ...order,
@@ -89,7 +98,7 @@ export function buildTeamPlan(kind: TeamPlanKind, { riders, route, order, locked
         const suggested = suggestStagePlan({role,route,teamHasSprintCaptain:ruleDecides,captainBunchSprint:ruleDecides});
         const decisive = suggested?.find(leg => leg.from && ['follow_moves','ride_for_result'].includes(leg.task))?.from;
         plan = kind === 'stage'
-          ? [{task:'stay_sheltered'},{task:'attack',from:decisive ?? {at:'final_km'}}]
+          ? attackFrom(decisive) ?? [{task:'stay_sheltered'},{task:'attack',from:decisive ?? {at:'final_km'}}]
           : suggested ?? save();
       } else if (supports.has(role)) {
         plan = suggestStagePlan({role:'helper',route,teamHasSprintCaptain:false,luxuryHelper:desiredRoles[rider.rider_id]==='luxury_helper'}) ?? [{task:'shelter_leader'}];
@@ -100,9 +109,9 @@ export function buildTeamPlan(kind: TeamPlanKind, { riders, route, order, locked
         plan = suggestStagePlan({role,route,teamHasSprintCaptain:false}) ?? save();
       }
     }
-    if (validateStagePlanLegs(plan,role,route) !== null) return null;
+    if (validateStagePlanLegs(planWithoutAttack7884(plan),role,route) !== null) return null;
     next = setRiderPlan(next,rider.rider_id,plan);
-    next = {...next,riders:next.riders.map(row=>row.rider_id===rider.rider_id?{...row,...legacyOrderFromPlan(plan)}:row)};
+    next = {...next,riders:next.riders.map(row=>row.rider_id===rider.rider_id?withAttackRoute7884({...row,...legacyOrderFromPlan(plan)},places?.fingerprint ?? null):row)};
   }
   return {kind,target,order:next,roles,roleChanges,editableRiderIds:available.map(r=>r.rider_id),sourceRoles};
 }

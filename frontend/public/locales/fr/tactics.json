@@ -195,10 +195,10 @@
     "rule": "Une tentative. S'il est repris, il continue avec les forces qu'il lui reste.",
     "remove": "Retirer : {choice}",
     "blocked": "Ne rentre pas dans l'ordre de son plan sur cette étape",
-    "moved": "Son attaque part maintenant du pied de la montée, plus du sommet.",
-    "gone": "Son ancienne attaque partait du sommet d'une montée. Ce choix n'existe plus. Choisis un nouvel endroit.",
-    "movedStages": "Son attaque part maintenant du pied de la montée, plus du sommet. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
-    "goneStages": "Son ancienne attaque partait du sommet d'une montée. Ce choix n'existe plus. Choisis un nouvel endroit. {count, plural, one {Étape {stages}} other {Étapes {stages}}}."
+    "moved": "Quand tu enregistres, son attaque part du pied de la montée et non plus du sommet.",
+    "gone": "Quand tu enregistres, il perd son ancienne attaque depuis le sommet d'une montée. Choisis un nouvel endroit.",
+    "movedStages": "Quand tu enregistres, son attaque part du pied de la montée et non plus du sommet. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
+    "goneStages": "Quand tu enregistres, il perd son ancienne attaque depuis le sommet d'une montée. Choisis un nouvel endroit. {count, plural, one {Étape {stages}} other {Étapes {stages}}}."
   },
   "ifCaptain5574": {
     "label": "Si le leader est lâché",

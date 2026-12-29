@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  attackFromFoot7884, attackPlaceKey7884, oldAttack7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884,
+  attackFromFoot7884, attackPlaceKey7884, oldAttack7884, orderWithoutAttack7884, planAsLastTask7884, plansWithoutOldAttack7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884,
   type AttackPlace7884,
 } from "./longAttack7884Model.ts";
 import { tacticsOrderPayload7864 } from "../../lib/tacticsOrderPayload7864.ts";
@@ -92,4 +92,21 @@ test("stederne for én etape fra serverens svar", () => {
   assert.equal(stagePlaces7884(false, 1), null);
   assert.equal(stagePlaces7884({ 2: { fingerprint: "x", places: [B] } }, 1), null);
   assert.deepEqual(stagePlaces7884({ 2: { fingerprint: "x", places: [B] } }, 2), { fingerprint: "x", places: [B] });
+});
+
+test("foden er den nøjagtige: en stigning lige før de sidste 10 km tager ikke deres opgave", () => {
+  const near: AttackPlace7884 = { ...place("climb:2", "climb", 165, { at: "climb_start", kom_index: 2 }), foot_km: 164.5 };
+  assert.deepEqual(planWithAttack7884(BASE, near, ROUTE), [...BASE.slice(0, 2), { task: "attack", from: near.trigger }, BASE[2]]);
+});
+
+test("en udbrudsjæger med sprinttog får et sted, selv om holdplanen åbner med udbruddet", () => {
+  const old: StagePlanLeg[] = [{ task: "attack" }, { task: "sprint_train", from: { at: "final_km" } }];
+  assert.deepEqual(plansWithoutOldAttack7884(old, [{ task: "breakaway" }]).map((plan) => plan[0].task), ["breakaway", "stay_sheltered"]);
+  assert.deepEqual(plansWithoutOldAttack7884(old, [{ task: "attack" }]).map((plan) => plan[0].task), ["stay_sheltered"]);
+});
+
+test("et angreb på de sidste 10 km vises som opgaven dér; et angreb fra en stigning gør ikke", () => {
+  assert.deepEqual(planAsLastTask7884(BASE, FIN, ROUTE), [...BASE.slice(0, 2), { task: "attack", from: { at: "final_km" } }]);
+  assert.equal(planAsLastTask7884(BASE, B, ROUTE), null);
+  assert.equal(planAsLastTask7884(null, FIN, ROUTE), null);
 });

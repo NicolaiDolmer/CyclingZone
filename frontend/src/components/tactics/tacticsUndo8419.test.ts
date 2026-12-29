@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyQuickEffort } from "./quickEffort8356.ts";
-import { memoryHolds, rememberEffort, stageListText, teamPlanBehindEfforts, withoutEffort, type UndoRider } from "./tacticsUndo8419.ts";
+import { canPressAgain, memoryHolds, rememberEffort, stageListText, teamPlanBehindEfforts, withoutEffort, type UndoRider } from "./tacticsUndo8419.ts";
 import { planWithAttack7884, stagePlaces7884 } from "./longAttack7884Model.ts";
 import type { StagePlanLeg, StagePlanRole, StagePlanRoute } from "../race/StagePlanModel.ts";
 
@@ -190,4 +190,24 @@ test("samme ord betyder det samme på hele planlægningssiden", () => {
     for (const text of [plan.race.discard, plan.race.discardSquad, undo.discardTactics]) assert.match(text, word, lang);
     assert.doesNotMatch([plan.race.discardSquad, undo.discardTactics].join(" "), /modifs/, lang);
   }
+});
+
+test("#7884: et tryk, der gav et angreb og slettede \"Bliv i feltet\", giver valget igen, når det fjernes", () => {
+  const before = rider(own, { stay_in_bunch_7884: true });
+  const hard = applyQuickEffort(team, "captain", "hard", route).legs!;
+  const attack = [{ ...hard[0], task: "attack" }, ...hard.slice(1)];
+  const memory = rememberEffort({ memory: null, before, after: rider(attack), shown: null, team, role: "captain", route, wanted: null, pick: "hard" });
+  assert.equal(withoutEffort({ memory, row: rider(attack), team, hasTeamPlan: true, role: "captain", route, places: null, roleDefault: null }).row.stay_in_bunch_7884, true);
+  // Uden et angreb er valget, som det er nu, ikke som før trykket.
+  const calm = rememberEffort({ memory: null, before, after: rider(hard.filter((l) => l.task !== "attack")), shown: null, team, role: "captain", route, wanted: null, pick: "easy" });
+  assert.equal("stay_in_bunch_7884" in withoutEffort({ memory: calm, row: rider(hard.filter((l) => l.task !== "attack")), team, hasTeamPlan: true, role: "captain", route, places: null, roleDefault: null }).row, false);
+});
+
+test("#7884: holdplanens eget angrebssted gør ikke et af de tre valg til spillerens egne ordrer", () => {
+  const places = stagePlaces7884({ 1: { fingerprint: "f", places: [{ key: "finale", kind: "finale", trigger: { at: "finale" }, label: { key: "finale" }, facts: { foot_km: 140, climbs_after: 0, summit_finish: false } }] } }, 1);
+  const planned = planWithAttack7884(legs({ task: "stay_sheltered" }), places!.places[0], route) as StagePlanLeg[];
+  const easy = applyQuickEffort(legs({ task: "stay_sheltered" }), "captain", "easy", route).legs;
+  assert.ok(canPressAgain({ memory: null, row: rider(easy), team: planned, role: "captain", route, level: "easy" }));
+  const memory = rememberEffort({ memory: null, before: rider(planned), after: rider(easy), shown: null, team: planned, role: "captain", route, wanted: null, pick: "easy" });
+  assert.equal(memory?.own, false);
 });
