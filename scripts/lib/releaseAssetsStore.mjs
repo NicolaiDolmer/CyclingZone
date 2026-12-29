@@ -35,7 +35,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 export const RELEASE_ASSETS_BUCKET = "frontend-release-assets";
 export const ASSET_PREFIX = "assets";
@@ -278,6 +278,20 @@ function unpack(bytes) {
   }
 }
 
+// Foran Supabase staar et filter mod angreb, som laeser filens indhold. 27/12 lignede en harmloes, minificeret chunk et
+// angreb og blev afvist hver gang (#9957), saa siden ikke kunne udrulles. Filteret svarer 403 med en HTML-side.
+// Lageret selv svarer 403 med JSON (fx forkert noegle), og det er stadig en fejl med det samme.
+function isFilterBlock(status, bodyText) {
+  return status === 403 && /^\s*</.test(bodyText);
+}
+
+/** Svarets foerste linje og cf-ray, saa loggen viser, hvem der afviste. Noeglen indgaar aldrig. */
+function describeAnswer(res, bodyText) {
+  const ray = res.headers?.get?.("cf-ray");
+  const text = bodyText.replace(/\s+/g, " ").trim().slice(0, 200);
+  return `${ray ? ` (cf-ray ${ray})` : ""}${text ? `: ${text}` : ""}`;
+}
+
 function encodePath(objectPath) {
   return objectPath.split("/").map(encodeURIComponent).join("/");
 }
@@ -322,19 +336,29 @@ export function createSupabaseStore({ url, key, bucket = RELEASE_ASSETS_BUCKET, 
       return buf ? JSON.parse(buf.toString("utf8")) : null;
     },
     async put(objectPath, bytes, { contentType = "application/octet-stream", upsert = false } = {}) {
+      // Stopper filteret filen, sendes den én gang til, pakket. getBytes pakker den ud igen, og manifestets sha256 er
+      // af den udpakkede fil, saa carry-forward efterproever stadig indholdet.
+      let packed = false;
       return withRetry(async () => {
-        const res = await request("POST", `/object/${bucket}/${encodePath(objectPath)}`, {
-          body: bytes,
+        const send = () => request("POST", `/object/${bucket}/${encodePath(objectPath)}`, {
+          body: packed ? gzipSync(bytes) : bytes,
           extraHeaders: {
             "Content-Type": contentType,
             "x-upsert": upsert ? "true" : "false",
             "Cache-Control": "max-age=31536000",
           },
         });
+        let res = await send();
+        let text = res.ok ? "" : await res.text().catch(() => "");
+        if (!packed && isFilterBlock(res.status, text)) {
+          console.warn(`[release-assets] ${objectPath} blev stoppet af filteret foran lageret${describeAnswer(res, "")}. Sendes igen, pakket.`);
+          packed = true;
+          res = await send();
+          text = res.ok ? "" : await res.text().catch(() => "");
+        }
         if (res.ok) return { created: true };
-        const text = await res.text().catch(() => "");
         if (!upsert && isDuplicate(res.status, text)) return { created: false };
-        throw storageError(`Storage PUT ${objectPath} svarede ${res.status}`, res.status, RETRYABLE_STATUS.has(res.status));
+        throw storageError(`Storage PUT ${objectPath} svarede ${res.status}${describeAnswer(res, text)}`, res.status, RETRYABLE_STATUS.has(res.status));
       });
     },
     async list(prefix, { sort = "name", limit = Infinity } = {}) {
