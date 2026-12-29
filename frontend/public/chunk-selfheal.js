@@ -487,6 +487,7 @@
 
           var reload = function () {
             if (unloading) return;
+            if (win.__cz) win.__cz("GENINDLAES", { af: "opstartsvagt", grund: String(reason) });
             try {
               win.location.reload();
             } catch (err) {

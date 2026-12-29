@@ -148,6 +148,16 @@ export default defineConfig({
     __CZ_SKEW_BUILD_TIME__: JSON.stringify(skewBuildTime),
   },
   plugins: [
+    // MÅLING #8419: hver dynamisk import får sit navn med. Må ikke merges.
+    {
+      name: "measure-import-names",
+      transform(code, id) {
+        if (!/[\\/]frontend[\\/]src[\\/]/.test(id) || !code.includes("import(")) return null;
+        const out = code.replace(/(^|[^.\w$*{@<|])import\(\s*(["'`])([^"'`]+)\2\s*\)/gm,
+          (all, before, quote, name) => `${before}(globalThis.__czImp||((n,f)=>f()))(${JSON.stringify(name)},()=>import(${quote}${name}${quote}),__czEjer)`);
+        return out === code ? null : { code: `${out}\nconst __czEjer = globalThis.__czNr;\n`, map: null };
+      },
+    },
     authLandingPlugin(),
     playAppPlugin(),
     react(),

@@ -141,7 +141,9 @@ function chunkReloadError(cause) {
 }
 
 export async function loadWithRetry(importFn, options = {}) {
-  const load = async () => validateModule(await importFn());
+  let tries = 0;
+  const via = (fn) => { globalThis.__czVia = `loadWithRetry-${++tries}`; try { return fn(); } finally { globalThis.__czVia = null; } };
+  const load = async () => validateModule(await via(importFn));
   let firstError;
   try {
     return await load();
@@ -211,7 +213,7 @@ export function lazyWithRetry(importFn) {
     preload() {
       // #8009: fejlen gives videre som værdi (ikke rejection), så en hentning
       // på forhånd kan skelne sin egen fejl fra andres.
-      return Promise.resolve().then(importFn).catch((preloadError) => ({ preloadError }));
+      return Promise.resolve().then(() => { globalThis.__czVia = "preload"; try { return importFn(); } finally { globalThis.__czVia = null; } }).catch((preloadError) => ({ preloadError }));
     },
   });
 }

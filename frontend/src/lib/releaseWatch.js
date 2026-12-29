@@ -248,9 +248,11 @@ export function hardReload(win) {
   const href = win?.location?.href;
   if (!href) return;
   if (href.includes("#")) {
+    globalThis.__cz?.("GENINDLAES", { af: "releaseWatch reload", stak: new Error().stack });
     win.location.reload?.();
     return;
   }
+  globalThis.__cz?.("GENINDLAES", { af: "releaseWatch assign", stak: new Error().stack });
   win.location.assign?.(href);
 }
 
@@ -377,7 +379,7 @@ export function createReleaseReloader({
     clearStaleReloading();
     if (state.reloading) return false;
     // En forladt sides kode må hverken genindlæse den nye side eller bruge dens forsøg.
-    if (!manual && pageGone()) return false;
+    if (!manual && pageGone()) { globalThis.__cz?.("FORLADT", { hvor: "releaseWatch" }); return false; }
     if (!manual && (!isAllowed() || !isSafeToReload(doc))) return false;
     if (!manual) {
       if (!claimReloadSlot(storage, target)) {
@@ -580,6 +582,7 @@ export function installPendingNavigationInterceptor({
     } catch {
       // telemetri må ikke stoppe navigationen
     }
+    globalThis.__cz?.("GENINDLAES", { af: "releaseWatch klik", stak: new Error().stack });
     win.location.assign?.(href);
   };
 
