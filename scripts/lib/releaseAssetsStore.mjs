@@ -35,6 +35,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 
 export const RELEASE_ASSETS_BUCKET = "frontend-release-assets";
 export const ASSET_PREFIX = "assets";
@@ -264,6 +265,19 @@ function isDuplicate(status, bodyText) {
   return status === 400 && /"statusCode"\s*:\s*"409"|Duplicate|already exists/i.test(bodyText);
 }
 
+/**
+ * En fil i lageret kan ligge pakket med gzip (#5162). Den laeses ud som den fil, manifestets sha256 er regnet af.
+ * Kan den ikke pakkes ud, gives den uaendret videre, saa carry-forwards egen kontrol stopper den.
+ */
+function unpack(bytes) {
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
+  try {
+    return gunzipSync(bytes);
+  } catch {
+    return bytes;
+  }
+}
+
 function encodePath(objectPath) {
   return objectPath.split("/").map(encodeURIComponent).join("/");
 }
@@ -297,7 +311,7 @@ export function createSupabaseStore({ url, key, bucket = RELEASE_ASSETS_BUCKET, 
     async getBytes(objectPath) {
       return withRetry(async () => {
         const res = await request("GET", `/object/authenticated/${bucket}/${encodePath(objectPath)}`);
-        if (res.ok) return Buffer.from(await res.arrayBuffer());
+        if (res.ok) return unpack(Buffer.from(await res.arrayBuffer()));
         const text = await res.text().catch(() => "");
         if (isNotFound(res.status, text)) return null;
         throw storageError(`Storage GET ${objectPath} svarede ${res.status}`, res.status, RETRYABLE_STATUS.has(res.status));
