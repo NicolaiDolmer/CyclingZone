@@ -5,17 +5,18 @@
 // 30+ dage (managerActivity.isDormantManager) OG som ikke selv har meldt sig
 // tilbage via "Tilmeld dig næste sæson"-knappen (#452,
 // teams.next_season_signup_at). Holdet er URØRT ud over parked_at +
-// league_division_id — ingen ryttere/balance/andet nulstilles eller slettes,
+// league_division_id og de ansatte (#7136) — ingen ryttere/balance/andet nulstilles eller slettes,
 // jf. epic-beslutningen "det giver D3 plads til nye spillere" (frigør kun
 // puljepladsen, rører intet andet).
 //
-// Sweepen ved sæsonskiftet (runParkingSweep) har tre trin, i denne rækkefølge:
+// Sweepen ved sæsonskiftet (runParkingSweep) har fire trin, i denne rækkefølge:
 //   1. parkér inaktive hold (parkDormantTeams) — aldrig et hold med et aktivt
 //      abonnement (#4592-audit 3/9: en betalende kunde må ikke parkeres)
 //   2. genindplacér parkerede hold hvis manager har tilmeldt sig igen
 //      (unparkSignedUpTeams) — #8967: samme regel som straks-comeback
 //      (returningPlacement.resolveReturningPlacement), ingen kopi
-//   3. nulstil next_season_signup_at (resetSeasonSignups): tilmeldingen gælder
+//   3. opsig de ansatte på de hold, der er taget ud (#7136), uden udgift
+//   4. nulstil next_season_signup_at (resetSeasonSignups): tilmeldingen gælder
 //      ÉN sæson, og sweepen har nu brugt den
 //
 // ØKONOMI MENS PARKERET (ejer-valg (b) = A med løn, 23/9, #4592): et parkeret
@@ -495,6 +496,39 @@ async function writeSweepMarker(supabase, seasonId, now) {
 }
 
 /**
+ * #7136 (ejer 29/12): et hold, der er taget ud, fordi manageren er stoppet, har
+ * ingen ansatte. De opsiges uden udgift for holdet, og vender manageren tilbage,
+ * ansætter holdet nye. Dækker alle parkerede hold, så en afbrudt sweep og hold,
+ * der blev parkeret før reglen, følger samme regel. Frosne hold er på pause og
+ * ikke stoppet, og et hold, der er tilmeldt igen, er på vej tilbage: begge
+ * beholder deres ansatte.
+ *
+ * Kører ved sæsonslut, altså før processSeasonStart trækker de ansattes løn.
+ * Kaster ved fejl, så sweepens markør ikke sættes, og næste kørsel gør det færdigt.
+ *
+ * @param {{ supabase: any, firedSeason?: number|null }} args
+ * @returns {Promise<number>} antal opsagte
+ */
+export async function releaseStaffOfParkedTeams({ supabase, firedSeason = null }) {
+  const parked = await fetchAllRows(() => supabase
+    .from("teams").select("id")
+    .eq("is_ai", false).eq("is_bank", false).eq("is_test_account", false).eq("is_frozen", false)
+    .not("parked_at", "is", null).is("next_season_signup_at", null)
+    .order("id"));
+  let released = 0;
+  for (const { id } of parked) {
+    const { data, error } = await supabase
+      .from("team_staff")
+      .update({ status: "fired", fired_season: firedSeason })
+      .eq("team_id", id).eq("status", "active")
+      .select("id");
+    if (error) throw new Error(`team_staff (releaseStaffOfParkedTeams ${id}): ${error.message}`);
+    released += data?.length ?? 0;
+  }
+  return released;
+}
+
+/**
  * Hele sweepen ved sæsonskiftet: parkér → genindplacér → nulstil tilmeldinger.
  * Kaldes fra processSeasonEnd KUN når season_signup_enabled er 'on', og fra
  * scripts/parkInactiveTeams.mjs --apply. Ingen egen flag-kontrol.
@@ -538,7 +572,7 @@ export async function runParkingSweep({
   // Kan vi ikke læse markøren, ved vi ikke om sweepen allerede har kørt — så
   // kaster vi hellere (kalderen logger) end at risikere en dobbelt-sweep.
   if (await readSweepMarker(supabase) === String(seasonId)) {
-    return { alreadySwept: true, seasonId, park: null, unpark: null, signupsReset: null, signupsResetError: null };
+    return { alreadySwept: true, seasonId, park: null, unpark: null, staffReleased: 0, signupsReset: null, signupsResetError: null };
   }
 
   const abilitiesOn = knownAbilitiesOn ?? await readBoardProfileAbilitiesForSeasonEnd(supabase);
@@ -548,6 +582,9 @@ export async function runParkingSweep({
 
   const park = await parkDormantTeams({ supabase, ...inputs, now, days });
   const unpark = await unparkSignedUpTeams({ supabase, teams: inputs.teams, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate, now, abilitiesOn });
+  const staffReleased = await releaseStaffOfParkedTeams({
+    supabase, firedSeason: mandateSeasonNumber == null ? null : mandateSeasonNumber - 1,
+  });
 
   /** @type {number|null} */
   let signupsReset = null;
@@ -572,5 +609,5 @@ export async function runParkingSweep({
     captureException(err, { tags: { flow: "manager_parking", stage: "reset_signups" }, extra: { seasonId } });
   }
 
-  return { alreadySwept: false, seasonId, park, unpark, signupsReset, signupsResetError };
+  return { alreadySwept: false, seasonId, park, unpark, staffReleased, signupsReset, signupsResetError };
 }

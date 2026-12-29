@@ -139,6 +139,7 @@ async function runApply() {
   if (park.parkedTeamIds.length) {
     console.log(`Parkerede hold-id'er: ${park.parkedTeamIds.join(', ')}`);
   }
+  console.log(`Ansatte opsagt på udtagne hold: ${result.staffReleased}.`);
   console.log(`Genindplacering: kandidater ${unpark.candidates}, genindplaceret ${unpark.unparked}, fejlet ${unpark.failedTeamIds.length}.`);
   for (const pl of unpark.placements) {
     console.log(`  ${pl.teamId} → division ${pl.division}, pulje ${pl.leagueDivisionId ?? '—'}`);

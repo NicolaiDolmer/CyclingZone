@@ -1783,6 +1783,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
           `  🅿️  Parkering (#4592 del 2): ${park.parked}/${park.candidates} inaktive hold parkeret`
           + ` (${park.skipped} sprunget over, ${park.subscriptionProtectedTeamIds?.length ?? 0} beskyttet af abonnement)`
           + ` · ${unpark.unparked}/${unpark.candidates} genindplaceret`
+          + ` · ${sweep.staffReleased} ansatte opsagt på udtagne hold`
           + ` · ${sweep.signupsReset ?? "?"} tilmeldinger nulstillet.`,
         );
       }
