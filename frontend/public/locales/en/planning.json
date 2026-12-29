@@ -85,6 +85,8 @@
     "busy": "In {race}",
     "busyTitle": "Picked for {race}, which shares race days",
     "moves": "Moves from {race}",
+    "busyShort": "Racing",
+    "movesShort": "Moves from",
     "movesTitle": "The assistant picked this rider for {race}. Pick the rider here and save to move them.",
     "overAge": "Over age",
     "trainNow": "Trained today",
