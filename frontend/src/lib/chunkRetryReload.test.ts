@@ -1,7 +1,7 @@
 // En fejlet kodefil, der lykkes i nyt forsøg, må ikke genindlæse siden.
 // Prøverne går gennem den rigtige loadWithRetry og den rigtige handler: importen
 // melder sin fejl på `vite:preloadError`, præcis som Vites hjælper gør.
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 
 import {
@@ -15,6 +15,9 @@ import {
 } from "./chunkErrors.js";
 import { loadWithRetry } from "./lazyWithRetry.js";
 import { __resetReloadGateForTests, acquireReloadBlock, RELOAD_BLOCK_REASONS } from "./reloadGate.js";
+
+// Fast ur for hele filen: budgettet og låsen mod genindlæsning læser Date.now().
+mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 29, 12) });
 
 const RELEASE = "rel-retry";
 const RETRY_CAP = CHUNK_RETRY_WAIT_MS;
