@@ -310,14 +310,22 @@ test("#8531 daily decline: the database and the race scheduler agree on which gr
   const { db, w, supabase } = await oneRider(t, { points: 0 });
   await openPoint(db, RACER);
   const race = await unrunRace(db, w, 21, DATES[0], EMPTY.u23, { squad: "u23" });
+  const morning = await unrunRace(db, w, 22, DATES[1], EMPTY.u23, { squad: "u23", at: "07:00" });
+  await db.query("UPDATE races SET stages_completed=1,status='completed' WHERE id=$1", [morning]);
+  await unrunRace(db, w, 23, DATES[1], null, { at: "19:00" });
   const check = async (label, group) => {
     await db.query("UPDATE races SET league_division_id=$2 WHERE id=$1", [race, group]);
     const { inEmptyPool } = await loadEmptyPoolFilter({ supabase });
-    await db.exec("BEGIN");
-    const [{ result }] = await rows(db, "SELECT apply_due_rider_aging($1,$2) AS result", [DATES[0], nightAfter(DATES[0], "06:05").toISOString()]);
-    await db.exec("ROLLBACK");
     const empty = inEmptyPool({ league_division_id: group });
-    assert.equal(result.blocked === "stages", !empty, label);
+    const blocked = async (at) => (await rows(db, "SELECT apply_due_rider_aging($1,$2) AS result", [DATES[0], at.toISOString()]))[0].result.blocked === "stages";
+    await db.exec("BEGIN");
+    assert.equal(await blocked(nightAfter(DATES[0], "06:05")), !empty, `${label}, on the closed date`);
+    await db.exec("ROLLBACK; BEGIN");
+    // The rule stands twice: has today's racing begun? Only the group's morning race can say so.
+    await db.query("UPDATE races SET stages_completed=1,status='completed' WHERE id=$1", [race]);
+    await db.query("UPDATE races SET league_division_id=$2 WHERE id=$1", [morning, group]);
+    assert.equal(await blocked(dateOf(DATES[1], S7).at("12:00")), !empty, `${label}, today`);
+    await db.exec("ROLLBACK");
     return empty;
   };
   await db.query("INSERT INTO league_divisions(id,tier,pool_index,label) VALUES (16,1,16,'Test'),(26,1,26,'Test')");
