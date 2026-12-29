@@ -481,8 +481,17 @@ test("en del, siden kan undvære, prøves igen, men genindlæser aldrig siden", 
 
 test("fejler den, mens siden forlades, genindlæses siden heller ikke, når spilleren går tilbage", async () => {
   const { target, state, advance, fail, untouched } = setup();
+  const second = deferred();
+  let calls = 0;
+  const loading = loadOptionalWithRetry(async () => {
+    if (++calls > 1) await second.promise;
+    return fail("TrafficBeacon-old.js");
+  }, ANSWERS);
+  await advance(1000); // den første fejl er behandlet, og det nye forsøg er i gang
   target.dispatch("pagehide");
-  await assert.rejects(loadOptionalWithRetry(async () => fail("TrafficBeacon-old.js"), ANSWERS));
+  second.resolve();
+  await assert.rejects(loading);
+  await advance(1000);
   target.dispatch("pageshow", { persisted: true });
   await advance(RETRY_CAP * 3);
   assert.equal(state.reloads, 0);
@@ -496,4 +505,17 @@ test("svarer dens nye forsøg aldrig, genindlæses siden ikke efter 15 sekunder"
   await advance(RETRY_CAP * 3);
   assert.equal(calls, 2);
   assert.equal(state.reloads, 0);
+});
+
+test("en undværlig og en nødvendig import deler samme fejl: kun den nødvendige genindlæser siden", async () => {
+  const { target, state, advance, untouched } = setup();
+  const shared = new TypeError("Unable to preload CSS for /assets/shared.css");
+  const load = async () => { target.dispatch("vite:preloadError", { payload: shared }); throw shared; };
+  await assert.rejects(loadOptionalWithRetry(load, ANSWERS));
+  await advance(RETRY_CAP * 2);
+  assert.equal(state.reloads, 0, "den undværlige, også med samme fejl i begge forsøg");
+  untouched();
+  await assert.rejects(load());
+  await advance(RETRY_CAP);
+  assert.equal(state.reloads, 1);
 });
