@@ -85,6 +85,8 @@
     "busy": "I {race}",
     "busyTitle": "Udtaget til {race}, som deler løbsdage",
     "moves": "Flyttes fra {race}",
+    "busyShort": "Kører",
+    "movesShort": "Flyttes fra",
     "movesTitle": "Assistenten har udtaget rytteren til {race}. Vælg rytteren her, og gem for at flytte.",
     "overAge": "For gammel",
     "trainNow": "Trænet i dag",
