@@ -99,7 +99,7 @@
     "picked": "{picked} van {max} gekozen",
     "copyFrom": "Selectie kopiëren van…",
     "suggest": "Selectie voorstellen",
-    "discard": "Wijzigingen negeren",
+    "discard": "Wijzigingen wissen",
     "discardSquad": "Ploegwijzigingen wissen",
     "save": "Selectie opslaan",
     "saved": "Selectie opgeslagen.",
@@ -201,7 +201,7 @@
     "text": "Niet-opgeslagen wijzigingen in {race}.",
     "next": "{race} wordt geopend.",
     "stay": "Blijf hier",
-    "discard": "Negeren",
+    "discard": "Wissen",
     "saveAndOpen": "Opslaan en openen",
     "saveAndClose": "Opslaan en sluiten"
   },

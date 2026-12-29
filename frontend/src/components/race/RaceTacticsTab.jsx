@@ -827,14 +827,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const sent = withoutRoadOrders(withIntentionEfforts(mine, (id) => effortForStage(intentionFor({ matrix: draftMatrix, stageNumber: sn, riderId: id }), profileTypeOfStage(sn))), profileTypeOfStage(sn));
     return sameStageOrder7864(sent, fresh.orders[sn]);
   };
-  function resetEfforts({ back, normal, kind }) {
+  function resetEfforts({ back, normal, kind, kept }) {
     if (saving || stageLocked) return;
     const snapshot = undoSnapshot();
     const nextOrders = back.length ? putRidersBack(back) : ownOrders;
     const nextMatrix = normal.reduce((m, riderId) => setIntention({ matrix: m, stageNumber: activeStage, riderId, effort: "normal" }), draftMatrix);
     if (normal.length) { detachBulkStages([activeStage]); setDraftMatrix(nextMatrix); }
     setStatus("idle");
-    setUndoNote({ action: "reset", kind, count: back.length + normal.length, stage: activeStage, matrix: nextMatrix, orders: nextOrders, base: initialOrdersByStage, snapshot });
+    setUndoNote({ action: "reset", kind, kept, count: back.length + normal.length, stage: activeStage, matrix: nextMatrix, orders: nextOrders, base: initialOrdersByStage, snapshot });
     moved("reset");
   }
   /** Kassér: samme omfang som Gem, alle ugemte etaper i taktikken. Truppen røres ikke. */
@@ -1650,6 +1650,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     // #8419: rytterne, "sæt alle tilbage" gælder: dem med Let, Normal eller Hård, og dem, der mistede egne ordrer ved det.
     const effortBack = /** @type {Array<ReturnType<typeof withoutEffort>>} */ ([]);
     const effortToNormal = /** @type {string[]} */ ([]);
+    let effortKept = 0; // lyser, men er hans egne ordrer: "sæt alle tilbage" springer ham over og siger det
 
     // #9993: intet skiftes i stilhed. Ved rytteren står, at planen er rollens, og på hvilke etaper.
     // Kun etaper med den rolle, han har på den viste etape: ellers passer ordene ikke til rollen ved siden af.
@@ -1723,6 +1724,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           ? withoutEffort({ memory, row, team: medium, hasTeamPlan: !!activePlan, role, route: planRoute, places: places7884, roleDefault: roleDefaultFor(defaultOrderForStage(orders, stageProfileType), id) })
           : null;
         if (back && !lockedSet.has(id)) effortBack.push(back);
+        else if (level && !back && planEditable(rider) && !lockedSet.has(id)) effortKept += 1;
         const activeChoices = partChoices(shown, planRoute, parts) ?? parts.map(() => ({ task: "stay_sheltered" }));
         const tasks = activeChoices.map((choice) => choice.task);
         const editable = planEditable(rider);
@@ -1945,22 +1947,27 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const backKind = !stagePlanOn ? "normal" : effortBack.some((b) => b.back === "own") ? "mixed" : activePlan ? "team" : "role";
     const undoShared = { undoLabel: tt("undo.undo"), disabled: saving, onUndo: undoLast };
     const resetNote = note?.action === "reset" ? note : null;
+    const withKept = (text, key) => (resetNote?.kept ? `${text}, ${tt(`undo.${key}`, { count: resetNote.kept })}` : text);
     const resetUndo = stageLocked ? null : {
       ...undoShared, moves: undoMoves.reset,
       action: effortBack.length + effortToNormal.length ? tt(`undo.all.${backKind}`) : null,
       actionShort: effortBack.length + effortToNormal.length ? tt(`undo.allShort.${backKind}`) : null,
-      done: resetNote ? tt(`undo.done.${resetNote.kind}`, { count: resetNote.count }) : null,
-      doneShort: resetNote ? tt("undo.doneShort", { count: resetNote.count }) : null,
-      onAction: () => resetEfforts({ back: effortBack, normal: effortToNormal, kind: backKind }),
+      done: resetNote ? withKept(tt(`undo.done.${resetNote.kind}`, { count: resetNote.count }), "kept") : null,
+      doneShort: resetNote ? withKept(tt("undo.doneShort", { count: resetNote.count }), "keptShort") : null,
+      onAction: () => resetEfforts({ back: effortBack, normal: effortToNormal, kind: backKind, kept: effortKept }),
     };
     const discardNote = note?.action === "discard" ? note : null;
-    const discardedText = !discardNote || isOneDay ? tt("undo.discardedOneDay") : tt("undo.discarded", { count: discardNote.stages.length, stages: joinStages(discardNote.stages, t("intention.listAnd")) });
+    const stagesText = (key, list) => {
+      const stages = joinStages(list, t("intention.listAnd"));
+      return tt(stages === null ? `undo.${key}Many` : `undo.${key}`, { count: list.length, stages });
+    };
+    const discardedText = !discardNote || isOneDay ? tt("undo.discardedOneDay") : stagesText("discarded", discardNote.stages);
     const unsavedStages = [...new Set([...manualDraftStages, ...Object.keys(bulkDrafts).map(Number)])].sort((a, b) => a - b);
     const discardUndo = stageLocked ? null : {
       ...undoShared, moves: undoMoves.discard,
       action: dirty && status !== "conflict" ? tt("undo.discardTactics") : null,
       actionShort: tt("undo.discard"),
-      scope: isOneDay || !unsavedStages.length ? null : tt("undo.scope", { count: unsavedStages.length, stages: joinStages(unsavedStages, t("intention.listAnd")) }),
+      scope: isOneDay || !unsavedStages.length ? null : stagesText("scope", unsavedStages),
       done: discardNote ? discardedText : null,
       doneShort: discardNote ? discardedText : null,
     };
@@ -2126,7 +2133,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           onCopy: copyToNextStage,
           saveLabel: saving && !discarding
             ? t("intention.saving")
-            : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : Object.keys(bulkDrafts).length ? t("tacticsOrders.save") : isOneDay
+            : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : unsavedStages.some((n) => n !== activeStage) ? t("tacticsOrders.save") : isOneDay
               ? t("intention.saveRaceDay")
               : t("intention.save", { number: activeStage }),
           saveDisabled: !(dirty || roleQuestionOpen) || saving || status === "conflict",

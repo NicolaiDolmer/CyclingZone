@@ -239,6 +239,10 @@
       "normal": "{count, plural, one {# renner op Normaal} other {# renners op Normaal}}"
     },
     "doneShort": "{count} teruggezet",
+    "kept": "{count, plural, one {# met eigen orders} other {# met eigen orders}}",
+    "keptShort": "{count, plural, one {# eigen orders} other {# eigen orders}}",
+    "scopeMany": "{count} etappes",
+    "discardedMany": "Wijzigingen gewist: {count} etappes",
     "undo": "Ongedaan maken",
     "discard": "Wissen",
     "discardTactics": "Tactiekwijzigingen wissen",

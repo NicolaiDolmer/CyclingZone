@@ -239,6 +239,10 @@
       "normal": "{count, plural, one {# corredor en Normal} other {# corredores en Normal}}"
     },
     "doneShort": "{count} de vuelta",
+    "kept": "{count, plural, one {# con órdenes propias} other {# con órdenes propias}}",
+    "keptShort": "{count, plural, one {# sin tocar} other {# sin tocar}}",
+    "scopeMany": "{count} etapas",
+    "discardedMany": "Descartado: {count} etapas",
     "undo": "Deshacer",
     "discard": "Descartar",
     "discardTactics": "Descartar táctica",

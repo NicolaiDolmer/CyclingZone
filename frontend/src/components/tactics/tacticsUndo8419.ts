@@ -159,9 +159,20 @@ function effortOnPlan(planRow: unknown, rider: { role: StagePlanRole; plan: unkn
   return QUICK_EFFORTS.some((effort) => key(applyQuickEffort(base, rider.role, effort, route).legs) === key(legs));
 }
 
-/** "1", "1 og 3", "1, 3 og 4" med sprogets eget bindeord. */
-export function stageListText(stages: readonly number[], and: string): string {
-  return stages.length < 2 ? stages.join("") : [stages.slice(0, -1).join(", "), stages[stages.length - 1]].join(and);
+/** Så lang må listen være, hvis linjen på telefonen skal holde sig på én linje ved 360 px på alle fem sprog. */
+const STAGE_LIST_MAX = 22;
+
+/** "1", "1 og 3", "1-4 og 7" med sprogets eget bindeord. Null = for mange stykker til én linje: så siges antallet. */
+export function stageListText(stages: readonly number[], and: string): string | null {
+  const parts: string[] = [];
+  for (let i = 0; i < stages.length; i += 1) {
+    let end = i;
+    while (stages[end + 1] === stages[end] + 1) end += 1;
+    if (end - i < 2) parts.push(String(stages[i]));
+    else { parts.push(`${stages[i]}-${stages[end]}`); i = end; }
+  }
+  const text = parts.length < 2 ? parts.join("") : [parts.slice(0, -1).join(", "), parts[parts.length - 1]].join(and);
+  return text.length > STAGE_LIST_MAX ? null : text;
 }
 
 /** To tryk så tæt på hinanden er ét dobbelttryk, ikke et valg og en fortrydelse. */

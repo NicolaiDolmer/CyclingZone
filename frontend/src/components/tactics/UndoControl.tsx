@@ -62,7 +62,7 @@ export default function UndoControl({ state, look, short = false, testId }: {
         {text && (short && state.done !== text ? <><span aria-hidden="true">{text}</span><span className="sr-only">{state.done}</span></> : text)}
       </span>
       {state.done ? (
-        <button key="undo" type="button" disabled={state.disabled} onClick={() => press(state.onUndo)} className={`${link} shrink-0`}>{state.undoLabel}</button>
+        <button key="undo" type="button" disabled={state.disabled} onClick={() => press(state.onUndo)} className={`${link} shrink-0 ${short && look === "inline" ? "w-min" : "" /* telefon: to ord på to linjer, så beskeden får pladsen */}`}>{state.undoLabel}</button>
       ) : state.action == null ? null : look === "button" ? (
         <Button key="action" variant="ghost" size="sm" disabled={state.disabled} onClick={() => press(state.onAction)} className="shrink-0">{state.action}</Button>
       ) : (

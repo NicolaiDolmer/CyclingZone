@@ -239,6 +239,10 @@
       "normal": "{count, plural, one {# rytter sat til Normal} other {# ryttere sat til Normal}}"
     },
     "doneShort": "{count} sat tilbage",
+    "kept": "{count, plural, one {# har egne ordrer} other {# har egne ordrer}}",
+    "keptShort": "{count, plural, one {# har egne ordrer} other {# har egne ordrer}}",
+    "scopeMany": "{count} etaper",
+    "discardedMany": "Kasseret: {count} etaper",
     "undo": "Fortryd",
     "discard": "Kassér",
     "discardTactics": "Kassér taktik",

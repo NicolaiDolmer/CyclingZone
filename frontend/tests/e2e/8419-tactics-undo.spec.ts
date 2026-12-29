@@ -9,8 +9,14 @@ const FLAGS = Object.fromEntries("planning_workbench,planning_v2_default_8419,ra
 
 type Role = { stage_number: number; rider_id: string; race_role: string; effort: string };
 
-async function setup(page: Page, raceId: string, { lang = "", ready = true, roles = [] as Role[], orders = [] as Array<[number, any]>, raceExtra = {}, failPut = false, ownRace = false } = {}) {
-  const seed = PLANNING_SEASON_SEED.races.find((r) => r.id === raceId)!;
+async function setup(page: Page, raceId: string, { lang = "", ready = true, roles = [] as Role[], orders = [] as Array<[number, any]>, raceExtra = {}, failPut = false, ownRace = false, stages = 0 } = {}) {
+  const found = PLANNING_SEASON_SEED.races.find((r) => r.id === raceId)!;
+  const seed = { ...found, stages: stages || found.stages };
+  // Et langt etapeløb: løbets egne etaper gentaget, én om dagen.
+  const own = <T extends { race_id: string }>(rows: T[]) => rows.filter((p) => p.race_id === raceId);
+  const profiles = Array.from({ length: seed.stages }, (_, i) => ({ ...own(PLANNING_STAGE_PROFILES as any[])[stages ? i % 3 : i], stage_number: i + 1 }));
+  const first = Date.parse(own(PLANNING_STAGE_SCHEDULE)[0].scheduled_at);
+  const schedule = stages ? profiles.map((_, i) => ({ race_id: raceId, stage_number: i + 1, scheduled_at: new Date(first + i * 86400000).toISOString() })) : own(PLANNING_STAGE_SCHEDULE);
   const sel = planningSelectionSeed(raceId)!;
   const ids = sel.selection!.rider_ids;
   const riders = ids.map((id: string, i: number) => {
@@ -25,13 +31,13 @@ async function setup(page: Page, raceId: string, { lang = "", ready = true, role
   });
   const race = { id: raceId, name: seed.name, race_type: seed.stages > 1 ? "stage_race" : "single", race_class: seed.raceClass, stages: seed.stages, stages_completed: 0, edition_year: 2026, status: "scheduled", engine_rules_revision: "s5_profiles_v3", season: { id: "season-e2e", number: 1 }, pool_race: null, ...raceExtra };
   await on("**/api/feature-flags**", (r) => json(r, { flags: { ...FLAGS, tactics_ready_7864: ready } }));
-  await on("**/api/races/selection/season**", (r) => json(r, PLANNING_SEASON_SEED));
+  await on("**/api/races/selection/season**", (r) => json(r, stages ? { ...PLANNING_SEASON_SEED, races: PLANNING_SEASON_SEED.races.map((x) => (x.id === raceId ? seed : x)) } : PLANNING_SEASON_SEED));
   await on("**/api/races/*/selection", (r, u) => json(r, planningSelectionSeed(u.pathname.split("/").at(-2)!)));
   await on("**/api/peak-plans/board**", (r) => json(r, previewPeakBoard()));
   await on("**/rest/v1/races**", (r) => json(r, (r.request().headers().accept || "").includes("vnd.pgrst.object") ? race : [race]));
   await on("**/rest/v1/race_results**", raceResultsRoute([]));
-  await on("**/rest/v1/race_stage_profiles**", (r) => json(r, PLANNING_STAGE_PROFILES.filter((p) => p.race_id === raceId)));
-  await on("**/rest/v1/race_stage_schedule**", (r) => json(r, PLANNING_STAGE_SCHEDULE.filter((p) => p.race_id === raceId)));
+  await on("**/rest/v1/race_stage_profiles**", (r) => json(r, profiles));
+  await on("**/rest/v1/race_stage_schedule**", (r) => json(r, schedule));
   await on(`**/api/races/${raceId}/stage-roles`, (route) => {
     const q = route.request();
     if (q.method() === "PUT") {
@@ -57,7 +63,7 @@ async function setup(page: Page, raceId: string, { lang = "", ready = true, role
     return json(route, {
       stage_count: seed.stages, stages_completed: 0, race_completed: false, riders, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"],
       stage_plan_enabled: true, atomic_stage_save: true, helper_if_captain_dropped_5574: ownRace, saved_stage_numbers: [...state.marks], jersey_hunt_7855: false, long_attack_7884: false,
-      stages: Array.from({ length: seed.stages }, (_, i) => ({ stage_number: i + 1, locked: false, scheduled_at: PLANNING_STAGE_SCHEDULE.filter((p) => p.race_id === raceId)[i].scheduled_at })),
+      stages: Array.from({ length: seed.stages }, (_, i) => ({ stage_number: i + 1, locked: false, scheduled_at: schedule[i].scheduled_at })),
       orders: [...state.orders].map(([stage_number, b]) => ({ stage_number, ...b })),
     });
   });
@@ -389,6 +395,81 @@ test("telefon: man kan se, at Kassér gælder flere etaper", async ({ page }) =>
   const seen = discard(page).getByText("Kasseret: etape 1 og 2", { exact: true });
   await expect(seen).toBeVisible();
   expect((await seen.boundingBox())!.width).toBeGreaterThan(60); // ikke kun til skærmlæsere
+});
+
+test("Gem-knappen siger det samme som Gem gør, når flere etaper er ugemte", async ({ page }) => {
+  test.skip(!phone()); // på computer siger knappen altid Gem taktik
+  const { riders } = await setup(page, RACE);
+  await openBench(page);
+  await step(page, riders[1].rider_id, EASY).click();
+  await expect(saveButton(page)).toHaveText("Gem etape 1");
+  await pickStage(page, 2);
+  await expect(saveButton(page), "kun etape 1 er ugemt").toHaveText("Gem taktik");
+  await step(page, riders[1].rider_id, HARD).click();
+  await expect(saveButton(page)).toHaveText("Gem taktik");
+});
+
+test("sæt alle tilbage siger, hvor mange der blev sprunget over", async ({ page }) => {
+  const { state, riders } = await setup(page, RACE);
+  const id = riders[1].rider_id;
+  state.orders.set(1, plansFor(riders, id, [{ task: "stay_sheltered" }, { task: "ride_in", from: { at: "final_km" } }]));
+  await openBench(page);
+  await step(page, riders[2].rider_id, HARD).click();
+  await reset(page).getByRole("button").click();
+  await pressed(step(page, id, EASY), true);
+  await expect(reset(page).getByRole("status")).toContainText(phone() ? "1 sat tilbage, 1 har egne ordrer" : "1 rytter sat tilbage til sin rolle, 1 har egne ordrer");
+});
+
+for (const lang of LANGS) test(`telefon: 21 ugemte etaper fylder én linje (${lang})`, async ({ page }) => {
+  test.skip(!phone());
+  test.setTimeout(90000);
+  const { riders } = await setup(page, RACE, { lang, stages: 21 });
+  await openBench(page);
+  const bar = page.locator("[data-tactics-phone-save]").filter({ visible: true }).first();
+  const height = async () => Math.round((await bar.boundingBox())!.height);
+  const lines = (l: Locator) => l.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await step(page, riders[1].rider_id, EASY).click();
+  const one = await height();
+  await pause(page);
+  await step(page, riders[1].rider_id, EASY).click();
+  // Rollen skiftes på denne og alle senere etaper.
+  await row(page, riders[1].rider_id).getByRole("button").first().click();
+  const sheet = page.getByRole("dialog").last();
+  await sheet.locator('[data-testid="rider-role"], button[aria-expanded]').first().click();
+  await sheet.getByRole("button", { name: /^(Fri rolle|Free role|Rol libre|Rôle libre|Vrije rol)/ }).filter({ visible: true }).first().click();
+  await page.keyboard.press("Escape");
+  const scope = bar.getByText(/1-21$/);
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 780 });
+    await expect(scope).toBeVisible();
+    expect(await lines(scope), `${width} px`).toBe(1);
+    expect(await height(), `${width} px`).toBe(one);
+  }
+  await page.setViewportSize({ width: 360, height: 780 });
+  await discard(page).getByRole("button").click();
+  const done = discard(page).getByRole("status").locator("[aria-hidden], :scope").filter({ hasText: "1-21" }).first();
+  await expect(done).toBeVisible();
+  expect(await lines(done)).toBe(1);
+  expect(await height()).toBe(one);
+  // Den længste liste, siden skriver (22 tegn), fylder heller ikke mere.
+  const longest = discard(page).getByRole("status").getByText("10-12, 14-16 and 18-21");
+  await done.evaluate((e) => { e.textContent = e.textContent!.replace("1-21", "10-12, 14-16 and 18-21"); });
+  expect(await lines(longest)).toBe(1);
+  expect(await height()).toBe(one);
+});
+
+for (const lang of LANGS) test(`telefon: beskeden om dem, der springes over, flytter ikke rytterne (${lang})`, async ({ page }) => {
+  test.skip(!phone());
+  const { state, riders } = await setup(page, RACE, { lang });
+  state.orders.set(1, plansFor(riders, riders[1].rider_id, [{ task: "stay_sheltered" }, { task: "ride_in", from: { at: "final_km" } }]));
+  await openBench(page);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await step(page, riders[2].rider_id, HARD).click();
+  const top = await placeOf(page, riders[1].rider_id);
+  await reset(page).getByRole("button").click();
+  await expect(reset(page).getByRole("status")).toContainText(/1 .+, 1 /);
+  expect(await placeOf(page, riders[1].rider_id)).toBe(top);
 });
 
 test("Kassér efter et fejlet gem viser ikke Gemmer på Gem-knappen", async ({ page }) => {

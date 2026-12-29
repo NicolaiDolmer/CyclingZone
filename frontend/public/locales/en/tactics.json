@@ -239,6 +239,10 @@
       "normal": "{count, plural, one {# rider set to Normal} other {# riders set to Normal}}"
     },
     "doneShort": "{count} set back",
+    "kept": "{count, plural, one {# has own orders} other {# have own orders}}",
+    "keptShort": "{count, plural, one {# has own orders} other {# have own orders}}",
+    "scopeMany": "{count} stages",
+    "discardedMany": "Discarded: {count} stages",
     "undo": "Undo",
     "discard": "Discard",
     "discardTactics": "Discard tactics",

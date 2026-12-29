@@ -139,6 +139,12 @@ test("etaperne i beskeden", () => {
   assert.equal(stageListText([1], " og "), "1");
   assert.equal(stageListText([1, 3], " og "), "1 og 3");
   assert.equal(stageListText([1, 3, 4], " og "), "1, 3 og 4");
+  assert.equal(stageListText([1, 2], " og "), "1 og 2");
+  assert.equal(stageListText([1, 2, 3], " og "), "1-3");
+  assert.equal(stageListText([1, 2, 3, 4, 7], " og "), "1-4 og 7");
+  assert.equal(stageListText([10, 11, 12, 14, 15, 16, 18, 19, 20, 21], " and "), "10-12, 14-16 and 18-21");
+  assert.equal(stageListText(Array.from({ length: 21 }, (_, i) => i + 1), " og "), "1-21");
+  assert.equal(stageListText([1, 3, 5, 7, 9, 11, 13, 15, 17], " og "), null, "for mange stykker til én linje: så siges antallet");
 });
 
 test("ordene for Kassér og Fortryd siger ikke, at etapen er aflyst eller ignoreret", () => {
@@ -147,4 +153,16 @@ test("ordene for Kassér og Fortryd siger ikke, at etapen er aflyst eller ignore
   assert.equal(words("fr").undo, "Annuler");
   assert.doesNotMatch(done(words("fr")), /annul|abandon|undefined/i);
   assert.doesNotMatch(done(words("nl")), /neger|undefined/i);
+});
+
+test("samme ord betyder det samme på hele planlægningssiden", () => {
+  const file = (lang: string, name: string) => JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/${name}.json`, import.meta.url), "utf8"));
+  for (const lang of ["da", "en", "es", "fr", "nl"]) {
+    const undo = file(lang, "tactics").undo, plan = file(lang, "planning");
+    assert.equal(plan.unsavedBar.discard, undo.discard, lang);
+    assert.equal(plan.bulk.draft.undo, undo.undo, lang);
+    const word = lang === "nl" ? / wissen$/ : new RegExp(`^${undo.discard} `);
+    for (const text of [plan.race.discard, plan.race.discardSquad, undo.discardTactics]) assert.match(text, word, lang);
+    assert.doesNotMatch([plan.race.discardSquad, undo.discardTactics].join(" "), /modifs/, lang);
+  }
 });
