@@ -222,12 +222,12 @@ test("#6912 slukket: checksum, motor-argumenter, output, tidslinje og resultat e
 
 const ON = { ...SIDE_FLAGS_6912, breakawayHold6912: true };
 
-test("#6912 taendt: bjergetaperne flytter, flad og kuperet er uaendrede, og genafspilningen genskaber etapen", async () => {
+test("#6912 taendt: etaperne i etapeloebet flytter, ogsaa den flade (ejer 28/12), og genafspilningen genskaber etapen", async () => {
   const engine = await loadRaceEngineV4();
   const on = wholeRace6912({ ...engine, ...ON }, "s5_profiles_v3");
   const digests = await digests6912(on);
   const frozen = FROZEN["wholeRace:s5_profiles_v3:sideFlags"];
-  assert.equal(digests.timelineSha256[0], frozen.timelineSha256[0], "flad: reglerne gaelder ikke");
+  assert.notEqual(digests.timelineSha256[0], frozen.timelineSha256[0], "flad: udbruddet holdes paa afstand og hentes sent");
   assert.ok([1, 2].some((i) => digests.timelineSha256[i] !== frozen.timelineSha256[i]), "bjerg: mindst én etape flytter");
   assert.ok(digests.inputChecksums.every((h, i) => h !== frozen.inputChecksums[i]), "kontakten staar i run-identiteten paa hver etape");
   const rows = await buildSnapshotRows({ raceId: RACE_6912.id, recorder: on.recorder });
