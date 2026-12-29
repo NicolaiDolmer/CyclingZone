@@ -32,9 +32,17 @@
 // løbs-listen (withSeniorSquadScope), så et ungdomsløb aldrig bliver en kandidat
 // og aldrig hentes race_results for. I dag er hvert løb 'senior' (kolonnens
 // DEFAULT), så udbetalingen er bit-identisk.
+//
+// #3316: en aftale udbetaler KUN for løb i sine egne sæsoner (start_season til
+// expires_after_season). Ved sæsonskiftet fornyes aftalerne, mens den gamle sæson
+// stadig er den aktive, så et tick midt i skiftet så tidligere den NYE aftale som
+// 'active' og betalte dens løbspenge og bonus for den gamle sæsons løb. Aftalen
+// vælges derfor efter løbets sæson, og en aftale, der er udløbet midt i skiftet,
+// gælder stadig for sine egne løb.
 
 import { FINANCE_ACTOR_TYPE, FINANCE_REASON, FINANCE_RELATED_ENTITY } from "./economyConstants.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
+import { readAll } from "./readAll.ts";
 import { fetchAllRows } from "./supabasePagination.js";
 import { getRaceResultsSnapshot, setRaceResultsSnapshot } from "./raceResultsSnapshotCache.js";
 import { notifyTeamOwner } from "./notificationService.js";
@@ -47,30 +55,79 @@ import { withSeniorSquadScope } from "./squads.js";
 // og genindføre præcis den fejl vi fjerner her.
 const KEY_PAGE_SIZE = 1000;
 
-// Hent alle allerede-bogførte sponsor-idempotency-nøgler for sæsonen.
+// Hent alle allerede-bogførte sponsor-idempotency-nøgler for sæsonen, og hvor meget
+// resultat-bonus hvert hold har fået i den (#3316: loftet pr. sæson).
 //
 // `.order()` er IKKE valgfri: offset-pagination over et uordnet resultatsæt er
 // udefineret i Postgres — to queries kan give hver sin rækkefølge, og så kan en
 // nøgle hoppe mellem sider og blive sprunget helt over. Den oversprungne nøgle
 // falder tilbage på 23505-stien vi fjerner her. idempotency_key er unik, så den
 // er en totalordning og dermed et stabilt paginerings-anker.
-export async function fetchPaidSponsorKeys(seasonId, supabase) {
-  const paid = new Set();
+export async function fetchPaidSponsorLedger(seasonId, supabase) {
+  const paidKeys = new Set();
+  const bonusPaidByTeam = {};
   for (let from = 0; ; from += KEY_PAGE_SIZE) {
     const { data, error } = await supabase
       .from("finance_transactions")
-      .select("idempotency_key")
+      .select("idempotency_key, type, team_id, amount")
       .eq("season_id", seasonId)
       .in("type", ["sponsor_race_day", "sponsor_result_bonus"])
       .order("idempotency_key", { ascending: true })
       .range(from, from + KEY_PAGE_SIZE - 1);
     if (error) throw new Error(`finance_transactions: ${error.message}`);
     for (const row of data || []) {
-      if (row?.idempotency_key) paid.add(row.idempotency_key);
+      // #3316: siderne hentes med offset, så en række kan komme på to sider, når en ny
+      // postering lander imellem. Nøglen er set → beløbet er talt.
+      if (!row?.idempotency_key || paidKeys.has(row.idempotency_key)) continue;
+      paidKeys.add(row.idempotency_key);
+      if (row.type === "sponsor_result_bonus" && row.team_id) {
+        bonusPaidByTeam[row.team_id] = (bonusPaidByTeam[row.team_id] || 0) + (Number(row.amount) || 0);
+      }
     }
     if ((data?.length || 0) < KEY_PAGE_SIZE) break;
   }
-  return paid;
+  return { paidKeys, bonusPaidByTeam };
+}
+
+// #3316: aftalerne, der gjaldt i løbets sæson. 'expired' er med, fordi skiftet
+// udløber dem, før sæsonens sidste løb nødvendigvis er gjort op; 'pending' og
+// 'replaced' har aldrig gældt. Der er højst én aftale pr. hold pr. sæson; skulle
+// der alligevel være to, vinder den aktive.
+//
+// renewalStarted: er skiftet til en senere sæson begyndt? Så er tælleren
+// results_bonus_paid muligvis allerede nulstillet til den nye sæson (#4515).
+async function loadContractsForSeason(seasonId, supabase) {
+  const { data: season, error: seasonError } = await supabase
+    .from("seasons").select("number").eq("id", seasonId).maybeSingle();
+  if (seasonError) throw new Error(`seasons: ${seasonError.message}`);
+  const seasonNumber = season?.number;
+  if (!Number.isInteger(seasonNumber)) {
+    throw new Error(`sponsor payout: season ${seasonId} has no number`);
+  }
+
+  // activated_at (#3316): NULL for aftaler aktiveret ved et sæsonskifte, sat for
+  // dem, der blev valgt midt i en sæson.
+  const contracts = await readAll(() => supabase
+    .from("sponsor_contracts")
+    .select("id, team_id, sponsor_name, per_race_day_rate, bonus_clauses, results_bonus_paid, activated_at, status")
+    .in("status", ["active", "expired"])
+    .lte("start_season", seasonNumber)
+    .gte("expires_after_season", seasonNumber));
+
+  const contractsByTeam = {};
+  for (const c of contracts) {
+    if (!contractsByTeam[c.team_id] || c.status === "active") contractsByTeam[c.team_id] = c;
+  }
+
+  const { data: later, error: laterError } = await supabase
+    .from("sponsor_contracts")
+    .select("id")
+    .eq("status", "active")
+    .gt("start_season", seasonNumber)
+    .limit(1);
+  if (laterError) throw new Error(`sponsor_contracts: ${laterError.message}`);
+
+  return { contractsByTeam, renewalStarted: (later || []).length > 0 };
 }
 
 // #3316: er dette holds resultat i DETTE løb tidsmæssigt kvalificeret til at
@@ -202,28 +259,24 @@ export async function payRaceDaySponsorsToDate(seasonId, supabase, opts = {}) {
   if (racesError) throw new Error(racesError.message);
   if (!races?.length) return { credited: 0, result_bonuses: 0 };
 
-  // #3316: activated_at tilføjet — NULL for de ~200 season-start-aktiverede
-  // kontrakter (uændret, ingen filtrering), sat for mid-season-aktiverede.
-  const { data: contracts, error: contractsError } = await supabase
-    .from("sponsor_contracts")
-    .select("id, team_id, sponsor_name, per_race_day_rate, bonus_clauses, results_bonus_paid, activated_at")
-    .eq("status", "active");
-  if (contractsError) throw new Error(contractsError.message);
-
-  const contractsByTeam = Object.fromEntries(
-    (contracts || []).map((c) => [c.team_id, c])
-  );
+  const { contractsByTeam, renewalStarted } = await loadContractsForSeason(seasonId, supabase);
 
   // #3123: allerede-bogførte nøgler, så vi ikke genforsøger dem mod DB'en.
-  const paidKeys = await fetchPaidSponsorKeys(seasonId, supabase);
+  const { paidKeys, bonusPaidByTeam } = await fetchPaidSponsorLedger(seasonId, supabase);
 
   // Resterende resultat-loft pr. hold (results_cap-klausul − allerede udbetalt).
   // Holdes i memory gennem sweepen og persisteres pr. kreditering.
+  //
+  // #3316: sæsonens egne posteringer er gulvet for, hvad der er brugt. Når skiftet
+  // er begyndt, hører tælleren på en flerårig aftale til den NYE sæson; så gælder
+  // posteringerne alene, og tælleren skrives ikke (se nedenfor).
   const remainingCapByTeam = {};
-  for (const c of contracts || []) {
+  for (const c of Object.values(contractsByTeam)) {
     const cap = Number((c.bonus_clauses || []).find((cl) => cl.type === "results_cap")?.amount);
     if (Number.isFinite(cap) && cap > 0) {
-      remainingCapByTeam[c.team_id] = Math.max(cap - (Number(c.results_bonus_paid) || 0), 0);
+      const counted = renewalStarted ? 0 : Number(c.results_bonus_paid) || 0;
+      const used = Math.max(bonusPaidByTeam[c.team_id] || 0, counted);
+      remainingCapByTeam[c.team_id] = Math.max(cap - used, 0);
     }
   }
 
@@ -378,11 +431,17 @@ export async function payRaceDaySponsorsToDate(seasonId, supabase, opts = {}) {
       // race-granularitet).
       if (Number.isFinite(remainingCapByTeam[b.teamId])) {
         remainingCapByTeam[b.teamId] = Math.max(remainingCapByTeam[b.teamId] - b.amount, 0);
+        // #3316: et gammelt løb må ikke bruge af den nye sæsons loft.
+        if (renewalStarted) continue;
         const contract = contractsByTeam[b.teamId];
+        // #3316: skriv kun, hvis tælleren stadig er den, vi læste. Har skiftet nulstillet
+        // den undervejs, må den gamle sæsons forbrug ikke skrives på det nye loft;
+        // posteringerne holder den gamle sæson under loftet.
         const { error: capError } = await supabase
           .from("sponsor_contracts")
           .update({ results_bonus_paid: (Number(contract.results_bonus_paid) || 0) + b.amount })
-          .eq("id", contract.id);
+          .eq("id", contract.id)
+          .eq("results_bonus_paid", Number(contract.results_bonus_paid) || 0);
         if (capError) throw new Error(capError.message);
         contract.results_bonus_paid = (Number(contract.results_bonus_paid) || 0) + b.amount;
       }

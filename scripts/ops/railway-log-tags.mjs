@@ -79,7 +79,7 @@ function assertRuntimePathsExist(root) {
 function walk(target, out) {
   const stat = fs.statSync(target);
   if (stat.isFile()) {
-    if (/\.(mjs|js)$/.test(target) && !/\.test\.(mjs|js)$/.test(target)) out.push(target);
+    if (/\.(mjs|js|ts)$/.test(target) && !/\.test\.(mjs|js|ts)$/.test(target)) out.push(target);
     return out;
   }
   for (const entry of fs.readdirSync(target, { withFileTypes: true })) {

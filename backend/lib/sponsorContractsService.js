@@ -20,6 +20,9 @@
 //     til seasons.id), IKKE et nummer → resolv forrige sæsons id først.
 import { renownTarget } from "./renownEngine.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { readAll, readAllIn } from "./readAll.ts";
+import { applyHumanTeamFilter } from "./humanTeamFilter.js";
+import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { generateOffers, FULL_CALENDAR_DAYS, guaranteedFractionForLength } from "./sponsorOffers.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { notifyTeamOwner } from "./notificationService.js";
@@ -629,7 +632,7 @@ export async function acceptOffer({ supabase, teamId, upcomingSeasonNumber, vari
 //   - per_race_day_rate genberegnes mod holdets EGEN etape-divisor for
 //     INDEVÆRENDE sæson (samme #2913-mønster som expireAndRenewContracts'
 //     default-fornyelse) — ikke pick-tidens FULL_CALENDAR_DAYS-fallback.
-export async function acceptOfferImmediately({ supabase, teamId, seasonNumber, variant }) {
+export async function acceptOfferImmediately({ supabase, teamId, seasonNumber, variant, now = new Date() }) {
   const offers = await getOffers({ supabase, teamId, seasonNumber });
   const chosen = offers.find((o) => o.variant === variant);
   if (!chosen) throw new Error(`Ukendt variant: ${variant}`);
@@ -678,7 +681,7 @@ export async function acceptOfferImmediately({ supabase, teamId, seasonNumber, v
     // #4376: den division tilbuddet blev prissat mod. loadRenownTargetValue laeste
     // netop denne vaerdi da tilbuddet blev genereret ovenfor.
     signed_division: teamRow?.division ?? null,
-    activated_at: new Date().toISOString(),
+    activated_at: now.toISOString(),
   };
   const { data, error } = await supabase
     .from("sponsor_contracts")
@@ -900,7 +903,12 @@ async function resetResultsBonusCap({ supabase, contract }) {
 // gamle ('expired') og AKTIVÉR holdets pending valg (flip pending->active) med
 // per-etape-rate mod holdets reelle etape-divisor (#2913) + signing bonus. Hvis
 // ingen matchende pending findes: opret default 'safe'-kontrakt (#2914).
-export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamIds }) {
+//
+// activatedAt (#3316): sættes kun, når fornyelsen sker EFTER skiftet
+// (renewContractAfterSwitch). Så gælder samme regel som for et valg midt i sæsonen:
+// ingen løbspenge bagud. Selve skiftet lader den være NULL.
+export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamIds, activatedAt = null }) {
+  const activation = activatedAt ? { activated_at: activatedAt } : {};
   // Ét opslag for divisorer + holdenes nye pulje/tier (komprimeringen har kørt
   // FØR transitionen, jf. drejebogen — teams bærer S2-værdierne her).
   const stageCounts = await loadSeasonStageCounts({ supabase, seasonNumber: newSeasonNumber });
@@ -945,15 +953,18 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
       // Aktivér managerens valg: pending -> active, MED genberegnet
       // per_race_day_rate mod holdets etape-divisor (#2589 + #2913).
       const perRaceDayRate = recomputeActivationRate(pending, divisor);
-      const { error } = await supabase
-        .from("sponsor_contracts")
-        .update({ status: "active", per_race_day_rate: perRaceDayRate })
-        .eq("id", pending.id);
-      if (error) throw error;
+      // Bonussen udbetales FØR aftalen bliver aktiv. En aktiv aftale springes over af
+      // næste kørsel, så et stop imellem ville ellers koste holdet bonussen. Nøglen pr.
+      // aftale sikrer, at den kun udbetales én gang.
       await creditSigningBonus({
         supabase,
         contract: { ...pending, per_race_day_rate: perRaceDayRate },
       });
+      const { error } = await supabase
+        .from("sponsor_contracts")
+        .update({ status: "active", per_race_day_rate: perRaceDayRate, ...activation })
+        .eq("id", pending.id);
+      if (error) throw error;
       continue;
     }
 
@@ -997,6 +1008,7 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
       // rykkede op/ned får dermed et divisions-tillæg (gulv+50%) i stedet for at
       // aftalen tavst låser den nye divisions fulde base.
       signed_division: priceDivision,
+      ...activation,
     };
     const { error } = await supabase
       .from("sponsor_contracts")
@@ -1005,4 +1017,92 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
       .single();
     if (error) throw error;
   }
+}
+
+// ─── #3316: hold, som skiftets fornyelse ikke nåede ──────────────────────────
+//
+// Skiftet fornyer én gang, for den holdliste det henter ved start. Et hold, der først
+// vælger en etårig aftale bagefter, eller som var frosset og vender tilbage, stod derfor
+// med en 'active' aftale for en gammel sæson. Den udbetaler intet (en aftale betaler kun
+// for sine egne sæsoner), og den spærrede samtidig for et nyt valg til sæsonen efter.
+// Holdet får her, hvad skiftet ville have givet: sit eget valg for sæsonen, ellers
+// standardaftalen. Garantibeløbet udbetales ikke her; kun løbspenge fra nu af.
+
+async function renewContractAfterSwitch({ supabase, teamId, seasonNumber, now }) {
+  await expireAndRenewContracts({
+    supabase, newSeasonNumber: seasonNumber, teamIds: [teamId], activatedAt: now.toISOString(),
+  });
+}
+
+/**
+ * Kører sammen med den faste udbetaling i den aktive sæson. Finder hold, hvis aftale er
+ * løbet ud, uden at en ny har afløst den. Det gælder også, når en tidligere kørsel nåede at
+ * udløbe den gamle aftale, men fejlede før den nye: så prøver næste kørsel igen.
+ * Et hold, der aldrig har haft en aftale, vælger stadig selv (getNegotiationState,
+ * immediate). Frosne hold og testkonti er ikke med.
+ */
+export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, now = new Date() }) {
+  if (!Number.isInteger(seasonNumber)) throw new Error("sponsor catch-up: season has no number");
+  const active = await readAll(() => supabase
+    .from("sponsor_contracts")
+    .select("id, team_id, start_season, expires_after_season")
+    .eq("status", "active"));
+  // Er skiftet til næste sæson begyndt at forny, er det skiftets opgave.
+  if (active.some((c) => Number(c.start_season) > seasonNumber)) {
+    return { renewed: 0, failed: 0, skipped: "season_switch_running" };
+  }
+
+  const activeByTeam = new Map(active.map((c) => [c.team_id, c]));
+  const teams = await readAll(() => applyHumanTeamFilter(supabase.from("teams").select("id")));
+  const uncovered = teams.map((t) => t.id).filter((id) => !contractCoversSeason(activeByTeam.get(id), seasonNumber));
+  if (!uncovered.length) return { renewed: 0, failed: 0 };
+
+  const withoutActive = uncovered.filter((id) => !activeByTeam.has(id));
+  const ended = withoutActive.length ? await readAllIn(withoutActive, "team_id", () => supabase
+    .from("sponsor_contracts")
+    .select("id, team_id, expires_after_season")
+    .eq("status", "expired")) : [];
+  const hadContract = new Set(ended.map((c) => c.team_id));
+  // Er aftalen for DENNE sæson udløbet, er skiftet netop nået til holdet: det giver selv den nye.
+  for (const c of ended) if (contractCoversSeason(c, seasonNumber)) hadContract.delete(c.team_id);
+
+  let renewed = 0;
+  let failed = 0;
+  for (const teamId of uncovered) {
+    if (!activeByTeam.has(teamId) && !hadContract.has(teamId)) continue;
+    try {
+      await renewContractAfterSwitch({ supabase, teamId, seasonNumber, now });
+      renewed += 1;
+    } catch (/** @type {any} */ error) {
+      failed += 1;
+      console.error("[sponsor-catch-up] renewal failed for team:", teamId, error?.message || error);
+      captureException(error, { tags: { flow: "sponsor-catch-up", stage: "renew" }, teamId });
+    }
+  }
+  return { renewed, failed };
+}
+
+/**
+ * Et frosset hold tøs op: giv det en aftale for den aktive sæson, også når det slet ingen
+ * har. Kaster ved fejl (se thawTeam).
+ */
+export async function ensureSponsorForReturningTeam({ supabase, teamId, now = new Date() }) {
+  const season = await loadSingleActiveSeason(supabase, { select: "id, number", tag: "sponsor-returning-team" });
+  const seasonNumber = season?.number;
+  if (!Number.isInteger(seasonNumber)) return { skipped: "no_active_season" };
+  const active = await getActiveContract({ supabase, teamId });
+  if (contractCoversSeason(active, seasonNumber)) return { skipped: "already_covered" };
+  await renewContractAfterSwitch({ supabase, teamId, seasonNumber, now });
+  return { renewed: true };
+}
+
+/**
+ * Optøningen: aftalen FØRST, så holdet. Fejler aftalen, er holdet stadig frosset, og admin
+ * kan prøve igen. Omvendt ville et hold uden tidligere aftaler stå optøet uden sponsor,
+ * og eftertjekket rører det ikke, fordi det ligner et hold, der selv skal vælge.
+ */
+export async function thawTeam({ supabase, teamId, now = new Date() }) {
+  await ensureSponsorForReturningTeam({ supabase, teamId, now });
+  const { error } = await supabase.from("teams").update({ is_frozen: false }).eq("id", teamId);
+  if (error) throw error;
 }
