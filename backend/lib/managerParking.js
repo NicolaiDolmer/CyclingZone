@@ -47,6 +47,7 @@ import { fillComebackSquad } from "./comebackSquad.js";
 import { isMissingBoardComebackColumn } from "./boardComebackSchema.js";
 import { isDormantManager } from "./managerActivity.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { readAll } from "./readAll.ts";
 import { captureException } from "./sentry.js";
 import { computeIsPro } from "./entitlement.js";
 import { resolveReturningPlacement } from "./returningPlacement.js";
@@ -519,11 +520,12 @@ export function staffLeavesAtSwitch(team) {
  * @returns {Promise<number>} antal opsagte
  */
 export async function releaseStaffOfParkedTeams({ supabase, firedSeason = null }) {
+  // pagination-safe: listen læses side for side af readAll, og genlæsningen er ét hold (unikt id).
   const parkedTeams = () => supabase
     .from("teams").select("id")
     .eq("is_ai", false).eq("is_bank", false).eq("is_test_account", false).eq("is_frozen", false)
     .not("parked_at", "is", null).is("next_season_signup_at", null);
-  const parked = await fetchAllRows(() => parkedTeams().order("id"));
+  const parked = await readAll(parkedTeams);
   let released = 0;
   for (const { id } of parked) {
     // Læst igen lige før: en manager kan være kommet tilbage, siden listen blev hentet.

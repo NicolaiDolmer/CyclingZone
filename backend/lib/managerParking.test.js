@@ -114,6 +114,11 @@ function makeFakeDb({ teams = [], users = [], subscriptions = [], appConfig = []
         return chain;
       },
       order() { return chain; },
+      gt(col, val) { filters.push((row) => row[col] > val); return chain; },
+      limit(count) {
+        const result = run();
+        return Promise.resolve({ ...result, data: result.data.sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, count) });
+      },
       maybeSingle() {
         const result = run();
         return Promise.resolve({ data: result.data[0] ?? null, error: null });
