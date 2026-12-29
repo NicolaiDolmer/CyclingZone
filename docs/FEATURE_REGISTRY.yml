@@ -1097,6 +1097,8 @@ features:
     state: building
     ssot: docs/ASSISTANT_RULES.md
     epic: 7880
+    decision: goer-faerdigt
+    decide_by: 2027-01-26
     verified: 2026-12-29
     note: "Slukket (app_config-nøgle saved_lineup_7880). Startopstilling og udtag aldrig kan kun hentes og gemmes på serveren."
 
