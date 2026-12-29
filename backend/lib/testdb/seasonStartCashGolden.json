@@ -90,33 +90,33 @@
    ]
   },
   "emergencyClamped": {
-   "balance": -171294,
+   "balance": -168517,
    "rows": [
-    ["sponsor", 434278],
+    ["sponsor", 436803],
     ["salary", -600000],
-    ["interest", -15572]
+    ["interest", -15320]
    ]
   },
   "emergencyNoHeadroom": {
-   "balance": -153084,
+   "balance": -149688,
    "rows": [
-    ["sponsor", 429015],
+    ["sponsor", 432102],
     ["salary", -500000],
-    ["interest", -12099],
+    ["interest", -11790],
     ["staff_salary", -20000]
    ]
   },
   "negativeNoWages": {
-   "balance": -524844,
+   "balance": -520986,
    "rows": [
-    ["sponsor", 422869],
-    ["interest", -47713]
+    ["sponsor", 426376],
+    ["interest", -47362]
    ]
   },
   "loans": {
-   "balance": 595839,
+   "balance": 599627,
    "rows": [
-    ["sponsor", 415839],
+    ["sponsor", 419627],
     ["salary", -20000]
    ]
   },
@@ -252,36 +252,36 @@
    ]
   },
   "emergencyClamped": {
-   "balance": -191294,
+   "balance": -188517,
    "rows": [
-    ["sponsor", 434278],
+    ["sponsor", 436803],
     ["salary", -600000],
-    ["interest", -15572],
+    ["interest", -15320],
     ["upkeep", -20000]
    ]
   },
   "emergencyNoHeadroom": {
-   "balance": -173084,
+   "balance": -169688,
    "rows": [
-    ["sponsor", 429015],
+    ["sponsor", 432102],
     ["salary", -500000],
-    ["interest", -12099],
+    ["interest", -11790],
     ["upkeep", -20000],
     ["staff_salary", -20000]
    ]
   },
   "negativeNoWages": {
-   "balance": -544844,
+   "balance": -540986,
    "rows": [
-    ["sponsor", 422869],
-    ["interest", -47713],
+    ["sponsor", 426376],
+    ["interest", -47362],
     ["upkeep", -20000]
    ]
   },
   "loans": {
-   "balance": 575839,
+   "balance": 579627,
    "rows": [
-    ["sponsor", 415839],
+    ["sponsor", 419627],
     ["salary", -20000],
     ["upkeep", -20000]
    ]
@@ -424,35 +424,35 @@
    ]
   },
   "emergencyClamped": {
-   "balance": -191294,
+   "balance": -188517,
    "rows": [
-    ["sponsor", 434278],
+    ["sponsor", 436803],
     ["salary", -600000],
-    ["interest", -15572],
+    ["interest", -15320],
     ["upkeep", -20000]
    ]
   },
   "emergencyNoHeadroom": {
-   "balance": -153084,
+   "balance": -149688,
    "rows": [
-    ["sponsor", 429015],
+    ["sponsor", 432102],
     ["salary", -500000],
-    ["interest", -12099],
+    ["interest", -11790],
     ["upkeep", -20000]
    ]
   },
   "negativeNoWages": {
-   "balance": -544844,
+   "balance": -540986,
    "rows": [
-    ["sponsor", 422869],
-    ["interest", -47713],
+    ["sponsor", 426376],
+    ["interest", -47362],
     ["upkeep", -20000]
    ]
   },
   "loans": {
-   "balance": 575839,
+   "balance": 579627,
    "rows": [
-    ["sponsor", 415839],
+    ["sponsor", 419627],
     ["salary", -20000],
     ["upkeep", -20000]
    ]
@@ -568,29 +568,29 @@
    ]
   },
   "emergencyClamped": {
-   "balance": 444278,
+   "balance": 446803,
    "rows": [
-    ["sponsor", 434278]
+    ["sponsor", 436803]
    ]
   },
   "emergencyNoHeadroom": {
-   "balance": 359015,
+   "balance": 362102,
    "rows": [
-    ["sponsor", 429015],
+    ["sponsor", 432102],
     ["staff_salary", -20000]
    ]
   },
   "negativeNoWages": {
-   "balance": -524844,
+   "balance": -520986,
    "rows": [
-    ["sponsor", 422869],
-    ["interest", -47713]
+    ["sponsor", 426376],
+    ["interest", -47362]
    ]
   },
   "loans": {
-   "balance": 615839,
+   "balance": 619627,
    "rows": [
-    ["sponsor", 415839]
+    ["sponsor", 419627]
    ]
   },
   "parked": {
@@ -708,33 +708,33 @@
    ]
   },
   "emergencyClamped": {
-   "balance": -171294,
+   "balance": -168517,
    "rows": [
-    ["sponsor", 434278],
+    ["sponsor", 436803],
     ["salary", -600000],
-    ["interest", -15572]
+    ["interest", -15320]
    ]
   },
   "emergencyNoHeadroom": {
-   "balance": -153084,
+   "balance": -149688,
    "rows": [
-    ["sponsor", 429015],
+    ["sponsor", 432102],
     ["salary", -500000],
-    ["interest", -12099],
+    ["interest", -11790],
     ["staff_salary", -20000]
    ]
   },
   "negativeNoWages": {
-   "balance": -524844,
+   "balance": -520986,
    "rows": [
-    ["sponsor", 422869],
-    ["interest", -47713]
+    ["sponsor", 426376],
+    ["interest", -47362]
    ]
   },
   "loans": {
-   "balance": 595839,
+   "balance": 599627,
    "rows": [
-    ["sponsor", 415839],
+    ["sponsor", 419627],
     ["salary", -20000]
    ]
   },

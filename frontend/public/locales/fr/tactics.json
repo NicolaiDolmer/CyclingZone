@@ -80,6 +80,12 @@
     "nothingAfter": "Aucune autre tâche ne peut suivre celle-ci.",
     "tryBreak": "Tenter l'échappée",
     "sprintTrain": "Train de sprint",
+    "rolePlan": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle.",
+    "rolePlanStages": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
+    "roleBreakOff": "Sa consigne d'échappée ne convient pas à ce rôle et est désactivée.",
+    "roleBreakOffStages": "Sa consigne d'échappée ne convient pas à ce rôle et est désactivée. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
+    "roleLeadoutOff": "Sa consigne de train de sprint ne convient pas à ce rôle et est désactivée.",
+    "roleLeadoutOffStages": "Sa consigne de train de sprint ne convient pas à ce rôle et est désactivée. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
     "notForRole": "Pas pour ce rôle.",
     "noSprintCaptain": "Aucun coureur n'a le rôle Sprinteur.",
     "trainAfterBreak": "Un coureur dans l'échappée ne peut pas lancer le sprint.",
@@ -192,6 +198,15 @@
     "remove": "Retirer l'attaque",
     "close": "Fermer",
     "blocked": "Ne rentre pas dans l'ordre de son plan sur cette étape"
+  },
+  "ifCaptain5574": {
+    "label": "Si le leader est lâché",
+    "follow": "Suivre le plan",
+    "own": "Faire sa propre course",
+    "today": "Sa propre course si le leader est lâché",
+    "allAlone": "Tous les équipiers font leur propre course si le leader est lâché. Le leader sera alors seul.",
+    "off": "\"Si le leader est lâché\" ne s'applique pas dans cette course.",
+    "noLeader": "L'équipe n'a ni leader ni Sprinteur sur cette étape, donc ce choix ne change rien."
   },
   "when7417": {
     "button": "Choisir quand",

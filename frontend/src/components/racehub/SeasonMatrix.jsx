@@ -16,7 +16,7 @@ import { riderSuitability } from "../../lib/suitability.js";
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../../lib/reloadGate.js";
 import { mobileRaceWindow, shiftMobileRaceWindow } from "../../lib/seasonMatrixMobile.ts";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
-import { fitTier, trainNowLockSummary } from "../../lib/raceHubLogic.js";
+import { fitTier, toDisplayRaceDay, trainNowLockSummary } from "../../lib/raceHubLogic.js";
 import { MIN_RACE_ENTRIES } from "../../lib/raceSelectionLogic.js"; // #6740
 import { intlLocale } from "../../lib/intlLocale.ts"; // #8781
 import { copenhagenToday, isRacePast } from "../../lib/planningWorkbench.ts"; // #8848
@@ -172,9 +172,10 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
   const riders = useMemo(() => [...(data?.riders ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [data]);
   const raceById = useMemo(() => new Map(races.map((r) => [r.id, r])), [races]);
   // Paa planlaegningssiden aabner dagens knap loebet; i en anden saeson goer den intet og lover intet.
-  const dayTitle = (raceId, index, date) => {
+  // Tallet er saesonens loebsdag (som i de andre visninger), ikke etapens nummer i loebet.
+  const dayTitle = (raceId, gameDay, date) => {
     if (onOpenRace) return t("matrix.routeGrid.openRace", { race: raceById.get(raceId)?.name ?? "" });
-    return onOpenDay ? t("matrix.dayAria", { index, date: date ?? "?" }) : undefined;
+    return onOpenDay ? t("matrix.dayAria", { index: toDisplayRaceDay(gameDay), date: date ?? "?" }) : undefined;
   };
   // #6383: Train now-låsen pr. løb (ryttere der har trænet i dag er afgjort for løbet).
   // Samme kilde og regel som udtagelsespanelet (#6139); kun ryttere med lås er låst.
@@ -530,9 +531,9 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
             {mobileWindow.days.map((day) => {
               const date = dayDatesMap.get(day.gameDay);
               return <th key={day.key} className={`border-b border-cz-border bg-cz-subtle px-1 py-1 text-center text-2xs ${capsClass} text-cz-3`}>
-                <button type="button" disabled={!onOpenRace && !(onOpenDay && date)} onClick={() => openDayColumn(selectedMobileRace.id, date)} title={dayTitle(selectedMobileRace.id, day.stageIndex, date)} className="w-full leading-tight disabled:cursor-default">
+                <button type="button" disabled={!onOpenRace && !(onOpenDay && date)} onClick={() => openDayColumn(selectedMobileRace.id, date)} title={dayTitle(selectedMobileRace.id, day.gameDay, date)} className="w-full leading-tight disabled:cursor-default">
                   <span className="block font-semibold">{date ? formatBandDate(date, embedded ? i18n.language : null) : "—"}</span>
-                  <span className="block tabular-nums">{t("matrix.mobile.gameDay", { day: day.gameDay })}</span>
+                  <span className="block tabular-nums">{t("racehub.raceDay", { day: toDisplayRaceDay(day.gameDay) })}</span>
                   {!readOnly && raceHasTrainNowLock(selectedMobileRace.id) && (
                     <span className="flex items-center justify-center gap-0.5 normal-case text-cz-warning"><LockIcon size={9} aria-hidden="true" />{t("selection.trainNowLock.columnLocked")}</span>
                   )}
@@ -665,7 +666,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
                       type="button"
                       onClick={() => openDayColumn(col.raceId, dayDatesMap.get(col.gameDay))}
                       disabled={!onOpenRace && !onOpenDay}
-                      title={dayTitle(col.raceId, col.stageIndex, dayDatesMap.get(col.gameDay))}
+                      title={dayTitle(col.raceId, col.gameDay, dayDatesMap.get(col.gameDay))}
                       className="w-full h-6 flex items-center justify-center text-3xs font-mono tabular-nums text-cz-3 enabled:hover:text-cz-accent-t enabled:hover:bg-cz-subtle"
                     >
                       {col.stageIndex}

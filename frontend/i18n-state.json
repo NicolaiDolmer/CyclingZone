@@ -3584,7 +3584,7 @@
           "status": "reviewed"
         },
         "notif.transfer.swapCompleted.message": {
-          "srcHash": "4eec8ba506e55f50",
+          "srcHash": "d58b477df55bf33e",
           "status": "reviewed"
         },
         "notif.transfer.swapCompleted.messageDeferred": {
@@ -3814,6 +3814,34 @@
         "sponsor.explanation.variable": {
           "srcHash": "1c08c07849c54bbb",
           "status": "reviewed"
+        },
+        "notif.riderArrived.messageSenior": {
+          "srcHash": "b65e97159d1598e1",
+          "status": "machine"
+        },
+        "notif.riderArrived.messageU23": {
+          "srcHash": "2892b0f6ad830bdb",
+          "status": "machine"
+        },
+        "notif.riderArrived.messageJunior": {
+          "srcHash": "f5722c2e90f69013",
+          "status": "machine"
+        },
+        "notif.transfer.completed.messageBuyer": {
+          "srcHash": "432829474f2a2995",
+          "status": "machine"
+        },
+        "notif.transfer.completed.messageBuyerDeferred": {
+          "srcHash": "e875bd54cd2bc439",
+          "status": "machine"
+        },
+        "notif.auction.wonMessage": {
+          "srcHash": "bc9cfef395cae1ff",
+          "status": "machine"
+        },
+        "notif.auction.wonMessageDeferred": {
+          "srcHash": "dda8ed0b6c1cda30",
+          "status": "machine"
         }
       },
       "banners": {
@@ -24331,6 +24359,34 @@
         },
         "detail.breakaway.legacyLabel": {
           "srcHash": "5284c91dfbcc19bc",
+          "status": "reviewed"
+        },
+        "tacticsButton.set": {
+          "srcHash": "997175ceb98e67a2",
+          "status": "reviewed"
+        },
+        "tacticsButton.saved": {
+          "srcHash": "665b578f31c6ad87",
+          "status": "reviewed"
+        },
+        "tacticsButton.captain": {
+          "srcHash": "604232d1767b025a",
+          "status": "reviewed"
+        },
+        "tacticsButton.riders": {
+          "srcHash": "9b7deaa4d44ce3ae",
+          "status": "reviewed"
+        },
+        "tacticsButton.loading": {
+          "srcHash": "0a8e74a4c9755903",
+          "status": "reviewed"
+        },
+        "tacticsButton.forStage": {
+          "srcHash": "114575bc02ec7c93",
+          "status": "reviewed"
+        },
+        "tacticsButton.locks": {
+          "srcHash": "8e3deb2b771a75ae",
           "status": "reviewed"
         }
       },

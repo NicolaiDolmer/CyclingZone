@@ -80,6 +80,12 @@
     "nothingAfter": "Na deze taak kan geen andere taak meer komen.",
     "tryBreak": "Vlucht proberen",
     "sprintTrain": "Sprinttrein",
+    "rolePlan": "Zijn oude taak past niet bij deze rol. Hij krijgt het voorgestelde plan van de rol.",
+    "rolePlanStages": "Zijn oude taak past niet bij deze rol. Hij krijgt het voorgestelde plan van de rol. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
+    "roleBreakOff": "Zijn opdracht voor de vlucht past niet bij deze rol en staat uit.",
+    "roleBreakOffStages": "Zijn opdracht voor de vlucht past niet bij deze rol en staat uit. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
+    "roleLeadoutOff": "Zijn opdracht voor de sprinttrein past niet bij deze rol en staat uit.",
+    "roleLeadoutOffStages": "Zijn opdracht voor de sprinttrein past niet bij deze rol en staat uit. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
     "notForRole": "Niet voor deze rol.",
     "noSprintCaptain": "Geen renner heeft de rol Sprinter.",
     "trainAfterBreak": "Een renner in de vlucht kan de sprint niet aantrekken.",
@@ -192,6 +198,15 @@
     "remove": "Aanval verwijderen",
     "close": "Sluiten",
     "blocked": "Past niet in de volgorde van zijn plan in deze etappe"
+  },
+  "ifCaptain5574": {
+    "label": "Als de kopman gelost is",
+    "follow": "Volg het plan",
+    "own": "Rijd je eigen koers",
+    "today": "Eigen koers als de kopman gelost is",
+    "allAlone": "Alle knechten rijden hun eigen koers als de kopman gelost is. Dan is de kopman alleen.",
+    "off": "\"Als de kopman gelost is\" geldt niet in deze koers.",
+    "noLeader": "De ploeg heeft in deze etappe geen kopman en geen Sprinter, dus de keuze maakt geen verschil."
   },
   "when7417": {
     "button": "Kies wanneer",

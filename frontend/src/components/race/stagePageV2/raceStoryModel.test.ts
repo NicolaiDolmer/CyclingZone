@@ -313,6 +313,39 @@ test("replay: hele etapen pr. km; fronten er udbruddet med din rytter, feltet st
   assert.ok(pel && pel.km != null && pel.km < 30 && pel.km > 25, `feltet paa km ${pel?.km}`);
 });
 
+test("replay: er alle samlet i én gruppe, foerer den; den kan ikke vaere efter nogen", () => {
+  // Udbruddet er hentet, og naeste maaling af feltet er foerst, naar et nyt angreb er koert.
+  const s = story([
+    ev(0, "stage_start", { exact_km: 0, exact_time: 0, distance_km: 100, field_count: 12, profile_type: "hilly" }),
+    ev(20, "breakaway_formed", { group_id: "breakaway-0", rider_ids: ["m1", "b1"], exact_km: 20, exact_time: 1800 }),
+    ev(30, "gap_update", { group_id: "peloton-0", gap_seconds: 90, exact_km: 30, exact_time: 2790 }),
+    ev(50, "group_merged", { group_id: "breakaway-0", into_group_id: "peloton-0", rider_ids: ["m1", "b1"], exact_km: 50, exact_time: 4500 }),
+    ev(80, "breakaway_formed", { group_id: "breakaway-1", rider_ids: ["b2"], exact_km: 80, exact_time: 7200 }),
+    ev(90, "gap_update", { group_id: "peloton-0", gap_seconds: 60, exact_km: 90, exact_time: 8160 }),
+    ev(100, "finish", { win_type: "solo", exact_km: 100, exact_time: 9000 }),
+  ]);
+  const frames = wholeStageFrames(s);
+  assert.ok((frameAt(frames, 60)?.groups[0].gap_s ?? 0) > 0, "loggens naermeste maalinger giver et hul her");
+  const [only, ...others] = replayGroupsAt(s, frames, 60, cast());
+  assert.equal(others.length, 0);
+  assert.deepEqual([only.front, only.gapS, only.km], [true, 0, 60]);
+  const later = replayGroupsAt(s, frames, 90, cast());
+  assert.equal(later.find((g) => g.groupId === "peloton-0")?.front, false, "med et nyt udbrud foran er feltet stadig bagved");
+});
+
+test("replay: er nogen koert vaek siden den seneste hele kilometer, foerer feltet ikke", () => {
+  // Rytteren koerer ved km 80,2. Billedet er fra km 80, hvor alle endnu er samlet.
+  const s = story([
+    ev(0, "stage_start", { exact_km: 0, exact_time: 0, distance_km: 100, field_count: 12, profile_type: "hilly" }),
+    ev(80.2, "breakaway_formed", { group_id: "breakaway-1", rider_ids: ["b2"], exact_km: 80.2, exact_time: 7218 }),
+    ev(90, "gap_update", { group_id: "peloton-0", gap_seconds: 60, exact_km: 90, exact_time: 8160 }),
+    ev(100, "finish", { win_type: "solo", exact_km: 100, exact_time: 9000 }),
+  ]);
+  const at = (km: number) => replayGroupsAt(s, wholeStageFrames(s), km, cast()).find((g) => g.groupId === "peloton-0");
+  assert.equal(at(80)?.front, true);
+  assert.equal(at(80.6)?.front, false);
+});
+
 test("Final 5 km: tidsmodel fra foererlinjen; foereren paa 5 km-skiltet ved t0 og paa stregen ved tLeaderEnd", () => {
   const s = story();
   const data = finaleData(s);
@@ -988,4 +1021,24 @@ test("curateMoments: afstands-linjens front er udbruddet kun naar udbruddet foer
   const gaps = curateMoments(s, cast()).filter((l) => l.kind === "gap");
   assert.ok(gaps.length > 0, "forudsaetning: hul-linjen findes uden et udbrud");
   for (const g of gaps) assert.equal(g.data.front, "lead", "feltet foerer: gruppen forrest, aldrig udbruddet");
+});
+
+test("#6350: samles tre grupper paa samme sted, er alle ryttere med i den, de ender i, frem til naeste maaling", () => {
+  // Loebets raekkefoelge: "bag" op til "aa", og saa hele "aa" op til feltet. Alle tre moedes ved km 46.
+  const at = (km: number, exact_km: number, type: string, params: Record<string, unknown>) => ev(km, type, { exact_km, exact_time: exact_km * 90, ...params });
+  const story = asStory(buildRaceStory({ timelineVersion: 2, events: [
+    at(0, 0, "stage_start", { distance_km: 100, field_count: 8, profile_type: "hilly" }),
+    at(30, 25, "peloton_splits", { group_id: "aa", source_group_id: "peloton-0", rider_ids: ["a1", "a2", "b1"], gap_seconds: 30 }),
+    at(30, 28, "peloton_splits", { group_id: "bag", source_group_id: "aa", rider_ids: ["b1"], gap_seconds: 30 }),
+    at(40, 40, "gap_update", { group_id: "aa", gap_seconds: 30 }), at(40, 40, "gap_update", { group_id: "bag", gap_seconds: 60 }),
+    at(50, 46, "group_merged", { group_id: "bag", into_group_id: "aa", rider_ids: ["b1"] }),
+    at(50, 46, "group_merged", { group_id: "aa", into_group_id: "peloton-0", rider_ids: ["a1", "a2", "b1"] }),
+    at(60, 60, "breakaway_formed", { group_id: "breakaway-0", rider_ids: ["f1"] }), at(60, 60, "gap_update", { group_id: "peloton-0", gap_seconds: 20 }),
+    at(100, 100, "finish", {}),
+  ] as never })) as RaceStory;
+  for (const km of [47, 49, 55]) {
+    const members = groupMembersAt(story, km);
+    assert.deepEqual([...members.keys()], ["peloton-0"], `km ${km}`);
+    for (const rider of ["a1", "a2", "b1"]) assert.ok(members.get("peloton-0")?.riders.has(rider), `${rider} ved km ${km}`);
+  }
 });

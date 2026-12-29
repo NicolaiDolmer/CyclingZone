@@ -80,6 +80,12 @@
     "nothingAfter": "Ninguna otra tarea puede ir después de esta.",
     "tryBreak": "Intentar la escapada",
     "sprintTrain": "Tren de sprint",
+    "rolePlan": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol.",
+    "rolePlanStages": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "roleBreakOff": "Su orden de escapada no encaja con este rol y queda desactivada.",
+    "roleBreakOffStages": "Su orden de escapada no encaja con este rol y queda desactivada. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "roleLeadoutOff": "Su orden de tren de sprint no encaja con este rol y queda desactivada.",
+    "roleLeadoutOffStages": "Su orden de tren de sprint no encaja con este rol y queda desactivada. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
     "notForRole": "No para este rol.",
     "noSprintCaptain": "Ningún ciclista tiene el rol Sprinter.",
     "trainAfterBreak": "Un corredor en la escapada no puede lanzar el sprint.",
@@ -192,6 +198,15 @@
     "remove": "Quitar el ataque",
     "close": "Cerrar",
     "blocked": "No encaja en el orden de su plan en esta etapa"
+  },
+  "ifCaptain5574": {
+    "label": "Si el jefe de filas se descuelga",
+    "follow": "Seguir el plan",
+    "own": "Correr su propia carrera",
+    "today": "Carrera propia si el jefe de filas se descuelga",
+    "allAlone": "Todos los gregarios corren su propia carrera si el jefe de filas se descuelga. Entonces el jefe de filas se queda solo.",
+    "off": "\"Si el jefe de filas se descuelga\" no se aplica en esta carrera.",
+    "noLeader": "El equipo no tiene ni jefe de filas ni Sprinter en esta etapa, así que la elección no cambia nada."
   },
   "when7417": {
     "button": "Elegir cuándo",
