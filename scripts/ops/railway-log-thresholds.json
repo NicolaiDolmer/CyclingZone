@@ -33,6 +33,8 @@
     "dashboard": 10,
     "deferredTransferHealSweep": 10,
     "saleEscrow": 3,
+    "sponsor-catch-up": 3,
+    "auto-prize": 3,
     "pendingRelease8153": 3,
     "discord-config": 5,
     "discord-dm:auto-disconnect": 5,
@@ -111,6 +113,8 @@
     "email:race-digest": "#2853 (backend/lib/emailRaceDigestSweep.js): console.error naar den samlede ops-alarm (postPermanentFailureAlert til Discord) fejler efter en race-digest-mail-koersel. Best-effort - de permanente sende-fejl staar allerede i Sentry og i email_log.error, kun Discord-varslingen mangler. Lav taerskel (5), samme moenster som email:health.",
     "outage-monitor": "#6854: udfalds-vagten logger kun console.error naar env mangler (vagten koerer ikke). Én linje er nok til at melde det.",
     "cron-heartbeat": "#6858 (backend/lib/cronHeartbeat.js): console.error naar kadence-migreringen for et fast-tids-job fejler ved boot. Een linje er nok: uden migrering afviser deploy-verify raekken.",
+    "sponsor-catch-up": "#3316 (backend/lib/sponsorContractsService.js): console.error naar et hold ikke fik sin sponsoraftale i eftertjekket eller ved optoening. Eftertjekket proever igen hvert 5. min, men saa laenge faar holdet ingen loebspenge. Penge-kode: lav taerskel, saa et hold der bliver ved med at fejle ses samme dag.",
+    "auto-prize": "#3316 (backend/lib/autoPrizeSweep.js): console.error naar hele eftertjekket af sponsoraftaler fejlede i en koersel. Loebspengene udbetales stadig, og naeste koersel proever igen. Penge-kode: lav taerskel.",
     "scoutQueue": "#9160 (backend/lib/scoutQueue.js): spejder-koeen. console.error naar en start kastede (ukendt udfald, ingen requeue), naar forfaldne maal ikke kunne fuldfoeres, eller naar holdets lease ikke kunne slippes. Penge-kode bag en slukket kontakt (scout_queue_9160): lav taerskel.",
     "scoutSweep": "#9160 (backend/lib/scoutSweep.js): scout-sweepet. console.error naar koe-promoveringen fejlede i et sweep (proeves igen om 5 min). Lav taerskel, saa en haengende koe ses."
   },
