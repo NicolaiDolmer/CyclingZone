@@ -107,8 +107,8 @@ knapper (A/B) og fra den sene redning (C) - ikke fra en proaktiv sweep.
 
 > [#4201](https://github.com/NicolaiDolmer/CyclingZone/issues/4201) (fem spillere 24/8) +
 > [#2622](https://github.com/NicolaiDolmer/CyclingZone/issues/2622) (horisonten).
-> Kode: `backend/lib/assistantSelectionMode.js`. **Ingen tilstand er flippet** - prod står
-> på `proactive`, som er §1 ord for ord.
+> Kode: `backend/lib/assistantSelectionMode.js`. **Prod kører `late_fill` med 12 timer**
+> (læst i `app_config` 29/12). Tabellen nedenfor viser kodens defaults, hvis en nøgle mangler.
 
 Grundreglen i §1 er nu **én af tre valgbare tilstande**, sat runtime i `app_config` uden
 deploy. Kun den proaktive sweep (`runRaceEntryGenerator`) læser den; A, B, C, D og E er
@@ -123,7 +123,7 @@ uberørte, og spillerens egne knapper virker ens i alle tre.
 | Regel | Værdi | Fil |
 |---|---|---|
 | Nøgle | `assistant_selection_mode` | `app_config`, læst via `featureStage.readFlagStage` |
-| Horisont-nøgle | `assistant_late_fill_hours`, default **24** (spillernes eget forslag, #4201) | samme |
+| Horisont-nøgle | `assistant_late_fill_hours`, default **24** (spillernes eget forslag, #4201); prod **12** | samme |
 | Gyldigt interval for horisonten | 1-168 timer; uden for → default | `assistantSelectionMode.js` |
 | Fail-safe | ukendt værdi · manglende nøgle · DB-fejl · manglende `teams`-kolonne → **`proactive`** | `assistantSelectionMode.js`, `raceEntryGenerator.js` |
 | Spillerens eget valg | `teams.assistant_autopick_enabled`, default **true** | `database/2026-09-03-4201-assistant-mode.sql` (ikke applied) |
@@ -202,6 +202,26 @@ længere kolliderer med markeringen: en TILSIGTET 6/8-sluttilstand står gult og
 trup assistenten selv har fyldt tæller som fuld; det var præcis #4038's rettelse, og
 påmindelsen må ikke genindføre fejlen på en anden flade. Kontakten på Profil er synlig i alle
 tre tilstande, netop fordi påmindelsen virker i alle tre - modsat autopick-kontakten ovenfor.
+
+---
+
+## 1c. Gemt startopstilling (#7880, #6182) - under bygning, slukket
+
+> Ejer 29/12: "Ja, byg den nu". Kontakt `saved_lineup_7880`, slukket fra start. Kode:
+> `backend/lib/savedLineup7880.ts`, `backend/routes/savedLineup.ts`,
+> `database/2026-12-31-7880-saved-lineup.sql`.
+> **Indtil videre kan den kun hentes og gemmes. Ingen automatisk udtagelse bruger den endnu.**
+
+| Regel | Hvor |
+|---|---|
+| Én startopstilling pr. trup (senior, U23, junior). 1-8 pladser, hver med en rolle og en fast rytter eller åben | `team_lineups`, `team_lineup_slots` |
+| Højst én af hver særlig rolle (som `race_entries`), og en rytter står højst ét sted | samme |
+| Hele opstillingen gemmes i ét kald. Afbrydes det, er det gamle urørt | `save_team_lineup_7880` |
+| Har en anden fane gemt siden, afvises gemmet (`lineup_changed`), og intet overskrives | samme, `version` |
+| En **ny** fast rytter skal være på holdet og i truppen nu | samme |
+| En fast rytter, der senere er solgt, stoppet eller i en anden trup, bliver stående og vises som "kan ikke køre" med årsag. Han skiftes **aldrig** ud i stilhed | `loadLineup7880` |
+| Kun holdet selv kan læse og gemme, altid gennem serveren | ingen adgang for `anon`/`authenticated` |
+| Overlever sæsonskiftet uden særregel | `seasonCarryOver.js` |
 
 ---
 
@@ -640,7 +660,8 @@ et fund fra kode-gennemgangen 30/8, ikke et rapporteret symptom. Hører til
 
 Hver post er ÉN ting der mangler at blive afgjort. Ingen af dem må gættes på plads.
 
-0. **Hvilken tilstand skal prod køre?** **Retning ejer-valgt 10/9 (GDD D-034):** `late_fill`
+0. **Hvilken tilstand skal prod køre?** **Afgjort: prod kører `late_fill` med 12 timer (§1b).**
+   Delspørgsmålene til sidst i punktet er stadig åbne. Historik: **Retning ejer-valgt 10/9 (GDD D-034):** `late_fill`
    med 24 t-horisont plus synlig påmindelse før fristen (#4983); sen redning ved etape 1
    består. Selve flippet og #4201's migration er fortsat ejer-gatede prod-skridt, og
    delspørgsmålene nedenfor (sæson-transition, admin-genvej, delvis trup) er stadig åbne.
