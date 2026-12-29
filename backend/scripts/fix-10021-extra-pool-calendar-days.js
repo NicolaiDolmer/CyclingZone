@@ -43,6 +43,7 @@ export async function planFixes(supabase) {
   if (seasons.length !== 1) throw new Error("Scriptet må kun køre, når præcis én sæson er aktiv");
   const [season] = seasons;
 
+  // schema-columns-ok: overflow_season_id tilfoejes af database/2026-12-08-9307-smart-signup-z-overflow.sql (set i drift 28/12).
   const pools = await readAll(() => supabase.from("league_divisions").select("id, overflow_season_id"));
   const extra = new Set(pools.filter((pool) => pool.overflow_season_id === season.id).map((pool) => pool.id));
   const races = await readAll(() => supabase.from("races")
