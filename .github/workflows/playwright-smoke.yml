@@ -45,8 +45,8 @@ jobs:
       - name: Measure
         shell: bash
         run: |
-          npx playwright test tests/e2e/8419-planning-parity -g "delt kaptajn" --project=mobile-webkit --repeat-each=400 --retries=0 --trace=off --global-timeout=300000 --reporter=list > measure.log 2>&1 || true
-          echo "prøver kørt: $(grep -cE '^ +(✓|✘|ok|x) ' measure.log)"
-          echo "prøver fejlet: $(grep -cE '^ +(✘|x) ' measure.log)"
-          grep -E '@@@' measure.log | tail -n 400 || echo "ingen hændelser"
-          grep -E '^ +(✘|x) |^ +[0-9]+ (passed|failed|did not run)|Error:' measure.log | tail -n 60 || true
+          run() { npx playwright test tests/e2e/8419-planning-parity -g "$1" --project=mobile-webkit --repeat-each=400 --retries=0 --trace=off --global-timeout="$2" --reporter=list > "$3.log" 2>&1 || true; }
+          run "maaling en aabning" 120000 en
+          run "delt kaptajn" 100000 to
+          run "maaling rolig aabning" 100000 rolig
+          node measure-summary.mjs en.log rolig.log to.log

@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
-import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
+import { corsHeaders, installNetworkMocks, json, login, stabilizePage, TEST_USER } from "./fixtures.js";
 import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed, previewPeakBoard } from "../../src/preview/planningWorkbenchMock.ts";
 import { previewPlannerBoard } from "../../src/preview/plannerMock.js";
 
@@ -12,7 +12,7 @@ async function shot(page: Page, name: string) {
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}-${test.info().project.name}.png` });
 }
 
-async function open(page: Page, path: string, { peaks = true } = {}) {
+async function open(page: Page, path: string, { peaks = true, mode = "to" }: { peaks?: boolean; mode?: "to" | "en" | "rolig" } = {}) {
   const answer = (pattern: string, body: (url: URL) => unknown) => page.route(pattern, (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
@@ -30,40 +30,60 @@ async function open(page: Page, path: string, { peaks = true } = {}) {
   await page.route("**/rest/v1/races**", (route) => json(route, (route.request().headers().accept || "").includes("vnd.pgrst.object") ? RACE : [RACE]));
   await page.route("**/rest/v1/race_results**", (route) => json(route, []));
   await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`));
-  await login(page);
+  if (mode === "en") {
+    // Én åbning: logget ind på forhånd, ingen side før denne.
+    await page.addInitScript((user) => {
+      localStorage.setItem("sb-cycling-zone-e2e-auth-token", JSON.stringify({ access_token: "e2e-access-token", refresh_token: "e2e-refresh-token", token_type: "bearer", expires_at: 1893456000, user }));
+    }, TEST_USER);
+  } else {
+    await login(page);
+    if (mode === "rolig") await page.waitForTimeout(4000);
+  }
   await page.goto(path);
 }
 
-// Måling (#8419): skriver kun noget, når en kodefil fejler, eller siden spørger efter sig selv.
+// Måling (#8419): én linje pr. gennemløb. Må ikke merges.
+type Row = { docs: number; at: number; self: number[]; fails: string[] };
+const rows = new Map<string, Row>();
 test.beforeEach(async ({ page }, info) => {
-  const start = Date.now();
-  const id = `${info.repeatEachIndex}/${info.title.slice(0, 24)}`;
-  const recent: string[] = [];
-  let hot = false;
-  const note = (text: string, important: boolean) => {
-    const line = `@@@ ${id} +${Date.now() - start} ${text}`;
-    if (hot) return console.log(line);
-    recent.push(line);
-    if (recent.length > 60) recent.shift();
-    if (important) { hot = true; recent.forEach((entry) => console.log(entry)); }
-  };
-  const name = (url: string) => { const u = new URL(url); return u.pathname; };
-  page.on("console", (message) => { if (message.text().startsWith("@page")) note(message.text(), false); });
+  const row: Row = { docs: 0, at: 0, self: [], fails: [] };
+  rows.set(info.testId, row);
+  const path = (url: string) => new URL(url).pathname;
   page.on("request", (request) => {
-    if (request.isNavigationRequest()) note(`dokument ${name(request.url())}`, false);
-    else if (request.resourceType() === "fetch" && name(request.url()) === name(page.url())) note(`siden spoerger efter sig selv ${name(request.url())}`, true);
+    if (request.isNavigationRequest()) { row.docs += 1; row.at = Date.now(); row.fails.push(`DOK ${path(request.url())}`); }
+    else if (request.resourceType() === "fetch" && path(request.url()) === path(page.url())) row.fails.push(`SPOERGER +${Date.now() - row.at}`);
   });
-  page.on("requestfailed", (request) => {
-    if (request.url().includes("/assets/")) note(`fil fejlede ${name(request.url())} ${request.failure()?.errorText}`, false);
-  });
+  page.on("console", (message) => { if (message.text().startsWith("@imp")) row.fails.push(`${message.text().slice(5)} +${Date.now() - row.at}`); });
   await page.addInitScript(() => {
-    const say = (kind: string, text: unknown) => console.log(`@page ${kind} t=${Math.round(performance.now())} ${location.pathname} ${String(text).slice(0, 200)}`);
-    addEventListener("vite:preloadError", (event) => say("preloadError", (event as unknown as { payload?: unknown }).payload));
-    addEventListener("unhandledrejection", (event) => say("afvist", event.reason));
+    const w = window as unknown as { __czVia?: string | null; __czImp: (n: string, f: () => Promise<unknown>) => Promise<unknown> };
+    const failed = new Set<string>();
+    w.__czImp = (name, load) => {
+      const via = w.__czVia ?? "direkte";
+      const result = load();
+      result.then(
+        () => { if (failed.has(name)) console.log(`@imp OK ${name} via ${via}`); },
+        (error) => { failed.add(name); console.log(`@imp FEJL ${name} via ${via} ${String(error).slice(0, 60)}`); },
+      );
+      return result;
+    };
+    addEventListener("vite:preloadError", (event) => console.log(`@imp EVENT ${String((event as unknown as { payload?: unknown }).payload).slice(0, 110)}`));
   });
   await installNetworkMocks(page);
   await stabilizePage(page);
 });
+
+test.afterEach(async ({ page: _page }, info) => {
+  const row = rows.get(info.testId);
+  console.log(`@@@ ${JSON.stringify({ arm: info.title.slice(0, 12), nr: info.repeatEachIndex, status: info.status, forloeb: row?.fails })}`);
+});
+
+for (const mode of ["en", "rolig"] as const) {
+  test(`maaling ${mode} aabning`, async ({ page }) => {
+    await open(page, "/planning/workbench?race=wb-preview", { mode });
+    await expect(page.getByTestId("planning-workbench")).toBeVisible();
+    await page.waitForTimeout(3500);
+  });
+}
 
 test("Tilbage fra løbssiden fører til samme løb i planlægningen, også efter et skift af fane", async ({ page }) => {
   await open(page, "/planning/workbench?race=wb-rovigo");
