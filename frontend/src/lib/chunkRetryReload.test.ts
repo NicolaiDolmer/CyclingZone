@@ -296,7 +296,7 @@ test("porten åbner i samme øjeblik, genindlæsningen udskydes: redningen går 
 });
 
 // En import, siden ikke har brug for, melder selv, at dens fejl ikke kræver en genindlæsning.
-const optional = (load) => importWithoutReload(load).then(() => "hentet", () => "fejlede");
+const optional = (load: () => Promise<unknown>) => importWithoutReload(load).then(() => "hentet", () => "fejlede");
 
 test("en import, siden ikke har brug for, genindlæser ikke, og intet forsøg er brugt", async () => {
   const { state, advance, fail, untouched } = setup();
