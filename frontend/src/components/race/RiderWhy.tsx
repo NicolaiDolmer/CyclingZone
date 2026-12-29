@@ -20,17 +20,19 @@ function usePlaceText() {
 }
 
 /**
- * #8501: knappens plads i resultatlisten. "name" = efter navnet i den brede tabel; "time" = under tiden i den
- * smalle (telefon og smalle vinduer), hvor fladen går op over tiden og ned til rækkens kant (44 px, uden at gøre rækken højere);
- * "out" = til højre i en udgåets række på telefon; "under" = under navnet på telefon, når listen ingen tider har.
+ * #8501: knappens plads i resultatlisten. "name" = efter navnet i den brede liste ved siden af højre spalte;
+ * "column" = egen kolonne yderst i den smallere tabel; "time" = under tiden på telefon, hvor fladen dækker hele
+ * rækkens højde (44 px, uden at gøre rækken højere); "out" = til højre i en udgåets række på telefon;
+ * "under" = på linjen med holdet på telefon, når listen ingen tider har.
  */
-export type RiderWhyPlace = "name" | "time" | "out" | "under";
+export type RiderWhyPlace = "name" | "column" | "time" | "out" | "under";
 const IN_LIST = "relative flex-none rounded-cz px-1.5 text-xs font-semibold text-cz-accent-t hover:underline";
 const IN_LIST_PLACE: Record<RiderWhyPlace, string> = {
-  name: "-my-2 hidden min-h-11 items-center @2xl/results:inline-flex",
-  time: "-mt-4 -mb-2.5 -me-1.5 ms-auto flex min-w-11 justify-end pt-[18px] pb-2.5 font-sans @2xl/results:hidden",
-  out: "-my-2 -me-1.5 ms-auto flex min-h-11 min-w-11 items-center justify-end @min-[32rem]/results:-mt-4 @min-[32rem]/results:-mb-2.5 @min-[32rem]/results:pt-[18px] @min-[32rem]/results:pb-2.5 @2xl/results:hidden",
-  under: "-my-2.5 -ms-1.5 flex min-h-11 min-w-11 items-center @2xl/results:hidden",
+  name: "-my-2 hidden min-h-8 items-center pointer-coarse:-my-1 pointer-coarse:min-h-11 @4xl/page:@2xl/results:inline-flex",
+  column: "-mx-1.5 inline-flex min-h-8 items-center whitespace-nowrap pointer-coarse:-mt-px pointer-coarse:min-h-11",
+  time: "-mt-6 -mb-[5px] -me-1.5 ms-auto ps-0 flex min-w-11 justify-end pt-6 pb-[5px] font-sans leading-[1.25] @min-[32rem]/results:hidden",
+  out: "-my-2 -me-1.5 ms-auto flex min-h-11 min-w-11 items-center justify-end @min-[32rem]/results:hidden",
+  under: "-my-[0.9375rem] ms-auto flex min-h-11 min-w-11 items-center justify-end",
 };
 
 /** Knappen "Hvorfor?"; `place` = den står i resultatlisten. */
