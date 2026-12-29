@@ -1,4 +1,5 @@
-// #6912: de nye udbrudsregler paa bjergetaper (ejer 22/12): ét hold holder afstanden til et
+// #6912: de nye udbrudsregler. Etapeloeb, alle linjeetaper: feltet holder udbruddet paa afstand og henter det sent
+// (ejer 28/12, engine/v4/mechanics/lateCatch6912.ts). Paa bjergetaper ogsaa (ejer 22/12): ét hold holder afstanden til et
 // ufarligt udbrud, kaptajnens sidste hjaelper spares, og et hold uden ordre vurderer jagten i
 // stedet for at jage af sig selv. Reglerne selv: engine/v4/mechanics/breakawayHold6912.ts.
 //

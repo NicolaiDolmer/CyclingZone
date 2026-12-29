@@ -509,7 +509,6 @@ export const LATE_CATCH_6912_TUNING: LateCatchTuning = deepFreeze({
   startByKey: {
     flat: 200, rolling: 70, mountain: 60, high_mountain: 35, "high_mountain:long_climb": -60,
     hilly: 190, "hilly:flat_sprint": 300, "hilly:descent": 130, "hilly:long_climb": 240,
-    medium_mountain: 190, "medium_mountain:flat_sprint": 300, "medium_mountain:descent": 130, "medium_mountain:long_climb": 240,
   },
   startByKeyWeek: { flat: 160, rolling: -30, mountain: 200 },
   secondsPerKm: 4,

@@ -226,3 +226,120 @@ test("#6912 + #7884: et hold med en grund jager et angreb, aldrig sin egen rytte
   assert.equal(helpersPaid(own.state, own.ctx, "other"), true, "et andet hold jager");
   assert.equal(gapOfField(breakawayHook(off.state, off.ctx).state), 40, "slukket: ingen jagt");
 });
+
+/** Et ekstra hold uden en rytter, der kan vinde paa dagens afslutning, og med den ordre, manageren har givet. */
+function withPlainTeam(f: ReturnType<typeof attackOn>, stance: "chase" | "neutral" | "let_go", own = true) {
+  const { state, ctx, entrants } = f, field = state.groups.at(-1)!;
+  const add = (id: string, team_id: string, punch: number) => { entrants[id] = { ...entrants.h1, rider_id: id, team_id, abilities: { ...entrants.h1.abilities, punch, sprint: punch } }; state.riders[id] = { ...state.riders.h1, rider_id: id, group_id: field.id }; field.rider_ids.push(id); };
+  for (let n = 0; n < 20; n += 1) add(`s${n}`, `rival-${n}`, 60);
+  for (const id of ["o1", "o2"]) add(id, "plain", 5);
+  ctx.orders = [{ team_id: "plain", kind: TEAM_TACTICS_ORDER_KIND, params: { breakaway_stance: stance, riders: [], ...(own ? { [OWN_STANCE_6912_PARAM]: true } : {}) } }] as unknown as typeof ctx.orders;
+  return f;
+}
+
+test("#6912 + #7884: managerens Jag gaelder ogsaa et angreb fra et valgt sted, Lad gaa er et nej, og uden en grund staar holdet stille", () => {
+  const paid = (f: ReturnType<typeof attackOn>) => helpersPaid(f.state, f.ctx, "o1");
+  assert.equal(paid(withPlainTeam(attackOn("rival"), "chase")), true, "Jag vinder over holdets egen vurdering");
+  assert.equal(paid(withPlainTeam(attackOn("rival"), "neutral")), false, "ingen grund");
+  assert.equal(paid(withPlainTeam(attackOn("rival"), "chase", false)), false, "en automatisk jagt kraever en grund");
+  assert.equal(paid(withPlainTeam(attackOn("plain"), "chase")), false, "aldrig mod egen rytter");
+  const letGo = attackOn("rival");
+  letGo.ctx.orders = [{ team_id: "sprint-team", kind: TEAM_TACTICS_ORDER_KIND, params: { breakaway_stance: "let_go", riders: [], [OWN_STANCE_6912_PARAM]: true } }] as unknown as typeof letGo.ctx.orders;
+  assert.equal(helpersPaid(letGo.state, letGo.ctx), false, "Lad gaa gaelder, ogsaa for et hold med en grund");
+});
+
+test("#6912 + #7884: en truet samlet placering er en grund til at jage et angreb, men ikke paa en nedkoersel", () => {
+  const plain = (gap: number, stance: "neutral" | "let_go" = "neutral") => {
+    const f = withPlainTeam(attackOn("rival"), stance);
+    f.ctx.gcContext = standings({ o1: 0, solo: gap, spr: 60, other: 90 });
+    f.entrants.o1.role = "captain"; // klassementsrytteren; o2 er hjaelperen
+    return f;
+  };
+  assert.equal(helpersPaid(plain(20).state, plain(20).ctx, "o2"), true, "angriberen er taet paa i det samlede");
+  assert.equal(helpersPaid(plain(9000).state, plain(9000).ctx, "o2"), false, "angriberen er ufarlig");
+  assert.equal(helpersPaid(plain(20, "let_go").state, plain(20, "let_go").ctx, "o2"), false, "Lad gaa er et nej");
+  const down = attackOn("rival");
+  down.ctx.segment = { ...down.ctx.segment, kind: "descent" } as typeof down.ctx.segment;
+  assert.equal(gapOfField(breakawayHook(down.state, down.ctx).state), 40);
+});
+
+/** Klassementet med sekunderne efter foereren; alle andre er en time efter. */
+function standings(gaps: Record<string, number>) {
+  const rows = Object.entries(gaps).sort((a, b) => a[1] - b[1]);
+  return { status: "standings", stage_number: 9, leader_id: rows[0][0], threat_model: "s5", stages_remaining: 5, race_gc_stages: Array.from({ length: 14 }, (_, i) => ({ stage_number: i + 1, profile_type: "mountain", demand: { climbing: 1 } })), standings: rows.map(([rider_id, gap_seconds], i) => ({ rider_id, rank: i + 1, gap_seconds })) } as unknown as ReturnType<typeof fixture>["ctx"]["gcContext"];
+}
+
+/** Holdet "leader" har foereren og to hjaelpere og ingen chance paa etapen. Rytteren e1 i udbruddet er `gap` efter i loebet. */
+function leaderTeam(gap: number, stance: "neutral" | "let_go" = "neutral", ownBetween = false) {
+  const f = fixture("flat", { intermediate: true }), { state, ctx, entrants } = f, field = state.groups.at(-1)!;
+  for (let n = 0; n < 20; n += 1) { const id = `s${n}`; entrants[id] = { ...entrants.spr, rider_id: id, team_id: `rival-${n}`, role: "free_role" }; state.riders[id] = { ...state.riders.h1, rider_id: id }; field.rider_ids.push(id); }
+  for (const id of ["l1", "l2", "l3"]) { entrants[id] = { ...entrants.h1, rider_id: id, team_id: "leader", role: id === "l1" ? "captain" : "helper" }; state.riders[id] = { ...state.riders.h1, rider_id: id }; field.rider_ids.push(id); }
+  if (ownBetween) entrants.solo.team_id = "leader";
+  ctx.lateCatch6912 = LATE_TEST_6912;
+  ctx.gcContext = standings({ l1: 0, e1: gap, spr: 60, other: 90 });
+  ctx.orders = [{ team_id: "leader", kind: TEAM_TACTICS_ORDER_KIND, params: { breakaway_stance: stance, riders: [], [OWN_STANCE_6912_PARAM]: true } }] as unknown as typeof ctx.orders;
+  return f;
+}
+
+test("#6912 sen jagt: foererens hold forsvarer sejren mod en farlig rytter og betaler, men aldrig mod en egen rytter og aldrig med Lad gaa", () => {
+  const paid = (f: ReturnType<typeof fixture>) => ["l2", "l3"].some((id) => helpersPaid(f.state, f.ctx, id));
+  assert.equal(paid(leaderTeam(30)), true, "e1 kan vinde loebet");
+  assert.equal(paid(leaderTeam(9000)), false, "ufarligt udbrud, og ingen paa holdet kan vinde etapen");
+  assert.equal(paid(leaderTeam(30, "neutral", true)), false, "en egen rytter er foran (ejer 23/12: nej, aldrig)");
+  assert.equal(paid(leaderTeam(30, "let_go")), false, "Lad gaa er managerens nej");
+});
+
+test("#6912 sen jagt: er holdets egen rytter sat af og naesten hentet, gaelder kun managerens egen ordre igen (ejer 5/10)", () => {
+  const behind = (seconds: number, ordered: boolean) => {
+    const f = fixture("flat", { intermediate: true }), field = f.state.groups.at(-1)!;
+    f.entrants.solo.team_id = "sprint-team";
+    f.state.groups = f.state.groups.map((g) => (g.id === "solo" ? { ...g, gap_seconds: field.gap_seconds - seconds } : g));
+    f.ctx.sharedGroupTime = { ...f.ctx.sharedGroupTime!, entryGroups: f.state.groups };
+    f.ctx.lateCatch6912 = LATE_TEST_6912;
+    if (ordered) f.ctx.orders = [{ team_id: "sprint-team", kind: TEAM_TACTICS_ORDER_KIND, params: { breakaway_stance: "chase", riders: [], [OWN_STANCE_6912_PARAM]: true } }] as unknown as typeof f.ctx.orders;
+    return helpersPaid(f.state, f.ctx);
+  };
+  const near = LATE_TEST_6912.nearlyCaughtSeconds;
+  assert.equal(behind(near - 5, true), true, "naesten hentet: ordren gaelder");
+  assert.equal(behind(near + 5, true), false, "endnu ikke naesten hentet");
+  assert.equal(behind(near - 5, false), false, "uden en ordre jager holdet aldrig med en egen rytter foran");
+});
+
+test("#6912 sen jagt: er hullet lille nok, koster det kun holdet paa Jag, der koerer forrest", () => {
+  const small = (stance: "chase" | "neutral") => {
+    const f = fixture("flat");
+    f.state.groups = f.state.groups.map((g) => (g.id === "field" ? { ...g, gap_seconds: 60 } : g));
+    f.ctx.sharedGroupTime = { ...f.ctx.sharedGroupTime!, entryGroups: f.state.groups };
+    f.ctx.lateCatch6912 = LATE_TEST_6912;
+    f.ctx.orders = [{ team_id: "sprint-team", kind: TEAM_TACTICS_ORDER_KIND, params: { breakaway_stance: stance, riders: [], [OWN_STANCE_6912_PARAM]: true } }] as unknown as typeof f.ctx.orders;
+    return f;
+  };
+  assert.equal(helpersPaid(small("neutral").state, small("neutral").ctx), false, "feltet ruller, og ingen betaler");
+  assert.equal(helpersPaid(small("chase").state, small("chase").ctx), true, "Jag koster hele vejen");
+});
+
+test("#6912 sen jagt: feltet slaar ikke af, naar en favorit er koert fra det, eller naar loebets bedste er i udbruddet", () => {
+  const gapAfter = (soloGap: number, breakGap: number) => {
+    const f = fixture("flat", { intermediate: true });
+    f.state.groups = f.state.groups.map((g) => ({ ...g, gap_seconds: g.id === "field" ? 60 : g.id === "solo" ? 30 : 0 }));
+    f.ctx.sharedGroupTime = { ...f.ctx.sharedGroupTime!, entryGroups: f.state.groups };
+    f.ctx.lateCatch6912 = LATE_TEST_6912;
+    f.ctx.gcContext = standings({ spr: 100, other: 120, h1: 140, solo: soloGap, e1: breakGap, e2: 9000 });
+    return gapOfField(breakawayHook(f.state, f.ctx).state);
+  };
+  const free = gapAfter(9000, 9000);
+  assert.ok(free > 60, "ingen farlige foran: feltet slaar af");
+  assert.ok(gapAfter(105, 9000) < free, "en favorit er koert fra feltet");
+  assert.ok(gapAfter(9000, 0) < free, "loebets bedste er i udbruddet");
+});
+
+test("#6912 + #7884: holdets rytter, som feltet henter paa samme stykke, taeller stadig som foran", () => {
+  const f = fixture("flat"), { state, ctx, entrants, ceiling } = f, field = state.groups.at(-1)!, id = longAttackGroupId7884("solo", 1);
+  entrants.solo = { ...entrants.h1, rider_id: "solo", team_id: "rival" }; state.riders.solo = { ...state.riders.h1, rider_id: "solo", group_id: id };
+  entrants.b1 = { ...entrants.h1, rider_id: "b1", team_id: "sprint-team" }; state.riders.b1 = { ...state.riders.h1, rider_id: "b1" };
+  const ahead: RaceGroup = { id: "b", kind: "chase", rider_ids: ["b1"], gap_seconds: ceiling * 1.9, cohesion: 1 };
+  state.groups = [state.groups[0], { id, kind: "solo", rider_ids: ["solo"], gap_seconds: 1, cohesion: 1 }, ahead, field];
+  ctx.lateCatch6912 = LATE_TEST_6912;
+  ctx.sharedGroupTime = { ...ctx.sharedGroupTime!, entryGroups: state.groups };
+  assert.equal(helpersPaid(state, ctx), false);
+});
