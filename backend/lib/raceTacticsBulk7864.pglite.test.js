@@ -76,3 +76,15 @@ test('#5574 "Hvis kaptajnen er sat" foelger med til flere etaper; uden reglen ge
  assert.deepEqual(await stored(true),{receipt:{applied:[3,6],preserved:[],locked:[]},choices:[null,'own_race'],plans:[2,2]});
  assert.deepEqual(await stored(false),{receipt:{applied:[3,6],preserved:[],locked:[],omitted_if_captain_dropped:[rider]},choices:[null,null],plans:[2,2]});
 });
+test('#7884 "Bliv i feltet" foelger med til flere etaper; uden reglen gemmes resten, og svaret siger det',async t=>{
+ const stay=n=>{const p=plan(n);p.order.riders[0].stay_in_bunch_7884=true;return p;};
+ const stored=async(open)=>{
+  const f=await fixture(t),asked=[];
+  const receipt=await f.fill([plan(3),stay(6)],{stayInBunch:async({orders})=>{asked.push(orders.length);return open;}});
+  assert.deepEqual(asked,[2],'loebet spoerges én gang for hele kaldet');
+  const rows=(await f.db.query('SELECT riders FROM race_team_orders ORDER BY stage_number')).rows;
+  return {receipt,choices:rows.map(r=>r.riders[0].stay_in_bunch_7884??null),plans:rows.map(r=>r.riders[0].plan.length)};
+ };
+ assert.deepEqual(await stored(true),{receipt:{applied:[3,6],preserved:[],locked:[]},choices:[null,true],plans:[2,2]});
+ assert.deepEqual(await stored(false),{receipt:{applied:[3,6],preserved:[],locked:[],omitted_stay_in_bunch:[rider]},choices:[null,null],plans:[2,2]});
+});

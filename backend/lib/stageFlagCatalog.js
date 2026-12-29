@@ -264,6 +264,9 @@ export const STAGE_FLAGS = Object.freeze([
   // #8828: "Angrib på <sted>" i etapeplanen (langt angreb fra foden), kun s5_profiles_v3 og kun løb der ikke er startet.
   // Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (longAttack7884Flag.js). Ejer-only flip.
   { key: "long_attack_7884", area: "race-engine", label: "Taktik — Angrib på <sted>" },
+  // #7884: en rytter kan selv angribe sent i et etapeløb, og manageren kan bede ham blive i feltet. Kun s5_profiles_v3 og kun løb
+  // der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop (ownLateAttack7884Flag.js, låst til motorens del er bygget). Ejer-only flip.
+  { key: "own_late_attack_7884", area: "race-engine", label: "Løbet — ryttere, der selv angriber sent" },
   // #8737: positionssporet (race_stage_timelines.rider_track) til 2,5D-trackeren. Ren observation, aendrer aldrig
   // et resultat. Seedet off; kun "on" skriver sporet (riderTrack8737Flag.js). Ejer-only flip.
   { key: "rider_track_8737", area: "race-engine", label: "Løbsfilm — gem hver rytters position (til 2,5D-trackeren)" },

@@ -63,13 +63,13 @@ test('#9993 mangler funktionen, er intet skrevet; andre databasefejl er aldrig e
 
 // Ordren prøves mod de roller, der gemmes, ikke mod dem, der står i databasen.
 const HELPER_PLAN=[{task:'shelter_leader'}];
-function prepare({orders,roleStages=[1],after='free_role',abandoned=[],ownRaceOpen=false}:{ownRaceOpen?:boolean;orders:unknown;roleStages?:number[];after?:string;abandoned?:string[]}){
+function prepare({orders,roleStages=[1],after='free_role',abandoned=[],ownRaceOpen=false,stayOpen=false}:{ownRaceOpen?:boolean;stayOpen?:boolean;orders:unknown;roleStages?:number[];after?:string;abandoned?:string[]}){
  const profile={distance_km:160,profile_type:'flat',climbs:[],sprints:[]};
  const supabase={from:(table:string)=>{const q:any={select:()=>q,eq:()=>q,in:()=>q,maybeSingle:async()=>({data:table==='race_stage_profiles'?profile:table==='app_config'?{value:'on'}:null,error:null}),then:(ok:any)=>Promise.resolve({data:[],error:null}).then(ok)};return q;}};
  const base=new Map([[rider,'helper']]);
  const ctx={teamRiderIds:new Set([rider]),rawRoleByRider:base,baseRoleByRider:base,stage_count:3,stages_completed:0,race_completed:false,scheduleByStage:new Map([[3,'2026-11-11T09:00:00Z']]),profileTypeByStage:new Map([[1,'flat'],[2,'flat'],[3,'flat']])};
  return prepareOrdersWithRoles9993({supabase,race:{id:race,stages:3,stages_completed:0,engine_rules_revision:'s5_profiles_v3'},teamId:team,orders,now:new Date(now),roleStages,
-  rolesAfter:[{stage_number:1,...role(after)}],rolesNow:[],abandonedRiderIds:new Set(abandoned),isBetaTester:async()=>false},async()=>ctx as any,async()=>ownRaceOpen);
+  rolesAfter:[{stage_number:1,...role(after)}],rolesNow:[],abandonedRiderIds:new Set(abandoned),isBetaTester:async()=>false},async()=>ctx as any,async()=>ownRaceOpen,async()=>stayOpen);
 }
 const row=(stage_number:number,plan?:unknown)=>({stage_number,order:order(plan)});
 
@@ -95,6 +95,14 @@ test('#5574 lukker reglen, gemmes resten samlet, og svaret nævner, hvem valget 
  assert.ok(closed.ok);assert.deepEqual(fields(closed),[undefined,undefined]);assert.deepEqual(closed.omittedIfCaptainDropped,[rider]);
  const open=await prepare({orders,after:'helper',ownRaceOpen:true}) as any;
  assert.ok(open.ok);assert.deepEqual(fields(open),['own_race','own_race']);assert.equal(open.omittedIfCaptainDropped,undefined);
+});
+test('#7884 "Bliv i feltet" følger rollen i samme gem, og lukker reglen, gemmes resten',async()=>{
+ const orders=[1,2].map(n=>({stage_number:n,order:{breakaway_stance:'neutral',riders:[{...order().riders[0],stay_in_bunch_7884:true}]}}));
+ const fields=(r:any)=>r.plans.map((p:any)=>p.order.riders[0].stay_in_bunch_7884);
+ const closed=await prepare({orders,after:'helper'}) as any;
+ assert.ok(closed.ok);assert.deepEqual(fields(closed),[undefined,undefined]);assert.deepEqual(closed.omittedStayInBunch,[rider]);assert.equal(closed.omittedIfCaptainDropped,undefined);
+ const open=await prepare({orders,after:'helper',stayOpen:true}) as any;
+ assert.ok(open.ok);assert.deepEqual(fields(open),[true,true]);assert.equal(open.omittedStayInBunch,undefined);
 });
 test('#9993 låst etape og ugyldig krop',async()=>{
  assert.deepEqual(await prepare({orders:[row(3)]}),{ok:false,status:409,error:'team_orders_stage_locked'});

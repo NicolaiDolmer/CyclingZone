@@ -18,6 +18,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |The captain sprints when the stage suits him (`race-captain-bunch-sprint-9895`)|building|`captain_bunch_sprint_9895`|[doc](RACE_ENGINE_RULES.md)|#9895|2026-12-26|Slukket.|
 |If the captain is dropped (`race-if-captain-dropped-5574`)|building|`helper_if_captain_dropped_5574`|[doc](RACE_ENGINE_RULES.md)|#5574|2026-12-26|Slukket.|
 |Attack on a chosen climb (`race-long-attack-7884`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7884|2026-11-26|Nøgle long_attack_7884 (off).|
+|Riders can attack late on their own (`race-own-late-attack-7884`)|building|`own_late_attack_7884`|[doc](RACE_ENGINE_RULES.md)|#7884|2026-12-29|Slukket.|
 |Atomic stage write and resume checkpoint (`race-stage-atomic-resume`)|building|-|[doc](GAME_INVARIANTS.md)|#9615|2026-12-21|race_stage_atomic_resume_9615 (off). Kræver ejer-ja.|
 |Own claim for every attempt at a stage (`race-stage-claim-lease`)|building|-|[doc](GAME_INVARIANTS.md)|#9684|2026-12-24|Miljøvariabel CZ_STAGE_CLAIM_9684, off. Kræver migrationen og ejer-ja.|
 |Tired riders can miss the time limit, with a warning (`race-time-limit-fatigue-7715`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7715|2026-11-07|Nøgle time_limit_fatigue_7715 (off).|
