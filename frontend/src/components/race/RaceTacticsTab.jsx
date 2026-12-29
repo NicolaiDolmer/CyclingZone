@@ -1738,7 +1738,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const whenId = `${activeStage}:${id}`;
         const attackBefore = attackPlace ? attackMemoryFor(attackMemory[whenId], row) : null;
         // Planen under angrebet: den opgave, det dækker på de sidste 10 km, tæller med, så intet valg fjerner den i stilhed.
-        const shown = lastAttack && planned ? planUnderAttack7884(planned, attackBefore) : planned;
+        // Må hans nuværende rolle ikke køre den opgave, er den ikke med.
+        const covered = lastAttack && planned ? planUnderAttack7884(planned, attackBefore) : planned;
+        const shown = covered !== planned && validateStagePlanLegs(covered, role, planRoute) !== null ? planned : covered;
         const chosenWhen = wantedWhen[whenId] ?? null;
         const wanted = lastAttack && whenOn ? keysOf(lastAttack, planRoute, chosenWhen) : chosenWhen;
         const parts = whenOn && shown ? partsOfRider(shown, planRoute, wanted) : sharedParts;

@@ -47,6 +47,12 @@ const key = (legs: readonly StagePlanLeg[] | null) => JSON.stringify(legs);
 /** Holdets plan kan have et angrebssted (#7884). Stedet er for sig, så indsatsen sammenlignes uden det. */
 const withoutPlace = (team: readonly StagePlanLeg[] | null) => (team ? planWithoutAttack7884(team) : null);
 
+/** #7884: har spilleren selv fjernet eller flyttet holdplanens angreb? Så er det hans egne ordrer, også når resten er holdets. */
+const ownPlace = (row: UndoRider, team: readonly StagePlanLeg[] | null) => {
+  const place = attackPlaceKey7884(team);
+  return place !== null && attackPlaceKey7884(legsOf(row)) !== place;
+};
+
 /** Er rytterens plan stadig netop den, hans sidste tryk gav? */
 export function memoryHolds(memory: EffortMemory | null | undefined, row: UndoRider | null | undefined): memory is EffortMemory {
   return !!memory && key(bare(row)) === memory.result;
@@ -62,7 +68,9 @@ export function litWithAttack7884(memory: EffortMemory | null | undefined, row: 
 export function canPressAgain({ memory, row, team, role, route, level }: {
   memory: EffortMemory | null | undefined; row: UndoRider; team: readonly StagePlanLeg[] | null; role: StagePlanRole; route: StagePlanRoute; level: QuickEffort;
 }): boolean {
-  return memoryHolds(memory, row) || key(bare(row)) === key(applyQuickEffort(withoutPlace(team), role, level, route).legs);
+  if (memoryHolds(memory, row)) return true;
+  if (row[STAY_IN_BUNCH_7884_FIELD] === true && attackPlaceKey7884(team) !== null) return false; // holdplanens angreb ville slette valget
+  return key(bare(row)) === key(applyQuickEffort(withoutPlace(team), role, level, route).legs);
 }
 
 /** Det, der skal huskes efter et tryk. Null = han havde kun et af de tre valg, så der er intet at hente. */
@@ -88,8 +96,8 @@ export function rememberEffort({ memory, before, draft = null, after, shown, tea
   const hidden = draft && key(legsOf(draft)) !== key(legsOf(before)) ? draft : null;
   // Gav trykket et angreb, slettede det "Bliv i feltet": så er der altid noget at hente.
   const lostStay = before[STAY_IN_BUNCH_7884_FIELD] === true && !!legsOf(after)?.some((leg) => leg.task === "attack");
-  if (!hidden && !lostStay && shown && key(legs) === key(applyQuickEffort(withoutPlace(team), role, shown, route).legs)) return null;
-  return { row: before, draft: hidden, role, own: legs !== null && key(legs) !== key(withoutPlace(team)), team: key(team ? [...team] : null), wanted, ...mark };
+  if (!hidden && !lostStay && !ownPlace(before, team) && shown && key(legs) === key(applyQuickEffort(withoutPlace(team), role, shown, route).legs)) return null;
+  return { row: before, draft: hidden, role, own: legs !== null && (key(legs) !== key(withoutPlace(team)) || ownPlace(before, team)), team: key(team ? [...team] : null), wanted, ...mark };
 }
 
 const NOT_EFFORT = ["locked", IF_CAPTAIN_DROPPED_FIELD, "own_race_off", STAY_IN_BUNCH_7884_FIELD, STAY_OFF];

@@ -340,6 +340,23 @@ test("#7884: holdplanen Etapesejr angriber fra foden med det samme, også når d
   await expect(orders.getByRole("button", { name: /Følg holdets plan/ })).toHaveCount(0);
 });
 
+test("#7884: et angreb på de sidste 10 km kan fjernes, når kaptajnen er blevet hjælper", async ({ page }) => {
+  const plan: Leg[] = [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }];
+  const { panel, phone } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan }, ...PLAN.riders.slice(1)] } });
+  const orders = await openRider(page, panel, phone, "r1");
+  await opener(orders, phone).click();
+  await choice(orders, "finale").click();
+  await expect(today(panel, orders, phone)).toContainText("Angriber i finalen");
+  await today(panel, orders, phone).getByRole("button", { name: /^Kaptajn/ }).click();
+  const picker = phone ? orders : panel.locator("[data-tactics-rider=r1]").filter({ visible: true }).locator("xpath=following-sibling::tr[1]");
+  await picker.getByRole("button", { name: /^Hjælper/ }).filter({ visible: true }).first().click();
+  await expect(today(panel, orders, phone).getByRole("button", { name: /^Hjælper/ }).first()).toBeVisible();
+  await expect(today(panel, orders, phone)).toContainText("Angriber i finalen");
+  if (phone) await orders.getByRole("button", { name: /^Fjern: / }).click();
+  else { await opener(orders, phone).click(); await choice(orders, "remove").click(); }
+  await expect(today(panel, orders, phone)).not.toContainText("Angriber");
+});
+
 test("#7884: \"Bliv i feltet\" kommer igen, når spilleren har prøvet Etapesejr og vælger en anden holdplan", async ({ page }) => {
   const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan: FOLLOW, stay_in_bunch_7884: true }, ...PLAN.riders.slice(1)] } });
   const pick = async (kind: string) => {

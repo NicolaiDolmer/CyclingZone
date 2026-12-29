@@ -257,3 +257,14 @@ test("#7884: lyste et af de tre valg allerede, kommer Bliv i feltet stadig igen"
   const memory = rememberEffort({ memory: null, before, after, shown: "normal", team, role: "free_role", route, wanted: null, pick: "hard" });
   assert.deepEqual(undo(memory, after, { role: "free_role" }).row, before);
 });
+
+test("#7884: har spilleren fjernet holdplanens angreb, henter et fortrudt tryk det ikke igen", () => {
+  const calm = legs({ task: "stay_sheltered" }), role = "free_role" as const, over = { team: at(calm, 0), role, places: TWO };
+  const before = rider(calm, { stay_in_bunch_7884: true }), after = { ...before, plan: legs({ task: "ride_for_result" }) };
+  const memory = rememberEffort({ memory: null, before, after, shown: "easy", team: over.team, role, route, wanted: null, pick: "normal" });
+  const back = undo(memory, after, over);
+  assert.deepEqual(back.row, before);
+  assert.equal(back.back, "own", "det er hans egen ordre, ikke holdets");
+  // "Let" lyser, fordi han kører i læ. Et tryk på den må heller ikke hente angrebet.
+  assert.equal(canPressAgain({ memory: null, row: before, team: over.team, role, route, level: "easy" }), false);
+});
