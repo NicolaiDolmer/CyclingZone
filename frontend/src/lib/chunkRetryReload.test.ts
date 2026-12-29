@@ -9,6 +9,7 @@ import {
   RECOVERY_BUDGET_KEY,
   __resetRecoveryDeferredForTests,
   getChunkReloadKey,
+  importWithoutReload,
   installChunkReloadHandlers,
   onRecoveryDeferred,
 } from "./chunkErrors.js";
@@ -290,4 +291,64 @@ test("porten åbner i samme øjeblik, genindlæsningen udskydes: redningen går 
   stop();
   __resetRecoveryDeferredForTests();
   __resetReloadGateForTests();
+});
+
+// En import, siden ikke har brug for, melder selv, at dens fejl ikke kræver en genindlæsning.
+const optional = (load) => importWithoutReload(load).then(() => "hentet", () => "fejlede");
+
+test("en import, siden ikke har brug for, genindlæser ikke, og intet forsøg er brugt", async () => {
+  const { state, advance, fail, untouched } = setup();
+  assert.equal(await optional(async () => fail("alarm.js")), "fejlede", "den, der spurgte, får stadig fejlen");
+  await advance(RETRY_CAP * 2);
+  assert.equal(state.reloads, 0);
+  untouched();
+});
+
+test("samme import uden meldingen genindlæser som i dag", async () => {
+  const { state, advance, fail } = setup();
+  await assert.rejects((async () => fail("alarm.js"))());
+  await advance(RETRY_CAP);
+  assert.equal(state.reloads, 1);
+});
+
+test("en anden fil, siden har brug for, bliver stadig reddet", async () => {
+  const { state, advance, fail } = setup();
+  await optional(async () => fail("alarm.js"));
+  await assert.rejects(loadWithRetry(async () => fail("Gone.js"), ANSWERS));
+  await advance(RETRY_CAP);
+  assert.equal(state.reloads, 1);
+});
+
+for (const first of ["undtagelsen", "den nødvendige"]) {
+  for (const kind of ["uden nyt forsøg", "med nyt forsøg"]) {
+    test(`to importer deler samme fejl, ${first} først, ${kind}: siden bliver reddet`, async () => {
+      const { target, state, advance } = setup();
+      const shared = new TypeError("Unable to preload CSS for /assets/shared.css");
+      const load = async () => { target.dispatch("vite:preloadError", { payload: shared }); throw shared; };
+      const needed = () => (kind === "med nyt forsøg" ? loadWithRetry(load, ANSWERS) : load()).then(() => "hentet", () => "fejlede");
+      const all = first === "undtagelsen" ? [optional(load), needed()] : [needed(), optional(load)];
+      assert.deepEqual(await Promise.all(all), ["fejlede", "fejlede"]);
+      await advance(RETRY_CAP);
+      assert.equal(state.reloads, 1);
+    });
+  }
+}
+
+test("samme fejl igen senere fra en fil, siden har brug for, bliver reddet", async () => {
+  const { target, state, advance } = setup();
+  const shared = new TypeError("Unable to preload CSS for /assets/shared.css");
+  const load = async () => { target.dispatch("vite:preloadError", { payload: shared }); throw shared; };
+  await optional(load);
+  await advance(5000);
+  assert.equal(state.reloads, 0);
+  await assert.rejects(load());
+  await advance(RETRY_CAP);
+  assert.equal(state.reloads, 1);
+});
+
+test("fanger ingen fejlen fra undtagelsen, virker det som i dag", async () => {
+  const { target, state, advance, fail } = setup();
+  await importWithoutReload(async () => fail("alarm.js")).catch((reason) => target.dispatch("unhandledrejection", { reason, preventDefault() {} }));
+  await advance(RETRY_CAP);
+  assert.equal(state.reloads, 1);
 });
