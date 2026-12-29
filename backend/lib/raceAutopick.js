@@ -111,8 +111,8 @@ export function autopickTeamSelection({ riders = [], stages = [], sizeRule, pref
   if (preference?.isTargetRace && preference.aChain?.length) {
     const rank = new Map(preference.aChain.map((id, i) => [id, i]));
     ordered = [...scored].sort((a, b) => {
-      const ra = rank.has(a.rider_id) ? rank.get(a.rider_id) : Infinity;
-      const rb = rank.has(b.rider_id) ? rank.get(b.rider_id) : Infinity;
+      const ra = rank.get(a.rider_id) ?? Infinity;
+      const rb = rank.get(b.rider_id) ?? Infinity;
       if (ra !== rb) return ra - rb;
       return b.score - a.score || String(a.rider_id).localeCompare(String(b.rider_id));
     });
