@@ -70,13 +70,16 @@ test("filer fra 2 releases baeres videre; delt navn springes over; sidecar navng
   assert.deepEqual(manifestC.files.map((f) => f.name), ["assets/index-CCC1.js", "assets/shared-SHR1.js"]);
 });
 
+const CLOCK = Date.parse("2026-12-29T07:00:00Z");
+const PUBLISHED = "2026-12-29T06:30:00.000Z";
+
 /** Supabase-lageret, hvor `objects` er bucketens indhold: sti -> de bytes, der ligger dér. */
 function supabaseWith(objects) {
   const fetchImpl = async (url, init) => {
     if (init.method === "POST") {
       const { prefix } = JSON.parse(init.body);
       const rows = Object.keys(objects).filter((p) => p.startsWith("manifests/") && prefix.startsWith("manifests"))
-        .map((p) => ({ id: p, name: path.basename(p), created_at: new Date().toISOString() }));
+        .map((p) => ({ id: p, name: path.basename(p), created_at: PUBLISHED }));
       return { ok: true, status: 200, json: async () => rows, text: async () => JSON.stringify(rows) };
     }
     const found = objects[decodeURIComponent(String(url).split("/frontend-release-assets/")[1])];
@@ -88,7 +91,7 @@ function supabaseWith(objects) {
 
 function manifestFor(frontend, files) {
   return Buffer.from(JSON.stringify({
-    schema: 1, frontend, release: `sha-${frontend}`, uploadedAt: new Date().toISOString(),
+    schema: 1, frontend, release: `sha-${frontend}`, uploadedAt: PUBLISHED,
     files: Object.entries(files).map(([name, content]) => ({
       name, sha256: crypto.createHash("sha256").update(content).digest("hex"), bytes: content.length,
     })),
@@ -103,7 +106,7 @@ test("pakkede og almindelige filer i lageret baeres begge uaendret videre (#5162
     "assets/plain-BBB1.js": files["assets/plain-BBB1.js"],
   });
   const dist = makeDist("relB", { "assets/index-CCC1.js": "ny\n" });
-  const result = await carryForwardAssets({ distDir: dist, env: {}, store, log: quiet, warn: quiet });
+  const result = await carryForwardAssets({ distDir: dist, env: {}, store, now: () => CLOCK, log: quiet, warn: quiet });
   assert.deepEqual(result.carried, Object.keys(files));
   for (const [name, content] of Object.entries(files)) assert.deepEqual(fs.readFileSync(path.join(dist, name)), content);
 });
@@ -113,7 +116,7 @@ test("en pakket fil med forkert eller oedelagt indhold stopper byggeriet (#5162)
   for (const stored of [gzipSync(Buffer.from("export const a = 2;\n")), gzipSync(good).subarray(0, 15)]) {
     const store = supabaseWith({ "manifests/relA.json": manifestFor("relA", { "assets/a-AAA1.js": good }), "assets/a-AAA1.js": stored });
     const dist = makeDist("relB", { "assets/index-CCC1.js": "ny\n" });
-    await assert.rejects(carryForwardAssets({ distDir: dist, env: {}, store, log: quiet, warn: quiet }), IntegrityError);
+    await assert.rejects(carryForwardAssets({ distDir: dist, env: {}, store, now: () => CLOCK, log: quiet, warn: quiet }), IntegrityError);
     assert.equal(fs.existsSync(path.join(dist, "assets/a-AAA1.js")), false);
   }
 });
