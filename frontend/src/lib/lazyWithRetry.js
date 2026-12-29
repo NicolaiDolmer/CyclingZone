@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { getErrorText, isChunkLoadError, trackChunkRetry } from "./chunkErrors.js";
+import { getErrorText, importWithoutReload, isChunkLoadError, trackChunkRetry } from "./chunkErrors.js";
 import { startNetworkWait } from "./networkWait.ts";
 
 // Wraps React.lazy så stale-chunk-fejl efter et deploy bliver recoverable.
@@ -211,7 +211,9 @@ export function lazyWithRetry(importFn) {
     preload() {
       // #8009: fejlen gives videre som værdi (ikke rejection), så en hentning
       // på forhånd kan skelne sin egen fejl fra andres.
-      return Promise.resolve().then(importFn).catch((preloadError) => ({ preloadError }));
+      // Spilleren har ikke bedt om filen endnu, så fejlen genindlæser ikke siden
+      // (#10001). Skal filen bruges, henter loadWithRetry den igen og redder siden dér.
+      return importWithoutReload(importFn).catch((preloadError) => ({ preloadError }));
     },
   });
 }

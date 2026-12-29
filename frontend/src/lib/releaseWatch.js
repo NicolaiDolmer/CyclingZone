@@ -44,6 +44,7 @@ import {
   spendRecoverySlot,
 } from "./chunkErrors.js";
 import { isReloadAllowed, onReloadAllowed, getReloadBlockReasons } from "./reloadGate.js";
+import { holdInputDuringReload } from "./reloadLock.ts";
 
 export const RELEASE_ENDPOINT = "/version.json";
 
@@ -246,6 +247,7 @@ export function takePendingTelemetry(storage, actualFrontendId = "") {
 export function hardReload(win) {
   const href = win?.location?.href;
   if (!href) return;
+  holdInputDuringReload(win);
   if (href.includes("#")) {
     win.location.reload?.();
     return;
