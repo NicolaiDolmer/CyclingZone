@@ -19,24 +19,26 @@ import { __resetReloadGateForTests, acquireReloadBlock, RELOAD_BLOCK_REASONS } f
 const RELEASE = "rel-retry";
 const RETRY_CAP = CHUNK_RETRY_WAIT_MS;
 
-/** @param {{ probe?: (count: number) => Promise<any> }} [options] */
-function setup({ probe = async () => ({ ok: true }) } = {}) {
-  const listeners = new Map();
+type Listener = (event: object) => void;
+type Probe = (count: number) => Promise<unknown>;
+
+function setup({ probe = async () => ({ ok: true }) }: { probe?: Probe } = {}) {
+  const listeners = new Map<string, Listener[]>();
   const target = {
-    addEventListener: (type, fn) => listeners.set(type, [...(listeners.get(type) ?? []), fn]),
-    removeEventListener: (type, fn) => listeners.set(type, (listeners.get(type) ?? []).filter((l) => l !== fn)),
-    dispatch: (type, event = {}) => (listeners.get(type) ?? []).forEach((fn) => fn(event)),
+    addEventListener: (type: string, fn: Listener) => listeners.set(type, [...(listeners.get(type) ?? []), fn]),
+    removeEventListener: (type: string, fn: Listener) => listeners.set(type, (listeners.get(type) ?? []).filter((l) => l !== fn)),
+    dispatch: (type: string, event: object = {}) => (listeners.get(type) ?? []).forEach((fn) => fn(event)),
   };
-  const values = new Map();
+  const values = new Map<string, string>();
   const storage = {
-    getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, String(value)),
-    removeItem: (key) => values.delete(key),
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, String(value)); },
+    removeItem: (key: string) => { values.delete(key); },
   };
   let now = 0;
-  let queue = [];
+  let queue: Array<{ fn: () => void; at: number }> = [];
   const settle = async () => { for (let i = 0; i < 30; i += 1) await Promise.resolve(); };
-  const advance = async (ms) => {
+  const advance = async (ms: number) => {
     const end = now + ms;
     await settle();
     for (;;) {
@@ -50,17 +52,17 @@ function setup({ probe = async () => ({ ok: true }) } = {}) {
     now = end;
   };
   const state = { reloads: 0, probes: 0 };
-  installChunkReloadHandlers(/** @type {any} */ ({
+  installChunkReloadHandlers({
     target,
     storage,
     release: RELEASE,
     reload: () => { state.reloads += 1; },
-    schedule: (fn, ms) => { queue.push({ fn, at: now + ms }); },
+    schedule: (fn: () => void, ms: number) => { queue.push({ fn, at: now + ms }); },
     fetchFn: () => { state.probes += 1; return probe(state.probes); },
     url: "https://cyclingzone.org/planning",
-  }));
+  });
   // Som Vites hjælper: først eventet med fejlen, så afvisningen af selve importen.
-  const fail = (file) => {
+  const fail = (file: string): never => {
     const error = new TypeError(`Failed to fetch dynamically imported module: https://cyclingzone.org/assets/${file}`);
     target.dispatch("vite:preloadError", { payload: error });
     throw error;
@@ -73,9 +75,9 @@ function setup({ probe = async () => ({ ok: true }) } = {}) {
 }
 
 const deferred = () => {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  let resolve!: (value?: unknown) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<unknown>((res, rej) => { resolve = res; reject = rej; });
   return { promise, resolve, reject };
 };
 const MODULE = { default: () => null };
@@ -196,7 +198,7 @@ test("gammel fil efter et deploy: genindlæses efter 250 ms som i dag, præcis �
 });
 
 test("fejl uden om loadWithRetry virker som i dag", async () => {
-  const cases = {
+  const cases: Record<string, (kit: ReturnType<typeof setup>) => void> = {
     "import uden nyt forsøg": ({ fail }) => assert.throws(() => fail("push-1.js")),
     "event uden fejl på": ({ target }) => target.dispatch("vite:preloadError"),
     css: ({ target }) => target.dispatch("vite:preloadError", { payload: new Error("Unable to preload CSS for /assets/x.css") }),
