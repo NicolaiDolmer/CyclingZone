@@ -12,6 +12,7 @@ import { BUYER, RACER, S6, S7, TEAM, createWorld, dateOf, id } from "./__fixture
 import { DEFAULT_VALUATION_MODEL_ID, loadValuationModelById } from "./riderValuationModelSelect.js";
 import { refreshChangedRiderValues } from "./riderValueRefresh.js";
 import { loadDevelopmentReceiptHistory } from "./riderDevelopmentReceipt.js";
+import { loadEmptyPoolFilter } from "./emptyPoolPolicy.js";
 
 const DATES = agingDates({ seasonNumber: 7, seasonStartDate: "2026-12-27" });
 const CHANGE = new Date("2026-12-26T16:00:00Z");
@@ -227,6 +228,103 @@ test("#8531 daily decline never lands between two stages of the same day", async
   await db.query("UPDATE races SET stages_completed=2,status='completed' WHERE id=$1", [race]);
   assert.deepEqual(await at("16:00"), { points: 1, blocked: null }, "caught up after the last stage");
   assert.equal(await climbing(db), 49);
+});
+
+// 29/12: closed youth groups keep their calendar, but a race in a group without teams is never run.
+const EMPTY = { u23: 21, junior: 30, senior: 40 };
+/** En etape, der aldrig er koert, i en bestemt gruppe (null = loeb uden gruppe). */
+async function unrunRace(db, w, n, date, group, { at = "14:00", squad = "senior" } = {}) {
+  const race = await w.addRace(n, dateOf(date, S7, 1 + DATES.indexOf(date) * 5), [{ day: 1 + DATES.indexOf(date) * 5, at }]);
+  if (group) await db.query("INSERT INTO league_divisions(id,tier,pool_index,label,squad) VALUES ($1,1,$1,'Test',$2) ON CONFLICT DO NOTHING", [group, squad]);
+  await db.query("UPDATE races SET league_division_id=$2,squad=$3 WHERE id=$1", [race, group, squad]);
+  return race;
+}
+
+test("#8531 daily decline: a race in a group without teams holds nothing back, on the closed date and today", async (t) => {
+  const { db, w, supabase } = await oneRider(t);
+  await unrunRace(db, w, 21, DATES[0], EMPTY.u23, { squad: "u23" });
+  await unrunRace(db, w, 22, DATES[0], EMPTY.junior, { squad: "junior" });
+  await unrunRace(db, w, 23, DATES[0], EMPTY.senior);
+  assert.deepEqual(await runGradualAgingTick({ supabase, now: nightAfter(DATES[0], "06:05") }), { points: 1, blocked: null });
+  assert.equal(await climbing(db), 49);
+  // Today's race in an empty group is "under way" all day; the teams' own races have not started.
+  await unrunRace(db, w, 24, DATES[2], EMPTY.u23, { squad: "u23", at: "07:00" });
+  assert.deepEqual(await runGradualAgingTick({ supabase, now: dateOf(DATES[2], S7).at("12:00") }), { points: 1, blocked: null });
+  assert.equal(await climbing(db), 48);
+});
+
+test("#8531 daily decline: a real race that hangs or was never run still holds it back, also next to empty groups", async (t) => {
+  const { db, w, supabase } = await oneRider(t);
+  const night = () => runGradualAgingTick({ supabase, now: nightAfter(DATES[0], "06:05") });
+  await unrunRace(db, w, 21, DATES[0], EMPTY.u23, { squad: "u23" });
+  const real = await w.addRace(22, dateOf(DATES[0], S7, 1), [{ day: 1, at: "10:00" }, { day: 2, at: "14:00" }], { type: "stage_race" });
+  assert.deepEqual(await night(), { points: 0, blocked: "stages" }, "never run");
+  await db.query("UPDATE races SET stages_completed=1,status='active' WHERE id=$1", [real]);
+  assert.deepEqual(await night(), { points: 0, blocked: "stages" }, "stuck between its two stages");
+  await db.query("UPDATE races SET league_division_id=NULL WHERE id=$1", [real]);
+  assert.deepEqual(await night(), { points: 0, blocked: "stages" }, "a race without a group is never an empty group");
+  assert.equal(await climbing(db), 50);
+  await db.query("UPDATE races SET stages_completed=2,status='completed' WHERE id=$1", [real]);
+  assert.deepEqual(await night(), { points: 1, blocked: null });
+});
+
+for (const [squad, column] of [["senior", "league_division_id"], ["u23", "u23_league_division_id"], ["junior", "junior_league_division_id"]]) {
+  test(`#8531 daily decline: a team that enters an empty ${squad} group makes its race count from that moment`, async (t) => {
+    const { db, w, supabase } = await oneRider(t);
+    const night = (date) => runGradualAgingTick({ supabase, now: nightAfter(date, "06:05") });
+    const race = await unrunRace(db, w, 21, DATES[0], EMPTY[squad], { squad });
+    await db.query(`UPDATE teams SET ${column}=$1 WHERE id=$2`, [EMPTY[squad], BUYER]);
+    assert.deepEqual(await night(DATES[0]), { points: 0, blocked: "stages" }, "the scheduler will run it now, so the decline waits");
+    await db.query("UPDATE races SET stages_completed=1,status='completed' WHERE id=$1", [race]);
+    assert.deepEqual(await night(DATES[0]), { points: 1, blocked: null });
+    // The last team leaves again: the group's next race is never run.
+    await db.query(`UPDATE teams SET ${column}=NULL WHERE id=$1`, [BUYER]);
+    await unrunRace(db, w, 22, DATES[1], EMPTY[squad], { squad });
+    assert.deepEqual(await night(DATES[1]), { points: 1, blocked: null });
+  });
+}
+
+test("#8531 daily decline: two dates at once after a blocked night, one receipt and never a point twice", async (t) => {
+  const { db, w, supabase } = await oneRider(t);
+  await openPoint(db, RACER, { ability: "endurance", due: DATES[1] });
+  const hanging = await w.addRace(21, dateOf(DATES[0], S7, 1), [{ day: 1, at: "14:00" }]);
+  await unrunRace(db, w, 22, DATES[0], EMPTY.junior, { squad: "junior" });
+  await unrunRace(db, w, 23, DATES[1], EMPTY.junior, { squad: "junior" });
+  assert.equal((await runGradualAgingTick({ supabase, now: nightAfter(DATES[0], "06:05") })).blocked, "stages");
+  await db.query("UPDATE races SET stages_completed=1,status='completed' WHERE id=$1", [hanging]);
+  const night = nightAfter(DATES[1], "06:05");
+  assert.deepEqual(await runGradualAgingTick({ supabase, now: night }), { points: 3, blocked: null });
+  assert.deepEqual(await runGradualAgingTick({ supabase, now: night }), { points: 0, blocked: null });
+  const now = await abilitiesOf(db, RACER);
+  assert.deepEqual([now.climbing, now.endurance], [48, 49]);
+  assert.deepEqual(await rows(db, "SELECT fall_date::text,changes FROM rider_aging_falls"), [{ fall_date: DATES[1], changes: [
+    { ability: "climbing", from: 50, to: 48 }, { ability: "endurance", from: 50, to: 49 }] }]);
+  assert.equal((await rows(db, "SELECT count(*)::int AS n FROM rider_aging_plan WHERE applied_at IS NULL"))[0].n, 4, "later dates are untouched");
+});
+
+test("#8531 daily decline: the database and the race scheduler agree on which groups are without teams", async (t) => {
+  const { db, w, supabase } = await oneRider(t, { points: 0 });
+  await openPoint(db, RACER);
+  const race = await unrunRace(db, w, 21, DATES[0], EMPTY.u23, { squad: "u23" });
+  const check = async (label, group) => {
+    await db.query("UPDATE races SET league_division_id=$2 WHERE id=$1", [race, group]);
+    const { inEmptyPool } = await loadEmptyPoolFilter({ supabase });
+    await db.exec("BEGIN");
+    const [{ result }] = await rows(db, "SELECT apply_due_rider_aging($1,$2) AS result", [DATES[0], nightAfter(DATES[0], "06:05").toISOString()]);
+    await db.exec("ROLLBACK");
+    const empty = inEmptyPool({ league_division_id: group });
+    assert.equal(result.blocked === "stages", !empty, label);
+    return empty;
+  };
+  await db.query("INSERT INTO league_divisions(id,tier,pool_index,label) VALUES (16,1,16,'Test'),(26,1,26,'Test')");
+  await db.query("UPDATE teams SET u23_league_division_id=16,junior_league_division_id=26 WHERE id=$1", [BUYER]);
+  const seen = [];
+  for (const [label, group] of [["senior", 10], ["u23", 16], ["junior", 26], ["empty", 21], ["no group", null]]) seen.push(await check(label, group));
+  assert.deepEqual(seen, [false, false, false, true, false]);
+  await db.query("UPDATE teams SET league_division_id=NULL,u23_league_division_id=NULL,junior_league_division_id=NULL");
+  assert.equal(await check("nobody has a group", 10), true);
+  await db.exec("ALTER TABLE riders DISABLE TRIGGER ALL; UPDATE riders SET team_id=NULL; SET session_replication_role=replica; DELETE FROM teams; SET session_replication_role=DEFAULT");
+  assert.equal(await check("no teams at all: the filter is off", 21), false);
 });
 
 test("#8531 the next change: what is left falls first, and a change with an unfinished plan is refused", async (t) => {

@@ -44,7 +44,8 @@ const MIGRATIONS = [
 
 // #8531, for the tests with both switches on. The curves are made up.
 const AGING_KEYS = { rider_development_log: "rider_id,season_id", rider_derived_ability_history: "rider_id,snapshot_date,source" };
-const AGING_MIGRATIONS = ["2026-10-30-7390-private-config.sql", "2026-11-20-6110-rider-wear.sql", "2026-12-22-8531-gradual-aging.sql"];
+const AGING_MIGRATIONS = ["2026-10-30-7390-private-config.sql", "2026-11-20-6110-rider-wear.sql", "2026-12-22-8531-gradual-aging.sql",
+  "2026-12-29-8531-aging-empty-groups.sql"];
 const XP = {
   price: { base: 10, growth: 0.05 }, potentialXp: [{ at: 1, value: 10 }, { at: 3, value: 30 }, { at: 6, value: 90 }],
   ageShare: { physical: [{ at: 28, value: 1 }, { at: 32, value: 0.5 }, { at: 36, value: 0.1 }], mental: [{ at: 32, value: 1 }, { at: 36, value: 0.5 }, { at: 40, value: 0.2 }] },
