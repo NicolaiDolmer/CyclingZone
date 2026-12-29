@@ -67,12 +67,13 @@ export async function loadLineup7880(
 ): Promise<{ version: number; slots: LineupRow7880[] }> {
   const { data, error } = await supabase.from("team_lineups")
     .select("version, slots:team_lineup_slots(slot, race_role, rider_id, rider:riders(firstname, lastname, team_id, pending_team_id, is_retired, is_academy, squad))")
-    .eq("team_id", teamId).eq("squad", squad).maybeSingle();
+    .eq("team_id", teamId).eq("squad", squad).limit(1); // primærnøglen (team_id, squad) giver højst én række
   if (error) throw new Error(`team_lineups: ${error.message}`);
-  const slots = [...(data?.slots ?? [])].sort((a: any, b: any) => a.slot - b.slot).map((row: any) => ({
+  const lineup = data?.[0];
+  const slots = [...(lineup?.slots ?? [])].sort((a: any, b: any) => a.slot - b.slot).map((row: any) => ({
     slot: row.slot, role: row.race_role, riderId: row.rider_id,
     name: row.rider ? [row.rider.firstname, row.rider.lastname].filter(Boolean).join(" ") : null,
     unavailable: row.rider ? unavailableReason(row.rider, teamId, squad) : null,
   }));
-  return { version: data?.version ?? 0, slots };
+  return { version: lineup?.version ?? 0, slots };
 }

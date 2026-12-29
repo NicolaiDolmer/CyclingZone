@@ -15,7 +15,7 @@ async function fixture(t: TestContext, state: State, team: { id: string } | null
   const seen = { rpc: [] as Array<Record<string, unknown>>, filters: [] as unknown[][], errors: [] as unknown[] };
   const query = {
     select: () => query, eq: (...f: unknown[]) => { seen.filters.push(f); return query; },
-    maybeSingle: async () => ({ data: state.row ?? null, error: state.readError ?? null }),
+    limit: async () => ({ data: state.row ? [state.row] : [], error: state.readError ?? null }),
   };
   const app = express();
   app.use(express.json());
