@@ -148,6 +148,18 @@ test("et langsomt nyt forsøg, der fejler, genindlæser med det samme bagefter",
   assert.equal(state.reloads, 1);
 });
 
+test("tager rensningen af cachen over 250 ms, genindlæses siden, så snart den er færdig", async () => {
+  const { state, advance, fail } = setup();
+  const purge = deferred();
+  const loading = assert.rejects(loadWithRetry(async () => fail("Gone-slow.js"), { fetchFn: () => purge.promise }));
+  await advance(1000);
+  assert.equal(state.reloads, 0, "forsøget er ikke afgjort endnu");
+  purge.resolve({ ok: false, status: 404 });
+  await loading;
+  await advance(0);
+  assert.equal(state.reloads, 1, "ikke først efter loftet");
+});
+
 test("et nyt forsøg, der aldrig svarer, blokerer ikke redningen for evigt", async () => {
   const { state, advance, fail } = setup();
   let calls = 0;
@@ -266,6 +278,8 @@ test("to importer med samme CSS-fejl: den uden nyt forsøg får stadig sin genin
 });
 
 test("porten åbner i samme øjeblik, genindlæsningen udskydes: redningen går ikke tabt", async () => {
+  // Et signal fra en tidligere prøve ville ellers åbne porten, før fejlen kommer.
+  __resetRecoveryDeferredForTests();
   __resetReloadGateForTests();
   const release = acquireReloadBlock(RELOAD_BLOCK_REASONS.DIRTY);
   const { state, advance, fail } = setup();
