@@ -266,6 +266,41 @@ test("Kassér gælder alle ugemte etaper, og Fortryd henter dem igen", async ({ 
   await expect.poll(() => state.calls.filter((c) => c.kind === "orders").map((c) => c.stage).sort()).toEqual([1, 2]);
 });
 
+test("en gemt plan, rollen ikke må køre længere, er ikke en ændring: Kassér nævner den ikke", async ({ page }) => {
+  // Ny kaptajn i Trup: den gemte plan passer ikke til hans rolle på nogen etape (#9993). Spilleren har intet rørt i Taktik.
+  const { state, riders } = await setup(page, RACE);
+  const captain = riders[0].rider_id, id = riders[1].rider_id;
+  const helperPlan = [{ task: "shelter_leader" }, { task: "ride_in", from: { at: "final_km" } }];
+  for (const n of [1, 2, 3]) state.orders.set(n, plansFor(riders, captain, helperPlan));
+  await openBench(page);
+  await expect(row(page, captain)).toBeVisible();
+  await expect(discard(page).getByRole("button")).toHaveCount(0);
+  await pickStage(page, 2);
+  await expect(discard(page).getByRole("button")).toHaveCount(0);
+  await step(page, id, HARD).click();
+  await discard(page).getByRole("button", { name: phone() ? "Kassér" : "Kassér taktik" }).click();
+  await expect(discard(page).getByRole("status")).toContainText("Kasseret: etape 2");
+  await expect(discard(page).getByRole("status")).not.toContainText(/1|3/);
+});
+
+test("en ny holdplan glemmer de gamle egne ordrer: et tryk henter dem ikke frem", async ({ page }) => {
+  // Let oven i hans egne ordrer giver netop det, holdplanen "Spar kræfter" også giver ham: så lignede hukommelsen hans nye plan.
+  const { state, riders } = await setup(page, RACE);
+  const id = riders[1].rider_id;
+  state.orders.set(1, plansFor(riders, id, [{ task: "shelter_leader" }, { task: "ride_in", from: { at: "final_km" } }]));
+  await openBench(page);
+  const own = await row(page, id).innerText();
+  await step(page, id, EASY).click();
+  if (phone()) await page.getByTestId("tactics-phone-plan-field").click();
+  await page.getByTestId("team-plan-save").filter({ visible: true }).click();
+  if (phone()) await page.keyboard.press("Escape");
+  const team = await row(page, id).innerText();
+  expect(team).not.toBe(own);
+  await pause(page);
+  await step(page, id, EASY).click();
+  expect(await row(page, id).innerText()).toBe(team);
+});
+
 test("Kassér kan fortrydes fra en anden etape; et nyt valg fjerner beskeden", async ({ page }) => {
   const { riders } = await setup(page, RACE);
   await openBench(page);
