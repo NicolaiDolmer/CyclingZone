@@ -81,16 +81,21 @@ function gcStages(stages) {
 }
 
 /**
- * @param {{riders:Array<{rider_id:string, abilities:object, fatigue?:number}>, stages:Array, sizeRule:{min:number,max:number}}} args
+ * lineup (#7880): holdets gemte startopstilling, pladserne i spillerens rækkefølge (riderId null = åben).
+ * neverPick (#3374): ryttere, assistenten aldrig vælger, heller ikke når holdet så ikke kan stille op.
+ * Uden de to er udvælgelsen præcis som før.
+ * @param {{riders:Array<{rider_id:string, abilities:object, fatigue?:number}>, stages:Array, sizeRule:{min:number,max:number},
+ *   preference?:object|null, lineup?:Array<{role:string, riderId:string|null}>|null, neverPick?:Iterable<string>|null}} args
  * @returns {Array<{rider_id:string, race_role:string}>} tom hvis ingen ryttere.
  */
-export function autopickTeamSelection({ riders = [], stages = [], sizeRule, preference = null }) {
+export function autopickTeamSelection({ riders = [], stages = [], sizeRule, preference = null, lineup = null, neverPick = null }) {
+  const never = new Set(neverPick || []);
   const rule = sizeRule || SELECTION_SIZE.default;
 
   // Samlet egnethed (alle etaper) bruges til holdudvælgelsen.
   const fit = routeFitScorer(stages);
   const scored = riders
-    .filter((r) => r?.rider_id && r.abilities)
+    .filter((r) => r?.rider_id && r.abilities && !never.has(r.rider_id))
     .map((r) => {
       const raw = Number(r.fatigue);
       const clampedFatigue = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) / 100 : 0;
@@ -113,6 +118,8 @@ export function autopickTeamSelection({ riders = [], stages = [], sizeRule, pref
     });
   }
 
+  if (lineup?.length) return pickWithLineup({ lineup, ordered, max: rule.max, stages, preference });
+
   const picked = ordered.slice(0, Math.min(rule.max, ordered.length));
   if (!picked.length) return [];
   const pickedIds = new Set(picked.map((p) => p.rider_id));
@@ -126,6 +133,40 @@ export function autopickTeamSelection({ riders = [], stages = [], sizeRule, pref
       : p.rider_id === sprintCaptainId ? "sprint_captain"
       : "helper",
   }));
+}
+
+// #7880: faste ryttere, der kan køre, får deres egen rolle. Resten af pladserne fyldes i dagens rækkefølge, og de
+// nye ryttere får de roller, der er åbne i startopstillingen. En fast rytter får kun en anden rolle end sin egen,
+// når holdet ellers ingen kaptajn har. Er der flere faste end pladser: kaptajnen, så A-kæden, så pladsernes orden.
+function pickWithLineup({ lineup, ordered, max, stages, preference }) {
+  const byId = new Map(ordered.map((r) => [r.rider_id, r]));
+  const fixed = lineup
+    .map((s, i) => ({ rider: byId.get(s.riderId), role: s.role, i }))
+    .filter((f) => f.rider)
+    .sort((a, b) => Number(b.role === "captain") - Number(a.role === "captain")
+      || (aChainRank(a.rider.rider_id, preference) - aChainRank(b.rider.rider_id, preference) || 0)
+      || a.i - b.i)
+    .slice(0, max);
+  const roles = new Map(fixed.map((f) => [f.rider.rider_id, f.role]));
+  const filled = ordered.filter((r) => !roles.has(r.rider_id)).slice(0, max - fixed.length);
+  const picked = [...fixed.map((f) => f.rider), ...filled];
+  if (!picked.length) return [];
+
+  const taken = new Set(roles.values());
+  const without = () => filled.filter((r) => !roles.has(r.rider_id));
+  if (!taken.has("captain")) {
+    const helpers = fixed.filter((f) => f.role === "helper").map((f) => f.rider);
+    const from = [filled, helpers, picked].find((list) => list.length);
+    roles.set(resolveCaptain({ picked: from, pickedIds: new Set(from.map((r) => r.rider_id)), stages, preference }), "captain");
+  }
+  if (!taken.has("sprint_captain") && lineup.some((s) => s.role === "sprint_captain") && without().length) {
+    roles.set(resolveSprintCaptain({ picked: without(), stages, captainId: null, preference, always: true }), "sprint_captain");
+  }
+  const open = lineup.map((s) => s.role)
+    .filter((role) => !["captain", "sprint_captain", "helper"].includes(role) && (role === "free_role" || !taken.has(role)));
+  for (const f of fixed) if (f.role === "free_role") open.splice(open.indexOf("free_role"), 1);
+  for (const r of without()) roles.set(r.rider_id, open.shift() ?? "helper");
+  return picked.map((r) => ({ rider_id: r.rider_id, race_role: roles.get(r.rider_id) }));
 }
 
 // A-kæde-rang som tiebreak blandt lige kandidater (lavere index = højere prioritet).
@@ -154,7 +195,7 @@ function resolveCaptain({ picked, pickedIds, stages, preference }) {
 
 // Sprint-kaptajn: fast regel (always_sprint_captain_if_present, ikke == kaptajn) >
 // feltets bedste sprinter på flade etaper (ikke == kaptajn). preference==null → kun fallback.
-function resolveSprintCaptain({ picked, stages, captainId, preference }) {
+function resolveSprintCaptain({ picked, stages, captainId, preference, always = false }) {
   if (preference) {
     const forced = picked
       .filter((p) => p.rider_id !== captainId
@@ -163,7 +204,7 @@ function resolveSprintCaptain({ picked, stages, captainId, preference }) {
         || String(a.rider_id).localeCompare(String(b.rider_id)));
     if (forced.length) return forced[0].rider_id;
   }
-  if (stages.some((s) => FLAT_PROFILES.has(s.profile_type)) && picked.length > 1) {
+  if (always || (stages.some((s) => FLAT_PROFILES.has(s.profile_type)) && picked.length > 1)) {
     const bestSprint = [...picked].sort((a, b) =>
       (Number(b.abilities?.sprint) || 0) - (Number(a.abilities?.sprint) || 0) ||
       String(a.rider_id).localeCompare(String(b.rider_id))
