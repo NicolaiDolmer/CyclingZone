@@ -5,7 +5,7 @@
       "audience": "player",
       "rollout": "live",
       "topic": "Planning",
-      "area": "planning",
+      "area": "interface",
       "en": {
         "title": "Squad columns stay in place",
         "body": "On a computer, the columns no longer move when you pick a rider. If a rider is in another race, that race's name now has its own line, so you can read more of it."
