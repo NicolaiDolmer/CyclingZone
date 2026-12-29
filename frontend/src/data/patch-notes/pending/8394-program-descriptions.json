@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Two training programs described correctly",
+        "body": "The descriptions of the Hill climber and Sprinter programs now match the days in them. Hill climber has four interval days, two of them on climbs. Sprinter has two sprint days and one day of echelon drills. The programs themselves are the same."
+      },
+      "da": {
+        "title": "To træningsprogrammer beskrevet rigtigt",
+        "body": "Beskrivelserne af programmerne Bjergrytter og Sprinter passer nu med dagene i dem. Bjergrytter har fire intervaldage, to af dem på stigninger. Sprinter har to sprintdage og én dag med vifteøvelser. Selve programmerne er de samme."
+      },
+      "refs": [
+        8394
+      ]
+    }
+  ]
+}
