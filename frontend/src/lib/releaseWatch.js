@@ -247,9 +247,11 @@ export function hardReload(win) {
   const href = win?.location?.href;
   if (!href) return;
   if (href.includes("#")) {
+    globalThis.__cz?.("GENINDLAES", { af: "releaseWatch reload", stak: new Error().stack });
     win.location.reload?.();
     return;
   }
+  globalThis.__cz?.("GENINDLAES", { af: "releaseWatch assign", stak: new Error().stack });
   win.location.assign?.(href);
 }
 
@@ -576,6 +578,7 @@ export function installPendingNavigationInterceptor({
     } catch {
       // telemetri må ikke stoppe navigationen
     }
+    globalThis.__cz?.("GENINDLAES", { af: "releaseWatch klik", stak: new Error().stack });
     win.location.assign?.(href);
   };
 

@@ -23,6 +23,7 @@
             var last = Number(sessionStorage.getItem(k) || 0);
             if (Date.now() - last > 60000) {
               sessionStorage.setItem(k, String(Date.now()));
+              if (window.__cz) window.__cz("GENINDLAES", { af: "vdpl" });
               location.reload();
             }
           }

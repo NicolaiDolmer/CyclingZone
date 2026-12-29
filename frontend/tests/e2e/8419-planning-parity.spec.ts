@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs";
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
@@ -34,9 +35,65 @@ async function open(page: Page, path: string, { peaks = true } = {}) {
   await page.goto(path);
 }
 
-test.beforeEach(async ({ page }) => {
+// MÅLING (#8419): hele forløbet for hvert gennemløb. Må ikke merges.
+type Row = { net: string[]; t0: number };
+const rows = new Map<string, Row>();
+test.beforeEach(async ({ page }, info) => {
+  const row: Row = { net: [], t0: Date.now() };
+  rows.set(info.testId + info.repeatEachIndex, row);
+  const name = (url: string) => new URL(url).pathname;
+  const note = (text: string) => row.net.push(`${Date.now()} ${text}`);
+  page.on("request", (r) => { if (r.isNavigationRequest()) note(`DOKUMENT ${name(r.url())}`); else if (/RowCapAlarm-/.test(r.url())) note(`HENTER ${name(r.url())}`); });
+  page.on("response", (r) => { if (/RowCapAlarm-/.test(r.url()) || (r.status() >= 400 && /assets/.test(r.url()))) note(`SVAR ${r.status()} ${name(r.url())}`); });
+  page.on("requestfailed", (r) => { if (/assets/.test(r.url())) note(`TABT ${name(r.url())} ${r.failure()?.errorText}`); });
+  page.on("pageerror", (e) => note(`SIDEFEJL ${String(e).slice(0, 160)}`));
+  await page.addInitScript(() => {
+    if (window.top !== window) return;
+    const w = window as any;
+    const now = performance.now.bind(performance); const origin = performance.timeOrigin;
+    const doc = Number(localStorage.getItem("zz:doc") ?? 0) + 1;
+    localStorage.setItem("zz:doc", String(doc));
+    const ids = new WeakMap<object, number>(); let next = 0;
+    const log = (kind: string, data: object = {}) => {
+      try { localStorage.setItem("zz:log", `${localStorage.getItem("zz:log") ?? ""}${JSON.stringify({ t: Math.round(origin + now()), doc, kind, ...data })}\n`); } catch { /* fuld */ }
+    };
+    log.id = (e: unknown) => { if (!e || typeof e !== "object") return `ikke-objekt:${typeof e}`; if (!ids.has(e)) ids.set(e, ++next); return ids.get(e); };
+    w.__cz = log;
+    w.__czImp = (n: string, load: () => Promise<unknown>) => {
+      const via = w.__czVia ?? "direkte"; const result = load();
+      result.then(() => { if (/RowCapAlarm/.test(n)) log("IMPORT-OK", { fil: n, via }); }, (e) => log("IMPORT-FEJL", { fil: n, via, id: log.id(e), tekst: String(e).slice(0, 160) }));
+      return result;
+    };
+    log("START", { sti: location.pathname + location.search });
+    addEventListener("vite:preloadError", (e) => log("HAENDELSE vite:preloadError", { id: log.id((e as any).payload), tekst: String((e as any).payload).slice(0, 160) }), true);
+    addEventListener("unhandledrejection", (e) => log("HAENDELSE unhandledrejection", { id: log.id(e.reason), tekst: String(e.reason).slice(0, 160) }), true);
+    addEventListener("error", (e) => { const el = e.target as any; log("HAENDELSE error", el?.tagName ? { element: el.tagName, url: String(el.src ?? el.href).split("/").pop() } : { tekst: String(e.message).slice(0, 160) }); }, true);
+    for (const type of ["pagehide", "pageshow", "beforeunload"]) addEventListener(type, (e) => log(type, { bfcache: (e as PageTransitionEvent).persisted }), true);
+  });
   await installNetworkMocks(page);
   await stabilizePage(page);
+});
+
+test.afterEach(async ({ page }, info) => {
+  const row = rows.get(info.testId + info.repeatEachIndex);
+  const side = await page.evaluate(() => localStorage.getItem("zz:log") ?? "").catch((e) => JSON.stringify({ kind: `LOG KUNNE IKKE LAESES ${e}` }));
+  appendFileSync("measure-raw.jsonl", `${JSON.stringify({ nr: info.repeatEachIndex, status: info.status, fejl: info.errors.map((e) => String(e.message).slice(0, 600)), net: row?.net, side: side.split("\n").filter(Boolean).map((line) => JSON.parse(line)) })}\n`);
+});
+
+test("bevis: undtagelsen ligger om alarmen i den side, der måles på", async ({ page }) => {
+  const files: string[] = [];
+  page.on("response", (r) => { if (/assets\/.*\.js/.test(r.url())) files.push(r.url()); });
+  await login(page);
+  await page.waitForTimeout(2000);
+  let proof = "";
+  for (const url of new Set(files)) {
+    const code = await (await page.request.get(url)).text();
+    const at = code.search(/import\(["'`]\.\/supabaseRowCapAlarm-/);
+    if (at >= 0) proof = `${url.split("/").pop()}: ${code.slice(Math.max(0, at - 160), at + 60)}`;
+    if (code.includes("UNDTAGELSE")) console.log(`BEVIS importWithoutReload findes i ${url.split("/").pop()}`);
+  }
+  console.log(`BEVIS ${proof}`);
+  expect(proof).toContain("supabaseRowCapAlarm");
 });
 
 test("Tilbage fra løbssiden fører til samme løb i planlægningen, også efter et skift af fane", async ({ page }) => {

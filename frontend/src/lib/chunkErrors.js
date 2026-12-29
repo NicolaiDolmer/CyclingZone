@@ -388,6 +388,7 @@ export async function attemptRecoveryReload({
 } = {}) {
   if (isCancelled()) return "cancelled";
   const alive = await probe?.();
+  globalThis.__cz?.("NETTJEK", { source, alive, afbestilt: isCancelled() });
   if (!alive || isCancelled()) return "cancelled";
   if (!isAllowed()) {
     // Porten er lukket: INTET automatisk reload. Abonnementet og signalet
@@ -407,7 +408,8 @@ export async function attemptRecoveryReload({
     notifyDeferred(source);
     return "deferred";
   }
-  if (!claim?.()) return "exhausted";
+  if (!claim?.()) { globalThis.__cz?.("OPBRUGT", { source }); return "exhausted"; }
+  globalThis.__cz?.("GENINDLAES", { af: source, stak: new Error().stack });
   reload?.();
   return "reloaded";
 }
@@ -443,6 +445,7 @@ export function trackChunkRetry() {
     claim(error) {
       if (!error || typeof error !== "object") return;
       chunkRetries.set(error, [...(chunkRetries.get(error) ?? []), retry]);
+      globalThis.__cz?.("MELDT", { id: globalThis.__cz.id(error), antal: chunkRetries.get(error).length });
     },
     /** @param {boolean} recovered */
     settle(recovered) {
@@ -465,6 +468,7 @@ export async function importWithoutReload(load) {
   try {
     return await load();
   } catch (error) {
+    globalThis.__cz?.("UNDTAGELSE", { id: globalThis.__cz.id(error) });
     const settled = trackChunkRetry();
     settled.claim(error);
     settled.settle(true);
@@ -645,14 +649,20 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   // Hvor mange events der er set for hvert fejlobjekt: event nummer n hører til
   // melding nummer n. Er der flere events end meldinger, er resten uden nyt forsøg.
   const seen = new WeakMap();
-  const reloadOncePerRelease = (error) => {
+  const reloadOncePerRelease = (error, fra) => {
+    const status = () => (chunkRetries.get(error) ?? []).map((r) => r.status).join(",");
+    const id = globalThis.__cz?.id(error);
+    globalThis.__cz?.("MODTAGET", { fra, id, nr: seen.get(error) ?? 0, meldinger: status(), unloading, tekst: String(error).slice(0, 160) });
     if (reloadedThisLoad || unloading) return;
     let index = 0;
     if (error && typeof error === "object") {
       index = seen.get(error) ?? 0;
       seen.set(error, index + 1);
     }
-    scheduleFn(() => reloadUnlessRetried(chunkRetries.get(error)?.[index]), delayMs);
+    scheduleFn(() => {
+      globalThis.__cz?.("AFGOER", { fra, id, nr: index, denne: chunkRetries.get(error)?.[index]?.status ?? "ingen", meldinger: status(), unloading });
+      reloadUnlessRetried(chunkRetries.get(error)?.[index]);
+    }, delayMs);
   };
 
   const onPagehide = () => { unloading = true; };
@@ -679,14 +689,14 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   // ikke brug for at gemme `event.payload`: når Vite kaster, ER payload'en den
   // fejl loaderen fanger. Derfor kan loaderens nye forsøg genkendes på den.
   const onPreloadError = (event) => {
-    reloadOncePerRelease(event?.payload);
+    reloadOncePerRelease(event?.payload, "vite:preloadError");
   };
 
   const onUnhandledRejection = (event) => {
     // KUN chunk-fejl — ellers ville vi skjule ægte uhåndterede rejections.
     if (!isChunkLoadError(event?.reason)) return;
     event?.preventDefault?.();
-    reloadOncePerRelease(event.reason);
+    reloadOncePerRelease(event.reason, "unhandledrejection");
   };
 
   target.addEventListener("vite:preloadError", onPreloadError);
