@@ -11,9 +11,9 @@ export const RELOAD_LOCK_MS = 5_000;
 type LockEvent = {
   persisted?: boolean; defaultPrevented?: boolean;
   key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean;
-  preventDefault?: () => void; stopImmediatePropagation?: () => void;
+  target?: unknown; preventDefault?: () => void; stopImmediatePropagation?: () => void;
 };
-type LockEventType = "pageshow" | "beforeunload" | "keydown" | "beforeinput";
+type LockEventType = "pageshow" | "beforeunload" | "keydown" | "beforeinput" | "blur" | "focusout" | "focus" | "focusin";
 type LockListener = (event: LockEvent) => void;
 type Focusable = { isConnected?: boolean; focus?: (options?: { preventScroll: boolean }) => void };
 type LockWindow = {
@@ -31,6 +31,11 @@ const blockTyping: LockListener = (event) => {
   event.preventDefault?.();
 };
 
+// `inert` får Chrome til selv at flytte markøren væk fra feltet. Nogle felter gemmer,
+// når de mister markøren (træthedsgrænsen), og et halvt tal ville blive gemt. Siden får
+// derfor intet at vide om markøren, mens den er låst, og feltet får den tilbage bagefter.
+const FOCUS_EVENTS = ["blur", "focusout", "focus", "focusin"] as const;
+
 export function holdInputDuringReload(win: LockWindow | undefined): void {
   const doc = win?.document;
   const root = doc?.documentElement;
@@ -41,9 +46,13 @@ export function holdInputDuringReload(win: LockWindow | undefined): void {
     if (!held) return;
     held = false;
     root.inert = false;
+    // Markøren gives tilbage, før siden igen hører om den: for siden har den aldrig været væk.
+    if (focused && focused !== doc.body && focused !== doc.activeElement && focused.isConnected) focused.focus?.({ preventScroll: true });
     for (const [type, listener, capture] of listeners) win.removeEventListener?.(type, listener, capture);
-    // Chrome fjerner markøren fra feltet. Giv den tilbage, så spilleren kan skrive videre.
-    if (focused && focused !== doc.body && focused.isConnected) focused.focus?.({ preventScroll: true });
+  };
+  const hideFocusMove: LockListener = (event) => {
+    // Vinduets egen fokus (spilleren skifter fane) er ikke et felt og skal igennem.
+    if (event.target !== win) event.stopImmediatePropagation?.();
   };
   const listeners: Array<[LockEventType, LockListener, boolean]> = [
     // Sat op til sidst og uden capture, så sidens egne vagter har svaret, når den kaldes.
@@ -51,6 +60,7 @@ export function holdInputDuringReload(win: LockWindow | undefined): void {
     ["pageshow", (event) => { if (event.persisted) release(); }, false],
     ["keydown", blockTyping, true],
     ["beforeinput", blockTyping, true],
+    ...FOCUS_EVENTS.map((type): [LockEventType, LockListener, boolean] => [type, hideFocusMove, true]),
   ];
   root.inert = true;
   for (const [type, listener, capture] of listeners) win.addEventListener?.(type, listener, capture);

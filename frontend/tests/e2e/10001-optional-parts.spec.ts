@@ -39,19 +39,24 @@ test("mangler al statistik efter et deploy, genindlæses siden ikke", async ({ p
 
 test("fejler statistikken, mens spilleren forlader siden, genindlæses den ikke, når spilleren går tilbage", async ({ page }) => {
   const documents = countDocuments(page);
-  let failed = 0;
+  let asked = 0;
   let release = () => {};
   const left = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/assets/TrafficBeacon-*.js", async (route) => { await left; failed += 1; return gone(route); });
+  // Filen fejler, før siden forlades. Svaret på det nye forsøg kommer først bagefter.
+  await page.route("**/assets/TrafficBeacon-*.js", async (route) => {
+    asked += 1;
+    if (asked > 1) await left;
+    return gone(route);
+  });
   await page.goto("/login", { waitUntil: "commit" });
   await expect(page.locator("input[type=email]")).toBeEditable();
 
   const transition = (type: string) => page.evaluate((name) => {
     window.dispatchEvent(new PageTransitionEvent(name, { persisted: true }));
   }, type);
+  await expect.poll(() => asked, { message: "det nye forsøg er i gang" }).toBe(2);
   await transition("pagehide");
   release();
-  await expect.poll(() => failed).toBeGreaterThan(0);
   await page.waitForTimeout(AFTER_RECOVERY_MS);
   await transition("pageshow");
   await page.waitForTimeout(AFTER_RECOVERY_MS);
