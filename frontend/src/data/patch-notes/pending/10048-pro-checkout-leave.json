@@ -5,7 +5,7 @@
       "audience": "player",
       "rollout": "live",
       "topic": "Pro",
-      "area": "pro",
+      "area": "interface",
       "en": {
         "title": "Leaving the Pro page cancels the trip to payment",
         "body": "If you click Continue to payment and then go to another page, you now stay on that page. Before, you could still be sent to payment a moment later."
