@@ -131,7 +131,7 @@ test("recomputeSeasonRaceDays: parallelle divisioner på samme dag inflaterer IK
   assert.deepEqual(captured.payload, { race_days_completed: 3, race_days_total: 3 });
 });
 
-test("recomputeSeasonRaceDays: tæller alle løb, også i en sæson med over 1000 løb (#10021)", async () => {
+test("recomputeSeasonRaceDays: tæller alle løb, også i en sæson med over 1000 løb", async () => {
   const captured = {};
   const races = [
     ...Array.from({ length: 1200 }, () => ({ status: "completed", game_day_start: 0 })),
