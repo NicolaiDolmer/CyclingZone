@@ -759,7 +759,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     setTacticsFailed(false);
     if (hasTacticsDraft()) {
       if (tacticsRef.current?.questionHidden()) onView?.("tactics");
-      if (!tacticsDraftRef.current && openTacticsStage !== tacticsStage) {
+      // Kun fra en etape, der er koert: er gem slukket af en anden grund (en konflikt), bliver spilleren paa sin etape.
+      if (!tacticsDraftRef.current && tacticsStage < openTacticsStage) {
         setStageIndex(openTacticsStage);
         setStagePicked(true);
       }
@@ -1416,13 +1417,14 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
       {/* Linjen staar i tabellen paa telefon; statusfeltet er der altid, saa en skaermlaeser hoerer den komme. */}
       {inSheet && <p className="sr-only" role="status">{sprinterLeads}</p>}
-      {(blockReason || note || (!inSheet && sprinterLeads) || outlookText || saveState === "saved" || saveError || (data?.lineup_locked && !withdrawnLocked) || (data?.withdrawn && !data?.lineup_locked && !data?.did_not_start)) && (
+      {(blockReason || note || (!inSheet && sprinterLeads) || outlookText || saveState === "saved" || (saveError && !ask) || (data?.lineup_locked && !withdrawnLocked) || (data?.withdrawn && !data?.lineup_locked && !data?.did_not_start)) && (
         <div className="border-b border-cz-border px-4 py-2 text-xs" role="status">
           {data?.lineup_locked && !withdrawnLocked && <p className="text-cz-2">{t("race.locked")}</p>}
           {data?.withdrawn && !data?.lineup_locked && !data?.did_not_start && <p className="text-cz-2">{t("race.withdrawn")}</p>}
           {blockReason && <p className="text-cz-danger">{blockReason}</p>}
           {outlookText && <p className={outlookWarns ? "text-cz-warning" : "text-cz-2"}>{outlookText}</p>}
-          {saveError && (
+          {/* Staar spoergsmaalet nederst, staar fejlen dér: ellers laeses den op to gange. */}
+          {saveError && !ask && (
             <p className="text-cz-danger" role="alert">
               {tr([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params)}
             </p>

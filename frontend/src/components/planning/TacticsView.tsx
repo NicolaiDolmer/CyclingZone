@@ -180,7 +180,7 @@ function TacticsBody({
       ref={boxRef}
       // Ruteprofilen staar allerede over visningen: fanens egen tynde profilraekke skjules (etapeplanens
       // profil med stigningsvalg bliver, den er en del af planen). Fanens kort faar ingen ekstra ramme.
-      className={`border-t border-cz-border [&_[data-testid=race-stage-profile-row]]:hidden [&_[data-testid=race-tactics-tab]]:rounded-none [&_[data-testid=race-tactics-tab]]:border-0 ${extras?.ownSaveBar ? "" : "[&_[data-testid=race-tactics-tab]_button.bg-cz-accent]:hidden [&_div:has(>[data-tactics-phone-save])]:hidden"} ${extras?.saveBarHidden ? "[&_div:has(>[data-tactics-phone-save])]:hidden" : ""} ${extras?.barAtBottom ? "[--cz-mobile-nav-offset:0px]" : ""}`}
+      className={`border-t border-cz-border [&_[data-testid=race-stage-profile-row]]:hidden [&_[data-testid=race-tactics-tab]]:rounded-none [&_[data-testid=race-tactics-tab]]:border-0 ${extras?.ownSaveBar ? "" : "[&_[data-testid=race-tactics-tab]_button.bg-cz-accent]:hidden [&_div:has(>[data-tactics-phone-save])]:hidden"} ${extras?.saveBarHidden ? "[&_[data-testid=race-tactics-tab]_button.bg-cz-accent]:hidden [&_div:has(>[data-tactics-phone-save])]:hidden" : ""} ${extras?.barAtBottom ? "[--cz-mobile-nav-offset:0px]" : ""}`}
       data-testid="planning-tactics"
     >
       {squadDirty && (
