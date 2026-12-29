@@ -225,8 +225,8 @@ tre tilstande, netop fordi påmindelsen virker i alle tre - modsat autopick-kont
 
 **Besluttet af ejeren 29/12, ikke bygget endnu:**
 
-- **To løb samme dag:** mål-løbet får de faste ryttere. Er der intet mål-løb, får det største løb dem, også når det lille løb starter og udfyldes først. Gælder kun hold med en gemt startopstilling. For alle andre er rækkefølgen som i dag.
-- **Udtag aldrig:** assistenten vælger aldrig rytteren, heller ikke ved start. Spilleren kan stadig selv udtage ham. Siden advarer straks, når der er for få ryttere tilbage til at stille op.
+- **To løb samme dag:** mål-løbet får de faste ryttere. Ellers får det største løb dem: løbets klasse først, så flest etaper, så det, der starter først. Udfyldes det lille løb først, holdes de faste ryttere tilbage, og det lille løb fyldes med andre. Gælder kun hold med en gemt startopstilling. For alle andre er rækkefølgen som i dag.
+- **Udtag aldrig:** assistenten vælger aldrig rytteren, heller ikke ved start. Spilleren kan stadig selv udtage ham. Siden advarer straks, når der er for få ryttere tilbage til at stille op. En rytter kan ikke både have fast plads og stå på udtag aldrig.
 
 ---
 
