@@ -103,6 +103,19 @@ test("#10017 ændrer en række sig imens, røres den ikke, og nye rækker kræve
   assert.equal(rows[0].goals.length, 6);
 });
 
+test("#10017 springes en plan over, tælles den som tilbage, og næste kørsel tager den", async (t) => {
+  const { db, supabase } = await world(t);
+  const { changes } = await planRemovals(supabase);
+  await db.query("UPDATE board_profiles SET current_goals = current_goals || $1::jsonb WHERE id = $2", [JSON.stringify([bonus({ season_number: 7, bonus_offer_id: id(19) })]), id(202)]);
+  await withBackup(async (backupFile) => {
+    const result = await applyRemovals({ supabase, changes, backupFile });
+    assert.deepEqual([result.changedMeanwhile, result.leftAfter], [[`board_profiles:${id(202)}`], 1]);
+  });
+  const again = await planRemovals(supabase);
+  assert.deepEqual(again.changes.map((c) => c.id), [id(202)]);
+  await withBackup(async (backupFile) => assert.equal((await applyRemovals({ supabase, changes: again.changes, backupFile })).leftAfter, 0));
+});
+
 test("#10017 er sæsonen lukket imens, røres hverken historikken eller den næste plan", async (t) => {
   const { db, supabase } = await world(t);
   const { changes } = await planRemovals(supabase);

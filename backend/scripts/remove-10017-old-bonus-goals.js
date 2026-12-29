@@ -3,8 +3,8 @@
 // Bonusmål, der blev accepteret før sæsonstemplet (#8118), fulgte med ind i hver ny plan.
 // Koden regner dem nu som udløbet. Scriptet rydder dem også ud af de gemte planer.
 //
-// Omfang: hold, hvis aktive mandat for den aktive sæson bærer et bonusmål uden sæson. På de
-// hold ryddes mandatet og holdets 1-årsplan for samme sæson. Mål med sæson røres aldrig, og
+// Omfang: hold med et aktivt mandat for den aktive sæson. Bærer mandatet eller holdets
+// 1-årsplan for samme sæson et bonusmål uden sæson, ryddes den. Mål med sæson røres aldrig, og
 // et gammelt mål, hvis tilbud gælder den aktive sæson, får sit stempel i stedet for at
 // forsvinde. Afsluttede mandater er historik og røres ikke. Der skrives kun mål (og mandatets
 // updated_at, som er dets lås). Ingen tilfredshed, ingen penge.
@@ -41,11 +41,12 @@ export async function planRemovals(supabase) {
   if (seasons.length !== 1) throw new Error("Scriptet må kun køre, når præcis én sæson er aktiv");
   const seasonNumber = seasons[0].number;
 
-  const mandates = (await readAll(() => supabase
+  const activeMandates = await readAll(() => supabase
     .from("board_mandates").select("id, team_id, goals, updated_at")
-    .eq("status", "active").eq("season_number", seasonNumber)))
-    .filter((row) => parse(row.goals).some(isOld));
-  const plans = (await readAllIn(mandates.map((row) => row.team_id), "team_id", () => supabase
+    .eq("status", "active").eq("season_number", seasonNumber));
+  const mandates = activeMandates.filter((row) => parse(row.goals).some(isOld));
+  // Uafhængigt af mandatets mål: ellers fandt en ny kørsel ikke en plan, der blev sprunget over.
+  const plans = (await readAllIn(activeMandates.map((row) => row.team_id), "team_id", () => supabase
     .from("board_profiles").select("id, team_id, current_goals")
     .eq("plan_type", "1yr").eq("plan_start_season_number", seasonNumber)))
     .filter((row) => parse(row.current_goals).some(isOld));
