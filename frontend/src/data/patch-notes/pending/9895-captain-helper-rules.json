@@ -1,0 +1,36 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "New order for domestiques: If the captain is dropped",
+        "body": "Pick Ride your own race, and the domestique rides for his own result if the captain is dropped or abandons. Applies to races that start from now on."
+      },
+      "da": {
+        "title": "Ny ordre til hjælpere: Hvis kaptajnen er sat",
+        "body": "Vælg Kør dit eget løb, så kører hjælperen for sit eget resultat, hvis kaptajnen bliver sat eller udgår. Gælder løb, der starter fra nu af."
+      },
+      "refs": [5574]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "The captain can sprint for the win",
+        "body": "The captain can now go for the win in a bunch sprint in stage races if he is fast enough. If the team has a Sprinter, the captain still rolls in safely. Your own order always decides first. Applies to races that start from now on."
+      },
+      "da": {
+        "title": "Kaptajnen kan køre om sejren i spurten",
+        "body": "Kaptajnen kan nu køre om sejren i en samlet spurt i etapeløb, hvis han er hurtig nok. Har holdet en Sprinter med, ruller kaptajnen stadig sikkert i mål. Din egen ordre afgør det altid først. Gælder løb, der starter fra nu af."
+      },
+      "refs": [9895]
+    }
+  ]
+}
