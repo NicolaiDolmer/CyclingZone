@@ -8,6 +8,7 @@
 // - `notBefore`: efter en handling eller en ny besked godtages kun et svar, der er hentet bagefter.
 //   Tal, spillerens egne handlinger eller nye beskeder ændrer (indbakke, forum), beder altid om et svar,
 //   der er hentet efter kaldet selv. Så deles kun kald, som flere faner sender samtidig.
+// - Beder to steder i samme fane om det samme, deler de ét kald, også når svaret er langsomt.
 // - Kun vellykkede svar gemmes. En fejl gælder kun den fane, der fik den.
 // - Mangler browseren Web Locks eller lager, hentes der som før.
 import { apiFetch, type ApiFetchContext, type ApiFetchResult } from "./apiFetch.ts";
@@ -24,6 +25,8 @@ interface LocksLike {
   request<T>(name: string, options: { signal?: AbortSignal }, run: () => Promise<T>): Promise<T>;
 }
 interface Entry { startedAt: number; status: number; data: unknown }
+/** Et kald, denne fane selv har i gang. `startedAt` er null, mens det venter på en anden fane. */
+interface Running { oldest: number; startedAt: number | null; answer: Promise<ApiFetchResult> }
 
 export interface ShareOptions {
   /** Navnet på svaret; skal være det samme i alle faner. */
@@ -62,6 +65,7 @@ export function createTabShare({ storage, locks, now = () => Date.now(), lockWai
   const waitMs = () => lockWaitMs
     ?? (globalThis.document?.visibilityState === "visible" ? LOCK_WAIT_ON_SCREEN_MS : LOCK_WAIT_MS);
   let generation = 0;
+  const running = new Map<string, Running>();
   const keyFor = (viewerId: string, name: string) => `${PREFIX}${viewerId}:${name}`;
 
   const read = (key: string, oldest: number): ApiFetchResult | null => {
@@ -79,20 +83,37 @@ export function createTabShare({ storage, locks, now = () => Date.now(), lockWai
   };
 
   async function get(viewerId: string, share: ShareOptions, load: () => Promise<ApiFetchResult>): Promise<ApiFetchResult> {
+    if (!locks() || !storage()) return load();
     const key = keyFor(viewerId, share.name);
     const oldest = Math.max(now() - share.maxAgeMs, share.notBefore ?? 0);
-    const manager = locks();
-    if (!manager || !storage()) return load();
     const known = read(key, oldest);
     if (known) return known;
 
+    // Ventetiden på låsen gælder andre faner. Fanens eget kald ventes der på, ellers blev det sendt to gange.
+    const own = running.get(key);
+    if (own && (own.startedAt === null || own.startedAt >= oldest)) {
+      own.oldest = Math.max(own.oldest, oldest);
+      return own.answer;
+    }
+    const mine: Running = { oldest, startedAt: null, answer: Promise.resolve({ ok: false, status: 0, data: null }) };
+    running.set(key, mine);
+    const forget = () => { if (running.get(key) === mine) running.delete(key); };
+    mine.answer = fetchOnce(key, share, load, mine, forget).finally(forget);
+    return mine.answer;
+  }
+
+  async function fetchOnce(
+    key: string, share: ShareOptions, load: () => Promise<ApiFetchResult>, mine: Running, forget: () => void,
+  ): Promise<ApiFetchResult> {
+    const manager = locks();
     let started = false;
     const loadAndStore = async () => {
       started = true;
-      const shared = read(key, oldest);
-      if (shared) return shared;
+      const shared = read(key, mine.oldest);
+      if (shared) { forget(); return shared; }
       const startedGeneration = generation;
       const startedAt = now();
+      mine.startedAt = startedAt;
       const result = await load();
       // Et ældre svar, der kommer sent, må ikke erstatte et nyere fra en anden fane.
       const store = result.ok && result.data !== null && generation === startedGeneration
@@ -105,6 +126,7 @@ export function createTabShare({ storage, locks, now = () => Date.now(), lockWai
       return result;
     };
 
+    if (!manager) return loadAndStore();
     const waiting = new AbortController();
     const timer = setTimeout(() => waiting.abort(), waitMs());
     try {
@@ -125,11 +147,13 @@ export function createTabShare({ storage, locks, now = () => Date.now(), lockWai
     get,
     /** Glem ét svar, når spilleren selv har ændret det. */
     drop(viewerId: string, name: string) {
+      running.delete(keyFor(viewerId, name));
       try { storage()?.removeItem(keyFor(viewerId, name)); } catch { /* catch-ok: intet lager, intet at glemme. */ }
     },
     /** Kontoskift: glem alt, også svar undervejs. */
     clear() {
       generation += 1;
+      running.clear();
       try {
         const store = storage();
         if (!store) return;
