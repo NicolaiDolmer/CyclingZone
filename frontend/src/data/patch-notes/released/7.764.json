@@ -1,0 +1,25 @@
+{
+  "version": "7.764",
+  "date": "2026-12-29",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Actions",
+      "area": "interface",
+      "en": {
+        "title": "Your actions go through with many tabs open",
+        "body": "Extending a contract or changing training could be refused when you had many tabs open or adjusted a whole squad quickly. Your own actions now have room of their own. Forum category switches no longer use up your room for posts."
+      },
+      "da": {
+        "title": "Dine handlinger går igennem med mange faner åbne",
+        "body": "En kontraktforlængelse eller et træningsvalg kunne blive afvist, når du havde mange faner åbne eller rettede en hel trup hurtigt. Dine egne handlinger har nu deres egen plads. Kontakterne for forumkategorier bruger ikke længere af pladsen til indlæg."
+      },
+      "refs": [
+        9369,
+        9936
+      ]
+    }
+  ]
+}
