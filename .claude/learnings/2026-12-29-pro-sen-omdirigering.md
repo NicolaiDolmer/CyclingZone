@@ -14,3 +14,4 @@ Klik på køb, gå til en anden side i appen: et øjeblik efter blev man sendt t
 
 ## Læring
 En side fjernes først, når den næste sides kode er hentet. Det er derfor ikke nok at afbryde, når komponenten forsvinder.
+Ved en hel sideindlæsning kommer `pagehide` først, når den nye side tager over. Chromium lader kaldet leve indtil da; `beforeunload` kommer med det samme.

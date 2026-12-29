@@ -115,7 +115,15 @@ export default function ProUpgradePage() {
 
   // #10048: et sent svar må ikke sende spilleren til betaling, når siden er forladt.
   const visitRef = useRef(/** @type {import("../lib/pageVisit.ts").PageVisit | null} */ (null));
-  useEffect(() => () => visitRef.current?.leave(), []);
+  useEffect(() => {
+    // Tilbage fra betaling: browseren viser siden, som den blev forladt, med knappen låst.
+    const onPageShow = (event) => { if (event.persisted) setBusy(false); };
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      visitRef.current?.leave();
+    };
+  }, []);
 
   async function startCheckout(selectedInterval) {
     visitRef.current?.leave();

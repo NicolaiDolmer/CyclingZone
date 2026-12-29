@@ -15,13 +15,15 @@ test("man er på siden, indtil den forlades", () => {
   assert.equal(visit.signal.aborted, true);
 });
 
-test("et nyt dokument afbryder besøget, også hvis adressen er den samme", () => {
-  const win = fakeWindow();
-  const visit = startPageVisit(win);
-  win.dispatchEvent(new Event("pagehide"));
-  assert.equal(visit.isHere(), false);
-  assert.equal(visit.signal.aborted, true);
-});
+for (const type of ["beforeunload", "pagehide"]) {
+  test(`et nyt dokument afbryder besøget, også når adressen er den samme (${type})`, () => {
+    const win = fakeWindow();
+    const visit = startPageVisit(win);
+    win.dispatchEvent(new Event(type));
+    assert.equal(visit.isHere(), false);
+    assert.equal(visit.signal.aborted, true);
+  });
+}
 
 test("er adressen skiftet, er man ikke på siden længere", () => {
   const win = fakeWindow();
