@@ -19,7 +19,7 @@ async function open(page: Page, { lang = "", path = `/planning/workbench?show=li
     return { rider_id: id, name: r.name, race_role: i === 0 ? "captain" : "helper", abandoned: false, form: r.form, fatigue: r.fatigue, stage_fit: Object.fromEntries(r.stageSuitability.map((v: number, s: number) => [s + 1, v])) };
   });
   const own = <T extends { race_id: string }>(rows: T[]) => rows.filter((p) => p.race_id === RACE);
-  const state = { calls: [] as string[], roles: [] as any[], orders: new Map<number, any>(), selectionError, tacticsError, loadError, conflict: false };
+  const state = { calls: [] as string[], roles: [] as any[], orders: new Map<number, any>(), selectionError, tacticsError, loadError, conflict: false, ordersError: false, lockedStages };
   const on = (pattern: string, handle: (route: Route, url: URL) => unknown) => page.route(pattern, async (route) => {
     const q = route.request();
     if (q.method() === "OPTIONS") await route.fulfill({ status: 204, headers: corsHeaders(q) });
@@ -45,20 +45,22 @@ async function open(page: Page, { lang = "", path = `/planning/workbench?show=li
       state.roles = [...state.roles.filter((o) => !body.stages.includes(o.stage_number)), ...body.overrides];
       return json(r, { ok: true });
     }
-    return json(r, { enabled: true, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stages_completed: lockedStages, stage_count: seed.stages, riders, overrides: state.roles, stage_versions: {} });
+    return json(r, { enabled: true, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stages_completed: state.lockedStages, stage_count: seed.stages, riders, overrides: state.roles, stage_versions: {} });
   });
   await on(`**/api/races/${RACE}/team-orders**`, (r, u) => {
     if (r.request().method() === "PUT") {
       if (state.tacticsError) return r.abort();
       const stage = Number(u.pathname.split("/").at(-1)), body = r.request().postDataJSON();
+      if (state.ordersError) return r.abort();
+      if (stage <= state.lockedStages) return r.fulfill({ status: 409, headers: corsHeaders(r.request()), contentType: "application/json", body: JSON.stringify({ error: "team_orders_stage_locked" }) });
       state.calls.push(`orders ${stage}`);
       state.orders.set(stage, body);
       return json(r, { ok: true, order: body });
     }
     return json(r, {
-      stage_count: seed.stages, stages_completed: lockedStages, race_completed: false, riders, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"],
+      stage_count: seed.stages, stages_completed: state.lockedStages, race_completed: false, riders, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"],
       stage_plan_enabled: true, saved_stage_numbers: [...state.orders.keys()],
-      stages: Array.from({ length: seed.stages }, (_, i) => ({ stage_number: i + 1, locked: i < lockedStages, scheduled_at: own(PLANNING_STAGE_SCHEDULE)[i]?.scheduled_at })),
+      stages: Array.from({ length: seed.stages }, (_, i) => ({ stage_number: i + 1, locked: i < state.lockedStages, scheduled_at: own(PLANNING_STAGE_SCHEDULE)[i]?.scheduled_at })),
       orders: [...state.orders].map(([stage_number, b]) => ({ stage_number, ...b })),
     });
   });
@@ -86,6 +88,24 @@ const toTactics = async (page: Page) => {
   await expect(page.getByTestId("race-tactics-tab").filter({ visible: true }).first()).toBeVisible();
 };
 const setHard = (page: Page) => page.locator("[data-tactics-phone-rider]").filter({ visible: true }).nth(1).getByRole("group").filter({ has: page.locator("button[aria-pressed]") }).first().getByRole("button").nth(2).click();
+/** Tæller, hvor mange gange en skærmlæser får teksten: hvert synligt live-område, den dukker op i, tæller én gang. */
+const countReadings = (page: Page, text: string) => page.addInitScript((wanted) => {
+  const w = window as unknown as { readings: number };
+  w.readings = 0;
+  const live = '[role="status"],[role="alert"],[aria-live="polite"],[aria-live="assertive"]';
+  const seen = (el: Element) => (el.textContent ?? "").includes(wanted) && el.getClientRects().length > 0;
+  new MutationObserver((changes) => {
+    const areas = new Set<Element>();
+    for (const change of changes) for (const node of change.addedNodes) {
+      if (!(node instanceof Element) || !node.isConnected || !seen(node)) continue;
+      for (const el of [node, ...node.querySelectorAll(live)]) if (el.matches(live) && seen(el)) areas.add(el);
+      const around = node.parentElement?.closest(live);
+      if (around) areas.add(around);
+    }
+    w.readings += areas.size;
+  }).observe(document, { childList: true, subtree: true });
+}, text);
+const readings = (page: Page) => page.evaluate(() => (window as unknown as { readings: number }).readings);
 /** Hele spørgsmålet står på skærmen, og hver knap er mindst 44 px høj. */
 async function inView(page: Page) {
   const size = page.viewportSize()!, box = (await bar(page).boundingBox())!;
@@ -219,6 +239,67 @@ test("er taktikken ændret et andet sted, bliver spilleren på sin etape", async
   await bar(page).getByRole("button", { name: "Gem og luk" }).click(); // igen, mens konflikten står
   await expect(bar(page).getByRole("button", { name: "Gem og luk" })).toBeEnabled();
   expect(await line.innerText()).toBe(there);
+});
+
+for (const kind of ["konflikt", "delvist gem"]) test(`${kind}: taktikkens besked læses op én gang pr. gem, og ikke igen ved Bliv her`, async ({ page }) => {
+  const title = kind === "konflikt" ? "Taktikken er ændret i et andet vindue" : "Kun en del af planen blev gemt";
+  await countReadings(page, title);
+  const state = await open(page);
+  await openSheet(page);
+  await toTactics(page);
+  const line = page.getByTestId("planning-stage-line").filter({ visible: true }).first();
+  for (let i = 0; i < 3; i++) await line.getByRole("button", { name: /Næste etape/ }).click(); // tidskørslen: både roller og ordrer gemmes
+  const riderId = (await page.locator("[data-tactics-phone-rider]").filter({ visible: true }).nth(1).getAttribute("data-tactics-phone-rider"))!;
+  await setHard(page);
+  if (kind === "konflikt") {
+    state.conflict = true;
+    state.roles = [{ stage_number: 4, rider_id: riderId, race_role: "helper", effort: "save" }];
+  } else state.ordersError = true;
+  await close(page).click();
+  const save = bar(page).getByRole("button", { name: "Gem og luk" });
+  const presses = kind === "konflikt" ? [1, 2] : [1]; // efter et delvist gem mangler kun ordren: næste fejl har en anden tekst
+  for (const times of presses) {
+    await save.click();
+    await expect(save).toBeEnabled();
+    await expect(bar(page)).toContainText(title);
+    expect(await readings(page)).toBe(times);
+  }
+  await bar(page).getByRole("button", { name: "Bliv her" }).click();
+  await expect(sheet(page).getByText(title).filter({ visible: true }).first()).toBeVisible(); // den ses stadig i Taktik
+  expect(await readings(page)).toBe(presses.length);
+});
+
+test("trup-gemmets fejl læses op én gang, også efter Bliv her og et nyt kryds", async ({ page }) => {
+  const text = "Løbet er gået i gang, så truppen er låst.";
+  await countReadings(page, text);
+  await open(page, { selectionError: true });
+  await openSheet(page);
+  await removeRider(page);
+  await close(page).click();
+  await bar(page).getByRole("button", { name: "Gem og luk" }).click();
+  await expect(bar(page)).toContainText(text);
+  expect(await readings(page)).toBe(1);
+  await bar(page).getByRole("button", { name: "Bliv her" }).click();
+  await expect(sheet(page).getByText(text)).toBeVisible();
+  await close(page).click();
+  await expect(bar(page)).toContainText(text);
+  expect(await readings(page)).toBe(1);
+});
+
+test("skifter gemmet etape, følger Match med", async ({ page }) => {
+  await open(page, { lockedStages: 1, tacticsError: true });
+  await openSheet(page);
+  await toTactics(page);
+  await setHard(page);
+  await page.getByTestId("planning-view-switch").getByRole("button").first().click();
+  const match = page.getByTestId("planning-match-scope").filter({ visible: true });
+  await match.selectOption("0"); // etapen, der er kørt
+  await close(page).click();
+  const save = bar(page).getByRole("button", { name: "Gem og luk" });
+  await save.click();
+  await expect(save).toBeEnabled();
+  await bar(page).getByRole("button", { name: "Bliv her" }).click();
+  await expect(match).toHaveValue("1");
 });
 
 test("i et bredt ark er der kun én guldknap, mens der spørges", async ({ page }) => {

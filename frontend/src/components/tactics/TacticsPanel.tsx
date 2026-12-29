@@ -11,14 +11,14 @@
 //
 // TASTE/PAGE_TEMPLATES: hairline-kort med 5 px radius, ingen skygger, guld kun på den ene
 // knap og som guld-tekst på det aktive valg, tabulære tal.
-import { useEffect, type ReactNode } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import StatusBadgeJs from "../ui/StatusBadge.jsx";
 import { LockIcon as LockIconJs } from "../ui/index.js";
 import { Button } from "../race/stagePageV2/ui.ts";
 import { TacticsWarningLine } from "./TacticsRiderTable.tsx"; // #5574
 import type { TacticsSaveBadge } from "./tacticsPanelModel.ts";
-import { useTacticsStatusSlot, useTacticsUndoHost } from "./tacticsLayout.ts";
+import { TacticsAskOpenContext, TacticsStatusQuietContext, useTacticsStatusSlot, useTacticsUndoHost } from "./tacticsLayout.ts";
 import UndoControl, { type UndoState } from "./UndoControl.tsx"; // #8419
 import { PhoneSaveContext, PhoneSaveLine } from "./mobile/PhoneSave.tsx"; // #8386: telefonen
 import { PhoneChoiceField, PhoneTeamPlanField, UnsavedStagesBar, type PhoneChoice } from "./mobile/PhoneTeamFields.tsx";
@@ -101,7 +101,14 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
   // #8419: på planlægningssiden står status ved hovedets gem-knap; her i bunden kun, når ingen har bedt om den.
   const statusSlot = useTacticsStatusSlot();
   const statusAtSave = statusSlot && !footer.locked && (footer.badge === "saved" || footer.badge === "unsaved" || footer.badge === "problem") ? statusSlot : null;
+  // Står telefonens spørgsmål åbent, er det pladsen ved dets knapper, der læses op, én gang pr. gem: beskeden her
+  // er tavs imens, og også når den kommer tilbage efter "Bliv her", til næste gem.
+  const askOpen = useContext(TacticsAskOpenContext);
+  const problem = footer.badge === "problem";
+  const [heard, setHeard] = useState(false);
+  if (heard !== (problem && (heard || askOpen))) setHeard(!heard);
   return (
+    <TacticsStatusQuietContext.Provider value={problem && (heard || askOpen)}>
     <PhoneSaveContext.Provider value={phone ? { ...footer, discard } : null}>
     {statusAtSave && createPortal(
       <div data-tactics-status-at-save className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-cz-2" role="status">
@@ -182,5 +189,6 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
       </section>
     </div>
     </PhoneSaveContext.Provider>
+    </TacticsStatusQuietContext.Provider>
   );
 }

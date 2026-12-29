@@ -6,6 +6,8 @@
 // Ved en aegte konflikt med en anden fane: [Hent den nye] / [Behold mine].
 // Ingen tal, ingen emoji.
 
+import { useContext } from "react";
+import { TacticsStatusQuietContext } from "../tactics/tacticsLayout.ts";
 import { Button, CheckIcon, XIcon } from "../ui/index.js";
 import type { PartState } from "../../lib/tacticsSaveFlow.ts";
 
@@ -34,9 +36,10 @@ export default function TacticsSaveStatus({
   onKeepMine?: () => void;
 }) {
   const rows = PART_KEYS.filter(([key]) => parts[key] !== "notNeeded");
+  const quiet = useContext(TacticsStatusQuietContext); // læst op et andet sted
   return (
     <div
-      role="status"
+      role={quiet ? undefined : "status"}
       data-testid="tactics-save-status"
       className="rounded-cz border border-cz-border bg-cz-subtle px-3 py-2.5 space-y-1.5 max-w-md"
     >

@@ -48,6 +48,11 @@ export function useTacticsStatusSlot(): HTMLElement | null {
   return useContext(TacticsStatusSlotContext);
 }
 
+// #8419: spørgsmålet om ugemte ændringer på telefonen er åbent. Det bærer selv gemmets besked, så panelets egen
+// udgave af den læses ikke op imens (TacticsPanel). TacticsStatusQuietContext siger det videre til beskeden.
+export const TacticsAskOpenContext = createContext(false);
+export const TacticsStatusQuietContext = createContext(false);
+
 // #8419: værten kan gemme fanens kladde uden panelets egen knap ("Gem og luk" på telefonen) og vente på svaret.
 // Fanen lægger sit gem her; om alt blev gemt, ses på, om kladden er væk.
 export const TacticsSaveRefContext = createContext<RefObject<(() => Promise<void>) | null> | null>(null);

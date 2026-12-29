@@ -751,6 +751,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // henter fanen paa ny og ville tabe kladden. Staar Taktik paa en laast etape, aabnes den naeste aabne foerst,
   // for fanen gemmer kun fra en aaben etape (alle etaper paa én gang).
   const [tacticsFailed, setTacticsFailed] = useState(false);
+  // Fejlen fra trup-gemmet flytter mellem fladen og spoergsmaalet; den laeses kun op det sted, den kom frem.
+  const [errorHome, setErrorHome] = useState<{ error: SaveError | null; inAsk: boolean; moved: boolean }>({ error: null, inAsk: false, moved: false });
+  if (errorHome.error !== saveError) setErrorHome({ error: saveError, inAsk: ask != null, moved: false });
+  else if (saveError && !errorHome.moved && errorHome.inAsk !== (ask != null)) setErrorHome({ ...errorHome, moved: true });
+  const errorHeard = errorHome.moved;
   const saveAll = async () => {
     const current = latest.current;
     if (!current?.ready || gate.current()) return false;
@@ -761,8 +766,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       if (tacticsRef.current?.questionHidden()) onView?.("tactics");
       // Kun fra en etape, der er koert: er gem slukket af en anden grund (en konflikt), bliver spilleren paa sin etape.
       if (!tacticsDraftRef.current && tacticsStage < openTacticsStage) {
-        setStageIndex(openTacticsStage);
-        setStagePicked(true);
+        pickStage(openTacticsStage);
       }
       await gate.run("save", async () => {
         await settled(() => tacticsDraftRef.current && !tacticsRef.current?.questionHidden());
@@ -1418,14 +1422,14 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       {/* Linjen staar i tabellen paa telefon; statusfeltet er der altid, saa en skaermlaeser hoerer den komme. */}
       {inSheet && <p className="sr-only" role="status">{sprinterLeads}</p>}
       {(blockReason || note || (!inSheet && sprinterLeads) || outlookText || saveState === "saved" || (saveError && !ask) || (data?.lineup_locked && !withdrawnLocked) || (data?.withdrawn && !data?.lineup_locked && !data?.did_not_start)) && (
-        <div className="border-b border-cz-border px-4 py-2 text-xs" role="status">
+        <div className="border-b border-cz-border px-4 py-2 text-xs" role={saveError && errorHeard ? undefined : "status"}>
           {data?.lineup_locked && !withdrawnLocked && <p className="text-cz-2">{t("race.locked")}</p>}
           {data?.withdrawn && !data?.lineup_locked && !data?.did_not_start && <p className="text-cz-2">{t("race.withdrawn")}</p>}
           {blockReason && <p className="text-cz-danger">{blockReason}</p>}
           {outlookText && <p className={outlookWarns ? "text-cz-warning" : "text-cz-2"}>{outlookText}</p>}
           {/* Staar spoergsmaalet nederst, staar fejlen dér: ellers laeses den op to gange. */}
           {saveError && !ask && (
-            <p className="text-cz-danger" role="alert">
+            <p className="text-cz-danger" role={errorHeard ? undefined : "alert"}>
               {tr([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params)}
             </p>
           )}
@@ -1473,6 +1477,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             ? t("unsavedBar.tooMany", { picked: sel.riderIds.length, max: size.max, count: sel.riderIds.length - size.max })
             : blockReason}
           error={saveError ? tr([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params) : null}
+          errorHeard={errorHeard}
           errorSlot={tacticsFailed ? setStatusSlot : null}
           onStay={() => {
             setTacticsFailed(false);

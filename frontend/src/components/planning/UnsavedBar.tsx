@@ -58,6 +58,7 @@ export function UnsavedAskBar({
   saving,
   reason,
   error,
+  errorHeard = false,
   errorSlot,
   onStay,
   onDiscard,
@@ -72,6 +73,8 @@ export function UnsavedAskBar({
   reason: string | null;
   /** Hvorfor det sidste gem gik galt. */
   error: string | null;
+  /** Fejlen er læst op før: så siges den ikke igen, fordi spørgsmålet åbnes. */
+  errorHeard?: boolean;
   /** Plads til taktikkens egen forklaring og genveje efter et gem, der gik galt. */
   errorSlot: ((el: HTMLElement | null) => void) | null;
   onStay: () => void;
@@ -110,7 +113,7 @@ export function UnsavedAskBar({
         {nextName ? <span className="text-cz-2"> {t("unsavedBar.next", { race: nextName })}</span> : null}
       </p>
       {reason && <p id="planning-unsaved-reason" className="mt-0.5 text-xs text-cz-danger">{reason}</p>}
-      {error && !reason && <p role="alert" className="mt-0.5 text-xs text-cz-danger">{error}</p>}
+      {error && !reason && <p role={errorHeard ? undefined : "alert"} className="mt-0.5 text-xs text-cz-danger">{error}</p>}
       {errorSlot && <div ref={errorSlot} className="mt-1 empty:hidden" />}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Button variant="secondary" size="sm" onClick={onStay} disabled={busy} className={button}>
