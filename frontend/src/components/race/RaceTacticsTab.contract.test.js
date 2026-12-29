@@ -347,7 +347,9 @@ test("#8298: låste ryttere beholder planen, og det valgte kort afledes af rytte
   has(source, "const applied = planWithLocks(plan); // #8298: låste ryttere røres ikke");
   has(source, "setDraftMatrix((matrix) => applyTeamPlanRoles(matrix, stage, applied.roleChanges, applied.editableRiderIds));");
   has(source, "order: withLockedRiders(plan.order, order, lockedSet),");
-  has(source, "return bestCount * 2 > active.length ? best : null;");
+  has(source, "if (best && bestCount * 2 > active.length) return best;");
+  // #8419: Let, Normal og Hård oven i holdplanen taler ikke imod den (tacticsUndo8419.test.ts har reglen).
+  has(source, "return teamPlanBehindEfforts(TEAM_PLAN_KINDS, plans, rowsOf(order), route,");
   // Codex P1: en plan, der skifter en låst rytters rolle, er spærret (ellers to kaptajner og overlap ved gem).
   has(source, "const change = plan?.roleChanges?.find((c) => lockedSet.has(c.riderId));");
   has(source, "if (lockedRoleConflict(plan)) return; // #8298: kortet er spærret med forklaring");
