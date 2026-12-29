@@ -86,6 +86,14 @@ test("hvert lukket felt afvises, ogsaa som filter eller sortering, og det samme 
   }
 });
 
+test("uden login er begge tabeller lukkede, og der kom heller ingen raekker foer", async (t) => {
+  const before = await freshDb(t, { migrated: false });
+  assert.equal((await as(before, "anon", "SELECT race_id FROM race_entries")).length, 0);
+  assert.equal((await as(before, "anon", "SELECT race_id FROM race_stage_timelines")).length, 0);
+  const db = await freshDb(t);
+  for (const column of [...OPEN, "count(*)"]) await assert.rejects(as(db, "anon", `SELECT ${column} FROM race_entries`), DENIED, column);
+});
+
 test("egne etaperoller kan stadig laeses, og kun af holdets ejer", async (t) => {
   const db = await freshDb(t);
   const riders = async (uid) => (await as(db, "authenticated", "SELECT rider_id FROM race_stage_roles", { uid })).map((r) => r.rider_id);
@@ -122,13 +130,13 @@ test("serverens noegle kan stadig laese, skrive, rette og slette begge tabeller"
   assert.equal((await server(`INSERT INTO race_stage_timelines (race_id, stage_number, events) VALUES ('${RACE}',2,'[]') RETURNING *`)).length, 1);
 });
 
-test("vejen tilbage giver praecis adgangen fra foer, og migrationen kan koeres igen bagefter", async (t) => {
+test("vejen tilbage giver indloggede og serveren praecis adgangen fra foer, gaester forbliver ude, og migrationen kan koeres igen bagefter", async (t) => {
   const access = async (db) => (await db.query(`SELECT r.role, a.attrelid::regclass::text AS tab, a.attname, has_column_privilege(r.role, a.attrelid, a.attname, 'SELECT') AS kan
       FROM pg_attribute a, (VALUES ('anon'), ('authenticated'), ('service_role')) r(role)
       WHERE a.attrelid IN ('race_entries'::regclass, 'race_stage_timelines'::regclass) AND a.attnum > 0 ORDER BY 1, 2, 3`)).rows
     .concat((await db.query("SELECT tablename, policyname, cmd, roles::text, qual, with_check FROM pg_policies ORDER BY 1, 2")).rows);
   const db = await freshDb(t, { migrated: false });
-  const before = await access(db);
+  const before = (await access(db)).map((row) => (row.role === "anon" ? { ...row, kan: false } : row));
   await db.exec(sql(MIGRATION));
   const locked = await access(db);
   assert.notDeepEqual(locked, before);
