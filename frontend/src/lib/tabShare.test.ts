@@ -103,6 +103,86 @@ for (const [visibilityState, waitMs] of [["visible", 300], ["hidden", 3000]] as 
   });
 }
 
+test("to steder i samme fane deler ét kald, også når svaret er langsomt", async () => {
+  const b = browser();
+  const tab = b.tab({ lockWaitMs: 5 });
+  let calls = 0;
+  const load = async () => { calls += 1; await new Promise((r) => setTimeout(r, 40)); return ok(calls); };
+  const now = { ...share, notBefore: b.clock.now };
+  const answers = await Promise.all([tab.get("u1", now, load), tab.get("u1", now, load)]);
+  assert.equal(calls, 1);
+  assert.deepEqual(answers.map((a) => a.data), [1, 1]);
+});
+
+test("samme fane: et kald, der startede før handlingen, bruges ikke bagefter", async () => {
+  const b = browser();
+  const tab = b.tab({ lockWaitMs: 5 });
+  void tab.get("u1", share, () => new Promise(() => {}));
+  await new Promise((r) => setTimeout(r, 1));
+  b.clock.now += 10;
+  assert.equal((await tab.get("u1", { ...share, notBefore: b.clock.now }, async () => ok("efter"))).data, "efter");
+});
+
+test("samme fane: et kald, der venter på en anden fane, henter friskt til den, der kom til sidst", async () => {
+  const b = browser();
+  let answer: (r: ApiFetchResult) => void = () => {};
+  void b.tab().get("u1", share, () => new Promise((r) => { answer = r; }));
+  await new Promise((r) => setTimeout(r, 1));
+  const tab = b.tab({ lockWaitMs: 1000 });
+  void tab.get("u1", share, async () => ok("efter"));
+  b.clock.now += 10;
+  const second = tab.get("u1", { ...share, notBefore: b.clock.now }, async () => ok("efter"));
+  answer(ok("før"));
+  assert.equal((await second).data, "efter");
+});
+
+test("samme fane: efter kontoskift eller drop bruges et kald undervejs ikke igen", async () => {
+  for (const forget of ["clear", "drop"] as const) {
+    const b = browser();
+    const tab = b.tab({ lockWaitMs: 5 });
+    void tab.get("u1", share, () => new Promise(() => {}));
+    await new Promise((r) => setTimeout(r, 1));
+    if (forget === "clear") tab.clear(); else tab.drop("u1", "inbox");
+    assert.equal((await tab.get("u1", share, async () => ok("nyt"))).data, "nyt");
+  }
+});
+
+test("samme fane: hænger det første kald, henter det andet sted selv efter grænsen", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settle = () => new Promise((r) => setImmediate(r));
+  const b = browser();
+  const tab = b.tab({ lockWaitMs: 10, ownWaitMs: 3000 });
+  void tab.get("u1", share, () => new Promise(() => {}));
+  await settle();
+  let calls = 0;
+  const load = async () => { calls += 1; return ok("selv"); };
+  const waiting = [tab.get("u1", share, load), tab.get("u1", share, load)];
+  t.mock.timers.tick(2999);
+  await settle();
+  assert.equal(calls, 0);
+  t.mock.timers.tick(1);
+  await settle();
+  t.mock.timers.tick(10); // låsen holdes stadig af det kald, der hænger
+  await settle();
+  assert.equal(calls, 1);
+  assert.deepEqual((await Promise.all(waiting)).map((a) => a.data), ["selv", "selv"]);
+});
+
+test("samme fane: fejler det første kald, får begge fejlen, og næste kald henter på ny", async () => {
+  const b = browser();
+  const tab = b.tab();
+  let calls = 0;
+  const denied = async () => { calls += 1; return { ok: false, status: 503, data: null }; };
+  const answers = await Promise.all([tab.get("u1", share, denied), tab.get("u1", share, denied)]);
+  assert.deepEqual(answers.map((a) => a.status), [503, 503]);
+  assert.equal(calls, 1);
+  const thrown = async () => { calls += 1; throw new Error("net"); };
+  const failed = await Promise.allSettled([tab.get("u1", share, thrown), tab.get("u1", share, thrown)]);
+  assert.deepEqual(failed.map((f) => f.status), ["rejected", "rejected"]);
+  assert.equal(calls, 2);
+  assert.equal((await tab.get("u1", share, async () => ok("nyt"))).data, "nyt");
+});
+
 test("et ældre svar, der kommer sent, erstatter ikke et nyere", async () => {
   const b = browser();
   let late: (r: ApiFetchResult) => void = () => {};
