@@ -32,7 +32,7 @@ async function open(page: Page, { width = 1440, lang = "", many = false, every =
       riders: seed.riders.map((r) => (many && r.name === "Jonas Baumann" ? { ...r, injured: true, outgoing: true } : every && r.name === "Joaquin Ibarra" ? { ...r, outgoing: true, overAge: true } : r)),
     };
   });
-  await on("**/api/races/selection/season**", () => ({ ...PLANNING_SEASON_SEED, entries: PLANNING_SEASON_SEED.entries.filter((e: { race_id: string }) => e.race_id !== RACE) }));
+  await on("**/api/races/selection/season**", () => ({ ...PLANNING_SEASON_SEED, entries: PLANNING_SEASON_SEED.entries.filter((e) => e.raceId !== RACE) }));
   // Assistentens valg: Yeison Ferreyra kan flyttes hertil.
   await on("**/api/races/distribution**", () => ({ columns: [], externalBindings: {} }));
   await on("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, planning_v2_default_8419: true, tanstack_table_9074: true, race_page_v6: true } }));
