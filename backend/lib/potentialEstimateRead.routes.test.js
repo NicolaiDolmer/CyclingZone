@@ -87,7 +87,7 @@ function context(supabase, extra = {}) {
   return {
     supabase,
     router: {},
-    requireAuth() {}, presencePulseLimiter() {},
+    requireAuth() {}, presencePulseLimiter() {}, pageLimiter() {},
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : ["2026-11-05T12:00:00Z"])); } },
     isPotentialEstimateDisplayEnabled: (client, opts) => isPotentialEstimateDisplayEnabled(client, { ...opts, now: flagClock }),
     // regel 16: builderne får rutetestens faste ur, ikke vægur-tiden
