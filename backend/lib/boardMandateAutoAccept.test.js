@@ -746,9 +746,9 @@ test("#8110 kan parkeringen ikke aflæses (parked_at mangler i opslaget), fejler
 // #9954 · Mødet åbner først, når sæsonen er åben
 // =============================================================================
 
-const meetingWorld = ({ seasonStatus = "active", lastSeen = null, mandate = {}, notifications = [] } = {}) => makeCronSupabase({
+const meetingWorld = ({ seasonStatus = "active", lastSeen = null, mandate = {}, userId = /** @type {string|null} */ ("u1"), notifications = [] } = {}) => makeCronSupabase({
   mandates: [{ id: "m1", team_id: "t1", season_id: "s8", season_number: 8, status: "proposed", proposed_at: null, auto_accept_deadline: "2027-01-28T18:20:00.000Z", ...mandate }],
-  teams: [{ id: "t1", user_id: "u1", name: "Team 1", team_dna_key: null }],
+  teams: [{ id: "t1", user_id: userId, name: "Team 1", team_dna_key: null }],
   users: [{ id: "u1", last_seen: lastSeen }],
   boardMembers: [{ archetype_key: "sponsoraten", is_chairman: true }],
   seasons: [{ id: "s7", number: 7, status: "completed" }, { id: "s8", number: 8, status: seasonStatus }],
@@ -814,6 +814,17 @@ test("#9954 beskeden fejlede ved åbningen: reservejobbet sender den", async () 
   assert.equal(summary.errors, 1);
   await processMandateAutoAcceptCron({ supabase, notifyUser: makeNotifyUser(notified), now: new Date("2027-01-23T19:20:00Z") });
   assert.equal(notified.length, 1);
+});
+
+test("#5752 openAnnualMeetings: hold uden manager (AI) → mødet åbner, men ingen notits", async () => {
+  const supabase = meetingWorld({ userId: null });
+  const notified = [];
+  const now = new Date("2027-01-23T18:50:00Z");
+  const summary = await openAnnualMeetings({ supabase, seasonId: "s8", notifyUser: makeNotifyUser(notified), now });
+  assert.equal(notified.length, 0);
+  assert.equal(summary.reminders_sent, 0);
+  assert.equal(summary.errors, 0);
+  assert.equal(supabase._state.mandates[0].proposed_at, now.toISOString());
 });
 
 test("#9954 openAnnualMeetings rører kun den sæson, der er åbnet", async () => {
