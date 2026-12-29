@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import vm from "node:vm";
 
 import { attemptRecoveryReload, installChunkReloadHandlers, RECOVERY_BUDGET_KEY } from "./chunkErrors.js";
 import { createPageGoneCheck, isFromAnotherPage } from "./pageOwner.ts";
 import { createReleaseReloader } from "./releaseWatch.js";
+
+// Fast ur for hele filen: både udgivelsesvagten og budgettet for genindlæsninger læser Date.now().
+mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 29, 12) });
 
 // JS-filens typer udledes af standardværdierne og kender derfor ikke alle felter.
 const createReloader = createReleaseReloader as unknown as (
