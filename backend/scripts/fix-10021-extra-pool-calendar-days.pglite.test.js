@@ -91,3 +91,25 @@ test("#10021 kun rækker, der er præcis som godkendt, må ændres; uden kilde s
   await db.query("DELETE FROM races WHERE league_division_id IN (1, 2) AND pool_race_id = $1", [id(53)]);
   await assert.rejects(() => planFixes(supabase), /0 mulige kalenderdage/);
 });
+
+test("#10021 fejlede genoptællingen, retter en ny kørsel uden ændringer sæsonens tal", async (t) => {
+  const { db, supabase } = await world(t);
+  const { changes } = await planFixes(supabase);
+  for (const change of changes) await db.query("UPDATE races SET game_day_start = $1 WHERE id = $2", [change.after, change.id]);
+  assert.deepEqual((await planFixes(supabase)).changes, []);
+  await withBackup(async (backupFile) => {
+    assert.deepEqual((await applyFixes({ supabase, changes: [], backupFile })).raceDays, { total: 4, completed: 1 });
+  });
+});
+
+test("#10021 scriptet stopper, hvis midten ellers blev sprunget over (bestyrelsens midtvejstjek)", async (t) => {
+  const { db, supabase } = await world(t);
+  const { changes } = await planFixes(supabase);
+  // To dage kørt: den rigtige midte (2 af 4) er nået, den oppustede (3 af 6) er ikke.
+  await db.query("UPDATE races SET status = 'completed' WHERE season_id = $1 AND game_day_start = 1", [id(7)]);
+  const before = await snapshot(db);
+  await withBackup(async (backupFile) => {
+    await assert.rejects(() => applyFixes({ supabase, changes, backupFile }), /midtvejstjek/);
+  });
+  assert.deepEqual(await snapshot(db), before);
+});

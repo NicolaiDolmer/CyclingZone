@@ -17,7 +17,7 @@
 //   ... --backup <fil> --restore [--apply]     ruller tilbage
 // --apply kræver desuden FIX_10021_OWNER_ACK=true.
 //
-// Kør først, når rettelsen af koden er ude. Fejler det midtvejs, så kør det igen med en NY
+// Kør først, når rettelsen af koden er ude, og før sæsonens midte (bestyrelsens midtvejstjek). Fejler det midtvejs, så kør det igen med en NY
 // backupfil. Kør aldrig under et sæsonskifte. Listen og backupfilen hører ikke til i repoet.
 
 import { createClient } from "@supabase/supabase-js";
@@ -63,6 +63,7 @@ export async function planFixes(supabase) {
   }
   const count = (list) => ({ total: countDistinctRaceDays(list), completed: countDistinctRaceDays(list, { completedOnly: true }) });
   return {
+    seasonId: season.id,
     seasonNumber: season.number,
     raceDays: { stored: { total: season.race_days_total, completed: season.race_days_completed }, before: count(races), after: count(fixed) },
     changes,
@@ -87,17 +88,27 @@ async function swapDays(supabase, changes, from, to) {
     if (error) throw error;
     (data?.length === 1 ? changed : changedMeanwhile).push(change.id);
   }
-  for (const seasonId of new Set(changes.map((change) => change.season_id))) await recomputeSeasonRaceDays({ supabase, seasonId });
+  // Altid, også uden ændringer: ellers blev et tal stående, hvis sidste kørsel fejlede her.
+  const { seasonId } = await planFixes(supabase);
+  await recomputeSeasonRaceDays({ supabase, seasonId });
   return { changed, changedMeanwhile };
 }
 
 const readChanges = (file) => JSON.parse(readFileSync(file, "utf8")).changes;
 
 export async function applyFixes({ supabase, changes, backupFile }) {
+  // Bestyrelsens midtvejstjek kører, når et løb bringer sæsonen over midten. Flyttede vi
+  // midten ned under de kørte dage, ville tjekket aldrig ske i denne sæson.
+  const { raceDays: now } = await planFixes(supabase);
+  const reachedMiddle = ({ total, completed }) => completed >= Math.floor(total / 2);
+  if (reachedMiddle(now.after) && !reachedMiddle(now.stored)) {
+    throw new Error("Sæsonens rigtige midte er nået, men bestyrelsens midtvejstjek er ikke kørt. Kør ikke scriptet nu");
+  }
   // "wx": en backup overskrives aldrig. Den skrives, før den første række ændres.
   writeFileSync(backupFile, `${JSON.stringify({ issue: 10021, changes }, null, 2)}\n`, { flag: "wx" });
   const result = await swapDays(supabase, changes, "before", "after");
   const { changes: left, raceDays } = await planFixes(supabase);
+  if (!isDeepStrictEqual(raceDays.stored, raceDays.before)) throw new Error("Sæsonens gemte løbsdage passer ikke med kalenderen. Kør igen");
   return { ...result, leftAfter: left.length, raceDays: raceDays.stored };
 }
 
