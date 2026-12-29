@@ -47,7 +47,7 @@
     "allReady": "Alle selecties zijn klaar"
   },
   "weekBoard": {
-    "title": "Weekoverzicht",
+    "title": "Week\u00adoverzicht",
     "prev": "Vorige week",
     "next": "Volgende week",
     "week": "Week {week}",
@@ -99,7 +99,8 @@
     "picked": "{picked} van {max} gekozen",
     "copyFrom": "Selectie kopiëren van…",
     "suggest": "Selectie voorstellen",
-    "discard": "Wijzigingen negeren",
+    "discard": "Wijzigingen wissen",
+    "discardSquad": "Ploegwijzigingen wissen",
     "save": "Selectie opslaan",
     "saved": "Selectie opgeslagen.",
     "suggested": "Voorgestelde selectie. Bekijk haar en sla op als je tevreden bent.",
@@ -200,7 +201,7 @@
     "text": "Niet-opgeslagen wijzigingen in {race}.",
     "next": "{race} wordt geopend.",
     "stay": "Blijf hier",
-    "discard": "Negeren",
+    "discard": "Wissen",
     "saveAndOpen": "Opslaan en openen",
     "saveAndClose": "Opslaan en sluiten"
   },

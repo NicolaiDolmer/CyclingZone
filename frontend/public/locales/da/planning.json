@@ -47,7 +47,7 @@
     "allReady": "Alle trupper er klar"
   },
   "weekBoard": {
-    "title": "Ugeoversigt",
+    "title": "Uge\u00adoversigt",
     "prev": "Forrige uge",
     "next": "Næste uge",
     "week": "Uge {week}",
@@ -100,6 +100,7 @@
     "copyFrom": "Kopiér trup fra…",
     "suggest": "Foreslå trup",
     "discard": "Kassér ændringer",
+    "discardSquad": "Kassér trup",
     "save": "Gem trup",
     "saved": "Truppen er gemt.",
     "suggested": "Forslag til trup. Gennemgå den og gem, når du er tilfreds.",

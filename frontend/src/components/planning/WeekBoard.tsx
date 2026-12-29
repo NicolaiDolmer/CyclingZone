@@ -8,7 +8,7 @@
 // Under en dag med mere end ét loeb staar "Fordel ryttere" (punkt 4), som aabner den gamle dags-tavle.
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronLeftIcon, ChevronRightIcon, Button } from "./primitives.ts";
+import { ChevronLeftIcon, ChevronRightIcon, Button, STEP_ARROW } from "./primitives.ts";
 import { layoutWeek, raceReadiness, isoWeekNumber, addDays, gameDaysOnDate, gameDaySpan, raceDayLabelKey, raceStartDate, raceEndDate, type SeasonRace } from "../../lib/planningWorkbench.ts";
 import { canDistributeOn } from "./planningViews.ts";
 import { StageStrip, ReadinessMark, useReadinessLabel, formatShortDate, formatDayHeader } from "./planningUi.tsx";
@@ -70,25 +70,29 @@ export default function WeekBoard({
       data-testid="planning-week-board"
       className="mb-3.5 rounded-cz border border-cz-border bg-cz-card"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-cz-border px-4 py-2.5">
-        <h2 className="text-[15px] font-semibold text-cz-1">{t("weekBoard.title")}</h2>
-        <div className="inline-flex items-center gap-2">
+      {/* #8419: pilene staar stille, naar man skifter uge. Teksten har fast plads (to linjer paa telefonen), og raekken brydes aldrig. */}
+      <header className="flex items-center justify-between gap-2 border-b border-cz-border px-4 py-2.5">
+        <h2 className="min-w-0 text-[15px] font-semibold leading-tight text-cz-1">{t("weekBoard.title")}</h2>
+        <div className="inline-flex shrink-0 items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
             onClick={() => onWeekChange(-1)}
             disabled={!canPrev}
+            className={STEP_ARROW}
             aria-label={t("weekBoard.prev")}
             iconLeft={<ChevronLeftIcon size={14} aria-hidden="true" />}
           />
-          <b className="font-data text-xs font-semibold tabular-nums text-cz-1">
-            {t("weekBoard.week", { week })} <span className="font-normal text-cz-3">{range}</span>
+          <b className="min-w-[6.5rem] whitespace-nowrap text-center font-data text-xs font-semibold tabular-nums text-cz-1 sm:min-w-[10.5rem]">
+            <span className="block sm:inline">{t("weekBoard.week", { week })}</span>{" "}
+            <span className="block font-normal text-cz-3 sm:inline">{range}</span>
           </b>
           <Button
             variant="secondary"
             size="sm"
             onClick={() => onWeekChange(1)}
             disabled={!canNext}
+            className={STEP_ARROW}
             aria-label={t("weekBoard.next")}
             iconLeft={<ChevronRightIcon size={14} aria-hidden="true" />}
           />
