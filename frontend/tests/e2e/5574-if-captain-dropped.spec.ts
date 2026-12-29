@@ -162,6 +162,25 @@ for (const atomic of [false, true]) test(`#5574: lukker reglen, mens siden er å
   await shot(page, "lukket", phone);
 });
 
+test("#5574: bliver hjælperen kaptajn og hjælper igen, gælder hans valg stadig, og kaptajnen har det ikke", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page, true, { plan: { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER, if_captain_dropped: "own_race" }] } });
+  const orders = await openRider(page, panel, phone, "r2");
+  const role = async (now: string, next: RegExp) => {
+    const row = panel.locator("tr[data-tactics-rider=r2]");
+    await (phone ? orders : row).getByRole("button", { name: now, exact: true }).filter({ visible: true }).first().click();
+    await (phone ? orders : row.locator("xpath=following-sibling::tr[1]")).getByRole("button", { name: next }).filter({ visible: true }).first().click();
+  };
+  await expect(field(orders)).toContainText("Kør dit eget løb");
+  await role("Hjælper", /^Kaptajn/);
+  await expect(field(page.locator("body")), "en kaptajn har ikke feltet").toHaveCount(0);
+  await role("Kaptajn", /^Hjælper/);
+  if (!phone && !(await orders.isVisible())) await openRider(page, panel, phone, "r2");
+  await expect(field(orders)).toContainText("Kør dit eget løb");
+  await (phone ? orders : panel).getByRole("button", { name: /^(Gem etape 2|Gem taktik)/ }).filter({ visible: true }).first().click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r2")).toMatchObject({ if_captain_dropped: "own_race", plan: HELPER });
+});
+
 test("#5574: lukker reglen, mens holdets plan kopieres til flere etaper, siger siden det, og intet står som ugemt", async ({ page }) => {
   const { panel, phone, saved } = await openTactics(page, true, { closesOnFill: true, plan: { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER, if_captain_dropped: "own_race" }] } });
   if (phone) await page.getByTestId("tactics-phone-plan-field").click(); // telefonen har holdvalget i et ark
