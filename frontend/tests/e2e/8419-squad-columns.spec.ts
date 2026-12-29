@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** Løbet uden trup, så det første kryds er det første rollevalg. `many`: en skadet rytter med dato og flere mærker. */
-async function open(page: Page, { width = 1440, lang = "", many = false, every = false, columns = null as string[] | null } = {}) {
+async function open(page: Page, { width = 1440, lang = "", many = false, every = false, columns = null as string[] | null, race = LONG } = {}) {
   await page.setViewportSize({ width, height: 900 });
   const on = (pattern: string, body: (url: URL) => unknown) => page.route(pattern, async (route: Route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
@@ -28,7 +28,7 @@ async function open(page: Page, { width = 1440, lang = "", many = false, every =
     return {
       ...seed,
       selection: null,
-      bound_riders: [...seed.bound_riders, ...(every ? [{ ...seed.bound_riders[0], rider_id: seed.riders.find((r) => r.name === "Joaquin Ibarra")!.id }] : [])].map((b) => ({ ...b, bound_race_name: LONG })),
+      bound_riders: [...seed.bound_riders, ...(every ? [{ ...seed.bound_riders[0], rider_id: seed.riders.find((r) => r.name === "Joaquin Ibarra")!.id }] : [])].map((b) => ({ ...b, bound_race_name: race })),
       riders: seed.riders.map((r) => (many && r.name === "Jonas Baumann" ? { ...r, injured: true, outgoing: true } : every && r.name === "Joaquin Ibarra" ? { ...r, outgoing: true, overAge: true } : r)),
     };
   });
@@ -94,4 +94,28 @@ test("løbets navn står helt på sin egen linje, før og efter krydset", async 
   await tick(page, MOVED);
   await expect(mark).toHaveText(`Flyttes fra${LONG}`);
   expect(await whole()).toBe(true);
+});
+
+test("et meget langt løbsnavn gør ikke statuskolonnen bredere end før, og tabellen beholder Type", async ({ page }) => {
+  const name = "Circuit des Vallons de la Haute Meuse";
+  await open(page, { race: name });
+  const mark = row(page, MOVED).getByTestId("planning-busy-race");
+  await expect(mark).toHaveText(`Kører${name}`);
+  expect((await mark.boundingBox())!.width).toBeLessThanOrEqual(160.5); // 10rem, som før
+  await expect(table(page)).not.toHaveAttribute("data-tight", "true");
+  await mark.hover();
+  await expect(page.getByRole("tooltip")).toContainText(name); // hele navnet står i boblen
+});
+
+test("Rask igen bryder kun, når tabellen ellers ville rulle vandret", async ({ page }) => {
+  await open(page, { width: 1200 });
+  await expect(table(page)).toHaveAttribute("data-tight", "true");
+  await expect(table(page)).not.toHaveAttribute("data-crowded", "true");
+  for (const fit of await page.getByTestId("planning-fit-again").filter({ visible: true }).all())
+    expect((await fit.boundingBox())!.height).toBeLessThanOrEqual(18); // én linje
+});
+
+for (const lang of ["es", "fr", "nl"]) test(`den smalleste tabel ruller ikke vandret, når den åbnes (${lang})`, async ({ page }) => {
+  await open(page, { lang, width: 1024 });
+  expect((await shape(page)).scroll).toBeLessThanOrEqual(1);
 });
