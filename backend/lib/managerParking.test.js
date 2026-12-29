@@ -14,7 +14,7 @@ import {
   parkDormantTeams,
   parkTeam,
   resetSeasonSignups,
-  releaseStaffOfParkedTeams,
+  loadStaffLeavingAtSwitch,
   runParkingSweep,
   staffLeavesAtSwitch,
   selectActiveSubscriptionTeamIds,
@@ -567,82 +567,30 @@ test("runParkingSweep: parkerer, genindplacerer og nulstiller tilmeldinger i ét
 // #7136 (ejer 29/12): tages et hold ud, fordi manageren er stoppet, opsiges de ansatte uden udgift.
 const employee = (id, teamId, extra = {}) => ({ id, team_id: teamId, status: "active", salary: 1000, fired_season: null, ...extra });
 
-test("#7136 runParkingSweep: ansatte på udtagne hold opsiges, alle andres bliver, og ingen penge flyttes", async () => {
-  const db = makeFakeDb({
-    teams: [
-      team({ id: "dormant", user_id: "u1", balance: -500 }),
-      team({ id: "active", user_id: "u2" }),
-      team({ id: "frozen", user_id: "u3", is_frozen: true }),
-      team({ id: "frozen-parked", user_id: "u3", is_frozen: true, parked_at: daysAgo(40), league_division_id: null }),
-      team({ id: "paying", user_id: "u1" }),
-      team({ id: "parked-before", user_id: "u1", parked_at: daysAgo(40), league_division_id: null }),
-      team({ id: "coming-back", user_id: "u2", parked_at: daysAgo(40), league_division_id: null, next_season_signup_at: daysAgo(1) }),
-    ],
-    users: [user("u1", 60), user("u2", 1), user("u3", 60)],
-    subscriptions: [subscription("paying")],
-    staff: [
-      employee("s1", "dormant"), employee("s2", "dormant"), employee("s3", "dormant", { status: "fired", fired_season: 4 }),
-      employee("s4", "active"), employee("s5", "frozen"), employee("s6", "frozen-parked"), employee("s7", "paying"),
-      employee("s8", "parked-before"), employee("s9", "coming-back"),
-    ],
-  });
-  db.tables.seasons = [{ id: "season-7", number: 7 }];
-  db.rpc = async () => ({ data: 0, error: null });
-  const sweep = await runParkingSweep({
-    supabase: db, seasonId: "season-6", mandateSeasonNumber: 7, now: NOW, abilitiesOn: false,
-    pickDivision: async () => { throw new Error("ingen plads i prøven"); },
-  });
-  const state = Object.fromEntries(db.tables.team_staff.map((s) => [s.id, [s.status, s.fired_season]]));
-  assert.deepEqual(state, {
-    s1: ["fired", 6], s2: ["fired", 6], s3: ["fired", 4], s4: ["active", null], s5: ["active", null],
-    s6: ["active", null], s7: ["active", null], s8: ["fired", 6],
-    // Manageren er på vej tilbage, og placeringen prøves igen: de ansatte bliver.
-    s9: ["active", null],
-  });
-  assert.equal(sweep.staffReleased, 3);
-  assert.equal(db.row("dormant").balance, -500);
-  assert.ok(db.writes.every((w) => ["teams", "team_staff", "app_config"].includes(w.table)), "ingen postering");
+// Selve opsigelsen, låsen og samtidigheden prøves på en rigtig database: parkedStaffRace7136.pglite.test.js.
+test("#7136 staffLeavesAtSwitch: kun et udtaget hold, der hverken er på pause eller tilmeldt igen, og kun når skiftet tager hold ud", () => {
+  const on = { signupEnabled: true };
+  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), is_frozen: false, next_season_signup_at: null }, on), true);
+  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), is_frozen: false, next_season_signup_at: null }, { signupEnabled: false }), false);
+  assert.equal(staffLeavesAtSwitch({ parked_at: null }, on), false);
+  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), is_frozen: true }, on), false);
+  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), next_season_signup_at: daysAgo(1) }, on), false);
 });
 
-test("#7136 runParkingSweep: fejler opsigelsen, sættes markøren ikke, og en ny kørsel gør det færdigt", async () => {
-  const db = makeFakeDb({
-    teams: [team({ id: "dormant", user_id: "u1" })], users: [user("u1", 60)], staff: [employee("s1", "dormant")],
-  });
-  const from = db.from;
-  db.from = (table) => {
-    if (table === "team_staff") throw new Error("staff boom");
-    return from(table);
-  };
-  const run = () => runParkingSweep({ supabase: db, seasonId: "season-3", now: NOW, abilitiesOn: false });
-  await assert.rejects(run(), /staff boom/);
-  assert.equal(db.tables.app_config.length, 0);
-  db.from = from;
-  const again = await run();
-  assert.equal(again.alreadySwept, false);
-  assert.equal(again.staffReleased, 1);
-  assert.equal(db.tables.team_staff[0].status, "fired");
-});
-
-test("#7136 releaseStaffOfParkedTeams: et hold, der kommer tilbage imens, beholder sine ansatte", async () => {
-  const gone = { parked_at: daysAgo(40), league_division_id: null };
-  const db = makeFakeDb({
-    teams: [team({ id: "a", user_id: "u1", ...gone }), team({ id: "b", user_id: "u1", ...gone }), team({ id: "c", user_id: "u1", ...gone })],
-    users: [user("u1", 60)], staff: [employee("s1", "a"), employee("s2", "b"), employee("s3", "c")],
-  });
-  const from = db.from;
-  db.from = (table) => {
-    if (table === "team_staff") { db.row("b").parked_at = null; db.row("c").next_season_signup_at = daysAgo(0); }
-    return from(table);
-  };
-  assert.equal(await releaseStaffOfParkedTeams({ supabase: db, firedSeason: 7 }), 1);
-  assert.deepEqual(db.tables.team_staff.map((s) => s.status), ["fired", "active", "active"]);
-});
-
-test("#7136 staffLeavesAtSwitch: kun et udtaget hold, der hverken er på pause eller tilmeldt igen", () => {
-  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), is_frozen: false, next_season_signup_at: null }), true);
-  assert.equal(staffLeavesAtSwitch({ parked_at: null }), false);
-  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), is_frozen: true }), false);
-  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), next_season_signup_at: daysAgo(1) }), false);
+test("#7136 loadStaffLeavingAtSwitch: prøvekørslen viser de ansatte, sweepen ville opsige", async () => {
+  const teams = [
+    team({ id: "dormant", user_id: "u1" }), team({ id: "active", user_id: "u2" }),
+    team({ id: "parked-before", user_id: "u1", parked_at: daysAgo(40) }),
+    team({ id: "frozen-parked", user_id: "u1", is_frozen: true, parked_at: daysAgo(40) }),
+    team({ id: "coming-back", user_id: "u2", parked_at: daysAgo(40), next_season_signup_at: daysAgo(1) }),
+  ];
+  const db = makeFakeDb({ teams, staff: [
+    employee("s1", "dormant"), employee("s2", "dormant", { status: "fired" }), employee("s3", "active"),
+    employee("s4", "parked-before"), employee("s5", "frozen-parked"), employee("s6", "coming-back"),
+  ] });
+  const staff = await loadStaffLeavingAtSwitch({ supabase: db, teams, parkTeamIds: ["dormant"] });
+  assert.deepEqual(staff.map((row) => row.id), ["s1", "s4"]);
+  assert.equal(db.writes.length, 0);
 });
 
 test("S7 parking finalization sends failed returning teams to the atomic RPC", async () => {
@@ -654,7 +602,7 @@ test("S7 parking finalization sends failed returning teams to the atomic RPC", a
   const calls = [];
   db.rpc = async (name, args) => {
     calls.push({ name, args });
-    return { data: 0, error: null };
+    return { data: { waiting_team_ids: [], staff_released: 0, signups_reset: 0 }, error: null };
   };
   const result = await runParkingSweep({
     supabase: db, seasonId: "season-6", mandateSeasonNumber: 7, now: NOW,
@@ -663,8 +611,8 @@ test("S7 parking finalization sends failed returning teams to the atomic RPC", a
   assert.equal(result.signupsReset, 0);
   assert.equal(result.signupsResetError, null);
   assert.deepEqual(calls, [{
-    name: "finish_cutover_parking_sweep",
-    args: { p_season_id: "season-6", p_keep_team_ids: ["returning"], p_now: NOW.toISOString() },
+    name: "finish_parking_sweep_7136",
+    args: { p_season_id: "season-6", p_tried_team_ids: ["returning"], p_now: NOW.toISOString() },
   }]);
   assert.equal(db.row("returning").next_season_signup_at, daysAgo(1));
 });

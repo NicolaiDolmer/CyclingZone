@@ -11849,6 +11849,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       staffRes,
       facilitiesEnabledStage,
       academyRiderCount,
+      signupEnabled,
     ] = await Promise.all([
       supabase
         .from("teams")
@@ -11900,6 +11901,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
         .eq("status", "active"),
       readFlagStage(supabase, "facilities_enabled"),
       getTeamAcademyCount(supabase, teamId),
+      isSeasonSignupEnabled(supabase),
     ]);
 
     if (teamRes.error) throw teamRes.error;
@@ -11911,7 +11913,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
     if (facilitiesRes.error) throw facilitiesRes.error;
     if (staffRes.error) throw staffRes.error;
     const facilityTracks = facilitiesRes.data || [];
-    const activeStaffSalaries = staffLeavesAtSwitch(team) ? [] : staffRes.data || [];
+    const activeStaffSalaries = staffLeavesAtSwitch(team, { signupEnabled }) ? [] : staffRes.data || [];
     // #2357: samme runtime-gate (app_config "facilities_enabled") som
     // køb/ansæt-routerne + economyEngine's sæson-start-opkrævning
     // (defaultRunSeasonPayroll). Fail-safe null → false via evaluateFlagStage.
