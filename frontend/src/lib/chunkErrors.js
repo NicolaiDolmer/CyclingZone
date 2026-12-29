@@ -662,12 +662,14 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   // melding nummer n. Er der flere events end meldinger, er resten uden nyt forsøg.
   const seen = new WeakMap();
   const reloadOncePerRelease = (error) => {
-    if (reloadedThisLoad || unloading) return;
+    // Tælles altid, også mens siden forlades. Ellers kunne meldingen for denne fejl
+    // blive hængende og dække en senere fejl, som siden skal reddes fra.
     let index = 0;
     if (error && typeof error === "object") {
       index = seen.get(error) ?? 0;
       seen.set(error, index + 1);
     }
+    if (reloadedThisLoad || unloading) return;
     scheduleFn(() => reloadUnlessRetried(chunkRetries.get(error)?.[index]), delayMs);
   };
 

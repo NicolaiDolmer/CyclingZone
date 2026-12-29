@@ -456,3 +456,15 @@ test("er redningen brugt op, stopper tjekkene af nettet", async () => {
   assert.equal(next.state.probes, 1);
   target.dispatch("pagehide");
 });
+
+test("en melding, der blev givet, mens siden blev forladt, dækker ikke en senere fejl", async () => {
+  const { target, state, advance } = setup();
+  const shared = new TypeError("Unable to preload CSS for /assets/shared.css");
+  const load = async () => { target.dispatch("vite:preloadError", { payload: shared }); throw shared; };
+  target.dispatch("pagehide");
+  await optional(load);
+  target.dispatch("pageshow");
+  await assert.rejects(load());
+  await advance(RETRY_CAP);
+  assert.equal(state.reloads, 1);
+});

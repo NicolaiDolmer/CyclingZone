@@ -106,6 +106,17 @@ test("svaret venter aldrig på alarmen, og en alarm der kaster med det samme, v�
   await settle();
 });
 
+test("kaster observatøren selv, slipper fejlen ikke ud", async () => {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+  process.on("unhandledRejection", onUnhandled);
+  const f = createLazyRowCapAlarmFetch(async () => pgResponse(1000), async () => () => { throw new Error("alarmen gik i stykker"); });
+  assert.equal((await f(READ)).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  process.off("unhandledRejection", onUnhandled);
+  assert.deepEqual(unhandled, []);
+});
+
 test("alarmens import melder selv, at den ikke kræver en genindlæsning", () => {
   const src = readFileSync(new URL("./supabaseRowCapAlarmLazy.ts", import.meta.url), "utf8");
   assert.match(src, /importWithoutReload\(\(\) => import\("\.\/supabaseRowCapAlarm\.ts"\)\)/);
