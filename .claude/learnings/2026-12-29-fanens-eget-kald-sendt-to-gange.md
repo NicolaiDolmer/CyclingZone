@@ -9,7 +9,8 @@ Svarede serveren langsommere, hentede fanen selv én gang til. Det ramte alle br
 **Hvorfor prøven ikke fangede det fra starten:** prøvens svar kommer med det samme, så grænsen blev kun ramt på en
 langsom maskine. En ventetid i koden skal have en prøve med et svar, der er langsommere end ventetiden.
 
-**Rettelse:** Fanen husker sit eget kald undervejs og venter på det. Grænsen på 0,3 sekund gælder kun andre faner. Et kald,
+**Rettelse:** Fanen husker sit eget kald undervejs og venter på det. Grænsen på 0,3 sekund gælder kun andre faner. På sit eget
+kald venter fanen højst 3 sekunder og henter så selv, for `apiFetch` har ingen tidsgrænse, og et kald kan hænge. Et kald,
 der startede før en handling, bruges stadig ikke bagefter.
 
 **Kendt grænse:** Kommer en side senere frem end rammen (fx Overblik på et langsomt net), henter den stadig selv et nyt svar.

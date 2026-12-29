@@ -19,6 +19,9 @@ const PREFIX = "cz:tab-share:";
 const LOCK_WAIT_MS = 3000;
 // Den fane, spilleren ser på, må ikke mærke, at en anden fane hænger.
 const LOCK_WAIT_ON_SCREEN_MS = 300;
+// Fanens eget kald får længere tid, så et langsomt svar ikke giver to kald. apiFetch har ingen tidsgrænse,
+// så uden denne kunne et kald, der hænger, holde resten af siden tilbage i minutter.
+const OWN_WAIT_MS = 3000;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 interface LocksLike {
@@ -46,6 +49,7 @@ export interface TabShareDeps {
   locks: () => LocksLike | null;
   now?: () => number;
   lockWaitMs?: number;
+  ownWaitMs?: number;
 }
 
 /** Kun til cache-nøglen; serveren kontrollerer selv login. null = ukendt, og så deles der ikke. */
@@ -61,7 +65,7 @@ export function viewerIdFromHeaders(headers: HeadersInit | undefined): string | 
   }
 }
 
-export function createTabShare({ storage, locks, now = () => Date.now(), lockWaitMs }: TabShareDeps) {
+export function createTabShare({ storage, locks, now = () => Date.now(), lockWaitMs, ownWaitMs = OWN_WAIT_MS }: TabShareDeps) {
   const waitMs = () => lockWaitMs
     ?? (globalThis.document?.visibilityState === "visible" ? LOCK_WAIT_ON_SCREEN_MS : LOCK_WAIT_MS);
   let generation = 0;
@@ -89,17 +93,32 @@ export function createTabShare({ storage, locks, now = () => Date.now(), lockWai
     const known = read(key, oldest);
     if (known) return known;
 
-    // Ventetiden på låsen gælder andre faner. Fanens eget kald ventes der på, ellers blev det sendt to gange.
+    // Ventetiden på låsen gælder andre faner. Fanens eget kald ventes der længere på, ellers blev det sendt to gange.
     const own = running.get(key);
     if (own && (own.startedAt === null || own.startedAt >= oldest)) {
       own.oldest = Math.max(own.oldest, oldest);
-      return own.answer;
+      const answer = await withinOwnWait(own.answer);
+      if (answer) return answer;
+      // Kaldet hænger. Den første, der opgiver, henter selv; de andre venter på det nye kald.
+      if (running.get(key) === own) running.delete(key);
+      return get(viewerId, { ...share, notBefore: oldest }, load);
     }
     const mine: Running = { oldest, startedAt: null, answer: Promise.resolve({ ok: false, status: 0, data: null }) };
     running.set(key, mine);
     const forget = () => { if (running.get(key) === mine) running.delete(key); };
     mine.answer = fetchOnce(key, share, load, mine, forget).finally(forget);
     return mine.answer;
+  }
+
+  /** Svaret (eller fejlen), hvis det kommer i tide, ellers null. */
+  async function withinOwnWait(answer: Promise<ApiFetchResult>): Promise<ApiFetchResult | null> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), ownWaitMs); });
+    try {
+      return await Promise.race([answer, late]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function fetchOnce(
