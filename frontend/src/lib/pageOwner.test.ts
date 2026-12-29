@@ -61,6 +61,23 @@ test("kun en hændelse fra en anden sides kode bliver genkendt; tvivl er nej", (
   assert.equal(isFromAnotherPage(broken), false);
 });
 
+for (const [name, target, key] of [
+  ["window.Function", globalThis, "Function"],
+  ["Function.prototype.constructor", Function.prototype, "constructor"],
+] as const) {
+  test(`sidens egen fejl er aldrig fremmed, selv om en udvidelse har erstattet ${name}`, () => {
+    const original = Object.getOwnPropertyDescriptor(target, key)!;
+    const replacement = function Function() {};
+    replacement.constructor = replacement;
+    Object.defineProperty(target, key, { ...original, value: replacement });
+    try {
+      assert.equal(isFromAnotherPage(ownEvent()), false);
+    } finally {
+      Object.defineProperty(target, key, original);
+    }
+  });
+}
+
 test("en fejl fra en anden side genindlæser ikke og bruger intet af budgettet", async () => {
   const page = setup();
   page.send(foreignEvent(new TypeError("Importing a module script failed.")));
@@ -100,16 +117,19 @@ test("vinduet hører til en anden side, når dokumentet er skiftet, og igen til 
 for (const when of ["før", "under"] as const) {
   test(`en forladt side bruger ikke af budgettet og genindlæser ikke (forladt ${when} nettjekket)`, async () => {
     let gone = when === "før";
+    let probes = 0;
     let claims = 0;
     let reloads = 0;
     const outcome = await attemptRecoveryReload({
-      probe: async () => { gone = true; return true; },
+      probe: async () => { probes += 1; gone = true; return true; },
       claim: () => { claims += 1; return true; },
       reload: () => { reloads += 1; },
       isAllowed: () => true,
       pageGone: () => gone,
     });
     assert.deepEqual([outcome, claims, reloads], ["cancelled", 0, 0]);
+    // En side, der allerede er forladt, spørger heller ikke nettet.
+    assert.equal(probes, when === "før" ? 0 : 1);
   });
 }
 

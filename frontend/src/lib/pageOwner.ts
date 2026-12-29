@@ -11,6 +11,8 @@
  */
 export function isFromAnotherPage(event: unknown): boolean {
   try {
+    // Først, så en udvidelse, der har erstattet `Function`, ikke gør sidens egen fejl fremmed.
+    if (event instanceof Event) return false;
     const type = (event as { constructor?: unknown } | null)?.constructor;
     if (typeof type !== "function") return false;
     const maker: unknown = type.constructor;
