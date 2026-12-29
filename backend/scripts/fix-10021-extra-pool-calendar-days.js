@@ -17,7 +17,8 @@
 //   ... --backup <fil> --restore [--apply]     ruller tilbage
 // --apply kræver desuden FIX_10021_OWNER_ACK=true.
 //
-// Kør først, når rettelsen af koden er ude, og før sæsonens midte (bestyrelsens midtvejstjek). Fejler det midtvejs, så kør det igen med en NY
+// Kør før sæsonens midte (bestyrelsens midtvejstjek). Åbner der en ny ekstra pulje, før
+// rettelsen af koden er ude, skal scriptet køres igen for den. Fejler det midtvejs, så kør det igen med en NY
 // backupfil. Kør aldrig under et sæsonskifte. Listen og backupfilen hører ikke til i repoet.
 
 import { createClient } from "@supabase/supabase-js";
