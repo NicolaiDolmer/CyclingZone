@@ -1218,14 +1218,11 @@
     "TS2345": 1
   },
   "src/lib/chunkErrors.js": {
-    "TS2339": 14,
-    "TS2353": 1,
+    "TS2339": 3,
     "TS2739": 1
   },
   "src/lib/chunkErrors.test.js": {
-    "TS2345": 2,
-    "TS2353": 13,
-    "TS2739": 3
+    "TS2345": 2
   },
   "src/lib/chunkSelfHeal.test.js": {
     "TS2322": 6,
@@ -1904,8 +1901,7 @@
   },
   "src/lib/vitePreloadContract.4595.test.js": {
     "TS18046": 8,
-    "TS2322": 1,
-    "TS2353": 1
+    "TS2322": 1
   },
   "src/lib/waitlistForm.js": {
     "TS2322": 3
@@ -1922,7 +1918,6 @@
     "TS2322": 1,
     "TS2339": 1,
     "TS2345": 2,
-    "TS2353": 1,
     "TS2810": 1
   },
   "src/pages/AcademyPage.jsx": {
