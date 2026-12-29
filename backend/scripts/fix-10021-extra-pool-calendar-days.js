@@ -33,6 +33,8 @@ import { countDistinctRaceDays, recomputeSeasonRaceDays } from "../lib/seasonRac
 
 const sameRace = (race) => `${race.pool_race_id}|${Date.parse(race.scheduled_for)}`;
 
+const count = (races) => ({ total: countDistinctRaceDays(races), completed: countDistinctRaceDays(races, { completedOnly: true }) });
+
 /** Læser kalenderen og finder ændringerne. Skriver intet. */
 export async function planFixes(supabase) {
   const { data: seasons, error } = await supabase.from("seasons")
@@ -62,7 +64,6 @@ export async function planFixes(supabase) {
       changes.push({ id: race.id, season_id: season.id, name: race.name, scheduled_for: race.scheduled_for, before: race.game_day_start, after: days[0] });
     }
   }
-  const count = (list) => ({ total: countDistinctRaceDays(list), completed: countDistinctRaceDays(list, { completedOnly: true }) });
   return {
     seasonId: season.id,
     seasonNumber: season.number,
@@ -79,7 +80,7 @@ export function onlyApproved(changes, approvedList) {
 }
 
 // Rammer kun, hvis rækken stadig har den værdi og den starttid, vi læste.
-async function swapDays(supabase, changes, from, to) {
+async function swapDays(supabase, seasonId, changes, from, to) {
   const changed = [];
   const changedMeanwhile = [];
   for (const change of changes) {
@@ -90,30 +91,45 @@ async function swapDays(supabase, changes, from, to) {
     (data?.length === 1 ? changed : changedMeanwhile).push(change.id);
   }
   // Altid, også uden ændringer: ellers blev et tal stående, hvis sidste kørsel fejlede her.
-  const { seasonId } = await planFixes(supabase);
   await recomputeSeasonRaceDays({ supabase, seasonId });
   return { changed, changedMeanwhile };
+}
+
+// Bestyrelsens midtvejstjek kører, når et løb bringer sæsonen over midten. Skifter svaret på
+// "er midten nået?" her, ville tjekket enten aldrig ske eller ske to gange i sæsonen.
+async function assertMiddleStays(supabase, seasonId, changes, to) {
+  const { data: season, error } = await supabase.from("seasons")
+    .select("race_days_total, race_days_completed").eq("id", seasonId).single();
+  if (error) throw error;
+  const races = await readAll(() => supabase.from("races").select("id, game_day_start, status").eq("season_id", seasonId));
+  const dayOf = new Map(changes.map((change) => [change.id, change[to]]));
+  const next = count(races.map((race) => ({ ...race, game_day_start: dayOf.get(race.id) ?? race.game_day_start })));
+  const reached = (total, completed) => completed >= Math.floor(total / 2);
+  if (reached(next.total, next.completed) !== reached(season.race_days_total, season.race_days_completed)) {
+    throw new Error("Sæsonens midte ville flytte sig hen over de kørte løbsdage, og det forstyrrer bestyrelsens midtvejstjek. Kør ikke scriptet nu");
+  }
 }
 
 const readChanges = (file) => JSON.parse(readFileSync(file, "utf8")).changes;
 
 export async function applyFixes({ supabase, changes, backupFile }) {
-  // Bestyrelsens midtvejstjek kører, når et løb bringer sæsonen over midten. Flyttede vi
-  // midten ned under de kørte dage, ville tjekket aldrig ske i denne sæson.
-  const { raceDays: now } = await planFixes(supabase);
-  const reachedMiddle = ({ total, completed }) => completed >= Math.floor(total / 2);
-  if (reachedMiddle(now.after) && !reachedMiddle(now.stored)) {
-    throw new Error("Sæsonens rigtige midte er nået, men bestyrelsens midtvejstjek er ikke kørt. Kør ikke scriptet nu");
-  }
+  const { seasonId } = await planFixes(supabase);
+  await assertMiddleStays(supabase, seasonId, changes, "after");
   // "wx": en backup overskrives aldrig. Den skrives, før den første række ændres.
   writeFileSync(backupFile, `${JSON.stringify({ issue: 10021, changes }, null, 2)}\n`, { flag: "wx" });
-  const result = await swapDays(supabase, changes, "before", "after");
+  const result = await swapDays(supabase, seasonId, changes, "before", "after");
   const { changes: left, raceDays } = await planFixes(supabase);
   if (!isDeepStrictEqual(raceDays.stored, raceDays.before)) throw new Error("Sæsonens gemte løbsdage passer ikke med kalenderen. Kør igen");
   return { ...result, leftAfter: left.length, raceDays: raceDays.stored };
 }
 
-export const restoreFixes = ({ supabase, backupFile }) => swapDays(supabase, readChanges(backupFile), "after", "before");
+export async function restoreFixes({ supabase, backupFile }) {
+  const changes = readChanges(backupFile);
+  if (!changes.length) return { changed: [], changedMeanwhile: [] };
+  const seasonId = changes[0].season_id;
+  await assertMiddleStays(supabase, seasonId, changes, "before");
+  return swapDays(supabase, seasonId, changes, "after", "before");
+}
 
 async function main() {
   const { values } = parseArgs({

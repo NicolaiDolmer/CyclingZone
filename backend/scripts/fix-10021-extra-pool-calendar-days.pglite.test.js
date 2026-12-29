@@ -113,3 +113,41 @@ test("#10021 scriptet stopper, hvis midten ellers blev sprunget over (bestyrelse
   });
   assert.deepEqual(await snapshot(db), before);
 });
+
+test("#10021 scriptet stopper også, hvis midten ellers blev krydset to gange", async (t) => {
+  const { db, supabase } = await world(t);
+  const { changes } = await planFixes(supabase);
+  // Gemt som nået (3 af 6), men den rigtige midte er ikke nået (1 af 4).
+  await db.query("UPDATE seasons SET race_days_completed = 3 WHERE id = $1", [id(7)]);
+  const before = await snapshot(db);
+  await withBackup(async (backupFile) => {
+    await assert.rejects(() => applyFixes({ supabase, changes, backupFile }), /midtvejstjek/);
+  });
+  assert.deepEqual(await snapshot(db), before);
+});
+
+test("#10021 tilbagerulning stopper, når den flytter midten", async (t) => {
+  const { db, supabase } = await world(t);
+  const { changes } = await planFixes(supabase);
+  await withBackup(async (backupFile) => {
+    await applyFixes({ supabase, changes, backupFile });
+    // To dage kørt: 2 af 4 er nået; rullet tilbage ville det være 2 af 6.
+    await db.query("UPDATE races SET status = 'completed' WHERE season_id = $1 AND game_day_start = 1 AND league_division_id <> 4", [id(7)]);
+    await db.query("UPDATE seasons SET race_days_completed = 2 WHERE id = $1", [id(7)]);
+    const reached = await snapshot(db);
+    await assert.rejects(() => restoreFixes({ supabase, backupFile }), /midtvejstjek/);
+    assert.deepEqual(await snapshot(db), reached);
+  });
+});
+
+test("#10021 tilbagerulning tæller kopiens sæson, også når et kildeløb er flyttet", async (t) => {
+  const { db, supabase } = await world(t);
+  const { changes } = await planFixes(supabase);
+  await withBackup(async (backupFile) => {
+    await applyFixes({ supabase, changes, backupFile });
+    await db.query("UPDATE races SET scheduled_for = scheduled_for + interval '1 hour' WHERE season_id = $1 AND league_division_id <> 4", [id(7)]);
+    await restoreFixes({ supabase, backupFile });
+  });
+  const { rows } = await db.query("SELECT race_days_total FROM seasons WHERE id = $1", [id(7)]);
+  assert.equal(rows[0].race_days_total, 6);
+});
