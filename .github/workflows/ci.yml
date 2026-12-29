@@ -1915,6 +1915,14 @@ jobs:
       - name: Run riders-column-grant guard
         run: node scripts/lint-riders-column-grant.mjs
 
+      # Samme fejlklasse: siderne maa kun laese de aabne felter paa race_entries,
+      # og ingen migration maa aabne race_entries/race_stage_timelines igen.
+      - name: Test race-read-access guard
+        run: node --test scripts/lint-race-read-access.test.mjs
+
+      - name: Run race-read-access guard
+        run: node scripts/lint-race-read-access.mjs
+
   swallowed-catch-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest

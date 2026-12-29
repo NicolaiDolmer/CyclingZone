@@ -1795,6 +1795,7 @@ export async function prepareExtraSeniorPoolCalendar({
     const id = randomUUID();
     const start = schedule.find((stage) => stage.stage_number === 1);
     if (!start) throw new Error("An overflow source race is missing its first stage");
+    if (!Number.isInteger(race.game_day_start)) throw new Error("An overflow source race is missing its calendar day");
     return {
       race: {
         id,
@@ -1805,7 +1806,9 @@ export async function prepareExtraSeniorPoolCalendar({
         stages: race.stages,
         edition_year: race.edition_year,
         scheduled_for: start.scheduled_at,
-        game_day_start: start.game_day,
+        // #10021: the calendar day in the season, like every other race. The stage's game_day
+        // counts several race days per date, and seasonRaceDays.js would count both.
+        game_day_start: race.game_day_start,
       },
       profiles: profiles.map((profile) => ({ ...toStageProfileRow(id, profile), is_manual: profile.is_manual === true })),
       schedule: schedule.map(({ stage_number, scheduled_at, game_day }) => ({
