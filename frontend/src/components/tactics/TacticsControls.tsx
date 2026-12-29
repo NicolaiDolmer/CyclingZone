@@ -8,6 +8,7 @@ import type { TaskCostWord } from "../race/tacticsReady7864.ts";
 import { COST_CLASS } from "./TacticsRiderTable.tsx";
 import { EFFORT_LEVELS, type EffortLevel } from "./tacticsV6cModel.ts";
 import AnchoredPanel from "../ui/AnchoredPanel.tsx";
+import { useSinglePress } from "./UndoControl.tsx";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
 const CheckIcon = CheckIconJs as unknown as (props: IconProps) => ReactNode;
@@ -32,7 +33,8 @@ export function RoleButton({ label, open, disabled, ariaLabel, onClick }: { labe
  * følger holdets plan; et tryk på den valgte knap igen sender ham tilbage dertil (onPick med
  * samme værdi). Samme udseende som kittets Segmented (hairline, aktiv = guld-tekst på 10 % guld).
  */
-export function LevelSegmented({ label, value, labelFor, disabled, onPick, fill = false }: { label: string; value: EffortLevel | null; labelFor: (l: EffortLevel) => string; disabled: boolean; onPick: (l: EffortLevel) => void; fill?: boolean }) {
+export function LevelSegmented({ label, value, labelFor, disabled, onPick, fill = false, again = null }: { label: string; value: EffortLevel | null; labelFor: (l: EffortLevel) => string; disabled: boolean; onPick: (l: EffortLevel) => void; fill?: boolean; again?: string | null }) {
+  const press = useSinglePress(); // #8419: et dobbelttryk er ét valg, ikke et valg og en fortrydelse
   return (
     <div role="group" aria-label={label} className={`inline-flex max-w-full overflow-hidden rounded-cz border border-cz-border bg-cz-card ${fill ? "flex w-full" : ""}`}>
       {EFFORT_LEVELS.map((l) => (
@@ -41,7 +43,8 @@ export function LevelSegmented({ label, value, labelFor, disabled, onPick, fill 
           type="button"
           aria-pressed={value === l}
           disabled={disabled}
-          onClick={() => onPick(l)}
+          title={value === l && again ? again : undefined}
+          onClick={() => press(() => onPick(l), l)}
           className={`border-s border-cz-border px-2 py-1 text-xs whitespace-nowrap transition-colors duration-150 first:border-s-0 disabled:cursor-not-allowed disabled:opacity-60 [@media(max-width:640px),(pointer:coarse)]:min-h-11 ${fill ? "min-w-0 flex-1" : ""} ${
             value === l ? "bg-cz-accent/10 font-semibold text-cz-accent-t" : "font-medium text-cz-2 hover:text-cz-1"
           }`}
