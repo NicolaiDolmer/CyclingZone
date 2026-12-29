@@ -124,7 +124,8 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, picked = fal
       )}
       {fitAgain && (() => {
         const date = formatShortDate(fitAgain, i18n.language, false);
-        const full = tRider(approx ? "condition.fitAgainApprox" : "condition.fitAgain", { date });
+        // Datoen holdes samlet, naar teksten bryder.
+        const full = tRider(approx ? "condition.fitAgainApprox" : "condition.fitAgain", { date: date.replace(/ /g, "\u00a0") });
         // Trang tabel: kun datoen (hele teksten i titlen), saa tabellen bliver i kortet. I den trangeste staar grunden paa to linjer.
         return (
           <span className={`text-2xs text-cz-3 ${tight ? "max-w-[4.5rem] text-left leading-none" : "whitespace-nowrap leading-tight"}`} data-testid="planning-fit-again" title={full}>
@@ -144,14 +145,14 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, picked = fal
           // Paa pc staar loebets navn paa sin egen linje (#8419, ejer 29/12). Foerste linje har altid plads til baade "Koerer"
           // og "Flyttes fra", saa et kryds ikke flytter kolonnerne. Kun i den trangeste tabel afkortes navnet; hele navnet staar i boblen.
           <Tooltip label={t(row.movable ? "status.movesTitle" : "status.busyTitle", { race: row.busyIn })}>
-            <button type="button" className="inline-block rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-px text-left text-2xs leading-none text-cz-2" data-testid="planning-busy-race">
+            <button type="button" className="inline-block rounded-cz border border-cz-border bg-cz-subtle px-1.5 pt-px text-left text-2xs leading-none text-cz-2" data-testid="planning-busy-race">
               <span
                 className="block whitespace-nowrap after:invisible after:block after:h-0 after:overflow-hidden after:content-[attr(data-other)]"
                 data-other={row.movable ? t(picked ? "status.busyShort" : "status.movesShort") : undefined}
               >
                 {t(row.movable && picked ? "status.movesShort" : "status.busyShort")}
               </span>
-              <span className={`block ${tight ? "max-w-[6rem]" : ""} truncate`}>{row.busyIn}</span>
+              <span className={`block ${tight ? "max-w-[7rem]" : ""} truncate pb-px`}>{row.busyIn}</span>
             </button>
           </Tooltip>
         )
