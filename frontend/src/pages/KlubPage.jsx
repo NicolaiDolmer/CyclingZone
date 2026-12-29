@@ -35,7 +35,8 @@ import ConfirmModal from "../components/klub/ConfirmModal";
 const VALID_TABS = ["club", "staff"];
 
 export default function KlubPage() {
-  const { t } = useTranslation("klub");
+  // "klub" hentes først her (ikke i første indlæsning), samtidig med faciliteterne.
+  const { t, ready } = useTranslation("klub");
   const facs = useFacilities();
   const [staffTrack, setStaffTrack] = useState(null);
   const [busyTrack, setBusyTrack] = useState(null);
@@ -57,7 +58,7 @@ export default function KlubPage() {
     }, { replace: true });
   }
 
-  if (facs.loading) return <PageLoader />;
+  if (facs.loading || !ready) return <PageLoader />;
 
   if (facs.error) {
     return (

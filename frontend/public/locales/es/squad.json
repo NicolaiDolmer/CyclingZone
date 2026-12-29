@@ -168,11 +168,35 @@
       "junior": "Tienes {count, plural, one {# júnior} other {# júniors}} y empiezas con 0 puntos.",
       "u23": "Tienes {count, plural, one {# ciclista sub-23} other {# ciclistas sub-23}} y empiezas con 0 puntos."
     },
+    "haveFewer": {
+      "junior": {
+        "leaving": "Tienes {count, plural, one {# júnior} other {# júniors}}, porque {leaving, plural, one {# se va} other {# se van}} a otro equipo. Empiezas con 0 puntos.",
+        "tooOld": "Tienes {count, plural, one {# júnior} other {# júniors}}, porque {tooOld, plural, one {# es demasiado mayor} other {# son demasiado mayores}} para las carreras júnior. Empiezas con 0 puntos.",
+        "both": "Tienes {count, plural, one {# júnior} other {# júniors}}, porque {leaving, plural, one {# se va} other {# se van}} a otro equipo y {tooOld, plural, one {# es demasiado mayor} other {# son demasiado mayores}} para las carreras júnior. Empiezas con 0 puntos."
+      },
+      "u23": {
+        "leaving": "Tienes {count, plural, one {# ciclista sub-23} other {# ciclistas sub-23}}, porque {leaving, plural, one {# se va} other {# se van}} a otro equipo. Empiezas con 0 puntos.",
+        "tooOld": "Tienes {count, plural, one {# ciclista sub-23} other {# ciclistas sub-23}}, porque {tooOld, plural, one {# es demasiado mayor} other {# son demasiado mayores}} para las carreras sub-23. Empiezas con 0 puntos.",
+        "both": "Tienes {count, plural, one {# ciclista sub-23} other {# ciclistas sub-23}}, porque {leaving, plural, one {# se va} other {# se van}} a otro equipo y {tooOld, plural, one {# es demasiado mayor} other {# son demasiado mayores}} para las carreras sub-23. Empiezas con 0 puntos."
+      }
+    },
     "nextRace": "La próxima carrera de tu grupo es {race}, {date}.",
     "noRaces": "No quedan más carreras en tu grupo esta temporada.",
     "needs": {
       "junior": "Un equipo necesita {required} júniors, y los lesionados también cuentan. Tienes {count}.",
       "u23": "Un equipo necesita {required} ciclistas sub-23, y los lesionados también cuentan. Tienes {count}."
+    },
+    "needsFewer": {
+      "junior": {
+        "leaving": "Un equipo necesita {required} júniors, y los lesionados también cuentan. Tienes {count}, porque {leaving, plural, one {# se va} other {# se van}} a otro equipo.",
+        "tooOld": "Un equipo necesita {required} júniors, y los lesionados también cuentan. Tienes {count}, porque {tooOld, plural, one {# es demasiado mayor} other {# son demasiado mayores}} para las carreras júnior.",
+        "both": "Un equipo necesita {required} júniors, y los lesionados también cuentan. Tienes {count}, porque {leaving, plural, one {# se va} other {# se van}} a otro equipo y {tooOld, plural, one {# es demasiado mayor} other {# son demasiado mayores}} para las carreras júnior."
+      },
+      "u23": {
+        "leaving": "Un equipo necesita {required} ciclistas sub-23, y los lesionados también cuentan. Tienes {count}, porque {leaving, plural, one {# se va} other {# se van}} a otro equipo.",
+        "tooOld": "Un equipo necesita {required} ciclistas sub-23, y los lesionados también cuentan. Tienes {count}, porque {tooOld, plural, one {# es demasiado mayor} other {# son demasiado mayores}} para las carreras sub-23.",
+        "both": "Un equipo necesita {required} ciclistas sub-23, y los lesionados también cuentan. Tienes {count}, porque {leaving, plural, one {# se va} other {# se van}} a otro equipo y {tooOld, plural, one {# es demasiado mayor} other {# son demasiado mayores}} para las carreras sub-23."
+      }
     },
     "trainingPlace": "Los equipos en Solo entrenar empiezan la temporada sin plaza. Hay una para ti en el grupo {group}.",
     "switch": "Cuando el equipo consiga su plaza, pasará a Participar en carreras y empezará con 0 puntos.",

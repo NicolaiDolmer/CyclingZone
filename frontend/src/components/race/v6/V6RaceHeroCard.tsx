@@ -10,7 +10,9 @@
 // mens v6-rammen hentes, uden at hovedet hopper.
 import type { ReactNode } from "react";
 import { AlertTriangleIcon as AlertTriangleIconJs } from "../../ui/index.js";
-import { Button, HeroStats, type HeroStatItem } from "./v6Ui.ts";
+import { HeroStats, type HeroStatItem } from "./v6Ui.ts";
+import TacticsButton from "../TacticsButton9951.tsx";
+import type { TacticsButtonState } from "./racePageV6Model.ts";
 
 const AlertTriangleIcon = AlertTriangleIconJs as unknown as (props: { size?: number; className?: string; "aria-hidden"?: boolean | "true" }) => ReactNode;
 
@@ -23,8 +25,8 @@ export interface RacePageV6Hero {
   meta: string;
   /** Talrækken (HeroStats): Etape, Terræn, Udtaget, Samlet. */
   stats: HeroStatItem[];
-  /** Fristen og sidens ene guld-knap; null = ingen åben taktik. */
-  action: { lock: string; label: string; onClick: () => void } | null;
+  /** Fristen og sidens ene taktikknap (#9951: TacticsButton); null = ingen åben taktik. */
+  action: { lock: string; stage: number; stageRace: boolean; state: TacticsButtonState; onClick: () => void } | null;
 }
 
 /** Stribens højde, mens v6-rammen hentes (samme højde som cellerne, så intet hopper). */
@@ -72,7 +74,7 @@ export default function V6RaceHeroCard({ hero, strip, aside = null, note = null,
             ) : (
               <p className="m-0 font-data text-xs tabular-nums text-cz-2">{hero.action.lock}{actionNote ? ` · ${actionNote}` : ""}</p>
             )}
-            <Button variant="primary" size="md" fullWidth className="sm:w-auto" onClick={hero.action.onClick}>{hero.action.label}</Button>
+            <TacticsButton state={hero.action.state} stage={hero.action.stageRace ? hero.action.stage : null} onClick={hero.action.onClick} />
           </div>
         )}
       </div>

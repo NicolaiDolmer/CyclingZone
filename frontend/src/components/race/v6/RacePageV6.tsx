@@ -36,12 +36,12 @@ import { activeRiders, myBestByStage, scheduleFor, stagePhase, type StagePageV2T
 import { Tab, TabList, Tabs } from "../stagePageV2/ui.ts";
 import { profileLabelKey } from "../../../lib/stageProfileConfig.js";
 import { hasRouteData } from "../../../lib/stageRouteProfile.js";
-import { fetchTeamOrders } from "../../../lib/tacticsOrdersAdapter.js";
+import { useSavedStages } from "../../../hooks/useTacticsButton9951.ts";
 import { useRaceViewTelemetry } from "../../../lib/useRaceViewTelemetry.ts";
 import { useRiderNames } from "../../../lib/useRiderNames.js";
 import { useUiPref } from "../../../lib/userUiPrefs.ts";
 import {
-  tacticsCta, v6NamesFromResults, v6ResultsPhase, v6RouteProfile, v6PlanState, v6SavedStages, v6SavedStagesRefreshKey, v6StageTabFor, v6Strip, v6StripCells, v6StripWinners, v6TabButtonFor, v6TabButtons,
+  tacticsCta, tacticsButtonState, v6NamesFromResults, v6ResultsPhase, v6RouteProfile, v6PlanState, v6SavedStagesRefreshKey, v6StageTabFor, v6Strip, v6StripCells, v6StripWinners, v6TabButtonFor, v6TabButtons,
   v6OneDayDayResults, v6StageOpenForTactics, v6TacticsResults, v6TacticsStage, v6WinnerIdsByStage, v6WinnersByStage,
   type RacePageV6Tab, type StageResultsState, type V6ResultRow,
 } from "./racePageV6Model.ts";
@@ -49,6 +49,7 @@ import V6StageStrip from "./V6StageStrip.tsx";
 import V6RouteProfile from "./V6RouteProfile.tsx";
 import V6TacticsAfter from "./V6TacticsAfter.tsx";
 import V6YourDay from "./V6YourDay.tsx";
+import V6RowWhy, { type V6RowWhyApi } from "./V6RowWhy.tsx"; // #8501
 import V6RaceFilm from "./V6RaceFilm.tsx"; // #7861
 import { v6StoryStripCells } from "./v6RaceFilmModel.ts"; // #7861
 import { markV6ResultsSeen, v6ResultsShown } from "./v6StoryExtrasModel.ts"; // #8383
@@ -70,15 +71,21 @@ export type { RacePageV6Hero };
 export interface RacePageV6ResultsSlots {
   /** Rutekortet (profilen kan være skjult), eller null når etapen ingen profil har. */
   profileSlot: ReactNode;
-  /** "Din dag" under profilen. */
-  sideSlot: ReactNode;
+  /** #8501: "Hvorfor?" og årsagen til udgåede ved egne ryttere i listen (før: kortet "Din dag"). */
+  withRowWhy: WithRowWhy;
+  /** Kortet "Din dag". Vises kun, når listen ikke selv viser egne etapeplaceringer. */
+  yourDay: ReactNode;
 }
+
+export type WithRowWhy = (children: (why: V6RowWhyApi) => ReactNode) => ReactNode;
 
 export interface RacePageV6Props extends Omit<StagePageV2Props, "activeTab" | "onChangeTab"> {
   activeTab: RacePageV6Tab;
   onChangeTab: (tab: RacePageV6Tab) => void;
   /** Etapens resultatliste med v6-slots (RaceDetailPage ejer tabellen og dens data). */
   renderResults: (stageNumber: number, slots: RacePageV6ResultsSlots) => ReactNode;
+  /** #8501: et kørt endagsløbs resultat med samme liste som en etape. Uden = standingsSlot. */
+  renderOneDayResults?: (slots: Pick<RacePageV6ResultsSlots, "withRowWhy" | "yourDay">) => ReactNode;
   /** Taktik-fanens seneste eksplicitte etape (stribe eller guld-knap); null = fanen åbnet direkte. */
   tacticsStageRequest?: number | null;
   /** Start hentningen af en etapes resultater (siden henter pr. etape). */
@@ -100,35 +107,13 @@ export interface RacePageV6Props extends Omit<StagePageV2Props, "activeTab" | "o
   whenLabelFor?: (date: Date) => string | null;
 }
 
-/**
- * #7865 (valg 21): etaper med en gemt plan, fra samme svar som Taktik læser
- * (team-orders). Hentes igen, når Taktik åbnes, når Taktiks etape skifter, når et gem
- * i Taktik lykkes (#7778), og når fanen forlades. Det sidst kendte
- * svar står, mens der hentes; uden svar (fejl, ikke logget ind) er tilstanden ukendt.
- */
-function useV6SavedStages(raceId: string | null, enabled: boolean, refreshKey: string): Set<number> | null {
-  const [saved, setSaved] = useState<{ raceId: string; stages: Set<number> } | null>(null);
-  useEffect(() => {
-    if (!enabled || !raceId) return undefined;
-    let alive = true;
-    fetchTeamOrders({ raceId })
-      .then((ctx) => {
-        const stages = v6SavedStages(ctx);
-        if (alive && stages) setSaved({ raceId, stages });
-      })
-      .catch(() => { /* catch-ok: ukendt tilstand = intet ord i cellen, aldrig et gæt */ });
-    return () => { alive = false; };
-  }, [raceId, enabled, refreshKey]);
-  return enabled && saved && saved.raceId === raceId ? saved.stages : null;
-}
-
 export default function RacePageV6(props: RacePageV6Props) {
   const {
     isStageRace, totalStages, stagesCompleted, selectedStage, onSelectStage,
     activeTab: requestedTab, onChangeTab, profileByStage, schedule, timeLabelFor, results, stagePointRows, stageLoaded,
-    myTeamId, stageRoles, dnfRows = [], standingsSlot, raceId = null, renderResults,
+    myTeamId, stageRoles, dnfRows = [], standingsSlot, raceId = null, renderResults, renderOneDayResults,
     raceFinished, nowMs, onOpenTactics, tacticsStageRequest = null, loadStage, stageStateFor, stageErrorFor,
-    renderTactics, tacticsSlot, hero, onOpenStage, whenLabelFor,
+    renderTactics, tacticsSlot, hero, onOpenStage, whenLabelFor, onRolesChanged,
   } = props;
   // #7859: spoiler-skjoldet (slukket kontakt = alt som i dag). En skjult etape åbner i Story.
   const spoiler = useRacePageSpoiler({ raceId, selectedStage, stagesCompleted, onShowResults: useCallback(() => onChangeTab("results"), [onChangeTab]) });
@@ -154,7 +139,7 @@ export default function RacePageV6(props: RacePageV6Props) {
 
   // #7865: Taktik-fanens etape. Siden ejer den seneste eksplicitte navigation (striben
   // og hovedets guld-knap går samme vej) og glemmer den, når fanen forlades.
-  const openTactics = tacticsCta({ stagesCompleted, totalStages, raceFinished, schedule, riders, overrides, nowMs });
+  const openTactics = tacticsCta({ stagesCompleted, totalStages, raceFinished, schedule, stageRoles: { riders }, nowMs });
   // #8800: en valgt etape der kan få taktik åbner fanen på sig selv (intet hop til guld-knappens).
   const selectedOpen = v6StageOpenForTactics({ stage: selectedStage, stagesCompleted, totalStages, raceFinished, schedule, nowMs });
   const tacticsStage = v6TacticsStage({ requested: tacticsStageRequest, ctaStage: openTactics?.stage, selectedStage, selectedOpen });
@@ -188,8 +173,10 @@ export default function RacePageV6(props: RacePageV6Props) {
   // #7778: et lykket gem i Taktik tæller op og henter igen, så striben følger med straks.
   const [tacticsSaves, setTacticsSaves] = useState(0);
   const onTacticsSaved = useCallback(() => setTacticsSaves((n) => n + 1), []);
+  // #9951: et gem i Taktik kan have flyttet kaptajnen; knappen må ikke stå på det gamle svar.
+  useEffect(() => { if (tacticsSaves > 0) onRolesChanged?.(); }, [tacticsSaves, onRolesChanged]);
   const tacticsSummary = useV6TacticsSummaryNote(); // #8298: "N riders ride the assistant's plan" i hero'en
-  const savedStages = useV6SavedStages(
+  const savedStages = useSavedStages(
     raceId,
     // #7866: også endagsløb, så advarslen før låsning kender planens tilstand.
     !raceFinished && activeRiders(riders).length > 0,
@@ -205,12 +192,17 @@ export default function RacePageV6(props: RacePageV6Props) {
   }), [totalStages, stagesCompleted, raceFinished, schedule, nowMs, profileByStage, winners, bestByStage, riders, overrides, savedStages, whenLabelFor, timeLabelFor, spoilerVisible]);
   // #7865 (punkt 2): én etapestribe. På Taktik styrer den editoren (som ingen egen vælger har).
   // #7866 (ejer 5/12): 30 min før låsning, kun når den åbne etape står "Ikke gemt" (ingen gemt plan, ingen kaptajn).
-  const lockWarningOn = openTactics != null && showLockWarning({
+  // #9951: fører knappen til Hold, er det rytterne der mangler, ikke planen.
+  const lockWarningOn = openTactics != null && hero.action?.state !== "riders" && showLockWarning({
     locksAt: openTactics.locksAt, nowMs,
     planState: v6PlanState({ stage: openTactics.stage, savedStages, riders, overrides }),
   });
   const { t: tTactics } = useTranslation("tactics", { useSuspense: false });
   const lockWarning = lockWarningOn ? tTactics("hero.lockWarning") : null;
+  // #9951: knappen i hovedet, nu med de gemte planer (siden selv kender dem ikke).
+  const heroNow = hero.action && hero.action.state !== "riders"
+    ? { ...hero, action: { ...hero.action, state: tacticsButtonState({ stage: hero.action.stage, savedStages, riders, overrides, specialRolesAllowed: stageRoles ? stageRoles.special_roles_allowed === true : false }) } }
+    : hero;
   const strip = v6Strip({ activeTab, isStageRace, selectedStage, tacticsStage });
   // #8253: rutekortet viser altid den valgte etapes rute (opslaget tjekker etapenummeret).
   const profile = v6RouteProfile(profileByStage, selectedStage);
@@ -219,6 +211,12 @@ export default function RacePageV6(props: RacePageV6Props) {
   const resultsPhase = v6ResultsPhase({ selectedStage, stagesCompleted, raceFinished, schedule, nowMs });
   // #7861: en kørt etapes Etape-fane har rutelinjen med Historie | Resultater øverst.
   const routeLine = (mode: V6StageMode) => <V6RouteLine mode={mode} onChange={(m) => onChangeTab(m === "story" ? "stage" : "results")} profile={profile} />;
+
+  const withRowWhy: WithRowWhy = (children) => (
+    <V6RowWhy key={selectedStage} results={oneDayDayResults} stageNumber={selectedStage} myTeamId={myTeamId} raceId={raceId} profile={profile} stageRoles={stageRoles} nowMs={nowMs}>{children}</V6RowWhy>
+  );
+
+  const yourDay = <V6YourDay results={oneDayDayResults} stageNumber={selectedStage} myTeamId={myTeamId} dnfRows={dnfRows} loaded={stageLoaded} raceId={raceId} profile={profile} stageRoles={stageRoles} nowMs={nowMs} />;
 
   let body: ReactNode;
   if (activeTab === "tactics") {
@@ -252,7 +250,7 @@ export default function RacePageV6(props: RacePageV6Props) {
       </div>
     );
   } else if (activeTab === "stage" && phase === "after") {
-    // #7861: Historie er ÉN film med ét referat; "Din dag" og resultatet står i Resultater.
+    // #7861: Historie er ÉN film med ét referat; resultatet og dine ryttere står i Resultater.
     body = (
       <div className="flex flex-col gap-[14px]">
         {routeLine("story")}
@@ -281,11 +279,8 @@ export default function RacePageV6(props: RacePageV6Props) {
     body = (
       <div className="flex flex-col gap-[14px]">
         {phase === "after" && routeLine("results")}
-        {/* #7861 (Codex P2): "Din dag" med Hvorfor? for egne ryttere står også i et kørt endagsløbs Resultater. */}
-        <div className="@container"><div className={phase === "after" ? "grid grid-cols-1 items-start gap-[14px] @4xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]" : ""}>
-          <div data-race-section="standings" className="min-w-0">{standingsSlot}</div>
-          {phase === "after" && <V6YourDay results={oneDayDayResults} stageNumber={selectedStage} myTeamId={myTeamId} dnfRows={dnfRows} loaded={stageLoaded} raceId={raceId} profile={profile} stageRoles={stageRoles} nowMs={nowMs} />}
-        </div></div>
+        {/* #8501: et kørt endagsløb har samme liste som en etape, med Hvorfor? ved egne ryttere (#7861). */}
+        <div data-race-section="standings">{phase === "after" && renderOneDayResults ? renderOneDayResults({ withRowWhy, yourDay }) : standingsSlot}</div>
       </div>
     );
   } else if (resultsPhase !== "ridden") {
@@ -313,7 +308,8 @@ export default function RacePageV6(props: RacePageV6Props) {
           saveState={routeSaveState}
         />
       ) : null,
-      sideSlot: <V6YourDay results={results} stageNumber={selectedStage} myTeamId={myTeamId} dnfRows={dnfRows} loaded={stageLoaded} raceId={raceId} profile={profile} stageRoles={stageRoles} nowMs={nowMs} />,
+      withRowWhy,
+      yourDay,
     })}</div>;
   }
 
@@ -327,7 +323,7 @@ export default function RacePageV6(props: RacePageV6Props) {
   return (
     <div data-race-page data-race-page-version="v6" className="flex flex-col gap-[14px]">
       {/* Udgave E: ét kort med striben som bund. Guld kun i stregen øverst og på den ene knap. */}
-      <V6RaceHeroCard hero={spoiler.hero(hero)} aside={spoiler.heroAside} note={spoiler.heroNote} actionNote={tacticsSummary.note} lockWarning={lockWarning} editions={<V6EditionSwitch raceId={raceId} myTeamId={myTeamId} hideResults={spoiler.resultsHidden} />} strip={strip ? <V6StageStrip cells={activeTab === "stage" && phase === "after" ? v6StoryStripCells(stripCells, selectedStage) : stripCells} profileByStage={profileByStage} selected={strip.selected} onSelect={selectFromStrip} /> : null} />
+      <V6RaceHeroCard hero={spoiler.hero(heroNow)} aside={spoiler.heroAside} note={spoiler.heroNote} actionNote={tacticsSummary.note} lockWarning={lockWarning} editions={<V6EditionSwitch raceId={raceId} myTeamId={myTeamId} hideResults={spoiler.resultsHidden} />} strip={strip ? <V6StageStrip cells={activeTab === "stage" && phase === "after" ? v6StoryStripCells(stripCells, selectedStage) : stripCells} profileByStage={profileByStage} selected={strip.selected} onSelect={selectFromStrip} /> : null} />
       {/* Fanerne står 8 px under kortet (gap 14 minus 14, plus 8 px luft i den klæbende række). */}
       <div className="sticky top-[env(safe-area-inset-top)] z-20 -mt-[14px] -mb-2 bg-cz-body pt-2 pb-2">
         {/* #7861: Etape er én fane med Historie | Resultater i rutelinjen; den åbner en kørt etape på Resultater (valg 5). */}

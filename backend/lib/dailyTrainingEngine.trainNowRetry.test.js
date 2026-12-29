@@ -180,7 +180,9 @@ test("#6798: frontend's runToday behandler enhver 409 som 'allerede koert' (refr
   const hook = readFileSync(resolve(__dirname, "../../frontend/src/lib/useTraining.js"), "utf8").replace(/\r\n/g, "\n");
   const start = hook.indexOf("const runToday = useCallback(");
   assert.ok(start >= 0, "useTraining.runToday findes");
-  const body = hook.slice(start, hook.indexOf("}, [refresh]);", start));
+  const end = hook.indexOf("}, [refresh, whenFresh]);", start);
+  assert.ok(end > start, "runToday's slutning findes, saa proeven kun laeser runToday");
+  const body = hook.slice(start, end);
   assert.match(body, /if \(res\.status === 409\) \{\s*await refresh\(\);\s*return null;\s*\}/,
     "409 → refresh + null, saa training_in_progress opfoerer sig som already_trained_today");
 });

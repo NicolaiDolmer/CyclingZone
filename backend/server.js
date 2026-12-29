@@ -32,6 +32,7 @@ import { createBoardVerdictRouter } from "./routes/boardVerdict.js"; // #5753
 import { createPublicStageRouteRouter } from "./routes/publicStageRoute.js"; // #6574
 import { startCron, awaitCronsIdle, getCronInFlight, stopCronScheduling } from "./cron.js";
 import { createActionTimingMiddleware, flushActionTimingOnShutdown } from "./lib/actionTimingMonitor8101.js"; // #8101
+import { flushRateLimitLog } from "./lib/rateLimitLog.ts";
 import { createRequestLogMiddleware9086 } from "./lib/requestLog9086.js"; // #9086
 import { startDirectDbProbe, stopDirectDbProbe, closeDirectDbLine } from "./lib/directDbProbe.ts"; // #8143
 import { startConfigCacheSwitch, stopConfigCacheSwitch } from "./lib/configCache8143.js"; // #8143 (H)
@@ -172,6 +173,7 @@ async function gracefulShutdown(signal) {
   } else {
     console.log("[shutdown] alle cron-ticks afsluttet");
   }
+  flushRateLimitLog(); // #9369: skriv det sidste minuts afviste kald
   await flushActionTimingOnShutdown(); // #8101: gem det igangværende kvarters svartider
   // #8143: den direkte linjes pulje lukkes pænt, efter baggrundsjobbene.
   await closeDirectDbLine();

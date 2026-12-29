@@ -168,11 +168,35 @@
       "junior": "You have {count, plural, one {# junior} other {# juniors}}, and you start on 0 points.",
       "u23": "You have {count, plural, one {# U23 rider} other {# U23 riders}}, and you start on 0 points."
     },
+    "haveFewer": {
+      "junior": {
+        "leaving": "You have {count, plural, one {# junior} other {# juniors}}, because {leaving, plural, one {# is} other {# are}} leaving for another team. You start on 0 points.",
+        "tooOld": "You have {count, plural, one {# junior} other {# juniors}}, because {tooOld, plural, one {# is} other {# are}} too old for junior races. You start on 0 points.",
+        "both": "You have {count, plural, one {# junior} other {# juniors}}, because {leaving, plural, one {# is} other {# are}} leaving for another team and {tooOld, plural, one {# is} other {# are}} too old for junior races. You start on 0 points."
+      },
+      "u23": {
+        "leaving": "You have {count, plural, one {# U23 rider} other {# U23 riders}}, because {leaving, plural, one {# is} other {# are}} leaving for another team. You start on 0 points.",
+        "tooOld": "You have {count, plural, one {# U23 rider} other {# U23 riders}}, because {tooOld, plural, one {# is} other {# are}} too old for U23 races. You start on 0 points.",
+        "both": "You have {count, plural, one {# U23 rider} other {# U23 riders}}, because {leaving, plural, one {# is} other {# are}} leaving for another team and {tooOld, plural, one {# is} other {# are}} too old for U23 races. You start on 0 points."
+      }
+    },
     "nextRace": "The next race in your group is {race} on {date}.",
     "noRaces": "There are no more races in your group this season.",
     "needs": {
       "junior": "A team needs {required} juniors, and injured riders count too. You have {count}.",
       "u23": "A team needs {required} U23 riders, and injured riders count too. You have {count}."
+    },
+    "needsFewer": {
+      "junior": {
+        "leaving": "A team needs {required} juniors, and injured riders count too. You have {count}, because {leaving, plural, one {# is} other {# are}} leaving for another team.",
+        "tooOld": "A team needs {required} juniors, and injured riders count too. You have {count}, because {tooOld, plural, one {# is} other {# are}} too old for junior races.",
+        "both": "A team needs {required} juniors, and injured riders count too. You have {count}, because {leaving, plural, one {# is} other {# are}} leaving for another team and {tooOld, plural, one {# is} other {# are}} too old for junior races."
+      },
+      "u23": {
+        "leaving": "A team needs {required} U23 riders, and injured riders count too. You have {count}, because {leaving, plural, one {# is} other {# are}} leaving for another team.",
+        "tooOld": "A team needs {required} U23 riders, and injured riders count too. You have {count}, because {tooOld, plural, one {# is} other {# are}} too old for U23 races.",
+        "both": "A team needs {required} U23 riders, and injured riders count too. You have {count}, because {leaving, plural, one {# is} other {# are}} leaving for another team and {tooOld, plural, one {# is} other {# are}} too old for U23 races."
+      }
     },
     "trainingPlace": "Teams on Train only start the season without a place. There's one for you in group {group}.",
     "switch": "When the team gets its place, it switches to Enter races and starts on 0 points.",

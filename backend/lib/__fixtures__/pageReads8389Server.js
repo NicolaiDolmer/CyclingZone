@@ -3,7 +3,7 @@
 // måtte vente på hinanden. Kun invented data; ingen rigtige spillere eller hold.
 import http from "node:http";
 
-const FK = { races: "race_id", riders: "rider_id", teams: "team_id" };
+const FK = { races: "race_id", riders: "rider_id", teams: "team_id", seasons: "season_id" };
 const cmp = (a, b) => (a === b ? 0 : a == null ? 1 : b == null ? -1 : typeof a === "number" && typeof b === "number" ? a - b : String(a) < String(b) ? -1 : 1);
 
 function splitTop(text) {
@@ -143,6 +143,14 @@ export async function startFakePostgrest(world) {
     /** Flest opslag, der var i gang på samme tid, siden reset(). */
     peak: () => peak,
     reset() { log.length = 0; doneLevel = 0; peak = open; },
+    /** Vent, til intet opslag er i gang, og intet nyt er kommet i mellemtiden. */
+    async idle() {
+      for (let quiet = 0, seen = log.length; quiet < 3;) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        quiet = open === 0 && log.length === seen ? quiet + 1 : 0;
+        seen = log.length;
+      }
+    },
     setWorld(next) { state.world = next; },
     /** @param {((entry: any) => boolean) | null} fn */
     failWhen(fn) { state.fail = fn; },

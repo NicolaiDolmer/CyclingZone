@@ -18,6 +18,7 @@ import RiderLink from "../RiderLink.jsx";
 import RaceLink from "../RaceLink.jsx";
 import { authHeaders, supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
+import { coalesceUntilVisible } from "../../lib/whenTabVisible.ts";
 import { useDataScope } from "../../data/useDataScope.ts";
 import { formatNumber } from "../../lib/intl.js";
 import {
@@ -155,13 +156,16 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
     if (refreshKey == null) return undefined;
     const refresh = () => { void loadLockedSales(refreshKey, { minSeq: line.minSeq }); };
     // En ny besked kan betyde et nyt laast salg eller en refusion: hent altid paa ny.
-    const refreshFresh = () => { void refreshFreshShared(refreshKey); };
+    // #9369: en skjult fane venter og henter én gang, når den vises.
+    const whenSeen = coalesceUntilVisible(() => { void refreshFreshShared(refreshKey); });
+    const refreshFresh = whenSeen.call;
     refresh();
     window.addEventListener("focus", refresh);
     window.addEventListener(LOCKED_SALES_REFRESH_EVENT, refreshFresh);
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener(LOCKED_SALES_REFRESH_EVENT, refreshFresh);
+      whenSeen.cancel();
     };
   // `line` med: hvert skift (nyt loebenummer) foelges af et nyt opslag, saa linjen aldrig
   // bliver staaende som ukendt.

@@ -69,6 +69,7 @@ export default function SeasonWrapNudgeCard({
   nextSeasonNumber,
   division,
   divisionSize,
+  groupName = undefined,
   rank,
   movement = null,
   points = 0,
@@ -106,12 +107,14 @@ export default function SeasonWrapNudgeCard({
   }, [seasonId]);
 
   const movementLabel = t(`seasonWrap.movement.${movementLabelKey(movement)}`, { division });
-  const goalSuffix = nextSeasonGoalKey({
+  // #9957: the key is built here, away from the text's values. Next to them the minified code looked like an attack
+  // to the filter in front of the file store, and the site could not be deployed.
+  const goalKey = `seasonWrap.goal.${nextSeasonGoalKey({
     movement,
     division,
     minDivision: RULES_NUMBERS.minDivision,
     maxDivision: RULES_NUMBERS.maxDivision,
-  });
+  })}`;
 
   return (
     <Section className="mb-4" data-testid="season-wrap-nudge">
@@ -135,7 +138,7 @@ export default function SeasonWrapNudgeCard({
         <ZonePill tone={movementTone(movement)}>{movementLabel}</ZonePill>
         {rank != null && divisionSize != null && (
           <span className="text-[13px] text-cz-2">
-            {t("seasonWrap.rankLine", { rank, size: divisionSize, division })}
+            {t("seasonWrap.rankLine", { rank, size: divisionSize, division: groupName ?? division })}
           </span>
         )}
       </div>
@@ -151,7 +154,7 @@ export default function SeasonWrapNudgeCard({
       </p>
 
       <p className="mb-4 border-t border-cz-border pt-3 text-[13px] text-cz-2">
-        {t(`seasonWrap.goal.${goalSuffix}`, { nextNumber: nextSeasonNumber, division })}
+        {t(goalKey, { nextNumber: nextSeasonNumber, division })}
       </p>
 
       <div className="flex justify-end">

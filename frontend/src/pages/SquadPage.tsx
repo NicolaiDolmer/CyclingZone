@@ -233,9 +233,9 @@ function YouthSquadView({ squad }: { squad: YouthSquad }) {
           {tab === "stats" && (riders.length === 0
             ? <YouthSquadEmptyState squad={squad} />
             : <TeamStatsTab riders={riders} />)}
-          {tab === "standings" && <YouthStandingsTab squad={squad} myTeamId={team?.id ?? null} />}
+          {tab === "standings" && <YouthStandingsTab squad={squad} myTeamId={team?.id ?? null} seat={seat} />}
           {(tab === "calendar" || tab === "results") && (
-            <YouthRacesTab key={racesVersion} squad={squad} tab={tab} trainOnly={optOut.trainOnly}
+            <YouthRacesTab key={racesVersion} squad={squad} tab={tab} trainOnly={optOut.trainOnly} seat={seat}
               onJoin={joinTab && hasNoPlace(seat) ? () => setTab("join") : undefined} />
           )}
         </>

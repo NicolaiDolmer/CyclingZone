@@ -120,6 +120,124 @@ function placeKm(event) {
   return finite(event?.params?.exact_km) ?? finite(event?.exact_km) ?? recordedKm(event);
 }
 
+// ── Loggens navnelister ───────────────────────────────────────────────────────
+// Motoren regner et stykke vej ad gangen (frem til næste måling), og en linjes navneliste er fra stykkets
+// begyndelse. Er en rytter styrtet eller kørt væk i et nyt udbrud imens, nævner en samling eller et split på samme
+// stykke rytteren stadig i den gamle gruppe. Og en gruppe kan køre op til en anden, der selv lige er gået op i en tredje.
+
+const LISTS_RIDERS = new Set(["breakaway_formed", "peloton_splits", "breakaway_dropped", "finale_attack", "group_merged"]);
+const listsRiders = (event) => LISTS_RIDERS.has(event.type) && !BOOKKEEPING_ATTACK_KINDS.has(event.params?.kind);
+
+/**
+ * De samme hændelser i samme orden, med navnelister, der passer, når stykket er kørt. Input ændres ikke.
+ * `left` siger for hver rettet hændelse, hvem der er taget af listen, og hvor de forlod gruppen. Skete hændelsen, før
+ * de forlod den, var de med: se `ridersUntil`.
+ */
+function settledLists(ordered) {
+  const measured = [...new Set(ordered.filter((e) => e.type === "gap_update").map(recordedKm))];
+  const stretchEnd = (km) => measured.find((k) => k >= km - 1e-9) ?? km;
+  // rytter -> { until, at, group, reformed }: har forladt sin gruppe på stykket ved `at`. group er den, rytteren kører i nu: det
+  // nye udbrud, null lige efter et styrt, og derefter den gruppe, loggen flytter rytteren til herfra.
+  const moved = new Map();
+  const joined = new Map(); // gruppe -> den, den er gået op i
+  const left = new Map(); // rettet hændelse -> { event, at: rytter -> km }
+  const seen = new Set(); // grupper, loggen har nævnt
+  const groupNow = (id) => {
+    const seen = new Set();
+    while (joined.has(id) && !seen.has(id)) { seen.add(id); id = joined.get(id); }
+    return id;
+  };
+  /** Den enlige gruppe efter et uheld: den bærer uheldets navn, eller den nævnes for første gang, når den bliver samlet med en anden. */
+  const isIncidentSolo = (event, groupId) => INCIDENT_SOLO_ID.test(groupId ?? "")
+    || (event.type === "group_merged" && UNNAMED_SOLO_ID.test(groupId ?? "") && !seen.has(groupId));
+  const belongs = (rider, km, event, named) => {
+    const own = moved.get(rider);
+    if (!own || own.until < km - 1e-9) return true;
+    const groupId = str(event.params.group_id);
+    if (!own.group) return named.length === 1 && isIncidentSolo(event, groupId);
+    // Et angreb i en ny gruppe er rytterens eget, også når loggen ikke siger, hvor det kom fra. Efter et nyt udbrud gælder
+    // det ikke: angrebet kan være sket før udbruddet, selv om det står efter det i loggen.
+    if (event.type === "finale_attack" && !own.reformed && !seen.has(groupId)) return true;
+    // Et split fra den gruppe, rytteren kører i nu, tager rytteren med.
+    const from = event.type === "group_merged" ? null : str(event.params.source_group_id) ?? str(event.params.from_group_id);
+    const now = groupNow(own.group);
+    return [own.group, now].includes(groupId) || (from != null && [own.group, now].includes(from));
+  };
+  const events = ordered.map((event) => {
+    const p = event.params ?? {}, km = recordedKm(event), groupId = str(p.group_id);
+    let settled = event;
+    if (event.type === "incident" && p.outcome === "time_loss" && str(p.rider_id)) moved.set(p.rider_id, { until: stretchEnd(km), at: placeKm(event), group: null });
+    if (listsRiders(event)) {
+      const named = event.type === "finale_attack" ? namedRiders(p) : ids(p.rider_ids);
+      const gone = named.filter((id) => !belongs(id, km, event, named));
+      if (gone.length) {
+        settled = withoutRiders(event, new Set(gone));
+        left.set(settled, { event, at: new Map(gone.map((id) => [id, moved.get(id).at])) });
+      }
+    }
+    if (event.type === "group_merged") {
+      const into = str(p.into_group_id), target = into && groupNow(into);
+      if (target && target !== into && target !== groupId) {
+        const before = left.get(settled);
+        const onward = (e) => ({ ...e, params: { ...e.params, into_group_id: target } });
+        settled = onward(settled);
+        if (before) left.set(settled, { ...before, event: onward(before.event) });
+      }
+      if (groupId && target && target !== groupId) joined.set(groupId, target);
+    } else if (groupId && (listsRiders(event) || event.type === "gap_update")) joined.delete(groupId); // gruppen kører igen
+    if (listsRiders(event)) {
+      const now = event.type === "group_merged" ? str(settled.params.into_group_id) : groupId;
+      for (const id of namedRiders(settled.params)) if (moved.has(id)) moved.set(id, { ...moved.get(id), group: now });
+    }
+    // En indhentning står lige før sin egen samling og er ikke en tidligere omtale.
+    if (event.type !== "breakaway_caught") for (const id of [groupId, str(p.into_group_id), str(p.source_group_id)]) if (id) seen.add(id);
+    if (event.type === "breakaway_formed" && p.reformation === true) {
+      for (const id of ids(settled.params.rider_ids)) moved.set(id, { until: stretchEnd(km), at: placeKm(event), group: groupId, reformed: true });
+    }
+    return settled;
+  });
+  return { events, left };
+}
+
+/** Hændelsen uden de ryttere, der har forladt gruppen. */
+function withoutRiders(event, gone) {
+  const params = { ...event.params };
+  if (Array.isArray(params.rider_ids)) params.rider_ids = params.rider_ids.filter((id) => !gone.has(id));
+  if (gone.has(params.rider_id)) delete params.rider_id;
+  return { ...event, params };
+}
+
+/** Hændelsen med de ryttere, der var i gruppen på `km` (fra settledLists): dem, der først forlod den senere, er med. */
+function ridersUntil(settled, left, km) {
+  const change = left.get(settled);
+  if (!change) return settled;
+  const gone = [...change.at].filter(([, at]) => at <= km + 1e-9).map(([id]) => id);
+  return gone.length ? withoutRiders(change.event, new Set(gone)) : change.event;
+}
+
+/**
+ * Samles flere grupper på samme sted, er det en kæde: en gruppe går først op i en anden, når alle, der skal op til den,
+ * er nået frem. Ellers følger de sidste ikke med. `transitions` er sorteret efter sted (order 2 = går op i en anden).
+ */
+export function orderMergeChains(transitions) {
+  const out = [];
+  const waiting = [...transitions];
+  while (waiting.length) {
+    let i = 0;
+    const seen = new Set([waiting[0]]);
+    // Gå baglæns i kæden til den bageste gruppe, der stadig mangler. En ring stopper ved den første, vi har set.
+    for (;;) {
+      const next = waiting.findIndex((y) => waiting[i].order === 2 && y.order === 2 && !seen.has(y)
+        && Math.abs(y.km - waiting[i].km) < 1e-9 && y.span.into_group_id === waiting[i].span.group_id);
+      if (next < 0) break;
+      i = next;
+      seen.add(waiting[i]);
+    }
+    out.push(...waiting.splice(i, 1));
+  }
+  return out;
+}
+
 // ── Gruppe-medlemskab (replay af loggen) ──────────────────────────────────────
 // Feltet starter samlet i "peloton-0". Ryttere der ikke er nævnt i en anden
 // gruppe, kører i "resten" (rest-gruppen følger peloton-0's id gennem merges),
@@ -139,16 +257,19 @@ function placeKm(event) {
 // (hullet er ukendt), hellere end at få en anden rytters gruppe.
 
 const INCIDENT_SOLO_ID = /^solo-m10-(\d+)-(\d+)$/;
+const UNNAMED_SOLO_ID = /^solo-\d+$/;
 
-function createMembership(fieldCount) {
+function createMembership(fieldCount, soloLists = new Map()) {
   return {
     fieldCount,
+    soloLists, // enlig gruppe uden navn -> rytterne på loggens senere liste
     groups: new Map(), // id -> Set(rider)
     restId: REST_GROUP_ID,
     placed: new Map(), // rider -> group id (eksplicit placeret)
     abandoned: new Set(),
     pendingSolo: [], // uheldsofre uden kendt gruppe endnu
     inferred: new Set(), // gruppe-id'er hvis medlemmer er udledt
+    measuredKms: [], // hvor loggen har målt grupperne indtil nu
     m10Incidents: [], // { rider, km, assigned } - M10-uheld der tog rytteren ud af gruppen
     m10Segments: new Map(), // segment -> { riders (seq-orden), minKm, maxKm }
     m10Seen: new Set(), // solo-m10-id'er der allerede er ført tilbage
@@ -191,7 +312,11 @@ function incidentSegmentRiders(m, segment, km) {
     if (s < segment) lo = Math.max(lo, info.maxKm);
     else if (s > segment) hi = Math.min(hi, info.minKm);
   }
-  const inSegment = m.m10Incidents.filter((x) => !x.assigned && x.km <= km + 1e-9 && x.km >= lo - 1e-9 && x.km <= hi + 1e-9);
+  const possible = m.m10Incidents.filter((x) => !x.assigned && x.km <= km + 1e-9 && x.km >= lo - 1e-9 && x.km <= hi + 1e-9);
+  // Loggen nævner normalt gruppen ved næste måling. Et ældre uheld, som aldrig fik en gruppe, tæller kun med, når der ikke er et nyere.
+  const since = Math.max(-Infinity, ...m.measuredKms.filter((k) => k < km - 1e-9));
+  const recent = possible.filter((x) => x.km >= since - 1e-9);
+  const inSegment = recent.length ? recent : possible;
   for (const x of inSegment) x.assigned = true;
   const riders = inSegment.map((x) => x.rider).sort((a, b) => a.localeCompare(b));
   const kms = inSegment.map((x) => x.km);
@@ -256,6 +381,7 @@ function cloneMembership(m) {
     abandoned: new Set(m.abandoned),
     pendingSolo: [...m.pendingSolo],
     inferred: new Set(m.inferred),
+    measuredKms: [...m.measuredKms],
     m10Incidents: m.m10Incidents.map((x) => ({ ...x })),
     m10Segments: new Map(m.m10Segments),
     m10Seen: new Set(m.m10Seen),
@@ -263,8 +389,8 @@ function cloneMembership(m) {
 }
 
 /** #6350: et uheldsoffers solo-gruppe opstod ved uheldet, ikke ved første melding. */
-function startAtIncident(span, ordered) {
-  if (!INCIDENT_SOLO_ID.test(span.group_id)) return;
+function startAtIncident(span, ordered, inferred) {
+  if (!INCIDENT_SOLO_ID.test(span.group_id) && !(UNNAMED_SOLO_ID.test(span.group_id) && inferred.has(span.group_id))) return;
   const crash = ordered.findLast((e) => e.type === "incident" && namedRiders(e.params).includes(span.rider_ids[0]) && placeKm(e) <= span.from_km);
   if (crash) span.from_km = round2(placeKm(crash));
 }
@@ -296,6 +422,32 @@ function abandonRider(m, id) {
   // (ellers tælles han dobbelt uden for resten og kan knyttes til en gruppe).
   m.pendingSolo = m.pendingSolo.filter((p) => p !== id);
   m.abandoned.add(id);
+}
+
+/**
+ * Et uheld fra en anden mekanik (fx nedkørslen) giver en enlig gruppe, som loggen først siger, hvem er i, når gruppen
+ * er hentet eller samlet med en anden. Den, loggen nævner dér, og som venter på sin gruppe nu, er rytteren. Er der kun
+ * én tilbage, som loggen ikke har sat navn på, er det den. Ellers gættes der ikke.
+ */
+function nameUnnamedSolo(m, groupId) {
+  if (!UNNAMED_SOLO_ID.test(groupId ?? "") || m.groups.get(groupId)?.size) return;
+  const waiting = m.pendingSolo.filter((id) => !m.m10Incidents.some((x) => x.rider === id && !x.assigned));
+  const listed = waiting.filter((id) => m.soloLists.get(groupId)?.has(id));
+  const elsewhere = new Set([...m.soloLists].filter(([id]) => id !== groupId && !m.groups.get(id)?.size).flatMap(([, riders]) => [...riders]));
+  const known = listed.length ? listed : waiting.filter((id) => !elsewhere.has(id));
+  if (known.length !== 1) return;
+  placeRiders(m, groupId, known);
+  m.inferred.add(groupId);
+}
+
+/** Enlige grupper uden navn -> rytterne på listen, når loggen siger, at gruppen er hentet eller samlet med en anden. */
+function listsOfUnnamedSolos(events) {
+  const out = new Map();
+  for (const event of events) {
+    const id = str(event.params?.group_id);
+    if ((event.type === "group_merged" || event.type === "breakaway_caught") && UNNAMED_SOLO_ID.test(id ?? "") && !out.has(id)) out.set(id, new Set(ids(event.params.rider_ids)));
+  }
+  return out;
 }
 
 function applyMembership(m, event) {
@@ -337,7 +489,11 @@ function applyMembership(m, event) {
     default:
       break;
   }
-  if (event.type === "gap_update") ensureGroup(m, groupId);
+  if (event.type === "gap_update") {
+    if (m.measuredKms.at(-1) !== recordedKm(event)) m.measuredKms.push(recordedKm(event));
+    nameUnnamedSolo(m, groupId);
+    ensureGroup(m, groupId);
+  }
 }
 
 function groupView(m, groupId) {
@@ -433,7 +589,8 @@ export function riderGroupsBefore(events, km) {
  * }} input
  */
 export function buildRaceStory({ events = [], timelineVersion = null, results = null, startlist = null } = {}) {
-  const ordered = engineOrder(events);
+  const logged = engineOrder(events);
+  const { events: ordered, left } = settledLists(logged);
 
   const start = ordered.find((e) => e.type === "stage_start");
   const finish = ordered.find((e) => e.type === "finish");
@@ -445,7 +602,8 @@ export function buildRaceStory({ events = [], timelineVersion = null, results = 
   // og sluttider står i resultatet (siden bruger race_results), ikke i loggen.
   const timeTrial = /^(itt|ttt)/.test(String(start?.params?.profile_type ?? ""));
 
-  const history = deriveParticipationHistory(ordered, Array.isArray(startlist) ? startlist : []);
+  // Udbruddets historie læses af loggen, som mærkerne og trætheden gør det, så de tre altid siger det samme.
+  const history = deriveParticipationHistory(logged, Array.isArray(startlist) ? startlist : []);
   const morning = history.morningRiderIds;
 
   const story = {
@@ -477,7 +635,7 @@ export function buildRaceStory({ events = [], timelineVersion = null, results = 
     return from < km ? { from, to: km } : null;
   };
 
-  const m = createMembership(fieldCount);
+  const m = createMembership(fieldCount, listsOfUnnamedSolos(ordered));
   const lastGap = new Map(); // group id -> { km, gap }
   const observations = []; // { km, group_id, gap } (alle gruppe-målinger)
   const snapshotsByKm = new Map();
@@ -612,7 +770,8 @@ export function buildRaceStory({ events = [], timelineVersion = null, results = 
     const membership = early.length ? cloneMembership(m) : m;
     const sources = new Map();
     const lineGain = new Map(); // #7734: egen linje -> hvad den har tabt til kildegruppen på passagen
-    for (const e of early) {
+    for (const settled of early) {
+      const e = ridersUntil(settled, left, km);
       // #7734: på vejen kører den sene halvdel på sin egen linje, ikke i gruppen endnu.
       const onRoad = e.params?.own_line ? { ...e, params: { ...e.params, group_id: ownLineId(str(e.params.group_id)) } } : e;
       const opening = spanOpening(onRoad, membership.restId);
@@ -671,6 +830,17 @@ export function buildRaceStory({ events = [], timelineVersion = null, results = 
   };
 
   const moments = [];
+  /** Kørte rytteren med, da gruppen blev dannet, og forlod den på samme stykke, sluttede gruppen måske dér. */
+  const closeLeftSpans = (briefly) => {
+    for (const { span, at } of briefly) {
+      if (openSpans.get(span.group_id) !== span || m.groups.get(span.group_id)?.size) continue;
+      const [rider, km] = [...at].reduce((last, x) => (x[1] > last[1] ? x : last));
+      span.to_km = round2(Math.max(span.from_km, km));
+      span.into_group_id = m.placed.get(rider) ?? null;
+      openSpans.delete(span.group_id);
+      spans.push(span);
+    }
+  };
   const regroupCatches = history.regroupCatches;
   const kmGroups = new Map();
   for (const event of ordered) {
@@ -680,8 +850,10 @@ export function buildRaceStory({ events = [], timelineVersion = null, results = 
   }
 
   for (const [km, atKm] of [...kmGroups.entries()].sort((a, b) => a[0] - b[0])) {
+    const briefly = []; // grupper dannet her, som en rytter nåede at køre i, før han forlod dem
     for (const event of atKm) {
       const p = event.params ?? {};
+      const then = ridersUntil(event, left, placeKm(event)); // som gruppen var, da det skete
       if (event.type === "breakaway_caught") {
         const caught = ids(p.rider_ids);
         const morningCaught = caught.filter((id) => morning.has(id));
@@ -695,13 +867,21 @@ export function buildRaceStory({ events = [], timelineVersion = null, results = 
         else if (morningCaught.length === 0) key = "story.group_caught";
         moments.push(momentFor(event, { key, importance: key === "story.breakaway_caught" ? "key" : "detail" }));
       } else if (!SKIPPED_TYPES.has(event.type)) {
-        const moment = describeMoment(event, momentFor, m);
+        // Havde alle på listen forladt gruppen forinden, skete det ikke.
+        const nobody = left.has(event) && namedRiders(then.params).length === 0;
+        const moment = nobody ? null : describeMoment(then, momentFor, m);
         if (moment) moments.push(moment);
       }
-      const opened = trackSpans(event);
+      const opened = trackSpans(then);
       applyMembership(m, event);
-      for (const span of opened) span.rider_ids = [...(m.groups.get(span.group_id) ?? [])].sort();
-      opened.forEach((span) => startAtIncident(span, ordered));
+      const soonGone = then === event ? [] : namedRiders(then.params).filter((id) => !m.abandoned.has(id) && !m.groups.get(p.group_id)?.has(id));
+      for (const span of opened) {
+        if (!span) continue;
+        const joins = event.type !== "group_merged" && span.group_id === p.group_id ? soonGone : [];
+        span.rider_ids = [...(m.groups.get(span.group_id) ?? []), ...joins].sort();
+        if (joins.length) briefly.push({ span, at: new Map([...left.get(event).at].filter(([id]) => joins.includes(id))) });
+      }
+      opened.forEach((span) => startAtIncident(span, ordered, m.inferred));
       if (event.params && str(p.group_id) && finite(p.exact_time) != null && event.type !== "incident") {
         const leader = leaderTimeAt(story, placeKm(event));
         if (leader != null) {
@@ -718,6 +898,7 @@ export function buildRaceStory({ events = [], timelineVersion = null, results = 
         }
       }
     }
+    closeLeftSpans(briefly);
     const hasCheckpoint = atKm.some((e) => e.type === "gap_update" || e.type === "finish" || e.type === "stage_start");
     if (timeTrial) continue;
     if (!hasCheckpoint) {
@@ -1121,7 +1302,7 @@ function groupsBetween(story, a, b, km) {
   }
   transitions.sort((x, y) => x.km - y.km || x.order - y.order);
   const shrink = (g) => { if (g.size != null) g.size = Math.max(g.riders.size, g.size - 1); };
-  for (const { order, span, join } of transitions) {
+  for (const { order, span, join } of orderMergeChains(transitions)) {
     if (join) {
       const target = state.get(span.group_id);
       if (!target) continue;

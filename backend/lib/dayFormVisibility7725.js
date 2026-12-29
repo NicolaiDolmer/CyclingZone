@@ -7,6 +7,7 @@
 //
 // Etapeplanen er privat paa samme maade: det, planen selv skriver om rytteren, og holdets valg
 // bag en linje i filmen (grunden og reaktionens art) sendes kun til holdet selv.
+// #5574: linjen om en hjaelpers eget loeb (`helper_own_race`) sendes ogsaa kun til hans egen manager.
 
 import { captureException } from "./sentry.js";
 import { eventsForViewer, isOwnRiderOnly } from "./ownEventVisibility7725.js";

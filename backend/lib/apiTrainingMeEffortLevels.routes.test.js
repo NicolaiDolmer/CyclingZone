@@ -32,8 +32,8 @@ test("#8541 feltet sendes kun som true og udelades helt med kontakten off", () =
 });
 
 test("#8541 klienterne laeser netop feltet `effortLevels` fra traeningssvaret", () => {
-  const useTraining = readFileSync(resolve(__dirname, "../../frontend/src/lib/useTraining.js"), "utf8");
-  assert.match(useTraining, /\(data\)\.effortLevels === true/);
+  const view = readFileSync(resolve(__dirname, "../../frontend/src/lib/trainingView.ts"), "utf8");
+  assert.match(view, /\beffortLevels: data\.effortLevels === true\b/);
 });
 
 test("#9173 GET /training/me sender også risikoen ved hård træning, for dagens valg kan være et andet end det faste", () => {

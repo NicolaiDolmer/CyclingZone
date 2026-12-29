@@ -14,7 +14,7 @@
       "team": "Équipe",
       "start": "Liste de départ"
     },
-    "mode": { "aria": "Vue de l'étape", "story": "Récit · film et compte rendu", "results": "Résultats · liste complète" },
+    "mode": { "aria": "Vue de l'étape", "story": "Récit · film et compte rendu", "results": "Résultats · classement" },
     "hero": {
       "stageLocks": "L'étape {number} se verrouille à {time} · {countdown}",
       "locks": "Se verrouille à {time} · {countdown}",
@@ -51,6 +51,23 @@
       "openStage": "Voir l'étape"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "label": "Si le leader est lâché",
+        "own": "Faire sa propre course",
+        "dropped": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} avait déjà été lâché. A fait sa propre course à partir du km {km}.",
+        "captainOut": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a abandonné. A fait sa propre course à partir du km {km}.",
+        "captainOutLate": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a abandonné trop près de l'arrivée.{plan, select, yes { A suivi le plan.} other {}}",
+        "captainBack": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} est revenu au km {km}.{plan, select, yes { A de nouveau suivi le plan.} other {}}",
+        "ownDropped": "A été lâché au km {km}.{plan, select, yes { A de nouveau suivi le plan.} other {}}",
+        "helpedFrom": "A aidé {name} à partir du km {km}.",
+        "notDropped": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} n'a pas été lâché.{plan, select, yes { A suivi le plan.} other {}}",
+        "helperDropped": "A été lâché.{plan, select, yes { A suivi le plan.} other {}}",
+        "helperAway": "Était devant, dans une échappée ou une attaque.{plan, select, yes { A suivi le plan.} other {}}",
+        "tooLate": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a été lâché trop près de l'arrivée.{plan, select, yes { A suivi le plan.} other {}}",
+        "helped": "A aidé {name} à la place du {lead, select, sprinter {Sprinteur} other {leader}}.",
+        "captainChasing": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} revenait après un incident.{plan, select, yes { A suivi le plan.} other {}}",
+        "noCaptain": "L'équipe n'avait pas de leader.{plan, select, yes { A suivi le plan.} other {}}"
+      },
       "title": "Ton plan face à ce qui s'est passé",
       "metaStage": "Étape {number}",
       "metaRace": "La course",
@@ -306,9 +323,6 @@
       "empty": "Tu n'as aucun coureur dans cette course."
     },
     "cta": {
-      "setTactics": "Fixer la tactique de l'étape {number} · {done} sur {total} faits",
-      "setTacticsLocks": "Fixer la tactique de l'étape {number} · {done} sur {total} faits · verrouillage {time}",
-      "setTacticsOneDay": "Fixer la tactique · {done} sur {total} faits",
       "fullResult": "Résultat complet"
     },
     "favourites": {
@@ -602,8 +616,7 @@
       "riderLabel": "Coureur",
       "earlier": "Plus tôt",
       "later": "Plus tard",
-      "windowStatus": "Jours {first}-{last} sur {total}",
-      "gameDay": "Jour {day}"
+      "windowStatus": "Jours {first}-{last} sur {total}"
     },
     "lens": {
       "entries": "Engagements",
@@ -1289,6 +1302,11 @@
       "team_orders_work_with_break": "Un coureur qui roule pour le leader ne peut pas tenter l’échappée.",
       "team_orders_train_with_break": "Un coureur du train du sprint ne peut pas tenter l’échappée.",
 
+      "stage_plan_task_not_for_role": "Pas pour ce rôle.",
+      "stage_plan_train_after_breakaway": "Un coureur dans l'échappée ne peut pas lancer le sprint.",
+      "stage_plan_breakaway_not_first": "L'échappée ne peut être que sa première tâche.",
+      "stage_plan_too_many_legs": "Il peut avoir trois tâches au maximum.",
+      "stage_plan_terminal_not_last": "Aucune autre tâche ne peut suivre celle-ci.",
       "stage_plan_unknown_task": "L’une des tâches n’est pas disponible sur cette course. Choisis-en une autre et enregistre à nouveau.",
 
       "stage_plan_hunt_no_sprint": "Il n'y a pas de sprint intermédiaire sur sa partie de l'étape. Choisis une autre tâche ou déplace le point où il change de tâche.",
@@ -2499,5 +2517,14 @@
     "long": "Il est très fatigué et cette étape ne lui convient pas. Il pourrait finir hors délai. Mets-le sur Gruppetto ou Rentrer tranquillement, et ne lui donne pas de tâche plus dure le même jour.",
     "outShort": "Trop fatigué",
     "outLong": "Hors délai. Il était très fatigué et l'étape ne lui convenait pas."
+  },
+  "tacticsButton": {
+    "set": "Fixer la tactique",
+    "saved": "Tactique enregistrée · Modifier la tactique",
+    "captain": "Choisir un leader",
+    "riders": "Choisir les coureurs",
+    "loading": "Tactique",
+    "forStage": "Étape {number} : {label}",
+    "locks": "{label} · verrouillage {time}"
   }
 }

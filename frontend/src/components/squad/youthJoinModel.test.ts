@@ -1,7 +1,7 @@
 // #8931 "Deltag": hvornår fanen vises, og hvad den siger i hver tilstand.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canChooseRaces, hasNoPlace, joinView, listedRaces, parseYouthSeat, tookEffect, waysToFind, type YouthSeat } from "./youthJoinModel.ts";
+import { canChooseRaces, hasNoPlace, joinView, listedRaces, parseYouthSeat, riderShortage, tookEffect, waysToFind, type YouthSeat } from "./youthJoinModel.ts";
 
 const RACES = [
   { id: "r1", name: "De Vlaamse Ronde", stages: 1, startsAt: "2026-12-31T18:20:00Z" },
@@ -136,4 +136,30 @@ test("et ventende hold på Kun træning kan se, at det skifter til Kør løb", (
   assert.deepEqual(keys(view({ status: "waiting", trainOnly: true })), [["join.waiting.notFree"], ["join.alsoTraining"]]);
   assert.deepEqual(keys(view({ status: "waiting", waitingFor: "riders", startable: 4, trainOnly: true })),
     [["join.needs.junior"], ["join.waiting.riders"], ["join.alsoTraining"]]);
+});
+
+test("#9955 mangler ryttere: de andre faner siger det samme som Deltag, og kun når det er grunden", () => {
+  const short = seat({ status: "short", startable: 4, group: null, nextRaces: [] });
+  assert.deepEqual(riderShortage(short), {
+    title: { key: "join.title.short", params: { count: 2 } }, needs: { key: "join.needs.junior", params: { count: 4, required: 6 } },
+  });
+  const signedUp = seat({ squad: "u23", status: "waiting", waitingFor: "riders", startable: 5 });
+  assert.deepEqual(riderShortage(signedUp)?.title, { key: "join.title.signedUpShort", params: { count: 1 } });
+  assert.equal(riderShortage(signedUp)?.needs.key, "join.needs.u23");
+  for (const other of [null, seat(), seat({ status: "full" }), seat({ status: "seated" }), seat({ status: "waiting", waitingFor: "places" }), seat({ status: "closed", startable: 2 })]) {
+    assert.equal(riderShortage(other), null);
+  }
+});
+
+test("#9955 er tallet lavere end truppen, siger sætningen hvorfor: på vej væk, for gammel eller begge", () => {
+  const out = (reason: "leaving" | "too_old", n: number) => Array.from({ length: n }, (_, i) => ({ id: `${reason}-${i}`, name: "X", reason }));
+  const needs = (unavailable: YouthSeat["unavailable"], over: Partial<YouthSeat> = {}) =>
+    riderShortage(seat({ status: "short", startable: 4, unavailable, ...over }))?.needs;
+  assert.deepEqual(needs([]), { key: "join.needs.junior", params: { count: 4, required: 6 } });
+  assert.deepEqual(needs(out("leaving", 1)), { key: "join.needsFewer.junior.leaving", params: { count: 4, required: 6, leaving: 1, tooOld: 0 } });
+  assert.deepEqual(needs(out("too_old", 2), { squad: "u23" }), { key: "join.needsFewer.u23.tooOld", params: { count: 4, required: 6, leaving: 0, tooOld: 2 } });
+  assert.deepEqual(needs([...out("leaving", 2), ...out("too_old", 1)]),
+    { key: "join.needsFewer.junior.both", params: { count: 4, required: 6, leaving: 2, tooOld: 1 } });
+  // Tallet står også på Deltag, når holdet har ryttere nok.
+  assert.deepEqual(view({ unavailable: out("leaving", 1) })?.text[0][0], { key: "join.haveFewer.junior.leaving", params: { count: 7, leaving: 1, tooOld: 0 } });
 });

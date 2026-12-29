@@ -271,6 +271,9 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   dayWordsFaq: Object.freeze({ flag: "day_words_7725", when: true }),
   // #8045: svaret om angrebets forløb i løbsfilmen findes kun, når kontakten er on.
   chooseWhenFaq: Object.freeze({ flag: "choose_when_7417", when: true }), // #7417
+  // #5574 og #9895: svarene findes kun, når hver sin kontakt er on.
+  ifCaptainDroppedFaq: Object.freeze({ flag: "helper_if_captain_dropped_5574", when: true }),
+  captainBunchSprintFaq: Object.freeze({ flag: "captain_bunch_sprint_9895", when: true }),
   attackStoryFaq: Object.freeze({ flag: "attack_story_8045", when: true }),
   // #6350: svaret om, hvornår en melding kommer, findes kun, når kontakten er on.
   filmOwnTimeFaq: Object.freeze({ flag: "film_own_time_6350", when: true }),

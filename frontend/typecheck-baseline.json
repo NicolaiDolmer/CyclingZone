@@ -312,7 +312,7 @@
     "TS2740": 1
   },
   "../backend/lib/raceStory.js": {
-    "TS18047": 3,
+    "TS18047": 1,
     "TS2322": 12,
     "TS2339": 35,
     "TS2345": 3,
@@ -851,7 +851,7 @@
   "src/components/race/RaceTacticsTab.jsx": {
     "TS18047": 6,
     "TS2322": 8,
-    "TS2339": 14,
+    "TS2339": 13,
     "TS2345": 1,
     "TS2464": 1,
     "TS2538": 3
@@ -1111,9 +1111,6 @@
     "TS2339": 1,
     "TS2345": 4
   },
-  "src/hooks/useStageRoles.js": {
-    "TS2345": 4
-  },
   "src/hooks/useStageTimeline.js": {
     "TS2339": 4,
     "TS2353": 1,
@@ -1221,14 +1218,13 @@
     "TS2345": 1
   },
   "src/lib/chunkErrors.js": {
-    "TS2339": 17,
-    "TS2353": 2,
+    "TS2339": 14,
+    "TS2353": 1,
     "TS2739": 1
   },
   "src/lib/chunkErrors.test.js": {
     "TS2345": 2,
-    "TS2353": 18,
-    "TS2559": 1,
+    "TS2353": 13,
     "TS2739": 3
   },
   "src/lib/chunkSelfHeal.test.js": {
@@ -1376,9 +1372,6 @@
   "src/lib/launchWaitlist.test.js": {
     "TS2531": 3,
     "TS2540": 1
-  },
-  "src/lib/lazyWithRetry.js": {
-    "TS2339": 1
   },
   "src/lib/lazyWithRetry.test.js": {
     "TS18046": 5
@@ -1548,7 +1541,7 @@
     "TS2322": 2,
     "TS2339": 24,
     "TS2345": 1,
-    "TS2353": 2
+    "TS2353": 1
   },
   "src/lib/releaseWatch.test.js": {
     "TS18047": 3,
@@ -1687,8 +1680,7 @@
     "TS18048": 2
   },
   "src/lib/sentry.jsx": {
-    "TS2322": 1,
-    "TS2353": 1
+    "TS2322": 1
   },
   "src/lib/sessionExpiry.test.js": {
     "TS2790": 1
@@ -1895,9 +1887,7 @@
     "TS2339": 4
   },
   "src/lib/useTraining.js": {
-    "TS18046": 19,
-    "TS2339": 26,
-    "TS2345": 1
+    "TS2339": 23
   },
   "src/lib/useTrainingHistory.js": {
     "TS18047": 1,
@@ -2160,7 +2150,7 @@
   },
   "src/pages/RaceDetailPage.jsx": {
     "TS2322": 10,
-    "TS2339": 16,
+    "TS2339": 15,
     "TS2345": 16,
     "TS2353": 2,
     "TS2739": 1,
@@ -2235,8 +2225,8 @@
   },
   "src/pages/SeasonEndPage.jsx": {
     "TS18047": 1,
-    "TS2322": 11,
-    "TS2339": 97,
+    "TS2322": 9,
+    "TS2339": 88,
     "TS2345": 11,
     "TS2353": 4
   },
@@ -2310,8 +2300,7 @@
   "src/pages/TrainingPage.jsx": {
     "TS18047": 1,
     "TS2322": 3,
-    "TS2339": 23,
-    "TS2345": 1,
+    "TS2339": 12,
     "TS2353": 6,
     "TS2739": 1,
     "TS2741": 1

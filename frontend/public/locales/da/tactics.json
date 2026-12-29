@@ -80,6 +80,12 @@
     "nothingAfter": "Der kan ikke stå en opgave efter den her.",
     "tryBreak": "Prøv udbruddet",
     "sprintTrain": "Leadout",
+    "rolePlan": "Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan.",
+    "rolePlanStages": "Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
+    "roleBreakOff": "Hans ordre om udbrud passer ikke til rollen og er slået fra.",
+    "roleBreakOffStages": "Hans ordre om udbrud passer ikke til rollen og er slået fra. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
+    "roleLeadoutOff": "Hans ordre om leadout passer ikke til rollen og er slået fra.",
+    "roleLeadoutOffStages": "Hans ordre om leadout passer ikke til rollen og er slået fra. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
     "notForRole": "Ikke for denne rolle.",
     "noSprintCaptain": "Ingen rytter har rollen Sprinter.",
     "trainAfterBreak": "En rytter i udbruddet kan ikke trække spurten.",
@@ -192,6 +198,15 @@
     "remove": "Fjern angrebet",
     "close": "Luk",
     "blocked": "Passer ikke ind i rækkefølgen i hans plan på denne etape"
+  },
+  "ifCaptain5574": {
+    "label": "Hvis kaptajnen er sat",
+    "follow": "Følg planen",
+    "own": "Kør dit eget løb",
+    "today": "Eget løb, hvis kaptajnen er sat",
+    "allAlone": "Alle hjælpere kører deres eget løb, hvis kaptajnen er sat. Så er kaptajnen alene.",
+    "off": "\"Hvis kaptajnen er sat\" gælder ikke i dette løb.",
+    "noLeader": "Holdet har hverken en kaptajn eller en Sprinter på etapen, så valget gør ingen forskel."
   },
   "when7417": {
     "button": "Vælg hvornår",

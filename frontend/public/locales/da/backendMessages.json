@@ -378,7 +378,7 @@
     },
     "boardMandateOpened": {
       "title": "Bestyrelsen har indkaldt til årsmøde",
-      "message": "Din bestyrelse har foreslået næste sæsons bestyrelsesplan. Tag den tid du har brug for. Du får en påmindelse, før bestyrelsen underskriver selv.",
+      "message": "Din bestyrelse har foreslået en ny bestyrelsesplan. Tag den tid du har brug for. Du får en påmindelse, før bestyrelsen underskriver selv.",
       "messageWithChairman": "{chairman} har foreslået din bestyrelsesplan for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under.",
       "messageNoChairman": "Din bestyrelse har foreslået din bestyrelsesplan for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under."
     },
@@ -501,7 +501,9 @@
       "completed": {
         "title": "Transfer gennemført!",
         "message": "{riderName} skifter hold for {price} CZ$",
-        "messageDeferred": "{riderName} er handlet for {price} CZ$. Han skifter hold, når hans igangværende etapeløb er kørt færdigt."
+        "messageDeferred": "{riderName} er handlet for {price} CZ$. Han skifter hold, når hans igangværende etapeløb er kørt færdigt.",
+        "messageBuyer": "{riderName} er nu på dit seniorhold for {price} CZ$",
+        "messageBuyerDeferred": "{riderName} er købt for {price} CZ$. Han skifter til dit seniorhold, når hans igangværende etapeløb er kørt færdigt."
       },
       "issue": {
         "title": "Transfer annulleret",
@@ -544,7 +546,7 @@
       },
       "swapCompleted": {
         "title": "Byttehandel gennemført!",
-        "message": "{offeredName} <-> {requestedName} er nu skiftet",
+        "message": "{offeredName} <-> {requestedName} er nu skiftet. Begge er på deres nye seniorhold",
         "messageDeferred": "{offeredName} <-> {requestedName} er byttet. Rytterne skifter hold, når deres igangværende etapeløb er kørt færdigt."
       },
       "swapCancelledStale": {
@@ -650,8 +652,8 @@
     },
     "auction": {
       "wonTitle": "Du vandt auktionen",
-      "wonMessage": "{rider} er nu på dit hold for {price} CZ$",
-      "wonMessageDeferred": "{rider} er købt for {price} CZ$. Han skifter til dit hold, når hans igangværende etapeløb er kørt færdigt.",
+      "wonMessage": "{rider} er nu på dit seniorhold for {price} CZ$",
+      "wonMessageDeferred": "{rider} er købt for {price} CZ$. Han skifter til dit seniorhold, når hans igangværende etapeløb er kørt færdigt.",
       "wonMessageJunior": "{rider} er nu på dit juniorhold for {price} CZ$",
       "wonMessageU23": "{rider} er nu på dit U23-hold for {price} CZ$",
       "wonMessageDeferredJunior": "{rider} er købt for {price} CZ$. Han skifter til dit juniorhold, når hans igangværende etapeløb er kørt færdigt.",
@@ -731,7 +733,10 @@
     },
     "riderArrived": {
       "title": "Rytteren er ankommet",
-      "message": "{riderName} er nu skiftet til dit hold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}"
+      "message": "{riderName} er nu skiftet til dit hold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}",
+      "messageSenior": "{riderName} er nu på dit seniorhold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}",
+      "messageU23": "{riderName} er nu på dit U23-hold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}",
+      "messageJunior": "{riderName} er nu på dit juniorhold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}"
     },
     "riderReleasePending": {
       "title": "Frigivelse bestilt",

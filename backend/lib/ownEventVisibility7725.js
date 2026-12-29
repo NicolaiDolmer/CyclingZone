@@ -3,7 +3,7 @@
 // Den rene del af dayFormVisibility7725.js: hvilke haendelser en seer faar. Ingen pakker og ingen
 // opslag, saa frontendens proever kan bruge praecis samme filter uden backendens node_modules.
 
-const OWN_RIDER_TYPES = new Set(["day_word", "bad_day", "stage_plan_leg", "stage_plan_hunt_fallback", "long_attack_7884_caught"]);
+const OWN_RIDER_TYPES = new Set(["day_word", "bad_day", "stage_plan_leg", "stage_plan_hunt_fallback", "long_attack_7884_caught", "helper_own_race"]);
 
 export const isOwnRiderOnly = (event) => OWN_RIDER_TYPES.has(event?.type);
 

@@ -789,10 +789,10 @@ async function executeTransferOffer(supabase, offer, { logActivity = NOOP, notif
     amount: price,
   });
 
-  const completedPayload = buildTransferCompletedNotification({
-    riderName: `${rider.firstname} ${rider.lastname}`, price, deferred: deferRegistration, riderId: rider.id,
-  });
-  await notifyTeamOwner(offer.buyer_team_id, completedPayload.type, completedPayload.title, completedPayload.message, offer.id, completedPayload.metadata);
+  const completed = { riderName: `${rider.firstname} ${rider.lastname}`, price, deferred: deferRegistration, riderId: rider.id };
+  const buyerPayload = buildTransferCompletedNotification({ ...completed, forBuyer: true });
+  await notifyTeamOwner(offer.buyer_team_id, buyerPayload.type, buyerPayload.title, buyerPayload.message, offer.id, buyerPayload.metadata);
+  const completedPayload = buildTransferCompletedNotification(completed);
   // #6181: er saelgers penge laast til holdskiftet, siger saelgerens besked det.
   const sellerPayload = (await isSaleLockedForDeal(supabase, { parked: deferRegistration, dealType: "transfer", dealId: offer.id }))
     ? { ...completedPayload, ...buildSaleLockedSellerNotification({ riderName: `${rider.firstname} ${rider.lastname}`, price, riderId: rider.id, titleCode: "notif.transfer.completed.title" }) }
@@ -1382,7 +1382,8 @@ export async function flushWindowPendingOffers(supabase, {
       amount: price,
     });
     const flushTransferPayload = buildTransferCompletedNotification({ riderName, price, deferred: false, riderId: offer.rider_id });
-    await notifyTeamOwner(offer.buyer_team_id, flushTransferPayload.type, flushTransferPayload.title, flushTransferPayload.message, offer.id, flushTransferPayload.metadata);
+    const flushBuyerPayload = buildTransferCompletedNotification({ riderName, price, deferred: false, riderId: offer.rider_id, forBuyer: true });
+    await notifyTeamOwner(offer.buyer_team_id, flushBuyerPayload.type, flushBuyerPayload.title, flushBuyerPayload.message, offer.id, flushBuyerPayload.metadata);
     await notifyTeamOwner(offer.seller_team_id, flushTransferPayload.type, flushTransferPayload.title, flushTransferPayload.message, offer.id, flushTransferPayload.metadata);
     await notifyTransferCompleted({
       riderName,

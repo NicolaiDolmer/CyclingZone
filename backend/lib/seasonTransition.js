@@ -747,8 +747,8 @@ function buildSponsorPreviewRow(
     divisionStandings,
   });
   // #4860 D: den pris default-'safe' ville blive tildelt til — vindues-prisen
-  // (stillingen fra toSeasonNumber − 2), begrænset opad af slutstillingen, præcis
-  // som loadDefaultRenewTargetValue gør i fornyelsen. Kender previewet ingen
+  // (stillingen fra toSeasonNumber − 2), præcis som getUpcomingOffers gør i
+  // fornyelsen (#9987). Kender previewet ingen
   // vindues-stilling for holdet, står den på null og default-grenen bruger
   // slutstillingen som hidtil.
   // Ét kendt, bevidst hul: har holdet ingen stilling i toSeasonNumber − 2, men én i
@@ -756,7 +756,7 @@ function buildSponsorPreviewRow(
   // previewet stopper ved 1,00. Previewet er da konservativt (for lavt), aldrig for højt.
   const windowOpenStanding =
     windowOpenStandingsContext?.standingByTeamId?.get(team.id) || null;
-  const windowOpenTarget = windowOpenStandingsContext
+  const defaultRenownTargetValue = windowOpenStandingsContext
     ? renownTarget({
         division: priceDivision,
         lastSeasonStanding: windowOpenStanding,
@@ -767,8 +767,6 @@ function buildSponsorPreviewRow(
           : [],
       })
     : null;
-  const defaultRenownTargetValue =
-    windowOpenTarget === null ? null : Math.min(windowOpenTarget, renownTargetValue);
 
   const { source, contract } = resolveContractForNewSeason({
     teamId: team.id,

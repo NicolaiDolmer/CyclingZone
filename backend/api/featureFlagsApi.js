@@ -27,6 +27,7 @@
 import { isMarketTransportEnabled2176 } from "../lib/marketBeta2176.ts";
 import express from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { logRateLimited } from "../lib/rateLimitLog.ts";
 import { evaluateFlagStage } from "../lib/featureStage.js";
 import { TRAIN_NOW_BONUS_FLAG_KEY } from "../lib/trainNowBonus7737.ts";
 import { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "../lib/trainNowFlagStages.js";
@@ -168,7 +169,8 @@ export function createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTe
     legacyHeaders: false,
     keyGenerator: (req) => `feature-flags:${ipKeyGenerator(req.ip)}`,
     skip: () => process.env.RATE_LIMIT_DISABLED === "1",
-    handler: (_req, res) => {
+    handler: (req, res) => {
+      logRateLimited("feature-flags", req);
       res.set("Retry-After", "60");
       res.status(429).json({
         error: "Too many requests in a short time. Wait a moment.",
