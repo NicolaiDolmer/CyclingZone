@@ -1,4 +1,6 @@
 {
+  "version": "7.764",
+  "date": "2026-12-29",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,10 @@
         "title": "Dine handlinger går igennem med mange faner åbne",
         "body": "En kontraktforlængelse eller et træningsvalg kunne blive afvist, når du havde mange faner åbne eller rettede en hel trup hurtigt. Dine egne handlinger har nu deres egen plads. Kontakterne for forumkategorier bruger ikke længere af pladsen til indlæg."
       },
-      "refs": [9369, 9936]
+      "refs": [
+        9369,
+        9936
+      ]
     }
   ]
 }
