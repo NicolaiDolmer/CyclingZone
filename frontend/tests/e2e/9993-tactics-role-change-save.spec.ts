@@ -84,7 +84,8 @@ async function pickRole(page:Page,name:string,from:string,to:RegExp){
 }
 async function save(page:Page){
   if(await page.getByRole('dialog').count())await page.keyboard.press('Escape');
-  await visible(page.getByRole('button',{name:'Gem etape 2',exact:true})).click();
+  // Rolleskiftet gælder flere etaper, og det siger telefonens knap (#8419).
+  await visible(page.getByRole('button',{name:isPhone()?'Gem taktik':'Gem etape 2',exact:true})).click();
 }
 const NOTE='Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan. Etape 2, 3.';
 /** Hvor de andre ryttere og Gem står, målt fra den første rytter. Noten må ikke flytte dem. */
@@ -92,7 +93,7 @@ async function layout(page:Page){
   if(await page.getByRole('dialog').count()){await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);}
   return page.evaluate((phone)=>{
     const seen=(q:string)=>[...document.querySelectorAll<HTMLElement>(q)].filter((e)=>e.offsetParent!==null).map((e)=>e.getBoundingClientRect());
-    const rows=seen(phone?'[data-tactics-phone-rider]':'tr[data-tactics-rider]'),button=[...document.querySelectorAll('button')].find((b)=>b.textContent==='Gem etape 2'&&b.offsetParent!==null)!;
+    const rows=seen(phone?'[data-tactics-phone-rider]':'tr[data-tactics-rider]'),button=[...document.querySelectorAll('button')].find((b)=>(b.textContent==='Gem etape 2'||b.textContent==='Gem taktik')&&b.offsetParent!==null)!;
     const list=button.getBoundingClientRect();
     return {rows:rows.map((b)=>[Math.round(b.top-rows[0].top),Math.round(b.height)]),save:Math.round(phone?list.top:list.top-rows[0].top)};
   },isPhone());

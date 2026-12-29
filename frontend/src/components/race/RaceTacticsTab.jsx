@@ -2133,9 +2133,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           onCopy: copyToNextStage,
           saveLabel: saving && !discarding
             ? t("intention.saving")
-            : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : unsavedStages.some((n) => n !== activeStage) ? t("tacticsOrders.save") : isOneDay
+            : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : Object.keys(bulkDrafts).length ? t("tacticsOrders.save") : isOneDay
               ? t("intention.saveRaceDay")
               : t("intention.save", { number: activeStage }),
+          // #8419: på telefon står de ugemte etaper lige over knappen, så den må ikke kun nævne den viste.
+          phoneSaveLabel: (!saving || discarding) && status !== "partial" && unsavedStages.some((n) => n !== activeStage) ? t("tacticsOrders.save") : null,
           saveDisabled: !(dirty || roleQuestionOpen) || saving || status === "conflict",
           onSave: save,
           busy: saving,

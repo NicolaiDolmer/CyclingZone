@@ -38,6 +38,8 @@ export interface TacticsPanelFooter {
   copyLabel: string | null;
   onCopy: () => void;
   saveLabel: string;
+  /** #8419: telefonens ord, når Gem sender andre etaper end den viste. */
+  phoneSaveLabel?: string | null;
   saveDisabled: boolean;
   onSave: () => void;
   busy: boolean;

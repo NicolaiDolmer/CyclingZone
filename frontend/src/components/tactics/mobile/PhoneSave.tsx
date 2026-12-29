@@ -14,6 +14,7 @@ export interface PhoneSaveState {
   badge: TacticsSaveBadge;
   badgeLabels: { saved: string; notSaved: string };
   saveLabel: string;
+  phoneSaveLabel?: string | null;
   saveDisabled: boolean;
   onSave: () => void;
   /** Panelets forklaring ved fejl, delvist gem og konflikt (med genvejene), så arket ikke skjuler den. */
@@ -53,7 +54,7 @@ export function PhoneSaveLine({ save, withStatus = false }: { save: PhoneSaveSta
         )}
         {discard && <UndoControl state={discard} look="bar" short testId="tactics-discard-phone" />}
         <Button variant="primary" size="md" disabled={save.saveDisabled} onClick={save.onSave} className="min-h-11 flex-1">
-          {save.saveLabel}
+          {save.phoneSaveLabel ?? save.saveLabel}
         </Button>
       </div>
     </div>
