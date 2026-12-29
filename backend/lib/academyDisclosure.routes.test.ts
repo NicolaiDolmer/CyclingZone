@@ -15,7 +15,7 @@ function route(method: string, path: string, extra: Record<string, unknown> = {}
   const context: any = {
     Date: class extends Date { constructor() { super("2026-10-20T12:00:00Z"); } },
     router: { [method]: (...args: any[]) => { handler = args.at(-1); } },
-    requireAuth() {}, presencePulseLimiter() {},
+    requireAuth() {}, presencePulseLimiter() {}, pageLimiter() {},
     supabase: { from(table: string) {
       const query: any = { select(columns: string) { if (table === "riders") assert.ok(columns.includes("is_academy")); return query; },
         eq() { return query; }, in() { return query; }, order() { return query; },

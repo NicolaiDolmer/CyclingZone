@@ -154,7 +154,7 @@ for (const atomic of [false, true]) test(`#5574: lukker reglen, mens siden er å
     await (phone ? orders : panel.locator("tr[data-tactics-rider=r3]")).getByRole("button", { name: "Hjælper", exact: true }).first().click();
     await (phone ? orders : panel.locator("tr[data-tactics-rider=r3]").locator("xpath=following-sibling::tr[1]")).getByRole("button", { name: /^Fri rolle/ }).filter({ visible: true }).first().click();
   }
-  await (phone ? orders : panel).getByRole("button", { name: /^Gem etape 2/ }).filter({ visible: true }).first().click();
+  await (phone ? orders : panel).getByRole("button", { name: phone && atomic ? "Gem taktik" : /^Gem etape 2/ }).filter({ visible: true }).first().click(); // rollen gælder flere etaper
   await expect.poll(() => saved.length).toBe(1);
   expect(together.length, "roller og ordre i samme gem").toBe(atomic ? 1 : 0);
   await expect(page.getByText('"Hvis kaptajnen er sat" gælder ikke i dette løb.', { exact: true }).filter({ visible: true }).first()).toBeVisible();

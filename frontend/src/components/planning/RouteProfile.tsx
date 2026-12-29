@@ -33,6 +33,7 @@ import {
   LegacyStageProfileCard,
   TerrainTypeGlyph,
   hasRouteData,
+  STEP_ARROW,
 } from "./primitives.ts";
 import StageProfileV2, { GradientLegend } from "../race/stagePageV2/StageProfileV2.tsx";
 import { v6RoutePoints } from "../race/v6/v6RouteModel.ts";
@@ -226,6 +227,7 @@ export default function RouteProfile({
       size="sm"
       onClick={() => setIndex(dir < 0 ? Math.max(0, safe - 1) : Math.min(total - 1, safe + 1))}
       disabled={dir < 0 ? safe === 0 : safe === total - 1}
+      className={STEP_ARROW}
       aria-label={dir < 0 ? t("profile.prevStage") : t("profile.nextStage")}
       iconLeft={dir < 0 ? <ChevronLeftIcon size={14} aria-hidden="true" /> : <ChevronRightIcon size={14} aria-hidden="true" />}
     />
@@ -236,10 +238,14 @@ export default function RouteProfile({
       {/* Etape-linjen (wireframet): pil, etape og dens tal til venstre; prikker, pil og "Skjul profil" til hoejre. */}
       {/* Panelets egen bredde afgoer, om tallene faar deres egen linje: ved siden af menuen og loebslisten er det smalt. */}
       <div className="@container">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 py-2 @2xl:flex-nowrap" data-testid="planning-stage-line">
+      <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1.5 px-3.5 @md:gap-x-3 py-2 @2xl:flex-nowrap" data-testid="planning-stage-line">
         <div className="flex min-w-0 items-center gap-2">
           {multi && arrow(-1)}
-          <b className="font-data text-xs font-semibold tabular-nums text-cz-1">
+          {/* #8419: den laengste tekst ("21 af 21") holder pladsen, saa pilene ikke flytter sig fra etape 9 til 10. */}
+          <b
+            data-widest={multi ? t("profile.stageOf", { n: total, total }) : undefined}
+            className="whitespace-nowrap font-data text-xs font-semibold tabular-nums text-cz-1 after:invisible after:block after:h-0 after:overflow-hidden after:content-[attr(data-widest)]"
+          >
             {multi ? t("profile.stageOf", { n: safe + 1, total }) : t("profile.oneDay")}
           </b>
           <StageMeta profile={profile} className="hidden @2xl:inline-flex" />
