@@ -34,7 +34,33 @@ async function open(page: Page, path: string, { peaks = true } = {}) {
   await page.goto(path);
 }
 
-test.beforeEach(async ({ page }) => {
+// Måling (#8419): skriver kun noget, når en kodefil fejler, eller siden spørger efter sig selv.
+test.beforeEach(async ({ page }, info) => {
+  const start = Date.now();
+  const id = `${info.repeatEachIndex}/${info.title.slice(0, 24)}`;
+  const recent: string[] = [];
+  let hot = false;
+  const note = (text: string, important: boolean) => {
+    const line = `@@@ ${id} +${Date.now() - start} ${text}`;
+    if (hot) return console.log(line);
+    recent.push(line);
+    if (recent.length > 60) recent.shift();
+    if (important) { hot = true; recent.forEach((entry) => console.log(entry)); }
+  };
+  const name = (url: string) => { const u = new URL(url); return u.pathname; };
+  page.on("console", (message) => { if (message.text().startsWith("@page")) note(message.text(), false); });
+  page.on("request", (request) => {
+    if (request.isNavigationRequest()) note(`dokument ${name(request.url())}`, false);
+    else if (request.resourceType() === "fetch" && name(request.url()) === name(page.url())) note(`siden spoerger efter sig selv ${name(request.url())}`, true);
+  });
+  page.on("requestfailed", (request) => {
+    if (request.url().includes("/assets/")) note(`fil fejlede ${name(request.url())} ${request.failure()?.errorText}`, false);
+  });
+  await page.addInitScript(() => {
+    const say = (kind: string, text: unknown) => console.log(`@page ${kind} t=${Math.round(performance.now())} ${location.pathname} ${String(text).slice(0, 200)}`);
+    addEventListener("vite:preloadError", (event) => say("preloadError", (event as unknown as { payload?: unknown }).payload));
+    addEventListener("unhandledrejection", (event) => say("afvist", event.reason));
+  });
   await installNetworkMocks(page);
   await stabilizePage(page);
 });
