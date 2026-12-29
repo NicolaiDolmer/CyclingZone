@@ -257,7 +257,11 @@ test("telefon: fejler \"Gem og åbn\" fra Liste, vises løbet med grunden (#8419
   await page.getByRole("button", { name: "Gem og åbn" }).click();
   // Intet er gemt: løbet kommer frem igen med fejlen, og kladden er der stadig.
   await expect(bench).toBeVisible();
-  await expect(bench).toContainText("Løbet er gået i gang, så truppen er låst.");
+  // Grunden står i spørgsmålet, lige over knapperne, og kun ét sted (#8419).
+  const reason = page.getByRole("alert").filter({ hasText: "Løbet er gået i gang, så truppen er låst." });
+  await expect(reason).toHaveCount(1);
+  await expect(reason).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Gem og åbn" })).toBeInViewport();
   await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
 });
 
