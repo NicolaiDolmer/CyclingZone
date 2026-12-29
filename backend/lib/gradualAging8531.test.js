@@ -247,10 +247,14 @@ test("#8531 daily decline: a race in a group without teams holds nothing back, o
   await unrunRace(db, w, 23, DATES[0], EMPTY.senior);
   assert.deepEqual(await runGradualAgingTick({ supabase, now: nightAfter(DATES[0], "06:05") }), { points: 1, blocked: null });
   assert.equal(await climbing(db), 49);
-  // Today's race in an empty group is "under way" all day; the teams' own races have not started.
+  // Today's race in an empty group is due from the morning, but the day starts with the teams' own first stage.
   await unrunRace(db, w, 24, DATES[2], EMPTY.u23, { squad: "u23", at: "07:00" });
-  assert.deepEqual(await runGradualAgingTick({ supabase, now: dateOf(DATES[2], S7).at("12:00") }), { points: 1, blocked: null });
+  await w.addRace(25, dateOf(DATES[2], S7, 11), [{ day: 11, at: "14:00" }]);
+  const today = (at) => runGradualAgingTick({ supabase, now: dateOf(DATES[2], S7).at(at) });
+  assert.deepEqual(await today("12:00"), { points: 1, blocked: null });
   assert.equal(await climbing(db), 48);
+  await openPoint(db, RACER, { ability: "endurance", due: DATES[1] });
+  assert.deepEqual(await today("14:05"), { points: 0, blocked: "stages" }, "the teams' own race has started");
 });
 
 test("#8531 daily decline: a real race that hangs or was never run still holds it back, also next to empty groups", async (t) => {
@@ -321,6 +325,12 @@ test("#8531 daily decline: the database and the race scheduler agree on which gr
   const seen = [];
   for (const [label, group] of [["senior", 10], ["u23", 16], ["junior", 26], ["empty", 21], ["no group", null]]) seen.push(await check(label, group));
   assert.deepEqual(seen, [false, false, false, true, false]);
+  // Every kind of team counts: a group with only computer teams is still raced.
+  for (const kind of ["is_ai", "is_bank", "is_frozen"]) {
+    await db.query(`UPDATE teams SET ${kind}=true,u23_league_division_id=21 WHERE id=$1`, [BUYER]);
+    assert.equal(await check(`only a team with ${kind}`, 21), false);
+    await db.query(`UPDATE teams SET ${kind}=false,u23_league_division_id=16 WHERE id=$1`, [BUYER]);
+  }
   await db.query("UPDATE teams SET league_division_id=NULL,u23_league_division_id=NULL,junior_league_division_id=NULL");
   assert.equal(await check("nobody has a group", 10), true);
   await db.exec("ALTER TABLE riders DISABLE TRIGGER ALL; UPDATE riders SET team_id=NULL; SET session_replication_role=replica; DELETE FROM teams; SET session_replication_role=DEFAULT");

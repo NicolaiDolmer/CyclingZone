@@ -7,7 +7,7 @@ Det første gradvise aldersfald i sæson 7 (28/12) udeblev natten til 29/12. Dat
 `apply_due_rider_aging` venter, til alle etaper på den lukkede dato er kørt. Tre ungdomsgrupper blev lukket ved skiftet og har ingen hold, men deres løb bliver i kalenderen. Løbsplanlæggeren springer dem over med vilje (`emptyPoolPolicy.js`). Spærren blev skrevet direkte i databasen og kendte ikke den regel, så datoen blev aldrig færdig.
 
 ## Fix
-`database/2026-12-29-8531-aging-empty-groups.sql`: samme funktion med én ekstra betingelse, som er reglen fra `emptyPoolPolicy.js`.
+`database/2026-12-29-8531-aging-empty-groups.sql`: samme funktion plus reglen fra `emptyPoolPolicy.js`, både for den lukkede dato og for, om dagens løb er begyndt.
 
 ## Forhindret-fremover
 `gradualAging8531.test.js` prøver tomme grupper, et løb der hænger, et hold der kommer ind i en tom gruppe, og to datoer på én gang. En prøve sammenligner databasens svar med `loadEmptyPoolFilter`, så de to udgaver ikke kan glide fra hinanden.

@@ -5,8 +5,9 @@
 -- over med vilje. Datoen blev derfor aldrig faerdig, og faldet for 28/12 udeblev natten til 29/12.
 --
 -- Rettelse: spaerren ser bort fra grupper uden hold, med samme regel som loebsplanlaeggeren og
--- saesonskiftet (backend/lib/emptyPoolPolicy.js). Et rigtigt loeb, der haenger eller mangler, spaerrer
--- stadig. Kroppen er 2026-12-22-8531-gradual-aging.sql uaendret, plus den ene betingelse.
+-- saesonskiftet (backend/lib/emptyPoolPolicy.js), baade for den lukkede dato og for, om dagens loeb er
+-- begyndt. Et rigtigt loeb, der haenger eller mangler, spaerrer stadig som foer: natten efter sin egen
+-- dato. Kroppen er 2026-12-22-8531-gradual-aging.sql uaendret, plus den betingelse de to steder.
 --
 -- Ingen raekker aendres, og intet falder, naar filen koeres: naeste koersel af cronen indhenter de
 -- udeblevne datoer. Idempotent. APPLY IKKE foer merge: auto-migrate.yml applier post-merge (#2642).
@@ -42,8 +43,12 @@ BEGIN
           OR EXISTS(SELECT 1 FROM public.teams t
             WHERE r.league_division_id IN (t.league_division_id,t.u23_league_division_id,t.junior_league_division_id)))
         AND ((s.scheduled_at AT TIME ZONE 'Europe/Copenhagen')::date=p_close_date
-          OR EXISTS(SELECT 1 FROM public.race_stage_schedule b
-            WHERE b.scheduled_at>=(v_local::date::timestamp AT TIME ZONE 'Europe/Copenhagen') AND b.scheduled_at<=p_now+interval '10 minutes'))
+          OR EXISTS(SELECT 1 FROM public.race_stage_schedule b JOIN public.races br ON br.id=b.race_id
+            WHERE b.scheduled_at>=(v_local::date::timestamp AT TIME ZONE 'Europe/Copenhagen') AND b.scheduled_at<=p_now+interval '10 minutes'
+              -- Dagen begynder heller ikke med et loeb i en gruppe uden hold.
+              AND (br.league_division_id IS NULL OR NOT EXISTS(SELECT 1 FROM public.teams)
+                OR EXISTS(SELECT 1 FROM public.teams t
+                  WHERE br.league_division_id IN (t.league_division_id,t.u23_league_division_id,t.junior_league_division_id)))))
     ) THEN RETURN jsonb_build_object('blocked','stages','riders',0,'points',0); END IF;
   END IF;
   -- Datoens traening afregnes foer faldet. Er den ikke afregnet kl. 06, falder pointet alligevel:
