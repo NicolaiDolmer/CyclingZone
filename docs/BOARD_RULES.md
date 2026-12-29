@@ -170,7 +170,7 @@ Verificeret mod kode og prod 31/8 under #4382. Dette var det hul §7 række 8 pe
 | Fase | Hvad sker der | Kode |
 |---|---|---|
 | Løbetid | Planen løber `getPlanDuration(plan_type)` sæsoner (1/3/5). `seasons_completed` tælles op ved hver sæson-slut, og `cumulative_stage_wins` / `cumulative_gc_wins` akkumulerer på tværs af planens sæsoner | `boardGoals.js:29`, `economyEngine.js:1659-1661` |
-| Midtvejs-review | `isMidReview = !planIsComplete && seasons_completed === Math.floor(planDuration / 2)` → 3yr efter 1 sæson, 5yr efter 2. Sender én notifikation (`notif.boardMidReview.*`). **Ingen konsekvens knyttet til** | `economyEngine.js:1664, 1851-1879` |
+| Midtvejs-review | `isMidReview = !planIsComplete && seasons_completed === Math.floor(planDuration / 2)` → 3yr efter 1 sæson, 5yr efter 2. Sender én notifikation (`notif.boardMidReview.*`). **Undtagelse (#9953/#5849):** er mandat-modellen `on`, sendes hverken midtvejsbeskeden, beskeden om udløbet plan (`notif.boardPlanExpired.*`) eller sæsonrapporten (`notif.boardSeasonReport.*`); dommen regnes og gemmes uændret. **Ingen konsekvens knyttet til** | `economyEngine.js:1664, 1851-1879` |
 | Udløb | `planIsComplete = seasons_completed >= planDuration` → planen **udsættes ikke**. `negotiation_status` sættes til `pending`, `seasons_completed` og begge cumulative-tællere nulstilles, og plan-vinduet rulles frem | `economyEngine.js:1663, 1761-1776` |
 | Genforhandling | Obligatorisk. En `pending` plan tæller **ikke** med i `computeBoardBaseModifier`, der kun midler `completed`-planer, så en overset flerårsplan falder ud af sponsor-modifierens gennemsnit | `sponsorEngine.js:193-202` |
 
