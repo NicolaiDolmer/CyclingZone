@@ -768,12 +768,19 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       if (!tacticsDraftRef.current && tacticsStage < openTacticsStage) {
         pickStage(openTacticsStage);
       }
+      let started = false;
       await gate.run("save", async () => {
         await settled(() => tacticsDraftRef.current && !tacticsRef.current?.questionHidden());
-        await tacticsRef.current?.saveDraft();
+        started = (await tacticsRef.current?.saveDraft()) === "stage_started";
         await settled(() => !hasTacticsDraft());
       });
-      if (hasTacticsDraft()) {
+      if (started) {
+        // Etapen gik i gang imens og er laast: den naeste aabne kommer frem, saa grunden kan staa i spoergsmaalet,
+        // og et nyt tryk gemmer resten.
+        setTacticsSaves((n) => n + 1);
+        setStagePicked(false);
+      }
+      if (started || hasTacticsDraft()) {
         setTacticsFailed(true);
         return false;
       }

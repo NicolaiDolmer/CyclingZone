@@ -54,5 +54,5 @@ export const TacticsAskOpenContext = createContext(false);
 export const TacticsStatusQuietContext = createContext(false);
 
 // #8419: værten kan gemme fanens kladde uden panelets egen knap ("Gem og luk" på telefonen) og vente på svaret.
-// Fanen lægger sit gem her; om alt blev gemt, ses på, om kladden er væk.
-export const TacticsSaveRefContext = createContext<RefObject<(() => Promise<void>) | null> | null>(null);
+// Fanen lægger sit gem her; om alt blev gemt, ses på, om kladden er væk, og om en etape var gået i gang.
+export const TacticsSaveRefContext = createContext<RefObject<(() => Promise<"stage_started" | undefined>) | null> | null>(null);

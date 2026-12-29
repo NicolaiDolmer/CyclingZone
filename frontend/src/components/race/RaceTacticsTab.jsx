@@ -411,7 +411,7 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
 /** Ved et etapeskift: Kassér gælder alle etaper og kan stadig fortrydes; "sæt alle tilbage" gælder kun etapen. */
 const discardOnly = (note) => (note?.action === "discard" ? note : null);
 
-/** #8419: planlægningssidens "Gem og luk" bruger fanens eget gem, altid den nyeste udgave. @param {{ save: () => Promise<void> }} props */
+/** #8419: planlægningssidens "Gem og luk" bruger fanens eget gem, altid den nyeste udgave. @param {{ save: () => Promise<"stage_started" | undefined> }} props */
 function HostSave({ save }) {
   const hostRef = useContext(TacticsSaveRefContext);
   useEffect(() => {
@@ -1019,7 +1019,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       setErrorKey(started ? "stage_roles_stage_locked" : outcome.errorKey);
       setStatus(outcome.status === "failed" ? "error" : outcome.status);
       if (outcome.status === "saved") { setOpenRiderId(null); setOpenRoleRiderId(null); }
-      return;
+      return started ? "stage_started" : undefined; // etapens kladde er vaek, men ikke gemt: vaerten maa ikke tro, alt gik godt
     }
     // Each same-type group is one atomic fill. A failed/foreign destination
     // remains a draft; it is never promoted to an ordinary overwrite on retry.

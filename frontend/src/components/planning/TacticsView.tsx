@@ -43,7 +43,7 @@ export interface TacticsViewHandle {
   /** Tryk fanens eget gem (samme kald og validering som paa loebssiden). False = intet at gemme. */
   save: () => boolean;
   /** Gem fanens kladde uden dens knap og vent på svaret (#8419). Om alt blev gemt, ses på, om kladden er væk. */
-  saveDraft: () => Promise<void>;
+  saveDraft: () => Promise<"stage_started" | undefined>;
   /** Venter fanen på svar om kaptajnen, mens den er skjult? Så skal den vises, før der gemmes. */
   questionHidden: () => boolean;
 }
@@ -85,7 +85,7 @@ const TacticsView = forwardRef<TacticsViewHandle, {
   extras,
 }, ref) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const saveRef = useRef<(() => Promise<void>) | null>(null);
+  const saveRef = useRef<(() => Promise<"stage_started" | undefined>) | null>(null);
   useImperativeHandle(ref, () => ({
     save: () => {
       const button = boxRef.current?.querySelector<HTMLButtonElement>(TAB_SAVE);
@@ -93,7 +93,7 @@ const TacticsView = forwardRef<TacticsViewHandle, {
       button.click();
       return true;
     },
-    saveDraft: async () => { await saveRef.current?.(); },
+    saveDraft: async () => saveRef.current?.(),
     questionHidden: () => {
       const found = [...(boxRef.current?.querySelectorAll('[data-testid="captain-how-long"]') ?? [])];
       return found.length > 0 && found.every((el) => el.getClientRects().length === 0);

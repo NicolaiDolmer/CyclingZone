@@ -88,6 +88,8 @@ const toTactics = async (page: Page) => {
   await expect(page.getByTestId("race-tactics-tab").filter({ visible: true }).first()).toBeVisible();
 };
 const setHard = (page: Page) => page.locator("[data-tactics-phone-rider]").filter({ visible: true }).nth(1).getByRole("group").filter({ has: page.locator("button[aria-pressed]") }).first().getByRole("button").nth(2).click();
+/** Lige efter første etapes start. */
+const own1 = () => new Date(PLANNING_STAGE_SCHEDULE.find((x) => x.race_id === RACE && x.stage_number === 1)!.scheduled_at).getTime() + 60_000;
 /** Tæller, hvor mange gange en skærmlæser får teksten: hvert synligt live-område, den dukker op i, tæller én gang. */
 const countReadings = (page: Page, text: string) => page.addInitScript((wanted) => {
   const w = window as unknown as { readings: number };
@@ -284,6 +286,31 @@ test("trup-gemmets fejl læses op én gang, også efter Bliv her og et nyt kryds
   await close(page).click();
   await expect(bar(page)).toContainText(text);
   expect(await readings(page)).toBe(1);
+});
+
+test("etapen starter, mens arket er åbent: et nyt tryk gemmer resten", async ({ page }) => {
+  const state = await open(page);
+  await openSheet(page);
+  await toTactics(page);
+  const line = page.getByTestId("planning-stage-line").filter({ visible: true }).first();
+  const hard = (rider: number) => page.locator("[data-tactics-phone-rider]").filter({ visible: true }).nth(rider).getByRole("group").filter({ has: page.locator("button[aria-pressed]") }).first().getByRole("button").nth(2);
+  await hard(1).click();
+  await expect(hard(1)).toHaveAttribute("aria-pressed", "true");
+  await line.getByRole("button", { name: /Næste etape/ }).click();
+  await expect(hard(1)).toHaveAttribute("aria-pressed", "false"); // etape 2 er kommet frem
+  await hard(2).click();
+  await expect(hard(2)).toHaveAttribute("aria-pressed", "true");
+  await line.getByRole("button", { name: /Forrige etape/ }).click();
+  await close(page).click();
+  state.lockedStages = 1;
+  await page.clock.setFixedTime(own1());
+  const save = bar(page).getByRole("button", { name: "Gem og luk" });
+  await save.click();
+  await expect(save).toBeEnabled();
+  await expect(bar(page)).toContainText(/i gang|startet|låst/); // grunden, som ved andre gem, der går galt
+  await save.click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(state.calls).toContain("orders 2");
 });
 
 test("skifter gemmet etape, følger Match med", async ({ page }) => {
