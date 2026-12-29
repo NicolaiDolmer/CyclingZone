@@ -1,0 +1,80 @@
+// #6912 gennem hele motoren: udbruddet holdes paa afstand og hentes sent. Syntetisk felt og runde proevetal; maalingerne staar privat.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { LATE_TEST_6912, TEAMS_6912, holdStageInput6912, runHoldStage6912, type HoldRunOptions } from "../testUtils/holdField6912.ts";
+import { lateCatchStartKm } from "./lateCatch6912.ts";
+import { simulateStageV4 } from "../index.ts";
+import type { StageOutput } from "../types.ts";
+
+const SEEDS = ["s0", "s1", "s2", "s3", "s4", "s5"], PROFILES = ["flat", "hilly", "mountain"] as const;
+const late = LATE_TEST_6912, jag = (...ids: string[]) => ids.map((team_id) => ({ team_id, breakaway_stance: "chase" as const, riders: [] }));
+const TEAM_OF = new Map(holdStageInput6912({ seed: "s0" }).startlist.map((r) => [r.rider_id, r.team_id as string]));
+const snapshots = (o: StageOutput) => (o as unknown as { groupSnapshots: Array<{ km: number; groups: Array<{ rider_ids: string[]; gap_seconds: number }> }> }).groupSnapshots;
+const chases = (o: StageOutput) => o.timeline.events.filter((e) => e.type === "front_chase_6912") as unknown as Array<{ km: number; params: { phase: string; team_id: string; from_km: number; to_km?: number; front_km?: Record<string, number> } }>;
+const breakTeams = (o: StageOutput) => new Set(o.timeline.events.filter((e) => e.type === "breakaway_formed").flatMap((e) => (e.params!.rider_ids as string[]).map((id) => TEAM_OF.get(id)!)));
+/** Afstanden fra de forreste til den stoerste gruppe efter hvert stykke. */
+const fieldGaps = (o: StageOutput) => snapshots(o).map(({ km, groups }) => ({ km, gap: [...groups].sort((a, b) => b.rider_ids.length - a.rider_ids.length)[0].gap_seconds - Math.min(...groups.map((g) => g.gap_seconds)) }));
+const pulledKm = (o: StageOutput, team: string) => chases(o).flatMap((e) => Object.entries(e.params.front_km ?? {})).filter(([id]) => TEAM_OF.get(id) === team).reduce((sum, [, km]) => sum + km, 0);
+const both = (options: HoldRunOptions) => ({ without: runHoldStage6912(options), withRule: runHoldStage6912({ ...options, late }) });
+
+test("slukket er motoren uaendret, taendt er den deterministisk og flytter loebet", () => {
+  let moved = 0;
+  for (const profileType of PROFILES) for (const seed of SEEDS) {
+    const { without, withRule } = both({ seed, profileType });
+    assert.deepEqual(simulateStageV4({ ...holdStageInput6912({ seed, profileType }), late_catch_6912: null }), without);
+    assert.deepEqual(runHoldStage6912({ seed, profileType, late }), withRule);
+    moved += JSON.stringify(without.results) === JSON.stringify(withRule.results) ? 0 : 1;
+  }
+  assert.ok(moved > 0);
+});
+
+test("kun s5_profiles_v3, kun de valgte profiler, og endagsloeb er som uden kontakterne (ejer 28/12)", () => {
+  for (const seed of SEEDS) {
+    assert.deepEqual(runHoldStage6912({ seed, revision: "s5_profiles_v2", late }), runHoldStage6912({ seed, revision: "s5_profiles_v2" }));
+    const none = { ...late, profiles: ["cobbles"] as const };
+    assert.deepEqual(runHoldStage6912({ seed, late: none }), runHoldStage6912({ seed }));
+    assert.deepEqual(runHoldStage6912({ seed, oneDay: true, late }).results, runHoldStage6912({ seed, oneDay: true, hold: false }).results);
+  }
+});
+
+test("har holdet en egen rytter i udbruddet, goer Jag ingen forskel (ejer 23/12: nej, aldrig)", () => {
+  for (const profileType of PROFILES) for (const seed of SEEDS) {
+    const calm = runHoldStage6912({ seed, profileType, late });
+    for (const team of [...breakTeams(calm)].slice(0, 2)) assert.deepEqual(runHoldStage6912({ seed, profileType, rows: jag(team), late }).results, calm.results, `${profileType} ${seed} ${team}`);
+  }
+});
+
+test("et hold paa Jag holder forspringet mindre, og hjaelperne koerer forrest, til jagten begynder", () => {
+  for (const profileType of ["hilly", "mountain"] as const) for (const seed of SEEDS) {
+    const calm = runHoldStage6912({ seed, profileType, late }), ahead = breakTeams(calm), team = TEAMS_6912.find((id) => !ahead.has(id))!;
+    const chased = runHoldStage6912({ seed, profileType, rows: jag(team), late }), chaseFromKm = lateCatchStartKm(holdStageInput6912({ seed, profileType }).route, late);
+    const middle = (o: StageOutput) => fieldGaps(o).filter((x) => x.km > chaseFromKm / 2 && x.km <= chaseFromKm).map((x) => x.gap);
+    const sum = (gaps: number[]) => gaps.reduce((a, b) => a + b, 0);
+    assert.ok(sum(middle(chased)) < sum(middle(calm)), `${profileType} ${seed}`);
+    if (profileType === "mountain") assert.ok(pulledKm(chased, team) > chaseFromKm / 2, `${seed}: ${pulledKm(chased, team)} km forrest`); // haendelsen findes kun paa bjerg
+  }
+});
+
+test("er hullet mindre end maalet foer jagten, slaar feltet af, saa udbruddet hentes senere", () => {
+  let grew = 0;
+  for (const profileType of ["flat", "hilly"] as const) for (const seed of SEEDS) {
+    const patient = { ...late, startSeconds: 350 }, chaseFromKm = lateCatchStartKm(holdStageInput6912({ seed, profileType }).route, patient);
+    const gapAt = (t: typeof late) => fieldGaps(runHoldStage6912({ seed, profileType, late: t })).filter((x) => x.km <= chaseFromKm).at(-1)!.gap;
+    const eases = gapAt(patient), never = gapAt({ ...patient, easePerKm: 0 });
+    assert.ok(eases >= never - 1, `${profileType} ${seed}`);
+    if (eases > never + 5) grew += 1;
+  }
+  assert.ok(grew > 0);
+});
+
+test("udbruddet faar aldrig mere forspring, end loftet giver plads til, foer jagten begynder", () => {
+  for (const profileType of PROFILES) for (const seed of SEEDS) {
+    const o = runHoldStage6912({ seed, profileType, late });
+    const { route, startlist } = holdStageInput6912({ seed, profileType }), chaseFromKm = lateCatchStartKm(route, late, true);
+    const captains = new Set(startlist.filter((r) => r.role === "captain").map((r) => r.rider_id));
+    for (const s of snapshots(o).filter((x) => x.km <= chaseFromKm)) {
+      const front = Math.min(...s.groups.map((g) => g.gap_seconds)), favourites = s.groups.filter((g) => g.rider_ids.some((id) => captains.has(id))).sort((a, b) => b.rider_ids.length - a.rider_ids.length)[0];
+      if (favourites) assert.ok(favourites.gap_seconds - front <= late.capSeconds + 60, `${profileType} ${seed} km ${s.km}: ${favourites.gap_seconds - front}`);
+    }
+  }
+});

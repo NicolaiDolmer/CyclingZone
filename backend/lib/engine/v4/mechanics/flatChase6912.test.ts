@@ -5,6 +5,10 @@ import { breakawayHook } from "./breakaway.ts";
 import { makeHookCtx } from "../testUtils/makeHookCtx.ts";
 import { BREAKAWAY_EXTRA_TUNING, RACE_V4_TUNING } from "../tuning.ts";
 import { s5V3RealisticLeadCeilingSeconds } from "./breakawayV3_6804.ts";
+import { OWN_STANCE_6912_PARAM } from "./breakawayHold6912.ts";
+import { TEAM_TACTICS_ORDER_KIND } from "./breakaway.ts";
+import { LATE_TEST_6912 } from "../testUtils/holdField6912.ts";
+import { longAttackGroupId7884 } from "./longAttack7884.ts";
 import type { EngineState, Entrant, ProfileType, RaceGroup, RiderState, RouteV2 } from "../types.ts";
 
 function fixture(profile: ProfileType = "flat", { intermediate = false, ownAhead = false, helpers = true } = {}) {
@@ -171,4 +175,54 @@ test("#6912: mellemgruppens manglende interesse skjuler ikke feltets jagt", () =
   const result = breakawayHook(state, ctx);
   assert.ok(result.state.riders.h1.team_cp_factor! < (state.riders.h1.team_cp_factor ?? 1), "feltets hjaelper udfoerer jagtarbejde");
   assert.equal(result.events.some(e => e.type === "breakaway_unchased" && e.params.group_id === "escape"), false, "mellemgruppen maa ikke erklaere hele udbruddet ujaget");
+});
+
+// ── Udbruddet holdes paa afstand (lateCatch6912.ts, KUN kontakten) ──────────
+
+/** Er holdets hjaelpere brugt paa stykket? */
+const helpersPaid = (state: EngineState, ctx: ReturnType<typeof fixture>["ctx"], id = "h1") => (breakawayHook(state, ctx).state.riders[id].team_cp_factor ?? 1) < (state.riders[id].team_cp_factor ?? 1);
+const gapOfField = (state: EngineState) => state.groups.find((g) => g.id === "field")!.gap_seconds;
+
+test("#6912 sen jagt: en egen rytter i en gruppe mellem udbruddet og feltet stopper ogsaa holdet (ejer 23/12: nej, aldrig)", () => {
+  const rival = fixture("flat", { intermediate: true }), own = fixture("flat", { intermediate: true });
+  own.entrants.solo.team_id = "sprint-team";
+  for (const f of [rival, own]) f.ctx.lateCatch6912 = LATE_TEST_6912;
+  assert.equal(helpersPaid(rival.state, rival.ctx), true, "ellers jager sprinterholdet");
+  assert.equal(helpersPaid(own.state, own.ctx), false);
+});
+
+test("#6912 sen jagt: uden en ordre jager kun et hold, der kan vinde paa dagens afslutning (ejer 28/12: kun hold med en grund)", () => {
+  const build = (own: boolean) => {
+    const f = fixture(), { state, ctx, entrants } = f;
+    const add = (id: string, team_id: string, sprint: number) => { entrants[id] = { ...entrants.h1, rider_id: id, team_id, abilities: { ...entrants.h1.abilities, sprint } }; state.riders[id] = { ...state.riders.h1, rider_id: id }; state.groups.at(-1)!.rider_ids.push(id); };
+    for (let n = 0; n < 20; n += 1) add(`s${n}`, `rival-${n}`, 60);
+    for (const id of ["o1", "o2"]) add(id, "no-sprinter", 5);
+    ctx.lateCatch6912 = LATE_TEST_6912;
+    ctx.orders = ["sprint-team", "no-sprinter"].map((team_id) => ({ team_id, kind: TEAM_TACTICS_ORDER_KIND, params: { breakaway_stance: "chase", riders: [], ...(own ? { [OWN_STANCE_6912_PARAM]: true } : {}) } })) as unknown as typeof ctx.orders;
+    return f;
+  };
+  const computer = build(false), manager = build(true);
+  assert.equal(helpersPaid(computer.state, computer.ctx), true, "sprinterholdet har en grund");
+  assert.equal(helpersPaid(computer.state, computer.ctx, "o1"), false, "holdet har ingen, der kan spurte");
+  assert.equal(helpersPaid(manager.state, manager.ctx, "o1"), true, "managerens Jag gaelder altid");
+});
+
+/** Et angreb fra et valgt sted, 40 sekunder foran feltet. */
+function attackOn(attackerTeam: string, late = true) {
+  const f = fixture("hilly");
+  const { state, ctx, entrants } = f, id = longAttackGroupId7884("solo", 1);
+  state.groups = [{ id, kind: "solo", rider_ids: ["solo"], gap_seconds: 0, cohesion: 1 }, { ...state.groups.at(-1)!, gap_seconds: 40 }];
+  entrants.solo = { ...entrants.h1, rider_id: "solo", team_id: attackerTeam }; state.riders.solo = { ...state.riders.h1, rider_id: "solo", group_id: id };
+  ctx.sharedGroupTime = { ...ctx.sharedGroupTime!, entryGroups: state.groups };
+  if (late) ctx.lateCatch6912 = LATE_TEST_6912;
+  return f;
+}
+
+test("#6912 + #7884: et hold med en grund jager et angreb, aldrig sin egen rytter, og hjaelperne betaler", () => {
+  const rival = attackOn("rival"), own = attackOn("sprint-team"), off = attackOn("rival", false);
+  assert.ok(gapOfField(breakawayHook(rival.state, rival.ctx).state) < 40);
+  assert.equal(helpersPaid(rival.state, rival.ctx), true);
+  assert.equal(helpersPaid(own.state, own.ctx), false);
+  assert.equal(helpersPaid(own.state, own.ctx, "other"), true, "et andet hold jager");
+  assert.equal(gapOfField(breakawayHook(off.state, off.ctx).state), 40, "slukket: ingen jagt");
 });

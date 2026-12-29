@@ -253,6 +253,10 @@ export type StageInput = {
   day_form_6649?: true | null;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): forspringskurven (mechanics/breakawayCurve6912.ts). Udeladt = som foer.
   breakaway_curve_6912?: true | null;
+  // #7884 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): prisen for et angreb fra et valgt sted (mechanics/longAttack7884.ts).
+  attack_energy_7884?: import("./mechanics/longAttack7884.ts").AttackEnergy7884 | null;
+  // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): udbruddet holdes paa afstand og hentes sent (mechanics/lateCatch6912.ts).
+  late_catch_6912?: import("./mechanics/lateCatch6912.ts").LateCatchTuning | null;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): udbrudsreglerne paa bjerg (mechanics/breakawayHold6912.ts).
   // Broen saetter kun true; delene hver for sig er kun til proever og maalinger. Udeladt = som foer.
   breakaway_hold_6912?: true | import("./mechanics/breakawayHold6912.ts").HoldParts6912 | null;
@@ -906,6 +910,8 @@ export type SegmentHookContext = {
   dayForm6649?: true;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.breakaway_curve_6912): forspringskurven. Udeladt = som foer.
   breakawayCurve6912?: true;
+  // #6912 (ADDITIVT og VALGFRIT, KUN StageInput.late_catch_6912): som ovenfor. Udeladt = som foer.
+  lateCatch6912?: import("./mechanics/lateCatch6912.ts").LateCatchTuning;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.breakaway_hold_6912 paa bjerg): udbrudsreglerne. Udeladt = som foer.
   breakawayHold6912?: import("./mechanics/breakawayHold6912.ts").HoldParts6912;
   // #9895 (ADDITIVT og VALGFRIT, KUN finalen + StageInput.captain_bunch_sprint_9895): etapeplanernes opgave ved maalstregen. Udeladt = som foer.

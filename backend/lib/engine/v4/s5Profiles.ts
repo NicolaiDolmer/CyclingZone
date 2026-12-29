@@ -123,6 +123,9 @@ function withLateAttackBoundary(route: RouteV2, hillyFinish8189 = false): RouteV
 
 /** StageInput med ruten oversat til revisionen (samme objekt naar intet aendres). */
 export function stageInputForRulesRevision(input: StageInput): StageInput {
+  // #6912 (KUN kontakten): et mellembjerg med maal paa toppen koeres som bjerg nedenfor, men har sine egne graenser for jagten.
+  const lateCatch = input.late_catch_6912, own = lateCatch?.byStage?.[`${input.route.profile_type}:${input.route.finale_type}`];
+  if (lateCatch && own) input = { ...input, late_catch_6912: { ...lateCatch, ...own, byStage: undefined } };
   const route = routeForRulesRevision(input.route, input.rules_revision, hillyFinish8189On(input)); // #8189 (slukket)
   if (route === input.route) return input;
   // #6912 (KUN kontakten): udbrudsreglerne foelger etapens egen profil. Et mellembjerg der her regnes
