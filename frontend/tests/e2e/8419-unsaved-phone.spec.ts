@@ -19,7 +19,7 @@ async function open(page: Page, { lang = "", path = `/planning/workbench?show=li
     return { rider_id: id, name: r.name, race_role: i === 0 ? "captain" : "helper", abandoned: false, form: r.form, fatigue: r.fatigue, stage_fit: Object.fromEntries(r.stageSuitability.map((v: number, s: number) => [s + 1, v])) };
   });
   const own = <T extends { race_id: string }>(rows: T[]) => rows.filter((p) => p.race_id === RACE);
-  const state = { calls: [] as string[], roles: [] as any[], orders: new Map<number, any>(), selectionError, tacticsError, loadError, conflict: false, ordersError: false, lockedStages };
+  const state = { calls: [] as string[], roles: [] as any[], orders: new Map<number, any>(), selectionError, tacticsError, loadError, conflict: false, ordersError: false, oldServer: false, lockedStages };
   const on = (pattern: string, handle: (route: Route, url: URL) => unknown) => page.route(pattern, async (route) => {
     const q = route.request();
     if (q.method() === "OPTIONS") await route.fulfill({ status: 204, headers: corsHeaders(q) });
@@ -41,9 +41,13 @@ async function open(page: Page, { lang = "", path = `/planning/workbench?show=li
       if (state.tacticsError) return r.abort();
       if (state.conflict) return r.fulfill({ status: 409, headers: corsHeaders(r.request()), contentType: "application/json", body: JSON.stringify({ error: "stage_roles_conflict", errors: ["stage_roles_conflict"] }) });
       const body = r.request().postDataJSON();
-      state.calls.push("roles");
+      // Som den rigtige server (#9993): hele planen gemmes, eller intet. En ældre server tager ikke ordrerne med.
+      const together = state.oldServer || state.ordersError ? [] : (body.orders ?? []) as { stage_number: number; order: unknown }[];
+      if ([...body.stages, ...together.map((o) => o.stage_number)].some((sn: number) => sn <= state.lockedStages)) return r.fulfill({ status: 409, headers: corsHeaders(r.request()), contentType: "application/json", body: JSON.stringify({ error: "team_orders_stage_locked" }) });
+      if (body.stages.length) state.calls.push("roles");
+      for (const o of together) { state.calls.push(`orders ${o.stage_number}`); state.orders.set(o.stage_number, o.order as never); }
       state.roles = [...state.roles.filter((o) => !body.stages.includes(o.stage_number)), ...body.overrides];
-      return json(r, { ok: true });
+      return json(r, { ok: true, ...(together.length ? { orders_saved: together.map((o) => o.stage_number) } : {}) });
     }
     return json(r, { enabled: true, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stages_completed: state.lockedStages, stage_count: seed.stages, riders, overrides: state.roles, stage_versions: {} });
   });
@@ -307,10 +311,42 @@ test("etapen starter, mens arket er åbent: et nyt tryk gemmer resten", async ({
   const save = bar(page).getByRole("button", { name: "Gem og luk" });
   await save.click();
   await expect(save).toBeEnabled();
-  await expect(bar(page)).toContainText(/i gang|startet|låst/); // grunden, som ved andre gem, der går galt
+  expect(state.calls).toEqual([]); // intet er gemt endnu
+  await expect(bar(page)).toContainText("En af ændringerne er på en etape, der allerede er startet, og kan ikke gemmes.");
+  await expect(bar(page)).not.toContainText("Kun en del af planen blev gemt"); // intet blev gemt
+  await expect(bar(page)).not.toContainText("Dine valg er her stadig"); // ikke valget på den startede etape
   await save.click();
   await expect(sheet(page)).toHaveCount(0);
   expect(state.calls).toContain("orders 2");
+});
+
+test("etapen starter, og kun noget blev gemt: boksen siger det, men ikke at alle valg er her", async ({ page }) => {
+  const state = await open(page);
+  state.oldServer = true;
+  await openSheet(page);
+  await toTactics(page);
+  const line = page.getByTestId("planning-stage-line").filter({ visible: true }).first();
+  const hard = (rider: number) => page.locator("[data-tactics-phone-rider]").filter({ visible: true }).nth(rider).getByRole("group").filter({ has: page.locator("button[aria-pressed]") }).first().getByRole("button").nth(2);
+  await hard(1).click();
+  await expect(hard(1)).toHaveAttribute("aria-pressed", "true");
+  for (let i = 0; i < 3; i++) await line.getByRole("button", { name: /Næste etape/ }).click();
+  await expect(line).toContainText("Etape 4 af 4"); // tidskørslen: valget gemmes som rolle, før ordrerne
+  await expect(hard(1)).toHaveAttribute("aria-pressed", "false");
+  await hard(2).click();
+  await expect(hard(2)).toHaveAttribute("aria-pressed", "true");
+  await close(page).click();
+  state.lockedStages = 1;
+  await page.clock.setFixedTime(own1());
+  const save = bar(page).getByRole("button", { name: "Gem og luk" });
+  await save.click();
+  await expect(save).toBeEnabled();
+  await expect(bar(page)).toContainText("Kun en del af planen blev gemt");
+  await expect(bar(page)).toContainText("En af ændringerne er på en etape, der allerede er startet, og kan ikke gemmes.");
+  await expect(bar(page)).not.toContainText("Dine valg er her stadig");
+  expect(state.calls).toContain("roles");
+  await save.click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(state.calls).toContain("orders 4");
 });
 
 test("skifter gemmet etape, følger Match med", async ({ page }) => {

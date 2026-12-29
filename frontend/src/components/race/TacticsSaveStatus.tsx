@@ -23,6 +23,7 @@ export default function TacticsSaveStatus({
   parts,
   conflict = false,
   reason = null,
+  choicesKept = true,
   busy = false,
   onLoadNew,
   onKeepMine,
@@ -31,6 +32,8 @@ export default function TacticsSaveStatus({
   parts: { roles: PartState; orders: PartState };
   conflict?: boolean;
   reason?: string | null;
+  /** False, når en etape gik i gang imens: valgene dér er væk, så "Dine valg er her stadig" passer ikke. */
+  choicesKept?: boolean;
   busy?: boolean;
   onLoadNew?: () => void;
   onKeepMine?: () => void;
@@ -61,9 +64,9 @@ export default function TacticsSaveStatus({
         })}
       </ul>
       {reason && <p className="text-3xs text-cz-danger">{reason}</p>}
-      <p className="text-3xs text-cz-3">
+      {(conflict || choicesKept) && <p className="text-3xs text-cz-3">
         {t(conflict ? "racePage.tactics.saveStatus.conflictNote" : "racePage.tactics.saveStatus.keptNote")}
-      </p>
+      </p>}
       {conflict && (
         <div className="flex flex-wrap gap-2 pt-0.5">
           <Button variant="secondary" size="sm" disabled={busy} onClick={onLoadNew}>

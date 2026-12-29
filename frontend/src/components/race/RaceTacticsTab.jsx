@@ -411,12 +411,12 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
 /** Ved et etapeskift: Kassér gælder alle etaper og kan stadig fortrydes; "sæt alle tilbage" gælder kun etapen. */
 const discardOnly = (note) => (note?.action === "discard" ? note : null);
 
-/** #8419: planlægningssidens "Gem og luk" bruger fanens eget gem, altid den nyeste udgave. @param {{ save: () => Promise<"stage_started" | undefined> }} props */
+/** #8419: planlægningssidens "Gem og luk" bruger fanens eget gem, altid den nyeste udgave. @param {{ save: (from?: unknown) => Promise<"stage_started" | undefined> }} props */
 function HostSave({ save }) {
   const hostRef = useContext(TacticsSaveRefContext);
   useEffect(() => {
     if (!hostRef) return undefined;
-    hostRef.current = save;
+    hostRef.current = () => save("host");
     return () => { hostRef.current = null; };
   }, [hostRef, save]);
   return null;
@@ -920,7 +920,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     if (status === "saved") setStatus("idle");
   }
 
-  async function save() {
+  /** @param {unknown} [from] "host" = telefonens spørgsmål "Gem og luk"; knapperne sender deres klik. */
+  async function save(from) {
     // Et ubesvaret spørgsmål om kaptajnen må ikke forsvinde i et gem: spilleren svarer først.
     const question = [...document.querySelectorAll('[data-testid="captain-how-long"]')].find((el) => el.getClientRects().length > 0); // tabel og telefon har hver sin vælger
     if (question) { question.scrollIntoView({ block: "center" }); /** @type {HTMLElement | null} */ (question.querySelector("button"))?.focus(); return; }
@@ -1015,9 +1016,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const savedNow = [...outcome.confirmedStages, ...outcome.ordersSaved];
     if (savedNow.length) setOrders(prev => prev ? { ...prev, savedStageNumbers: [...new Set([...prev.savedStageNumbers, ...savedNow])] } : prev);
     if (outcome.status !== "saved" || !Object.keys(bulkSnapshot).length) {
-      setSaveOutcome(outcome);
+      // I telefonens spørgsmål: valgene på den startede etape er væk, og blev intet gemt, siger beskeden heller ikke, at en del blev det.
+      const startedInAsk = started && from === "host";
+      setSaveOutcome({ ...outcome, startedInAsk });
       setErrorKey(started ? "stage_roles_stage_locked" : outcome.errorKey);
-      setStatus(outcome.status === "failed" ? "error" : outcome.status);
+      setStatus(outcome.status === "failed" || (startedInAsk && !savedNow.length) ? "error" : outcome.status);
       if (outcome.status === "saved") { setOpenRiderId(null); setOpenRoleRiderId(null); }
       return started ? "stage_started" : undefined; // etapens kladde er vaek, men ikke gemt: vaerten maa ikke tro, alt gik godt
     }
@@ -2003,7 +2006,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         )}
         {(status === "partial" || status === "conflict") && saveOutcome && (
           <TacticsSaveStatus t={t} parts={saveOutcome.parts} conflict={status === "conflict"} busy={saving} onLoadNew={loadNewAfterConflict} onKeepMine={keepMine}
-            reason={saveReason} />
+            reason={saveReason} choicesKept={!saveOutcome.startedInAsk} />
         )}
         {status === "idle" && reloadFailed && <p className="m-0 text-xs text-cz-danger">{t("racePage.tactics.loadError")}</p>}
         {status !== "error" && status !== "partial" && status !== "conflict" && <p className="m-0 text-xs text-cz-2">{tt(`footer.${footerLine}`)}</p>}
