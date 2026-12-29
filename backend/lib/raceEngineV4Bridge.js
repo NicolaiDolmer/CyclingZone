@@ -640,7 +640,6 @@ export function buildV4StageInput({
   hillySelection8799 = false, // #8799 (slukket): #7645-selektionen + #8189-afslutningen bag én kontakt
   letGoOrder7557 = false, // #7557 (slukket)
   breakawayHold6912 = false, // #6912 (slukket)
-  lateCatch6912 = null, attackEnergy7884 = null, // #6912 + #7884 (slukket)
   captainBunchSprint9895 = false, // #9895 (slukket)
   helperIfCaptainDropped5574 = false, // #5574 (slukket)
   ittNoDayRoll7726 = false, // #7726 (slukket)
@@ -692,8 +691,7 @@ export function buildV4StageInput({
       // legacy/orders_gc_v1 faar et uaendret kontekst-objekt.
       ...(isOrdersGcV2OrLater(rulesRevision) ? { rules_revision: rulesRevision } : {}),
       // #6912 (KUN s5_profiles_v3 + kontakten, SLUKKET): adapteren markerer managerens eget valg.
-      ...(breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision) ? { breakaway_hold_6912: true } : {}),
-      ...(lateCatch6912 && isS5ProfilesV3OrLater(rulesRevision) ? { late_catch_6912: true } : {}),
+      ...(breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision) ? { breakaway_hold_6912: true, late_catch_6912: true } : {}),
       // #9895 (KUN s5_profiles_v3 + kontakten, SLUKKET): adapteren sender spillerens gemte indsats som ordre for spurten.
       ...(captainBunchSprint9895 === true && isS5ProfilesV3OrLater(rulesRevision) ? { captain_bunch_sprint_9895: true } : {}),
       // #5574 (KUN s5_profiles_v3 + kontakten, SLUKKET): adapteren sender hjaelpernes "Hvis kaptajnen er sat".
@@ -749,9 +747,8 @@ export function buildV4StageInput({
     // #8799 (KUN s5_profiles_v3, SLUKKET): dalens selektion (#7645) og afslutningen efter dagens haardhed (#8189); kun for et loeb stemplet til app_config hilly_selection_8799 ved foerste etape.
     if (hillySelection8799 === true && isS5ProfilesV3OrLater(rulesRevision)) input.hilly_selection_8799 = true;
     // #6912 (KUN s5_profiles_v3, SLUKKET): udbrudsreglerne paa bjerg; kun for et loeb stemplet til kontakten ved foerste etape.
-    if (breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision)) input.breakaway_hold_6912 = true;
-    if (lateCatch6912 && isS5ProfilesV3OrLater(rulesRevision)) input.late_catch_6912 = lateCatch6912;
-    if (attackEnergy7884 && isS5ProfilesV3OrLater(rulesRevision)) input.attack_energy_7884 = attackEnergy7884;
+    // Samme kontakt (ejer 28/12): feltet holder udbruddet paa afstand og henter det sent i etapeloeb (mechanics/lateCatch6912.ts).
+    if (breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision)) Object.assign(input, { breakaway_hold_6912: true, late_catch_6912: true });
     // #9895 (KUN s5_profiles_v3, SLUKKET): kaptajnen i massespurten; kun for et etapeloeb stemplet til kontakten ved foerste etape.
     if (captainBunchSprint9895 === true && isS5ProfilesV3OrLater(rulesRevision)) input.captain_bunch_sprint_9895 = true;
     // #5574 (KUN s5_profiles_v3, SLUKKET): "Hvis kaptajnen er sat"; kun for et loeb stemplet til kontakten ved foerste etape.
@@ -763,7 +760,8 @@ export function buildV4StageInput({
     // #7855 (KUN s5_profiles_v3, SLUKKET): troejejagten i etapeplanen; kun for et loeb bundet til kontakten foer start.
     if (jerseyHunt7855 === true && isS5ProfilesV3OrLater(rulesRevision)) input.jersey_hunt_7855 = true;
     // #8828 (KUN s5_profiles_v3, SLUKKET): "Angrib paa"-stederne i etapeplanen; kun for et loeb stemplet til kontakten ved foerste etape.
-    if (longAttack7884 === true && isS5ProfilesV3OrLater(rulesRevision)) input.long_attack_7884 = true;
+    // Samme kontakt (ejer 28/12): prisen foelger rytterens niveau, feltets fart og hans kraefter (mechanics/longAttack7884.ts).
+    if (longAttack7884 === true && isS5ProfilesV3OrLater(rulesRevision)) Object.assign(input, { long_attack_7884: true, attack_energy_7884: true });
     // #7715 (KUN s5_profiles_v3, SLUKKET): hvem der er for traette til etapen; kun naar raceRunner har bundet kontakten til loebet.
     if (timeLimitFatigue7715 === true && isS5ProfilesV3OrLater(rulesRevision)) input.time_limit_fatigue_7715 = timeLimitFatigueSeverities7715({ riders: entrants, stageRow: stageProfile, revision: rulesRevision });
     if (dayForm6649 === true && isS5ProfilesV3OrLater(rulesRevision)) input.day_form_6649 = true;
@@ -854,7 +852,7 @@ export function createRaceEngineV4Adapter(modules) {
      *   omkring etapen. Udeladt = løbet er ukendt for M14.
      * @returns {{ranked: Array, incidents: Array, passages: object|null, timeline: object|null, v4Output: object}}
      */
-    simulateStage({ entrants, stageProfile, seedString, stageNumber, teamOrderRows = [], isStageRace = false, raceStages = null, squad = null, jerseyLeaders = null, rulesRevision = "legacy", gcStandings = null, formPeaks = true, dayForm6649 = false, breakawayCurve6912 = false, queenStageGap7236 = false, stagePlanDroppedFront7635 = false, splitAttackCause7640 = false, descentRegroupCap7644 = false, hillySelection8799 = false, letGoOrder7557 = false, breakawayHold6912 = false, lateCatch6912 = null, attackEnergy7884 = null, captainBunchSprint9895 = false, helperIfCaptainDropped5574 = false, dayWords7725 = false, ittNoDayRoll7726 = false, teamChase7730 = false, jerseyHunt7855 = false, longAttack7884 = false, timeLimitFatigue7715 = false }) {
+    simulateStage({ entrants, stageProfile, seedString, stageNumber, teamOrderRows = [], isStageRace = false, raceStages = null, squad = null, jerseyLeaders = null, rulesRevision = "legacy", gcStandings = null, formPeaks = true, dayForm6649 = false, breakawayCurve6912 = false, queenStageGap7236 = false, stagePlanDroppedFront7635 = false, splitAttackCause7640 = false, descentRegroupCap7644 = false, hillySelection8799 = false, letGoOrder7557 = false, breakawayHold6912 = false, captainBunchSprint9895 = false, helperIfCaptainDropped5574 = false, dayWords7725 = false, ittNoDayRoll7726 = false, teamChase7730 = false, jerseyHunt7855 = false, longAttack7884 = false, timeLimitFatigue7715 = false }) {
       if (!Array.isArray(entrants) || entrants.length === 0) {
         throw new Error("raceEngineV4Bridge: entrants kraeves (tomt startfelt)");
       }
@@ -862,7 +860,7 @@ export function createRaceEngineV4Adapter(modules) {
         throw new Error("raceEngineV4Bridge: seedString (streng) kraeves");
       }
       const input = buildV4StageInput({
-        modules, entrants, stageProfile, seedString, stageNumber, teamOrderRows, isStageRace, raceStages, squad, jerseyLeaders, rulesRevision, gcStandings, formPeaks, dayForm6649, breakawayCurve6912, queenStageGap7236, stagePlanDroppedFront7635, splitAttackCause7640, descentRegroupCap7644, hillySelection8799, letGoOrder7557, breakawayHold6912, lateCatch6912, attackEnergy7884, captainBunchSprint9895, helperIfCaptainDropped5574, ittNoDayRoll7726, teamChase7730, jerseyHunt7855, longAttack7884, timeLimitFatigue7715,
+        modules, entrants, stageProfile, seedString, stageNumber, teamOrderRows, isStageRace, raceStages, squad, jerseyLeaders, rulesRevision, gcStandings, formPeaks, dayForm6649, breakawayCurve6912, queenStageGap7236, stagePlanDroppedFront7635, splitAttackCause7640, descentRegroupCap7644, hillySelection8799, letGoOrder7557, breakawayHold6912, captainBunchSprint9895, helperIfCaptainDropped5574, ittNoDayRoll7726, teamChase7730, jerseyHunt7855, longAttack7884, timeLimitFatigue7715,
       });
       // #5577: med trace, når kernen har den (#5578), så fortællingen får
       // motorens egen dom over udbruddet. `output` er byte-identisk med

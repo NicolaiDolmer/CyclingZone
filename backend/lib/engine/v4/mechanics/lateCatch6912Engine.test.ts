@@ -2,7 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { LATE_TEST_6912, TEAMS_6912, holdStageInput6912, runHoldStage6912, type HoldRunOptions } from "../testUtils/holdField6912.ts";
-import { lateCatchStartKm } from "./lateCatch6912.ts";
+import { lateCatchForRace, lateCatchOf, lateCatchStartKm, type LateCatchTuning } from "./lateCatch6912.ts";
+import { stageInputForRulesRevision } from "../s5Profiles.ts";
+import { LATE_CATCH_6912_TUNING } from "../tuning.ts";
 import { simulateStageV4 } from "../index.ts";
 import type { StageOutput } from "../types.ts";
 
@@ -77,4 +79,13 @@ test("udbruddet faar aldrig mere forspring, end loftet giver plads til, foer jag
       if (favourites) assert.ok(favourites.gap_seconds - front <= late.capSeconds + 60, `${profileType} ${seed} km ${s.km}: ${favourites.gap_seconds - front}`);
     }
   }
+});
+
+test("motorens egne tal: true er konstanten, og en etape med egne graenser arver aldrig ugeloebenes", () => {
+  const { route } = holdStageInput6912({ seed: "s0", profileType: "mountain" });
+  const of = (profile_type: "medium_mountain" | "mountain") => lateCatchOf(stageInputForRulesRevision({ ...holdStageInput6912({ seed: "s0", profileType: "mountain" }), route: { ...route, profile_type, finale_type: "long_climb" }, late_catch_6912: true }))!;
+  assert.equal(of("mountain"), LATE_CATCH_6912_TUNING);
+  const start = (t: LateCatchTuning, stages: number) => { const race = lateCatchForRace(t, stages); return race.startByKey?.["mountain"] ?? race.startSeconds; };
+  assert.equal(start(of("medium_mountain"), 7), start(of("medium_mountain"), 21));
+  assert.notEqual(start(of("mountain"), 7), start(of("mountain"), 21));
 });

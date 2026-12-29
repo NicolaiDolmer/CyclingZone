@@ -13,9 +13,9 @@
 // Tilsluttet via stagePlanEngine.ts (afsaet, hentet, hold til toppen) og segmentLoop.ts (tillaegget
 // og reservens pris), kun for et loeb stemplet til kontakten ved foerste etape (longAttack7884Flag.js).
 
-import type { RaceGroup, RouteV2 } from "../types.ts";
+import type { RaceGroup, RouteV2, StageInput } from "../types.ts";
 import { splitGroup } from "../groups.ts";
-import { LONG_ATTACK_7884_TUNING, PHYSIOLOGY_WPRIME_DRAIN_TUNING } from "../tuning.ts";
+import { ATTACK_ENERGY_7884_TUNING, LONG_ATTACK_7884_TUNING, PHYSIOLOGY_WPRIME_DRAIN_TUNING } from "../tuning.ts";
 
 export type LongAttack7884Tuning = { cpBonus: number; reserveSharePerHour: number };
 
@@ -64,6 +64,11 @@ export function longAttackStep7884(
 
 /** Ejer 28/12: prisen foelger rytterens niveau, feltets fart og de kraefter, der er tilbage. */
 export type AttackEnergy7884 = { gain: number; cap: number; drain: number };
+
+/** Etapens tal for angrebet: motorens egne, eller proevens. Null naar kontakten er slukket. */
+export function attackEnergyOf(input: Pick<StageInput, "attack_energy_7884">): AttackEnergy7884 | null {
+  return input.attack_energy_7884 === true ? ATTACK_ENERGY_7884_TUNING : input.attack_energy_7884 ?? null;
+}
 
 /**
  * Hvor haardt han maa koere for at komme vaek fra feltet paa stykket, og hvad det koster af reserven. Han vil

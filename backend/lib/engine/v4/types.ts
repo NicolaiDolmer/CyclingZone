@@ -253,10 +253,11 @@ export type StageInput = {
   day_form_6649?: true | null;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): forspringskurven (mechanics/breakawayCurve6912.ts). Udeladt = som foer.
   breakaway_curve_6912?: true | null;
+  // De to naeste: broen saetter kun true (motorens egne konstanter i tuning.ts); egne tal er kun til proever og maalinger.
   // #7884 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): prisen for et angreb fra et valgt sted (mechanics/longAttack7884.ts).
-  attack_energy_7884?: import("./mechanics/longAttack7884.ts").AttackEnergy7884 | null;
+  attack_energy_7884?: true | import("./mechanics/longAttack7884.ts").AttackEnergy7884 | null;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): udbruddet holdes paa afstand og hentes sent (mechanics/lateCatch6912.ts).
-  late_catch_6912?: import("./mechanics/lateCatch6912.ts").LateCatchTuning | null;
+  late_catch_6912?: true | import("./mechanics/lateCatch6912.ts").LateCatchTuning | null;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): udbrudsreglerne paa bjerg (mechanics/breakawayHold6912.ts).
   // Broen saetter kun true; delene hver for sig er kun til proever og maalinger. Udeladt = som foer.
   breakaway_hold_6912?: true | import("./mechanics/breakawayHold6912.ts").HoldParts6912 | null;

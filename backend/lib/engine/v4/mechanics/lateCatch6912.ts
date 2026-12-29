@@ -7,7 +7,8 @@
 // En managers Jag (ejer 28/12): holdet koerer forrest og holder udbruddet kortere, og det bliver hentet sent, hvis
 // kraefterne raekker. Det koster kraefter hele vejen, og flere hold holder det kortere og henter hurtigere.
 // REN: ingen IO, ingen rng.
-import type { ProfileType, RaceGroup, RouteV2 } from "../types.ts";
+import type { ProfileType, RaceGroup, RouteV2, StageInput } from "../types.ts";
+import { LATE_CATCH_6912_TUNING } from "../tuning.ts";
 import { compareIds } from "../../../compareIds.ts";
 import { finalClimbStartIndex } from "./mountainSelection.ts";
 
@@ -44,6 +45,11 @@ export type LateCatchTuning = {
   maxClosePerKm: number; // saa mange sekunder pr. km kan en gruppe hoejst hente paa de forreste, uanset hvem der jager
   dangerFloor: number; // farligt udbrud: aldrig over snoren, men heller ikke hentet under dette
 };
+
+/** Etapens tal for jagten: motorens egne, eller proevens. Null naar kontakten er slukket. */
+export function lateCatchOf(input: Pick<StageInput, "late_catch_6912">): LateCatchTuning | null {
+  return input.late_catch_6912 === true ? LATE_CATCH_6912_TUNING : input.late_catch_6912 ?? null;
+}
 
 const GRAND_TOUR_STAGES = 15; // saa mange etaper har et stort etapeloeb mindst
 const FLOOR_BREAK_SHARE = 0.6; // sprinterholdenes sidste jagt mod et udbrud med kraften 1
