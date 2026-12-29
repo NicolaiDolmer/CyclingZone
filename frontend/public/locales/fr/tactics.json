@@ -198,7 +198,9 @@
     "moved": "Quand tu enregistres, son attaque part du pied de la montée et non plus du sommet.",
     "gone": "Quand tu enregistres, il perd son ancienne attaque depuis le sommet d'une montée. Choisis un nouvel endroit.",
     "movedStages": "Quand tu enregistres, son attaque part du pied de la montée et non plus du sommet. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
-    "goneStages": "Quand tu enregistres, il perd son ancienne attaque depuis le sommet d'une montée. Choisis un nouvel endroit. {count, plural, one {Étape {stages}} other {Étapes {stages}}}."
+    "goneStages": "Quand tu enregistres, il perd son ancienne attaque depuis le sommet d'une montée. Choisis un nouvel endroit. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
+    "rolePlan": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle et garde son attaque.",
+    "rolePlanStages": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle et garde son attaque. {count, plural, one {Étape {stages}} other {Étapes {stages}}}."
   },
   "ifCaptain5574": {
     "label": "Si le leader est lâché",

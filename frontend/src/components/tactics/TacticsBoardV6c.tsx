@@ -176,7 +176,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
       name: r.name || "—",
       chosen: { key: a.value, label, price: place || a.value === ATTACK_OLD ? attackPrice : null, note: place ? t("attack7884.rule") : stay ? `${t("attack7884.stayNote")}.` : null, cleared: a.value === ATTACK_SELF },
       showCleared: a.self,
-      top: [...(a.value === ATTACK_OLD ? [{ key: ATTACK_OLD, label, sub: null }] : []), { key: ATTACK_SELF, label: self, sub: a.self ? t("attack7884.selfNote") : null }, ...(a.self ? [{ key: ATTACK_STAY, label: t("attack7884.stay"), sub: t("attack7884.stayNote") }] : [])],
+      top: [...(a.value === ATTACK_OLD ? [{ key: ATTACK_OLD, label, sub: null }] : []), { key: a.self || a.value === ATTACK_SELF ? ATTACK_SELF : ATTACK_REMOVE, label: self, sub: a.self ? t("attack7884.selfNote") : null }, ...(a.self ? [{ key: ATTACK_STAY, label: t("attack7884.stay"), sub: t("attack7884.stayNote") }] : [])],
       places: a.places.map((p) => ({ key: p.key, label: placeTitle(p), category: p.facts.category ?? null, km: t(p.kind === "finale" ? "when7417.km" : "attack7884.factFoot", { km: p.facts.foot_km }), reason: a.blocked.has(p.key) ? t("attack7884.blocked") : null })),
       placesLabel: t("attack7884.fromPlace"),
       price: attackPrice,
@@ -252,7 +252,8 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
       routeMatch: r.routeMatch,
       timeLimitMark: r.timeLimitMark,
       today: [...r.today.map((x) => todayText(x, r.attack?.places)), stayToday(r), r.ifCaptain?.own ? t("ifCaptain5574.today") : null].filter(Boolean).join(" · "), // #7884, #5574
-      orderNotes: [attackToday(r), r.ifCaptain?.own ? t("ifCaptain5574.today") : null].filter((x) => x !== null),
+      orderNotes: [attackPlaceOf(r)?.kind === "finale" ? null : attackToday(r), // et angreb på de sidste 10 km står i sin kolonne
+         r.ifCaptain?.own ? t("ifCaptain5574.today") : null].filter((x) => x !== null),
       effort: level(false),
       effortMobile: level(true),
       effortPhone: r.abandoned ? <span className="text-xs text-cz-2">{r.today.map((x) => todayText(x)).join(" · ")}</span> : level(false, true), // #8386: telefonlisten viser kun Easy, Normal, Hard; opgaveteksten staar i arket

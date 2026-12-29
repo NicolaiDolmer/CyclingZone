@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { attackPlaceKey7884, planWithoutAttack7884 } from "../components/tactics/longAttack7884Model.ts";
-import { movedAttacks7884, orderForRoles9993, replacedStages9993, shownOrder9993, writeShown9993, type StageRoles9993 } from "./roleChangePlans9993.ts";
+import { attackKept7884, movedAttacks7884, orderForRoles9993, replacedStages9993, shownOrder9993, writeShown9993, type StageRoles9993 } from "./roleChangePlans9993.ts";
 import { planRole, suggestStagePlan, validateStagePlanLegs, type StagePlanLeg, type StagePlanRoute } from "../components/race/StagePlanModel.ts";
 import { runTacticsSave, type TacticsSaveDeps, type TacticsSavePlan } from "./tacticsSaveFlow.ts";
 
@@ -93,8 +93,11 @@ test("#7884: et gammelt angreb fra toppen flyttes til foden, rolle og plan passe
   // Passer resten af planen heller ikke til rollen, er det rollens forslag og rollens note.
   const leading = order(row("a", [{ task: "ride_for_result" }, { task: "attack", from: { at: "kom", kom_index: 0 } }]));
   const helper = orderForRoles9993(leading, stage({ a: "helper", b: "free_role" }, HIGH, places));
-  assert.deepEqual(movedAttacks7884({ 2: leading }, { 2: helper }, "a"), { moved: [], gone: [] });
+  // Angrebet følger med op i rollens plan, og det er flyttet til foden: begge dele siges.
+  assert.deepEqual(movedAttacks7884({ 2: leading }, { 2: helper }, "a"), { moved: [2], gone: [] });
   assert.deepEqual(replacedStages9993({ 2: leading }, { 2: helper }, "a").plan, [2]);
+  assert.equal(attackKept7884({ 2: helper }, "a", 2), true);
+  assert.equal(attackKept7884({ 2: noPlace }, "a", 2), false);
 });
 
 test("en modsætning, som rolleskiftet skaber, løses; en gammel røres ikke", () => {

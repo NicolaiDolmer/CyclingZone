@@ -219,6 +219,61 @@ test("#7884: angrebet står i rutens rækkefølge, og hverken let, normal eller 
   await expect(today(panel, orders, phone)).toContainText("Bliver i ly · Angriber på Col du Granier · Kører roligt i mål");
   await expect(today(panel, orders, phone)).toContainText("Meget hård dag");
   await expect(lit).toHaveCount(0);
+  // Et tryk får svar på knappen, angrebet bliver stående, og et nyt tryk giver planen igen.
+  const effort = (name: string) => today(panel, orders, phone).getByRole("button", { name: new RegExp(`^${name}`) });
+  await effort("Normal").click();
+  await expect(lit).toHaveText(/^Normal/);
+  await expect(today(panel, orders, phone)).toContainText("Kører for et resultat · Angriber på Col du Granier");
+  await shot(page, "normal-med-angreb", phone);
+  await page.waitForTimeout(450); // længere end et dobbelttryk
+  await effort("Normal").click();
+  await expect(lit).toHaveCount(0);
+  await expect(today(panel, orders, phone)).toContainText("Bliver i ly · Angriber på Col du Granier · Kører roligt i mål");
+  // "Let" er det, han gør i forvejen. Også det tryk skal kunne ses og fjernes.
+  await effort("Let").click();
+  await expect(lit).toHaveText(/^Let/);
+  await page.waitForTimeout(450); // længere end et dobbelttryk
+  await effort("Let").click();
+  await expect(lit).toHaveCount(0);
+});
+
+test("#7884: angriber en udbrudsjæger hele dagen, er det hans ene angreb, og et nyt tryk giver stedet igen", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page);
+  const orders = await openRider(page, panel, phone, "r3");
+  await opener(orders, phone).click();
+  await choice(orders, "climb:3").click();
+  const line = today(panel, orders, phone, "r3");
+  await expect(line).toContainText("Angriber på Mont Salève");
+  const hard = line.getByRole("button", { name: /^Hård/ });
+  await hard.click();
+  await expect(line).not.toContainText("Mont Salève");
+  await expect(hard).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(450); // længere end et dobbelttryk
+  await hard.click();
+  await expect(line).toContainText("Angriber på Mont Salève");
+  await page.waitForTimeout(450); // længere end et dobbelttryk
+  await hard.click();
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  const mine = saved.at(-1)?.riders.find((r) => r.rider_id === "r3");
+  expect(mine?.plan).toEqual([{ task: "attack" }]);
+  expect(mine?.long_attack_route_7884).toBeUndefined();
+});
+
+test("#7884: opgaven under et angreb på de sidste 10 km ændres ikke af et valg i et andet felt", async ({ page }) => {
+  const plan: Leg[] = [{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }, { task: "ride_in", from: { at: "final_km" } }];
+  const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan }, ...PLAN.riders.slice(1)] } });
+  const orders = await openRider(page, panel, phone, "r1");
+  await opener(orders, phone).click();
+  await choice(orders, "finale").click();
+  await orders.getByRole("button", { name: /^Til de sidste 10 km/i }).filter({ hasText: /Følg angrebene/ }).first().click();
+  await orders.locator('[data-task-choice="ride_for_result"]').click();
+  if (phone) await orders.getByRole("button", { name: /^Fjern: / }).click();
+  else { await opener(orders, phone).click(); await choice(orders, "self").click(); }
+  await expect(today(panel, orders, phone)).toContainText("Kører for et resultat · Kører roligt i mål");
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan).toEqual([plan[0], { task: "ride_for_result", from: { at: "kom", kom_index: 0 } }, plan[2]]);
 });
 
 test("#7884: et angreb på de sidste 10 km er opgaven dér, og den gamle opgave kommer igen", async ({ page }) => {
@@ -257,7 +312,7 @@ test("#7884: en hjælper uden egne opgaver står igen uden plan, når angrebet f
   await choice(orders, "climb:3").click();
   await expect(today(panel, orders, phone, "r2")).toContainText("Angriber på Mont Salève");
   if (phone) { await orders.getByRole("button", { name: /^Fjern: / }).click(); await expect(orders.getByText("Bliv i feltet", { exact: true })).toBeVisible(); }
-  else { await opener(orders, phone).click(); await choice(orders, "self").click(); await expect(opener(orders, phone)).toContainText("Rytteren vælger selv"); }
+  else { await opener(orders, phone).click(); await choice(orders, "remove").click(); await expect(opener(orders, phone)).toContainText("Bliv i feltet"); }
   await opener(orders, phone).click();
   await expect(choice(orders, "stay"), "han har ingen plan, så han kan stadig vælge selv").toBeVisible();
 });
@@ -283,6 +338,23 @@ test("#7884: holdplanen Etapesejr angriber fra foden med det samme, også når d
   await expect(today(panel, orders, phone)).toContainText("Bliver i ly · Angriber på Mont Salève");
   await expect(page.getByText(/ved foden af stigningen/)).toHaveCount(0);
   await expect(orders.getByRole("button", { name: /Følg holdets plan/ })).toHaveCount(0);
+});
+
+test("#7884: \"Bliv i feltet\" kommer igen, når spilleren har prøvet Etapesejr og vælger en anden holdplan", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan: FOLLOW, stay_in_bunch_7884: true }, ...PLAN.riders.slice(1)] } });
+  const pick = async (kind: string) => {
+    if (phone) await page.getByTestId("tactics-phone-plan-field").click();
+    await page.getByTestId(`team-plan-${kind}`).locator("visible=true").click();
+  };
+  await pick("stage");
+  await pick("gc");
+  const orders = await openRider(page, panel, phone, "r1");
+  await expect(today(panel, orders, phone)).toContainText("Bliver i feltet");
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  const mine = saved.at(-1)?.riders.find((r) => r.rider_id === "r1");
+  expect(mine?.stay_in_bunch_7884).toBe(true);
+  expect(mine?.plan?.some((leg) => leg.task === "attack")).toBe(false);
 });
 
 test("#7884: en hjælper med opgaver angriber aldrig selv, så han får kun stederne", async ({ page }) => {

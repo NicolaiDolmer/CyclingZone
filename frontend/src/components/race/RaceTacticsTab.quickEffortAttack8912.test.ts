@@ -20,8 +20,8 @@ function handlerBody(name: string): string {
 
 test("onQuickEffort lægger angrebsstedet på igen", () => {
   const body = handlerBody("onQuickEffort");
-  assert.match(body, /attackPlace \? planWithAttack7884\(next, attackPlace, planRoute\) : null/);
-  assert.match(body, /setRiderPlan7884\(o, id, withAttack\)/);
+  assert.match(body, /attackPlace && !oldAttack7884\(next\) \? planWithAttack7884\(next, attackPlace, planRoute\) : null/);
+  assert.match(body, /attackPlace \? setRiderPlan7884\(o, id, withAttack \?\? next\)/);
 });
 
 test("onQuickEffort falder tilbage til den rene plan, når stedet ikke passer", () => {

@@ -198,7 +198,9 @@
     "moved": "When you save, his attack starts at the foot of the climb instead of at the top.",
     "gone": "When you save, he loses his old attack from the top of a climb. Pick a new place for it.",
     "movedStages": "When you save, his attack starts at the foot of the climb instead of at the top. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
-    "goneStages": "When you save, he loses his old attack from the top of a climb. Pick a new place for it. {count, plural, one {Stage {stages}} other {Stages {stages}}}."
+    "goneStages": "When you save, he loses his old attack from the top of a climb. Pick a new place for it. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
+    "rolePlan": "His old task doesn't fit this role. He gets the role's suggested plan and keeps his attack.",
+    "rolePlanStages": "His old task doesn't fit this role. He gets the role's suggested plan and keeps his attack. {count, plural, one {Stage {stages}} other {Stages {stages}}}."
   },
   "ifCaptain5574": {
     "label": "If the captain is dropped",

@@ -198,7 +198,9 @@
     "moved": "Al guardar, su ataque empieza al pie de la subida y no en la cima.",
     "gone": "Al guardar, pierde su antiguo ataque desde la cima de una subida. Elige un nuevo punto.",
     "movedStages": "Al guardar, su ataque empieza al pie de la subida y no en la cima. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
-    "goneStages": "Al guardar, pierde su antiguo ataque desde la cima de una subida. Elige un nuevo punto. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}."
+    "goneStages": "Al guardar, pierde su antiguo ataque desde la cima de una subida. Elige un nuevo punto. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "rolePlan": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol y mantiene su ataque.",
+    "rolePlanStages": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol y mantiene su ataque. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}."
   },
   "ifCaptain5574": {
     "label": "Si el jefe de filas se descuelga",

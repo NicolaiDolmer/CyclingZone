@@ -1,7 +1,7 @@
 // #7884 · Fjernes et angreb igen, står rytteren, som han gjorde før det blev valgt.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attackMemoryHolds, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884 } from "./attackMemory7884.ts";
+import { afterEdit7884, attackMemoryFor, attackMemoryHolds, keepAttackMemory, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884 } from "./attackMemory7884.ts";
 import { STAY_IN_BUNCH_7884_FIELD } from "./stayInBunch7884.ts";
 import type { StagePlanLeg } from "../race/StagePlanModel.ts";
 
@@ -46,4 +46,16 @@ test("opgaven, som angrebet på de sidste 10 km dækker, kommer igen, også når
   const same: StagePlanLeg[] = [{ task: "ride_for_result" }];
   assert.equal(planUnderAttack7884(same, memory), same);
   assert.equal(planUnderAttack7884(same, null), same);
+});
+
+test("hver plan har sin egen hukommelse, så et fortrudt valg finder den igen", () => {
+  const before = { rider_id: "a", plan: BASE };
+  const first = rememberAttack7884({ memory: null, row: before, plan: finale, base: BASE });
+  const other = [{ task: "follow_moves" }, { task: "attack", from: { at: "finale" } }];
+  const list = keepAttackMemory(keepAttackMemory([], first), afterEdit7884(other, [{ task: "follow_moves" }, BASE[1]]));
+  assert.deepEqual(attackMemoryFor(list, { plan: other })?.last, BASE[1]);
+  assert.equal(attackMemoryFor(list, { plan: finale }), first);
+  assert.equal(attackMemoryFor(list, { plan: climb }), null);
+  assert.equal(attackMemoryFor(undefined, { plan: climb }), null);
+  assert.equal(keepAttackMemory(list, { ...first, last: null }).length, 2, "den nyeste for samme plan gælder");
 });

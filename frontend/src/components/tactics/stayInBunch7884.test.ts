@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { STAY_IN_BUNCH_7884_FIELD as SERVER_FIELD } from "../../../../backend/lib/stayInBunch7884.js";
 import {
-  STAY_IN_BUNCH_7884_FIELD, STAY_OFF, copyStay7884, hasStay7884, mayAttackSelf7884, orderWithoutStay7884, setStay7884, stayClosedByFill7884,
+  STAY_IN_BUNCH_7884_FIELD, STAY_OFF, carryStay7884, copyStay7884, hasStay7884, mayAttackSelf7884, orderWithoutStay7884, setStay7884, stayClosedByFill7884,
 } from "./stayInBunch7884.ts";
 import { sameStageOrder7864, tacticsOrderPayload7864 } from "../../lib/tacticsOrderPayload7864.ts";
 import { withoutRoadOrders } from "../../lib/tacticsProfileGate.ts";
@@ -75,4 +75,18 @@ test("#7884 har løbet ikke reglen, forsvinder valget ikke i stilhed", () => {
   assert.equal(stayClosedByFill7884({ receipt: {}, readback: { orderCtx: { ownLateAttack7884: null } } }), true);
   assert.equal(stayClosedByFill7884({ receipt: {}, readback: { orderCtx: { ownLateAttack7884: [2] } } }), false);
   assert.equal(stayClosedByFill7884({ receipt: {}, readback: null }), false);
+});
+
+test("#7884 prøver spilleren flere holdplaner, kommer Bliv i feltet igen, når planen ikke længere giver ham et angreb", () => {
+  const attack = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "finale" } }], calm = [{ task: "stay_sheltered" }];
+  const stay = { [STAY_IN_BUNCH_7884_FIELD]: true };
+  const start = { riders: [{ rider_id: "a", plan: calm, ...stay }, { rider_id: "b", plan: calm }] };
+  const one = carryStay7884(start, [], { riders: [{ rider_id: "a", plan: attack }, { rider_id: "b", plan: calm }] });
+  assert.deepEqual(one.hidden, ["a"]);
+  assert.equal(hasStay7884(one.order.riders[0]), false);
+  const back = { riders: [{ rider_id: "a", plan: calm }, { rider_id: "b", plan: calm }] };
+  const two = carryStay7884(one.order, one.hidden, back);
+  assert.deepEqual([hasStay7884(two.order.riders[0]), hasStay7884(two.order.riders[1]), two.hidden], [true, false, []]);
+  // Har spilleren selv fjernet angrebet imens, er det hans valg, der gælder.
+  assert.equal(carryStay7884(back, one.hidden, back).order, back);
 });

@@ -100,25 +100,33 @@ export function replacedStages9993(own: Record<string, Order>, shown: Record<str
     const a = rowOf(shown[sn]), b = rowOf(own[sn]);
     return a !== b && a?.[key] !== b?.[key];
   }).sort((a, b) => a - b);
-  const attacks = movedAttacks7884(own, shown, riderId);
-  const plan = changed("plan").filter((sn) => !attacks.moved.includes(sn) && !attacks.gone.includes(sn));
+  const plan = changed("plan").filter((sn) => !onlyAttackMoved(legsOfRider(own[sn], riderId), legsOfRider(shown[sn], riderId)));
   const only = (key: string) => changed(key).filter((sn) => !plan.includes(sn));
   return { plan, breakaway: only("try_break"), leadout: only("leadout") };
 }
 
+const legsOfRider = (order: Order | undefined, riderId: string) => order?.riders?.find((r) => r.rider_id === riderId)?.plan as StagePlanLeg[] | undefined;
+const fromTop = (legs: readonly StagePlanLeg[]) => legs.some((leg, i) => i > 0 && leg.task === "attack" && leg.from?.at === "kom");
+/** Er det gamle angreb fra en top det eneste, der er ændret? */
+function onlyAttackMoved(before: StagePlanLeg[] | undefined, after: StagePlanLeg[] | undefined): boolean {
+  const rest = (legs: readonly StagePlanLeg[]) => JSON.stringify(planWithoutOldAttack7884(planWithoutAttack7884(legs), "stay_sheltered"));
+  return Array.isArray(before) && Array.isArray(after) && fromTop(before) && rest(before) === rest(after);
+}
+
+/** #7884: har rytteren et angreb fra et sted på etapen? Så beholdt han det, da han fik rollens forslag. */
+export const attackKept7884 = (shown: Record<string, Order>, riderId: string, stage: number): boolean => attackPlaceKey7884(legsOfRider(shown[stage], riderId) ?? null) !== null;
+
 /**
  * #7884: etaperne, hvor hans gamle angreb fra en top er flyttet til foden (`moved`), eller ikke kunne ligge
- * der, så han kører resten af planen uden (`gone`). Fik han rollens forslag i stedet, er det rollens note.
+ * der, så han kører resten af planen uden (`gone`). Fik han rollens forslag uden et angreb, er det rollens note.
  */
 export function movedAttacks7884(own: Record<string, Order>, shown: Record<string, Order>, riderId: string): { moved: number[]; gone: number[] } {
   const moved: number[] = [], gone: number[] = [];
-  const legsOf = (order?: Order) => order?.riders?.find((r) => r.rider_id === riderId)?.plan as StagePlanLeg[] | undefined;
-  const rest = (legs: readonly StagePlanLeg[]) => JSON.stringify(planWithoutOldAttack7884(planWithoutAttack7884(legs), "stay_sheltered"));
   for (const sn of Object.keys(shown).map(Number).sort((a, b) => a - b)) {
-    const before = legsOf(own[sn]), after = legsOf(shown[sn]);
-    if (before === after || !Array.isArray(before) || !Array.isArray(after)) continue;
-    if (!before.some((leg, i) => i > 0 && leg.task === "attack" && leg.from?.at === "kom") || rest(before) !== rest(after)) continue;
-    (attackPlaceKey7884(after) === null ? gone : moved).push(sn);
+    const before = legsOfRider(own[sn], riderId), after = legsOfRider(shown[sn], riderId);
+    if (before === after || !Array.isArray(before) || !Array.isArray(after) || !fromTop(before)) continue;
+    if (attackPlaceKey7884(after) !== null) moved.push(sn);
+    else if (onlyAttackMoved(before, after)) gone.push(sn);
   }
   return { moved, gone };
 }

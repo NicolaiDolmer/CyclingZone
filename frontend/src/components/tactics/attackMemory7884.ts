@@ -22,6 +22,12 @@ export function attackMemoryHolds(memory: AttackMemory7884 | null | undefined, r
   return !!memory && !!row && key((row as Row).plan) === memory.result;
 }
 
+/** Hver plan har sin egen hukommelse, så et fortrudt valg finder den igen. Den nyeste først. */
+export const attackMemoryFor = (list: readonly AttackMemory7884[] | null | undefined, row: object | null | undefined): AttackMemory7884 | null =>
+  list?.find((memory) => attackMemoryHolds(memory, row)) ?? null;
+export const keepAttackMemory = (list: readonly AttackMemory7884[] | null | undefined, memory: AttackMemory7884): AttackMemory7884[] =>
+  [memory, ...(list ?? []).filter((m) => m.result !== memory.result)].slice(0, 20);
+
 /** Det, der skal huskes, når planen får et angreb. `base` er planen uden angrebet. */
 export function rememberAttack7884({ memory, row, plan, base }: { memory: AttackMemory7884 | null | undefined; row: object; plan: unknown; base: readonly StagePlanLeg[] }): AttackMemory7884 {
   const before = row as Row;
@@ -33,8 +39,8 @@ export function rememberAttack7884({ memory, row, plan, base }: { memory: Attack
 }
 
 /** Er resten af planen ændret under et angreb på de sidste 10 km, er kun den dækkede opgave værd at huske. */
-export function afterEdit7884(plan: unknown, base: readonly StagePlanLeg[], fallback: StagePlanLeg | null): AttackMemory7884 {
-  return { row: null, result: key(plan), last: base.find((leg) => leg.from?.at === "final_km") ?? fallback };
+export function afterEdit7884(plan: unknown, base: readonly StagePlanLeg[]): AttackMemory7884 {
+  return { row: null, result: key(plan), last: base.find((leg) => leg.from?.at === "final_km") ?? null };
 }
 
 /** Rækken fra før angrebet, eller null. Låsen og "eget løb" (#5574) er, som de er nu. */

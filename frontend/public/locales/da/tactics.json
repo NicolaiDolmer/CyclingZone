@@ -198,7 +198,9 @@
     "moved": "Når du gemmer, begynder hans angreb ved foden af stigningen i stedet for på toppen.",
     "gone": "Når du gemmer, mister han sit gamle angreb fra toppen af en stigning. Vælg et nyt sted til det.",
     "movedStages": "Når du gemmer, begynder hans angreb ved foden af stigningen i stedet for på toppen. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
-    "goneStages": "Når du gemmer, mister han sit gamle angreb fra toppen af en stigning. Vælg et nyt sted til det. {count, plural, one {Etape {stages}} other {Etape {stages}}}."
+    "goneStages": "Når du gemmer, mister han sit gamle angreb fra toppen af en stigning. Vælg et nyt sted til det. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
+    "rolePlan": "Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan og beholder sit angreb.",
+    "rolePlanStages": "Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan og beholder sit angreb. {count, plural, one {Etape {stages}} other {Etape {stages}}}."
   },
   "ifCaptain5574": {
     "label": "Hvis kaptajnen er sat",

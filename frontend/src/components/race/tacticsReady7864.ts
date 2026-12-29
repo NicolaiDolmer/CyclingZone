@@ -11,7 +11,7 @@ export type TeamPlanOrder = { riders?: TeamPlanRow[] } & Record<string, unknown>
 type TacticsRole = StagePlanRole | 'luxury_helper';
 export type TeamPlanRoleChange = { riderId: string; role: TacticsRole };
 export type TeamPlanResult = { kind: TeamPlanKind; target: TeamPlanRider | null; order: TeamPlanOrder & { riders: TeamPlanRow[] }; roles: Record<string, StagePlanRole>; roleChanges: TeamPlanRoleChange[]; editableRiderIds: string[]; sourceRoles: Record<string,TacticsRole> };
-export type TeamPlanChoice = {raceId:string;stage:number;kind:TeamPlanKind;fingerprint:string;sourceRoles:Record<string,TacticsRole>;/** Rytteren, spilleren valgte i kortet. */pickedId?:string|null};
+export type TeamPlanChoice = {raceId:string;stage:number;kind:TeamPlanKind;fingerprint:string;sourceRoles:Record<string,TacticsRole>;/** Rytteren, spilleren valgte i kortet. */pickedId?:string|null;/** #7884: ryttere, hvis "Bliv i feltet" planens angreb dækker. */hiddenStays?:string[]};
 export const TEAM_PLAN_KINDS: readonly TeamPlanKind[] = ['gc', 'stage', 'sprint', 'break', 'save'];
 export const TACTICS_READY_FLAG = 'tactics_ready_7864';
 

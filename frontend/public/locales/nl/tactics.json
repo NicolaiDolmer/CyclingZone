@@ -198,7 +198,9 @@
     "moved": "Als je opslaat, begint zijn aanval aan de voet van de klim in plaats van op de top.",
     "gone": "Als je opslaat, verliest hij zijn oude aanval vanaf de top van een klim. Kies een nieuwe plek.",
     "movedStages": "Als je opslaat, begint zijn aanval aan de voet van de klim in plaats van op de top. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
-    "goneStages": "Als je opslaat, verliest hij zijn oude aanval vanaf de top van een klim. Kies een nieuwe plek. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}."
+    "goneStages": "Als je opslaat, verliest hij zijn oude aanval vanaf de top van een klim. Kies een nieuwe plek. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
+    "rolePlan": "Zijn oude taak past niet bij deze rol. Hij krijgt het voorgestelde plan van de rol en houdt zijn aanval.",
+    "rolePlanStages": "Zijn oude taak past niet bij deze rol. Hij krijgt het voorgestelde plan van de rol en houdt zijn aanval. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}."
   },
   "ifCaptain5574": {
     "label": "Als de kopman gelost is",

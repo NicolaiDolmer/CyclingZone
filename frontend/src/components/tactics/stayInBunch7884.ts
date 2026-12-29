@@ -45,6 +45,20 @@ export function setStay7884<T extends object>(order: T, riderId: string, on: boo
   return { ...order, riders: riders.map((r) => (r.rider_id === riderId ? withChoice(r, on) : r)) };
 }
 
+/**
+ * Spilleren prøver en holdplan: giver den rytteren et angreb, er "Bliv i feltet" dækket. `hidden` husker det, så
+ * valget kommer igen med den næste holdplan. Har han selv fjernet angrebet imens, er det glemt.
+ */
+export function carryStay7884<T extends object>(current: object, hidden: readonly string[], next: T): { order: T; hidden: string[] } {
+  const keeps = ((current as OrderLike).riders ?? []).filter((r) => hasStay7884(r) || (hidden.includes(r.rider_id) && attacks(r))).map((r) => r.rider_id);
+  const riders = (next as OrderLike).riders ?? [];
+  const back = riders.filter((r) => keeps.includes(r.rider_id) && !attacks(r) && !hasStay7884(r)).map((r) => r.rider_id);
+  return {
+    order: back.length ? { ...next, riders: riders.map((r) => (back.includes(r.rider_id) ? withChoice(r, true) : r)) } : next,
+    hidden: riders.filter((r) => keeps.includes(r.rider_id) && attacks(r)).map((r) => r.rider_id),
+  };
+}
+
 /** "Brug på flere etaper": de andre etaper får kildeetapens valg. */
 export function copyStay7884<T extends object>(source: object, target: T): T {
   const chosen = new Set(((source as OrderLike).riders ?? []).filter(hasStay7884).map((r) => r.rider_id));

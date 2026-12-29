@@ -12,7 +12,7 @@
 import { IF_CAPTAIN_DROPPED_FIELD } from "./ifCaptainDropped5574.ts";
 import { STAY_IN_BUNCH_7884_FIELD, STAY_OFF } from "./stayInBunch7884.ts";
 import { clearRiderPlan, TERMINAL_TASKS, validateStagePlanLegs, type StagePlanLeg, type StagePlanRole, type StagePlanRoute } from "../race/StagePlanModel.ts";
-import { attackPlaceKey7884, planWithAttack7884, planWithoutAttack7884, withAttackRoute7884, type StagePlaces7884 } from "./longAttack7884Model.ts";
+import { attackPlaceKey7884, plansWithoutOldAttack7884, planWithAttack7884, planWithoutAttack7884, withAttackRoute7884, type StagePlaces7884 } from "./longAttack7884Model.ts";
 import { applyQuickEffort, QUICK_EFFORTS, type QuickEffort } from "./quickEffort8356.ts";
 
 export type UndoRider = { rider_id: string; plan?: unknown; locked?: boolean; long_attack_route_7884?: unknown; [key: string]: unknown };
@@ -33,6 +33,8 @@ export interface EffortMemory {
   /** Planen efter trykket uden angrebssted, og stedet: kendetegn for, at intet andet er ændret siden. */
   result: string;
   place: string | null;
+  /** #7884: angrebsstedet i planen lige efter det seneste tryk. */
+  at: string | null;
 }
 
 const legsOf = (row: UndoRider | null | undefined): StagePlanLeg[] | null =>
@@ -48,6 +50,12 @@ const withoutPlace = (team: readonly StagePlanLeg[] | null) => (team ? planWitho
 /** Er rytterens plan stadig netop den, hans sidste tryk gav? */
 export function memoryHolds(memory: EffortMemory | null | undefined, row: UndoRider | null | undefined): memory is EffortMemory {
   return !!memory && key(bare(row)) === memory.result;
+}
+
+/** #7884: med et valgt angreb lyser et af de tre valg kun som svar på et tryk, spilleren har givet med angrebet på plads. */
+export function litWithAttack7884(memory: EffortMemory | null | undefined, row: UndoRider | null | undefined): QuickEffort | null {
+  const place = attackPlaceKey7884(legsOf(row));
+  return place !== null && memoryHolds(memory, row) && memory.at === place ? memory.pick : null;
 }
 
 /** Må et tryk på det valg, der lyser, fjerne det? Kun når rækken fra før er husket, eller planen er netop knappens egen. */
@@ -72,12 +80,15 @@ export function rememberEffort({ memory, before, draft = null, after, shown, tea
   wanted: readonly string[] | null;
   pick: QuickEffort;
 }): EffortMemory | null {
-  const mark = { pick, result: key(bare(after)), place: attackPlaceKey7884(legsOf(after)) };
+  const at = attackPlaceKey7884(legsOf(after));
+  const mark = { pick, result: key(bare(after)), place: at, at };
   if (memoryHolds(memory, before)) return { ...memory, ...mark, place: attackPlaceKey7884(legsOf(before)) === memory.place ? mark.place : memory.place };
   const legs = bare(before);
   // Egne ordrer kan også lyse som Let, Normal eller Hård (fx i læ og roligt i mål): så er de stadig hans egne.
   const hidden = draft && key(legsOf(draft)) !== key(legsOf(before)) ? draft : null;
-  if (!hidden && shown && key(legs) === key(applyQuickEffort(withoutPlace(team), role, shown, route).legs)) return null;
+  // Gav trykket et angreb, slettede det "Bliv i feltet": så er der altid noget at hente.
+  const lostStay = before[STAY_IN_BUNCH_7884_FIELD] === true && !!legsOf(after)?.some((leg) => leg.task === "attack");
+  if (!hidden && !lostStay && shown && key(legs) === key(applyQuickEffort(withoutPlace(team), role, shown, route).legs)) return null;
   return { row: before, draft: hidden, role, own: legs !== null && key(legs) !== key(withoutPlace(team)), team: key(team ? [...team] : null), wanted, ...mark };
 }
 
@@ -107,6 +118,11 @@ export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, pla
     ...Object.fromEntries(NOT_EFFORT.filter((field) => field in now && !(field in next)).map((field) => [field, now[field]])),
   }) as UndoRider;
   const back = hasTeamPlan ? "team" : "role";
+  /** De gamle ordrer med det sted, der gælder nu. Et gammelt angreb i dem er afløst: der er altid kun ét. */
+  const moveAttack = (legs: readonly StagePlanLeg[]): StagePlanLeg[] => {
+    const base = plansWithoutOldAttack7884(legs, withoutPlace(team)).find((plan) => validateStagePlanLegs(plan, role, route) === null) ?? [...legs];
+    return ((place && planWithAttack7884(base, place, route)) || base) as StagePlanLeg[];
+  };
 
   if (memoryHolds(memory, row)) {
     // Må rollen nu køre den plan, der var skjult, er det den, han får igen.
@@ -114,7 +130,7 @@ export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, pla
     if (memory.draft && hidden && validateStagePlanLegs(hidden, role, route) === null) {
       // Et angrebssted, valgt eller fjernet efter trykket, gælder også her.
       const mine = placeKey === memory.place ? lock(memory.draft)
-        : lock(withAttackRoute7884({ ...memory.draft, plan: (place && planWithAttack7884(hidden, place, route)) || hidden }, fingerprint));
+        : lock(withAttackRoute7884({ ...memory.draft, plan: moveAttack(hidden) }, fingerprint));
       return { row: mine, draft: mine, back: "own", wanted: memory.wanted };
     }
     const legs = bare(memory.row);
@@ -127,7 +143,7 @@ export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, pla
       const roleMayAttack = sameRole || attackPlaceKey7884(legsOf(memory.row)) === null;
       if (!moved && roleMayAttack) return { row: lock(memory.row), draft: memory.draft && lock(memory.draft), back: memory.own ? "own" : back, wanted: memory.wanted };
       const base = legs ?? (place && team ? [...team] : null);
-      const plan = base && place ? planWithAttack7884(base, place, route) ?? base : base;
+      const plan = base && moveAttack(base);
       return { row: lock(withAttackRoute7884({ ...memory.row, plan }, fingerprint)), back: memory.own ? "own" : back, wanted: memory.wanted };
     }
   }
