@@ -43,6 +43,7 @@ import {
 } from "./boardIdentity.js";
 import {
   parseBoardGoals,
+  isExpiredSeasonBoundGoal,
   generateBoardGoals,
   buildNegotiatedGoal,
   addGoalMetadata,
@@ -78,10 +79,15 @@ export function getBoardRequestDefinition(requestType) {
   };
 }
 
+// #10017 · Et udløbet bonusmål er ikke til forhandling og skrives ikke tilbage på planen.
+function currentBoardGoals(board, context) {
+  return parseBoardGoals(board.current_goals).filter((goal) => !isExpiredSeasonBoundGoal(goal, context?.seasonNumber ?? null));
+}
+
 export function buildBoardRequestOptions({ board, context = {} } = {}) {
   if (!board) return [];
 
-  const goals = parseBoardGoals(board.current_goals);
+  const goals = currentBoardGoals(board, context);
 
   return VALID_BOARD_REQUEST_TYPES.map((requestType) => {
     const definition = getBoardRequestDefinition(requestType);
@@ -111,7 +117,7 @@ export function resolveBoardRequest({ board, requestType, team, standing, contex
     throw new Error("Invalid request_type");
   }
 
-  const goals = parseBoardGoals(board.current_goals);
+  const goals = currentBoardGoals(board, context);
   const definition = getBoardRequestDefinition(requestType);
   const availability = getBoardRequestAvailability({
     requestType,

@@ -1635,11 +1635,25 @@ test("buildBoardRoomPayload: uden lag 6-raekker er bonusOffer null", async () =>
 });
 
 test("buildBoardRoomPayload: et accepteret bonus-maal markeres isBonus (ikke isStretch)", async () => {
-  const goal = { type: "stage_wins", target: 2, label: "2 etapesejre", source: "bonus_offer" };
+  const goal = { type: "stage_wins", target: 2, label: "2 etapesejre", source: "bonus_offer", season_number: 3 };
   const supabase = makeSupabase(tablesWithSingleGoal(goal));
   const payload = await buildBoardRoomPayload({ supabase, teamId: TEAM_ID });
   assert.equal(payload.mandate.goals[0].isBonus, true);
   assert.equal(payload.mandate.goals[0].isStretch, false);
+});
+
+test("#10017 buildBoardRoomPayload: gamle bonusmål uden sæson eller fra en tidligere sæson vises og tælles ikke", async () => {
+  const goal = { type: "stage_wins", target: 2, label: "2 etapesejre", source: "bonus_offer" };
+  const current = { ...goal, bonus_offer_id: "offer-3", season_number: 3 };
+  const goalsFor = async (goals) => {
+    const tables = tablesWithSingleGoal(current);
+    tables.board_mandates[0].goals = goals;
+    return (await buildBoardRoomPayload({ supabase: makeSupabase(tables), teamId: TEAM_ID })).mandate;
+  };
+  const planGoal = { type: "min_riders", target: 9 };
+  const dirty = await goalsFor([planGoal, goal, { ...goal, bonus_offer_id: "offer-old" }, { ...current, season_number: 2, bonus_offer_id: "offer-2" }, current]);
+  assert.equal(dirty.goals.length, 2);
+  assert.deepEqual(dirty, await goalsFor([planGoal, current]));
 });
 
 // ── #5632 · afstand til bonustilbud + sponsoreffekt (genbrugt fra /board/status) ──

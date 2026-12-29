@@ -123,16 +123,15 @@ test("#8118: et bonusmål fra sidste sæson trækker ikke bestyrelsen ned, når 
   });
   const team = { division: 3, riders: riders(12) };
 
-  // Før rettelsen: samme mål, men uden sæson-stempel = det gamle bonusmål tæller.
-  const unstamped = { ...staleBonus };
-  delete unstamped.season_number;
+  // Kontrast: samme mål for DENNE sæson tæller og trækker ned.
+  const countingBonus = { ...staleBonus, season_number: SEASON };
   const before = evaluateBoardSeason({
-    board: oneYearBoard([...VISIBLE_GOALS, unstamped]),
+    board: oneYearBoard([...VISIBLE_GOALS, countingBonus]),
     standing: STANDING,
     team,
     context: context(oneYearBoard([]), { balance: 0 }),
   });
-  assert.ok(before.goalsMet < before.goals.length, "genskaber fejlen: et usynligt mål er ikke nået");
+  assert.ok(before.goalsMet < before.goals.length, "et gældende mål, der ikke er nået, tæller");
   assert.ok(buildCategoryScores(before.scoreBreakdown.categories).identity < 60, "identitet trækkes ned");
 
   const after = evaluateBoardSeason({
@@ -174,17 +173,17 @@ test("#8118: årsmødet bærer ikke sidste sæsons bonusmål ind i den nye plan"
     seasonNumber: 5,
   });
   const offerIds = goals.map((g) => g.bonus_offer_id).filter(Boolean);
-  assert.deepEqual(offerIds, ["b", "c"]);
+  assert.deepEqual(offerIds, ["b"], "#10017: et mål uden sæson bæres heller ikke med");
 
   // Uden sæsonnummer (fx kalibreringen af et nyt hold) er adfærden som før.
   const unchanged = preserveExternalGoals({ rebuiltGoals: [], previousGoals: [stale, current] });
   assert.equal(unchanged.length, 2);
 });
 
-test("#8118: kun stemplede bonusmål fra en tidligere sæson er udløbne", () => {
+test("#8118/#10017: bonusmål fra en tidligere sæson eller uden sæson er udløbne", () => {
   assert.equal(isExpiredSeasonBoundGoal({ source: "bonus_offer", season_number: 4 }, 5), true);
   assert.equal(isExpiredSeasonBoundGoal({ source: "bonus_offer", season_number: 5 }, 5), false);
-  assert.equal(isExpiredSeasonBoundGoal({ source: "bonus_offer" }, 5), false);
+  assert.equal(isExpiredSeasonBoundGoal({ source: "bonus_offer" }, 5), true);
   assert.equal(isExpiredSeasonBoundGoal({ source: "club_dna", season_number: 1 }, 5), false);
   assert.equal(isExpiredSeasonBoundGoal({ source: "bonus_offer", season_number: 4 }, null), false);
 });
