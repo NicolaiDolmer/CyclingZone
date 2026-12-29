@@ -780,7 +780,8 @@ test("#8045 · Why? shows the two film answers as sentences in every language, n
     for (const main of ["attackFailed", "attackPartly"] as const) {
       const why = { main, where: { kind: "none" }, lead: null, leadWhere: { kind: "none" }, companions: null } as unknown as Parameters<typeof RiderWhyLine>[0]["why"];
       const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(RiderWhyLine, { id: "w", why })));
-      const text = html.replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'").trim();
+      // React skriver kun apostroffen om. Sætningen sammenlignes med siden, som den er, så ingen kode skal fjerne tags.
+      const text = html.replaceAll("&#x27;", "'");
       const said = locale(lng, "raceFilm").why[main].replace("{where}", "");
       assert.ok(text.includes(said), `${lng} ${main}: ${text}`);
       assert.doesNotMatch(text, /raceFilm|stagePageV2|why\./);
