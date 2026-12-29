@@ -74,10 +74,10 @@
     "TS2739": 1
   },
   "../backend/lib/boardMandateEngine.js": {
-    "TS18046": 4,
+    "TS18046": 2,
     "TS2322": 5,
-    "TS2339": 56,
-    "TS2353": 13
+    "TS2339": 51,
+    "TS2353": 12
   },
   "../backend/lib/boardMandateNames.js": {
     "TS2339": 5,
