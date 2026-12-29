@@ -93,7 +93,8 @@
     "quickInvalidPlan": "Esta opción dejaría el plan de etapa sin validez.",
     "trainSelf": "Él es el sprinter.",
     "noRoadOrders": "Sin órdenes de ruta en una contrarreloj.",
-    "followTeam": "Seguir el plan del equipo"
+    "followTeam": "Seguir el plan del equipo",
+    "followRole": "Seguir su rol"
   },
   "short": {
     "stay_sheltered": "Resguardado",
@@ -150,7 +151,9 @@
     "sort": "Haz clic en una columna para ordenar. Un corredor bloqueado mantiene su plan cuando cambias el plan del equipo."
   },
   "footer": {
-    "notSavedLine": "Si no haces nada, corren exactamente así"
+    "notSavedLine": "Si no haces nada, corren exactamente así",
+    "lastSavedLine": "Si no haces nada, corren con tu última táctica guardada",
+    "byRoleLine": "Si no haces nada, corren según su rol"
   },
   "rideInCaptainWarning": "Afloja en el final y puede perder tiempo en la general.",
   "hero": {
@@ -215,5 +218,42 @@
     "category": "Categoría {category}",
     "km": "km {km}",
     "noRoom": "La tarea intermedia desaparecería."
+  },
+  "undo": {
+    "all": {
+      "team": "Volver todos al plan",
+      "role": "Volver todos a su rol",
+      "mixed": "Quitar todas las elecciones",
+      "normal": "Poner todos en Normal"
+    },
+    "allShort": {
+      "team": "Todos al plan",
+      "role": "Todos a su rol",
+      "mixed": "Quitar elecciones",
+      "normal": "Todos en Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# corredor vuelve al plan del equipo} other {# corredores vuelven al plan del equipo}}",
+      "role": "{count, plural, one {# corredor vuelve a su rol} other {# corredores vuelven a su rol}}",
+      "mixed": "{count, plural, one {Elección quitada a # corredor} other {Elecciones quitadas a # corredores}}",
+      "normal": "{count, plural, one {# corredor en Normal} other {# corredores en Normal}}"
+    },
+    "doneShort": "{count} de vuelta",
+    "kept": "{count, plural, one {# con órdenes propias} other {# con órdenes propias}}",
+    "keptShort": "{count, plural, one {# sin tocar} other {# sin tocar}}",
+    "scopeMany": "{count} etapas",
+    "discardedMany": "Descartado: {count} etapas",
+    "undo": "Deshacer",
+    "discard": "Descartar",
+    "discardTactics": "Descartar táctica",
+    "discarded": "{count, plural, one {Descartado: etapa {stages}} other {Descartado: etapas {stages}}}",
+    "discardedOneDay": "Táctica descartada",
+    "again": {
+      "own": "Pulsa otra vez para recuperar sus propias órdenes",
+      "team": "Pulsa otra vez para seguir el plan del equipo",
+      "role": "Pulsa otra vez para correr según su rol",
+      "normal": "Pulsa otra vez para pasar a Normal"
+    },
+    "scope": "{count, plural, one {Etapa {stages}} other {Etapas {stages}}}"
   }
 }

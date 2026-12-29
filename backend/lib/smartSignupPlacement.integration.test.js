@@ -132,7 +132,8 @@ before(async () => {
     await execute(sql);
     const overflow = await readFile(new URL("../../database/2026-12-08-9307-smart-signup-z-overflow.sql", import.meta.url), "utf8")
       + await readFile(new URL("../../database/2026-12-22-9700-extra-pool-race-day-axis.sql", import.meta.url), "utf8")
-      + await readFile(new URL("../../database/2026-12-23-9302-ai-retirement-entry-lookup.sql", import.meta.url), "utf8");
+      + await readFile(new URL("../../database/2026-12-23-9302-ai-retirement-entry-lookup.sql", import.meta.url), "utf8")
+      + await readFile(new URL("../../database/2026-12-31-10021-extra-pool-calendar-day.sql", import.meta.url), "utf8");
     await execute(overflow);
     await execute(overflow);
   }
@@ -346,8 +347,8 @@ test("team profile creates and reuses an overflow pool through the real JS prepa
       SELECT $1, id, team_id FROM assigned
     `, [past.id, poolId]);
     const { rows: [future] } = await db.query(`
-      INSERT INTO races(season_id, league_division_id, pool_race_id, stages, name, race_class, race_type, edition_year)
-      VALUES ($1,$2,gen_random_uuid(),1,'Fixture calendar classic','C1','single',2031) RETURNING id
+      INSERT INTO races(season_id, league_division_id, pool_race_id, stages, name, race_class, race_type, edition_year, game_day_start)
+      VALUES ($1,$2,gen_random_uuid(),1,'Fixture calendar classic','C1','single',2031,39) RETURNING id
     `, [seasonId, poolId]);
     await db.query(`
       INSERT INTO race_stage_schedule VALUES ($1, 1, '2026-12-10T09:00:00Z', 1)
@@ -406,12 +407,12 @@ test("team profile creates and reuses an overflow pool through the real JS prepa
   assert.equal(ai.length, POOL_SIZE - 1);
   assert.ok(ai.every(({ riders, profiles, abilities }) => riders >= 8 && profiles === riders && abilities === riders));
   const { rows: calendar } = await db.query(`
-    SELECT r.name, s.game_day, p.profile_type, s.scheduled_at = '2026-12-10T09:00:00Z' AS same_time
+    SELECT r.name, r.game_day_start, s.game_day, p.profile_type, s.scheduled_at = '2026-12-10T09:00:00Z' AS same_time
     FROM races r JOIN race_stage_schedule s ON s.race_id = r.id
     JOIN race_stage_profiles p ON p.race_id = s.race_id AND p.stage_number = s.stage_number
     WHERE r.league_division_id = $1 AND r.season_id = $2
   `, [poolId, seasonId]);
-  assert.deepEqual(calendar, [{ name: "Fixture calendar classic", game_day: 1, profile_type: "flat", same_time: true }]);
+  assert.deepEqual(calendar, [{ name: "Fixture calendar classic", game_day_start: 39, game_day: 1, profile_type: "flat", same_time: true }]);
 
   const retry = await upsertOwnTeamProfile(profile);
   assert.equal(retry.created, false);
@@ -608,7 +609,7 @@ test("P2: callers share one extra pool when no ordinary AI can leave", { skip: b
     seasonId,
     horizon: { from: "2026-12-09T00:00:00.000Z", lastStageAt: when, remainingRaceDays: 1 },
     races: [{
-      race: { id: raceId, pool_race_id: randomUUID(), name: "Fixture race", stages: 1, scheduled_for: when, game_day_start: 5 },
+      race: { id: raceId, pool_race_id: randomUUID(), name: "Fixture race", stages: 1, scheduled_for: when, game_day_start: 2 },
       profiles: [{ race_id: raceId, stage_number: 1, profile_type: "flat", generator_version: 1 }],
       schedule: [{ race_id: raceId, stage_number: 1, game_day: 5, scheduled_at: when }],
     }],
@@ -629,6 +630,10 @@ test("P2: callers share one extra pool when no ordinary AI can leave", { skip: b
     ...entry, race: { ...entry.race, game_day_start: 0 }, schedule: entry.schedule.map(stage => ({ ...stage, game_day: 0 })),
   }] }), /Extra-pool calendar changed the remaining race days/);
   assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE]);
+  // #10021: a race needs its own calendar day; it is not the stage's race-day number.
+  await assert.rejects(() => requestOverflow(db, "No calendar day", randomUUID(), { ...overflow, races: [{
+    ...entry, race: { ...entry.race, game_day_start: null },
+  }] }), /Invalid prepared extra-pool race/);
   const receipts = await parallel(20, (client, index) => requestOverflow(client, `Shared overflow ${index}`, randomUUID(), overflow));
   assert.ok(receipts.every(result => result.status === "placed" && result.created));
   assert.equal(receipts.filter(result => result.overflow_created).length, 1);
