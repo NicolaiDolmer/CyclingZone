@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Mobile",
+      "area": "mobile",
+      "en": {
+        "title": "Pages open even if your connection drops for a moment",
+        "body": "If your phone loses its connection for a few seconds as you open a page, the page now opens once you are back online. Before, you could get an error."
+      },
+      "da": {
+        "title": "Siderne åbner, selv om du kort mister forbindelsen",
+        "body": "Mister din telefon forbindelsen i nogle sekunder, mens du åbner en side, åbner siden nu, når du er online igen. Før kunne du få en fejl."
+      },
+      "refs": [
+        10001
+      ]
+    }
+  ]
+}

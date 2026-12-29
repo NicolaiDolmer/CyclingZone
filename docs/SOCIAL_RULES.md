@@ -348,7 +348,7 @@ fordi dens skrivninger er.
 | Kanonisk typeliste | **55 typer** | `notificationTypes.js`, talt med `node -e "import('./lib/notificationTypes.js')..."` |
 | Paritetskrav | listen SKAL matche `notifications_type_check` i prod | `notificationTypes.js:1-5` |
 | Paritets-vagt | `notificationTypes.test.js` fejler hvis en type kun findes ét af stederne | samme |
-| Rate limit på læsning | 120 kald pr. 60 s (`presencePulseLimiter`) | `rateLimiters.js:94-100` |
+| Rate limit på at markere læst | egen pulje, 120 kald pr. 60 s (`actionLookupLimiter`) | `rateLimiters.js` |
 
 Paritetsreglen findes fordi den samme fejl ramte tre gange: en type tilføjet i koden men ikke i
 constrainten fejler tavst i prod. Se §10.
