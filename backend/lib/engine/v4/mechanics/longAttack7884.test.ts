@@ -7,6 +7,7 @@ import {
   LONG_ATTACK_7884_AFTER_CAUGHT_TASK,
   allOutGainEligible7884,
   attackEffort7884,
+  attackField7884,
   isLongAttackGroup7884,
   launchLongAttack7884,
   longAttackCaught7884,
@@ -122,4 +123,11 @@ test("pris: han kan aldrig koere haardere end loftet over sit niveau", () => {
 test("en gruppe kendes som et angreb fra et valgt sted paa sit navn", () => {
   assert.equal(isLongAttackGroup7884(longAttackGroupId7884("a", 4)), true);
   assert.equal(isLongAttackGroup7884("peloton-0"), false);
+});
+
+test("prisen maales mod feltet: den stoerste gruppe, der ikke er foran ham, aldrig en lille gruppe lige bag ham", () => {
+  const own = g("a", ["a"], 60), field = g("pel", ["p1", "p2", "p3"], 90), near = g("faa", ["n1"], 65), front = g("foran", ["f1", "f2", "f3", "f4"], 0);
+  assert.equal(attackField7884([front, own, near, field], own), field);
+  assert.equal(attackField7884([own, g("fjern", ["x", "y", "z"], 120), field], own), field, "lige store: den naermeste");
+  assert.equal(attackField7884([front, own], own), undefined);
 });

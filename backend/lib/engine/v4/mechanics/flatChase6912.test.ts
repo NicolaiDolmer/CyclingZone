@@ -343,3 +343,22 @@ test("#6912 + #7884: holdets rytter, som feltet henter paa samme stykke, taeller
   ctx.sharedGroupTime = { ...ctx.sharedGroupTime!, entryGroups: state.groups };
   assert.equal(helpersPaid(state, ctx), false);
 });
+
+test("#6912 + #7884: en egen rytter, der selv har angrebet, er ikke sat af; Jag jager ham aldrig", () => {
+  // Rytteren er faa sekunder foran feltet, og de forreste er langt vaek. Kun hvis han er sat af, gaelder Jag igen.
+  const paid = (attacking: boolean, front: "escape" | "attack") => {
+    const f = fixture("flat"), { state, ctx, entrants } = f, field = state.groups.at(-1)!, near = LATE_TEST_6912.nearlyCaughtSeconds - 5;
+    for (const [id, team] of [["b1", "sprint-team"], ["r1", "rival"]]) { entrants[id] = { ...entrants.h1, rider_id: id, team_id: team }; state.riders[id] = { ...state.riders.h1, rider_id: id }; }
+    const own: RaceGroup = { id: attacking ? longAttackGroupId7884("b1", 1) : "b", kind: "solo", rider_ids: ["b1"], gap_seconds: field.gap_seconds - near, cohesion: 1 };
+    const rival: RaceGroup = { id: longAttackGroupId7884("r1", 1), kind: "solo", rider_ids: ["r1"], gap_seconds: 0, cohesion: 1 };
+    state.groups = [front === "escape" ? state.groups[0] : rival, own, field];
+    ctx.sharedGroupTime = { ...ctx.sharedGroupTime!, entryGroups: state.groups };
+    ctx.lateCatch6912 = LATE_TEST_6912;
+    ctx.orders = [{ team_id: "sprint-team", kind: TEAM_TACTICS_ORDER_KIND, params: { breakaway_stance: "chase", riders: [], [OWN_STANCE_6912_PARAM]: true } }] as unknown as typeof ctx.orders;
+    return helpersPaid(state, ctx);
+  };
+  for (const front of ["escape", "attack"] as const) {
+    assert.equal(paid(true, front), false, `angriber selv (${front})`);
+    assert.equal(paid(false, front), true, `sat af og naesten hentet (${front})`);
+  }
+});

@@ -44,6 +44,12 @@ function run(): Record<string, string> {
     const standings = danger ? gc.standings.map((s, i) => ({ ...s, gap_seconds: i * 5 })) : gc.standings;
     out[`${profileType}:${seed}:jag${teams}:${danger ? "farligt" : "ufarligt"}:${stages}`] = digest(simulateStageV4({ ...input, gc_context: { ...gc, standings, race_gc_stages: demand(stages) } as StageInput["gc_context"] }));
   }
+  // Hold med en automatisk jagt paa bjerg: kun dem med en grund koerer.
+  for (const profileType of ["mountain", "high_mountain"] as const) for (const seed of ["g2", "g3", "g5", "g7", "g10"]) {
+    const input = holdStageInput6912({ seed, profileType, late }), gc = input.gc_context as Extract<NonNullable<StageInput["gc_context"]>, { status: "standings" }>;
+    const orders = input.orders.map((o) => (o.kind === "team_tactics" ? { ...o, params: { ...o.params, breakaway_stance: "chase" } } : o)) as StageInput["orders"];
+    out[`automatisk:${profileType}:${seed}`] = digest(simulateStageV4({ ...input, orders, gc_context: { ...gc, standings: gc.standings.map((s, i) => ({ ...s, gap_seconds: i * 40 })), race_gc_stages: demand(21) } as StageInput["gc_context"] }));
+  }
   // Sprinterholdenes jagt til sidst (#7730), en foerer i udbruddet, og hold paa Jag, hvor alle sparer sig.
   for (const profileType of ["flat", "hilly", "mountain"] as const) for (const seed of ["g0", "g1", "g2", "g3", "g4", "g5"]) for (const kind of ["sprint", "sprint-jag", "leder", "sparer"] as const) {
     const input = holdStageInput6912({ seed, profileType, rows: jag(kind === "sprint" || kind === "leder" ? 0 : 5), late }), gc = input.gc_context as Extract<NonNullable<StageInput["gc_context"]>, { status: "standings" }>;

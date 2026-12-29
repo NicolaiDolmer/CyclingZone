@@ -2079,13 +2079,14 @@ function chasePower6912(state: EngineState, ctx: SegmentHookContext, fieldRiderI
 
 /**
  * Hvilke hold har en egen rytter foran feltet, nu eller da stykket begyndte (#6912, KUN kontakten)? `any` stopper et hold
- * uden en ordre (ejer 23/12: nej, aldrig). `far` stopper ogsaa managerens Jag: rytteren er endnu ikke naesten hentet (ejer 5/10).
+ * uden en ordre (ejer 23/12: nej, aldrig). `far` stopper ogsaa managerens Jag: rytteren er ikke sat af og naesten hentet (ejer 5/10).
+ * Har han selv angrebet, er han paa vej frem og aldrig sat af.
  */
 function teamsWithRiderAhead6912(input: { moments: ReadonlyArray<{ groups: readonly RaceGroup[]; frontGap: number; fieldGap: number }>; state: EngineState; ctx: SegmentHookContext; seconds: number }): { any: Set<string>; far: Set<string> } {
   const any = new Set<string>(), far = new Set<string>();
   for (const { groups, frontGap, fieldGap } of input.moments) for (const own of groups) {
     if (own.gap_seconds >= fieldGap) continue;
-    const near = nearlyCaught6912(own.gap_seconds, frontGap, fieldGap, input.seconds);
+    const near = !isLongAttackGroup7884(own.id) && nearlyCaught6912(own.gap_seconds, frontGap, fieldGap, input.seconds);
     for (const teamId of racingTeamIdsIn(own, input.state.riders, input.ctx.entrants)) { any.add(teamId); if (!near) far.add(teamId); }
   }
   return { any, far };
@@ -2799,7 +2800,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
         // #6912 (KUN kontakten): heller ikke her et hold, hvis ordre staar stille for en rytter foran feltet.
         const excludedTeamIds = new Set([...(idle6912 ?? ownAheadTeamIds ?? racingTeamIdsIn(breakaway, state.riders, ctx.entrants)), ...stoppedBehind(field)]);
         // Ejer 23/12 ("nej, aldrig"): heller ikke med en egen rytter i en gruppe mellem udbruddet og feltet.
-        if (late6912) for (const g of groups) if (g.id !== field.id && g.gap_seconds < field.gap_seconds) for (const teamId of racingTeamIdsIn(g, state.riders, ctx.entrants)) excludedTeamIds.add(teamId);
+        if (late6912) for (const teamId of teamsWithRiderAhead6912({ moments: [{ groups, frontGap: newBreakawayGap, fieldGap: field.gap_seconds }], state, ctx, seconds: 0 }).any) excludedTeamIds.add(teamId);
         const fieldInterest = realisticLeadInterest({ chaseGroup: field, breakaway, chasePlan, fieldRiderIds, excludedTeamIds, ctx, finaleWeightScale: p1FinaleWeightScale });
         const climbers = climbChaseClimbers({ teamIds: fieldInterest.teamIds, chaseGroupRiderIds: field.rider_ids, entrants: ctx.entrants, riders: state.riders, ...sparing });
         if (climbers.size > 0 && sep > climbChaseLeash) {
@@ -3014,7 +3015,7 @@ export const breakawayHook: BreakawayHook = (state: EngineState, ctx: BreakawayH
 /**
  * #6912 + #7884 (KUN kontakterne, ejer 28/12): hold paa managerens Jag og hold med en grund jager den, der angriber fra
  * et valgt sted. Grunden er en rytter, der kan vinde paa dagens afslutning, eller en truet samlet placering. Aldrig et
- * hold med en egen rytter foran. Kraft mod kraft som i jagten paa udbruddet, og det koster hjaelperne.
+ * hold med en egen rytter foran, medmindre han er sat af og naesten hentet, og manageren har valgt Jag. Kraft mod kraft som i jagten paa udbruddet, og det koster hjaelperne.
  */
 function chaseLongAttack7884(entry: EngineState, result: SegmentHookResult, ctx: BreakawayHookContext): SegmentHookResult {
   const t = ctx.lateCatch6912;

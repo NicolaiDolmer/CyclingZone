@@ -106,7 +106,7 @@ import { chaseWithFollower8828 } from "./mechanics/followWheel8828.ts";
 import { applyHits8828, finishDescent8828, transferTeamWork8828, type DescentPlan8828 } from "./mechanics/descentFinale8828.ts";
 import { STAGE_PLAN_FINAL_KM, TASK_EFFORT } from "../../stagePlan.ts";
 import { inRacePassageWaypoints } from "./mechanics/bonusSeconds.ts";
-import { attackEffort7884, attackEnergyOf, longAttackStep7884 } from "./mechanics/longAttack7884.ts"; // #8828 (slukket)
+import { attackEffort7884, attackField7884, attackEnergyOf, longAttackStep7884 } from "./mechanics/longAttack7884.ts"; // #8828 (slukket)
 import { applyDayForm6649, dayForm6649Events, dayForm6649On } from "./mechanics/dayForm6649.ts"; // #6649
 import { breakawayCurve6912On } from "./mechanics/breakawayCurve6912.ts"; // #6912
 import { lateCatchOf } from "./mechanics/lateCatch6912.ts"; // #6912
@@ -988,7 +988,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
         // Ejer 28/12: prisen foelger hans niveau, feltets fart og de kraefter, han har tilbage. Feltet er den stoerste gruppe,
         // der ikke er foran ham. Alene for fuld kraft henter han ikke kraefter igen paa stykket.
         resting7884.add(riderId);
-        const field = state.groups.filter((g) => g.id !== group.id && g.gap_seconds >= group.gap_seconds).sort((a, b) => b.rider_ids.length - a.rider_ids.length || a.gap_seconds - b.gap_seconds)[0];
+        const field = attackField7884(state.groups, group);
         const pace = field ? tempoByGroup.get(field.id) : undefined;
         if (!pace) continue;
         const effort = attackEffort7884({ cp: tempo.cpByRider.get(riderId) ?? 0, reserve: rs.wprime, fieldSeconds: pace.dtSeconds, secondsAt: (m) => tempoAt(m).dtSeconds }, energy);

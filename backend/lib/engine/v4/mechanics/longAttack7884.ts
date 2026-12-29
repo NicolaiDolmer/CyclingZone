@@ -70,6 +70,11 @@ export function attackEnergyOf(input: Pick<StageInput, "attack_energy_7884">): A
   return input.attack_energy_7884 === true ? ATTACK_ENERGY_7884_TUNING : input.attack_energy_7884 ?? null;
 }
 
+/** Feltet, han skal vaek fra: den stoerste gruppe, der ikke er foran ham (ved lige den naermeste), saa en lille gruppe lige bag ham ikke taeller som feltet. */
+export function attackField7884(groups: readonly RaceGroup[], own: RaceGroup): RaceGroup | undefined {
+  return groups.filter((g) => g.id !== own.id && g.gap_seconds >= own.gap_seconds).sort((a, b) => b.rider_ids.length - a.rider_ids.length || a.gap_seconds - b.gap_seconds)[0];
+}
+
 /**
  * Hvor haardt han maa koere for at komme vaek fra feltet paa stykket, og hvad det koster af reserven. Han vil
  * koere `gain` hurtigere end feltet. Kan han det paa sit eget niveau, koster det intet ekstra. Ellers betaler han for
