@@ -6,6 +6,7 @@
 // "protect"); et trin der modsiger rytterens ordrer i dag er gråt med grunden som titel.
 import { Segmented } from "../race/stagePageV2/ui.ts";
 import { effortSegments } from "./tacticsPanelModel.ts";
+import { useSinglePress } from "./UndoControl.tsx";
 
 export interface EffortSegmentedProps {
   /** Gruppens navn for skærmlæsere, fx "Indsats for Rytter A". */
@@ -21,9 +22,12 @@ export interface EffortSegmentedProps {
   onPick: (step: string) => void;
   /** Fuld bredde (telefonens kort): segmenterne deler linjen ligeligt. */
   fill?: boolean;
+  /** #8419: hvad et nyt tryk på det valgte trin gør (allerede oversat). Null = det valgte kan ikke fjernes. */
+  again?: string | null;
 }
 
-export default function EffortSegmented({ label, steps, value, labelFor, describeFor, blockedReason, disabled = false, onPick, fill = false }: EffortSegmentedProps) {
+export default function EffortSegmented({ label, steps, value, labelFor, describeFor, blockedReason, disabled = false, onPick, fill = false, again = null }: EffortSegmentedProps) {
+  const press = useSinglePress();
   const options = effortSegments(steps).map((step) => {
     const reason = step === value ? null : blockedReason?.(step) ?? null;
     const label = labelFor(step);
@@ -31,7 +35,7 @@ export default function EffortSegmented({ label, steps, value, labelFor, describ
     return {
       value: step,
       label: description ? <>{label}<span className={`block text-2xs font-normal leading-tight ${fill ? "whitespace-normal" : "whitespace-nowrap"}`}>{description}</span></> : label,
-      title: reason ?? undefined,
+      title: reason ?? (step === value && again ? again : undefined),
       disabled: disabled || reason != null,
     };
   });
@@ -39,7 +43,8 @@ export default function EffortSegmented({ label, steps, value, labelFor, describ
     <Segmented
       label={label}
       value={value ?? ""}
-      onChange={(next) => { if (!disabled) onPick(next); }}
+      onChange={(next) => { if (!disabled) press(() => onPick(next), next); }}
+      onActive={again && !disabled ? (step) => press(() => onPick(step), step) : undefined}
       options={options}
       className={`max-w-full ${fill ? "flex w-full [&>button]:min-w-0 [&>button]:flex-1 [&>button]:px-1 [&>button]:leading-tight" : "[&>button]:whitespace-nowrap [&>button]:px-2"}`}
     />

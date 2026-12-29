@@ -93,7 +93,8 @@
     "quickInvalidPlan": "Ce choix rendrait le plan d’étape invalide.",
     "trainSelf": "C'est lui le sprinteur.",
     "noRoadOrders": "Pas de consignes de route en contre-la-montre.",
-    "followTeam": "Suivre le plan d'équipe"
+    "followTeam": "Suivre le plan d'équipe",
+    "followRole": "Suivre son rôle"
   },
   "short": {
     "stay_sheltered": "Abrité",
@@ -150,7 +151,9 @@
     "sort": "Clique sur une colonne pour trier. Un coureur verrouillé garde son plan quand tu changes le plan d'équipe."
   },
   "footer": {
-    "notSavedLine": "Si tu ne fais rien, ils courent exactement ainsi"
+    "notSavedLine": "Si tu ne fais rien, ils courent exactement ainsi",
+    "lastSavedLine": "Si tu ne fais rien, ils suivent ta tactique enregistrée",
+    "byRoleLine": "Si tu ne fais rien, ils courent selon leur rôle"
   },
   "rideInCaptainWarning": "Il lève le pied dans le final et peut perdre du temps au général.",
   "hero": {
@@ -215,5 +218,42 @@
     "category": "Catégorie {category}",
     "km": "km {km}",
     "noRoom": "La tâche entre les deux disparaîtrait."
+  },
+  "undo": {
+    "all": {
+      "team": "Tout remettre au plan",
+      "role": "Tout remettre au rôle",
+      "mixed": "Effacer tous les choix",
+      "normal": "Tout mettre en Normal"
+    },
+    "allShort": {
+      "team": "Tout au plan",
+      "role": "Tout au rôle",
+      "mixed": "Effacer les choix",
+      "normal": "Tout en Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# coureur remis au plan d'équipe} other {# coureurs remis au plan d'équipe}}",
+      "role": "{count, plural, one {# coureur remis à son rôle} other {# coureurs remis à leur rôle}}",
+      "mixed": "{count, plural, one {Choix effacé pour # coureur} other {Choix effacés pour # coureurs}}",
+      "normal": "{count, plural, one {# coureur mis en Normal} other {# coureurs mis en Normal}}"
+    },
+    "doneShort": "{count} remis",
+    "kept": "{count, plural, one {# avec ses consignes} other {# avec leurs consignes}}",
+    "keptShort": "{count, plural, one {# avec ses consignes} other {# avec leurs consignes}}",
+    "scopeMany": "{count} étapes",
+    "discardedMany": "Tactique effacée : {count} étapes",
+    "undo": "Annuler",
+    "discard": "Effacer",
+    "discardTactics": "Effacer les modifications de tactique",
+    "discarded": "{count, plural, one {Tactique effacée : étape {stages}} other {Tactique effacée : étapes {stages}}}",
+    "discardedOneDay": "Tactique effacée",
+    "again": {
+      "own": "Appuie encore pour retrouver ses propres consignes",
+      "team": "Appuie encore pour suivre le plan d'équipe",
+      "role": "Appuie encore pour courir selon son rôle",
+      "normal": "Appuie encore pour passer en Normal"
+    },
+    "scope": "{count, plural, one {Étape {stages}} other {Étapes {stages}}}"
   }
 }

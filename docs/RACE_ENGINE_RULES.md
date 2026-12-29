@@ -602,6 +602,16 @@ Alle led er 0 på `normal`, så et felt hvor alle kører `normal` er bit-uændre
 
 **Hurtigvalg på v6c-vejetaper (#8356, ejer 18/11).** Let, Normal og Hård sætter rollens kendte opgave i kladden via etapeplanen. Kun ens naboled slås sammen. Andre udløsere og slutopgaver bevares. Et ugyldigt valg er utilgængeligt med en forklaring. Den eksisterende Gem-knap sender planen. Kolonnen I dag viser opgaverne fra start til finale i rækkefølge. En betinget ordre ved afsætning står i ordredetaljerne.
 
+**Fortryd i Taktik ([#8419](https://github.com/NicolaiDolmer/CyclingZone/issues/8419), ejer 28/12).** Gælder kun kladden; et gem og motoren er uændret.
+- **Tryk igen:** et nyt tryk på det valg, der lyser (Let, Normal, Hård), fjerner det. Før gem får rytteren den plan, han havde før det første tryk. Ellers følger han holdets plan, og uden holdplan sin rolle. Er rollen skiftet, får han kun sine egne ordrer igen, når den nye rolle må køre dem. Et "Angrib på"-sted valgt efter trykket, låsen og "eget løb" bliver stående. Gemte egne ordrer, der bare ligner et af valgene, slettes aldrig. To tryk inden for 400 ms er ét valg.
+- **Tidskørsel:** der findes ingen plan at gå tilbage til, så et nyt tryk giver Normal, også når noget andet var gemt.
+- **Hukommelsen glemmes** ved gem, når ordrerne hentes igen, og når en holdplan eller en kopi lægges på etapen.
+- **Sæt alle tilbage:** det samme for hele den viste etape. Låste ryttere og ryttere med egne gemte ordrer springes over.
+- **Kassér:** alle ugemte etaper i taktikken, aldrig truppen. En gemt plan, som rollen ikke længere må køre (#9993), er ikke spillerens ændring: den udløser ikke Kassér og nævnes ikke. Efter et usikkert gem hentes det gemte først.
+- **Fortryd** efter de to sidste gælder, til kladden ændres igen.
+
+Kode: `frontend/src/components/tactics/tacticsUndo8419.ts`, `RaceTacticsTab.jsx`. Test: `tacticsUndo8419.test.ts`, `8419-tactics-undo.spec.ts`.
+
 **Planen følger rollen, når den gemmes ([#9993](https://github.com/NicolaiDolmer/CyclingZone/issues/9993), ejer 28/12).** På taktikfanen kan en rytter ikke stå med en plan, hans rolle ikke må køre:
 - *Rollens forslag tager over.* Passer den gemte plan ikke til rollen, skifter kladden straks til rollens forslag (`suggestStagePlan`). Det er den ene undtagelse fra, at forslaget kun er et forslag: her bliver det gemt som rytterens plan ved næste gem. En plan, der stadig passer, røres aldrig.
 - *Kun den ordre, der ikke passer.* Har rytteren ingen plan, og gør rolleskiftet hans ordre om udbrud eller leadout umulig, bliver kun den ordre slået fra.
