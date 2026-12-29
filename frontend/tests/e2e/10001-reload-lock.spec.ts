@@ -1,11 +1,10 @@
 // Fra en genindlæsning er i gang, til den nye side er der, må den gamle side ikke
 // tage imod et valg, der så forsvinder. Men den må heller aldrig blive ved med at
 // være død: kommer den nye side ikke, kan spilleren bruge den gamle igen.
-import type { Page, Route } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, stabilizePage } from "./fixtures.js";
 
-const SIDE_FILE = "**/assets/TrafficBeacon-*.js";
 const LOCK_MS = 5000;
 
 /** Åbner login, og lader siden genindlæse sig selv, når `loseFile` kaldes. */
@@ -19,11 +18,14 @@ async function openLogin(page: Page) {
     if (documents === 2) await held;
     return route.fallback();
   });
-  let loseFile = () => {};
-  const lost = new Promise<void>((resolve) => { loseFile = resolve; });
-  await page.route(SIDE_FILE, async (route: Route) => {
-    await lost;
-    return route.fulfill({ status: 404, body: "" });
+  // Samme melding, som Vite giver, når en fil, siden har brug for, ikke kan hentes.
+  // Den sendes herfra, fordi låsen kun kan prøves, mens den gamle side stadig er synlig.
+  // Selve redningen med en rigtig fil prøves i 10001-retry-without-reload.spec.ts.
+  const loseFile = () => page.evaluate(() => {
+    const event = new Event("vite:preloadError", { cancelable: true });
+    window.dispatchEvent(Object.assign(event, {
+      payload: new TypeError("Failed to fetch dynamically imported module: /assets/gone.js"),
+    }));
   });
   // Siden skriver selv ned, hvad den når at modtage: Playwrights egne opslag venter
   // på den nye side, så de kan ikke spørge den gamle imens.
@@ -52,7 +54,7 @@ test.beforeEach(async ({ page }) => {
 test("mens siden genindlæses, tager den hverken imod tryk eller taster", async ({ page }) => {
   const { email, received, click, loseFile, sendNewPage, documents } = await openLogin(page);
   await email.focus();
-  loseFile();
+  await loseFile();
   await expect.poll(documents).toBe(2);
   await page.keyboard.type("a");
   await click();
@@ -69,7 +71,7 @@ test("mens siden genindlæses, tager den hverken imod tryk eller taster", async 
 test("kommer den nye side aldrig, kan den gamle bruges igen efter kort tid", async ({ page }) => {
   const { email, received, click, loseFile, sendNewPage, documents } = await openLogin(page);
   await email.focus();
-  loseFile();
+  await loseFile();
   await expect.poll(documents).toBe(2);
   await page.keyboard.type("a");
   await page.waitForTimeout(LOCK_MS + 500);
@@ -91,7 +93,7 @@ test("bliver spilleren på siden, når browseren spørger, kan den bruges med de
   });
   // Browseren spørger kun, når spilleren har rørt siden.
   await email.click();
-  loseFile();
+  await loseFile();
   await asked;
   await click();
   await page.keyboard.type("b");

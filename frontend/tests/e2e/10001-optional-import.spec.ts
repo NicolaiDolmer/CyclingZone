@@ -6,7 +6,7 @@ import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
 
 const ALARM_FILE = "**/assets/supabaseRowCapAlarm-*.js";
-const NEEDED_FILE = "**/assets/TrafficBeacon-*.js";
+const NEEDED_FILE = "**/assets/LoginPage-*.js";
 // Godt over de 250 ms, chunkErrors.js venter, plus sidens eget tjek af nettet.
 const AFTER_RECOVERY_MS = 1500;
 

@@ -151,18 +151,19 @@ export async function loadWithRetry(importFn, options = {}) {
   }
   // Vites hjælper har allerede meldt fejlen, og chunkErrors.js har bestilt en
   // genindlæsning. Den skal kun ske, hvis de nye forsøg her også fejler.
-  const retry = trackChunkRetry();
+  // En del, siden kan undvære, har allerede meldt sine fejl fra (importWithoutReload).
+  const retry = options.optional ? null : trackChunkRetry();
   const failed = (error) => {
-    retry.claim(error);
+    retry?.claim(error);
     return error;
   };
   failed(firstError);
   try {
     const module = await retryLoad(load, options, failed);
-    retry.settle(true);
+    retry?.settle(true);
     return module;
   } catch (error) {
-    retry.settle(false);
+    retry?.settle(false);
     throw error;
   }
 }
@@ -199,6 +200,21 @@ async function retryLoad(load, options, failed) {
     wait.stop();
   }
   throw chunkReloadError(failure);
+}
+
+/** @param {() => Promise<any>} importFn */
+export function loadOptionalWithRetry(importFn, options = {}) {
+  return loadWithRetry(() => importWithoutReload(importFn), { ...options, optional: true });
+}
+
+/**
+ * Til en del, siden kan undvære, og som spilleren aldrig ser, fx statistik (#10001).
+ * Den får samme nye forsøg som `lazyWithRetry`, men fejler de også, genindlæses siden
+ * ikke. Den skal ligge bag en tavs boundary (AnalyticsBoundary), som fanger fejlen.
+ * @param {() => Promise<any>} importFn
+ */
+export function lazyOptional(importFn) {
+  return lazy(() => loadOptionalWithRetry(importFn));
 }
 
 // #9181 (LCP): `preload()` starter hentningen af chunken nu, uden at rendere.

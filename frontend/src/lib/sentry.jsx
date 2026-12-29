@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/react";
-import { useEffect, useState } from "react";
+import { Children, useEffect, useState } from "react";
 import {
   attemptRecoveryReload,
   documentIsStillLoadable,
@@ -179,8 +179,10 @@ export function SentryBoundary({ children }) {
 // den (saa den forbliver synlig i Sentry med sit eget tag) og renderer null.
 // Rod-aarsagen — deploy-skew, #2423 — loeses ikke her; det her sikrer bare at
 // naeste skew-vindue koster telemetri i stedet for hele appen.
+//
+// Hvert barn får sin egen grænse, så én fejl ikke slukker de andre (#10001).
 export function AnalyticsBoundary({ children }) {
-  return (
+  return Children.map(children, (child) => (
     <Sentry.ErrorBoundary
       beforeCapture={(scope, error) => {
         scope.setTag("frontend_error_kind", classifyFrontendError(error));
@@ -190,9 +192,9 @@ export function AnalyticsBoundary({ children }) {
       }}
       fallback={null}
     >
-      {children}
+      {child}
     </Sentry.ErrorBoundary>
-  );
+  ));
 }
 
 // Grænse om én afgrænset del af siden, med sin egen besked. Resten af siden bliver

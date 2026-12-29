@@ -13,7 +13,7 @@ import {
   installChunkReloadHandlers,
   onRecoveryDeferred,
 } from "./chunkErrors.js";
-import { lazyWithRetry, loadWithRetry } from "./lazyWithRetry.js";
+import { lazyWithRetry, loadOptionalWithRetry, loadWithRetry } from "./lazyWithRetry.js";
 import { __resetReloadGateForTests, acquireReloadBlock, RELOAD_BLOCK_REASONS } from "./reloadGate.js";
 
 const RELEASE = "rel-retry";
@@ -467,4 +467,33 @@ test("en melding, der blev givet, mens siden blev forladt, dækker ikke en sener
   await assert.rejects(load());
   await advance(RETRY_CAP);
   assert.equal(state.reloads, 1);
+});
+
+test("en del, siden kan undvære, prøves igen, men genindlæser aldrig siden", async () => {
+  const { state, advance, fail, untouched } = setup();
+  let calls = 0;
+  await assert.rejects(loadOptionalWithRetry(async () => { calls += 1; return fail("clarityIntegration-old.js"); }, ANSWERS), /chunk reload needed/);
+  await advance(RETRY_CAP * 3);
+  assert.equal(calls, 2, "den får stadig sit nye forsøg");
+  assert.equal(state.reloads, 0);
+  untouched();
+});
+
+test("fejler den, mens siden forlades, genindlæses siden heller ikke, når spilleren går tilbage", async () => {
+  const { target, state, advance, fail, untouched } = setup();
+  target.dispatch("pagehide");
+  await assert.rejects(loadOptionalWithRetry(async () => fail("TrafficBeacon-old.js"), ANSWERS));
+  target.dispatch("pageshow", { persisted: true });
+  await advance(RETRY_CAP * 3);
+  assert.equal(state.reloads, 0);
+  untouched();
+});
+
+test("svarer dens nye forsøg aldrig, genindlæses siden ikke efter 15 sekunder", async () => {
+  const { state, advance, fail } = setup();
+  let calls = 0;
+  void loadOptionalWithRetry(async () => (++calls === 1 ? fail("gaIntegration-old.js") : new Promise(() => {})), ANSWERS);
+  await advance(RETRY_CAP * 3);
+  assert.equal(calls, 2);
+  assert.equal(state.reloads, 0);
 });
