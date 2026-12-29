@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "interface",
+      "en": {
+        "title": "Squad columns stay in place",
+        "body": "On a computer, the columns no longer move when you pick a rider. If a rider is in another race, that race's name now has its own line, so you can read more of it."
+      },
+      "da": {
+        "title": "Kolonnerne i truppen står stille",
+        "body": "På computeren flytter kolonnerne sig ikke længere, når du vælger en rytter. Kører rytteren et andet løb, står løbets navn nu på sin egen linje, så du kan læse mere af det."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

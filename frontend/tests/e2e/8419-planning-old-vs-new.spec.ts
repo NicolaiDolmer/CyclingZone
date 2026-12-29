@@ -521,11 +521,11 @@ test("Assistentens rytter kan flyttes hertil, og efter gem står han ikke længe
   await open(page, `/planning/workbench?race=${RACE_ID}`);
   const bench = page.getByTestId("planning-workbench");
   const row = bench.getByTestId("planning-squad-row").filter({ hasText: "Yeison Ferreyra" });
-  await expect(row).toContainText("I Omloop");
+  await expect(row).toContainText(isPhone() ? "I Omloop" : "KørerOmloop");
   // Truppen er fuld: gør plads først.
   await bench.getByTestId("planning-squad-row").filter({ hasText: "Axel Andersson" }).getByRole("checkbox").locator("visible=true").first().uncheck();
   await row.getByRole("checkbox").locator("visible=true").first().check();
-  await expect(row).toContainText("Flyttes fra Omloop");
+  await expect(row).toContainText(isPhone() ? "Flyttes fra Omloop" : "Flyttes fraOmloop");
   await bench.getByRole("button", { name: /^Gem trup/ }).locator("visible=true").first().click();
   await expect(bench.getByText("Gemt", { exact: false }).first()).toBeVisible();
   await expect(row).not.toContainText("Omloop");
