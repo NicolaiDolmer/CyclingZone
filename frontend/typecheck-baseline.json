@@ -1218,8 +1218,7 @@
     "TS2345": 1
   },
   "src/lib/chunkErrors.js": {
-    "TS2339": 14,
-    "TS2353": 1,
+    "TS2339": 11,
     "TS2739": 1
   },
   "src/lib/chunkErrors.test.js": {

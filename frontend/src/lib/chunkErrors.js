@@ -370,6 +370,10 @@ function notifyRecoveryDeferred(source = "unknown") {
  * @param {string} [opts.source] hvilket lag der spørger (til banner-signalet).
  * @param {() => boolean} [opts.isCancelled] sand når forsøget er blevet
  *   irrelevant (dokumentet er på vej ud, eller vi har allerede reloadet).
+ * @param {() => boolean} [opts.isAllowed] porten (#5159).
+ * @param {(listener: () => void) => () => void} [opts.subscribeAllowed] kalder
+ *   lytteren, når porten åbner. Handlerne kører selv et nyt forsøg herfra.
+ * @param {(source: string) => void} [opts.notifyDeferred] banner-signalet.
  * @returns {Promise<"reloaded"|"deferred"|"exhausted"|"cancelled">}
  */
 export async function attemptRecoveryReload({
@@ -414,6 +418,40 @@ export function __resetRecoveryDeferredForTests() {
   deferredListeners.clear();
 }
 
+// Længste ventetid på et nyt forsøg, der er i gang. Længere end hele ventetiden på
+// nettet i loadWithRetry (NETWORK_WAIT_MS + cache-rensning). Selve hentningen har
+// intet loft, så en meget langsom fil kan også nå hertil. Så genindlæses siden som
+// ved enhver anden fejl, medmindre filen når frem, før det sker.
+export const CHUNK_RETRY_WAIT_MS = 15000;
+
+/** @typedef {{ status: "retrying" | "recovered" | "failed", settled: Promise<void> }} ChunkRetry */
+/** @type {WeakMap<object, ChunkRetry[]>} */
+const chunkRetries = new WeakMap();
+
+/**
+ * loadWithRetry melder her, at den selv prøver igen efter netop DENNE fejl.
+ * Genindlæsningen nedenfor venter så på udfaldet: lykkes det, er der intet at
+ * reparere. To importer med samme CSS-fil får samme fejlobjekt fra Vite, men hver
+ * sit event. Derfor dækker én melding kun ét event, aldrig den anden import.
+ */
+export function trackChunkRetry() {
+  let resolve = () => {};
+  /** @type {ChunkRetry} */
+  const retry = { status: "retrying", settled: new Promise((done) => { resolve = () => done(); }) };
+  return {
+    /** @param {unknown} error */
+    claim(error) {
+      if (!error || typeof error !== "object") return;
+      chunkRetries.set(error, [...(chunkRetries.get(error) ?? []), retry]);
+    },
+    /** @param {boolean} recovered */
+    settle(recovered) {
+      retry.status = recovered ? "recovered" : "failed";
+      resolve();
+    },
+  };
+}
+
 // Globalt net for stale-chunk-fejl der aldrig når React's error-boundary (#906).
 // To kilder:
 //   1. `vite:preloadError` — Vite's helper dispatcher dette når en modulepreload
@@ -451,7 +489,7 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   // sessionStorage kaster, så vi aldrig reloader to gange i samme page-load.
   let reloadedThisLoad = false;
   let unloading = false;
-  let pending = false;
+  let inFlight = false;
   // #5159 (review-fund 1): porten var lukket, og vi venter nu på det sikre
   // punkt. Et nyt preload-error må ikke lægge endnu et abonnement oveni.
   let waitingForGate = false;
@@ -485,36 +523,103 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
     return spendRecoverySlot(storage, "chunk-error");
   };
 
-  const fireReload = async () => {
-    pending = false;
-    if (reloadedThisLoad || unloading) return;
-    const outcome = await attemptRecoveryReload({
-      // Kausal guard FØR vi brænder loop-guard-nøglen: en afbrudt navigation må
-      // ikke stjæle det ene reload en senere, ægte stale chunk har brug for.
-      probe: () => documentIsStillLoadable({
-        fetchFn: probeFetch,
-        url: probeUrl(),
-        ...(probeTimeoutMs === undefined ? {} : { timeoutMs: probeTimeoutMs }),
-      }),
-      claim: claimSlot,
-      reload: () => {
-        reloadedThisLoad = true;
-        reload?.();
-      },
-      source: "chunk-error",
-      isCancelled: () => reloadedThisLoad || unloading || disposed,
-    });
-    // Porten var lukket. Der sker intet nu; abonnementet i attemptRecoveryReload
-    // vækker os når den sidste blokering slippes, og banneret er udvejen imens.
-    if (outcome === "deferred") waitingForGate = true;
+  // De fejl, der stadig kræver en genindlæsning: `null` er en fejl uden eget nyt
+  // forsøg. Når alle forsøg er lykkedes, er genindlæsningen overflødig, også hvis
+  // den allerede venter på nettjekket eller på, at spilleren har gemt.
+  /** @type {Array<ChunkRetry | null>} */
+  let wanted = [];
+  const isNeeded = () => wanted.some((retry) => retry?.status !== "recovered");
+
+  const attempt = () => attemptRecoveryReload({
+    // Kausal guard FØR vi brænder loop-guard-nøglen: en afbrudt navigation må
+    // ikke stjæle det ene reload en senere, ægte stale chunk har brug for.
+    probe: () => documentIsStillLoadable({
+      fetchFn: probeFetch,
+      url: probeUrl(),
+      ...(probeTimeoutMs === undefined ? {} : { timeoutMs: probeTimeoutMs }),
+    }),
+    claim: claimSlot,
+    reload: () => {
+      reloadedThisLoad = true;
+      reload?.();
+    },
+    source: "chunk-error",
+    isCancelled: () => reloadedThisLoad || unloading || disposed || !isNeeded(),
+    // Porten åbner: kør hele forsøget igen herfra, så vi selv ser udfaldet.
+    subscribeAllowed: () => {
+      waitingForGate = true;
+      let unsubscribe;
+      unsubscribe = onReloadAllowed(() => {
+        unsubscribe?.();
+        waitingForGate = false;
+        void run();
+      });
+      return unsubscribe;
+    },
+  });
+
+  // Ét forsøg ad gangen. Kommer der en ny fejl, mens nettjekket kører, og siger
+  // tjekket nej, får den nye fejl sit eget tjek bagefter.
+  const run = async () => {
+    if (inFlight || waitingForGate) return;
+    inFlight = true;
+    try {
+      let before;
+      let outcome;
+      do {
+        before = wanted.length;
+        outcome = await attempt();
+      } while (
+        // Porten nåede at åbne igen, før vi var færdige her.
+        (outcome === "deferred" && !waitingForGate)
+        || (outcome === "cancelled" && wanted.length > before && !unloading && !disposed)
+      );
+      // Porten var lukket. Der sker intet nu; abonnementet ovenfor vækker os når
+      // den sidste blokering slippes, og banneret er udvejen imens.
+      if (outcome !== "deferred") wanted = [];
+    } catch {
+      // En fejl i recovery-stien må ikke blive en unhandledrejection, som vores
+      // egen handler så ser igen.
+      wanted = [];
+    } finally {
+      inFlight = false;
+    }
   };
 
-  const reloadOncePerRelease = () => {
-    if (reloadedThisLoad || unloading || pending || waitingForGate) return;
-    pending = true;
-    // fireReload er async (canary'en) → swallow, så en fejl i recovery-stien
-    // ikke bliver en unhandledrejection som vores egen handler så ser igen.
-    scheduleFn(() => fireReload().catch(() => {}), delayMs);
+  /** @param {ChunkRetry | null} retry */
+  const fire = (retry) => {
+    if (reloadedThisLoad || unloading || disposed) return undefined;
+    wanted.push(retry);
+    return run();
+  };
+
+  // Hver fejl har sit eget ur, så en fil der venter på sit nye forsøg, hverken
+  // forsinker eller afbestiller en anden fils genindlæsning.
+  const reloadUnlessRetried = (retry) => {
+    if (retry?.status === "recovered") return undefined;
+    if (retry?.status !== "retrying") return fire(null);
+    let decided = false;
+    const decide = () => {
+      if (decided) return;
+      decided = true;
+      if (retry.status !== "recovered") fire(retry);
+    };
+    retry.settled.then(decide);
+    scheduleFn(decide, CHUNK_RETRY_WAIT_MS);
+    return undefined;
+  };
+
+  // Hvor mange events der er set for hvert fejlobjekt: event nummer n hører til
+  // melding nummer n. Er der flere events end meldinger, er resten uden nyt forsøg.
+  const seen = new WeakMap();
+  const reloadOncePerRelease = (error) => {
+    if (reloadedThisLoad || unloading) return;
+    let index = 0;
+    if (error && typeof error === "object") {
+      index = seen.get(error) ?? 0;
+      seen.set(error, index + 1);
+    }
+    scheduleFn(() => reloadUnlessRetried(chunkRetries.get(error)?.[index]), delayMs);
   };
 
   const onPagehide = () => { unloading = true; };
@@ -539,16 +644,16 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   //
   // Handleren må derfor ALDRIG kalde preventDefault() på dette event, og der er
   // ikke brug for at gemme `event.payload`: når Vite kaster, ER payload'en den
-  // fejl loaderen fanger.
-  const onPreloadError = () => {
-    reloadOncePerRelease();
+  // fejl loaderen fanger. Derfor kan loaderens nye forsøg genkendes på den.
+  const onPreloadError = (event) => {
+    reloadOncePerRelease(event?.payload);
   };
 
   const onUnhandledRejection = (event) => {
     // KUN chunk-fejl — ellers ville vi skjule ægte uhåndterede rejections.
     if (!isChunkLoadError(event?.reason)) return;
     event?.preventDefault?.();
-    reloadOncePerRelease();
+    reloadOncePerRelease(event.reason);
   };
 
   target.addEventListener("vite:preloadError", onPreloadError);
