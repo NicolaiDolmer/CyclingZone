@@ -44,7 +44,7 @@ test("eget løb (#5574) er valgt for sig: tryk igen lader det stå, som det er n
     const two = press(null, rider(plan, chosen), "easy", null);
     assert.deepEqual(undo(two.memory, two.after).row, rider(plan, chosen), "valgt før trykket");
     assert.deepEqual(undo(two.memory, { ...two.after, if_captain_dropped: undefined }).row.if_captain_dropped, undefined);
-    const { if_captain_dropped: _off, ...without } = two.after;
+    const { if_captain_dropped: _off, ...without } = two.after as UndoRider;
     assert.deepEqual(undo(two.memory, without as UndoRider).row, rider(plan), "slået fra efter trykket");
     assert.deepEqual(undo(two.memory, { ...without, own_race_off: true } as UndoRider).row, rider(plan, { own_race_off: true }), "reglen er lukket imens");
   }
@@ -133,6 +133,30 @@ test("holdplanen kendes, når de fleste har Let, Normal eller Hård oven i den",
   assert.equal(teamPlanBehindEfforts(kinds, plans, all, route, "gc"), "gc"); // men den var valgt, sidst der blev gemt
   const none = ["a", "b", "c", "d", "e"].map((id) => row(id, null));
   assert.equal(teamPlanBehindEfforts(kinds, plans, [row("a", hard), ...none.slice(1)], route), null);
+});
+
+test("felternes rækkefølge er den gemte: ellers står etapen som ikke gemt, selv om alt er som før", () => {
+  const saved = { rider_id: "a", locked: true, if_captain_dropped: "own_race", plan: own, long_attack_route_7884: "f" } as UndoRider;
+  const one = press(null, saved, "easy", null);
+  assert.equal(JSON.stringify(undo(one.memory, one.after).row), JSON.stringify(saved));
+});
+
+test("skjult egen plan: et angrebssted valgt efter trykket bliver stående, når rollen er skiftet tilbage", () => {
+  const places = stagePlaces7884({ 1: { fingerprint: "f", places: [{ key: "finale", kind: "finale", trigger: { at: "finale" }, label: { key: "finale" }, facts: { foot_km: 140, climbs_after: 0, summit_finish: false } }] } }, 1);
+  assert.ok(places);
+  const calm = legs({ task: "stay_sheltered" });
+  const mine = rider(calm);
+  const plain = applyQuickEffort(team, "captain", "easy", route).legs;
+  const memory = rememberEffort({ memory: null, before: rider(legs({ task: "follow" })), draft: mine, after: rider(plain), shown: null, team, role: "captain", route, wanted: null, pick: "easy" });
+  const withPlace = planWithAttack7884(plain!, places.places[0], route);
+  assert.ok(withPlace);
+  const back = undo(memory, rider(withPlace, { long_attack_route_7884: "f" }), { role: "free_role", places });
+  assert.equal(back.back, "own");
+  assert.deepEqual(back.row.plan, planWithAttack7884(calm, places.places[0], route));
+  assert.equal(back.row.long_attack_route_7884, "f");
+  assert.deepEqual(back.draft, back.row);
+  // Uden nyt sted er det hans egen plan uændret.
+  assert.deepEqual(undo(memory, rider(plain), { role: "free_role", places }).row, mine);
 });
 
 test("etaperne i beskeden", () => {

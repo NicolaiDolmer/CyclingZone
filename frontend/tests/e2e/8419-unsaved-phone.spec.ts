@@ -19,7 +19,7 @@ async function open(page: Page, { lang = "", path = `/planning/workbench?show=li
     return { rider_id: id, name: r.name, race_role: i === 0 ? "captain" : "helper", abandoned: false, form: r.form, fatigue: r.fatigue, stage_fit: Object.fromEntries(r.stageSuitability.map((v: number, s: number) => [s + 1, v])) };
   });
   const own = <T extends { race_id: string }>(rows: T[]) => rows.filter((p) => p.race_id === RACE);
-  const state = { calls: [] as string[], roles: [] as any[], orders: new Map<number, any>(), selectionError, tacticsError, loadError };
+  const state = { calls: [] as string[], roles: [] as any[], orders: new Map<number, any>(), selectionError, tacticsError, loadError, conflict: false };
   const on = (pattern: string, handle: (route: Route, url: URL) => unknown) => page.route(pattern, async (route) => {
     const q = route.request();
     if (q.method() === "OPTIONS") await route.fulfill({ status: 204, headers: corsHeaders(q) });
@@ -39,6 +39,7 @@ async function open(page: Page, { lang = "", path = `/planning/workbench?show=li
   await on(`**/api/races/${RACE}/stage-roles`, (r) => {
     if (r.request().method() === "PUT") {
       if (state.tacticsError) return r.abort();
+      if (state.conflict) return r.fulfill({ status: 409, headers: corsHeaders(r.request()), contentType: "application/json", body: JSON.stringify({ error: "stage_roles_conflict", errors: ["stage_roles_conflict"] }) });
       const body = r.request().postDataJSON();
       state.calls.push("roles");
       state.roles = [...state.roles.filter((o) => !body.stages.includes(o.stage_number)), ...body.overrides];
@@ -133,6 +134,7 @@ test("Gem og luk gemmer truppen; går det galt, står grunden i spørgsmålet", 
   await close(page).click();
   await bar(page).getByRole("button", { name: "Gem og luk" }).click();
   await expect(bar(page).getByRole("alert")).toHaveText("Løbet er gået i gang, så truppen er låst.");
+  await expect(sheet(page).getByText("Løbet er gået i gang, så truppen er låst.")).toHaveCount(1); // læses kun op én gang
   await inView(page);
   state.selectionError = false;
   await bar(page).getByRole("button", { name: "Gem og luk" }).click();
@@ -197,6 +199,37 @@ test("står Taktik på en låst etape, gemmer Gem og luk stadig de andre etaper"
   await bar(page).getByRole("button", { name: "Gem og luk" }).click();
   await expect(sheet(page)).toHaveCount(0);
   expect(state.calls).toContain("orders 2");
+});
+
+test("er taktikken ændret et andet sted, bliver spilleren på sin etape", async ({ page }) => {
+  const state = await open(page);
+  await openSheet(page);
+  await toTactics(page);
+  const line = page.getByTestId("planning-stage-line").filter({ visible: true }).first();
+  for (let i = 0; i < 3; i++) await line.getByRole("button", { name: /Næste etape/ }).click(); // tidskørslen: valget gemmes som indsats
+  const there = await line.innerText();
+  const riderId = (await page.locator("[data-tactics-phone-rider]").filter({ visible: true }).nth(1).getAttribute("data-tactics-phone-rider"))!;
+  await setHard(page);
+  state.conflict = true;
+  state.roles = [{ stage_number: 4, rider_id: riderId, race_role: "helper", effort: "save" }]; // gemt fra en anden enhed
+  await close(page).click();
+  await bar(page).getByRole("button", { name: "Gem og luk" }).click();
+  await expect(bar(page).getByRole("button", { name: "Behold mine" })).toBeVisible();
+  await expect(bar(page).getByRole("button", { name: "Gem og luk" })).toBeEnabled();
+  await bar(page).getByRole("button", { name: "Gem og luk" }).click(); // igen, mens konflikten står
+  await expect(bar(page).getByRole("button", { name: "Gem og luk" })).toBeEnabled();
+  expect(await line.innerText()).toBe(there);
+});
+
+test("i et bredt ark er der kun én guldknap, mens der spørges", async ({ page }) => {
+  await open(page);
+  await openSheet(page);
+  await toTactics(page);
+  await setHard(page);
+  await page.setViewportSize({ width: 1010, height: 844 });
+  await close(page).click();
+  await expect(bar(page)).toBeVisible();
+  await expect(sheet(page).locator("button.bg-cz-accent").filter({ visible: true })).toHaveCount(1);
 });
 
 test("arkets pile: Gem og åbn gemmer taktikken og åbner næste løb", async ({ page }) => {

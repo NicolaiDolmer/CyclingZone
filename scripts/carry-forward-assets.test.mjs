@@ -10,8 +10,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { gzipSync } from "node:zlib";
 
-import { CARRIED_SIDECAR, FLOOR_RELEASES, MAX_RELEASES } from "./lib/releaseAssetsStore.mjs";
+import { CARRIED_SIDECAR, FLOOR_RELEASES, MAX_RELEASES, createSupabaseStore } from "./lib/releaseAssetsStore.mjs";
 import { IntegrityError, carryForwardAssets, main, planCarry, selectReleases, timeFloorReleaseIds, timeFloorWindowHours } from "./carry-forward-assets.mjs";
 import { uploadReleaseAssets } from "./upload-release-assets.mjs";
 
@@ -67,6 +68,57 @@ test("filer fra 2 releases baeres videre; delt navn springes over; sidecar navng
   await uploadReleaseAssets({ distDir: distC, env: env(store), log: quiet });
   const manifestC = JSON.parse(fs.readFileSync(path.join(store, "manifests", "relC.json"), "utf8"));
   assert.deepEqual(manifestC.files.map((f) => f.name), ["assets/index-CCC1.js", "assets/shared-SHR1.js"]);
+});
+
+const CLOCK = Date.parse("2026-12-29T07:00:00Z");
+const PUBLISHED = "2026-12-29T06:30:00.000Z";
+
+/** Supabase-lageret, hvor `objects` er bucketens indhold: sti -> de bytes, der ligger dér. */
+function supabaseWith(objects) {
+  const fetchImpl = async (url, init) => {
+    if (init.method === "POST") {
+      const { prefix } = JSON.parse(init.body);
+      const rows = Object.keys(objects).filter((p) => p.startsWith("manifests/") && prefix.startsWith("manifests"))
+        .map((p) => ({ id: p, name: path.basename(p), created_at: PUBLISHED }));
+      return { ok: true, status: 200, json: async () => rows, text: async () => JSON.stringify(rows) };
+    }
+    const found = objects[decodeURIComponent(String(url).split("/frontend-release-assets/")[1])];
+    if (!found) return { ok: false, status: 404, text: async () => "not found" };
+    return { ok: true, status: 200, arrayBuffer: async () => found };
+  };
+  return createSupabaseStore({ url: "https://p.supabase.co", key: "sb_secret_x", fetchImpl });
+}
+
+function manifestFor(frontend, files) {
+  return Buffer.from(JSON.stringify({
+    schema: 1, frontend, release: `sha-${frontend}`, uploadedAt: PUBLISHED,
+    files: Object.entries(files).map(([name, content]) => ({
+      name, sha256: crypto.createHash("sha256").update(content).digest("hex"), bytes: content.length,
+    })),
+  }));
+}
+
+test("pakkede og almindelige filer i lageret baeres begge uaendret videre (#5162)", async () => {
+  const files = { "assets/packed-AAA1.js": Buffer.from("export const a = 'æøå';\n"), "assets/plain-BBB1.js": Buffer.from("export const b = 2;\n") };
+  const store = supabaseWith({
+    "manifests/relA.json": manifestFor("relA", files),
+    "assets/packed-AAA1.js": gzipSync(files["assets/packed-AAA1.js"]),
+    "assets/plain-BBB1.js": files["assets/plain-BBB1.js"],
+  });
+  const dist = makeDist("relB", { "assets/index-CCC1.js": "ny\n" });
+  const result = await carryForwardAssets({ distDir: dist, env: {}, store, now: () => CLOCK, log: quiet, warn: quiet });
+  assert.deepEqual(result.carried, Object.keys(files));
+  for (const [name, content] of Object.entries(files)) assert.deepEqual(fs.readFileSync(path.join(dist, name)), content);
+});
+
+test("en pakket fil med forkert eller oedelagt indhold stopper byggeriet (#5162)", async () => {
+  const good = Buffer.from("export const a = 1;\n");
+  for (const stored of [gzipSync(Buffer.from("export const a = 2;\n")), gzipSync(good).subarray(0, 15)]) {
+    const store = supabaseWith({ "manifests/relA.json": manifestFor("relA", { "assets/a-AAA1.js": good }), "assets/a-AAA1.js": stored });
+    const dist = makeDist("relB", { "assets/index-CCC1.js": "ny\n" });
+    await assert.rejects(carryForwardAssets({ distDir: dist, env: {}, store, now: () => CLOCK, log: quiet, warn: quiet }), IntegrityError);
+    assert.equal(fs.existsSync(path.join(dist, "assets/a-AAA1.js")), false);
+  }
 });
 
 test("retention.json styrer hvilke releases der baeres (forenet med gulvet)", async () => {

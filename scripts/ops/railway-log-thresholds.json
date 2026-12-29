@@ -1,5 +1,5 @@
 {
-  "_comment": "Taerskler for scripts/ops/railway-log-watch.mjs (#4453). Samme rolle som supabase-advisor-allowlist.json for #3978. VIGTIGT om semantikken (praeciseret efter review af PR #4469): 'tags' bider pr. (tag, fejlklasse-spand), IKKE pr. tag. Spanden er den normaliserede linje, og den indeholder request-stien - 'auth: 300' betyder derfor 300 linjer for EN rute+metode, ikke 300 auth-linjer i doegnet. Et bredt udfald der spreder sig over mange endpoints fanges i stedet af 'growth' nedenfor, som ser paa tag-TOTALEN. Rationale i #4453: 'en vagt der raaber ved hver 401 bliver slaaet fra i loebet af en uge' - derfor per-tag og ikke én global. Tilfoej ALDRIG et tag uden at have laest kaldstedet: er linjen en FEJL (lav taerskel) eller en TILSTANDSBESKED (ignore)? Inventar over runtime-tags: node scripts/ops/railway-log-tags.mjs. Guard: railway-log-watch.test.mjs fejler hvis et runtime-tag hverken har en taerskel her eller staar i 'ignore'.",
+  "_comment": "Taerskler for scripts/ops/railway-log-watch.mjs (#4453). Samme rolle som supabase-advisor-allowlist.json for #3978. VIGTIGT om semantikken (praeciseret efter review af PR #4469): 'tags' bider pr. (tag, fejlklasse-spand), IKKE pr. tag. Spanden er den normaliserede linje, og den indeholder request-stien - 'auth: 300' betyder derfor 300 linjer for EN rute+metode, ikke 300 auth-linjer i doegnet. Et bredt udfald der spreder sig over mange endpoints fanges i stedet af 'growth' nedenfor, som ser paa tag-TOTALEN. Rationale i #4453: 'en vagt der raaber ved hver 401 bliver slaaet fra i loebet af en uge' - derfor per-tag og ikke én global. Tilfoej ALDRIG et tag uden at have laest kaldstedet: er linjen en FEJL (lav taerskel) eller en TILSTANDSBESKED (ignore)? 'rate-limit' (#9369): én linje samler et minut, og vagten lægger count-tallene sammen, så tærsklen gælder afviste kald. Inventar over runtime-tags: node scripts/ops/railway-log-tags.mjs. Guard: railway-log-watch.test.mjs fejler hvis et runtime-tag hverken har en taerskel her eller staar i 'ignore'.",
   "default": 25,
   "newClassThreshold": 5,
   "growthMultiplier": 3,
@@ -20,6 +20,8 @@
     "counterOfferWithdraw": 5,
     "auth": 300,
     "rate-limit": 25,
+    "curve-b": 5,
+    "direct-db-probe": 25,
     "academyHealSweep": 10,
     "aiTeamTrimHealSweep": 10,
     "applyLeaderShiftExtension": 10,
@@ -33,6 +35,8 @@
     "dashboard": 10,
     "deferredTransferHealSweep": 10,
     "saleEscrow": 3,
+    "sponsor-catch-up": 3,
+    "auto-prize": 3,
     "pendingRelease8153": 3,
     "discord-config": 5,
     "discord-dm:auto-disconnect": 5,
@@ -111,6 +115,8 @@
     "email:race-digest": "#2853 (backend/lib/emailRaceDigestSweep.js): console.error naar den samlede ops-alarm (postPermanentFailureAlert til Discord) fejler efter en race-digest-mail-koersel. Best-effort - de permanente sende-fejl staar allerede i Sentry og i email_log.error, kun Discord-varslingen mangler. Lav taerskel (5), samme moenster som email:health.",
     "outage-monitor": "#6854: udfalds-vagten logger kun console.error naar env mangler (vagten koerer ikke). Én linje er nok til at melde det.",
     "cron-heartbeat": "#6858 (backend/lib/cronHeartbeat.js): console.error naar kadence-migreringen for et fast-tids-job fejler ved boot. Een linje er nok: uden migrering afviser deploy-verify raekken.",
+    "sponsor-catch-up": "#3316 (backend/lib/sponsorContractsService.js): console.error naar et hold ikke fik sin sponsoraftale i eftertjekket eller ved optoening. Eftertjekket proever igen hvert 5. min, men saa laenge faar holdet ingen loebspenge. Penge-kode: lav taerskel, saa et hold der bliver ved med at fejle ses samme dag.",
+    "auto-prize": "#3316 (backend/lib/autoPrizeSweep.js): console.error naar hele eftertjekket af sponsoraftaler fejlede i en koersel. Loebspengene udbetales stadig, og naeste koersel proever igen. Penge-kode: lav taerskel.",
     "scoutQueue": "#9160 (backend/lib/scoutQueue.js): spejder-koeen. console.error naar en start kastede (ukendt udfald, ingen requeue), naar forfaldne maal ikke kunne fuldfoeres, eller naar holdets lease ikke kunne slippes. Penge-kode bag en slukket kontakt (scout_queue_9160): lav taerskel.",
     "scoutSweep": "#9160 (backend/lib/scoutSweep.js): scout-sweepet. console.error naar koe-promoveringen fejlede i et sweep (proeves igen om 5 min). Lav taerskel, saa en haengende koe ses."
   },

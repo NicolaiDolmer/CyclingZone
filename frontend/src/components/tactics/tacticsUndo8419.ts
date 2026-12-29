@@ -95,16 +95,22 @@ export function withoutEffort({ memory, row, team, hasTeamPlan, role, route, pla
   const place = placeKey ? places?.places.find((p) => p.key === placeKey) ?? null : null;
   const fingerprint = places?.fingerprint ?? null;
   // Låsen og "eget løb" (#5574) hører ikke til indsatsen: de er, som de er nu, ikke som før trykket.
+  // Felterne beholder deres plads: etapen sammenlignes med den gemte som tekst.
   const lock = (next: UndoRider): UndoRider => ({
-    ...Object.fromEntries(Object.entries(next).filter(([field]) => !NOT_EFFORT.includes(field))),
-    ...Object.fromEntries(NOT_EFFORT.filter((field) => field in row).map((field) => [field, row[field]])),
+    ...Object.fromEntries(Object.entries(next).filter(([field]) => !NOT_EFFORT.includes(field) || field in row).map(([field, value]) => [field, NOT_EFFORT.includes(field) ? row[field] : value])),
+    ...Object.fromEntries(NOT_EFFORT.filter((field) => field in row && !(field in next)).map((field) => [field, row[field]])),
   }) as UndoRider;
   const back = hasTeamPlan ? "team" : "role";
 
   if (memoryHolds(memory, row)) {
     // Må rollen nu køre den plan, der var skjult, er det den, han får igen.
     const hidden = bare(memory.draft);
-    if (memory.draft && hidden && validateStagePlanLegs(hidden, role, route) === null) return { row: lock(memory.draft), draft: lock(memory.draft), back: "own", wanted: memory.wanted };
+    if (memory.draft && hidden && validateStagePlanLegs(hidden, role, route) === null) {
+      // Et angrebssted, valgt eller fjernet efter trykket, gælder også her.
+      const mine = placeKey === memory.place ? lock(memory.draft)
+        : lock(withAttackRoute7884({ ...memory.draft, plan: (place && planWithAttack7884(hidden, place, route)) || hidden }, fingerprint));
+      return { row: mine, draft: mine, back: "own", wanted: memory.wanted };
+    }
     const legs = bare(memory.row);
     const sameRole = memory.role === role;
     const usable = memory.own

@@ -16,6 +16,8 @@ export interface V6WhyRow { key: string; riderId: string | null; name: string; r
 export interface V6RowWhyApi {
   /** Knappen på sin plads i rækken og, når den er åben, sætningen under rækken. null = ingen knap. */
   forRow: (row: V6WhyRow) => { button: (place: RiderWhyPlace) => ReactNode; line: ReactNode } | null;
+  /** false = ingen knapper: kontakten er slukket, eller historien kan ikke hentes. */
+  available: boolean;
   /** Årsagen til en udgåelse, med "træt" når løbets hændelse siger det. */
   withReasons: (rows: DnfRowInput[]) => DnfRowInput[];
 }
@@ -51,6 +53,7 @@ export default function V6RowWhy({ results, stageNumber, myTeamId, raceId, profi
     [enabled, storyError, storyLoading, events, story, climbs, cast, routeFits],
   );
   return children({
+    available: why !== null,
     withReasons: (rows) => withTimeLimitFatigue(rows, events),
     forRow: (row) => {
       const rowWhy = why?.forRow({ ...row, nation: null, gap: null, mine: true }) ?? null;
