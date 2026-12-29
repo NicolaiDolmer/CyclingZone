@@ -1829,6 +1829,19 @@ async function finalizeSeasonTransition({
     log.push({ phase: "contract_expiring_notifications", error: err.message });
   }
 
+  // Phase 7d: #9954 · årsmødet åbner, når sæsonen er åben og siden kan vise
+  // forslaget. Fejler det, samler mandat-cronen op.
+  try {
+    const openMeetings = deps.openAnnualMeetings ?? (await import("./boardMandateAutoAccept.js")).openAnnualMeetings;
+    log.push({
+      phase: "annual_meetings_opened",
+      ...(await openMeetings({ supabase, seasonId: plan.to_season.id, captureExceptionFn: captureException })),
+    });
+  } catch (err) {
+    log.push({ phase: "annual_meetings_opened", error: err.message });
+    captureException(err, { tags: { phase: "annual_meetings_opened" }, extra: { toSeasonId: plan.to_season.id } });
+  }
+
   if (atomicCutover) {
     void runValuesAfterTransition({ supabase, now: new Date(transitionAtIso) });
   }
