@@ -85,7 +85,7 @@ function gcStages(stages) {
  * neverPick (#3374): ryttere, assistenten aldrig vælger, heller ikke når holdet så ikke kan stille op.
  * Uden de to er udvælgelsen præcis som før.
  * @param {{riders:Array<{rider_id:string, abilities:object, fatigue?:number}>, stages:Array, sizeRule:{min:number,max:number},
- *   preference?:object|null, lineup?:Array<{role:string, riderId:string|null}>|null, neverPick?:Iterable<string>|null}} args
+ *   preference?:{isTargetRace?:boolean, aChain?:string[], captains?:string[], roleRules?:Record<string,string>}|null, lineup?:Array<{role:string, riderId:string|null}>|null, neverPick?:Iterable<string>|null}} args
  * @returns {Array<{rider_id:string, race_role:string}>} tom hvis ingen ryttere.
  */
 export function autopickTeamSelection({ riders = [], stages = [], sizeRule, preference = null, lineup = null, neverPick = null }) {

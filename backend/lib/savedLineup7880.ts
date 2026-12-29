@@ -2,6 +2,7 @@
 // Holdets liste "udtag aldrig" (#3374) ligger samme sted: en rytter kan ikke både have fast plads og stå på den.
 // Hele opstillingen gemmes i ét databasekald (save_team_lineup_7880). Kontakten er slukket fra start.
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
+import { readAll } from "./readAll.ts";
 import { DEFAULT_SQUAD, isSeniorSquadRider } from "./squads.js";
 
 export const SAVED_LINEUP_FLAG_KEY = "saved_lineup_7880";
@@ -82,9 +83,8 @@ export async function loadLineup7880(
 
 /** #3374: rytterne, holdets assistent aldrig vælger. En, der er rejst, bliver stående, men betyder intet for holdet. */
 export async function loadNeverPick3374(supabase: any, teamId: string): Promise<string[]> {
-  const { data, error } = await supabase.from("team_never_pick").select("rider_id").eq("team_id", teamId).order("rider_id");
-  if (error) throw new Error(`team_never_pick: ${error.message}`);
-  return (data ?? []).map((row: any) => row.rider_id);
+  const rows = await readAll(() => supabase.from("team_never_pick").select("rider_id").eq("team_id", teamId), { key: "rider_id" });
+  return rows.map((row: any) => row.rider_id);
 }
 
 /** Et tryk = et kald. Har rytteren fast plads, afvises det (never_pick_rider_fixed), og intet er ændret. */

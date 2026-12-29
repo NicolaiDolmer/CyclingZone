@@ -15,8 +15,8 @@ async function fixture(t: TestContext, state: State, team: { id: string } | null
   const seen = { rpc: [] as Array<Record<string, unknown>>, filters: [] as unknown[][], errors: [] as unknown[] };
   const query = {
     select: () => query, eq: (...f: unknown[]) => { seen.filters.push(f); return query; },
-    order: async () => ({ data: state.never ?? [], error: state.readError ?? null }),
-    limit: async () => ({ data: state.row ? [state.row] : [], error: state.readError ?? null }),
+    order: () => query, gt: () => query,
+    limit: async () => ({ data: state.never ?? (state.row ? [state.row] : []), error: state.readError ?? null }),
   };
   const app = express();
   app.use(express.json());
@@ -121,6 +121,8 @@ test("#3374: slukket, ugyldigt eller afvist: intet gemmes, og svaret siger hvorf
   }
   const fixed = await fixture(t, { rpc: { error: { code: "P0001", message: "lineup_rider_never_picked" } } });
   assert.deepEqual(await fixed.call("PUT", "/senior", body), { status: 409, body: { error: "lineup_rider_never_picked" } });
+  const unread = await fixture(t, { readError: { message: "down" } });
+  assert.deepEqual(await unread.call("GET", "/never-pick"), { status: 500, body: { error: "never_pick_load_failed" } });
   const broken = await fixture(t, { rpc: { error: { code: "57014", message: "timeout" } } });
   assert.deepEqual(await broken.call("PUT", `/never-pick/${id(1)}`, { never: true }), { status: 500, body: { error: "never_pick_save_failed" } });
   assert.equal(broken.seen.errors.length, 1);
