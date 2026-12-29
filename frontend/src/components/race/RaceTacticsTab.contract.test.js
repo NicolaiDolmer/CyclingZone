@@ -135,7 +135,7 @@ test("#8355: uden ændringer er Gem kun åben, når et svar om kaptajnen mangler
   assert.match(source, /const unanswered = askRole != null && losingFor\(askRole\) != null;/);
   assert.match(source, /if \(!unanswered\) return undefined;\s*onAsking\?\.\(true\);\s*return \(\) => onAsking\?\.\(false\);/);
   // save(): først spørgsmålet, så låst eller uændret, og først derefter noget til serveren.
-  const save = source.slice(source.indexOf("async function save()"));
+  const save = source.slice(source.indexOf("async function save("));
   const at = ["if (question) {", "if (stageLocked || !dirty) return;", "await authHeaders()"].map((part) => save.indexOf(part));
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "rækkefølgen i save()");
   assert.match(save.slice(at[0], at[1]), /\.focus\(\); return; \}/);
