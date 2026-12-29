@@ -30,6 +30,20 @@ export const TeamPlanSheetContext = createContext(false);
 // her, står gem-status, fejl og konfliktens genveje dér, ved knappen, i stedet for i bunden.
 export const TacticsStatusSlotContext = createContext<HTMLElement | null>(null);
 
+// #8419: pladsen ved værtens Gem til Kassér taktik (undefined = ingen vært, så står den i panelets egen bund).
+// `onNote` siger, om beskeden med Fortryd vises, så en fast bjælke bliver stående imens.
+export interface TacticsUndoHost {
+  slot: HTMLElement | null;
+  /** Kassér står i panelet selv, når værten ikke har en plads fremme (telefonens ark). */
+  inPanel: boolean;
+  onNote: (shown: "discard" | "reset" | null) => void;
+}
+export const TacticsUndoHostContext = createContext<TacticsUndoHost | undefined>(undefined);
+
+export function useTacticsUndoHost(): TacticsUndoHost | undefined {
+  return useContext(TacticsUndoHostContext);
+}
+
 export function useTacticsStatusSlot(): HTMLElement | null {
   return useContext(TacticsStatusSlotContext);
 }

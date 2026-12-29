@@ -13,11 +13,12 @@ import TierLadder from "./klub/TierLadder";
 // on your own team page (that flow stays on /club).
 export default function TeamClubTab({ teamId }) {
   const { t } = useTranslation("team");
-  const { t: tKlub } = useTranslation("klub");
+  // "klub" hentes først her (ikke i første indlæsning), samtidig med holdets data.
+  const { t: tKlub, ready: klubReady } = useTranslation("klub");
   const { t: tStaff } = useTranslation("staff");
   const { staff, facilities, enabled, loading, error } = useTeamPublicProfile(teamId);
 
-  if (loading) return (
+  if (loading || !klubReady) return (
     <div className="flex justify-center py-8">
       <div className="w-6 h-6 border-2 border-cz-border border-t-cz-accent rounded-full animate-spin" />
     </div>

@@ -55,6 +55,7 @@ const atomicMigration = readFileSync(new URL("../../database/2026-12-21-9615-sta
 const STAGE_RESULT_RPC = "2026-10-05-6185-race-results-breakaway-dropped.sql";
 const TIMELINES = "2026-08-17-2410-race-stage-timelines.sql";
 const MIGRATION_8737 = "2026-12-20-8737-rider-track.sql";
+const RULE_MIGRATIONS = ["2026-12-26-9895-captain-bunch-sprint.sql", "2026-12-26-5574-if-captain-dropped.sql"]; // #9895 og #5574
 const REAL_TABLES = new Set(["races", "race_results", "app_config", "race_stage_timelines"]);
 
 const u = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
@@ -72,10 +73,15 @@ const STAGES = [
   { stage_number: 3, profile_type: "mountain", demand_vector: DEMAND_VECTORS.mountain, distance_km: 162 },
 ];
 
+/** Roller, ordrer og en flad massespurt til #9895 og #5574; tom i de andre proever. */
+const NO_TACTICS = { roles: {}, orders: [], finales: {} };
+let tactics = NO_TACTICS;
+
 function fixtures() {
   return {
-    race_stage_profiles: STAGES.map((s) => ({ race_id: RACE, ...s })),
-    race_entries: ENTRANTS.map((e) => ({ race_id: RACE, rider_id: e.rider_id, team_id: e.team_id })),
+    race_stage_profiles: STAGES.map((s) => ({ race_id: RACE, ...s, ...(tactics.finales[s.stage_number] ? { finale_type: tactics.finales[s.stage_number] } : {}) })),
+    race_team_orders: tactics.orders,
+    race_entries: ENTRANTS.map((e) => ({ race_id: RACE, rider_id: e.rider_id, team_id: e.team_id, ...(tactics.roles[e.rider_id] ? { race_role: tactics.roles[e.rider_id] } : {}) })),
     riders: ENTRANTS.map((e, i) => ({ id: e.rider_id, team_id: e.team_id, firstname: `R${i}`, lastname: "Test", is_u25: false, is_academy: false, is_retired: false, squad: "senior" })),
     rider_derived_abilities: ENTRANTS.map((e) => ({ rider_id: e.rider_id, ...e.abilities })),
     teams: TEAMS.map((id, i) => ({ id, name: `Hold ${i + 1}`, is_ai: false })),
@@ -102,7 +108,7 @@ async function seed({ migrated = true, flag = null } = {}) {
   await db.query("INSERT INTO races (id, season_id, name, race_type, stages, race_class) VALUES ($1, $2, 'Opdigtet Rundt', 'stage_race', 3, 'ProSeries')", [RACE, SEASON]);
   if (flag !== null) await setFlag(flag);
 }
-beforeEach(() => seed());
+beforeEach(async () => { tactics = NO_TACTICS; await seed(); });
 
 const setFlag = (value) => db.query(
   `INSERT INTO app_config (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [FLAG, JSON.stringify(value)],
@@ -480,4 +486,101 @@ test("#9615: slukket ved installation, geninstallation bevarer valg, kun service
     );
     assert.equal(rows[0].allowed, role === "service_role");
   }
+});
+
+// #9895 og #5574 gennem den rigtige afvikler: reglen stemples ved foerste etape, foelger loebet til maal, og
+// et afbrudt og genoptaget loeb giver samme resultater og samme tidslinje som et uafbrudt.
+const RULES = ["captain_bunch_sprint_9895", "helper_if_captain_dropped_5574"];
+const setRules = async (value) => { for (const key of RULES) await db.query("UPDATE app_config SET value = $1::jsonb WHERE key = $2", [JSON.stringify(value), key]); };
+const stamps = async () => (await db.query(`SELECT ${RULES.join(", ")} FROM races WHERE id = $1`, [RACE])).rows[0];
+const ruleRun = async () => ({ results: await savedResults(), timelines: await savedTimelines() });
+
+/** Hvert hold har en kaptajn, der skal spurte til sidst, og hjaelpere med ordren "hvis kaptajnen saettes af: eget loeb". */
+async function seedRules(value, { atomic = false } = {}) {
+  tactics = {
+    finales: { 1: "flat_sprint" },
+    roles: Object.fromEntries(ENTRANTS.map((e, i) => [e.rider_id, i % 6 === 0 ? "captain" : "helper"])),
+    orders: TEAMS.flatMap((team_id, t) => STAGES.map(({ stage_number }) => ({
+      race_id: RACE, team_id, stage_number, breakaway_stance: "neutral",
+      riders: ENTRANTS.slice(t * 6, t * 6 + 6).map((e, i) => (i === 0
+        ? { rider_id: e.rider_id, effort: "save", plan: [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }] }
+        : { rider_id: e.rider_id, effort: "normal", if_captain_dropped: "own_race" })),
+    }))),
+  };
+  await seed();
+  await db.exec("ALTER TABLE races DROP COLUMN IF EXISTS captain_bunch_sprint_9895, DROP COLUMN IF EXISTS helper_if_captain_dropped_5574");
+  for (const file of RULE_MIGRATIONS) await db.exec(sqlFile(file));
+  await setRules(value);
+  if (atomic) await db.query("INSERT INTO app_config (key, value) VALUES ($1, '\"on\"'::jsonb)", [atomicKey]);
+}
+
+test("#9895 og #5574 PGlite: slukket er loebet som foer migrationerne, og intet stemples; taendt aendrer det", async () => {
+  await seedRules("off");
+  await db.exec("ALTER TABLE races DROP COLUMN captain_bunch_sprint_9895, DROP COLUMN helper_if_captain_dropped_5574");
+  await db.query("DELETE FROM app_config WHERE key = ANY($1)", [RULES]);
+  await runAll();
+  const before = await ruleRun();
+  await seedRules("off");
+  await runAll();
+  assert.deepEqual(await ruleRun(), before);
+  assert.deepEqual(await stamps(), { captain_bunch_sprint_9895: null, helper_if_captain_dropped_5574: null });
+  for (const key of RULES) {
+    await seedRules("off");
+    await db.query("UPDATE app_config SET value = '\"on\"'::jsonb WHERE key = $1", [key]);
+    await runAll();
+    assert.notDeepEqual((await ruleRun()).results, before.results, `${key}: reglen skal kunne ses i loebet, ellers beviser proeven intet`);
+  }
+});
+
+for (const index of [0, 1, 2]) {
+  test(`#9895 og #5574 PGlite: afbrudt efter etape ${index + 1}, kontakten slukket imens, og genoptaget: samme loeb`, async () => {
+    await seedRules("on", { atomic: true });
+    await runAll();
+    const whole = await ruleRun();
+    assert.deepEqual(await stamps(), { captain_bunch_sprint_9895: true, helper_if_captain_dropped_5574: true });
+    await seedRules("on", { atomic: true });
+    for (let i = 0; i < index; i++) await runStage(i);
+    await assert.rejects(() => runStage(index, { crashAfterCommit: true }), /afbrudt efter commit/u);
+    const ids = await resultIds();
+    await setRules("off"); // et loeb i gang skifter aldrig regel
+    await runStage(index);
+    assert.deepEqual(await resultIds(), ids, "genoptagelsen skriver ikke resultatet igen");
+    for (let i = index + 1; i < 3; i++) await runStage(i);
+    assert.deepEqual(await ruleRun(), whole);
+  });
+}
+
+test("#9895 og #5574 PGlite: berigelsen fejler, og genoptagelsen giver samme tidslinje", async () => {
+  await seedRules("on");
+  await runAll();
+  const whole = await ruleRun();
+  await seedRules("on");
+  for (const i of [0, 1]) await runStage(i);
+  await assert.rejects(() => runStage(2, { failRunsWrite: true }), /nedbrud i berigelsen/u);
+  await setRules("off");
+  await runStage(2);
+  assert.deepEqual(await ruleRun(), whole);
+});
+
+test("#9895 og #5574 PGlite: taendt midt i et loeb aendrer intet; noedstoppet fjerner reglen fra naeste etape", async () => {
+  await seedRules("off");
+  await runAll();
+  const off = await ruleRun();
+  await seedRules("off");
+  await runStage(0);
+  await setRules("on");
+  for (const i of [1, 2]) await runStage(i);
+  assert.deepEqual(await ruleRun(), off);
+  assert.deepEqual(await stamps(), { captain_bunch_sprint_9895: null, helper_if_captain_dropped_5574: null });
+  await seedRules("on");
+  await runAll();
+  const on = await ruleRun();
+  await seedRules("on");
+  await runStage(0);
+  await setRules("stop");
+  for (const i of [1, 2]) await runStage(i);
+  const stopped = await ruleRun();
+  const stage = (run, n) => run.timelines.find((t) => t.stage_number === n).events;
+  assert.deepEqual(stage(stopped, 1), stage(on, 1));
+  assert.equal(JSON.stringify([stage(stopped, 2), stage(stopped, 3)]).includes("helper_own_race"), false);
 });

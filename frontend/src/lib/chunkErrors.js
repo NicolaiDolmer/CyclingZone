@@ -264,6 +264,7 @@ export function shouldAttemptChunkReload({ error, release, storage } = {}) {
 // vi IKKE. Prisen ved et forkert reload er en kapret navigation — eller en
 // browser-fejlside hvis netværket er nede. Prisen ved et sprunget reload er den
 // brandede fallback med sin manuelle "Genindlæs siden"-knap. Den er billigere.
+/** @param {{ fetchFn?: any, url?: string, timeoutMs?: number, timers?: { set?: any, clear?: any } }} [opts] */
 export async function documentIsStillLoadable({ fetchFn, url, timeoutMs = 3000, timers } = {}) {
   if (typeof fetchFn !== "function" || !url) return false;
   const setTimer = timers?.set ?? ((fn, ms) => setTimeout(fn, ms));

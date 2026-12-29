@@ -547,6 +547,7 @@ etapeprofiler bevares. **Løbsdagsnumrene bevares også (#9700):** puljen forts�
 sæsonens egne numre, så samme dato har samme numre i alle puljer. Den må aldrig tælle
 forfra fra 0. Kvitteringer for træning og kørte løb har nøglen (rytter, sæson, løbsdag),
 så en rytter købt fra en anden pulje ellers allerede har brugt numrene og ikke kan træne.
+Puljens hold træner fra oprettelsesdatoen, også før puljens første løb (#9727, `docs/TRAINING_RULES.md`).
 Aksen skal slutte på samme løbsdag som de ordinære puljer; det tjekkes både i
 `assertOverflowCalendarFits` og i databasens `smart_signup`. En afviklet
 etape eller en allerede startet etaperække kopieres ikke. Løbene publiceres i samme

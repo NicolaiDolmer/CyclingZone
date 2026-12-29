@@ -4,15 +4,17 @@
 // for den indloggede managers egne ryttere. Motoren og den gemte tidslinje er uroerte;
 // filteret sidder alene paa det der sendes ud (GET /api/races/:raceId/timeline), saa
 // alt der laeser svaret (referat, film, Hvorfor?-knappen) er daekket af det samme sted.
+//
+// #5574: linjen om en hjaelpers eget loeb (`helper_own_race`) sendes ogsaa kun til hans egen manager.
 
 import { captureException } from "./sentry.js";
 
-const DAY_FORM_TYPES = new Set(["day_word", "bad_day"]);
+const DAY_FORM_TYPES = new Set(["day_word", "bad_day", "helper_own_race"]);
 const MAX_TEAM_RIDERS_IN_RACE = 100;
 
 const isDayForm = (event) => DAY_FORM_TYPES.has(event?.type);
 
-/** Fjerner dagsform-haendelser for ryttere uden for `ownRiderIds`. Alt andet er uroert. */
+/** Fjerner private haendelser for ryttere uden for `ownRiderIds`. Alt andet er uroert. */
 export function withOwnDayFormOnly(events, ownRiderIds) {
   if (!Array.isArray(events)) return events;
   return events.filter((event) => !isDayForm(event) || ownRiderIds.has(event.params?.rider_id));

@@ -28,7 +28,7 @@ const DIVISIONS = [
 const race = (id: string, name: string, division: number, squad: string, stages = 1, done = 0) => ({
   id, name, stages, stages_completed: done, status: "scheduled", race_type: stages > 1 ? "stage_race" : "single", league_division_id: division, squad,
 });
-type Race = ReturnType<typeof race>;
+type Race = ReturnType<typeof race> & { division?: { retired_at: string | null } };
 interface Slot { race_id: string; stage_number: number; scheduled_at: string }
 const slot = (race_id: string, scheduled_at: string, stage_number = 1): Slot => ({ race_id, stage_number, scheduled_at });
 
@@ -61,6 +61,12 @@ const LIVE_SCENE: Scene = {
     ...placings("race-junior", "gc", [[1, "Samlet Fører"]]),
   ],
 };
+/** #10002: et U23-løb, hvis start er passeret, i en gruppe, der er lukket eller åbnet igen. */
+const youthGroup = (retired_at: string | null): Scene => ({
+  ...LIVE_SCENE,
+  races: [...LIVE_SCENE.races, { ...race("race-closed", "Giro Senza Squadre", retired_at ? 23 : 22, "u23"), division: { retired_at } }],
+  slots: [...LIVE_SCENE.slots, slot("race-closed", "2026-08-17T13:20:00Z")],
+});
 /** To etapeløb à to etaper. Kun den sidste etape kører endnu, og dens resultat er ikke skrevet. */
 const TWO_TOURS: Scene = {
   races: [race("race-tour-a", "Tour Alfa", 2, "senior", 2, 2), race("race-tour-b", "Tour Beta", 2, "senior", 2, 1)],
@@ -72,6 +78,8 @@ const TWO_TOURS: Scene = {
   ],
 };
 export const SCENES = {
+  "lukket-gruppe": youthGroup("2026-08-10T10:00:00Z"),
+  "gruppe-aabnet": youthGroup(null),
   "to-etapeloeb": TWO_TOURS,
   /** Samme dag, efter motoren har skrevet den sidste etape. */
   "to-etapeloeb-faerdige": {

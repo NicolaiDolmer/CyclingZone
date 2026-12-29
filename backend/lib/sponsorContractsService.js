@@ -20,6 +20,9 @@
 //     til seasons.id), IKKE et nummer → resolv forrige sæsons id først.
 import { renownTarget } from "./renownEngine.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { readAll, readAllIn } from "./readAll.ts";
+import { applyHumanTeamFilter } from "./humanTeamFilter.js";
+import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { generateOffers, FULL_CALENDAR_DAYS, guaranteedFractionForLength } from "./sponsorOffers.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { notifyTeamOwner } from "./notificationService.js";
@@ -226,8 +229,8 @@ export function resolveContractForNewSeason({
   // #4376: den division default-aftalen ville blive prissat mod. Preview og udfoerelse
   // skal skrive samme vaerdi, ellers viser previewet et divisions-tillaeg der ikke opstaar.
   teamDivision = null,
-  // #4860 D: default-grenen prissaettes til vindues-prisen (min af vindues- og
-  // slutstillings-target, jf. loadDefaultRenewTargetValue), ikke slutstillingen.
+  // #4860 D: default-grenen prissaettes til vindues-prisen (jf.
+  // getUpcomingOffers), ikke slutstillingen.
   // Udelades den, bruges `renownTargetValue` som hidtil — kaldere der ikke kender
   // vindues-prisen faar altsaa uaendret adfaerd.
   defaultRenownTargetValue = null,
@@ -334,7 +337,7 @@ export async function loadTeamDivision({ supabase, teamId }) {
 //
 // `renownSeasonNumber` (#4860 D): hvilken sæsons tilbudsvindue multiplieren skal
 // læses som-af. Default er `seasonNumber` (= i dag: standings for seasonNumber-1).
-// expireAndRenewContracts' default-fornyelse sætter den ét trin tilbage for at
+// getUpcomingOffers sætter den ét trin tilbage (#9987) for at
 // genskabe den pris safe-tilbuddet blev VIST til da vinduet åbnede — se dér.
 
 // Én sæsons placeringer, ufiltreret. #2909: et hold der er rykket op/ned mellem
@@ -440,73 +443,34 @@ export async function getOffers({
   });
 }
 
-// #4860 D (ejer-beslutning 17/9): prisen på den default-'safe'-aftale et hold får
-// tildelt ved sæsonskiftet, når det ALDRIG svarede.
+// #9987 (ejer 28/12): tilbud til den KOMMENDE sæson regnes ud fra den sidst AFSLUTTEDE
+// sæsons slutstilling, hele vejen gennem den igangværende. Tilbudsvinduet for sæson N
+// åbner, når N−1 starter, så det er N−2 (`renownSeasonNumber: N − 1` læser sæsonen før N−1).
+// Den igangværende sæsons stilling bruges aldrig: den er tom ved starten, selv om alle hold
+// har en række fra dag ét (seasonStandingsBootstrap), og ét løb siger næsten intet.
 //
-// Tilbudsvinduet for `newSeasonNumber` åbnede den dag `newSeasonNumber - 1` startede.
-// Dér var season_standings for den igangværende sæson tom, så prisen der blev VIST
-// kom fra sæsonen før (med A ovenfor: `newSeasonNumber - 2`s slutstilling). Det er
-// den pris tavsheden skal koste — ikke slutstillingen efter en hel sæsons resultater,
-// som i dag gav de fleste 1,40 og dermed MERE end det hold der valgte samme variant
-// tidligt i sæsonen.
-//
-// Ejerens invariant står over frysningen: "tavshed må aldrig give mere end handling
-// samme dag". Et hold der er blevet DÅRLIGERE i løbet af sæsonen ville ellers vinde
-// på at tie (frossen 1,40 mod en slutstilling på 1,10), så der tages `min` af de to.
-// Tavshed lander derfor altid på eller under et manuelt valg truffet samme dag.
-async function loadDefaultRenewTargetValue({
-  supabase,
-  teamId,
-  newSeasonNumber,
-  priceDivision,
-}) {
-  // Findes der ingen AFSLUTTET sæson før vinduet åbnede (sæson 1 → 2), er der ingen
-  // vist pris at fryse til, og alle ville ellers lande på den flade 1,00. Dér gælder
-  // den hidtidige regel uændret.
-  if (newSeasonNumber - 2 < 1) {
-    return loadRenownTargetValue({ supabase, teamId, seasonNumber: newSeasonNumber, priceDivision });
-  }
-
-  const windowOpenTarget = await loadRenownTargetValue({
+// ÉN funktion for det viste tilbud, det valgte, default-'safe' ved skiftet og prognosen.
+// Derfor kan tavshed aldrig give mere end handling (#4860 D), og prisen afhænger ikke af,
+// om sæsonskiftet når at sætte den gamle sæson til completed først.
+export async function getUpcomingOffers({ supabase, teamId, upcomingSeasonNumber, priceDivision = null }) {
+  // Sæson 1 → 2: der findes ingen afsluttet sæson før vinduet, så dér gælder den
+  // hidtidige regel uændret.
+  const renownSeasonNumber = upcomingSeasonNumber - 2 < 1 ? null : upcomingSeasonNumber - 1;
+  const renownTargetValue = await loadRenownTargetValue({
     supabase,
     teamId,
-    seasonNumber: newSeasonNumber,
+    seasonNumber: upcomingSeasonNumber,
     priceDivision,
-    renownSeasonNumber: newSeasonNumber - 1,
+    renownSeasonNumber,
   });
-  const finalStandingTarget = await loadRenownTargetValue({
-    supabase,
-    teamId,
-    seasonNumber: newSeasonNumber,
-    priceDivision,
-  });
-  return Math.min(windowOpenTarget, finalStandingTarget);
+  return getOffers({ supabase, teamId, seasonNumber: upcomingSeasonNumber, priceDivision, renownTargetValue });
 }
 
 // #7928 F1: det 'safe'-tilbud et hold faktisk får, hvis det ikke vælger. ÉN kilde for
-// både sæsonskiftets default-fornyelse og økonomiprognosen, så prognosen ikke kan
-// love den levende (højere) pris for et hold i fremgang, mens fornyelsen giver
-// vindues-minimummet (#4860 D). `priceDivision` = holdets division før skiftet;
-// null betyder teams.division (midt i sæsonen er det samme division).
-export async function getDefaultRenewOffer({
-  supabase,
-  teamId,
-  newSeasonNumber,
-  priceDivision = null,
-}) {
-  const renownTargetValue = await loadDefaultRenewTargetValue({
-    supabase,
-    teamId,
-    newSeasonNumber,
-    priceDivision,
-  });
-  const offers = await getOffers({
-    supabase,
-    teamId,
-    seasonNumber: newSeasonNumber,
-    priceDivision,
-    renownTargetValue,
-  });
+// både sæsonskiftets default-fornyelse og økonomiprognosen. `priceDivision` = holdets
+// division før skiftet; null betyder teams.division (midt i sæsonen er det samme division).
+export async function getDefaultRenewOffer({ supabase, teamId, newSeasonNumber, priceDivision = null }) {
+  const offers = await getUpcomingOffers({ supabase, teamId, upcomingSeasonNumber: newSeasonNumber, priceDivision });
   return offers.find((o) => o.variant === DEFAULT_RENEW_VARIANT) || null;
 }
 
@@ -594,7 +558,7 @@ export async function getNegotiationState({ supabase, teamId, currentSeasonNumbe
   const negotiable = active.expires_after_season <= currentSeasonNumber;
 
   const offers = negotiable
-    ? await getOffers({ supabase, teamId, seasonNumber: upcomingSeasonNumber })
+    ? await getUpcomingOffers({ supabase, teamId, upcomingSeasonNumber })
     : [];
 
   const pending = await getPendingContract({ supabase, teamId });
@@ -607,11 +571,7 @@ export async function getNegotiationState({ supabase, teamId, currentSeasonNumbe
 // (start_season = upcomingSeasonNumber) med variant + frosne andele + klausuler;
 // den aktiveres ved sæson-skiftet via expireAndRenewContracts.
 export async function acceptOffer({ supabase, teamId, upcomingSeasonNumber, variant }) {
-  const offers = await getOffers({
-    supabase,
-    teamId,
-    seasonNumber: upcomingSeasonNumber,
-  });
+  const offers = await getUpcomingOffers({ supabase, teamId, upcomingSeasonNumber });
   const chosen = offers.find((o) => o.variant === variant);
   if (!chosen) throw new Error(`Ukendt variant: ${variant}`);
 
@@ -672,7 +632,7 @@ export async function acceptOffer({ supabase, teamId, upcomingSeasonNumber, vari
 //   - per_race_day_rate genberegnes mod holdets EGEN etape-divisor for
 //     INDEVÆRENDE sæson (samme #2913-mønster som expireAndRenewContracts'
 //     default-fornyelse) — ikke pick-tidens FULL_CALENDAR_DAYS-fallback.
-export async function acceptOfferImmediately({ supabase, teamId, seasonNumber, variant }) {
+export async function acceptOfferImmediately({ supabase, teamId, seasonNumber, variant, now = new Date() }) {
   const offers = await getOffers({ supabase, teamId, seasonNumber });
   const chosen = offers.find((o) => o.variant === variant);
   if (!chosen) throw new Error(`Ukendt variant: ${variant}`);
@@ -721,7 +681,7 @@ export async function acceptOfferImmediately({ supabase, teamId, seasonNumber, v
     // #4376: den division tilbuddet blev prissat mod. loadRenownTargetValue laeste
     // netop denne vaerdi da tilbuddet blev genereret ovenfor.
     signed_division: teamRow?.division ?? null,
-    activated_at: new Date().toISOString(),
+    activated_at: now.toISOString(),
   };
   const { data, error } = await supabase
     .from("sponsor_contracts")
@@ -943,7 +903,12 @@ async function resetResultsBonusCap({ supabase, contract }) {
 // gamle ('expired') og AKTIVÉR holdets pending valg (flip pending->active) med
 // per-etape-rate mod holdets reelle etape-divisor (#2913) + signing bonus. Hvis
 // ingen matchende pending findes: opret default 'safe'-kontrakt (#2914).
-export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamIds }) {
+//
+// activatedAt (#3316): sættes kun, når fornyelsen sker EFTER skiftet
+// (renewContractAfterSwitch). Så gælder samme regel som for et valg midt i sæsonen:
+// ingen løbspenge bagud. Selve skiftet lader den være NULL.
+export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamIds, activatedAt = null }) {
+  const activation = activatedAt ? { activated_at: activatedAt } : {};
   // Ét opslag for divisorer + holdenes nye pulje/tier (komprimeringen har kørt
   // FØR transitionen, jf. drejebogen — teams bærer S2-værdierne her).
   const stageCounts = await loadSeasonStageCounts({ supabase, seasonNumber: newSeasonNumber });
@@ -988,15 +953,18 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
       // Aktivér managerens valg: pending -> active, MED genberegnet
       // per_race_day_rate mod holdets etape-divisor (#2589 + #2913).
       const perRaceDayRate = recomputeActivationRate(pending, divisor);
-      const { error } = await supabase
-        .from("sponsor_contracts")
-        .update({ status: "active", per_race_day_rate: perRaceDayRate })
-        .eq("id", pending.id);
-      if (error) throw error;
+      // Bonussen udbetales FØR aftalen bliver aktiv. En aktiv aftale springes over af
+      // næste kørsel, så et stop imellem ville ellers koste holdet bonussen. Nøglen pr.
+      // aftale sikrer, at den kun udbetales én gang.
       await creditSigningBonus({
         supabase,
         contract: { ...pending, per_race_day_rate: perRaceDayRate },
       });
+      const { error } = await supabase
+        .from("sponsor_contracts")
+        .update({ status: "active", per_race_day_rate: perRaceDayRate, ...activation })
+        .eq("id", pending.id);
+      if (error) throw error;
       continue;
     }
 
@@ -1013,7 +981,7 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
     const priceDivision =
       preTransitionDivisionByTeam.get(teamId) ?? teamById.get(teamId)?.division ?? null;
     // #4860 D: prissæt tavsheden til den pris safe-tilbuddet blev vist til da
-    // tilbudsvinduet åbnede, aldrig højere end et manuelt valg samme dag ville give.
+    // tilbudsvinduet åbnede. Et manuelt valg giver samme pris (#9987).
     const chosen = await getDefaultRenewOffer({
       supabase,
       teamId,
@@ -1040,6 +1008,7 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
       // rykkede op/ned får dermed et divisions-tillæg (gulv+50%) i stedet for at
       // aftalen tavst låser den nye divisions fulde base.
       signed_division: priceDivision,
+      ...activation,
     };
     const { error } = await supabase
       .from("sponsor_contracts")
@@ -1048,4 +1017,92 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
       .single();
     if (error) throw error;
   }
+}
+
+// ─── #3316: hold, som skiftets fornyelse ikke nåede ──────────────────────────
+//
+// Skiftet fornyer én gang, for den holdliste det henter ved start. Et hold, der først
+// vælger en etårig aftale bagefter, eller som var frosset og vender tilbage, stod derfor
+// med en 'active' aftale for en gammel sæson. Den udbetaler intet (en aftale betaler kun
+// for sine egne sæsoner), og den spærrede samtidig for et nyt valg til sæsonen efter.
+// Holdet får her, hvad skiftet ville have givet: sit eget valg for sæsonen, ellers
+// standardaftalen. Garantibeløbet udbetales ikke her; kun løbspenge fra nu af.
+
+async function renewContractAfterSwitch({ supabase, teamId, seasonNumber, now }) {
+  await expireAndRenewContracts({
+    supabase, newSeasonNumber: seasonNumber, teamIds: [teamId], activatedAt: now.toISOString(),
+  });
+}
+
+/**
+ * Kører sammen med den faste udbetaling i den aktive sæson. Finder hold, hvis aftale er
+ * løbet ud, uden at en ny har afløst den. Det gælder også, når en tidligere kørsel nåede at
+ * udløbe den gamle aftale, men fejlede før den nye: så prøver næste kørsel igen.
+ * Et hold, der aldrig har haft en aftale, vælger stadig selv (getNegotiationState,
+ * immediate). Frosne hold og testkonti er ikke med.
+ */
+export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, now = new Date() }) {
+  if (!Number.isInteger(seasonNumber)) throw new Error("sponsor catch-up: season has no number");
+  const active = await readAll(() => supabase
+    .from("sponsor_contracts")
+    .select("id, team_id, start_season, expires_after_season")
+    .eq("status", "active"));
+  // Er skiftet til næste sæson begyndt at forny, er det skiftets opgave.
+  if (active.some((c) => Number(c.start_season) > seasonNumber)) {
+    return { renewed: 0, failed: 0, skipped: "season_switch_running" };
+  }
+
+  const activeByTeam = new Map(active.map((c) => [c.team_id, c]));
+  const teams = await readAll(() => applyHumanTeamFilter(supabase.from("teams").select("id")));
+  const uncovered = teams.map((t) => t.id).filter((id) => !contractCoversSeason(activeByTeam.get(id), seasonNumber));
+  if (!uncovered.length) return { renewed: 0, failed: 0 };
+
+  const withoutActive = uncovered.filter((id) => !activeByTeam.has(id));
+  const ended = withoutActive.length ? await readAllIn(withoutActive, "team_id", () => supabase
+    .from("sponsor_contracts")
+    .select("id, team_id, expires_after_season")
+    .eq("status", "expired")) : [];
+  const hadContract = new Set(ended.map((c) => c.team_id));
+  // Er aftalen for DENNE sæson udløbet, er skiftet netop nået til holdet: det giver selv den nye.
+  for (const c of ended) if (contractCoversSeason(c, seasonNumber)) hadContract.delete(c.team_id);
+
+  let renewed = 0;
+  let failed = 0;
+  for (const teamId of uncovered) {
+    if (!activeByTeam.has(teamId) && !hadContract.has(teamId)) continue;
+    try {
+      await renewContractAfterSwitch({ supabase, teamId, seasonNumber, now });
+      renewed += 1;
+    } catch (/** @type {any} */ error) {
+      failed += 1;
+      console.error("[sponsor-catch-up] renewal failed for team:", teamId, error?.message || error);
+      captureException(error, { tags: { flow: "sponsor-catch-up", stage: "renew" }, teamId });
+    }
+  }
+  return { renewed, failed };
+}
+
+/**
+ * Et frosset hold tøs op: giv det en aftale for den aktive sæson, også når det slet ingen
+ * har. Kaster ved fejl (se thawTeam).
+ */
+export async function ensureSponsorForReturningTeam({ supabase, teamId, now = new Date() }) {
+  const season = await loadSingleActiveSeason(supabase, { select: "id, number", tag: "sponsor-returning-team" });
+  const seasonNumber = season?.number;
+  if (!Number.isInteger(seasonNumber)) return { skipped: "no_active_season" };
+  const active = await getActiveContract({ supabase, teamId });
+  if (contractCoversSeason(active, seasonNumber)) return { skipped: "already_covered" };
+  await renewContractAfterSwitch({ supabase, teamId, seasonNumber, now });
+  return { renewed: true };
+}
+
+/**
+ * Optøningen: aftalen FØRST, så holdet. Fejler aftalen, er holdet stadig frosset, og admin
+ * kan prøve igen. Omvendt ville et hold uden tidligere aftaler stå optøet uden sponsor,
+ * og eftertjekket rører det ikke, fordi det ligner et hold, der selv skal vælge.
+ */
+export async function thawTeam({ supabase, teamId, now = new Date() }) {
+  await ensureSponsorForReturningTeam({ supabase, teamId, now });
+  const { error } = await supabase.from("teams").update({ is_frozen: false }).eq("id", teamId);
+  if (error) throw error;
 }
