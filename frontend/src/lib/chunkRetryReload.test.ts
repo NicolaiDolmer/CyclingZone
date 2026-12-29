@@ -1,0 +1,279 @@
+// En fejlet kodefil, der lykkes i nyt forsøg, må ikke genindlæse siden.
+// Prøverne går gennem den rigtige loadWithRetry og den rigtige handler: importen
+// melder sin fejl på `vite:preloadError`, præcis som Vites hjælper gør.
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  CHUNK_RETRY_WAIT_MS,
+  RECOVERY_BUDGET_KEY,
+  __resetRecoveryDeferredForTests,
+  getChunkReloadKey,
+  installChunkReloadHandlers,
+  onRecoveryDeferred,
+} from "./chunkErrors.js";
+import { loadWithRetry } from "./lazyWithRetry.js";
+import { __resetReloadGateForTests, acquireReloadBlock, RELOAD_BLOCK_REASONS } from "./reloadGate.js";
+
+const RELEASE = "rel-retry";
+const RETRY_CAP = CHUNK_RETRY_WAIT_MS;
+
+/** @param {{ probe?: (count: number) => Promise<any> }} [options] */
+function setup({ probe = async () => ({ ok: true }) } = {}) {
+  const listeners = new Map();
+  const target = {
+    addEventListener: (type, fn) => listeners.set(type, [...(listeners.get(type) ?? []), fn]),
+    removeEventListener: (type, fn) => listeners.set(type, (listeners.get(type) ?? []).filter((l) => l !== fn)),
+    dispatch: (type, event = {}) => (listeners.get(type) ?? []).forEach((fn) => fn(event)),
+  };
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+  };
+  let now = 0;
+  let queue = [];
+  const settle = async () => { for (let i = 0; i < 30; i += 1) await Promise.resolve(); };
+  const advance = async (ms) => {
+    const end = now + ms;
+    await settle();
+    for (;;) {
+      const next = queue.filter((entry) => entry.at <= end).sort((a, b) => a.at - b.at)[0];
+      if (!next) break;
+      queue = queue.filter((entry) => entry !== next);
+      now = next.at;
+      next.fn();
+      await settle();
+    }
+    now = end;
+  };
+  const state = { reloads: 0, probes: 0 };
+  installChunkReloadHandlers(/** @type {any} */ ({
+    target,
+    storage,
+    release: RELEASE,
+    reload: () => { state.reloads += 1; },
+    schedule: (fn, ms) => { queue.push({ fn, at: now + ms }); },
+    fetchFn: () => { state.probes += 1; return probe(state.probes); },
+    url: "https://cyclingzone.org/planning",
+  }));
+  // Som Vites hjælper: først eventet med fejlen, så afvisningen af selve importen.
+  const fail = (file) => {
+    const error = new TypeError(`Failed to fetch dynamically imported module: https://cyclingzone.org/assets/${file}`);
+    target.dispatch("vite:preloadError", { payload: error });
+    throw error;
+  };
+  const untouched = () => {
+    assert.equal(storage.getItem(getChunkReloadKey(RELEASE)), null, "nøglen for udgaven er ikke brugt");
+    assert.equal(storage.getItem(RECOVERY_BUDGET_KEY), null, "intet forsøg i timen er brugt");
+  };
+  return { target, state, advance, fail, untouched };
+}
+
+const deferred = () => {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+};
+const MODULE = { default: () => null };
+// Serveren svarer (404), så loadWithRetry venter ikke på nettet.
+const ANSWERS = { fetchFn: async () => ({ ok: false, status: 404 }) };
+
+test("lykkes nyt forsøg, genindlæses siden ikke, og intet forsøg er brugt", async () => {
+  const { state, advance, fail, untouched } = setup();
+  let calls = 0;
+  const loaded = await loadWithRetry(async () => (++calls === 1 ? fail("TrafficBeacon-a.js") : MODULE), ANSWERS);
+  assert.equal(loaded, MODULE);
+  await advance(RETRY_CAP * 2);
+  assert.equal(state.reloads, 0);
+  assert.equal(state.probes, 0, "siden spørger ikke engang efter sig selv");
+  untouched();
+});
+
+test("en afbestilt genindlæsning tager ikke redningen fra en senere ægte fejl", async () => {
+  const { state, advance, fail } = setup();
+  let calls = 0;
+  await loadWithRetry(async () => (++calls === 1 ? fail("A-1.js") : MODULE), ANSWERS);
+  await advance(1000);
+  assert.equal(state.reloads, 0);
+  await assert.rejects(loadWithRetry(async () => fail("B-old.js"), ANSWERS));
+  await advance(250);
+  assert.equal(state.reloads, 1);
+});
+
+test("to filer fejler: den ene lykkes, men den anden får stadig sin genindlæsning", async () => {
+  for (const order of ["lykkes først", "fejler først"]) {
+    const { state, advance, fail } = setup();
+    let calls = 0;
+    const good = () => loadWithRetry(async () => (++calls === 1 ? fail("Good-1.js") : MODULE), ANSWERS);
+    const bad = () => assert.rejects(loadWithRetry(async () => fail("Gone-1.js"), ANSWERS));
+    await Promise.all(order === "lykkes først" ? [good(), bad()] : [bad(), good()]);
+    await advance(250);
+    assert.equal(state.reloads, 1, order);
+    await advance(RETRY_CAP * 2);
+    assert.equal(state.reloads, 1, `${order}: aldrig mere end én`);
+  }
+});
+
+test("et langsomt nyt forsøg ventes ud, og lykkes det, sker der intet", async () => {
+  const { state, advance, fail, untouched } = setup();
+  const second = deferred();
+  let calls = 0;
+  const loading = loadWithRetry(async () => (++calls === 1 ? fail("Slow-1.js") : second.promise), ANSWERS);
+  await advance(4000);
+  assert.equal(state.reloads, 0, "der ventes på svaret");
+  second.resolve(MODULE);
+  assert.equal(await loading, MODULE);
+  await advance(RETRY_CAP * 2);
+  assert.equal(state.reloads, 0);
+  untouched();
+});
+
+test("et langsomt nyt forsøg, der fejler, genindlæser med det samme bagefter", async () => {
+  const { state, advance, fail } = setup();
+  const second = deferred();
+  let calls = 0;
+  const loading = loadWithRetry(async () => {
+    if (++calls === 1) return fail("Slow-2.js");
+    await second.promise;
+    return fail("Slow-2.js");
+  }, ANSWERS);
+  await advance(4000);
+  assert.equal(state.reloads, 0);
+  second.resolve();
+  await assert.rejects(loading);
+  await advance(250);
+  assert.equal(state.reloads, 1);
+});
+
+test("et nyt forsøg, der aldrig svarer, blokerer ikke redningen for evigt", async () => {
+  const { state, advance, fail } = setup();
+  let calls = 0;
+  void loadWithRetry(async () => (++calls === 1 ? fail("Hang-1.js") : new Promise(() => {})), ANSWERS);
+  await advance(250 + RETRY_CAP - 1);
+  assert.equal(state.reloads, 0);
+  await advance(1);
+  assert.equal(state.reloads, 1);
+});
+
+test("mens en fil venter på sit nye forsøg, reddes en anden fil lige så hurtigt som i dag", async () => {
+  const { state, advance, fail } = setup();
+  let calls = 0;
+  void loadWithRetry(async () => (++calls === 1 ? fail("Hang-2.js") : new Promise(() => {})), ANSWERS);
+  await advance(1000);
+  assert.throws(() => fail("direct-import.js"));
+  await advance(249);
+  assert.equal(state.reloads, 0);
+  await advance(1);
+  assert.equal(state.reloads, 1);
+});
+
+test("gammel fil efter et deploy: genindlæses efter 250 ms som i dag, præcis én gang", async () => {
+  const { state, advance, fail } = setup();
+  await assert.rejects(loadWithRetry(async () => fail("TeamPage-old.js"), ANSWERS));
+  await advance(249);
+  assert.equal(state.reloads, 0);
+  await advance(1);
+  assert.equal(state.reloads, 1);
+  await assert.rejects(loadWithRetry(async () => fail("TeamPage-old.js"), ANSWERS));
+  await advance(RETRY_CAP * 2);
+  assert.equal(state.reloads, 1, "aldrig i ring");
+});
+
+test("fejl uden om loadWithRetry virker som i dag", async () => {
+  const cases = {
+    "import uden nyt forsøg": ({ fail }) => assert.throws(() => fail("push-1.js")),
+    "event uden fejl på": ({ target }) => target.dispatch("vite:preloadError"),
+    css: ({ target }) => target.dispatch("vite:preloadError", { payload: new Error("Unable to preload CSS for /assets/x.css") }),
+    "uhåndteret afvisning": ({ target }) => target.dispatch("unhandledrejection", {
+      reason: new TypeError("Importing a module script failed."), preventDefault() {},
+    }),
+  };
+  for (const [name, trigger] of Object.entries(cases)) {
+    const kit = setup();
+    trigger(kit);
+    await kit.advance(249);
+    assert.equal(kit.state.reloads, 0, name);
+    await kit.advance(1);
+    assert.equal(kit.state.reloads, 1, name);
+  }
+});
+
+test("en ny fejl under nettjekket får sit eget tjek, hvis det første siger nej", async () => {
+  const first = deferred();
+  const { state, advance, fail } = setup({ probe: (count) => (count === 1 ? first.promise : Promise.resolve({ ok: true })) });
+  assert.throws(() => fail("A-direct.js"));
+  await advance(250);
+  assert.throws(() => fail("B-direct.js"));
+  await advance(250);
+  first.reject(new TypeError("Load failed"));
+  await advance(0);
+  assert.equal(state.reloads, 1);
+});
+
+test("filen når frem efter loftet, mens spilleren har ugemt arbejde: ingen genindlæsning, når der gemmes", async () => {
+  __resetReloadGateForTests();
+  const release = acquireReloadBlock(RELOAD_BLOCK_REASONS.DIRTY);
+  const { state, advance, fail, untouched } = setup();
+  const second = deferred();
+  let calls = 0;
+  const loading = loadWithRetry(async () => (++calls === 1 ? fail("Late-1.js") : second.promise), ANSWERS);
+  await advance(250 + RETRY_CAP);
+  second.resolve(MODULE);
+  await loading;
+  release();
+  await advance(1000);
+  assert.equal(state.reloads, 0);
+  untouched();
+  // Redningen er der stadig bagefter.
+  assert.throws(() => fail("Next-1.js"));
+  await advance(250);
+  assert.equal(state.reloads, 1);
+  __resetReloadGateForTests();
+});
+
+test("en fil, der fejler, mens der ventes på et gem, genindlæses efter gemmet", async () => {
+  __resetReloadGateForTests();
+  const release = acquireReloadBlock(RELOAD_BLOCK_REASONS.DIRTY);
+  const { state, advance, fail } = setup();
+  const second = deferred();
+  let calls = 0;
+  const loading = loadWithRetry(async () => (++calls === 1 ? fail("Late-2.js") : second.promise), ANSWERS);
+  await advance(250 + RETRY_CAP);
+  assert.throws(() => fail("Gone-2.js"));
+  await advance(250);
+  second.resolve(MODULE);
+  await loading;
+  assert.equal(state.reloads, 0);
+  release();
+  await advance(0);
+  assert.equal(state.reloads, 1);
+  __resetReloadGateForTests();
+});
+
+test("to importer med samme CSS-fejl: den uden nyt forsøg får stadig sin genindlæsning", async () => {
+  const { state, advance, target } = setup();
+  const shared = new Error("Unable to preload CSS for /assets/shared.css");
+  const failShared = () => { target.dispatch("vite:preloadError", { payload: shared }); throw shared; };
+  let calls = 0;
+  const loading = loadWithRetry(async () => (++calls === 1 ? failShared() : MODULE), ANSWERS);
+  assert.throws(failShared);
+  await loading;
+  await advance(250);
+  assert.equal(state.reloads, 1);
+});
+
+test("porten åbner i samme øjeblik, genindlæsningen udskydes: redningen går ikke tabt", async () => {
+  __resetReloadGateForTests();
+  const release = acquireReloadBlock(RELOAD_BLOCK_REASONS.DIRTY);
+  const { state, advance, fail } = setup();
+  const stop = onRecoveryDeferred(() => release());
+  assert.throws(() => fail("Gone-3.js"));
+  await advance(250);
+  assert.equal(state.reloads, 1);
+  stop();
+  __resetRecoveryDeferredForTests();
+  __resetReloadGateForTests();
+});
