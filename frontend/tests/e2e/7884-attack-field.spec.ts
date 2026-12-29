@@ -437,19 +437,21 @@ test("#7884: listen viser og siger, hvad der er valgt, og hvad det koster", asyn
   expect(await choice(orders, "climb:3").evaluate((el) => getComputedStyle(el).outlineOffset)).toBe("-2px");
 });
 
-test("#7884: på en lav skærm kan hele listen ses, og et valgt sted flytter ikke de andre ordrer", async ({ page }) => {
+test("#7884: på en 1366 px bred og lav skærm kan hele listen ses, og et valgt sted flytter ikke de andre ordrer", async ({ page }) => {
   const { panel, phone } = await openTactics(page);
   test.skip(phone, "telefonen folder listen ud i arket");
-  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.setViewportSize({ width: 1366, height: 768 });
   const orders = await openRider(page, panel, phone, "r1");
   const extra = orders.getByText("Ekstra ordrer", { exact: true });
-  const line = async () => Math.round(((await extra.boundingBox())?.y ?? 0) - ((await orders.getByText("Angreb", { exact: true }).boundingBox())?.y ?? 0));
+  const line = async () => Math.round(((await extra.boundingBox())?.y ?? 0) - ((await orders.getByText("De sidste 10 km", { exact: true }).first().boundingBox())?.y ?? 0));
   const button = opener(orders, phone);
   await button.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 560));
   await button.click();
   const menu = await page.getByRole("menu").boundingBox();
-  expect(menu && menu.y >= 0 && menu.y + menu.height <= 800, JSON.stringify(menu)).toBe(true);
+  expect(menu && menu.y >= 0 && menu.y + menu.height <= 768, JSON.stringify(menu)).toBe(true);
+  const before = await extra.boundingBox();
   expect(await line()).toBe(0);
-  await choice(orders, "climb:3").click();
+  await choice(orders, "climb:0").click(); // Col de la Colombière
   expect(await line()).toBe(0);
+  expect(Math.abs(((await extra.boundingBox())?.x ?? 0) - (before?.x ?? 0))).toBeLessThan(6);
 });

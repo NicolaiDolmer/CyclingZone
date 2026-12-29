@@ -76,8 +76,8 @@ export interface TacticsRiderRow {
   parts: TacticsPartCell[] | null;
   /** #5574: "Hvis kaptajnen er sat" (kun hjælpere, kun når løbet har reglen). Udeladt = som i dag. */
   ifCaptain?: { label: string; control: ReactNode } | null;
-  /** #7884: feltet "Angreb": computerens menu og telefonens felt med eget navn. Udeladt = som i dag. */
-  attack?: { label: string; menu: ReactNode; field: ReactNode } | null;
+  /** #7884: feltet "Angreb": computerens menu (med prisen ved navnet) og telefonens felt med eget navn. Udeladt = som i dag. */
+  attack?: { label: string; price: string | null; menu: ReactNode; field: ReactNode } | null;
   /** "Extra orders"-chips, eller null. */
   extra: ReactNode | null;
   /** "Hvis han bliver sat: Grupetto" o.l., eller null. */
@@ -232,8 +232,10 @@ function SortTh({ label, sortKey, sort, onSort, right = false }: { label: string
 function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTableProps["words"] }) {
   // #7417: på en trykskærm er knappen ved navnet 44 px høj; de andre navne fylder det samme, så menuerne flugter.
   const label = `text-2xs text-cz-3 ${row.parts?.some((part) => part.heading) ? "[@media(pointer:coarse)]:flex [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:items-center" : ""}`;
+  // #7884: et felt mere på linjen. Med lidt mindre luft bliver "Ekstra ordrer" stående på en 1366 px skærm.
+  const gap = row.attack ? "gap-x-2.5" : "gap-x-4";
   return (
-    <div data-tactics-orders={row.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-1.5 py-2 text-xs">
+    <div data-tactics-orders={row.id} className={"flex flex-wrap items-start gap-y-2 px-1.5 py-2 text-xs " + gap}>
       {row.parts?.map((part, index) => ( // Nøglen er pladsen: navnet skifter, når spilleren vælger et andet sted (#7417).
         <div key={index} className="flex min-w-0 flex-col gap-1">
           {part.heading ?? <span className={label}>{part.label}</span>}
@@ -246,9 +248,9 @@ function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTa
           {row.ifCaptain.control}
         </div>
       )}
-      {row.attack && ( // #7884
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className={label}>{row.attack.label}</span>
+      {row.attack && ( // #7884: mindst så bredt som uden et valg, så knapperne ved siden af ikke glider
+        <div className="flex min-w-37 flex-col gap-1">
+          <span className={label}>{row.attack.label}{row.attack.price && <b aria-hidden="true" className="ms-1.5 text-xs font-semibold leading-none text-cz-danger">{row.attack.price}</b>}</span>
           {row.attack.menu}
         </div>
       )}

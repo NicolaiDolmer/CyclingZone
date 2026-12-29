@@ -105,7 +105,7 @@ export function AttackField7884({ label, name, chosen, top, places, placesLabel,
   );
 }
 
-/** Computer: et felt på samme linje som rutedelene. */
+/** Computer: et felt på samme linje som rutedelene. Prisen står ved feltets navn, så knappen ikke skubber til linjen. */
 export function AttackMenu7884({ label, name, chosen, top, places, placesLabel, price, rule, editable, onPick }: AttackPickerProps): ReactNode {
   const headId = useId(), ruleId = useId();
   const pick = (key: string) => { if (key !== chosen.key) onPick(key); };
@@ -116,7 +116,7 @@ export function AttackMenu7884({ label, name, chosen, top, places, placesLabel, 
       disabled={!editable}
       tall
       panelClass="w-[28.5rem] overflow-x-hidden overflow-y-auto"
-      current={<><span className="truncate">{chosen.short}</span>{chosen.price && <span className="font-semibold text-cz-danger">{chosen.price}</span>}</>}
+      current={<><span className="truncate">{chosen.short}</span>{chosen.price && <span className="sr-only"> {chosen.price}</span>}</>}
     >
       {top.map((x) => (
         <button key={x.key} type="button" role="menuitemradio" tabIndex={-1} data-task-choice={x.key} data-attack-choice={x.key} aria-checked={x.key === chosen.key} onClick={() => pick(x.key)} className={topClass(x.key === chosen.key) + RING + " border-b border-cz-border last:border-b-0"}>

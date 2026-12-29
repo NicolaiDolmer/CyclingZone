@@ -310,7 +310,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
           />
         ),
       } : null,
-      attack: attack ? { label: attack.label, menu: <AttackMenu7884 {...attack} />, field: <AttackField7884 {...attack} /> } : null,
+      attack: attack ? { label: attack.label, price: attack.chosen.price, menu: <AttackMenu7884 {...attack} />, field: <AttackField7884 {...attack} /> } : null,
       extra: extraFor(r),
       note: r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null),
       roleNote: r.roleNote ?? null, // #9993
