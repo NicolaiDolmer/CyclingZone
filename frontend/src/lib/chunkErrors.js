@@ -165,7 +165,7 @@ export function hasRecoveryBudget(storage, { max = RECOVERY_BUDGET_MAX, now = Da
  * Bogfør ét brugt automatisk reload. Kaldes FØRST når reloadet faktisk sker, og
  * efter lagets egen loop-guard er brændt — så et forsøg der blev afvist af en
  * anden grund ikke koster budget.
- * @param {Storage|null} storage
+ * @param {Pick<Storage, "getItem" | "setItem">|null} storage
  * @param {string} source hvilket lag brugte det ("chunk-error", "release-watch", "boot-guard")
  */
 export function spendRecoverySlot(storage, source = "unknown", { now = Date.now(), max = RECOVERY_BUDGET_MAX } = {}) {
@@ -452,6 +452,26 @@ export function trackChunkRetry() {
   };
 }
 
+/**
+ * Til en import, siden ikke har brug for (#10001): fejler den, genindlæses siden
+ * ikke. Meldingen dækker kun netop denne imports fejl. Har en anden import brug
+ * for samme fil, har den sit eget event, og siden bliver reddet som før.
+ * Den, der kalder, får stadig fejlen og skal selv fange den; ellers genindlæses siden.
+ * @template T
+ * @param {() => Promise<T>} load
+ * @returns {Promise<T>}
+ */
+export async function importWithoutReload(load) {
+  try {
+    return await load();
+  } catch (error) {
+    const settled = trackChunkRetry();
+    settled.claim(error);
+    settled.settle(true);
+    throw error;
+  }
+}
+
 // Globalt net for stale-chunk-fejl der aldrig når React's error-boundary (#906).
 // To kilder:
 //   1. `vite:preloadError` — Vite's helper dispatcher dette når en modulepreload
@@ -478,6 +498,19 @@ export function trackChunkRetry() {
 // reload'en fyrer, blot delayMs + én round-trip senere.
 //
 // Returnerer en cleanup-funktion (afregistrerer listeners) — primært for tests.
+/**
+ * @param {{
+ *   target?: (Pick<EventTarget, "addEventListener" | "removeEventListener"> & { fetch?: typeof fetch, location?: { href: string } }) | null,
+ *   release?: string,
+ *   storage?: Pick<Storage, "getItem" | "setItem"> | null,
+ *   reload?: () => void,
+ *   delayMs?: number,
+ *   schedule?: (fn: () => void, ms: number) => unknown,
+ *   fetchFn?: (url: string, init?: RequestInit) => Promise<unknown>,
+ *   url?: string,
+ *   probeTimeoutMs?: number,
+ * }} [options]
+ */
 export function installChunkReloadHandlers({ target, release, storage, reload, delayMs = 250, schedule, fetchFn, url, probeTimeoutMs } = {}) {
   if (!target?.addEventListener) return () => {};
 
@@ -587,7 +620,7 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   };
 
   /** @param {ChunkRetry | null} retry */
-  const fire = (retry) => {
+  const reloadNow = (retry) => {
     if (reloadedThisLoad || unloading || disposed) return undefined;
     wanted.push(retry);
     return run();
@@ -597,12 +630,12 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   // forsinker eller afbestiller en anden fils genindlæsning.
   const reloadUnlessRetried = (retry) => {
     if (retry?.status === "recovered") return undefined;
-    if (retry?.status !== "retrying") return fire(null);
+    if (retry?.status !== "retrying") return reloadNow(null);
     let decided = false;
     const decide = () => {
       if (decided) return;
       decided = true;
-      if (retry.status !== "recovered") fire(retry);
+      if (retry.status !== "recovered") reloadNow(retry);
     };
     retry.settled.then(decide);
     scheduleFn(decide, CHUNK_RETRY_WAIT_MS);
