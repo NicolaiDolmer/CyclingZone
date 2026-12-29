@@ -697,9 +697,12 @@ export async function acceptOfferImmediately({ supabase, teamId, seasonNumber, v
 
 // Signing bonus (#2948): krediteres én gang ved aktivering. Idempotent pr.
 // kontrakt via idempotency_key — gentagne transition-kørsler er harmløse.
+const signingBonusAmount = (contract) =>
+  Number((contract.bonus_clauses || []).find((c) => c.type === "signing")?.amount) || 0;
+const signingBonusKey = (contract) => `sponsor_signing:${contract.id}`;
+
 async function creditSigningBonus({ supabase, contract }) {
-  const clause = (contract.bonus_clauses || []).find((c) => c.type === "signing");
-  const amount = Number(clause?.amount) || 0;
+  const amount = signingBonusAmount(contract);
   if (amount <= 0) return;
   const { skipped } = await incrementBalanceWithAudit(
     supabase,
@@ -723,7 +726,7 @@ async function creditSigningBonus({ supabase, contract }) {
         reason_code: FINANCE_REASON.SPONSOR_SIGNING_BONUS,
         related_entity_type: FINANCE_RELATED_ENTITY.SEASON,
         related_entity_id: null,
-        idempotency_key: `sponsor_signing:${contract.id}`,
+        idempotency_key: signingBonusKey(contract),
       },
     },
     { allowDuplicate: true }
@@ -1035,6 +1038,29 @@ async function renewContractAfterSwitch({ supabase, teamId, seasonNumber, now })
 }
 
 /**
+ * Et valg midt i sæsonen gør aftalen aktiv, før underskriftsbonussen udbetales. Stopper
+ * serveren imellem, hentes bonussen her. Kun aftaler, der gælder nu, og kun rigtige hold,
+ * der ikke er frosne. Betalte bonusser sorteres fra, og nøglen pr. aftale (unik i databasen)
+ * holder den til én udbetaling, også hvis valget og eftertjekket kører samtidig.
+ */
+async function payMissingSigningBonuses({ supabase, contracts, seasonNumber }) {
+  const due = contracts.filter((c) => contractCoversSeason(c, seasonNumber) && signingBonusAmount(c) > 0);
+  if (!due.length) return;
+  const paid = new Set((await readAllIn(due.map(signingBonusKey), "idempotency_key", () => supabase
+    .from("finance_transactions")
+    .select("id, idempotency_key"))).map((row) => row.idempotency_key));
+  for (const contract of due) {
+    if (paid.has(signingBonusKey(contract))) continue;
+    try {
+      await creditSigningBonus({ supabase, contract });
+    } catch (/** @type {any} */ error) {
+      console.error("[sponsor-catch-up] signing bonus failed for team:", contract.team_id, error?.message || error);
+      captureException(error, { tags: { flow: "sponsor-catch-up", stage: "signing-bonus" }, teamId: contract.team_id });
+    }
+  }
+}
+
+/**
  * Kører sammen med den faste udbetaling i den aktive sæson. Finder hold, hvis aftale er
  * løbet ud, uden at en ny har afløst den. Det gælder også, når en tidligere kørsel nåede at
  * udløbe den gamle aftale, men fejlede før den nye: så prøver næste kørsel igen.
@@ -1045,7 +1071,7 @@ export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, no
   if (!Number.isInteger(seasonNumber)) throw new Error("sponsor catch-up: season has no number");
   const active = await readAll(() => supabase
     .from("sponsor_contracts")
-    .select("id, team_id, start_season, expires_after_season")
+    .select("id, team_id, sponsor_name, start_season, expires_after_season, bonus_clauses")
     .eq("status", "active"));
   // Er skiftet til næste sæson begyndt at forny, er det skiftets opgave.
   if (active.some((c) => Number(c.start_season) > seasonNumber)) {
@@ -1054,6 +1080,14 @@ export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, no
 
   const activeByTeam = new Map(active.map((c) => [c.team_id, c]));
   const teams = await readAll(() => applyHumanTeamFilter(supabase.from("teams").select("id")));
+  const playing = new Set(teams.map((t) => t.id));
+  try {
+    await payMissingSigningBonuses({ supabase, contracts: active.filter((c) => playing.has(c.team_id)), seasonNumber });
+  } catch (/** @type {any} */ error) {
+    // Må ikke spærre for de nye aftaler nedenfor; næste kørsel prøver igen.
+    console.error("[sponsor-catch-up] signing bonus check failed:", error?.message || error);
+    captureException(error, { tags: { flow: "sponsor-catch-up", stage: "signing-bonus-check" } });
+  }
   const uncovered = teams.map((t) => t.id).filter((id) => !contractCoversSeason(activeByTeam.get(id), seasonNumber));
   if (!uncovered.length) return { renewed: 0, failed: 0 };
 

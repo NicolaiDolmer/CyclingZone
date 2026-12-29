@@ -140,16 +140,16 @@
     },
     "boardPlanExpired": {
       "title": "Bestuursplan verlopen",
-      "message": "{headline}. {summary} Tevredenheid: {satisfaction}%. Onderhandel met het bestuur over een nieuw plan."
+      "message": "Tevredenheid: {satisfaction}%. Onderhandel met het bestuur over een nieuw plan."
     },
     "boardMidReview": {
       "title": "Tussentijdse beoordeling",
-      "message": "Tussentijdse beoordeling: {midMsg} {summary} Tevredenheid: {satisfaction}%."
+      "message": "Tussentijdse beoordeling: {midMsg} Tevredenheid: {satisfaction}%."
     },
     "boardSeasonReport": {
       "title": "Seizoensrapport",
-      "messageGain": "Seizoen {seasonsCompleted}/{planDuration} van je {planLabel} is voltooid. {summary} Tevredenheid: {satisfaction}% (+{delta}).",
-      "messageLoss": "Seizoen {seasonsCompleted}/{planDuration} van je {planLabel} is voltooid. {summary} Tevredenheid: {satisfaction}% ({delta})."
+      "messageGain": "Seizoen {seasonsCompleted}/{planDuration} van je {planLabel} is voltooid. Tevredenheid: {satisfaction}% (+{delta}).",
+      "messageLoss": "Seizoen {seasonsCompleted}/{planDuration} van je {planLabel} is voltooid. Tevredenheid: {satisfaction}% ({delta})."
     },
     "boardMidMessage": {
       "good": "Het bestuur is tevreden over je voortgang.",
@@ -158,8 +158,20 @@
     },
     "boardChairmanReplaced": {
       "title": "Het bestuur heeft een nieuwe voorzitter gekozen",
-      "message": "Na twee teleurstellende planningsseizoenen heeft het bestuur de voorzitter vervangen. {chairmanLabel} neemt het over. Verwacht een nieuwe toon in de komende onderhandelingen.",
-      "messageWithName": "Na twee teleurstellende planningsseizoenen heeft het bestuur de voorzitter vervangen. {chairmanName}, de nieuwe {chairmanLabel} van de club, neemt het over. Verwacht een nieuwe toon in de komende onderhandelingen."
+      "message": "Na twee teleurstellende planningsseizoenen heeft het bestuur de voorzitter vervangen. Verwacht een nieuwe toon in de komende onderhandelingen.",
+      "messageWithName": "Na twee teleurstellende planningsseizoenen heeft het bestuur de voorzitter vervangen. {chairmanName} neemt het over. Verwacht een nieuwe toon in de komende onderhandelingen.",
+      "messageWithRole": "Na twee teleurstellende planningsseizoenen heeft het bestuur de voorzitter vervangen. {chairmanName} ({chairmanLabel}) neemt het over. Verwacht een nieuwe toon in de komende onderhandelingen."
+    },
+    "boardArchetype": {
+      "sponsoraten": "De Sponsordirecteur",
+      "traditionalisten": "De Traditionalist",
+      "talentspejderen": "De Talentscout",
+      "resultatjaegeren": "De Resultatenjager",
+      "pragmatikeren": "De Pragmaticus",
+      "ungdomsidealisten": "De Jeugdidealist",
+      "nationalist_purist": "De Nationalistische Purist",
+      "klassiker_purist": "De Klassiekerpurist",
+      "gc_elsker": "De Klassementsromanticus"
     },
     "boardForcedListing": {
       "title": "Het bestuur eist een verkoop",

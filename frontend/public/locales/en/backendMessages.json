@@ -140,16 +140,16 @@
     },
     "boardPlanExpired": {
       "title": "Board plan expired",
-      "message": "{headline}. {summary} Satisfaction: {satisfaction}%. Negotiate a new plan with the board."
+      "message": "Satisfaction: {satisfaction}%. Negotiate a new plan with the board."
     },
     "boardMidReview": {
       "title": "Mid-plan review",
-      "message": "Mid-plan review: {midMsg} {summary} Satisfaction: {satisfaction}%."
+      "message": "Mid-plan review: {midMsg} Satisfaction: {satisfaction}%."
     },
     "boardSeasonReport": {
       "title": "Season report",
-      "messageGain": "Season {seasonsCompleted}/{planDuration} of your {planLabel} complete. {summary} Satisfaction: {satisfaction}% (+{delta}).",
-      "messageLoss": "Season {seasonsCompleted}/{planDuration} of your {planLabel} complete. {summary} Satisfaction: {satisfaction}% ({delta})."
+      "messageGain": "Season {seasonsCompleted}/{planDuration} of your {planLabel} complete. Satisfaction: {satisfaction}% (+{delta}).",
+      "messageLoss": "Season {seasonsCompleted}/{planDuration} of your {planLabel} complete. Satisfaction: {satisfaction}% ({delta})."
     },
     "boardMidMessage": {
       "good": "The board is pleased with your progress.",
@@ -158,8 +158,20 @@
     },
     "boardChairmanReplaced": {
       "title": "The board has chosen a new chairman",
-      "message": "After two disappointing plan seasons, the board has replaced the chairman. {chairmanLabel} takes over. Expect a new tone in upcoming negotiations.",
-      "messageWithName": "After two disappointing plan seasons, the board has replaced the chairman. {chairmanName}, the club's new {chairmanLabel}, takes over. Expect a new tone in upcoming negotiations."
+      "message": "After two disappointing plan seasons, the board has replaced the chairman. Expect a new tone in upcoming negotiations.",
+      "messageWithName": "After two disappointing plan seasons, the board has replaced the chairman. {chairmanName} takes over. Expect a new tone in upcoming negotiations.",
+      "messageWithRole": "After two disappointing plan seasons, the board has replaced the chairman. {chairmanName} ({chairmanLabel}) takes over. Expect a new tone in upcoming negotiations."
+    },
+    "boardArchetype": {
+      "sponsoraten": "The Sponsor Director",
+      "traditionalisten": "The Traditionalist",
+      "talentspejderen": "The Talent Scout",
+      "resultatjaegeren": "The Results Hunter",
+      "pragmatikeren": "The Pragmatist",
+      "ungdomsidealisten": "The Youth Idealist",
+      "nationalist_purist": "The Nationalist Purist",
+      "klassiker_purist": "The Classics Purist",
+      "gc_elsker": "The GC Romantic"
     },
     "boardForcedListing": {
       "title": "The board demands a sale",

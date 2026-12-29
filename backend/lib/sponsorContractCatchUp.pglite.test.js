@@ -226,6 +226,68 @@ test("#3316 optøningen stoppes ved hvert skrivetrin: holdet bliver frosset, til
   }
 });
 
+const bonuses = async (db, teamId) => (await db.query(`SELECT amount::float8 AS amount, idempotency_key FROM finance_transactions
+  WHERE team_id=$1 AND type='sponsor_signing_bonus'`, [teamId])).rows;
+
+test("#10011 stopper serveren mellem aktiv aftale og underskriftsbonus, får holdet bonussen bagefter, og kun én gang", async (t) => {
+  const w = await sponsorWorld(t);
+  const { db, supabase, team, contract, contracts, balance, advance, sweep } = w;
+  await team("Findes i forvejen");
+  await advance();
+  const stopped = await team("Stoppet"), usual = await team("Almindeligt"), frozen = await team("Frosset"), old = await team("Gammel aftale", { is_frozen: true });
+  const dies = watched(supabase, { before: (name) => { if (name === "increment_balance_with_audit") throw new Error("server død"); } });
+  const choose = (client, teamId) => acceptOfferImmediately({ supabase: client, teamId, seasonNumber: 7, variant: "loyal", now: new Date(OPENED) });
+  for (const teamId of [stopped, frozen]) await assert.rejects(choose(dies, teamId), /server død/);
+  await db.query("UPDATE teams SET is_frozen=true WHERE id=$1", [frozen]);
+  await choose(supabase, usual);
+  await contract(old, { start_season: 4, expires_after_season: 6, variant: "loyal", bonus_clauses: [{ type: "signing", amount: 5_000 }] });
+  assert.equal(activeOf(await contracts(stopped)).length, 1, "aftalen er allerede aktiv");
+  assert.deepEqual(await bonuses(db, stopped), []);
+  const paidBefore = await bonuses(db, usual), before = await balance(stopped), usualBalance = await balance(usual);
+  assert.equal(paidBefore.length, 1);
+
+  await sweep(RACE_1);
+  await sweep(RACE_2);
+  const [own] = activeOf(await contracts(stopped));
+  const [bonus, ...more] = await bonuses(db, stopped);
+  assert.equal(more.length, 0, "aldrig to gange");
+  assert.ok(bonus.amount > 0);
+  assert.equal(bonus.idempotency_key, `sponsor_signing:${own.id}`);
+  assert.equal(await balance(stopped), before + bonus.amount);
+  assert.deepEqual([await bonuses(db, usual), await balance(usual)], [paidBefore, usualBalance], "et hold, der har fået bonussen, røres ikke");
+  assert.deepEqual([await bonuses(db, frozen), await bonuses(db, old)], [[], []], "et frosset hold får intet");
+
+  await db.query("UPDATE teams SET is_frozen=false WHERE id = ANY($1::uuid[])", [[frozen, old]]);
+  await sweep(LATER);
+  await sweep(LATER);
+  assert.equal((await bonuses(db, frozen)).length, 1, "bonussen kommer, når holdet er tilbage");
+  assert.deepEqual(await bonuses(db, old), [], "en udløbet aftale giver ingen bonus bagud");
+});
+
+test("#10011 selve skiftet stopper omkring underskriftsbonussen: genoptaget giver det én bonus og en aktiv aftale", async (t) => {
+  for (const side of ["before", "after"]) await t.test(`stop ${side === "before" ? "før" : "efter"} bonussen`, async (t2) => {
+    const w = await sponsorWorld(t2);
+    const { db, supabase, team, contract, contracts, advance, sweep } = w;
+    const chosen = await team("Eget valg");
+    await contract(chosen, {});
+    await contract(chosen, { status: "pending", variant: "loyal", length_seasons: 3, start_season: 7, expires_after_season: 9,
+      guaranteed_fraction: 0.78, race_day_share: 0.18, bonus_clauses: [{ type: "signing", amount: 8_000 }] });
+    let dead = false;
+    const stop = (_name, write) => {
+      if (write.row?.p_finance_payload?.type === "sponsor_signing_bonus") dead = true;
+      if (dead) throw new Error("server død");
+    };
+    const dies = watched(supabase, side === "before" ? { before: stop } : { before: () => { if (dead) throw new Error("server død"); }, after: stop });
+    await assert.rejects(advance(dies), /server død/);
+    assert.ok(dead);
+    w.wait(60);
+    await advance();
+    await sweep(OPENED);
+    assert.deepEqual((await bonuses(db, chosen)).map((row) => row.amount), [8_000]);
+    assert.deepEqual(activeOf(await contracts(chosen)).map((c) => [c.variant, c.start_season]), [["loyal", 7]]);
+  });
+});
+
 test("#3316 eftertjek og løbspenge stoppes ved hvert skrivetrin og ender som en kørsel uden stop", async (t) => {
   const w = await sponsorWorld(t);
   const { db, supabase, team, contract, advance, sweep, ride } = w;
