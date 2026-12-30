@@ -35,7 +35,8 @@ function call(method: string, url: string, body: unknown, timeoutMs: number): Pr
 }
 
 export class AppiumSafari implements Browser {
-  private constructor(private readonly base: string) {}
+  private readonly base: string;
+  private constructor(base: string) { this.base = base; }
 
   static async start(server: string, capabilities: Record<string, unknown>): Promise<AppiumSafari> {
     const session = await call("POST", `${server}/session`, { capabilities: { alwaysMatch: capabilities, firstMatch: [{}] } }, 15 * 60_000) as { sessionId: string };

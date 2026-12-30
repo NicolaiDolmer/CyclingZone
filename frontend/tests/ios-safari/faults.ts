@@ -31,7 +31,7 @@ export function faultScript(kind: FaultKind | null): string {
   switch (kind) {
     case "js-error": return `setTimeout(function () { throw new Error("Fejl lagt ind med vilje"); }, 0);`;
     case "overflow": return style("main > * { min-width: 700px !important; }");
-    case "behind-nav": return style("main, main * { padding-bottom: 0 !important; margin-bottom: 0 !important; }");
+    case "behind-nav": return style("[data-mobile-quick-nav] { height: 240px !important; }");
     case "dead-button": return style("body::after { content: ''; position: fixed; inset: 0; z-index: 2147483647; }");
     default: return "";
   }
