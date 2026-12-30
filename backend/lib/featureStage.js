@@ -63,6 +63,7 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "helper_if_captain_dropped_5574", // #5574: "Hvis kaptajnen er sat" (motorens input, startstempel)
   "breakaway_hold_6912", // #6912: udbrudsreglerne paa bjerg (motorens input, startstempel)
   "long_attack_7884", // #8828: "Angrib paa"-stederne (motorens input, startstempel)
+  "own_late_attack_7884", // #7884: ryttere, der selv angriber sent (motorens input, startstempel)
   "team_class_per_stage_9357", // #9357: holdklassementet pr. etape (aendrer resultater, startstempel)
   "time_limit_fatigue_7715",
   "route_profile_hills",

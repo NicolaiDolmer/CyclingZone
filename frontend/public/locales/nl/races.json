@@ -1520,46 +1520,6 @@
       "jerseyShortcutAction": "Kopman maken",
       "jerseyShortcutSaving": "Opslaan…",
       "jerseyShortcutError": "Opslaan is niet gelukt. Probeer het opnieuw."
-    },
-    "overview": {
-      "gap": "Achterstand",
-      "latest": "Het laatste van onderweg",
-      "whereYouStand": "Waar je staat",
-      "whereYouStandHelp": "Algemeen klassement na etappe {done}. Etappe {running} is nog onderweg.",
-      "whereYouStandHelpOneDay": "De koers is onderweg.",
-      "noStandingsYet": "Nog geen klassement. Het verschijnt zodra de eerste etappe binnen is.",
-      "topOf": "Top 6 van {count}",
-      "today": "Vandaag · etappe {number}",
-      "howItEnded": "Hoe het afliep",
-      "howItEndedHelp": "Eindstand van het algemeen klassement.",
-      "otherClassifications": "Punten-, berg- en ploegenklassementen staan bij Uitslagen.",
-      "openResults": "Uitslagen openen",
-      "latestStageResultHint": "Zie wie etappe {number} won en hoe het verliep.",
-      "latestStageResultCta": "Uitslag etappe {number}",
-      "raceIsDone": "Er valt niets meer in te stellen. De koers is afgelopen.",
-      "beforeFlag": "Voor de vlag valt",
-      "beforeFlagHelp": "Wat er nog openstaat voor deze koers.",
-      "nextDecision": "Je volgende beslissing",
-      "nextDecisionHelp": "De etappes waarvoor je nog tactiek kunt instellen.",
-      "stageTactics": "Tactiek etappe {number}",
-      "raceDayTactics": "Tactiek koersdag",
-      "somethingSet": "Ingesteld",
-      "nothingSet": "Niets ingesteld",
-      "nothingLeft": "Er valt niets meer in te stellen voor deze koers.",
-      "nothingSetNote": "Niets ingesteld betekent dat ze hun rollen rijden.",
-      "setStageTactics": "Tactiek voor etappe {number} instellen",
-      "setRaceDayTactics": "Tactiek voor de koersdag instellen",
-      "check": {
-        "teamPicked": "Team gekozen",
-        "rolesSet": "Rollen ingesteld voor de koers",
-        "firstStage": "Tactiek voor etappe 1",
-        "laterStages": "Etappes {from}–{to}"
-      },
-      "checkValue": {
-        "picked": "{count, plural, one {# renner} other {# renners}}",
-        "rolesDone": "Kopman ingesteld",
-        "laterStages": "Open tot elke etappe vergrendelt"
-      }
     }
   },
   "strategy": {

@@ -49,6 +49,16 @@ test("App.jsx: analytics-blokken ligger inde i AnalyticsBoundary (CYCLINGZONE-5B
   }
 });
 
+test("statistik kan undværes: ingen af filerne må genindlæse siden (#10001)", () => {
+  for (const name of ANALYTICS_COMPONENTS) {
+    assert.ok(appSource.includes(`const ${name} = lazyOptional(`), `${name} skal hentes med lazyOptional`);
+  }
+  for (const [file, sdk] of [["clarityIntegration.jsx", "@microsoft/clarity"], ["posthogClient.js", "posthog-js-lite"]]) {
+    const source = readFileSync(join(__dirname, "lib", file), "utf8");
+    assert.ok(source.includes(`importWithoutReload(() => import("${sdk}"))`), `${sdk} skal hentes med importWithoutReload`);
+  }
+});
+
 test("App.jsx: ingen analytics-komponent renderes uden for boundaryen", () => {
   const start = appSource.indexOf("<AnalyticsBoundary>");
   const end = appSource.indexOf("</AnalyticsBoundary>");

@@ -1520,46 +1520,6 @@
       "jerseyShortcutAction": "Hacerlo jefe de filas",
       "jerseyShortcutSaving": "Guardando…",
       "jerseyShortcutError": "No se pudo guardar. Inténtalo de nuevo."
-    },
-    "overview": {
-      "gap": "Diferencia",
-      "latest": "Lo último desde la carretera",
-      "whereYouStand": "Dónde estás",
-      "whereYouStandHelp": "Clasificación general tras la etapa {done}. La etapa {running} sigue en carretera.",
-      "whereYouStandHelpOneDay": "La carrera está en carretera.",
-      "noStandingsYet": "Aún no hay clasificación. Aparece cuando llegue la primera etapa.",
-      "topOf": "Los 6 primeros de {count}",
-      "today": "Hoy · etapa {number}",
-      "howItEnded": "Cómo terminó",
-      "howItEndedHelp": "Clasificación general final.",
-      "otherClassifications": "Las clasificaciones por puntos, de la montaña y por equipos están en Resultados.",
-      "openResults": "Abrir resultados",
-      "latestStageResultHint": "Mira quién ganó la etapa {number} y cómo se desarrolló.",
-      "latestStageResultCta": "Resultado de la etapa {number}",
-      "raceIsDone": "No queda nada por fijar. La carrera ha terminado.",
-      "beforeFlag": "Antes de la salida",
-      "beforeFlagHelp": "Lo que sigue abierto en esta carrera.",
-      "nextDecision": "Tu próxima decisión",
-      "nextDecisionHelp": "Las etapas para las que todavía puedes fijar tácticas.",
-      "stageTactics": "Tácticas de la etapa {number}",
-      "raceDayTactics": "Tácticas del día de carrera",
-      "somethingSet": "Fijado",
-      "nothingSet": "Nada fijado",
-      "nothingLeft": "No queda nada por fijar en esta carrera.",
-      "nothingSetNote": "Nada fijado significa que corren con sus roles.",
-      "setStageTactics": "Fijar tácticas de la etapa {number}",
-      "setRaceDayTactics": "Fijar tácticas del día de carrera",
-      "check": {
-        "teamPicked": "Equipo elegido",
-        "rolesSet": "Roles fijados para la carrera",
-        "firstStage": "Tácticas para la etapa 1",
-        "laterStages": "Etapas {from}–{to}"
-      },
-      "checkValue": {
-        "picked": "{count, plural, one {# ciclista} other {# ciclistas}}",
-        "rolesDone": "Jefe de filas fijado",
-        "laterStages": "Abierto hasta que se bloquee cada etapa"
-      }
     }
   },
   "strategy": {

@@ -2197,8 +2197,8 @@
   },
   "src/pages/RidersPage.jsx": {
     "TS18046": 1,
-    "TS2339": 3,
-    "TS2345": 8,
+    "TS2339": 1,
+    "TS2345": 7,
     "TS2741": 1
   },
   "src/pages/RoadmapPage.jsx": {
@@ -2217,10 +2217,10 @@
   },
   "src/pages/SeasonEndPage.jsx": {
     "TS18047": 1,
-    "TS2322": 9,
-    "TS2339": 88,
-    "TS2345": 11,
-    "TS2353": 4
+    "TS2322": 4,
+    "TS2339": 15,
+    "TS2345": 5,
+    "TS2353": 3
   },
   "src/pages/SeasonExperiencePreviewPage.jsx": {
     "TS2322": 1,

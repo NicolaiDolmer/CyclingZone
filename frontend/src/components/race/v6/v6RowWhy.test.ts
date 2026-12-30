@@ -33,3 +33,11 @@ test("kontakten tændt: knap pr. række, men ikke ved en ikke-starter", () => {
   assert.ok(why.forRow(row()));
   assert.equal(why.forRow(row("dns")), null);
 });
+
+test("Hvorfor? i resultatlisten kender de angreb, der ikke lykkedes, præcis som Din dag", () => {
+  for (const file of ["./V6RowWhy.tsx", "./V6YourDay.tsx"]) {
+    const src = read(file);
+    assert.match(src, /const attackFacts = useAttackFacts8045\(\w+ \? timeline : null, profile\);/, file);
+    assert.match(src, /buildV6RowWhy\(\{[^}]*\battackFacts \}\),\n\s*\[[^\]]*\battackFacts\]/, file);
+  }
+});

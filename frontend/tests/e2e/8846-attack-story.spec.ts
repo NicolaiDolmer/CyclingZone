@@ -40,7 +40,7 @@ const events = [
 async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark",
   log: Array<{ type: string; km: number; params: object }> = events, route: "original" | "early" | "flat" = "original",
   // Holder svaret paa kontakterne tilbage, efter at siden er aabnet. Siden husker selv sin egen kontakt.
-  flagsReady?: Promise<void>) {
+  flagsReady?: Promise<void>, moreFlags: Record<string, boolean> = {}, waitForFilm = true) {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
@@ -48,7 +48,7 @@ async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark",
   let loggedIn = false;
   await page.route("**/api/feature-flags", async (route) => {
     if (loggedIn) await flagsReady;
-    await json(route, { flags: { race_page_v6: true, attack_story_8045: enabled } });
+    await json(route, { flags: { race_page_v6: true, attack_story_8045: enabled, ...moreFlags } });
   });
   await page.route("**/rest/v1/races**", (route) => json(route,
     route.request().headers().accept?.includes("vnd.pgrst.object") ? race : [race]));
@@ -77,7 +77,7 @@ async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark",
   loggedIn = true;
   await page.goto("/races/" + race.id + "?stage=1&tab=stage");
   const slider = page.locator("[data-film-surface] input[type=range]");
-  await expect(slider).toBeVisible();
+  if (waitForFilm) await expect(slider).toBeVisible();
   return slider;
 }
 
@@ -405,4 +405,36 @@ for (const on of [false, true]) test(`#8045: the catch says why, and never that 
     await expect(caught).not.toContainText("over");
   } else await expect(page.locator('[data-film-line^="attack-story"]')).toHaveCount(0);
   await shot(page, info.project.name, on ? "caught-why" : "caught-off");
+});
+
+for (const missing of [false, true]) test(`#8045: Why? never shows a raw key while the film's texts are ${missing ? "missing for good" : "still on their way"}`, async ({ page }) => {
+  // r5 er spillerens egen rytter: ordren viser et forsøg ved foden, men han kom aldrig fri.
+  const own = [
+    start, { type: "stage_plan_leg", km: 80, params: { rider_id: "r5", task: "attack", exact_km: 80 } },
+    { type: "gap_update", km: 80, params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 80, exact_time: 8362.5 } },
+    { type: "peloton_splits", km: 90, params: { rider_ids: ["r0"], source_group_id: "peloton-0", group_id: "solo-1", cause: "attack", gap_seconds: -12, exact_km: 84.5, exact_time: 8890 } },
+    { type: "all_out_gain", km: 100, params: { rider_id: "r5", exact_km: 100, exact_time: 10820 } },
+    ...events.slice(-4),
+  ];
+  const raw: string[] = [];
+  let send = () => {}, asked = false;
+  const held = new Promise<void>((resolve) => { send = resolve; });
+  await page.route("**/locales/*/raceFilm.json*", async (route) => { asked = true; await held; await (missing ? route.fulfill({ status: 404, body: "" }) : route.continue()); });
+  await openFilm(page, true, "light", own, "original", undefined, { rider_why_button: true }, false);
+  await page.getByText("Results · placings").click();
+  const why = page.getByRole("button", { name: /^Why/ }).first();
+  await why.click();
+  const watch = async () => { raw.push(...(await page.locator("body").innerText()).match(/(raceFilm:|why\.|tactics\.)\S+/g) ?? []); };
+  await watch();
+  expect(asked).toBe(true);
+  const answered = page.waitForResponse((r) => r.url().includes("raceFilm.json"));
+  send();
+  if (missing) {
+    // Uden filmens tekster bliver dagens svar stående.
+    await answered;
+    await page.waitForTimeout(500);
+    await expect(page.getByText(/^He (went|rode|gave)/)).toBeVisible();
+  } else await expect(page.getByText("He tried to attack on Mistvale Pass but could not get clear")).toBeVisible();
+  await watch();
+  expect(raw).toEqual([]);
 });

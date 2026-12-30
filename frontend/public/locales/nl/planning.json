@@ -205,7 +205,8 @@
     "stay": "Blijf hier",
     "discard": "Wissen",
     "saveAndOpen": "Opslaan en openen",
-    "saveAndClose": "Opslaan en sluiten"
+    "saveAndClose": "Opslaan en sluiten",
+    "tooMany": "{picked} gekozen, plaats voor {max}. {count, plural, one {Haal # renner weg} other {Haal # renners weg}} om op te slaan."
   },
   "bulk": {
     "menu": "Acties",

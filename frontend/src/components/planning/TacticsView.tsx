@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import { RaceTacticsTab, Button } from "./primitives.ts";
 import { V6TacticsSavedContext, V6TacticsSummaryContext } from "../race/v6/v6TacticsSaved.ts";
 import { V6TacticsResultsHiddenContext } from "../race/v6/v6TacticsSpoiler.ts";
-import { TacticsLayoutContext, TacticsStatusSlotContext, TacticsUndoHostContext, type TacticsUndoHost } from "../tactics/tacticsLayout.ts";
+import { TacticsAskOpenContext, TacticsLayoutContext, TacticsStatusSlotContext, TacticsUndoHostContext, TacticsSaveRefContext, type TacticsHostSave, type TacticsHostSaveResult, type TacticsUndoHost } from "../tactics/tacticsLayout.ts";
 import type { StageProfileRow } from "../../lib/planningWorkbenchData.ts";
 
 type SummaryReport = (summary: { stage: number; assistant: number } | null) => void;
@@ -30,6 +30,8 @@ export interface TacticsExtras {
   undoHost: TacticsUndoHost | undefined;
   /** Telefonen: panelets egen faste gem-bjaelke (med maerket) er den ene gem-knap. */
   ownSaveBar: boolean;
+  /** Telefonens spørgsmål om ugemte ændringer står i stedet for gem-bjælken (#8419). */
+  saveBarHidden: boolean;
   /** Arket ligger over appens menu, saa bjaelken skal helt i bund. */
   barAtBottom: boolean;
   /** Spoiler-skjoldet skjuler den viste etape. */
@@ -40,6 +42,12 @@ export interface TacticsExtras {
 export interface TacticsViewHandle {
   /** Tryk fanens eget gem (samme kald og validering som paa loebssiden). False = intet at gemme. */
   save: () => boolean;
+  /** Gem fanens kladde uden dens knap og vent på svaret (#8419). "kept" = noget er stadig ugemt. */
+  saveDraft: () => Promise<TacticsHostSaveResult>;
+  /** Er fanen selv i gang med et gem? */
+  saving: () => boolean;
+  /** Venter fanen på svar om kaptajnen, mens den er skjult? Så skal den vises, før der gemmes. */
+  questionHidden: () => boolean;
 }
 
 // Fanens egen guld-knap er dens eneste primaere knap (variant primary = bg-cz-accent).
@@ -79,12 +87,20 @@ const TacticsView = forwardRef<TacticsViewHandle, {
   extras,
 }, ref) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const saveRef = useRef<TacticsHostSave | null>(null);
   useImperativeHandle(ref, () => ({
     save: () => {
       const button = boxRef.current?.querySelector<HTMLButtonElement>(TAB_SAVE);
       if (!button || button.disabled) return false;
       button.click();
       return true;
+    },
+    saveDraft: async () => saveRef.current?.save(),
+    saving: () => saveRef.current?.saving === true,
+    questionHidden: () => {
+      const found = [...(boxRef.current?.querySelectorAll('[data-testid="captain-how-long"]') ?? [])];
+      // Er fanen fremme, viser den selv spørgsmålet, også når det står i den vælger, der ikke ses (tabel eller telefon).
+      return found.length > 0 && boxRef.current?.getClientRects().length === 0;
     },
   }), []);
   // Hovedets knap er aktiv, naar fanens skjulte gem er det (fanen afgoer selv, om der er noget at gemme).
@@ -104,7 +120,11 @@ const TacticsView = forwardRef<TacticsViewHandle, {
       onCanSave(false);
     };
   }, [onCanSave, savedCount]);
-  return <TacticsBody boxRef={boxRef} {...{ raceId, profiles, stageIndex, isStageRace, squadDirty, savedCount, squadVersion, onShowSquad, onDirtyChange, onSaved, extras }} />;
+  return (
+    <TacticsSaveRefContext.Provider value={saveRef}>
+      <TacticsBody boxRef={boxRef} {...{ raceId, profiles, stageIndex, isStageRace, squadDirty, savedCount, squadVersion, onShowSquad, onDirtyChange, onSaved, extras }} />
+    </TacticsSaveRefContext.Provider>
+  );
 });
 
 export default TacticsView;
@@ -164,7 +184,7 @@ function TacticsBody({
       ref={boxRef}
       // Ruteprofilen staar allerede over visningen: fanens egen tynde profilraekke skjules (etapeplanens
       // profil med stigningsvalg bliver, den er en del af planen). Fanens kort faar ingen ekstra ramme.
-      className={`border-t border-cz-border [&_[data-testid=race-stage-profile-row]]:hidden [&_[data-testid=race-tactics-tab]]:rounded-none [&_[data-testid=race-tactics-tab]]:border-0 ${extras?.ownSaveBar ? "" : "[&_[data-testid=race-tactics-tab]_button.bg-cz-accent]:hidden [&_div:has(>[data-tactics-phone-save])]:hidden"} ${extras?.barAtBottom ? "[--cz-mobile-nav-offset:0px]" : ""}`}
+      className={`border-t border-cz-border [&_[data-testid=race-stage-profile-row]]:hidden [&_[data-testid=race-tactics-tab]]:rounded-none [&_[data-testid=race-tactics-tab]]:border-0 ${extras?.ownSaveBar ? "" : "[&_[data-testid=race-tactics-tab]_button.bg-cz-accent]:hidden [&_div:has(>[data-tactics-phone-save])]:hidden"} ${extras?.saveBarHidden ? "[&_[data-testid=race-tactics-tab]_button.bg-cz-accent]:hidden [&_div:has(>[data-tactics-phone-save])]:hidden" : ""} ${extras?.barAtBottom ? "[--cz-mobile-nav-offset:0px]" : ""}`}
       data-testid="planning-tactics"
     >
       {squadDirty && (
@@ -176,7 +196,7 @@ function TacticsBody({
           en taktik-kladde ikke forsvinder. Et gem af truppen henter fanen paa ny (squadVersion). */}
       <div hidden={squadDirty}>
         {/* #8350: samme faelles taktik-komponent som loebssiden v6 (wireframe v6c, #8297), ikke den gamle. */}
-        <TacticsLayoutContext.Provider value="v6c"><V6TacticsSavedContext.Provider value={onSaved ?? null}><V6TacticsSummaryContext.Provider value={extras?.onSummary ?? null}><V6TacticsResultsHiddenContext.Provider value={extras?.resultsHidden ?? false}><TacticsStatusSlotContext.Provider value={extras?.statusSlot ?? null}><TacticsUndoHostContext.Provider value={extras?.undoHost}>
+        <TacticsLayoutContext.Provider value="v6c"><V6TacticsSavedContext.Provider value={onSaved ?? null}><V6TacticsSummaryContext.Provider value={extras?.onSummary ?? null}><V6TacticsResultsHiddenContext.Provider value={extras?.resultsHidden ?? false}><TacticsStatusSlotContext.Provider value={extras?.statusSlot ?? null}><TacticsAskOpenContext.Provider value={extras?.saveBarHidden ?? false}><TacticsUndoHostContext.Provider value={extras?.undoHost}>
           <RaceTacticsTab
             key={`${raceId}:${squadVersion}`}
             raceId={raceId}
@@ -185,7 +205,7 @@ function TacticsBody({
             hideStagePicker={isStageRace}
             onDirtyChange={onDirtyChange}
           />
-        </TacticsUndoHostContext.Provider></TacticsStatusSlotContext.Provider></V6TacticsResultsHiddenContext.Provider></V6TacticsSummaryContext.Provider></V6TacticsSavedContext.Provider></TacticsLayoutContext.Provider>
+        </TacticsUndoHostContext.Provider></TacticsAskOpenContext.Provider></TacticsStatusSlotContext.Provider></V6TacticsResultsHiddenContext.Provider></V6TacticsSummaryContext.Provider></V6TacticsSavedContext.Provider></TacticsLayoutContext.Provider>
       </div>
     </div>
   );

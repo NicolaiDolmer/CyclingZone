@@ -13,9 +13,15 @@
 //   caught     gruppen, han angreb fra, får kontakt igen (motorens kontaktpunkt).
 //   dropped    gruppen, han angreb fra, kører fra ham (knæk, kræfterne slap op, eller tempoet).
 //   held       han ligger stadig foran gruppen ved toppen eller i mål; afstanden er målt.
+//   failed     et angreb på stigningen, der aldrig gav et hul (failedClimbAttacks8045).
+//   partly     han kørte fra de fleste i sin gruppe, men ikke fra alle (climbAttackOutcomes8045).
+//   cracked    han knækkede på stigningen, og angrebets forløb siger det ikke (climbAttackOutcomes8045).
+//   gained     det, et angreb på en nedkørsel gav, målt for enden af den (descentGains8045).
 //   level      han kom aldrig væk og når toppen/målet med gruppen (ingen tidsgevinst at fortælle).
 //
 const EPS_KM = 0.051;
+// Loggens afstande er afrundet til hundrededele.
+const EPS_GAIN = 0.02;
 
 function num(v) {
   if (typeof v !== "number" && (typeof v !== "string" || !v.trim())) return null;
@@ -165,6 +171,36 @@ class Road {
   }
 }
 
+/**
+ * Grupperne ved vejpunktet, læst i loggens egen rækkefølge. Motoren samler grupper, før der angribes, men stempler
+ * samlingen med vejpunktets sted. Læst efter sted ville den flytte angriberne tilbage i gruppen, de kørte fra.
+ * Et uheld kan omvendt stå før angrebet i loggen og være sket efter afsættet. Dér gælder uheldets eget sted.
+ */
+function roadAt(events, km, fieldCount) {
+  const road = new Road(fieldCount);
+  const movedAt = new Map(), falls = [];
+  const move = (e, r, to) => { if (to) road.move(r, to); movedAt.set(r, placeKm(e)); };
+  for (const e of events) {
+    const p = e?.params ?? {}, grp = p.group_id, into = p.into_group_id;
+    if (num(e?.km) == null || e.km > km) continue;
+    const riders = [...idsOf(p.rider_ids), ...idsOf([p.rider_id])];
+    if (e.type === "outside_time_limit" || (e.type === "incident" && ["abandoned", "time_loss"].includes(p.outcome))) {
+      for (const r of riders) { road.forget(r); falls.push([r, placeKm(e), p.cause === "descent_attack"]); }
+    } else if (!validId(grp) || isFinaleGroup(grp) || isFinaleGroup(into)) continue;
+    else if (e.type === "group_merged" && validId(into) && into !== grp) {
+      road.merge(grp, into, riders);
+      riders.forEach((r) => move(e, r));
+    } else if (GROUP_STARTS.has(e.type) || e.type === "attack_story") riders.forEach((r) => move(e, r, grp));
+    else if (e.type === "gap_update" && num(p.gap_seconds) != null) road.gaps.set(grp, p.gap_seconds);
+  }
+  // Et uheld, som angrebet selv udløste, kommer efter afsættet, også når de to har samme sted.
+  for (const [r, at, byAttack] of falls) {
+    const moved = movedAt.get(r) ?? -1;
+    if (at > moved || (byAttack && at === moved)) road.forget(r);
+  }
+  return road;
+}
+
 // Hvor få angriberne er, og hvor mange gange større gruppen bag er, når antallet kan forklare indhentningen.
 const FEW_IN_FRONT = 3;
 const FAR_LARGER = 5;
@@ -183,14 +219,28 @@ function labelOf(road, groupId) {
 }
 
 /**
+ * Gruppen, en linje handler om. Har den intet eget navn i løbet, følger de ryttere med, der sidder i den både efter
+ * hændelsernes sted (`members`) og efter loggens egen rækkefølge (`seen`). De to kan være uenige, og så nævnes rytteren ikke.
+ */
+function groupIn(road, groupId, seen, members = road.members.get(groupId), size = road.size(groupId), id = groupId) {
+  const group = labelOf(road, groupId);
+  if (group !== "group") return { group };
+  const sure = [...(members ?? [])].filter((r) => seen.every((there) => there.groupOf(r) === there.nowIn(id)));
+  return { group, ...(sure.length && { group_rider_ids: sure, group_size: size }) };
+}
+
+/**
  * Dokumenterede forsøg i v2-loggen. Ældre stigningshændelser har kun
  * den oprindelige betydning på sidste stigning.
  *
  * @param {any[] | null | undefined} events  race_stage_timelines.events
- * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null, onGroups?: (frame: any) => void }} [opts]
+ * `early` læser i stedet de tidlige angreb (`finale_attack` på en nedkørsel): kun hvad der sker efter afsættet,
+ * for filmen har allerede en linje om selve angrebet. `start_km` og `start_time` peger på den.
+ *
+ * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null, onGroups?: (frame: any) => void, early?: boolean }} [opts]
  * @returns {any[]}
  */
-export function attackStory8045(events, { timelineVersion = null, climbs = null, distanceKm = null, onGroups } = {}) {
+export function attackStory8045(events, { timelineVersion = null, climbs = null, distanceKm = null, onGroups, early = false } = {}) {
   if (!Array.isArray(events) || !events.length) return [];
   if (timelineVersion != null && num(timelineVersion) !== 2) return [];
   const start = events.find((e) => e?.type === "stage_start");
@@ -221,8 +271,24 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const linkedSplits = new Map();
   const state = new Map();
   const outOfRace = new Set();
+  const roads = new Map();
+  const groupsAt = (km) => {
+    if (!roads.has(km)) roads.set(km, roadAt(events, km, num(start?.params?.field_count) ?? 0));
+    return roads.get(km);
+  };
+  /**
+   * Grupperne lige før eller lige efter en hændelse, læst to gange: hele loggen til og med den, og uden det, der først sker
+   * længere fremme. Motoren kan skrive en samling eller et split, før det sker.
+   */
+  const groupsBefore = (e, after = 0) => {
+    const log = events.slice(0, logNr(e) + after);
+    return [log, log.filter((x) => !(placeKm(x) > placeKm(e)))].map((part) => roadAt(part, Infinity, num(start?.params?.field_count) ?? 0));
+  };
   const out = [];
+  const proven = [];
   const cracks = new Map();
+  // Knækket sker på sidste stigning. Det er prisen for et sent angreb, ikke for et langt tidligere.
+  const crackCause = early ? "out_of_strength" : "cracked";
   // Motoren kan skrive en samling, før rytteren angriber eller hentes, og stemple den med et sted længere fremme.
   // Stedet er hændelsens eget; hvem der sad hvor, og hvad gruppen hed, følger loggens rækkefølge.
   const logOrder = new Map(events.map((e, i) => [e, i]));
@@ -245,11 +311,71 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       km,
       time,
       climb_name: s.climb?.name ?? null,
+      ...(early && { start_km: s.startKm, start_time: s.startTime }),
       ...extra,
     });
   };
 
+  /**
+   * Hvad angrebet gav, når loggen beviser det ved vejpunktet lige efter: præcis én gruppe er så langt efter angriberne,
+   * som angrebet gav. Har angribernes gruppe ingen egen måling, gælder det kun, når alle de målte er bagved: så fører de.
+   */
+  const provenLead = (e) => {
+    const { group_id: group, gained_seconds: gained } = e.params;
+    if (!validId(group) || !((num(gained) ?? 0) > 0.5)) return null;
+    const clocks = events.filter((x) => x.type === "gap_update" && x.km === e.km && placeKm(x) === e.km
+      && validId(x.params?.group_id) && num(x.params.gap_seconds) != null && placeTime(x) != null);
+    const own = clocks.find((x) => x.params.group_id === group);
+    if (!own && clocks.some((x) => x.params.gap_seconds <= 0)) return null;
+    const ahead = own?.params.gap_seconds ?? 0;
+    const behind = clocks.filter((x) => x !== own && Math.abs(x.params.gap_seconds - ahead - gained) < EPS_GAIN);
+    if (behind.length !== 1) return null;
+    const [ref] = behind, known = placeTime(ref);
+    if (known == null) return null;
+    const front = known - ref.params.gap_seconds;
+    return { km: e.km, group, ref: ref.params.group_id, time: own ? placeTime(own) : round2(front), known, front };
+  };
+
+  /** Den beviste afstand, når den ikke allerede er målt ved vejpunktet. */
+  function emitProven(km) {
+    for (const { lead, riders } of proven.splice(0)) {
+      if (lead.km > km) { proven.push({ lead, riders }); continue; }
+      if (lead.km < km) continue;
+      // Har angrebet allerede sit udfald i mål, siger den samme måling ikke noget nyt.
+      if (km === finishKm && out.some((l) => l.attack_id === riders[0].attackId && l.km === km)) continue;
+      const there = groupsAt(km);
+      for (const s of riders) {
+        const now = state.get(s.id);
+        if (there.groupOf(s.id) !== lead.group || (now && now.attackId !== s.attackId)) continue;
+        if (out.some((l) => l.attack_id === s.attackId && l.rider_id === s.id && l.km === km)) continue;
+        const shown = shownGap(lead.time, lead.known, lead.front);
+        emit(now ?? s, "checkpoint", km, lead.time, { gap_seconds: shown, trend: null, ...groupIn(there, lead.ref, [there]), known_time: lead.known });
+        if (now && now.ref === lead.ref) now.lastGap = shown;
+      }
+    }
+  }
+
+  /** Et tidligt angreb: kun når alle kom fra samme gruppe, og der stadig sidder nogen i den at måle mod. */
+  function beginEarly(e, ids) {
+    const group = e.params.group_id;
+    const from = new Set(ids.map((id) => road.groupOf(id)));
+    const [ref] = from;
+    if (validId(group)) road.split(road.rest, group, ids);
+    const attack = { startKm: placeKm(e), startTime: placeTime(e), attackId: `${group}:${placeKm(e)}`, startGroup: group, time: placeTime(e), climb: null };
+    const lead = provenLead(e);
+    if (lead) proven.push({ lead, riders: ids.map((id) => ({ id, ...attack })) });
+    if (from.size !== 1 || !ref || !validId(group) || ref === group || road.size(ref) < 1) return;
+    for (const id of ids) {
+      state.set(id, {
+        id, ...attack, ref, refSize: road.size(ref), logNr: logNr(e),
+        phase: "racing", away: true, lastGap: null, cracked: false, namedRef: true,
+      });
+    }
+  }
+
   function begin(e, ids, source) {
+    // Et sent angreb har sit eget forløb og afslutter det tidlige.
+    if (early) { for (const id of ids) state.delete(id); return; }
     const linked = linkedSplits.get(e);
     const km = placeKm(e);
     const climb = route.find((c) => km >= c.foot && km <= c.crest);
@@ -291,7 +417,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     if (s.away || s.phase !== "racing") return;
     s.away = true;
     // Ét fysisk afsæt giver én linje. Et senere split har sit eget sted.
-    if (afterStart(s, placeKm(e), placeTime(e))) emit(s, "away", placeKm(e), placeTime(e), { group: labelOf(road, s.ref) });
+    if (afterStart(s, placeKm(e), placeTime(e))) emit(s, "away", placeKm(e), placeTime(e), groupIn(road, s.ref, groupsBefore(e, 1)));
   }
 
   function onSplit(e) {
@@ -314,8 +440,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     if ((cause === "attack" && (gap == null || gap <= 0)) || (legacy && forward && cause === "climb_deficit")) {
       begin(e, riders.filter((id) => {
         const s = state.get(id);
-        if (s?.phase !== "racing") {
-          if (s && validId(s.recordedId) && s.recordedId === e.params.attack_id) return false;
+        // Et tidligt angreb er ikke et sent: her gælder de sene regler, som om han ikke havde angrebet før.
+        if (early || s?.phase !== "racing") {
+          if (!early && s && validId(s.recordedId) && s.recordedId === e.params.attack_id) return false;
           return legacy || (cause === "attack" && validId(grp) && validId(src) && src !== grp && placeTime(e) != null);
         }
         // Split fra afsætsgruppen kan være virkningen af forsøget. Et
@@ -332,7 +459,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         const crack = cracks.get(id);
         if (!crack || state.get(id)?.phase === "racing" || outOfRace.has(id) || placeKm(crack) !== placeKm(e) || placeTime(crack) !== placeTime(e)) continue;
         emit({ id, attackId: null }, "dropped", placeKm(e), placeTime(e), {
-          cause: "out_of_strength", group: labelOf(road, src),
+          cause: "out_of_strength", ...groupIn(road, src, groupsBefore(e, 1)),
         });
       }
     }
@@ -356,8 +483,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (moved.has(s.id)) {
         if (forward) away(s, e);
         if (gap != null && gap > 0) {
-          const reason = s.cracked ? "cracked" : cause === "wprime_depleted" ? "out_of_strength" : "outpaced";
-          emit(s, "dropped", placeKm(e), placeTime(e), { cause: reason, group: labelOf(road, src) });
+          const reason = s.cracked ? crackCause : cause === "wprime_depleted" ? "out_of_strength" : "outpaced";
+          emit(s, "dropped", placeKm(e), placeTime(e), { cause: reason, ...groupIn(road, src, groupsBefore(e, 1)) });
           s.phase = "done";
         }
       } else if (follow && !forward) {
@@ -367,7 +494,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         // Splittets tid tilhører de flyttede ryttere, ikke dem der blev tilbage.
         if (road.groupOf(s.id) === src && gap != null && gap > 0 && !s.away) {
           s.away = true;
-          if (placeKm(e) > s.startKm) emit(s, "away", placeKm(e), null, { group: labelOf(road, grp) });
+          if (placeKm(e) > s.startKm) emit(s, "away", placeKm(e), null, groupIn(road, grp, groupsBefore(e, 1)));
         }
       }
     }
@@ -427,6 +554,11 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     return proven;
   }
 
+  /** Skriver loggen selv, at rytterens gruppe blev hentet på stedet? En samling alene kan også være to grupper foran feltet. */
+  function caughtInLog(groupId, id, km) {
+    return ordered.some((x) => x.type === "breakaway_caught" && x.params?.group_id === groupId && idsOf(x.params.rider_ids).includes(id) && Math.abs(placeKm(x) - km) < EPS_KM);
+  }
+
   function onMerge(e) {
     const { group_id: from, into_group_id: named, rider_ids: riders } = e.params ?? {};
     if (!validId(from) || !validId(named) || from === named) return;
@@ -449,6 +581,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     const mineBefore = new Map([...state.values()].map((s) => [s.id, road.groupOf(s.id)]));
     const refAtContact = new Map([...state.values()].map((s) => [s.id, refNameAt(s, e)]));
     const sizeBefore = new Map([[from, road.size(from)], [into, road.size(into)]]);
+    const before = groupsBefore(e);
+    const membersBefore = new Map([from, into].map((g) => [g, new Set(road.members.get(g))]));
     // Nævner samlingen en, hvis vej til gruppen mangler i loggen, kan han have siddet foran. Så er antallet ikke sikkert.
     const unknown = idsOf(riders).some((id) => {
       const g = road.groupOf(id);
@@ -465,7 +599,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (s.phase === "done") continue;
       const mine = mineBefore.get(s.id);
       if (mine !== road.groupOf(s.id)) s.untimedMoveKm = placeTime(e) == null ? placeKm(e) : null;
-      const contact = { group: labelOf(road, into), from_group_id: from, into_group_id: named };
+      // De to grupper er nu én. Linjen nævner kun dem, der sad i den anden.
+      const other = mine === from ? into : mine === into ? from : null;
+      const contact = { ...groupIn(road, into, before, membersBefore.get(other) ?? new Set(), sizeBefore.get(other), other), from_group_id: from, into_group_id: named };
       const together = wasApart && road.groupOf(s.id) === s.ref;
       if ((mine === from && into === refBefore) || (mine === into && from === refBefore) || together) {
         const atFinish = placeKm(e) === finishKm;
@@ -475,6 +611,12 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         s.phase = "done";
       } else if (mine === from && !proven.has(s.id) && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
         emit(s, "bridged", placeKm(e), placeTime(e), contact);
+      } else if (mine === from && !proven.has(s.id) && s.away && s.phase === "racing" && placeKm(e) < finishKm && afterStart(s, placeKm(e), placeTime(e))
+        && (into === road.rest ? refBefore?.startsWith("breakaway-") : refBefore === road.rest && caughtInLog(from, s.id, placeKm(e)))) {
+        // Han angreb fra udbruddet, og feltet henter ham først, eller han angreb fra feltet, og en anden gruppe gør det.
+        // Forsøget slutter her, ikke når resten også er samlet. Kom han fra en gruppe bag feltet, er han kørt op til det og ikke hentet.
+        emit(s, "caught", placeKm(e), placeTime(e), { ...contact, outnumbered: unknown ? null : outnumbered(placeKm(e), sizeBefore.get(from), sizeBefore.get(into)) });
+        s.phase = "done";
       }
     }
   }
@@ -493,7 +635,11 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       }
     } else if (e.type === "peloton_splits") onSplit(e);
     else if (e.type === "group_merged") onMerge(e);
-    else if (e.type === "finale_attack" && p.direction !== "descent" && (p.kind == null || p.kind === "late_attack")) {
+    else if (early && e.type === "finale_attack" && p.direction === "descent") {
+      const ids = [...new Set([...idsOf(p.rider_ids), ...idsOf([id])])].filter((r) => !outOfRace.has(r));
+      for (const r of ids) state.delete(r);
+      if (ids.length) beginEarly(e, ids);
+    } else if (e.type === "finale_attack" && p.direction !== "descent" && (p.kind == null || p.kind === "late_attack")) {
       const ids = [...new Set([...idsOf(p.rider_ids), ...idsOf([id])])];
       const src = validId(p.source_group_id) ? p.source_group_id : null;
       if (onLast(placeKm(e)) || (p.kind === "late_attack" && placeKm(e) > 0)) begin(e, ids, src);
@@ -566,7 +712,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         // Et gruppeur alene placerer ikke rytteren på stregen.
         const time = personal.get(s.id);
         if (top && !s.away && time != null && time === times.get(mine)) {
-          emit(s, "level", km, time, { at, group: labelOf(road, mine) });
+          emit(s, "level", km, time, { at, ...groupIn(road, mine, [groupsAt(km)]) });
           s.phase = "done";
         }
         pairs.delete(s);
@@ -595,7 +741,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (tA == null || tR == null) continue;
       if (s.time != null && Math.min(tA, tR) < s.time) continue;
       pair.measured = true;
-      const group = labelOf(road, s.ref);
+      const there = groupsAt(km);
+      const group = groupIn(early ? there : road, s.ref, [there]);
       const gap = tR - tA;
       // Forskellen mellem to grupper siger ikke, hvem der fører løbet.
       // Gruppelinjen kræver også begge gruppers afstand til fronten.
@@ -605,11 +752,11 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         s.away = true;
         const shown = shownGap(tA, tR, passage.front);
         if (top) {
-          emit(s, "held", km, tA, { at, gap_seconds: shown, group, known_time: tR });
+          emit(s, "held", km, tA, { at, gap_seconds: shown, ...group, known_time: tR });
           if (at === "finish") s.phase = "done";
         } else {
           const trend = s.lastGap == null ? null : shown > s.lastGap ? "growing" : shown < s.lastGap ? "shrinking" : "steady";
-          emit(s, "checkpoint", km, tA, { gap_seconds: shown, trend, group, known_time: tR });
+          emit(s, "checkpoint", km, tA, { gap_seconds: shown, trend, ...group, known_time: tR });
         }
         s.lastGap = shown;
       } else if (gap < -0.5) {
@@ -617,7 +764,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         s.away = false;
         s.lastGap = null;
         if (!top) continue;
-        emit(s, "dropped", km, tA, { cause: s.cracked ? "cracked" : "outpaced", group });
+        emit(s, "dropped", km, tA, { cause: s.cracked ? crackCause : "outpaced", ...group });
         s.phase = "done";
       }
     }
@@ -657,11 +804,12 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (state.size) onBoundary(km, time, ordered.slice(first, i), passage);
       recordGroups(km, time);
     }
+    if (proven.length) emitProven(km);
   }
   return out.sort(chronology);
 }
 
-const PHASE_ORDER = ["started", "away", "checkpoint", "bridged", "caught", "dropped", "held", "level"];
+const PHASE_ORDER = ["started", "away", "gained", "checkpoint", "bridged", "failed", "caught", "cracked", "dropped", "partly", "held", "level"];
 
 function chronology(a, b) {
   // Bliver flere udfald kendt samtidig (gruppen når målet), står de efter rytternes egne tider.
@@ -676,11 +824,12 @@ const GROUP_STARTS = new Set(["breakaway_formed", "breakaway_dropped", "peloton_
 /**
  * Rytterne, hvis `all_out_gain` også er vundet tid på andre. Motoren skriver hændelsen, når ordren gjorde
  * tabet mindre end ellers, også om en rytter, der selv blev sat. Vundet er den kun, når han blev i sin gruppe
- * op ad stigningen, nogen fra den stadig er bagved på toppen, og ingen fra den kom foran ham.
+ * op ad stigningen, nogen fra den stadig er bagved på toppen, og ingen fra den kom foran ham. Gevinsten hører til
+ * den ene stigning.
  *
  * @param {any[] | null | undefined} events  race_stage_timelines.events
  * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
- * @returns {string[]}
+ * @returns {Array<{ rider_id: string, foot_km: number, top_km: number, crest_km: number }>}
  */
 export function provenClimbGains8045(events, { timelineVersion = null, climbs = null, distanceKm = null } = {}) {
   if (!Array.isArray(events) || (timelineVersion != null && num(timelineVersion) !== 2)) return [];
@@ -690,52 +839,227 @@ export function provenClimbGains8045(events, { timelineVersion = null, climbs = 
   for (const gain of events) {
     const id = gain?.type === "all_out_gain" ? gain.params?.rider_id : null;
     const top = placeKm(gain);
-    const climb = validId(id) && route.find((c) => top > c.foot && top <= c.crest + EPS_KM);
+    const climb = validId(id) && climbTo(route, top);
     if (!climb) continue;
-    const road = new Road(num(start?.params?.field_count) ?? 0);
-    const joinedAt = new Map(); // rytter -> stedet, hvor han sidst kørte op til en gruppe
-    const tierOf = new Map(); // i mål deler loggen gruppen i trin: vinderens tid, næste tid og så videre
-    const dropped = new Set();
-    let beaten = false;
-    // Medlemskabet følger loggens rækkefølge; stedet er hændelsens eget. Loggen kan skrive en samling
-    // før et split, der skete tidligere på vejen, så begge skal have siddet i gruppen på splittets sted.
-    for (const e of events) {
-      const { group_id: grp, into_group_id: into, source_group_id: src } = e?.params ?? {};
-      const at = placeKm(e);
-      if (!validId(grp) || isFinaleGroup(grp) || at > top + EPS_KM) continue;
-      const riders = [...idsOf(e.params.rider_ids), ...(validId(e.params.rider_id) ? [e.params.rider_id] : [])];
-      if (e.type === "group_merged" && isFinaleGroup(into)) {
-        for (const r of riders) tierOf.set(r, into === "finale-winner-0" ? 0 : num(Number(into.split("-").pop())) ?? Infinity);
-      } else if (e.type === "group_merged" && validId(into)) {
-        for (const r of road.groupOf(id) === grp ? [...riders, id] : riders) joinedAt.set(r, at);
-        road.merge(grp, into, riders);
-      }
-      if (!GROUP_STARTS.has(e.type) || !riders.length) continue;
-      if (at >= climb.foot) {
-        const together = (r) => src === road.groupOf(id) && Math.max(joinedAt.get(id) ?? 0, joinedAt.get(r) ?? 0) <= at;
-        if (riders.includes(id)) beaten = true;
-        else if (validId(src) && riders.some(together)) {
-          if ((num(e.params.gap_seconds) ?? 0) > 0) riders.filter(together).forEach((r) => dropped.add(r));
-          else beaten = true;
-        }
-      }
-      for (const r of riders) road.move(r, grp);
-    }
-    const own = road.groupOf(id);
-    const tier = (r) => tierOf.get(r) ?? Infinity;
-    const sameGroup = [...tierOf.keys()].filter((r) => r !== id && road.groupOf(r) === own);
-    if (sameGroup.some((r) => tier(r) < tier(id))) beaten = true;
-    const behind = sameGroup.some((r) => tier(r) > tier(id))
-      || [...dropped].some((r) => road.groupOf(r) !== own && (tier(r) === Infinity || tier(r) > tier(id)));
-    if (behind && !beaten) proven.push(id);
+    const { behind, beaten } = climbResult(events, id, climb.foot, top, num(start?.params?.field_count) ?? 0);
+    if (behind && !beaten) proven.push({ rider_id: id, foot_km: climb.foot, top_km: top, crest_km: climb.crest });
   }
   return proven;
+}
+
+/** Stigningen, som stedet ligger på. */
+function climbTo(route, km) {
+  return route.find((c) => km > c.foot && km <= c.crest + EPS_KM);
+}
+
+/**
+ * Hvordan det gik rytteren mod hans egen gruppe fra `fromKm` til `top`: `behind`, når nogen derfra er bag ham,
+ * `beaten`, når han selv blev sat, eller nogen kørte fra ham, og `size` for gruppen, han sidder i på toppen.
+ * `mostly`, når han aldrig blev sat og kørte fra flere, end der kørte fra ham. `off` er stedet og tiden, hvor han blev sat.
+ */
+function climbResult(events, id, fromKm, top, fieldCount) {
+  const road = new Road(fieldCount);
+  const joinedAt = new Map(); // rytter -> stedet, hvor han sidst kørte op til en gruppe
+  const tierOf = new Map(); // i mål deler loggen gruppen i trin: vinderens tid, næste tid og så videre
+  const dropped = new Set();
+  const ahead = new Set(); // dem, der kørte fra ham
+  /** @type {{ km: number, time: number | null } | null} */
+  let off = null; // han blev selv sat
+  // Medlemskabet følger loggens rækkefølge; stedet er hændelsens eget. Loggen kan skrive en samling
+  // før et split, der skete tidligere på vejen, så begge skal have siddet i gruppen på splittets sted.
+  for (const e of events) {
+    const { group_id: grp, into_group_id: into, source_group_id: src } = e?.params ?? {};
+    const at = placeKm(e);
+    if (!validId(grp) || isFinaleGroup(grp) || at > top + EPS_KM) continue;
+    const riders = [...idsOf(e.params.rider_ids), ...(validId(e.params.rider_id) ? [e.params.rider_id] : [])];
+    if (e.type === "group_merged" && isFinaleGroup(into)) {
+      for (const r of riders) tierOf.set(r, into === "finale-winner-0" ? 0 : num(Number(into.split("-").pop())) ?? Infinity);
+    } else if (e.type === "group_merged" && validId(into)) {
+      for (const r of road.groupOf(id) === grp ? [...riders, id] : riders) joinedAt.set(r, at);
+      road.merge(grp, into, riders);
+    }
+    if (!GROUP_STARTS.has(e.type) || !riders.length) continue;
+    if (at >= fromKm) {
+      const together = (r) => src === road.groupOf(id) && Math.max(joinedAt.get(id) ?? 0, joinedAt.get(r) ?? 0) <= at;
+      if (riders.includes(id)) off ??= { km: at, time: placeTime(e) };
+      else if (validId(src) && riders.some(together)) {
+        if ((num(e.params.gap_seconds) ?? 0) > 0) riders.filter(together).forEach((r) => dropped.add(r));
+        else riders.filter(together).forEach((r) => ahead.add(r));
+      }
+    }
+    for (const r of riders) road.move(r, grp);
+  }
+  const own = road.groupOf(id);
+  const tier = (r) => tierOf.get(r) ?? Infinity;
+  const sameGroup = [...tierOf.keys()].filter((r) => r !== id && road.groupOf(r) === own);
+  sameGroup.filter((r) => tier(r) < tier(id)).forEach((r) => ahead.add(r));
+  const behind = new Set([...sameGroup.filter((r) => tier(r) > tier(id)),
+    ...[...dropped].filter((r) => road.groupOf(r) !== own && (tier(r) === Infinity || tier(r) > tier(id)))]);
+  return { behind: behind.size > 0, beaten: off !== null || ahead.size > 0, mostly: off === null && behind.size > ahead.size, size: road.size(own), off };
+}
+
+/**
+ * Angreb på stigningen, der aldrig gav et hul (ejeren 28/12: "prøver at angribe, men kommer ikke fri").
+ * Motorens hændelse på stigningen viser, at rytteren kørte alt ud, og opgaven, at det var et angreb. Linjen kommer
+ * kun, når loggen også viser, at han havde en gruppe at komme fri af og ikke gjorde det. Er han kommet fri, alene i
+ * forvejen eller kørt fra det meste af gruppen, har han en anden historie. Linjen står dér, hvor loggen viser udfaldet:
+ * hvor han blev sat, ellers på toppen. Ved foden ville den røbe, hvordan det går.
+ *
+ * @param {any[] | null | undefined} events  race_stage_timelines.events
+ * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
+ * @returns {any[]}
+ */
+export function failedClimbAttacks8045(events, opts = {}) {
+  const out = [];
+  for (const { e, id, top, climb, km, fieldCount } of climbTries(events, opts)) {
+    if (km == null) continue;
+    const before = roadAt(events, km, fieldCount);
+    if (before.size(before.groupOf(id)) < 2) continue;
+    const { mostly, beaten, size, off } = climbResult(events, id, km, top, fieldCount);
+    if (mostly || (!beaten && e.type === "all_out_gain" && size < 2)) continue;
+    out.push({ rider_id: id, phase: "failed", km: off?.km ?? top, top_km: top, time: off ? off.time : placeTime(e), climb_name: climb.name });
+  }
+  return out;
+}
+
+/** Rytterne, der ifølge loggen kørte alt ud på en stigning. `km` er stedet, hvor angrebet begyndte: null, når det ikke var et angreb, eller angrebets forløb allerede fortæller det. `ridden` er stedet, hvor han begyndte at køre fra andre: foden, når opgaven er ukendt. */
+function climbTries(events, opts) {
+  const { timelineVersion = null, climbs = null, distanceKm = null } = opts;
+  if (!Array.isArray(events) || (timelineVersion != null && num(timelineVersion) !== 2)) return [];
+  const tries = events.filter((e) => e?.type === "all_out_gain" || e?.type === "all_out_cracked");
+  if (!tries.length) return [];
+  const start = events.find((e) => e?.type === "stage_start");
+  const fieldCount = num(start?.params?.field_count) ?? 0;
+  const route = stageClimbs(climbs, num(distanceKm) ?? num(start?.params?.distance_km));
+  const story = attackStory8045(events, opts);
+  return tries.flatMap((e) => {
+    const id = e.params?.rider_id;
+    const top = placeKm(e);
+    const climb = validId(id) && climbTo(route, top);
+    if (!climb) return [];
+    // Et skift på samme sted som hændelsen hører til det næste led, og et skift, der kun gælder finalen, ændrer ikke stigningen.
+    const task = events.findLast((x) => x?.type === "stage_plan_leg" && x.params?.rider_id === id && x.params.at_finish !== true && placeKm(x) < top);
+    const from = task?.params.task === "attack" ? Math.max(climb.foot, placeKm(task)) : null;
+    const his = story.filter((x) => x.rider_id === id);
+    const told = his.filter((x) => x.km >= (from ?? climb.foot) - EPS_KM && x.km <= climb.crest + EPS_KM);
+    // Efter toppen, til han eventuelt angriber igen: dér kan angrebet stadig ende.
+    const rest = his.slice(told.length ? his.indexOf(told.at(-1)) + 1 : his.length), again = rest.findIndex((x) => x.phase === "started");
+    const shown = told.some((x) => x.phase === "started");
+    return [{ e, id, top, climb, km: shown ? null : from, ridden: shown ? null : from ?? climb.foot, told, later: again < 0 ? rest : rest.slice(0, again), fieldCount }];
+  });
+}
+
+/**
+ * Udfaldet på stigningen, når angrebets forløb ikke har det: rytteren kørte fra de fleste i sin gruppe, men ikke fra
+ * alle, eller han knækkede. Knækket siger kun, at han blev sat, når loggen også viser det (`cause`).
+ *
+ * @param {any[] | null | undefined} events  race_stage_timelines.events
+ * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
+ * @returns {any[]}
+ */
+export function climbAttackOutcomes8045(events, opts = {}) {
+  const out = [];
+  for (const { e, id, top, climb, ridden, told, fieldCount } of climbTries(events, opts)) {
+    const entry = { rider_id: id, km: top, time: placeTime(e), climb_name: climb.name };
+    if (e.type === "all_out_cracked") {
+      if (told.some((x) => x.phase === "dropped" && x.cause !== "outpaced")) continue;
+      const off = (events ?? []).some((x) => (x?.type === "peloton_splits" || x?.type === "breakaway_dropped") && idsOf(x.params?.rider_ids).includes(id)
+        && (num(x.params.gap_seconds) ?? 0) > 0 && placeKm(x) >= top - EPS_KM && placeKm(x) <= climb.crest + EPS_KM);
+      out.push({ ...entry, phase: "cracked", cause: off ? "dropped" : null });
+    } else if (ridden != null) {
+      // Hvem han kørte fra, står i loggen for alle. Det kræver ikke hans opgave.
+      const { mostly, beaten } = climbResult(events, id, ridden, top, fieldCount);
+      if (mostly && beaten) out.push({ ...entry, phase: "partly" });
+    }
+  }
+  return out;
+}
+
+/**
+ * Hvordan hvert angreb på en stigning endte, som filmen fortæller det. Taktik og Hvorfor? læser samme liste, så de aldrig
+ * siger noget andet. `result`: `held`, `partly`, `failed`, `caught`, `dropped`, `cracked` (knækkede, men loggen viser
+ * ikke, at han blev sat) eller `unknown` (loggen viser ikke, hvordan det endte, så filmen tier om det; `start_km` siger, om angrebet selv er vist).
+ * `top_km` er hændelsens præcise sted og `log_km` vejstykkets ende, som loggen også skriver den ved.
+ * `start_km` er stedet, hvor filmen viser, at han angreb, og `tried`, når den dér siger, at han prøvede uden at komme fri (først når udfaldet er kendt).
+ *
+ * @param {any[] | null | undefined} events  race_stage_timelines.events
+ * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
+ * @returns {any[]}
+ */
+export function climbAttackFacts8045(events, opts = {}) {
+  const same = (id, top) => (x) => x.rider_id === id && (x.top_km ?? x.km) === top;
+  const failed = failedClimbAttacks8045(events, opts), ends = climbAttackOutcomes8045(events, opts), gains = provenClimbGains8045(events, opts);
+  return climbTries(events, opts).map(({ e, id, top, climb, km, told, later, fieldCount }) => {
+    const miss = failed.find(same(id, top)), end = ends.find(same(id, top));
+    const ending = (x) => x.phase === "caught" || x.phase === "dropped" || x.phase === "held" || x.phase === "level";
+    let last = told.findLast(ending);
+    let result = "unknown";
+    if (e.type === "all_out_cracked") result = end?.cause === "dropped" || last?.phase === "dropped" ? "dropped" : "cracked";
+    else if (last?.phase === "caught") result = "caught";
+    else if (miss) result = "failed";
+    else if (end?.phase === "partly") result = "partly";
+    else if (last?.phase === "held" || gains.some(same(id, top))) result = "held";
+    // Så loggen ikke udfaldet på stigningen, gælder det, filmen fortæller bagefter: hentet, eller aldrig hentet.
+    if (result === "unknown" && !last) {
+      last = later.find(ending);
+      if (last?.phase === "caught" || last?.phase === "held") result = last.phase;
+    }
+    let start = told.find((x) => x.phase === "started")?.km ?? miss?.km ?? null;
+    // Opgaven og udfaldet viser angrebet, også når motoren ikke skrev selve rykket. Uden en gruppe var der ingen at angribe.
+    const fromTask = start == null && km != null && result !== "unknown";
+    if (fromTask) {
+      const before = roadAt(events, km, fieldCount);
+      if (before.size(before.groupOf(id)) >= 2) start = km;
+    }
+    return { rider_id: id, result, km: result === "caught" ? last.km : result === "failed" ? miss.km : top, top_km: top, log_km: num(e.km) ?? top, start_km: start, tried: Boolean(miss),
+      from_task: fromTask && start != null, climb_name: climb.name };
+  });
+}
+
+/** Starten på de angreb, som kun opgaven og udfaldet viser. Loggen kender ikke tiden. */
+export const climbAttackStarts8045 = (events, opts = {}) => climbAttackFacts8045(events, opts).filter((f) => f.from_task)
+  .map((f) => ({ rider_id: f.rider_id, phase: "started", km: f.start_km, time: null, climb_name: f.climb_name, from_task: true }));
+
+/**
+ * Det, angrebene på nedkørslerne gav. Motoren måler gevinsten for enden af vejstykket, så den står dér og aldrig i
+ * samme linje som angrebet. Tiden er gruppens egen, når loggen har målt den, eller når alle de andre grupper er målt bag den.
+ * Er gruppen hentet inden da, er det dét, angrebet gav, og den, der er sat eller styrtet, er ikke med. `start_km` er stedet for angrebet.
+ *
+ * @param {any[] | null | undefined} events  race_stage_timelines.events
+ * @param {{ timelineVersion?: number | null }} [opts]
+ * @returns {any[]}
+ */
+export function descentGains8045(events, { timelineVersion = null } = {}) {
+  if (!Array.isArray(events) || (timelineVersion != null && num(timelineVersion) !== 2)) return [];
+  const fieldCount = num(events.find((e) => e?.type === "stage_start")?.params?.field_count) ?? 0;
+  return events.flatMap((e) => {
+    const { group_id: grp, rider_ids: riders, gained_seconds: gained, direction } = e?.params ?? {};
+    const km = num(e?.km), gap = Math.round(num(gained) ?? 0);
+    if (e?.type !== "finale_attack" || direction !== "descent" || km == null || gap < 1 || !idsOf(riders).length) return [];
+    if (events.some((x) => x?.type === "group_merged" && x.params?.group_id === grp && placeKm(x) >= placeKm(e) - EPS_KM && placeKm(x) <= km + EPS_KM)) return [];
+    const road = roadAt(events, km, fieldCount);
+    const still = idsOf(riders).filter((id) => road.groupOf(id) === grp);
+    if (!still.length) return [];
+    const there = events.filter((x) => x?.type === "gap_update" && placeKm(x) === km && placeTime(x) != null);
+    const clock = (x) => /** @type {number} */ (placeTime(x)); // `there` har kun målte tider
+    const own = there.find((x) => x.params.group_id === grp);
+    const next = there.reduce((a, x) => (!a || clock(x) < clock(a) ? x : a), null);
+    const lead = next ? num(next.params.gap_seconds) ?? 0 : 0;
+    // Kører en gruppe på vejen, som ikke er målt dér, kan den være foran.
+    const allBehind = lead > 0 && [...road.alive].every((g) => g === grp || road.size(g) < 1 || there.some((x) => x.params.group_id === g));
+    const time = own ? placeTime(own) : allBehind ? clock(next) - lead : null;
+    return attackStoryLines8045(still.map((id) => ({ rider_id: id, phase: "gained", km, time, gap_seconds: gap })))
+      .map((line) => ({ ...line, start_km: placeKm(e) }));
+  });
 }
 
 /**
  * Filmens linjer: hændelser, der skete på samme sted, samme tid og med samme udfald,
  * bliver én linje med flere navne (fx tre ryttere, der kører fra feltet sammen).
  */
+/** Ryttere, der er i begge lister. Kender loggen ikke den ene, er svaret ukendt. */
+const inBoth = (a, b) => (a && b ? a.filter((id) => b.includes(id)) : null);
+
 /**
  * @param {any[] | null | undefined} entries
  * @returns {any[]}
@@ -747,7 +1071,11 @@ export function attackStoryLines8045(entries) {
     const key = [e.phase, e.km, e.time ?? "", e.known_time ?? "", e.group ?? "", e.cause ?? "", e.at ?? "", e.gap_seconds ?? "", e.trend ?? "",
       e.from_group_id ?? "", e.into_group_id ?? "", e.outnumbered ?? ""].join("|");
     const hit = byKey.get(key);
-    if (hit) { if (!hit.rider_ids.includes(e.rider_id)) hit.rider_ids.push(e.rider_id); continue; }
+    if (hit) {
+      if (!hit.rider_ids.includes(e.rider_id)) hit.rider_ids.push(e.rider_id);
+      hit.group_rider_ids = inBoth(hit.group_rider_ids, e.group_rider_ids);
+      continue;
+    }
     const line = {
       id: `attackStory-${e.phase}-${e.km}-${e.time ?? "unknown"}-${e.rider_id}`,
       kind: "attackStory",
@@ -762,6 +1090,8 @@ export function attackStoryLines8045(entries) {
       rider_ids: [e.rider_id],
       climb_name: e.climb_name ?? null,
       group: e.group ?? null,
+      group_rider_ids: e.group_rider_ids ?? null,
+      group_size: e.group_size ?? null,
       cause: e.cause ?? null,
       at: e.at ?? null,
       gap_seconds: e.gap_seconds ?? null,
@@ -771,6 +1101,52 @@ export function attackStoryLines8045(entries) {
     byKey.set(key, line);
     lines.push(line);
   }
+  return lines.sort(chronology);
+}
+
+/**
+ * De tidlige angrebs linjer, højst fire pr. angreb: den første, den største og den seneste målte afstand og ét udfald.
+ * Deler angriberne sig, gælder afstanden dem, der er længst fremme, og udfaldet den største afstand, der holdt hjem.
+ * Udviklingen siges kun, når den både er rytterens egen siden sidste måling mod samme gruppe og passer med den
+ * forrige linje, der vises.
+ *
+ * @param {any[] | null | undefined} entries  attackStory8045 med `early`
+ * @returns {any[]}
+ */
+export function earlyAttackLines8045(entries) {
+  const attacks = new Map();
+  for (const e of entries ?? []) {
+    if (!attacks.has(e.attack_id)) attacks.set(e.attack_id, []);
+    attacks.get(e.attack_id).push(e);
+  }
+  const lines = [...attacks.values()].flatMap((own) => {
+    const all = attackStoryLines8045(own);
+    const head = new Map();
+    for (const l of all) {
+      if (l.phase !== "checkpoint") continue;
+      const best = head.get(l.km);
+      if (!best || l.gap_seconds > best.gap_seconds) head.set(l.km, { ...l });
+      else if (l.gap_seconds === best.gap_seconds && l.time === best.time && l.group === best.group) {
+        // Samme sted og samme afstand: én linje, også når de er kommet dertil hver sin vej.
+        best.rider_ids = [...new Set([...best.rider_ids, ...l.rider_ids])];
+        best.group_rider_ids = inBoth(best.group_rider_ids, l.group_rider_ids);
+        if (l.trend !== best.trend) best.trend = null;
+      }
+    }
+    const gaps = [...head.values()];
+    const largest = gaps.reduce((a, b) => (b.gap_seconds > (a?.gap_seconds ?? 0) ? b : a), null);
+    const shown = gaps.filter((l, i) => i === 0 || l === largest || i === gaps.length - 1);
+    shown.forEach((l, i) => {
+      const before = shown[i - 1]?.gap_seconds;
+      const seen = before == null ? null : l.gap_seconds > before ? "growing" : l.gap_seconds < before ? "shrinking" : "steady";
+      if (l.trend !== seen) l.trend = null;
+    });
+    // Holdt nogen fra angrebet hjem, er udfaldet den største afstand. Ellers er det, hvad der skete med dem forrest.
+    const held = all.filter((l) => l.phase === "held").reduce((a, b) => (b.gap_seconds > (a?.gap_seconds ?? 0) ? b : a), null);
+    const front = shown.at(-1)?.rider_ids;
+    const end = held ?? all.filter((l) => ["caught", "dropped", "held"].includes(l.phase) && (!front || l.rider_ids.some((id) => front.includes(id)))).at(-1);
+    return [...shown, ...(end ? [end] : [])].map((l) => ({ ...l, id: `early-${l.id}`, start_km: own[0].start_km, start_time: own[0].start_time }));
+  });
   return lines.sort(chronology);
 }
 

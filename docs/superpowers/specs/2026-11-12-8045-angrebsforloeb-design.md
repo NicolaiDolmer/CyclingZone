@@ -39,6 +39,27 @@ Private kalibreringstal (tuning, tærskler, knæk-risiko) står ikke her. Alle t
 * **Hentet på målstregen kræver samme tid.** Loggen samler grupper på målkilometeren, før den deler dem i målets tider. Linjen kommer kun, når de fleste fra gruppen fik samme tid som angriberen (`sharedFinish`). Ellers var han enten først i mål eller allerede kørt fra, og så blev han ikke hentet dér.
 * **»Det er slut for ham« er væk.** Målt på 785 etaper bliver 45 angribere hentet, og 9 af dem vandt etapen bagefter. 35 af de 44 linjer får en grund.
 
+### Tilføjet 24/12 (#8045): afstanden undervejs, også ved de tidlige angreb
+
+* **Ejerens ønske:** man skal løbende kunne se, om angriberne vinder eller taber tid. De sene angreb har det allerede. Nu får de tidlige (`finale_attack` på en nedkørsel) de samme linjer og de samme tekster.
+* **Kun målte afstande.** Linjen kommer kun, hvor løbsloggen har målt både angriberen og gruppen, han kørte fra, på samme sted. Filmen regner aldrig en afstand ud mellem to målinger.
+* **Målt mod gruppen, han kørte fra.** Kom angriberne fra flere grupper, eller sad ingen tilbage i den, står der ingen afstand.
+* **Højst fire linjer pr. angreb** (`earlyAttackLines8045`): den første, den største og den seneste afstand og ét udfald. Deler angriberne sig, gælder afstanden dem, der er længst fremme. Holdt nogen af dem hjem, er udfaldet den største afstand i mål. Ellers er det, hvad der skete med dem, der var længst fremme.
+* **Vinder eller taber han tid?** Det siges kun, når det både er rytterens egen udvikling siden sidste måling mod samme gruppe og passer med den forrige linje, filmen viser. Ellers står kun afstanden. En indhentning bagved er ikke en rytter, der taber tid.
+* **Et senere angreb af samme rytter** hører til de sene angreb, også når loggen kun viser det som et split. Så følger den tidlige linje ham ikke længere. Knækker han på sidste stigning, er det ikke prisen for det tidlige angreb.
+* **Kun ved et angreb, filmen allerede viser** (`earlyAttackFilmLines`), og er en rytters indhentning allerede fortalt dér, nævnes han ikke igen.
+* **Målt på 785 etaper:** 412 får nye linjer, typisk tre. Ingen linje forsvinder. Med kontakten slukket er filmen ens på dem alle.
+
+### Tilføjet 28/12 (#8045): intet må mangle i forhold til i dag
+
+* **Gevinsten på en nedkørsel har sin egen linje.** Angreb og gevinst står stadig aldrig i samme linje. Er afstanden ikke målt senere, siger filmen for enden af nedkørslen, hvad angrebet gav (`descentGains8045`). Blev gruppen hentet samme sted, som den angreb, gav angrebet intet, og så står der ingen gevinst. Dagens film skriver en alligevel.
+* **Et angreb, der kun delvist lykkedes, står ved toppen** (`climbAttackOutcomes8045`): rytteren kørte fra de fleste i sin gruppe, men ikke fra alle. Før stod der intet.
+* **Et knæk på stigningen bliver altid fortalt.** Siger angrebets forløb det ikke, kommer linjen fra dagens film. »Bliver sat« står kun, når loggen viser, at han blev sat.
+* **Mærket »Dig« har ét sted:** lige efter sætningen, også når linjen har en navneliste under sig.
+* **Film, Taktik, Din dag og Hvorfor? læser samme liste** (`climbAttackFacts8045`): hvert angreb på en stigning har ét udfald, og alle fire steder siger det. Viser loggen hverken et angreb eller en gevinst, tier de alle.
+* **Et angreb, der lykkedes helt eller delvist, har også sin start** (`climbAttackStarts8045`), når opgaven og udfaldet viser det. Før stod kun udfaldet, så et mislykket forsøg fik mere omtale end et godt. Uden løbstid, for loggen kender den ikke.
+* **Gevinsten på en stigning** forsvinder kun, når angrebets forløb fortæller om den samme stigning, ikke når rytteren også angriber et andet sted.
+
 ## Kort konklusion (oprindelig måling)
 
 1. Motoren afgør i dag den afgørende stigning **i ét stykke, ved toppen**. En delt stigning (#7383) får én selektion på halen for hele stigningen (`segmentLoop.ts:1174-1184`, `adapters/finalKmBoundary7383.ts:13-24`). Der findes derfor ingen motor-tilstand "midt på stigningen efter angrebet", og dermed intet sandt "15 s foran ... nu 45 s foran" at fortælle i dag.
@@ -207,6 +228,14 @@ Etape: **Tour de l'Hexagone etape 10**, Côte de Granier (kat. 1, 15 km, 7,4 %, 
 8. km 165,00 · Pereira kommer i mål med feltet (intet `held`; ingen linje om tidsgevinst).
 
 Vis samme etape i to kolonner: "i dag" (ni ens "angriber og vinder tid"-linjer på målstregen eller ved foden) og "trin A". Trin B tilføjer linjer mellem 3 og 6, men kun efter motorændringen; tegn dem ikke med tal.
+
+### Forsøg, der ikke gav et hul (ejeren 28/12)
+
+Ejerens valg: "Skriv, at det mislykkes", for alle ryttere. Fasen `failed` siger, at rytteren prøver at angribe på stigningen, men ikke kommer fri. Den læses af `failedClimbAttacks8045` og kommer kun, når loggen viser, at rytteren angreb på stigningen, sad i en gruppe og aldrig kom fri. Linjen står dér, hvor forsøget begyndte (stigningens fod eller længere oppe), uden løbstid, for loggen kender den ikke. Kom rytteren fri, var alene i forvejen eller vandt tid, gælder den linje i stedet. Teksten nævner aldrig en ordre.
+
+En rytter, der aldrig blev sat og kørte fra flere af sin gruppe, end der kørte fra ham, får ikke linjen: han kom fri af de fleste, så "kommer ikke fri" ville være forkert.
+
+Taktikfanen og Hvorfor? på løbssiden læser samme liste (`useAttackFacts8045`), når kontakten er tændt. Så siger de også, at angrebet ikke lykkedes, og aldrig "holder angrebet til toppen" eller "vandt tid" om det samme forsøg.
 
 ## 6. Byggeplan i små PR'er
 

@@ -3,7 +3,7 @@
 // er der ingen provider, og editoren tegner præcis som før ("classic").
 // Logikken (gem-vejen, valideringen, holdplanerne) er den samme i begge udseender:
 // kun visningen skifter.
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode, type RefObject } from "react";
 
 export type TacticsLayout = "classic" | "v6c";
 
@@ -47,3 +47,16 @@ export function useTacticsUndoHost(): TacticsUndoHost | undefined {
 export function useTacticsStatusSlot(): HTMLElement | null {
   return useContext(TacticsStatusSlotContext);
 }
+
+// #8419: spørgsmålet om ugemte ændringer på telefonen er åbent. Det bærer selv gemmets besked, så panelets egen
+// udgave af den læses ikke op imens (TacticsPanel). TacticsStatusQuietContext siger det videre til beskeden.
+export const TacticsAskOpenContext = createContext(false);
+export const TacticsStatusQuietContext = createContext(false);
+
+// #8419: værten kan gemme fanens kladde uden panelets egen knap ("Gem og luk" på telefonen) og vente på svaret.
+// Fanen lægger sit gem her; om alt blev gemt, ses på, om kladden er væk, og om en etape var gået i gang.
+export const TacticsSaveRefContext = createContext<RefObject<TacticsHostSave | null> | null>(null);
+/** "kept" = noget er stadig ugemt, "stage_started" = en etape gik i gang imens, ellers er alt gemt. */
+export type TacticsHostSaveResult = "stage_started" | "kept" | undefined;
+/** Fanens gem, som siden kalder det. `saving` = fanen er selv i gang med et gem. */
+export type TacticsHostSave = { save: () => Promise<TacticsHostSaveResult>; saving: boolean };
