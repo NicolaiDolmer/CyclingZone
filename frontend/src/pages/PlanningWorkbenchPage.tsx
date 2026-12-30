@@ -619,6 +619,12 @@ function Workbench() {
     }
   };
 
+  // Loebet beder selv om en visning, fx et ubesvaret spoergsmaal i Taktik: staar det bag Liste eller Uge, skal det frem.
+  const showView = useCallback((next: PlanningView) => {
+    changeView(next);
+    if (narrow && phoneView !== "race" && !useSheetRef.current) setSearchParams((prev) => paramsForPhoneView(prev, "race"), { replace: true });
+  }, [changeView, narrow, phoneView, setSearchParams]);
+
   // Spilleren har selv taget over paa fladen (aendret, gemt eller afmeldt): loebet forlader kladden.
   const dropFromDraft = useCallback((raceId: string) => bulk.drop([raceId]), [bulk]);
 
@@ -1062,7 +1068,7 @@ function Workbench() {
           onWithdrawnChange={onWithdrawnChange}
           onTacticsDraftChange={setTacticsDraft}
           view={view}
-          onView={changeView}
+          onView={showView}
           today={today}
           raceStart={raceStartDate(selected, dates)}
           raceEnd={raceEndDate(selected, dates)}

@@ -9,9 +9,9 @@ const FLAGS = Object.fromEntries("planning_workbench,planning_v2_default_8419,ra
 const RACE = "wb-preview";
 const LANGS = ["da", "en", "es", "fr", "nl"] as const;
 const CLOSE = { da: "Luk", en: "Close", es: "Cerrar", fr: "Fermer", nl: "Sluiten" };
-type Setup = { lang?: string; path?: string; selectionError?: boolean; tacticsError?: boolean; lockedStages?: number; loadError?: boolean; oldSheet?: boolean };
+type Setup = { lang?: string; path?: string; selectionError?: boolean; tacticsError?: boolean; lockedStages?: number; loadError?: boolean; oldSheet?: boolean; askCaptain?: boolean };
 
-async function open(page: Page, { lang = "", path = `/planning/workbench?show=list`, selectionError = false, tacticsError = false, lockedStages = 0, loadError = false, oldSheet = false }: Setup = {}) {
+async function open(page: Page, { lang = "", path = `/planning/workbench?show=list`, selectionError = false, tacticsError = false, lockedStages = 0, loadError = false, oldSheet = false, askCaptain = false }: Setup = {}) {
   const seed = PLANNING_SEASON_SEED.races.find((r) => r.id === RACE)!;
   const sel = planningSelectionSeed(RACE)!;
   const riders = sel.selection!.rider_ids.map((id: string, i: number) => {
@@ -49,7 +49,7 @@ async function open(page: Page, { lang = "", path = `/planning/workbench?show=li
       state.roles = [...state.roles.filter((o) => !body.stages.includes(o.stage_number)), ...body.overrides];
       return json(r, { ok: true, ...(together.length ? { orders_saved: together.map((o) => o.stage_number) } : {}) });
     }
-    return json(r, { enabled: true, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stages_completed: state.lockedStages, stage_count: seed.stages, riders, overrides: state.roles, stage_versions: {} });
+    return json(r, { enabled: true, role_scope_choice: askCaptain, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stages_completed: state.lockedStages, stage_count: seed.stages, riders, overrides: state.roles, stage_versions: {} });
   });
   await on(`**/api/races/${RACE}/team-orders**`, (r, u) => {
     if (r.request().method() === "PUT") {
@@ -402,6 +402,56 @@ test("løbet direkte på siden: spørgsmålet står over bundmenuen, også bag L
   await page.getByTestId("planning-race-row").filter({ hasNotText: "Tour de Preview" }).first().click();
   await expect(bar(page)).toHaveCount(1);
   await inView(page);
+});
+
+const question = (page: Page) => page.getByTestId("captain-how-long").filter({ visible: true });
+/** Et ubesvaret spørgsmål om kaptajnen i tabellen, og en anden ændring, der kan gemmes. */
+const askForCaptain = async (page: Page) => {
+  await expect(bench(page).getByRole("checkbox").first()).toBeVisible();
+  await toTactics(page);
+  const rows = page.locator("tr[data-tactics-rider]").filter({ visible: true });
+  await rows.nth(2).getByRole("button", { name: /^Hård/ }).first().click();
+  await rows.nth(1).getByRole("button", { name: "Hjælper", exact: true }).first().click();
+  await page.getByRole("button", { name: /Holdet kører for ham/ }).filter({ visible: true }).first().click();
+  await expect(question(page)).toHaveCount(1);
+};
+const viaList = async (page: Page) => {
+  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await expect(question(page)).toHaveCount(0);
+  await page.getByTestId("planning-race-row").filter({ hasNotText: "Tour de Preview" }).first().click();
+};
+/** Uden svar gemmes intet, og løbet bliver. Med et svar gemmer næste tryk det hele, også kaptajnen. */
+const answerFirst = async (page: Page, state: Awaited<ReturnType<typeof open>>) => {
+  await bar(page).getByRole("button", { name: "Gem og åbn" }).click();
+  await expect(question(page)).toBeInViewport();
+  await expect(bench(page)).toHaveAccessibleName("Tour de Preview");
+  expect(state.calls).toEqual([]);
+  await question(page).getByRole("button", { name: "Resten af løbet" }).click();
+  if (await page.getByTestId("tactics-phone-rider-sheet").count()) await page.keyboard.press("Escape");
+  await bar(page).getByRole("button", { name: "Gem og åbn" }).click();
+  await expect(bench(page)).not.toHaveAccessibleName("Tour de Preview");
+  expect(state.calls).toEqual(expect.arrayContaining(["roles", "orders 1"]));
+  expect(new Set(state.roles.filter((r) => r.race_role === "captain").map((r) => r.rider_id)).size).toBe(1);
+};
+
+test("spørgsmålet om kaptajnen falder ikke bort bag Liste (lille skrift i browseren: tabel i smalt vindue)", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 852 });
+  await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.documentElement.style.setProperty("font-size", "12px", "important")));
+  const state = await open(page, { path: `/planning/workbench?race=${RACE}&show=race`, askCaptain: true });
+  await askForCaptain(page);
+  await viaList(page);
+  await answerFirst(page, state);
+});
+
+for (const list of [false, true]) test(`vinduet bliver smalt, mens der spørges om kaptajnen: spørgsmålet følger med${list ? ", også bag Liste" : ""}`, async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  const state = await open(page, { path: `/planning/workbench?race=${RACE}&show=race`, askCaptain: true });
+  await askForCaptain(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expect(question(page)).toHaveCount(0);
+  if (list) await viaList(page);
+  else await page.getByTestId("planning-race-nav").getByRole("button", { name: /Næste løb/ }).click();
+  await answerFirst(page, state);
 });
 
 for (const lang of LANGS) test(`der er plads ved 360 og 390 px (${lang})`, async ({ page }) => {

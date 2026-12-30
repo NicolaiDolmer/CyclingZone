@@ -96,7 +96,8 @@ const TacticsView = forwardRef<TacticsViewHandle, {
     saveDraft: async () => saveRef.current?.(),
     questionHidden: () => {
       const found = [...(boxRef.current?.querySelectorAll('[data-testid="captain-how-long"]') ?? [])];
-      return found.length > 0 && found.every((el) => el.getClientRects().length === 0);
+      // Er fanen fremme, viser den selv spørgsmålet, også når det står i den vælger, der ikke ses (tabel eller telefon).
+      return found.length > 0 && boxRef.current?.getClientRects().length === 0;
     },
   }), []);
   // Hovedets knap er aktiv, naar fanens skjulte gem er det (fanen afgoer selv, om der er noget at gemme).

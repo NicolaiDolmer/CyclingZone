@@ -278,8 +278,9 @@ function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disable
 //
 // Ejer 25/12 (Refs #8355): `captainLost(role)` giver navnet på den kaptajn, som valget ville tage rollen fra
 // på flere etaper. Så skrives intet, før spilleren har svaret "Kun denne etape" eller "Resten af løbet".
-function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, onAsking, captainLost, scopeChoice = false, scope = "rest", onScope, stageNumber, coCaptainOn = false, luxuryHelperOn = false }) {
-  const [askRole, setAskRole] = useState(/** @type {string | null} */ (null));
+function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, onAsking, startAsk = null, captainLost, scopeChoice = false, scope = "rest", onScope, stageNumber, coCaptainOn = false, luxuryHelperOn = false }) {
+  const [picked, setAskRole] = useState(/** @type {string | null} */ (null));
+  const askRole = picked ?? startAsk; // spørgsmålet kan være flyttet hertil fra den vælger, der blev skjult
   const isCaptain = value === "captain";
   const questionRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   // I telefonens ark kan rækken stå nederst: spørgsmålet skal altid kunne ses.
@@ -362,7 +363,7 @@ function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, onAsking
         if (!asking) return row;
         const question = t("racePage.tactics.captainHowLong", { name: losing });
         return [row, (
-          <div key={`${role}-how-long`} ref={questionRef} role="group" aria-label={question} data-testid="captain-how-long" className="border-b border-cz-border bg-cz-subtle/50 px-3.5 py-2 sm:ps-10">
+          <div key={`${role}-how-long`} ref={questionRef} data-role={role} role="group" aria-label={question} data-testid="captain-how-long" className="border-b border-cz-border bg-cz-subtle/50 px-3.5 py-2 sm:ps-10">
             <p role="status" className="m-0 text-sm font-semibold text-cz-1 sm:text-xs">{question}</p>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:flex">
               {[["stage", "captainThisStage"], ["rest", "captainRestOfRace"]].map(([key, label]) => (
@@ -473,6 +474,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // må aldrig stå udfoldet samtidig, og et klik i den ene lukker den anden.
   const [roleQuestionOpen, setRoleQuestionOpen] = useState(false);
   const [openRoleRiderId, setOpenRoleRiderId] = useState(null);
+  // Tabel og telefon har hver sin vælger. Skifter bredden, mens der spørges, flytter Gem spørgsmålet til den, der ses.
+  const [movedQuestion, setMovedQuestion] = useState(/** @type {{ riderId: string, role: string } | null} */ (null));
+  if (movedQuestion && movedQuestion.riderId !== openRoleRiderId) setMovedQuestion(null);
   // #6095 (beta): "rest" = den åbne etape og løbet ud (forvalgt, ejer 4/10),
   // "stage" = kun den åbne etape. Nulstilles til "rest" når en vælger åbnes.
   const [roleScopeChoice, setRoleScopeChoice] = useState("rest");
@@ -923,8 +927,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   /** @param {unknown} [from] "host" = telefonens spørgsmål "Gem og luk"; knapperne sender deres klik. */
   async function save(from) {
     // Et ubesvaret spørgsmål om kaptajnen må ikke forsvinde i et gem: spilleren svarer først.
-    const question = [...document.querySelectorAll('[data-testid="captain-how-long"]')].find((el) => el.getClientRects().length > 0); // tabel og telefon har hver sin vælger
+    const asked = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[data-testid="captain-how-long"]')]);
+    const question = asked.find((el) => el.getClientRects().length > 0); // tabel og telefon har hver sin vælger
     if (question) { question.scrollIntoView({ block: "center" }); /** @type {HTMLElement | null} */ (question.querySelector("button"))?.focus(); return; }
+    // Spørgsmålet findes, men i den vælger, der ikke ses nu: vis det dér, hvor spilleren er. Intet gemmes imens.
+    if (roleQuestionOpen && openRoleRiderId && asked[0]?.dataset.role) { setMovedQuestion({ riderId: openRoleRiderId, role: asked[0].dataset.role }); return; }
     if (stageLocked || !dirty) return;
     const headers = await authHeaders();
     if (!headers) return;
@@ -1350,6 +1357,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     };
     return {
       captainLost: (role) => { const r = loser(role); return r ? surname(r.name) ?? "—" : null; },
+      startAsk: movedQuestion?.riderId === rider.rider_id ? movedQuestion.role : null,
     };
   };
 
@@ -2114,6 +2122,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             allOrders={allOrders}
             followsRole={stagePlanOn && !activePlan}
             reset={resetUndo}
+            question={movedQuestion}
             summary={stagePlanOn && activeStage != null ? { stage: activeStage, assistant: assistantCount } : null}
             taskLabel={(task) => t(`stagePlan.task.${task}`)}
             choiceLabel={(choice) => choice.hunt ? t(`stagePlan.huntChoice.${choice.hunt}`) : t(`stagePlan.task.${choice.task}`)}
