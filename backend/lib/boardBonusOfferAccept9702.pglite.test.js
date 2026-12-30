@@ -322,6 +322,29 @@ for (const [name, options, opened] of [
   });
 }
 
+for (const [name, options] of [["manageren", {}], ["bestyrelsen selv", { engineWrite: true, signedVia: "auto_accept" }]]) {
+  test(`#10017 ${name} skriver under: gamle bonusmål uden sæson følger ikke med, sæsonens eget gør`, async () => {
+    const w = await world();
+    const old = await makeOffer(w, { nextSeason: false });
+    await judgeSeasonSix(w);
+    await openSeasonSeven(w);
+    await w.db.query("UPDATE board_consequences SET status = 'expired' WHERE id = $1", [old.id]);
+    const offer = { id: "00000000-0000-4000-8000-000000000777" };
+    await w.db.query(`INSERT INTO board_consequences SELECT (jsonb_populate_record(c, $2::jsonb)).*
+      FROM board_consequences c WHERE c.id = $1`, [old.id, JSON.stringify({ ...offer, status: "accepted", expires_at_season_id: S7 })]);
+    const goal = { type: "signature_rider", target: 1, source: "bonus_offer", baseline: 0 };
+    const goals = [
+      { type: "min_riders", target: 9 },
+      goal, { ...goal, bonus_offer_id: old.id }, { ...goal, bonus_offer_id: "00000000-0000-4000-8000-00000000dead" },
+      { ...goal, bonus_offer_id: offer.id },
+    ];
+    await w.db.query("UPDATE board_profiles SET current_goals = $1 WHERE id = $2", [JSON.stringify(goals), BOARD]);
+    const payload = await sign(w, options);
+    assert.equal(payload.mandate.goals.filter((g) => g.isBonus).length, 1);
+    assert.deepEqual(await judgedAndShown(w, 7), { judged: [offer.id], shown: [offer.id] });
+  });
+}
+
 test("#9744 to aktive sæsoner midt i skiftet: tilbuddet udbetales og bogføres i den nye sæson", async () => {
   const w = await world();
   await judgeSeasonSix(w);

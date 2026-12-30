@@ -509,6 +509,7 @@ import {
   loadGoalContextForBoard,
   loadSeasonEndRecentSnapshots,
   preserveExternalGoals,
+  withoutExpiredBonusGoals,
   chooseDnaForTeam,
   isWithinFirstSeasonForTeam,
   resolveBoardRequest,
@@ -18399,7 +18400,7 @@ router.get("/board/status", requireAuth, async (req, res) => {
       const renegotiationLock = getBoardRenegotiationLock({ board, activeSeason });
 
       const planEntry = {
-        board,
+        board: { ...board, current_goals: withoutExpiredBonusGoals(board.current_goals, activeSeason?.number ?? null) },
         plan_duration: planDuration,
         seasons_remaining: seasonsRemaining,
         seasons_completed: seasonsCompleted,

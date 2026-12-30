@@ -44,6 +44,7 @@ const BONUS_GOAL = Object.freeze({
   source: "bonus_offer",
   target: 1,
   cumulative: false,
+  season_number: 3, // #10017 · et mål uden sæson gælder ikke og bæres ikke med
 });
 
 // ── 1) preserveExternalGoals — ren funktion ─────────────────────────────────

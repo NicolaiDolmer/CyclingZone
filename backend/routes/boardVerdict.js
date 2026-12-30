@@ -29,6 +29,7 @@ import { logRateLimited } from "../lib/rateLimitLog.ts";
 import { createRequireAuth, isViewerBetaTester } from "./comeback.js";
 import { isBoardMandateModelEnabled } from "../lib/boardMandateFlag.js";
 import { buildBoardMeetingPayload } from "../lib/boardMandateMeeting.js";
+import { isExpiredSeasonBoundGoal } from "../lib/boardGoals.js";
 import { sampleVoiceLineOrNull } from "../lib/boardRoom.js";
 import { generateBoardMemberNames } from "../lib/boardMandateNames.js";
 import { pageLimiter } from "../lib/rateLimiters.js";
@@ -124,7 +125,9 @@ export async function buildBoardVerdict({
 
   const goalsMet = numOrNull(lastEvent?.goals_met);
   const goalsTotal = numOrNull(lastEvent?.goals_total)
-    ?? (Array.isArray(mandate.goals) ? mandate.goals.length : null);
+    ?? (Array.isArray(mandate.goals)
+      ? mandate.goals.filter((goal) => !isExpiredSeasonBoundGoal(goal, mandate.season_number ?? null)).length
+      : null);
 
   const assignedMembers = members ?? [];
   const chairmanKey = assignedMembers.find((m) => m.is_chairman)?.archetype_key
