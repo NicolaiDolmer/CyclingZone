@@ -149,6 +149,7 @@ export function createComebackRouter({
       });
     } catch (err) {
       if (err instanceof ComebackError) {
+        // route-500-ok: the comeback service uses this type for 404 and 409.
         return res.status(err.status).json({ error: err.code });
       }
       captureExceptionFn(err, { tags: { flow: "season_comeback", stage: "route" } });
