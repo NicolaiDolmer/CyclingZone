@@ -9,6 +9,7 @@ import { buildStageOrderPlan, type TeamOrderRow } from "../orders/teamOrdersAdap
 import { normalizeGcContext } from "../mechanics/gcThreat.ts";
 import { frozenField, frozenStages } from "./oldRevisionDigests6199.ts";
 import type { HoldEventParams6912, HoldParts6912 } from "../mechanics/breakawayHold6912.ts";
+import type { LateCatchTuning } from "../mechanics/lateCatch6912.ts";
 import type { StageInput, StageOutput } from "../types.ts";
 
 /** Reglerne uden den, hvor et hold koerer forrest og jager (ownChase6912.ts), hverken paa Jag eller af sig selv. */
@@ -41,9 +42,19 @@ export type HoldRunOptions = {
   oneDay?: boolean;
   /** Ungdomsloeb. Udeladt = seniorloeb. */
   squad?: "u23" | "junior";
+  /** Udbruddet holdes paa afstand og hentes sent (lateCatch6912.ts). Udeladt = uden. */
+  late?: LateCatchTuning;
 };
 
-export function holdStageInput6912({ seed, profileType = "mountain", rows = [], hold = true, revision = "s5_profiles_v3", distanceKm, breakers, oneDay = false, squad }: HoldRunOptions): StageInput {
+/** Runde proevetal, ikke spillets. */
+export const LATE_TEST_6912: LateCatchTuning = Object.freeze({
+  profiles: ["flat", "hilly", "mountain", "high_mountain"] as const, catchKm: 20, startSeconds: 120, secondsPerKm: 4, capSeconds: 400, easePerKm: 10, climbLoss: 0,
+  dangerFloor: 60, dangerExtraKm: 10, roomShare: 1, minRoom: 30, controlPerKm: 8, orderTeamsFull: 2, orderCut: 0.5, orderFloor: 60, orderLoad: 0.5,
+  floorPull: 10, forceSize: 5, forceSizeExp: 0.5, forceTeamMax: 1.5, forceBounds: [0.5, 2] as const, nearlyCaughtSeconds: 20, maxClosePerKm: 25,
+  attackChase: { secondsPerKm: 10, climbShare: 0.5, fullForce: 2 },
+});
+
+export function holdStageInput6912({ seed, profileType = "mountain", rows = [], hold = true, revision = "s5_profiles_v3", distanceKm, breakers, oneDay = false, squad, late }: HoldRunOptions): StageInput {
   const row = frozenStages().find((r) => r.profile_type === profileType)!;
   const field = fieldWith(breakers);
   const route = routeFromStageProfileRow({ ...row, distance_km: distanceKm ?? Math.max(Number(row.distance_km), 190) } as Parameters<typeof routeFromStageProfileRow>[0]);
@@ -55,9 +66,9 @@ export function holdStageInput6912({ seed, profileType = "mountain", rows = [], 
     rows: rows.map((r) => ({ ...r, stage_number: STAGE })),
     stageNumber: STAGE,
     roster: field.map((r) => ({ team_id: r.team_id as string, rider_id: r.rider_id, role: r.role, is_ai: false, abilities: r.abilities })),
-    context: { route: { profile_type: route.profile_type, finale_type: route.finale_type ?? null }, race: { is_stage_race: !oneDay, later_stages: [] }, ...(oneDay ? { gc_context } : {}), rules_revision: revision, ...(hold ? { breakaway_hold_6912: true } : {}) },
+    context: { route: { profile_type: route.profile_type, finale_type: route.finale_type ?? null }, race: { is_stage_race: !oneDay, later_stages: [] }, ...(oneDay ? { gc_context } : {}), rules_revision: revision, ...(hold ? { breakaway_hold_6912: true } : {}), ...(late ? { late_catch_6912: true } : {}) },
   } as Parameters<typeof buildStageOrderPlan>[0]);
-  return { route, startlist: field, orders: plan.orders, seed, tuning: RACE_V4_TUNING, rules_revision: revision, gc_context, ...(hold ? { breakaway_hold_6912: hold } : {}), ...(squad ? { squad } : {}) } as StageInput;
+  return { route, startlist: field, orders: plan.orders, seed, tuning: RACE_V4_TUNING, rules_revision: revision, gc_context, ...(hold ? { breakaway_hold_6912: hold } : {}), ...(squad ? { squad } : {}), ...(late ? { late_catch_6912: late } : {}) } as StageInput;
 }
 
 export function runHoldStage6912(options: HoldRunOptions): StageOutput {

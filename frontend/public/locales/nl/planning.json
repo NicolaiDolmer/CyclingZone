@@ -85,6 +85,8 @@
     "busy": "In {race}",
     "busyTitle": "Geselecteerd voor {race}, die koersdagen deelt",
     "moves": "Komt uit {race}",
+    "busyShort": "Rijdt",
+    "movesShort": "Komt uit",
     "movesTitle": "De assistent heeft deze renner geselecteerd voor {race}. Kies de renner hier en sla op om hem te verplaatsen.",
     "overAge": "Te oud",
     "trainNow": "Vandaag getraind",

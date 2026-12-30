@@ -200,3 +200,14 @@ test("W9: taendt saetter han af ved foden af den valgte stigning; deterministisk
   assert.notDeepEqual(on, off);
   assert.deepEqual(on, runStage8828(MOUNTAIN, "w9", ctx, rowsWithAttack(), true), "samme input, samme loeb");
 });
+
+test("W10: prisen efter fart og kraefter gaelder kun et angreb i et etapeloeb; uden angreb og i et endagsloeb er loebet som foer", () => {
+  const energy = { attack_energy_7884: { gain: 0.05, cap: 0.2, drain: 1 } }; // runde proevetal, ikke spillets
+  let stage = 0, oneDay = 0;
+  for (const ctx of contexts8828(frozenField().map((r) => r.rider_id).sort())) {
+    const fixed = runStage8828(MOUNTAIN, "w10", ctx, rowsWithAttack(), true), priced = runStage8828(MOUNTAIN, "w10", ctx, rowsWithAttack(), true, energy);
+    if (ctx.gc.status === "one_day") { assert.deepEqual(priced, fixed); oneDay += 1; } else { assert.notDeepEqual(priced, fixed); stage += 1; }
+    assert.deepEqual(runStage8828(MOUNTAIN, "w10", ctx, humanRows8828({}), true, energy), runStage8828(MOUNTAIN, "w10", ctx, humanRows8828({}), true));
+  }
+  assert.ok(stage > 0 && oneDay > 0);
+});

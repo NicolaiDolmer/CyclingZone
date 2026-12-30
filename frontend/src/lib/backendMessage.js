@@ -105,6 +105,8 @@ export function formatBackendParams(params, t = null) {
       const base = k.slice(0, -3);
       // Hvis resolved === key, manglede oversættelsen → behold raw value som fallback
       out[base] = resolved === v ? v : resolved;
+      // #9953: rækker gemt før 30/8 kaldte nøglen midMessageKey (#4157); skabelonen hedder {midMsg}.
+      if (k === "midMessageKey") out.midMsg = out[base];
     } else if (typeof v === "number" && Number.isFinite(v)) {
       if (TWO_DECIMAL_KEYS.has(k)) {
         out[k] = formatNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });

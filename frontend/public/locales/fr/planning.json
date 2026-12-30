@@ -85,6 +85,8 @@
     "busy": "Dans {race}",
     "busyTitle": "Sélectionné pour {race}, qui partage des jours de course",
     "moves": "Vient de {race}",
+    "busyShort": "Court",
+    "movesShort": "Vient de",
     "movesTitle": "L'assistant a sélectionné ce coureur pour {race}. Choisis-le ici et enregistre pour le déplacer.",
     "overAge": "Hors limite d'âge",
     "trainNow": "S'est entraîné aujourd'hui",

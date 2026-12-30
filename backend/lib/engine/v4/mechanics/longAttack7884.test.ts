@@ -6,6 +6,9 @@ import type { RaceGroup } from "../types.ts";
 import {
   LONG_ATTACK_7884_AFTER_CAUGHT_TASK,
   allOutGainEligible7884,
+  attackEffort7884,
+  attackField7884,
+  isLongAttackGroup7884,
   launchLongAttack7884,
   longAttackCaught7884,
   longAttackGroupId7884,
@@ -88,4 +91,43 @@ test("M7: uden en angrebsordre goer mekanikken intet (samme objekter)", () => {
 test("M8: én ejer af gevinsten: en rytter paa langt angreb faar ikke ogsaa Alt ud-gevinsten", () => {
   assert.equal(allOutGainEligible7884("a", new Set(["a"])), false);
   assert.equal(allOutGainEligible7884("b", new Set(["a"])), true);
+});
+
+// Ejer 28/12: ingen fast straf eller bonus. Rytterens niveau, feltets fart og de kraefter, han har tilbage, afgoer det.
+const ENERGY = { gain: 0.05, cap: 0.2, drain: 1 }; // runde proevetal, ikke spillets
+/** En rytter med evnen `cp` paa et stykke, hvor feltet bruger `field` sekunder. */
+const effort = (cp: number, field: number, reserve = 1000) => attackEffort7884({ cp, reserve, fieldSeconds: field, secondsAt: (m) => 100_000 / (cp * m) }, ENERGY);
+
+test("pris: kan han koere fra feltet paa sit eget niveau, koster det intet ekstra", () => {
+  assert.deepEqual(effort(400, 300), { multiplier: 1, cost: 0 });
+});
+
+test("pris: jo svagere han er, og jo hurtigere feltet koerer, desto mere betaler han", () => {
+  const strong = effort(360, 280), weak = effort(330, 280), fast = effort(360, 270);
+  assert.ok(strong.multiplier > 1 && strong.cost > 0);
+  assert.ok(weak.cost > strong.cost);
+  assert.ok(fast.cost > strong.cost);
+});
+
+test("pris: er han naesten toemt, holder angrebet kun saa laenge, kraefterne raekker, og han betaler aldrig mere, end han har", () => {
+  const fresh = effort(330, 280), tired = effort(330, 280, fresh.cost / 2), empty = effort(330, 280, 0);
+  assert.ok(tired.multiplier < fresh.multiplier);
+  assert.ok(Math.abs(tired.cost - fresh.cost / 2) < 1e-9);
+  assert.deepEqual(empty, { multiplier: 1, cost: 0 });
+});
+
+test("pris: han kan aldrig koere haardere end loftet over sit niveau", () => {
+  assert.ok(effort(200, 280, 1e9).multiplier <= 1 + ENERGY.cap + 1e-12);
+});
+
+test("en gruppe kendes som et angreb fra et valgt sted paa sit navn", () => {
+  assert.equal(isLongAttackGroup7884(longAttackGroupId7884("a", 4)), true);
+  assert.equal(isLongAttackGroup7884("peloton-0"), false);
+});
+
+test("prisen maales mod feltet: den stoerste gruppe, der ikke er foran ham, aldrig en lille gruppe lige bag ham", () => {
+  const own = g("a", ["a"], 60), field = g("pel", ["p1", "p2", "p3"], 90), near = g("faa", ["n1"], 65), front = g("foran", ["f1", "f2", "f3", "f4"], 0);
+  assert.equal(attackField7884([front, own, near, field], own), field);
+  assert.equal(attackField7884([own, g("fjern", ["x", "y", "z"], 120), field], own), field, "lige store: den naermeste");
+  assert.equal(attackField7884([front, own], own), undefined);
 });

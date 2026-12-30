@@ -231,7 +231,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 6912
     verified: 2026-12-23
-    # Fuld note: Slukket. Mangler: film, hjælp og skjul af rytternavne.
+    # Fuld note: Slukket. Mangler: film, hjælp og skjul af rytternavne. Tændes kun sammen med long_attack_7884.
     note: "Slukket."
     decision: goer-faerdigt
     decide_by: 2027-01-05
@@ -240,28 +240,23 @@ features:
     area: race-engine
     title_en: The captain sprints when the stage suits him
     title_da: Kaptajnen spurter, når etapen passer ham
-    state: building
+    state: live
     flag: captain_bunch_sprint_9895
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 9895
-    verified: 2026-12-26
-    # Fuld note: Slukket. Mangler: assistentens forslag, rollekort og Hjælp.
-    note: "Slukket."
-    decision: goer-faerdigt
-    decide_by: 2027-01-05
+    verified: 2026-12-29
+    note: "On for alle 29/12 kl. 14.30 (ejer-ja). Gælder løb, der starter bagefter."
 
   - id: race-if-captain-dropped-5574
     area: race-engine
     title_en: If the captain is dropped
     title_da: Hvis kaptajnen er sat
-    state: building
+    state: live
     flag: helper_if_captain_dropped_5574
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 5574
-    verified: 2026-12-26
-    note: "Slukket."
-    decision: goer-faerdigt
-    decide_by: 2027-01-05
+    verified: 2026-12-29
+    note: "On for alle 29/12 kl. 14.14 (ejer-ja). Gælder løb, der starter bagefter."
 
   - id: race-time-limit-fatigue-7715
     area: race-engine
@@ -285,7 +280,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 7884
     verified: 2026-11-26
-    # Fuld note: Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler.
+    # Fuld note: Nøgle long_attack_7884 uden række (off). Motor, vælger, jagt og pris bygget. Tændes kun sammen med breakaway_hold_6912.
     note: "Nøgle long_attack_7884 (off)."
     decision: goer-faerdigt
     decide_by: 2026-11-30
@@ -357,14 +352,12 @@ features:
     area: race-engine
     title_en: Atomic stage write and resume checkpoint
     title_da: Samlet skrivning af etaperesultat og genoptagelsespunkt
-    state: building
-    decision: ejer-beslutning
-    decide_by: 2027-01-04
+    state: live
+    flag: race_stage_atomic_resume_9615
     ssot: docs/GAME_INVARIANTS.md
     epic: 9615
-    verified: 2026-12-21
-    # Fuld note: Nøgle race_stage_atomic_resume_9615, off. Kræver genoptagelig afslutning og ejer-ja.
-    note: "race_stage_atomic_resume_9615 (off). Kræver ejer-ja."
+    verified: 2026-12-29
+    note: "On 28/12 kl. 20.43 (ejer-ja). Kræver genoptagelig afslutning."
 
   - id: race-stage-claim-lease
     area: race-engine
@@ -1778,13 +1771,12 @@ features:
     area: training
     title_en: Rider history is kept
     title_da: Rytterens historie gemmes
-    state: building
+    state: live
+    flag: rider_history_2490
     ssot: docs/TRAINING_RULES.md
     epic: 2490
-    verified: 2026-12-23
-    note: "Nøgle rider_history_2490, off. Tidligst 28/12, efter ejer-ja."
-    decision: taend
-    decide_by: 2026-12-28
+    verified: 2026-12-29
+    note: "On 28/12 kl. 13.10 (ejer-ja). Gemmes kun på serveren; spillerne ser intet endnu."
 
   - id: train-now-whole-day
     area: training

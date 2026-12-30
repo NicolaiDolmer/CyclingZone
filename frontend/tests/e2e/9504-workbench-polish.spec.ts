@@ -123,7 +123,8 @@ test("en låst rytter har en synlig grund, og Træn nu-beskeden vises (#9504)", 
   await shot(page, "laast", [lockedRow, busyRow]);
   await expect(banner).toContainText("Låst i dag.");
   await expect(lockedRow.getByText("Trænede i dag").locator("visible=true")).toBeVisible();
-  await expect(busyRow.getByText("I Omloop van de Denderstreek").locator("visible=true")).toBeVisible();
+  if (mobile()) await expect(busyRow.getByText("I Omloop van de Denderstreek").locator("visible=true")).toBeVisible();
+  else await expect(busyRow.getByTestId("planning-busy-race")).toHaveText("KørerOmloop van de Denderstreek"); // to linjer (#8419)
   // Hele ord, ingen forkortelser (ejerregel), og grunden gør ikke rækken højere: 33 px på computer.
   const injuredRow = bench.getByTestId("planning-squad-row").filter({ hasText: "Joaquin Ibarra" });
   await expect(injuredRow.getByText("Skadet", { exact: true }).locator("visible=true")).toBeVisible();

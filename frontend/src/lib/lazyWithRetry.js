@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { getErrorText, isChunkLoadError } from "./chunkErrors.js";
+import { getErrorText, isChunkLoadError, trackChunkRetry } from "./chunkErrors.js";
 import { startNetworkWait } from "./networkWait.ts";
 
 // Wraps React.lazy så stale-chunk-fejl efter et deploy bliver recoverable.
@@ -142,11 +142,32 @@ function chunkReloadError(cause) {
 
 export async function loadWithRetry(importFn, options = {}) {
   const load = async () => validateModule(await importFn());
+  let firstError;
   try {
     return await load();
   } catch (err) {
     if (!isChunkLoadError(err)) throw err;
+    firstError = err;
   }
+  // Vites hjælper har allerede meldt fejlen, og chunkErrors.js har bestilt en
+  // genindlæsning. Den skal kun ske, hvis de nye forsøg her også fejler.
+  const retry = trackChunkRetry();
+  const failed = (error) => {
+    retry.claim(error);
+    return error;
+  };
+  failed(firstError);
+  try {
+    const module = await retryLoad(load, options, failed);
+    retry.settle(true);
+    return module;
+  } catch (error) {
+    retry.settle(false);
+    throw error;
+  }
+}
+
+async function retryLoad(load, options, failed) {
   let failure;
   try {
     // Transient? Ét retry. Hjælper ikke hvis chunk-hash'en permanent er væk,
@@ -155,7 +176,7 @@ export async function loadWithRetry(importFn, options = {}) {
     // genkendelig fejl der trigger reload (frisk index.html).
     return await load();
   } catch (retryErr) {
-    failure = retryErr;
+    failure = failed(retryErr);
   }
   // CYCLINGZONE-56: telefonen mangler nettet et øjeblik. Vent på det og hent
   // filen igen, mens siden viser sin normale indlæsning. Svarer serveren — også
@@ -170,7 +191,7 @@ export async function loadWithRetry(importFn, options = {}) {
       try {
         return await load();
       } catch (onlineErr) {
-        failure = onlineErr;
+        failure = failed(onlineErr);
         offline = await purgeAndDetectOffline(failure, options);
       }
     }

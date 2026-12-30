@@ -72,6 +72,25 @@ test("en ekstra rytterfane bruger de svar, de andre faner allerede har", async (
   }
 });
 
+test("en rytterfane henter kun indbakken én gang, også når serveren svarer langsomt", async ({ page, context }) => {
+  await prepare(page);
+  await login(page);
+  const tab = await context.newPage();
+  await prepare(tab);
+  // Længere end den tid, en synlig fane venter på en anden fane (LOCK_WAIT_ON_SCREEN_MS).
+  await tab.route("**/api/inbox/pending", async (route: Route) => {
+    await new Promise((resolve) => { setTimeout(resolve, 900); });
+    await route.fallback();
+  });
+  const calls: string[] = [];
+  countCalls(tab, calls);
+  const answered = tab.waitForResponse((r) => r.url().endsWith("/api/inbox/pending") && r.request().method() === "GET");
+  await tab.goto("/riders/rider-2");
+  await answered;
+  await settle(tab);
+  expect(calls.filter((c) => c === "GET /api/inbox/pending")).toHaveLength(1);
+});
+
 test("serverens fejlsvar om visningskontakter deles ikke med en ny fane", async ({ page, context }) => {
   await prepare(page);
   await login(page);
