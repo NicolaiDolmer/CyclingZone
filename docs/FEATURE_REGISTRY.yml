@@ -1097,6 +1097,18 @@ features:
     verified: 2026-12-27
     note: 'On for alle 27/12 (ejer-ja).'
 
+  - id: saved-lineup-7880
+    area: squad
+    title_en: Saved lineup
+    title_da: Gemt startopstilling
+    state: building
+    ssot: docs/ASSISTANT_RULES.md
+    epic: 7880
+    decision: goer-faerdigt
+    decide_by: 2027-01-26
+    verified: 2026-12-29
+    note: "Slukket (app_config-nøgle saved_lineup_7880). Kan kun hentes og gemmes på serveren."
+
   - id: rider-primary-type-from-distribution
     area: squad
     title_en: New riders' primary type
