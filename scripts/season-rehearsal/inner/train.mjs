@@ -12,10 +12,12 @@
 // cutover.mjs --press=yes does the presses during the cutover, through pressDuring below.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { argument, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
+import { saveCondition } from './raceday.mjs';
 
 const DAY = '2026-12-26';
 const TEAMS = `SELECT t.* FROM teams t JOIN league_divisions d ON d.id = t.league_division_id
   WHERE NOT t.is_ai AND NOT COALESCE(t.is_bank, false) AND NOT COALESCE(t.is_frozen, false) AND NOT COALESCE(t.is_test_account, false) AND t.parked_at IS NULL
+    AND t.id NOT IN (SELECT team_id FROM rehearsal.pressed_today)
     AND EXISTS (SELECT 1 FROM rehearsal.riders_before r WHERE r.team_id = t.id AND NOT r.is_retired) ORDER BY t.id LIMIT 3 OFFSET $1`;
 
 /** What the button's route does (backend/routes/trainNow.js), with the same functions. */
@@ -54,6 +56,8 @@ export async function pressDuring({ db, supabase, stats }) {
 const MANAGERS = `(SELECT t.* FROM teams t JOIN rehearsal.teams_before was ON was.id = t.id WHERE NOT t.is_ai AND NOT COALESCE(t.is_bank, false) AND NOT COALESCE(t.is_frozen, false)
   AND NOT COALESCE(t.is_test_account, false) AND was.parked_at IS NULL AND EXISTS (SELECT 1 FROM rehearsal.riders_before r WHERE r.team_id = t.id AND NOT r.is_retired))`;
 
+const NO_LOAD = 'NOT EXISTS (SELECT 1 FROM training_race_loads l WHERE l.rider_id = r.id AND l.race_id = x.race_id AND l.stage_number = x.stage_number)';
+
 /** One row per manager's team: what the night owes it, and what it got. rehearsal.missing_start_lists is empty on a normal night. */
 export const NIGHT_TEAMS = `SELECT m.id, w.status,
     -- Riders the cutover made belong to the new season, and are not trained on the last date of the old one.
@@ -63,10 +67,11 @@ export const NIGHT_TEAMS = `SELECT m.id, w.status,
       AND NOT COALESCE(b.contract_end_season <= 6, false) AND NOT COALESCE(r.is_retired, false)) AS all_left_by_rule,
     -- The game waits for a team when one of its riders is entered in such a race, also when the cutover moved the team to another
     -- division (the copy keeps the entries of the races that had begun), or when the assistant could still have entered one (trainingAutopickCandidates).
+    -- Only a rider whose load from that stage is not on the books holds the team back (resolveTrainingDateReadiness): with it, the race has answered for him.
     EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x JOIN race_entries n ON n.race_id = x.race_id JOIN riders r ON r.id = n.rider_id AND r.team_id = n.team_id
-      WHERE n.team_id = m.id AND NOT r.is_retired)
-    OR m.assistant_autopick_enabled AND EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x WHERE x.league_division_id = m.league_division_id)
-      AND EXISTS (SELECT 1 FROM riders r WHERE r.team_id = m.id AND NOT r.is_retired AND r.pending_team_id IS NULL AND r.squad = 'senior' AND NOT r.is_academy) AS must_wait,
+      WHERE n.team_id = m.id AND NOT r.is_retired AND ${NO_LOAD})
+    OR m.assistant_autopick_enabled AND EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x JOIN riders r ON r.team_id = m.id
+      WHERE x.league_division_id = m.league_division_id AND NOT r.is_retired AND r.pending_team_id IS NULL AND r.squad = 'senior' AND NOT r.is_academy AND ${NO_LOAD}) AS must_wait,
     -- The game's own reason, rider by rider: only races without a start list, and nobody set aside for another reason.
     EXISTS (SELECT 1 FROM training_condition_settlements s CROSS JOIN LATERAL jsonb_array_elements(s.missing_evidence) e
       WHERE s.team_id = m.id AND s.season_id = '${S6}' AND s.tick_date = DATE '${DAY}')
@@ -152,12 +157,12 @@ if (process.argv[1]?.endsWith('train.mjs')) {
       const once = await outcome(db);
       await pressTeams(db, supabase, offset);
       // Nor may the first press have changed a rider of any other team.
-      const others = part === 'after' ? 0 : await db.count(`SELECT count(*) FROM rider_condition c JOIN rehearsal.rider_condition_before b USING (rider_id) JOIN riders r ON r.id = c.rider_id
+      const others = part === 'after' ? 0 : await db.count(`SELECT count(*) FROM rider_condition c JOIN rehearsal.rider_condition_now b USING (rider_id) JOIN riders r ON r.id = c.rider_id
         WHERE (c.form, c.fatigue, c.injured_until, c.injury_race_days_left) IS DISTINCT FROM (b.form, b.fatigue, b.injured_until, b.injury_race_days_left)
           AND NOT (r.team_id = ANY($1::uuid[]))`, [(await db.query(TEAMS, [offset])).map(({ id }) => id)]);
       result(part === 'before' ? 'K21' : 'K24', (await outcome(db) === once ? 0 : 1) + others);
       // The cutover resets the riders as they are now, not as they were before the presses (K02-K04).
-      if (part === 'before') await db.query('BEGIN; TRUNCATE rehearsal.rider_condition_before; INSERT INTO rehearsal.rider_condition_before SELECT * FROM public.rider_condition; COMMIT');
+      if (part === 'before') await saveCondition(db);
       return;
     }
     if (part === 'save' || part === 'compare') {
