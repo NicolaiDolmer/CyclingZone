@@ -207,6 +207,11 @@ export function translate(key, params = {}, { language = DEFAULT_LANGUAGE, fallb
   // Flertalsreglerne foelger det sprog, skabelonen faktisk kom fra (EN-fallback = en-regler).
   const usedLng = bundle?.[lng]?.[key] != null ? lng : DEFAULT_LANGUAGE;
   const resolved = { ...params };
+  // #9953: en nøgle i en param ("chairmanLabelKey") slås op i modtagerens sprog og udfylder
+  // {chairmanLabel}, som i frontend/src/lib/backendMessage.js. Før stod pladsholderen i push og DM.
+  for (const [name, value] of Object.entries(params ?? {})) {
+    if (name.length > 3 && name.endsWith("Key") && hasKey(value)) resolved[name.slice(0, -3)] ??= translate(value, {}, { language: usedLng });
+  }
   // #8931: løbsdag ("Fri 8 Jan") sidst i sætningen; samme form som frontend/src/lib/shortRaceDay.ts.
   if (key.startsWith("notif.youthSeat.") && /^\d{4}-\d{2}-\d{2}$/.test(resolved.raceDate ?? "")) {
     resolved.raceDate = shortRaceDate(resolved.raceDate, usedLng);

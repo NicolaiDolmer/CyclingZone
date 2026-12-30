@@ -1885,9 +1885,9 @@ test("processSeasonEnd sends replacement notification when processReplacementTri
     (n) => n.title === "The board has chosen a new chairman"
   );
   assert.ok(replacementNotif, "replacement notification must be sent when replaced=true");
-  assert.ok(replacementNotif.message.includes("Resultatjægeren"), "notification must include new chairman label");
+  assert.ok(!replacementNotif.message.includes("Resultatjægeren"), "#9953: the Danish label never goes into the message");
   // #4556 · uden new_chairman_key kan intet navn afledes, bagudkompatibelt
-  // fallback til den uændrede label-only-kode.
+  // fallback til koden uden navn og rolle.
   assert.equal(replacementNotif.metadata?.messageCode, "notif.boardChairmanReplaced.message");
   assert.equal(replacementNotif.metadata?.messageParams?.chairmanName, undefined);
 });
@@ -1912,9 +1912,12 @@ test("#4556 · processSeasonEnd navngiver den nye formand i replacement-notifika
     (n) => n.title === "The board has chosen a new chairman"
   );
   assert.ok(replacementNotif, "replacement notification must be sent when replaced=true");
-  assert.equal(replacementNotif.metadata?.messageCode, "notif.boardChairmanReplaced.messageWithName");
+  assert.equal(replacementNotif.metadata?.messageCode, "notif.boardChairmanReplaced.messageWithRole");
   assert.ok(replacementNotif.metadata?.messageParams?.chairmanName, "messageParams skal bære chairmanName");
-  assert.equal(replacementNotif.metadata.messageParams.chairmanLabel, "The Results Hunter");
+  // #9953: rollen er en nøgle, så hver modtager får den på sit eget sprog.
+  assert.equal(replacementNotif.metadata.messageParams.chairmanLabelKey, "notif.boardArchetype.resultatjaegeren");
+  assert.equal(replacementNotif.metadata.messageParams.chairmanLabel, undefined);
+  assert.match(replacementNotif.message, /\(The Results Hunter\) takes over/);
   assert.ok(
     replacementNotif.message.includes(replacementNotif.metadata.messageParams.chairmanName),
     "den raa fallback-besked skal ogsaa naevne navnet",
@@ -1931,7 +1934,7 @@ test("#4556 · processSeasonEnd navngiver den nye formand i replacement-notifika
   assert.equal(replacementNotif.metadata.messageParams.chairmanName, expected.full_name);
 });
 
-test("#4556 · replacement-notifikation uden new_chairman_key falder korrekt tilbage til label alene (intet opfundet navn)", async () => {
+test("#4556 · replacement-notifikation uden new_chairman_key står uden navn og rolle (intet opfundet)", async () => {
   const supabase = makePlanCompleteSupabase();
   await processSeasonEnd("season-5", {
     supabase,
@@ -1953,6 +1956,36 @@ test("#4556 · replacement-notifikation uden new_chairman_key falder korrekt til
   assert.equal(replacementNotif.metadata?.messageParams?.chairmanName, undefined);
   assert.equal(replacementNotif.message.includes("undefined"), false, "aldrig 'undefined' i beskeden");
 });
+
+for (const [name, plan, code] of [
+  ["udløbet plan", {}, "notif.boardPlanExpired.message"],
+  ["halvvejsevaluering", { planType: "3yr" }, "notif.boardMidReview.message"],
+  ["sæsonrapport", { planType: "5yr" }, "notif.boardSeasonReport.message"],
+]) {
+  test(`#9953 · ${name}: sendes ikke med den nye bestyrelsesplan, men dommen gemmes ens`, async () => {
+    const run = async (stage) => {
+      const supabase = makePlanCompleteSupabase(plan);
+      const from = supabase.from;
+      supabase.from = (table) => table !== "app_config" ? from(table) : {
+        select: () => ({ eq: (_c, key) => ({ maybeSingle: async () => ({
+          data: key === "board_mandate_model_enabled" ? { value: stage } : null, error: null }) }) }),
+      };
+      const replacements = [];
+      await processSeasonEnd("season-5", { supabase, ...baseDeps({
+        processReplacementTrigger: async ({ teamId }) => { replacements.push(teamId); return { counter: 0, replaced: false }; },
+      }) });
+      return {
+        codes: supabase.state.inserts.notifications.map((n) => n.metadata?.messageCode ?? "").filter((c) => c.startsWith(code)),
+        board: supabase.state.board, snapshots: supabase.state.inserts.board_plan_snapshots, replacements,
+      };
+    };
+    const [off, on] = [await run("off"), await run("on")];
+    assert.equal(off.codes.length, 1, "den gamle plan har stadig sin besked, når den nye er slukket");
+    assert.equal(on.codes.length, 0);
+    assert.deepEqual({ ...on, codes: 0 }, { ...off, codes: 0 }, "bestyrelsens dom og formandstjekket er uændret");
+    assert.ok(on.snapshots.length > 0);
+  });
+}
 
 test("processSeasonEnd passes consecutiveLowExpirations=2 when replacement triggers (triggerDoublePlanLapse)", async () => {
   const supabase = makePlanCompleteSupabase();

@@ -140,16 +140,16 @@
     },
     "boardPlanExpired": {
       "title": "Plan de la directiva caducado",
-      "message": "{headline}. {summary} Satisfacción: {satisfaction} %. Negocia un plan nuevo con la directiva."
+      "message": "Satisfacción: {satisfaction} %. Negocia un plan nuevo con la directiva."
     },
     "boardMidReview": {
       "title": "Revisión a mitad del plan",
-      "message": "Revisión a mitad del plan: {midMsg} {summary} Satisfacción: {satisfaction} %."
+      "message": "Revisión a mitad del plan: {midMsg} Satisfacción: {satisfaction} %."
     },
     "boardSeasonReport": {
       "title": "Informe de la temporada",
-      "messageGain": "Temporada {seasonsCompleted}/{planDuration} de tu {planLabel} completada. {summary} Satisfacción: {satisfaction} % (+{delta}).",
-      "messageLoss": "Temporada {seasonsCompleted}/{planDuration} de tu {planLabel} completada. {summary} Satisfacción: {satisfaction} % ({delta})."
+      "messageGain": "Temporada {seasonsCompleted}/{planDuration} de tu {planLabel} completada. Satisfacción: {satisfaction} % (+{delta}).",
+      "messageLoss": "Temporada {seasonsCompleted}/{planDuration} de tu {planLabel} completada. Satisfacción: {satisfaction} % ({delta})."
     },
     "boardMidMessage": {
       "good": "La directiva está contenta con tu progreso.",
@@ -158,8 +158,20 @@
     },
     "boardChairmanReplaced": {
       "title": "La directiva ha elegido a un nuevo presidente",
-      "message": "Tras dos temporadas decepcionantes del plan, la directiva ha sustituido al presidente. Asume el cargo {chairmanLabel}. Espera un tono nuevo en las próximas negociaciones.",
-      "messageWithName": "Tras dos temporadas decepcionantes del plan, la directiva ha sustituido al presidente. Asume el cargo {chairmanName}, nuevo {chairmanLabel} del club. Espera un tono nuevo en las próximas negociaciones."
+      "message": "Tras dos temporadas decepcionantes del plan, la directiva ha sustituido al presidente. Espera un tono nuevo en las próximas negociaciones.",
+      "messageWithName": "Tras dos temporadas decepcionantes del plan, la directiva ha sustituido al presidente. Asume el cargo {chairmanName}. Espera un tono nuevo en las próximas negociaciones.",
+      "messageWithRole": "Tras dos temporadas decepcionantes del plan, la directiva ha sustituido al presidente. Asume el cargo {chairmanName} ({chairmanLabel}). Espera un tono nuevo en las próximas negociaciones."
+    },
+    "boardArchetype": {
+      "sponsoraten": "El Director de patrocinios",
+      "traditionalisten": "El Tradicionalista",
+      "talentspejderen": "El Ojeador de talentos",
+      "resultatjaegeren": "El Cazador de resultados",
+      "pragmatikeren": "El Pragmático",
+      "ungdomsidealisten": "El Idealista juvenil",
+      "nationalist_purist": "El Purista nacional",
+      "klassiker_purist": "El Purista de las clásicas",
+      "gc_elsker": "El Romántico de la general"
     },
     "boardForcedListing": {
       "title": "La directiva exige una venta",
