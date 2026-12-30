@@ -416,6 +416,7 @@ import {
   loadForecastRetiringRiderIds,
   loadSeasonSwitchState,
 } from "../lib/seasonSwitchState.ts";
+import { staffLeavesAtSwitch } from "../lib/managerParking.js";
 import { groupCronRuns } from "../lib/cronRunCorrelation.js";
 import { getSeasonPrizePreview, paySeasonPrizesToDate } from "../lib/prizePayoutEngine.js";
 import { payRaceDaySponsorsToDate } from "../lib/sponsorRaceDayIncome.js";
@@ -11883,11 +11884,13 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       staffRes,
       facilitiesEnabledStage,
       academyRiderCount,
+      signupEnabled,
     ] = await Promise.all([
       supabase
         .from("teams")
         // #4592: parked_at, fordi et parkeret hold ingen sponsor får ved skiftet.
-        .select("id, division, balance, sponsor_income, parked_at")
+        // #7136: og de ansatte er opsagt, før lønnen trækkes.
+        .select("id, division, balance, sponsor_income, parked_at, is_frozen, next_season_signup_at")
         .eq("id", teamId)
         .single(),
       supabase
@@ -11933,6 +11936,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
         .eq("status", "active"),
       readFlagStage(supabase, "facilities_enabled"),
       getTeamAcademyCount(supabase, teamId),
+      isSeasonSignupEnabled(supabase),
     ]);
 
     if (teamRes.error) throw teamRes.error;
@@ -11944,7 +11948,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
     if (facilitiesRes.error) throw facilitiesRes.error;
     if (staffRes.error) throw staffRes.error;
     const facilityTracks = facilitiesRes.data || [];
-    const activeStaffSalaries = staffRes.data || [];
+    const activeStaffSalaries = staffLeavesAtSwitch(team, { signupEnabled }) ? [] : staffRes.data || [];
     // #2357: samme runtime-gate (app_config "facilities_enabled") som
     // køb/ansæt-routerne + economyEngine's sæson-start-opkrævning
     // (defaultRunSeasonPayroll). Fail-safe null → false via evaluateFlagStage.

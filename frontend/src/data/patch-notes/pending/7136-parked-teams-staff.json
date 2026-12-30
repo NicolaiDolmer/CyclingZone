@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Club",
+      "area": "economy",
+      "en": {
+        "title": "Staff leave teams whose manager has stopped",
+        "body": "When a team is taken out of the league because its manager has stopped, its staff now leave at no cost to the team. If the manager returns, the team hires new staff. This starts at the next season change."
+      },
+      "da": {
+        "title": "Ansatte forlader hold, hvis manager er stoppet",
+        "body": "Når et hold tages ud af ligaen, fordi manageren er stoppet, forlader de ansatte nu holdet uden udgift for holdet. Vender manageren tilbage, ansætter holdet nye. Det begynder ved næste sæsonskifte."
+      },
+      "refs": [
+        7136
+      ]
+    }
+  ]
+}
