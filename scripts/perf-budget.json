@@ -182,6 +182,7 @@
       "id": "riders",
       "label": "Ryttere",
       "path": "/riders",
+      "riders": 50,
       "ready": "main h1",
       "interactions": [
         {
