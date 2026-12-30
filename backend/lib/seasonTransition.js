@@ -1835,7 +1835,7 @@ async function finalizeSeasonTransition({
     const openMeetings = deps.openAnnualMeetings ?? (await import("./boardMandateAutoAccept.js")).openAnnualMeetings;
     log.push({
       phase: "annual_meetings_opened",
-      ...(await openMeetings({ supabase, seasonId: plan.to_season.id, captureExceptionFn: captureException })),
+      ...(await openMeetings({ supabase, seasonId: plan.to_season.id, now: deps.cutoverClock?.(), captureExceptionFn: captureException })),
     });
   } catch (err) {
     log.push({ phase: "annual_meetings_opened", error: err.message });
