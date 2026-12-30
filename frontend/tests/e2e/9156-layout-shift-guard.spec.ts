@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, RIDERS, TEST_TEAM, TEST_USER } from "./fixtures.js";
 import { riderLinkName } from "./lib/rider-link-name.ts";
@@ -95,7 +95,6 @@ const SAVED_EXAMPLE = "Prøvefilter";
 
 type RidersReply = number | "error";
 type RiderFixture = {
-  stable: boolean;
   standard: boolean;
   reply: RidersReply;
   saved: boolean;
@@ -120,9 +119,6 @@ function riderRoutes(fixture: RiderFixture): Setup {
       table_rider_database_9329: fixture.standard,
       tanstack_table_9074: true,
     };
-    await page.addInitScript((stable) => {
-      sessionStorage.setItem("test:riders-layout-9156", stable ? "1" : "0");
-    }, fixture.stable);
     await page.route("**/api/feature-flags**", (route) => json(route, { flags }));
     // The returning account picks the standard table before the row response.
     // On a phone the page still selects its existing renderer.
@@ -174,133 +170,125 @@ function riderRoutes(fixture: RiderFixture): Setup {
   };
 }
 
-async function riderScreenshot(page: Page, testInfo: TestInfo, stage: string) {
-  if (process.env.CZ_9156_SCREENSHOTS !== "1" || page.viewportSize()?.width === 1920) return;
-  const buffer = await page.screenshot({
-    animations: "disabled",
-    style: '[data-tour="riders-list"] [data-testid="riders-saved-filter-slot"], [data-tour="riders-list"] tbody { outline: 2px solid red; outline-offset: -2px; }',
-  });
-  await testInfo.attach(stage, { body: buffer, contentType: "image/png" });
-}
-
 for (const { width, height, project } of RIDER_VIEWPORTS) {
   for (const standard of [true, false]) {
-    for (const stable of [false, true]) {
-      const variant = `${standard ? "standardkontakt tændt" : "standardkontakt slukket"}, ${stable ? "efter" : "før"}`;
-      test(`#9156 Rytterdatabasen ${width}×${height}, ${variant}`, async ({ page }, testInfo) => {
-        test.skip(testInfo.project.name !== project, `Measured by the ${project} project`);
-        await page.setViewportSize({ width, height });
-        await page.emulateMedia({ reducedMotion: "reduce" });
-        const listGate = Promise.withResolvers<void>();
-        const savedGate = Promise.withResolvers<void>();
-        const savedRequest = Promise.withResolvers<void>();
-        const calls: Record<string, number> = {};
-        page.on("request", (request) => {
-          const path = new URL(request.url()).pathname;
-          if (/^\/(api|auth\/v1|rest\/v1)\//.test(path) && request.method() !== "OPTIONS") {
-            calls[path] = (calls[path] ?? 0) + 1;
-          }
-        });
-        const fixture = {
-          stable, standard, reply: 53, saved: true,
-          waitForList: listGate.promise, waitForSaved: savedGate.promise, onSavedRequest: savedRequest.resolve,
-        };
-        try {
-          await openSignedIn(page, "/riders", riderRoutes(fixture), riderResponseDelay);
-          const list = page.locator('[data-tour="riders-list"]');
-          const table = list.getByRole("table", { name: "Rytterdatabase", exact: true });
-          const standardTable = list.locator('[data-table-engine="standard"]');
-          await expect(standardTable).toHaveCount(standard && width > 640 ? 1 : 0);
-          const body = table.locator("tbody");
-          const header = table.locator("thead");
-          await expect(body).toBeVisible();
-          // Wait for the flag response and its render without tying the before
-          // measurement to a selector added by the fix.
-          await savedRequest.promise;
-          await page.evaluate(() => document.fonts.ready.then(() => undefined));
-          const pendingBody = await body.evaluate((el) => el.getBoundingClientRect().height);
-          await riderScreenshot(page, testInfo, "henter");
-          listGate.resolve();
-          await expect(body.getByRole("row")).toHaveCount(50);
-          const beforeSaved = await header.evaluate((el) => el.getBoundingClientRect().top + scrollY);
-          savedGate.resolve();
-          await expect(list.getByRole("button", { name: SAVED_EXAMPLE, exact: true })).toBeVisible();
-          const { total: cls, report } = summarize(await settledShifts(page));
-          const settledBody = await body.evaluate((el) => el.getBoundingClientRect().height);
-          const afterSaved = await header.evaluate((el) => el.getBoundingClientRect().top + scrollY);
-          const metrics = {
-            viewport: { width, height },
-            standard,
-            stable,
-            cls,
-            pendingBody,
-            settledBody,
-            headerShiftFromSavedFilters: afterSaved - beforeSaved,
-            pageScreens: await page.evaluate(() => document.documentElement.scrollHeight / innerHeight),
-            clicksToLoad: 0,
-            calls: Object.values(calls).reduce((sum, count) => sum + count, 0),
-            callsByPath: calls,
-          };
-          await testInfo.attach("prøvemålinger", { body: JSON.stringify(metrics, null, 2), contentType: "application/json" });
-          console.log(JSON.stringify(metrics));
-          await riderScreenshot(page, testInfo, "indlæst");
-
-          if (stable) {
-            expect(pendingBody, "loading body reserves the height of a full page").toBeGreaterThanOrEqual(settledBody * 0.85);
-            expect(Math.abs(afterSaved - beforeSaved), "late saved filters keep the table header in place").toBeLessThanOrEqual(2);
-            expect(cls, `layout shifts during loading:\n${report}`).toBeLessThan(0.10);
-          }
-          const riderLink = body.getByRole("link", { name: /Testesen|Prøvdahl|Eksempelgaard|Van der Testenberghe|Demo/ }).first();
-          await expect(riderLink).toHaveAttribute("href", /^\/riders\/test-rider-\d+$/);
-          const next = page.getByRole("button", { name: "Næste", exact: true });
-          await next.click();
-          await expect(page).toHaveURL(/[?&]page=2\b/);
-          await expect(body.getByRole("row")).toHaveCount(3);
-          await expect(next).toBeDisabled();
-          if (stable) {
-            const columns = list.getByTestId("table-columns-open");
-            await columns.click();
-            await expect(page.getByRole("dialog")).toBeVisible();
-            await page.keyboard.press("Escape");
-            await expect(page.getByRole("dialog")).toBeHidden();
-            const nameSort = header.getByRole("button", { name: "Rytter", exact: true });
-            await nameSort.click();
-            await expect(nameSort.locator("..")).toHaveAttribute("aria-sort", "ascending");
-            await list.getByRole("button", { name: SAVED_EXAMPLE, exact: true }).click();
-            await expect(page).toHaveURL(/[?&]rider_type=climber\b/);
-            await expect(page).not.toHaveURL(/[?&]page=2\b/);
-          }
-        } finally {
-          listGate.resolve();
-          savedGate.resolve();
+    const variant = standard ? "standardkontakt tændt" : "standardkontakt slukket";
+    test(`#9156 Rytterdatabasen ${width}×${height}, ${variant}`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== project, `Measured by the ${project} project`);
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const listGate = Promise.withResolvers<void>();
+      const savedGate = Promise.withResolvers<void>();
+      const savedRequest = Promise.withResolvers<void>();
+      const calls: Record<string, number> = {};
+      page.on("request", (request) => {
+        const path = new URL(request.url()).pathname;
+        if (/^\/(api|auth\/v1|rest\/v1)\//.test(path) && request.method() !== "OPTIONS") {
+          calls[path] = (calls[path] ?? 0) + 1;
         }
       });
-    }
+      const fixture = {
+        standard, reply: 53, saved: true,
+        waitForList: listGate.promise, waitForSaved: savedGate.promise, onSavedRequest: savedRequest.resolve,
+      };
+      try {
+        await openSignedIn(page, "/riders", riderRoutes(fixture), riderResponseDelay);
+        const list = page.locator('[data-tour="riders-list"]');
+        const table = list.getByRole("table", { name: "Rytterdatabase", exact: true });
+        const standardTable = list.locator('[data-table-engine="standard"]');
+        await expect(standardTable).toHaveCount(standard && width > 640 ? 1 : 0);
+        const body = table.locator("tbody");
+        const header = table.locator("thead");
+        await expect(body).toBeVisible();
+        // Wait for the flag response and its render.
+        await savedRequest.promise;
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const pendingBody = await body.evaluate((el) => el.getBoundingClientRect().height);
+        listGate.resolve();
+        await expect(body.getByRole("row")).toHaveCount(50);
+        const beforeSaved = await header.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+        savedGate.resolve();
+        await expect(list.getByRole("button", { name: SAVED_EXAMPLE, exact: true })).toBeVisible();
+        const { total: cls, report } = summarize(await settledShifts(page));
+        const settledBody = await body.evaluate((el) => el.getBoundingClientRect().height);
+        const afterSaved = await header.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+        const metrics = {
+          viewport: { width, height },
+          standard,
+          cls,
+          pendingBody,
+          settledBody,
+          headerShiftFromSavedFilters: afterSaved - beforeSaved,
+          pageScreens: await page.evaluate(() => document.documentElement.scrollHeight / innerHeight),
+          clicksToLoad: 0,
+          calls: Object.values(calls).reduce((sum, count) => sum + count, 0),
+          callsByPath: calls,
+        };
+        await testInfo.attach("prøvemålinger", { body: JSON.stringify(metrics, null, 2), contentType: "application/json" });
+        console.log(JSON.stringify(metrics));
+        expect(pendingBody, "loading body reserves the height of a full page").toBeGreaterThanOrEqual(settledBody * 0.85);
+        expect(Math.abs(afterSaved - beforeSaved), "late saved filters keep the table header in place").toBeLessThanOrEqual(2);
+        expect(cls, `layout shifts during loading:\n${report}`).toBeLessThan(0.10);
+        const riderLink = body.getByRole("link", { name: /Testesen|Prøvdahl|Eksempelgaard|Van der Testenberghe|Demo/ }).first();
+        await expect(riderLink).toHaveAttribute("href", /^\/riders\/test-rider-\d+$/);
+        const next = page.getByRole("button", { name: "Næste", exact: true });
+        await next.click();
+        await expect(page).toHaveURL(/[?&]page=2\b/);
+        await expect(body.getByRole("row")).toHaveCount(3);
+        await expect(next).toBeDisabled();
+        const columns = list.getByTestId("table-columns-open");
+        await columns.click();
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toBeHidden();
+        const nameSort = header.getByRole("button", { name: "Rytter", exact: true });
+        await nameSort.click();
+        await expect(nameSort.locator("..")).toHaveAttribute("aria-sort", "ascending");
+        await list.getByRole("button", { name: SAVED_EXAMPLE, exact: true }).click();
+        await expect(page).toHaveURL(/[?&]rider_type=climber\b/);
+        await expect(page).not.toHaveURL(/[?&]page=2\b/);
+      } finally {
+        listGate.resolve();
+        savedGate.resolve();
+      }
+    });
   }
 }
 
 for (const reply of [3, 0, "error"] as const) {
   test(`#9156 Rytterdatabasen: kompakt ved svar med ${reply}`, async ({ page, isMobile }) => {
     await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
-    await openSignedIn(page, "/riders?sort=firstname&sort_dir=asc", riderRoutes({
-      stable: true, standard: true, reply, saved: false,
-    }), riderResponseDelay);
-    const list = page.locator('[data-tour="riders-list"]');
-    const saveButton = list.getByRole("button", { name: "Gem nuværende filter" });
-    await expect(saveButton).toBeVisible();
-    const slot = list.getByTestId("riders-saved-filter-slot");
-    const slotBounds = await slot.boundingBox();
-    expect(slotBounds?.height, "an empty saved list only needs the save control").toBeLessThanOrEqual(57);
-    const body = list.getByRole("table", { name: "Rytterdatabase", exact: true }).locator("tbody");
-    if (reply === "error") {
-      await expect(body.getByRole("button", { name: "Prøv igen" })).toBeVisible();
-    } else if (reply === 0) {
-      await expect(body.getByRole("button", { name: "Ryd alle filtre" })).toBeVisible();
-    } else {
-      await expect(body.getByRole("row")).toHaveCount(reply);
+    const listGate = Promise.withResolvers<void>();
+    try {
+      await openSignedIn(page, "/riders?rider_type=climber&sort=firstname&sort_dir=asc", riderRoutes({
+        standard: true, reply, saved: false, waitForList: listGate.promise,
+      }), riderResponseDelay);
+      const list = page.locator('[data-tour="riders-list"]');
+      const saveButton = list.getByRole("button", { name: "Gem nuværende filter" });
+      await expect(saveButton).toBeVisible();
+      const slot = list.getByTestId("riders-saved-filter-slot");
+      const slotBounds = await slot.boundingBox();
+      expect(slotBounds?.height, "an empty saved list only needs the save control").toBeLessThanOrEqual(57);
+      const body = list.getByRole("table", { name: "Rytterdatabase", exact: true }).locator("tbody");
+      const { pendingHeight, baselineHeight } = await body.evaluate((element) => {
+        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+        // origin/main: six 0.75rem lines, five 0.75rem gaps, and 2rem cell padding.
+        return { pendingHeight: element.getBoundingClientRect().height, baselineHeight: 10.25 * rem };
+      });
+      expect(Math.abs(pendingHeight - baselineHeight), "matches the compact loading height on main").toBeLessThanOrEqual(2);
+      listGate.resolve();
+      if (reply === "error") {
+        await expect(body.getByRole("button", { name: "Prøv igen" })).toBeVisible();
+      } else if (reply === 0) {
+        await expect(body.getByRole("button", { name: "Ryd alle filtre" })).toBeVisible();
+      } else {
+        await expect(body.getByRole("row")).toHaveCount(reply);
+      }
+      const bounds = await body.boundingBox();
+      expect(bounds?.height, "no unused space for a 50-row page").toBeLessThan(300);
+    } finally {
+      listGate.resolve();
     }
-    const bounds = await body.boundingBox();
-    expect(bounds?.height, "no unused space for a 50-row page").toBeLessThan(300);
   });
 }
 
@@ -308,7 +296,7 @@ test("#9156 Rytterdatabasen: ingen reserveret filterrække i Play-appen uden Pro
   test.skip(!isMobile, "Play-app viewport");
   await page.setViewportSize({ width: 390, height: 844 });
   await openSignedIn(page, "/riders?app=play&sort=firstname&sort_dir=asc", riderRoutes({
-    stable: true, standard: true, reply: 3, saved: false, pro: false,
+    standard: true, reply: 3, saved: false, pro: false,
   }), riderResponseDelay);
   await expect(page.getByRole("link", { name: riderLinkName("Alfa Testesen") })).toBeVisible();
   await settledShifts(page);

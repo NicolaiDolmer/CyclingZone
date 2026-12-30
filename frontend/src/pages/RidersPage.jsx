@@ -256,10 +256,6 @@ export default function RidersPage() {
   const filterWriterId = useId();
   const scouting = useScouting();
   const [potentialSortOn, setPotentialSortOn] = useState(false);
-  // The e2e build chooses before first paint so it can replay both layouts.
-  const [stableLayout] = useState(() => import.meta.env.VITE_E2E === "1"
-    ? typeof window !== "undefined" && sessionStorage.getItem("test:riders-layout-9156") === "1"
-    : import.meta.env.VITE_RIDERS_LAYOUT_STABILITY_9156 === "1");
   useEffect(() => {
     let current = true;
     fetchPlayerFeatureFlags().then((flags) => {
@@ -290,8 +286,7 @@ export default function RidersPage() {
   const [filters, setFilters] = useState(() =>
     initialFiltersFromUrlOrSession(searchParams, filterDefaults),
   );
-  const queryWithoutPage = filtersToSearchParams({ ...filters, page: 1 }, filterDefaults).toString();
-  const [loadedQuery, setLoadedQuery] = useState(/** @type {string | null} */ (null));
+  const [lastSuccessfulCount, setLastSuccessfulCount] = useState(/** @type {{ query: string, count: number } | null} */ (null));
   const currentSearch = searchParams.toString();
   const [lastSearch, setLastSearch] = useState(currentSearch);
   // #5292: history can change the URL without unmounting this page. Restore
@@ -308,8 +303,8 @@ export default function RidersPage() {
   }
   const [nationalities, setNationalities] = useState([]);
   // undefined while the team is unknown, null once the lookup has no team.
-  const [myTeam, setMyTeam] = useState(undefined);
-  const myTeamId = /** @type {{ id?: string } | null | undefined} */ (myTeam)?.id ?? null;
+  const [myTeam, setMyTeam] = useState(/** @type {{ id: string, balance: number | null } | null | undefined} */ (undefined));
+  const myTeamId = myTeam?.id ?? null;
   const [showEmptyState, setShowEmptyState] = useState(false);
   const [compareIds, setCompareIds] = useState([]);
   // #3012: fejl-feedback når en watchlist-toggle fejler, så den ikke tavst
@@ -432,6 +427,11 @@ export default function RidersPage() {
   const displaySort = filters.sort === "potential" && !potentialSortOn
     ? filterDefaults.sort
     : reputationSortKey(filters.sort, reputationOn);
+  const activeFilters = filtersToSearchParams({
+    ...filters, page: 1, sort: filterDefaults.sort, sort_dir: filterDefaults.sort_dir,
+  }, filterDefaults).toString();
+  // Ability sorting can change the result count because it starts from the abilities table.
+  const countQuery = JSON.stringify([activeFilters, displaySort, seasonYear]);
   // #9329: Bedste rolle sorteres efter det ord, spilleren ser, på spillerens sprog.
   const sortsByRole = displaySort === "best_role";
   const roleOrder = useMemo(
@@ -455,7 +455,7 @@ export default function RidersPage() {
       if (request !== loadSequence.current) return;
       setRiders(rows);
       setTotal(count);
-      setLoadedQuery(queryWithoutPage);
+      setLastSuccessfulCount({ query: countQuery, count });
       // Publish the search independently. Only query auction status for visible riders.
       setActiveAuctionRiders(new Set());
       if (rows.length === 0) return;
@@ -489,7 +489,7 @@ export default function RidersPage() {
     } finally {
       if (request === loadSequence.current) setLoading(false);
     }
-  }, [filters, seasonYear, displaySort, roleOrder, queryWithoutPage]);
+  }, [filters, seasonYear, displaySort, roleOrder, countQuery]);
 
   useEffect(() => { loadRiders(); return () => { loadSequence.current += 1; }; }, [loadRiders]);
 
@@ -550,9 +550,9 @@ export default function RidersPage() {
   // #229: scroll til toppen ved side-skift, så en ny side ikke starter i bunden
   // (window er scroll-containeren — <main> i Layout er ikke en overflow-scroll-boks).
   useEffect(() => {
-    const reducedMotion = stableLayout && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reducedMotion ? "instant" : "smooth" });
-  }, [filters.page, stableLayout]);
+  }, [filters.page]);
 
   function setFilter(key, value) {
     setFilters(f => ({ ...f, [key]: value, page: 1 }));
@@ -886,13 +886,14 @@ export default function RidersPage() {
   };
 
   // #8280 (P21): tabellen er altid monteret; loading/fejl/tom vises i dens tomme række.
-  const tablePending = loading || !flagsReady;
-  const showRows = !tablePending && !error;
-  const expectedRows = loadedQuery === queryWithoutPage
-    ? Math.max(1, Math.min(PAGE_SIZE, total - (filters.page - 1) * PAGE_SIZE))
-    : PAGE_SIZE;
-  const tableEmpty = tablePending ? (
-    stableLayout ? <RidersTableSkeleton rows={expectedRows} mobile={isMobile} standard={standardOn} /> : <SkeletonLines lines={6} />
+  const showRows = flagsReady && !loading && !error;
+  const expectedRows = lastSuccessfulCount?.query === countQuery
+    ? Math.max(1, Math.min(PAGE_SIZE, lastSuccessfulCount.count - (filters.page - 1) * PAGE_SIZE))
+    : activeFilters === "" ? PAGE_SIZE : null;
+  const tableEmpty = loading || !flagsReady ? (
+    expectedRows === null
+      ? <SkeletonLines lines={6} />
+      : <RidersTableSkeleton rows={expectedRows} mobile={isMobile} standard={standardOn} />
   ) : error ? (
     // #2849 bølge 2 (audit-fund): en fejlet hoved-fetch viser ErrorState med retry,
     // ikke en tavs tom liste.
@@ -911,16 +912,6 @@ export default function RidersPage() {
     />
   ) : null;
 
-  const savedFilterRow = (
-    <SavedFilters
-      userId={userId}
-      teamId={myTeamId}
-      filters={filters}
-      defaults={filterDefaults}
-      onApply={(saved) => setFilters({ ...filterDefaults, ...saved, page: 1 })}
-      className="border-b border-cz-border px-3 py-2 sm:px-4"
-    />
-  );
   // Computer: kolonne-knappen styrer evne-kolonnerne (tidligere "Vis stats" i
   // sidehovedet). Telefon: DataTable leverer sit eget kolonne-ark.
   const abilityColumnsControl = {
@@ -1046,11 +1037,16 @@ export default function RidersPage() {
             {/* #9116 (ejer-go 4/12): gemte filtre på kontoen som synlig ét-tryk-række
                 lige under titellinjen, på computer og telefon. Samme liste som på
                 Auktioner og Transfermarked. */}
-            {stableLayout ? (
-              <SavedRiderFiltersSlot reserve={myTeam !== null && !isPlayApp()}>
-                {savedFilterRow}
-              </SavedRiderFiltersSlot>
-            ) : savedFilterRow}
+            <SavedRiderFiltersSlot reserve={myTeam !== null && !isPlayApp()}>
+              <SavedFilters
+                userId={userId}
+                teamId={myTeamId}
+                filters={filters}
+                defaults={filterDefaults}
+                onApply={(saved) => setFilters({ ...filterDefaults, ...saved, page: 1 })}
+                className="border-b border-cz-border px-3 py-2 sm:px-4"
+              />
+            </SavedRiderFiltersSlot>
             </>
           )}
           empty={/** @type {any} */ (tableEmpty)}
@@ -1072,7 +1068,7 @@ export default function RidersPage() {
               to: Math.min(filters.page * PAGE_SIZE, total),
               total: formatNumber(total),
             })
-            : stableLayout && tablePending
+            : loading || !flagsReady
             ? <Skeleton className="h-4 w-24" />
             : null}
         />

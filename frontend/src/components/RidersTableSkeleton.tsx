@@ -7,10 +7,9 @@ type Props = {
 };
 
 export default function RidersTableSkeleton({ rows, mobile, standard }: Props) {
-  // The standard table has 33 px rows (45 px for touch). The previous
-  // table has 26 px of cell padding and a 1 px rule. Its Scout control
-  // on a phone or touch screen needs 44 px of content height.
-  const rowHeight = mobile ? 71 : standard ? 33 : 51;
+  // Standard rows are 33 px (45 px on touch). Legacy desktop rows measure 62 px in the browser.
+  // Legacy touch rows include a 44 px Scout control, 26 px padding, and a 1 px border.
+  const rowHeight = mobile ? 71 : standard ? 33 : 62;
   const touchRowHeight = standard ? 45 : 71;
   const style = {
     "--riders-row-height": `${rowHeight}px`,
