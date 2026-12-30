@@ -1,7 +1,7 @@
 // #9465 · Telefonens navigation, trin 1, bag phone_nav_9465: fem knapper i
 // bunden, ingen topbjælke, og en menu nedefra med alle punkter fra computeren.
 // Slukket er telefonen som før, og computeren ændrer sig aldrig.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage, corsHeaders } from "./fixtures.js";
 
@@ -29,6 +29,18 @@ const menuButton = (page: Page) => bar(page).getByRole("button", { name: /^Menu/
 // Ulæst i forummet: noget nyt i menuen, som ingen af de andre knapper i bunden viser.
 const NOTHING_NEW = { patch_notes: "2099-01-01", roadmap: "2099-01-01" };
 const mockForumUnread = (page: Page, has_unread: boolean) => mockJson(page, "**/api/forum/unread-status**", { has_unread });
+
+/**
+ * Mangler menuens fil, genindlæser det første tryk siden én gang (main.jsx, #10001). Fejlbeskeden kan
+ * nå at blinke frem lige før. Først efter genindlæsningen bliver den stående, og den er det, prøven ser på.
+ */
+async function openFailedMenu(page: Page, error: Locator) {
+  const reloaded = page.waitForEvent("load");
+  await menuButton(page).click();
+  await reloaded;
+  await menuButton(page).click();
+  await expect(error).toBeVisible({ timeout: 15_000 }); // de nye forsøg på at hente filen går forud
+}
 
 /** Alt set, så prøven selv bestemmer, hvad der er nyt i menuen. */
 async function nothingNew(page: Page) {
@@ -296,11 +308,7 @@ test.describe("Telefonens navigation (#9465)", () => {
     await mockJson(page, "**/api/feature-flags**", flags(true));
     await login(page);
     const error = page.getByRole("alert").filter({ hasText: "Det blev ikke hentet" });
-    // En fejlet hentning giver højst én automatisk genindlæsning (main.jsx); derefter er det menuens egen besked.
-    await expect(async () => {
-      if (await error.count() === 0) await menuButton(page).click({ timeout: 2000 });
-      await expect(error).toBeVisible({ timeout: 2000 });
-    }).toPass();
+    await openFailedMenu(page, error);
     await expect(page.locator("main")).toBeVisible();
     expect((await error.boundingBox())!.y + (await error.boundingBox())!.height).toBeLessThanOrEqual((await bar(page).boundingBox())!.y);
 
@@ -364,10 +372,7 @@ test.describe("Telefonens navigation (#9465)", () => {
     const banner = page.locator('[aria-labelledby="cookie-banner-title"]');
     await expect(banner).toBeVisible();
     const error = page.getByRole("alert").filter({ hasText: "Det blev ikke hentet" });
-    await expect(async () => {
-      if (await error.count() === 0) await menuButton(page).click({ timeout: 2000 });
-      await expect(error).toBeVisible({ timeout: 2000 });
-    }).toPass();
+    await openFailedMenu(page, error);
     await expect(banner).toHaveCount(0);
     await error.getByRole("button", { name: "Luk" }).click();
     await expect(banner).toBeVisible();

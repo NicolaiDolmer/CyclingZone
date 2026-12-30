@@ -566,6 +566,11 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   /** @type {Array<ChunkRetry | null>} */
   let wanted = [];
   const isNeeded = () => wanted.some((retry) => retry?.status !== "recovered");
+  // Fejlede et nyt forsøg endeligt, mens siden blev forladt, gemmes det hertil.
+  // Går spilleren tilbage til den samme side, mangler filen stadig.
+  /** @type {Set<ChunkRetry>} */
+  const afterReturn = new Set();
+  let exhausted = false;
 
   const attempt = () => attemptRecoveryReload({
     // Kausal guard FØR vi brænder loop-guard-nøglen: en afbrudt navigation må
@@ -595,6 +600,11 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
     },
   });
 
+  /** @param {ChunkRetry | null} retry */
+  const keepForReturn = (retry) => {
+    if (retry?.status === "failed") afterReturn.add(retry);
+  };
+
   // Ét forsøg ad gangen. Kommer der en ny fejl, mens nettjekket kører, og siger
   // tjekket nej, får den nye fejl sit eget tjek bagefter.
   const run = async () => {
@@ -613,6 +623,8 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
       );
       // Porten var lukket. Der sker intet nu; abonnementet ovenfor vækker os når
       // den sidste blokering slippes, og banneret er udvejen imens.
+      if (outcome === "exhausted") exhausted = true;
+      if (outcome === "cancelled" && unloading) wanted.forEach(keepForReturn);
       if (outcome !== "deferred") wanted = [];
     } catch {
       // En fejl i recovery-stien må ikke blive en unhandledrejection, som vores
@@ -625,7 +637,8 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
 
   /** @param {ChunkRetry | null} retry */
   const reloadNow = (retry) => {
-    if (reloadedThisLoad || unloading || disposed) return undefined;
+    if (reloadedThisLoad || disposed) return undefined;
+    if (unloading) return keepForReturn(retry);
     wanted.push(retry);
     return run();
   };
@@ -634,15 +647,18 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   // forsinker eller afbestiller en anden fils genindlæsning.
   const reloadUnlessRetried = (retry) => {
     if (retry?.status === "recovered") return undefined;
-    if (retry?.status !== "retrying") return reloadNow(null);
-    let decided = false;
-    const decide = () => {
-      if (decided) return;
-      decided = true;
-      if (retry.status !== "recovered") reloadNow(retry);
+    if (retry?.status !== "retrying") return reloadNow(retry ?? null);
+    retry.settled.then(() => {
+      if (retry.status === "failed") reloadNow(retry);
+    });
+    // Svarer forsøget aldrig, venter redningen højst så længe. Siger nettjekket nej
+    // netop dér, prøves der igen, til forsøget svarer, eller redningen er brugt op.
+    const stopWaiting = () => {
+      if (retry.status !== "retrying" || reloadedThisLoad || disposed || exhausted) return;
+      if (!unloading && !waitingForGate) reloadNow(retry);
+      scheduleFn(stopWaiting, CHUNK_RETRY_WAIT_MS);
     };
-    retry.settled.then(decide);
-    scheduleFn(decide, CHUNK_RETRY_WAIT_MS);
+    scheduleFn(stopWaiting, CHUNK_RETRY_WAIT_MS);
     return undefined;
   };
 
@@ -650,18 +666,25 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   // melding nummer n. Er der flere events end meldinger, er resten uden nyt forsøg.
   const seen = new WeakMap();
   const reloadOncePerRelease = (error) => {
-    if (reloadedThisLoad || unloading) return;
+    // Tælles altid, også mens siden forlades. Ellers kunne meldingen for denne fejl
+    // blive hængende og dække en senere fejl, som siden skal reddes fra.
     let index = 0;
     if (error && typeof error === "object") {
       index = seen.get(error) ?? 0;
       seen.set(error, index + 1);
     }
+    if (reloadedThisLoad || unloading) return;
     scheduleFn(() => reloadUnlessRetried(chunkRetries.get(error)?.[index]), delayMs);
   };
 
   const onPagehide = () => { unloading = true; };
   // bfcache-restore: siden lever videre efter pagehide → gør recovery mulig igen.
-  const onPageshow = () => { unloading = false; };
+  const onPageshow = () => {
+    unloading = false;
+    const kept = [...afterReturn];
+    afterReturn.clear();
+    kept.forEach(reloadNow);
+  };
 
   // #4595 — rod-årsagen til CYCLINGZONE-56 (954 events / 50 spillere på 7 dage).
   //

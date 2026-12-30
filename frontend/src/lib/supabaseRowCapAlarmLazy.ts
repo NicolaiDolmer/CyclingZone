@@ -40,7 +40,8 @@ export function createLazyRowCapAlarmFetch(
 
   return async function supabaseFetchWithLazyRowCapAlarm(input, init) {
     const response = await baseFetch(input, init);
-    void getObserver()?.then((observe) => observe?.(input, init, response));
+    // best-effort: heller ikke en fejl i selve alarmen må nå siden.
+    getObserver()?.then((observe) => observe?.(input, init, response)).catch(() => {});
     return response;
   };
 }
