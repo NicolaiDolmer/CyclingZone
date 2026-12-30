@@ -65,9 +65,11 @@ export function chaseLines(
 export function chaseDetail(
   lines: readonly (ChaseLine & { known?: number | null })[], g: Pick<ReplayGroup, "groupId" | "gapS" | "size" | "riderIds">, km: number, time: number | null = null,
 ): ChaseLine | null {
-  const isNow = (l: ChaseLine & { known?: number | null }) => (time != null && l.known != null ? Math.abs(l.known - time) < 0.006 : l.km === km);
+  const gapFits = (l: ChaseLine) => l.frontGap != null && Math.abs(g.gapS - l.frontGap) < 0.01;
+  // Uden linjens øjeblik er det kun de forreste, der er ved kilometeren: så skal gruppens afstand passe med målingen.
+  const isNow = (l: ChaseLine & { known?: number | null }) => (time != null && l.known != null ? Math.abs(l.known - time) < 0.006 : l.km === km && gapFits(l));
   return lines.find(l => l.role === "chase" && isNow(l) && l.groupId === g.groupId && l.gap &&
-    l.frontGap != null && (time != null || Math.abs(g.gapS - l.frontGap) < 0.01) && l.groupSize === g.size && g.size === g.riderIds.length &&
+    l.frontGap != null && l.groupSize === g.size && g.size === g.riderIds.length &&
     l.riderIds.every(r => g.riderIds.includes(r))) ?? null;
 }
 
