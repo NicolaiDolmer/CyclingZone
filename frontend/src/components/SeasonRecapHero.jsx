@@ -40,10 +40,10 @@ function formatCZ(amount) {
  * @param {number|null} p.divisionSize    antal hold i holdets egen gruppe den sæson; null = ukendt,
  *   så vises placeringen uden antal (#9957)
  * @param {string} [p.groupName]     gruppens navn, fx "2 A" (kun i placeringslinjen)
- * @param {number} p.rank            rank_in_division
+ * @param {number|null} p.rank       rank_in_division
  * @param {"promoted"|"relegated"|"maintained"|null} [p.movement]
- * @param {number} [p.points]
- * @param {number} [p.stageWins]
+ * @param {number|null} [p.points]
+ * @param {number|null} [p.stageWins]
  * @param {number} [p.prizeWon]
  * @param {number} [p.classicWins]  #5390 · sæsonens klassikersejre (endagsløb) for
  *   MIT hold. Vises kun som en 5. statistik-tile når > 0 (se buildRecapStatKeys) —

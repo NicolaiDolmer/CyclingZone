@@ -713,6 +713,7 @@ function makeMandateLifecycleSupabase({
   teams = [],
   riders = [],
   boardMembers = [],
+  users = [],
 } = {}) {
   const state = { mandates: [...mandates], relations: [...relations] };
   let mandateSeq = state.mandates.length;
@@ -767,6 +768,7 @@ function makeMandateLifecycleSupabase({
       if (table === "teams") {
         return { select: () => selectChain(teams) };
       }
+      if (table === "users") return { select: () => selectChain(users) };
       if (table === "riders") {
         // fetchAllRows-formen: .select().eq().order().range() → én fuld side.
         const chain = {
@@ -1125,6 +1127,19 @@ test("#4837 ensureMandateForTeamFormation: nyt hold får relation (confidence 50
   assert.equal(supabase._state.mandates[0].season_id, "s3");
   assert.equal(supabase._state.mandates[0].status, "proposed");
   assert.ok(result.goal_count >= 3 && result.goal_count <= 5, "3-5 mål");
+});
+
+test("#9954 ensureMandateForTeamFormation: fristen følger managerens seneste besøg", async () => {
+  const now = new Date("2027-02-03T12:00:00Z");
+  for (const [users, days] of [
+    [[{ id: "u1", last_seen: "2027-02-03T11:00:00Z" }], 10],
+    [[{ id: "u1", last_seen: "2027-01-01T11:00:00Z" }], 5],
+    [[], 5],
+  ]) {
+    const supabase = formationSupabase({ users, teams: [{ id: "t-new", user_id: "u1", name: "Nyt Hold", division: 3 }] });
+    await ensureMandateForTeamFormation(supabase, { teamId: "t-new", now });
+    assert.equal(supabase._state.mandates[0].auto_accept_deadline, new Date(now.getTime() + days * 86_400_000).toISOString());
+  }
 });
 
 test("#4837 ensureMandateForTeamFormation: idempotent — hold med relation OG mandat røres ikke", async () => {

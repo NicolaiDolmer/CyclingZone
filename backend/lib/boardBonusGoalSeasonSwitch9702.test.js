@@ -277,13 +277,14 @@ test("#9702 underskrives planen, mens accept regner, overskrives de nye mål ikk
   assert.deepEqual(targets, [4, 11, 1]);
 });
 
-test("#9702 gamle mål uden sæson opfører sig som før", async () => {
+test("#10017 gamle mål uden sæson følger ikke med i en ny plan og tæller ikke", async () => {
   const supabase = world();
   const old = { type: "signature_rider", target: 1, source: "bonus_offer", bonus_offer_id: "offer-old" };
   supabase.state.board_profiles[0].current_goals = [...PLAN_GOALS, old];
   await signPlan(supabase, 7);
-  assert.deepEqual(bonusGoalsOnBoard(supabase).map((g) => g.bonus_offer_id), ["offer-old"]);
-  assert.equal(judgedBonusGoals(supabase, 8).length, 1);
+  assert.deepEqual(bonusGoalsOnBoard(supabase), []);
+  supabase.state.board_profiles[0].current_goals = [...PLAN_GOALS, old];
+  assert.equal(judgedBonusGoals(supabase, 7).length, 0);
 });
 
 test("#9702 kan tilbuddets sæson ikke slås op, bruges den aktive sæson som før", async () => {

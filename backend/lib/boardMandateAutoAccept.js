@@ -173,6 +173,21 @@ async function openMeeting({ supabase, mandate, team, now, lastSeenByUserId }) {
   return true;
 }
 
+/** Gem den lange frist, regnet fra mødets start. False, når forslaget er lukket imens. */
+async function extendDeadline({ supabase, mandate, openedAt, now }) {
+  const auto_accept_deadline = new Date(openedAt.getTime() + ACTIVE_PLAYER_THRESHOLDS.AUTO_ACCEPT * DAY_MS).toISOString();
+  const { data, error } = await supabase
+    .from("board_mandates")
+    .update({ auto_accept_deadline, updated_at: now.toISOString() })
+    .eq("id", mandate.id)
+    .eq("status", "proposed")
+    .select("id");
+  if (error) throw new Error(`board_mandates deadline failed: ${error.message}`);
+  if (!data?.length) return false;
+  mandate.auto_accept_deadline = auto_accept_deadline;
+  return true;
+}
+
 const MANDATE_BASE_COLUMNS = "id, team_id, season_id, season_number, proposed_at, auto_accept_deadline";
 
 // #6946 · Dedupe-stemplerne pr. besked-slags. Stemplet står på mandatet, som
@@ -257,6 +272,9 @@ async function processMandateAutoAccept({ supabase, mandate, team, notifyUser, n
   const thresholds = promisedDays >= ACTIVE_PLAYER_THRESHOLDS.AUTO_ACCEPT
     ? ACTIVE_PLAYER_THRESHOLDS
     : resolveThresholds({ last_seen: lastSeenByUserId.get(team.user_id) ?? null }, now);
+  // Siden viser den gemte frist. Den lange gemmes derfor, før en besked lover den.
+  if (thresholds === ACTIVE_PLAYER_THRESHOLDS && !(promisedDays >= thresholds.AUTO_ACCEPT)
+    && !await extendDeadline({ supabase, mandate, openedAt, now })) return result;
   const daysSinceOpen = (now.getTime() - openedAt.getTime()) / DAY_MS;
 
   if (daysSinceOpen >= thresholds.AUTO_ACCEPT) {

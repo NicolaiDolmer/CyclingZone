@@ -61,7 +61,7 @@ function RaceSheetFixed({
             onSwipeDown={onClose}
             className="shrink-0 border-b border-cz-border bg-cz-card px-2 pb-2 pt-1.5"
             handle={<div aria-hidden="true" className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-cz-3/40" />}
-            end={<Button variant="ghost" size="sm" onClick={onClose} aria-label={t("sheet.close")} iconLeft={<XIcon size={16} aria-hidden="true" />} />}
+            end={<Button variant="ghost" size="sm" onClick={closeFrom(onClose)} aria-label={t("sheet.close")} iconLeft={<XIcon size={16} aria-hidden="true" />} />}
           />
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">{children}</div>
         </div>
@@ -69,6 +69,12 @@ function RaceSheetFixed({
     </Portal>
   );
 }
+
+/** Safari giver ikke en knap fokus ved tryk, og så kan spørgsmålet om ugemte ændringer ikke sende tastaturet tilbage hertil. */
+const closeFrom = (onClose: () => void) => (event: { currentTarget: HTMLElement }) => {
+  event.currentTarget.focus({ preventScroll: true });
+  onClose();
+};
 
 // Træk, fokus, Escape og rullelås ejes af den fælles del. `onClose` er en anmodning: siden spørger først
 // ved ugemte ændringer, og arket glider op igen imens.
@@ -90,7 +96,7 @@ function RaceSheetFollowingFinger({ title, raceId, position, onPrev, onNext, onC
           position={position}
           onPrev={onPrev}
           onNext={onNext}
-          end={<Button variant="ghost" size="sm" onClick={onClose} aria-label={t("sheet.close")} iconLeft={<XIcon size={16} aria-hidden="true" />} />}
+          end={<Button variant="ghost" size="sm" onClick={closeFrom(onClose)} aria-label={t("sheet.close")} iconLeft={<XIcon size={16} aria-hidden="true" />} />}
         />
       )}
     >

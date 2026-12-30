@@ -144,7 +144,7 @@ function ownTimes(events: readonly V6ClockEvent[], distanceKm: number) {
  * Motorens regnskab over gruppernes afstande: den skriver kun en afstand, når den har ændret sig, så tier den,
  * gælder den sidste. En gruppe, der er gået op i en anden, er dér, hvor den anden er, og et split i to halvdele er
  * én gruppe, når stykket er kørt. Spørg om stederne i rutens rækkefølge. here: skrevet på stedet. gapOf: null, når
- * gruppen aldrig er skrevet. isHere: er afstanden skrevet på stedet?
+ * gruppen aldrig er skrevet. isHere: er afstanden skrevet på stedet? isSame: er de to navne samme gruppe?
  */
 function ledger(events: readonly V6ClockEvent[], distanceKm: number, winnerTime: number) {
   const log = events.filter((e) => e.type === "gap_update" || e.type === "group_merged" || e.params?.own_line)
@@ -175,8 +175,22 @@ function ledger(events: readonly V6ClockEvent[], distanceKm: number, winnerTime:
       const into = here.has(id) || seen > joined.size ? undefined : joined.get(id);
       return into ? nameOf(into, seen + 1) : id;
     };
-    return { here, gapOf: (id: string) => here.get(nameOf(id)) ?? last.get(nameOf(id)) ?? null, isHere: (id: string) => here.has(nameOf(id)) };
+    return { here, gapOf: (id: string) => here.get(nameOf(id)) ?? last.get(nameOf(id)) ?? null, isHere: (id: string) => here.has(nameOf(id)),
+      isSame: (a: string, b: string) => nameOf(a) === nameOf(b) };
   };
+}
+
+/**
+ * Gruppen lige foran på listen, og hvor længe siden den kørte forbi det sted, hvor gruppen er nu. Det er ikke forskellen
+ * mellem de to tal på listen: de er målt hver sit sted. null = fører selv, eller loggen kender ikke afstanden.
+ */
+export function groupAhead(g: ReplayGroup, rows: readonly ReplayGroup[]): { group: ReplayGroup; gapS: number } | null {
+  if (g.front || g.unmeasured || g.km == null) return null;
+  const group = rows.filter((x) => x !== g && (x.front || x.gapS < g.gapS)).sort((x, y) => Number(x.front) - Number(y.front) || y.gapS - x.gapS)[0];
+  if (!group || group.unmeasured || (group.km == null && !group.front)) return null;
+  const gapS = g.behind?.get(group.groupId);
+  // Kører de lige op, er der ingen afstand at fortælle. Er der længere til gruppen lige foran end til fronten, modsiger målingerne hinanden.
+  return gapS == null || gapS < 0.5 || gapS > g.gapS ? null : { group, gapS };
 }
 
 export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | null | undefined): V6FilmClock | null {
@@ -205,6 +219,8 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   // Historien lader en unavngiven rest blive tilbage, når loggens samling ikke nævner alle. Måler loggen
   // aldrig gruppen igen, er den gået op i den anden.
   const lives = (id: string, km: number) => times.passages.get(id)?.some((p) => p.km > km + SAME_PLACE_KM);
+  /** Mangler gruppen hos historien, er den der kun, hvis loggen nævner den igen. Styrter eller udgår de sidste i den, opløser motoren den uden et ord. */
+  const isNamedAfter = (id: string, km: number) => lives(id, km) || times.merges.some((m) => m.id === id && m.km > km + EPS);
   const spans = (story.group_spans ?? []).filter((s) => s.to_km == null || s.to_km >= s.from_km - EPS).map((s) => {
     const end = times.merges.find((m) => m.id === s.group_id && m.km >= s.from_km - EPS && m.km < D - SAME_PLACE_KM && !lives(m.id, m.km));
     return end && (s.to_km == null || s.to_km > end.km + SAME_PLACE_KM) ? { ...s, to_km: round2(end.km), into_group_id: end.into } : s;
@@ -258,15 +274,17 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   const crashed = (track: Track, km: number) => (crashes.get(track) ?? Infinity) <= km + EPS;
   let ledBy: Track | null = null;
   for (const { km, groups } of checkpoints) {
-    const { here, gapOf, isHere } = read(km);
+    const { here, gapOf, isHere, isSame } = read(km);
     // En gruppe, der først samles med en anden på målstregen, er der stadig, og ankomsten er dens egen måling.
     const alive = tracks.filter((t) => t.from < km - EPS && (t.to == null || t.to > km + EPS || (km > D - SAME_PLACE_KM && t.to > km - EPS)));
     const listed = groups?.flatMap((g) => {
       const track = trackOf(g.group_id, km) ?? newTrack({ group_id: g.group_id, from_km: km, to_km: null, source_group_id: null, into_group_id: null, rider_ids: g.rider_ids });
-      return track.id === g.group_id ? [track] : [];
+      // Historien kan kalde gruppen ved navnet på en, der er gået op i den. Er dens egen afstand skrevet, er den her.
+      return track.id === g.group_id || gapOf(track.id) != null ? [track] : [];
     });
-    // På stregen kan historien allerede have delt en gruppe efter ankomst. Loggens egen ankomst viser, at den er der.
-    const arrived = alive.filter((t) => km > D - 2 * BEFORE_LINE_KM && here.has(t.id));
+    // Historien kan mangle en gruppe på stedet: den har delt den efter ankomst, eller loggen nævner rytterne i to
+    // grupper på samme stykke. Loggens egen måling viser, at den er der.
+    const arrived = alive.filter((t) => here.has(t.id));
     const present = [...new Set(listed ? [...listed, ...arrived] : alive)].filter((t) => !crashed(t, km));
     const gaps = new Map<Track, number>(), fresh: Track[] = [];
     for (const track of present) {
@@ -279,11 +297,13 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
     if (!zero.length) {
       // Ellers har motoren ikke skrevet fronten. En ny gruppe skriver den altid ved det første målested, medmindre den
       // fører, så det er den, der selv kørte væk (eller feltet fra start). Er der ingen, er det den tavse, der førte
-      // ved det forrige eller har hentet den, eller den nærmeste.
+      // ved det forrige eller har hentet den, også når historien har flyttet rytterne ud af den, eller den nærmeste.
       const quiet = [...gaps.keys()].filter((t) => !isHere(t.id)).sort((x, y) => (gaps.get(x) as number) - (gaps.get(y) as number));
       const same = trackOf(ledBy?.id ?? null, km, true);
-      first = fresh.find((t) => t.attack || t.from < EPS) ?? quiet.find((t) => t === same) ?? quiet[0] ?? null;
-      if (first) gaps.set(first, 0);
+      const unseen = same && isNamedAfter(same.id, km) && alive.includes(same) && !present.includes(same) && !crashed(same, km) ? same : null;
+      first = fresh.find((t) => t.attack || t.from < EPS) ?? quiet.find((t) => t === same) ?? unseen ?? quiet[0] ?? null;
+      // Historien kan have både den, der fører, og en gruppe, der er gået op i den. Så er de samme sted.
+      if (first) for (const track of [first, ...gaps.keys()]) if (isSame(track.id, first.id)) gaps.set(track, 0);
     }
     ledBy = first;
     measures.push({ km, gaps, first });
@@ -527,10 +547,19 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
     return found;
   };
   const kmAt = (time: number) => leaderKmAt(front, time);
-  /** Er alle grupper, loggen kender, skrevet bag fronten før eller efter km, ved den ikke, hvem der fører dér. */
-  const knowsLeader = (km: number) => {
-    const next = measures.findIndex((m) => m.km > km + EPS);
-    return [measures[(next < 0 ? measures.length : next) - 1], measures[next]].every((m) => !m || m.first);
+  /**
+   * Er alle grupper, loggen kender, skrevet bag fronten før eller efter stedet, ved den ikke, hvem der fører dér. Har
+   * historien flyttet rytterne ud af den, der førte sidst, er den på vejen, men ikke på listen. Så fører ingen af de
+   * andre, heller ikke en, der lige er kørt fra den. Er ingen ved fronten, gælder det samme for den, der fører næste gang.
+   */
+  const knowsLeader = (time: number, nearest: number, shown: readonly Track[]) => {
+    const km = kmAt(time), next = measures.findIndex((m) => m.km > km + EPS);
+    const before = measures[(next < 0 ? measures.length : next) - 1], after = measures[next];
+    const isHidden = (t: Track | null | undefined) => t != null && !shown.includes(t) && t.from < km + EPS && (t.start ?? -Infinity) < time - TIME_EPS && (t.to ?? Infinity) > km + EPS
+      && isNamedAfter(t.id, Math.min(km, (D as number) - 2 * SAME_PLACE_KM)); // på stregen gælder det, der blev skrevet lige før
+    // På stregen deler historien grupperne efter ankomst. Dér er den, der er kommet i mål sammen med vinderen, stadig den første.
+    if (isHidden(before?.first) && (nearest >= 0.5 || km < (D as number) - SAME_PLACE_KM)) return false;
+    return nearest < 0.5 || (!isHidden(after?.first) && [before, after].every((m) => !m || m.first));
   };
   const gapOf = (track: Track, time: number) => {
     const line = lineOf(track);
@@ -538,6 +567,26 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
     // I mål går uret ikke videre for gruppen: så er afstanden den, den kom i mål med.
     const end = line.at(-1), home = end && end.km >= (D as number) - EPS && end.time < time ? end.time : time;
     return { km, gap: Math.max(0, home - timeOn(front, km)) };
+  };
+
+  /** Hvor langt gruppen er efter en anden på gruppens eget sted. Er den anden først blevet til længere fremme, er det den, den kom fra. */
+  const behindOf = (track: Track, other: Track, km: number, gap: number): number | null => {
+    const seen = new Set<Track>([track]);
+    /** Stedet, hvor de skiltes. Derhen kørte de sammen, så gruppens senere målinger gælder ikke for den, der kørte. */
+    let parted: Known | null = null;
+    for (let t: Track | null = other; t && !seen.has(t); t = trackOf(t.source, km)) {
+      seen.add(t);
+      if (isLoose(t, km)) return null;
+      let there = gapAt(t, km);
+      const before = t.known.findLast((p) => p.km <= km + EPS);
+      if (before && parted && parted.km > km && !t.known.some((p) => p.km > km + EPS && p.km < (parted as Known).km - EPS)) {
+        there = before.gap + ((parted.gap - before.gap) * (km - before.km)) / (parted.km - before.km);
+      }
+      // Få tiendedele foran er afrunding: så kører de lige op.
+      if (there != null) return gap - there > -0.5 ? Math.max(0, gap - there) : null;
+      parted = t.known[0] ?? null;
+    }
+    return null;
   };
 
   return {
@@ -575,14 +624,26 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
       const nearest = Math.min(...candidates.map((row) => row.gap));
       // Samme sted: den, der er foran om lidt, fører. Kan loggen ikke afgøre det, fører den, der kørte væk.
       const soon = new Map(candidates.filter((row) => row.gap - nearest < 0.05).map((row) => [row, gapOf(row.track, time + 20).gap]));
-      const known = nearest < 0.5 || knowsLeader(kmAt(time));
+      const known = knowsLeader(time, nearest, rows.map((row) => row.track));
       const first = known ? nearest : 0;
       const leader = !known ? null : [...soon].sort((x, y) => (Math.abs(x[1] - y[1]) < 0.05 ? 0 : x[1] - y[1]) || Number(y[0].track.attack) - Number(x[0].track.attack) || (y[0].size ?? 0) - (x[0].size ?? 0))[0][0];
       const main = mainGroupId(rows.map((row) => ({ group_id: row.track.id, size: row.size, includes_rest: row.track === rest, gap_s: row.gap - first })));
+      /**
+       * Afstanden til den, der fører nu. Uret måler til den, der førte, da fronten var på stedet, og føringen kan være
+       * skiftet siden. Kender loggen ikke afstanden til den nye, er det urets egen.
+       */
+      const toLeader = (row: (typeof rows)[number]): number => {
+        const now = leader ? behindOf(row.track, leader.track, row.km, row.gap) : null;
+        return now ?? Math.max(0, row.gap - first);
+      };
       return rows.map((row): ReplayGroup => ({
-        groupId: row.track.id, km: row.km, gapS: row === leader ? 0 : Math.max(0, row.gap - first), size: row.size, front: row === leader,
+        groupId: row.track.id, km: row.km, gapS: row === leader ? 0 : toLeader(row), size: row.size, front: row === leader,
         peloton: row.track.id === main, mine: row.mine, riderIds: row.ids, includesRest: row.track === rest,
         unmeasured: row !== leader && isLoose(row.track, row.km),
+        behind: new Map(rows.flatMap((other) => {
+          const gap = other !== row ? behindOf(row.track, other.track, row.km, row.gap) : null;
+          return gap == null ? [] : [[other.track.id, gap] as const];
+        })),
       })).sort((x, y) => Number(y.front) - Number(x.front) || x.gapS - y.gapS || x.groupId.localeCompare(y.groupId));
     },
   };

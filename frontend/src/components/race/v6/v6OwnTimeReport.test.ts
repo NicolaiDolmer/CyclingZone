@@ -96,6 +96,31 @@ test("grupper med samme årsag inden for to minutter er én linje, der vokser", 
   assert.equal(splits(4622)[0].id, splits(4672)[0].id, "samme linje, så fokus bliver stående");
 });
 
+test("et tryk på en samlet linje viser alle de grupper, linjen fortalte om", () => {
+  // Fronten er på km 65 kl. 5850. Loggen har stemplet de to delinger lige før, den sidste først. Linjen siger, hvornår løbet er der.
+  const split = (group: string, rider: string, exact_km: number, exact_time: number): V6ClockEvent => ({ km: 80, type: "peloton_splits", params: { group_id: group, source_group_id: "peloton-0", rider_ids: [rider], cause: "climb_deficit", gap_seconds: 10, exact_km, exact_time } });
+  const log = (first: V6ClockEvent, second: V6ClockEvent): V6ClockEvent[] => [
+    { km: 0, type: "stage_start", params: { field_count: 20, distance_km: 100, profile_type: "mountain", exact_km: 0, exact_time: 0 } },
+    { km: 65, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 65, exact_time: 5850 } },
+    first, second,
+    { km: 80, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 80, exact_time: 7200 } },
+    { km: 100, type: "finish", params: { exact_km: 100, exact_time: 9000 } },
+  ];
+  for (const [name, events, time] of [
+    ["samme sted", log(split("g-1", "p1", 65, 5849), split("g-2", "p2", 65, 5846)), 5850],
+    // Er den senere delt før den tidligere, modsiger loggen sig selv, og så står der ingen tid.
+    ["loggen modsiger sig selv", log(split("g-1", "p1", 64.99, 5849.05), split("g-2", "p2", 65, 5846)), null],
+  ] as const) {
+    const film = reportOf(events);
+    const [line] = only(film.report.at(100, Infinity), "split").map(story);
+    assert.equal(line.count, 2, name);
+    const to = film.report.film(line as unknown as V6OwnTimeLine);
+    const [clicked] = only(film.report.at(to.km, to.known_time as number), "split").map(story);
+    assert.equal(clicked.count, 2, `${name}: et tryk må ikke gøre linjen mindre`);
+    assert.equal(clicked.time, time, `${name}: tiden på linjen er uret efter et tryk`);
+  }
+});
+
 test("dine rytteres grupper får hver årsag sin linje, og en gruppe uden dokumenteret årsag får ingen forklaring", () => {
   const near = { source_group_id: "peloton-0", rider_ids: ["p3"], exact_time: 4632 };
   const causes = (second: Record<string, unknown>) => only(shownAt(reportOf(twoPlaces({ second: { ...near, ...second } }), ["p1", "p3"]), 5000), "split")
@@ -308,9 +333,10 @@ test("bliver to af dine sat af udbruddet af hver sin grund, står den enes årsa
     km: 60, type, params: { group_id, source_group_id: "breakaway-0", rider_ids: [rider], cause, gap_seconds: 40, exact_km, exact_time: exact_km * 90 },
   }));
   const [start, formed, front, field, ...rest] = twoPlaces().filter((e) => !JSON.stringify(e).includes("chase-900") && !JSON.stringify(e).includes("gruppetto"));
-  const film = reportOf([start, { ...formed, params: { ...formed.params, rider_ids: ["b1", "b2", "b3"] } }, front, field, ...drop("chase-1000", "b2", "climb_deficit", 50), ...drop("chase-1001", "b3", "wprime_depleted", 51), ...rest], ["b2", "b3"]);
-  const dropped = (time: number) => only(shownAt(film, time), "dropped").map(story).map((l) => [l.count, l.reason]);
-  assert.deepEqual([dropped(4500), dropped(4590)], [[[1, "climb_deficit"]], [[2, null]]]);
+  const film = (second: number) => reportOf([start, { ...formed, params: { ...formed.params, rider_ids: ["b1", "b2", "b3"] } }, front, field, ...drop("chase-1000", "b2", "climb_deficit", 50), ...drop("chase-1001", "b3", "wprime_depleted", second), ...rest], ["b2", "b3"]);
+  const dropped = (second: number, time: number) => only(shownAt(film(second), time), "dropped").map(story).map((l) => [l.count, l.reason]);
+  assert.deepEqual([dropped(50.4, 4500), dropped(50.4, 4590)], [[[1, "climb_deficit"]], [[2, null]]], "samme sted: én linje uden årsag");
+  assert.deepEqual(dropped(51, 4590), [[1, "climb_deficit"], [1, "wprime_depleted"]], "en kilometer fra hinanden: hver sin linje og sin årsag");
 });
 
 test("den, der først blev hentet og så sat, får sin egen linje, også når andre blev sat kort før", () => {
@@ -363,6 +389,21 @@ test("angrebets linje beholder sin egen årsag og får sin egen tid", () => {
   assert.equal(report.at(72, 6609.9).some((l) => l.id === dropped.id), false);
 });
 
+test("holder et angreb hjem, står rytterens egen måltid på linjen, også når afstanden først kendes senere", () => {
+  const events = twoPlaces();
+  const at = (group_id: string, gap_seconds: number): V6ClockEvent => ({ km: 100, type: "gap_update", params: { group_id, gap_seconds, exact_km: 100, exact_time: 9000 + gap_seconds } });
+  events.splice(-1, 0, { km: 80, type: "attack_story", params: { phase: "started", rider_id: "p3", exact_km: 66, exact_time: 6060, reference_group_id: "peloton-0", group_id: "solo-1" } },
+    at("solo-1", 100), at("peloton-0", 130));
+  const { clock } = reportOf(events);
+  const attacks = attackStoryLines8045(attackStory8045(events, { timelineVersion: 2, climbs: null, distanceKm: 100 })).map((l) => ({ ...l, mineIds: [] })) as AttackStoryLine[];
+  const held = attacks.find((l) => l.phase === "held") as AttackStoryLine;
+  assert.deepEqual([held?.km, held?.time, held?.known_time], [100, 9100, 9130], "prøven har et angreb, der holder hjem");
+  const report = v6OwnTimeReport(attacks, clock, events, 100);
+  const shown = report.at(100, Infinity).find((l) => l.id === held.id) as V6OwnTimeLine & { time: number | null };
+  assert.deepEqual([shown.time, shown.known], [9100, 9130]);
+  assert.equal(report.at(100, 9129).some((l) => l.id === held.id), false, "afstanden er ikke målt endnu");
+});
+
 test("et tryk på en linje med tid finder gruppen, hændelsen handler om, dér hvor den skete", () => {
   const film = reportOf(twoPlaces(), ["p1", "p5"], { splits: true });
   const marked = (line: V6OwnTimeLine) => {
@@ -391,9 +432,14 @@ test("et tryk på vinderen viser løbet i mål, også det, der skete efter vinde
   const events = twoPlaces({ second: { rider_ids: ["p5", "p6"] } });
   events.splice(-1, 0, late);
   const { report } = reportOf(events, ["p5"]);
-  const finish = report.at(100, Infinity).at(-1) as V6OwnTimeLine;
+  const home = report.at(100, Infinity), finish = home.find((l) => l.kind === "finish") as V6OwnTimeLine;
   assert.deepEqual([finish.kind, finish.time], ["finish", 9000]);
-  assert.deepEqual(report.film(finish), { km: 100, known_time: null }, "målets tid skjuler ikke de linjer, der står over den");
+  assert.deepEqual(report.film(finish), { km: 100, known_time: null }, "målets tid skjuler ikke det, der kom efter den");
+  // Vinderen er først i mål. Gruppen delte sig efter vinderens tid, og linjen siger, hvor langt den havde hjem.
+  assert.deepEqual(home.slice(-2).map((l) => [l.kind, l.race]), [
+    ["finish", { km: 100, joined: false, atKm: null, behindKm: null, measured: true, home: true }],
+    ["split", { km: 100, joined: true, atKm: 97, behindKm: 3, measured: false, home: true }],
+  ]);
   assert.equal(report.at(100, 9000).some((l) => l.km === 97), false, "gruppen er der først mere end elleve minutter efter vinderen");
   assert.equal(report.at(100, Infinity).some((l) => l.km === 97), true);
 });
@@ -552,6 +598,19 @@ test("der er mere, så længe en gruppe længere tilbage mangler at nå stedet",
   assert.deepEqual([4650, 4680].map((time) => [split.at(50, time).map(story).map((l) => l.count), split.more(50, time)]), [[[1], true], [[2], false]]);
 });
 
+test("filmen kan gå fra melding til melding efter vinderen, til alt er fortalt", () => {
+  const late = (group_id: string, source_group_id: string, rider: string, exact_time: number): V6ClockEvent =>
+    ({ km: 99, type: "peloton_splits", params: { group_id, source_group_id, rider_ids: [rider], cause: "wprime_depleted", gap_seconds: 20, exact_km: 99, exact_time } });
+  const events = twoPlaces();
+  events.splice(-1, 0, late("gruppetto-1002", "peloton-0", "p2", 9050), late("gruppetto-1003", "chase-900", "p6", 9640));
+  const { report } = reportOf(events, ["p2", "p6"]);
+  const winner = 9000, first = report.next(winner), second = report.next(first?.known_time as number);
+  assert.deepEqual([first, second].map((c) => [c?.km, c?.known_time]), [[100, 9050], [100, 9640]]);
+  assert.ok(report.at(100, 9050).some((l) => l.id === first?.id), "linjen, der er nået, står i referatet");
+  assert.equal(report.more(100, 9640), false);
+  assert.equal(report.next(9640), null);
+});
+
 test("kapitlerne begynder, når udbruddet bliver til, og når det bliver hentet", () => {
   const events = twoPlaces();
   events.splice(-1, 0, { km: 90, type: "breakaway_caught", params: { group_id: "breakaway-0", chase_group_id: "peloton-0", rider_ids: ["b1", "b2"], exact_km: 80, exact_time: 7300 } },
@@ -578,7 +637,7 @@ test("bliver et udbrud hentet i to dele med samme årsag, har hver linje sin år
   const caught = (km: number, time: number, group: string, rider: string): V6ClockEvent[] => [
     { km, type: "breakaway_caught", params: { group_id: group, rider_ids: [rider], exact_km: km, exact_time: time } },
     { km, type: "group_merged", params: { group_id: group, into_group_id: "peloton-0", rider_ids: [rider], exact_km: km, exact_time: time } }];
-  const causesWhen = (lastTime: number) => {
+  const causesWhen = (lastTime: number, lastKm = 71.5) => {
     const events: V6ClockEvent[] = [
       { km: 0, type: "stage_start", params: { field_count: 20, distance_km: 100, profile_type: "hilly", exact_km: 0, exact_time: 0 } },
       { km: 10, type: "breakaway_formed", params: { group_id: "breakaway-0", rider_ids: ["b1", "b2"], exact_km: 10, exact_time: 900 } },
@@ -586,7 +645,7 @@ test("bliver et udbrud hentet i to dele med samme årsag, har hver linje sin år
       { km: 40, type: "gap_update", params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: 40, exact_time: 3600 } },
       { km: 40, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 120, exact_km: 40, exact_time: 3720 } },
       { km: 60, type: "peloton_splits", params: { group_id: "chase-1500", source_group_id: "breakaway-0", rider_ids: ["b2"], cause: "wprime_depleted", gap_seconds: 60, exact_km: 50, exact_time: 4560 } },
-      ...caught(70, 6300, "chase-1500", "b2"), ...caught(71.5, lastTime, "breakaway-0", "b1"),
+      ...caught(70, 6300, "chase-1500", "b2"), ...caught(lastKm, lastTime, "breakaway-0", "b1"),
       { km: 100, type: "finish", params: { exact_km: 100, exact_time: 9000 } },
     ];
     const film = reportOf(events);
@@ -594,7 +653,8 @@ test("bliver et udbrud hentet i to dele med samme årsag, har hver linje sin år
     return only(shownAt(film, 9000), "caught").map(story).map((l) => [l.km, l.narratives?.map((n) => n.key)]);
   };
   assert.deepEqual(causesWhen(6500), [[70, ["cause.gc_threat"]], [71.5, ["cause.gc_threat"]]], "længe imellem: to linjer");
-  assert.deepEqual(causesWhen(6400), [[71.5, ["cause.gc_threat"]]], "tæt på hinanden: én linje");
+  assert.deepEqual(causesWhen(6400), [[70, ["cause.gc_threat"]], [71.5, ["cause.gc_threat"]]], "hver sit sted: to linjer, for en linje siger kun ét sted");
+  assert.deepEqual(causesWhen(6400, 70.4), [[70.4, ["cause.gc_threat"]]], "tæt på hinanden: én linje");
 });
 
 test("en top hører til frontens ur, og angrebet på stigningen har sin egen tid", () => {
@@ -691,4 +751,99 @@ test("#8824: en føring i jagten står i filmen, når hjælperne selv er forbi, 
   assert.deepEqual(told(5401), [["defend", null, null]], "ingen opdigtet tid");
   assert.deepEqual(told(6119), [["defend", null, null]], "fronten er forbi, men jagtgruppen er ikke fremme");
   assert.deepEqual(told(6121), [["defend", null, null], ["chase", 6120, 6120]]);
+});
+
+test("sted og tid på en linje er løbets: de forreste er længere fremme, når gruppen bagved deler sig", () => {
+  const film = reportOf(twoPlaces(), ["p1", "p5"]);
+  const lines = only(film.report.at(100, Infinity), "split").filter((l) => l.km === 50);
+  assert.deepEqual(lines.map((l) => l.time), [4622, 5222], "to grupper på samme sted, ti minutter fra hinanden");
+  for (const line of lines) {
+    assert.equal(line.race.km, Math.round(film.clock.kmAt(line.time as number) * 10) / 10, "det samme sted, som filmen står ved efter et tryk");
+    assert.equal(line.race.atKm, 50, "linjen siger, hvor det skete");
+    assert.equal(line.race.behindKm, Math.round((line.race.km - 50) * 10) / 10, "de tre tal på linjen passer sammen");
+  }
+  assert.ok(lines[0].race.km > 50 && lines[1].race.km > lines[0].race.km);
+});
+
+test("en afstand mellem to grupper siger, hvor den er målt. Kender loggen ikke hullet, siger den ikke, at den er bag de forreste", () => {
+  const { clock } = reportOf(twoPlaces());
+  const at = (phase: AttackStoryLine["phase"]) => ({ id: phase, kind: "attackStory", phase, km: 50, kmTo: null, time: 5222, rider_ids: ["p5"], mineIds: [] }) as unknown as AttackStoryLine;
+  const lines = v6OwnTimeReport([at("started"), at("caught"), at("held"), at("checkpoint")], clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);
+  const race = new Map(lines.map((l) => [(l as unknown as AttackStoryLine).phase, l.race]));
+  for (const phase of ["started", "caught"] as const) assert.deepEqual([race.get(phase)?.atKm, race.get(phase)?.behindKm, race.get(phase)?.measured], [50, 8, false]);
+  for (const phase of ["held", "checkpoint"] as const) assert.deepEqual([race.get(phase)?.atKm, race.get(phase)?.behindKm, race.get(phase)?.measured], [50, null, true]);
+  // Hos de forreste er linjens kilometer stedet, og der står intet ekstra.
+  const [formed] = only(reportOf(twoPlaces()).report.at(100, Infinity), "formed");
+  assert.deepEqual([formed.race.atKm, formed.race.behindKm], [null, null]);
+});
+
+test("er begge grupper i en målt afstand langt bag de forreste, siger linjen det", () => {
+  // Fronten er på km 50 ved 4500. Den bageste gruppe er der ved 5222, ti minutter efter.
+  const held = (gap_seconds: number | null) => attacksAt({ phase: "held", km: 50, time: 5222, gap_seconds })[0].race;
+  const near = held(20);
+  assert.deepEqual([near.measured, near.atKm, near.behindKm], [true, 50, 8], "gruppen foran var der tyve sekunder før, også længe efter fronten");
+  // Var gruppen foran selv de forreste, er de ikke otte kilometer bag nogen.
+  assert.deepEqual([held(722).behindKm, held(700).behindKm, held(null).behindKm], [null, null, null]);
+});
+
+test("bliver et udbrud til længere tilbage end de forreste, siger linjen også dér, hvor det skete", () => {
+  const events = twoPlaces();
+  events.splice(6, 0, { km: 50, type: "breakaway_formed", params: { group_id: "breakaway-1", rider_ids: ["p8", "p9"], reformation: true, exact_km: 45, exact_time: 4350 } });
+  const formed = only(reportOf(events).report.at(100, Infinity), "formed").find((l) => story(l).riderIds.includes("p8"));
+  assert.ok(formed);
+  assert.deepEqual([formed.race.atKm, formed.race.measured, formed.race.behindKm], [45, false, Math.round((formed.race.km - 45) * 10) / 10]);
+  assert.ok(formed.race.km > 46);
+});
+
+test("under en kilometer bag de forreste siger linjen stadig, hvor det skete", () => {
+  const [near] = attacksAt({ phase: "caught", km: 50, time: 4545 }), [level] = attacksAt({ phase: "caught", km: 50, time: 4500 });
+  assert.deepEqual([near.race.km, near.race.atKm, near.race.behindKm], [50.5, 50, null]);
+  assert.deepEqual([level.race.km, level.race.atKm], [50, null]);
+});
+
+/** Løsthængende angrebslinjer på det samme løb: kun sted og tid betyder noget. */
+const attacksAt = (...told: { phase: AttackStoryLine["phase"]; km: number; time: number | null; known_time?: number; gap_seconds?: number | null }[]) => {
+  const { clock } = reportOf(twoPlaces());
+  const lines = told.map((t, i) => ({ id: `a${i}`, kind: "attackStory", kmTo: null, rider_ids: ["p5"], mineIds: [], ...t }) as unknown as AttackStoryLine);
+  return v6OwnTimeReport(lines, clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);
+};
+
+test("en linje uden tid siger, hvor det skete, men ikke hvor langt bagude: stedet er loggens, afstanden ville være filmens eget skøn", () => {
+  // Gruppens egne målinger modsiger loggens tid. Filmen skønner, at den er der ti minutter efter fronten.
+  const film = reportOf(twoPlaces({ second: { exact_time: 4550 } }), ["p5"]);
+  const [line] = only(film.report.at(100, Infinity), "split").filter((l) => l.km === 50 && l.mineIds.length);
+  assert.equal(line.time, null);
+  assert.ok(film.report.film(line).km - 50 > 1, "prøven har en front, der er langt fremme");
+  assert.deepEqual([line.race.atKm, line.race.behindKm], [50, null]);
+});
+
+test("tiden går heller ikke tilbage, når loggen er et par sekunder foran fronten: den er tidligst, når fronten er der", () => {
+  const lines = attacksAt({ phase: "started", km: 54.94, time: 4953 }, { phase: "started", km: 55.06, time: 4951 });
+  assert.deepEqual(lines.map((l) => l.race.km), [55, 55.1]);
+  assert.ok((lines[1].time as number) >= (lines[0].time as number), `${lines.map((l) => l.time)}`);
+});
+
+test("i mål står linjerne efter den tid, de viser, også når den enes afstand først blev kendt senere", () => {
+  const lines = attacksAt({ phase: "caught", km: 100, time: 9115 }, { phase: "held", km: 100, time: 9100, known_time: 9130 });
+  assert.deepEqual(lines.map((l) => l.time), [9100, 9115]);
+});
+
+test("vinderen står efter toppen og det, der skete senest samtidig med ham, og før det, der skete efter", () => {
+  // Toppen er mål. b1 vinder på 2:30:00, p5's angreb holder også til kl. 2:30:00, og p6 kommer ni sekunder efter.
+  const events = twoPlaces();
+  events.splice(-1, 0, { km: 100, type: "kom_passage", params: { name: "Col de Test", category: "1", top: [{ rider_id: "b1", points: 10 }], exact_km: 100, exact_time: 9000 } });
+  const { clock, report } = reportOf(events, [], { splits: true });
+  const home = report.at(100, Infinity).filter((l) => l.race.km === 100);
+  assert.deepEqual(home.map((l) => l.kind), ["splitTime", "finish"]);
+  const held = (id: string, time: number) => ({ id, kind: "attackStory", phase: "held", at: "finish", km: 100, kmTo: null, time, known_time: 9130, rider_ids: [id], mineIds: [] }) as unknown as AttackStoryLine;
+  const winner = home.at(-1) as V6OwnTimeLine;
+  const all = v6OwnTimeReport([held("p6", 9009), winner, held("b1", 9000.3)], clock, events, 100).at(100, Infinity);
+  assert.deepEqual(all.map((l) => l.id), ["b1", winner.id, "p6"], "uret går aldrig tilbage");
+});
+
+test("en jagtlinje siger, at hullet er målt dér, og en reaktion, at den skete dér", () => {
+  const { clock } = reportOf(twoPlaces());
+  const turn = (role: string) => ({ id: role, kind: "chase8824", role, km: 50, known_time: 4622, mineIds: [], riderIds: ["p1"], names: ["P"] }) as never;
+  const lines = v6OwnTimeReport([turn("chase"), turn("defend"), turn("reaction")], clock, twoPlaces(), 100).at(100, Infinity);
+  assert.deepEqual(lines.map((l) => [l.id, l.time, l.race.atKm, l.race.measured]), [["chase", 4622, 50, true], ["defend", 4622, 50, false], ["reaction", 4622, 50, false]]);
 });

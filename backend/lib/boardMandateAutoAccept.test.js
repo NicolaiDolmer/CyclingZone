@@ -849,3 +849,37 @@ test("#9954 lovet 10 dage: bestyrelsen skriver ikke under før fristen, selv om 
   await processMandateAutoAcceptCron({ supabase, notifyUser, now: at(10) });
   assert.equal(supabase._state.mandates[0].status, "active");
 });
+
+// Forslag midt i en åben sæson (nyt eller optøet hold) skrives med den korte frist.
+test("#9954 forslag midt i sæsonen: den frist, beskeden lover, er også den gemte, og den holder", async () => {
+  const opened = new Date("2027-02-03T12:00:00Z").getTime();
+  const at = (days) => new Date(opened + days * 86_400_000);
+  const deadline = (supabase) => supabase._state.mandates[0].auto_accept_deadline;
+  for (const [lastSeenDaysBefore, promised] of [[13, 10], [null, 5]]) {
+    const supabase = meetingWorld({
+      mandate: { proposed_at: at(0).toISOString(), auto_accept_deadline: at(5).toISOString() },
+      lastSeen: lastSeenDaysBefore == null ? null : at(-lastSeenDaysBefore).toISOString(),
+    });
+    const notified = [];
+    const run = (days) => processMandateAutoAcceptCron({ supabase, notifyUser: makeNotifyUser(notified), now: at(days) });
+    await run(0.02);
+    assert.equal(notified[0].metadata.messageParams.days, promised);
+    assert.equal(deadline(supabase), at(promised).toISOString());
+    // Spilleren kommer ikke tilbage. Efter dag 1 tæller han ikke længere som aktiv.
+    for (const day of [4, promised - 0.1]) await run(day);
+    assert.equal(supabase._state.mandates[0].status, "proposed", `underskrevet før dag ${promised}`);
+    await run(promised);
+    assert.equal(supabase._state.mandates[0].status, "active");
+  }
+});
+
+test("#9954 spilleren kommer tilbage efter en kort frist: den lange gemmes, og påmindelsen passer med siden", async () => {
+  const opened = new Date("2027-02-03T12:00:00Z").getTime();
+  const at = (days) => new Date(opened + days * 86_400_000);
+  const supabase = meetingWorld({ mandate: { proposed_at: at(0).toISOString(), auto_accept_deadline: at(5).toISOString(), opened_notified_at: at(0).toISOString() }, lastSeen: at(4).toISOString() });
+  const notified = [];
+  await processMandateAutoAcceptCron({ supabase, notifyUser: makeNotifyUser(notified), now: at(5) });
+  assert.equal(supabase._state.mandates[0].status, "proposed");
+  assert.equal(supabase._state.mandates[0].auto_accept_deadline, at(10).toISOString());
+  assert.equal(notified[0].metadata.messageParams.daysLeft, 5);
+});

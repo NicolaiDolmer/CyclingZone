@@ -184,7 +184,7 @@ async function addSeasonStartWorld(db, leaving) {
     UPDATE seasons SET status = CASE WHEN number = 5 THEN 'active' ELSE 'upcoming' END;
     ALTER TABLE teams ADD is_ai boolean DEFAULT false, ADD is_bank boolean DEFAULT false,
       ADD is_frozen boolean DEFAULT false, ADD is_test_account boolean DEFAULT false,
-      ADD parked_at timestamptz, ADD sponsor_income integer, ADD league_division_id integer DEFAULT 20,
+      ADD parked_at timestamptz, ADD next_season_signup_at timestamptz, ADD sponsor_income integer, ADD league_division_id integer DEFAULT 20,
       ADD debt_breach_season_id uuid;
     ALTER TABLE riders ADD firstname text, ADD lastname text, ADD birthdate date DEFAULT '2006-01-01',
       ADD is_retired boolean DEFAULT false, ADD is_u25 boolean DEFAULT true, ADD squad text DEFAULT 'senior',

@@ -3,6 +3,12 @@
   "meta": "Un reproductor · la ruta es la línea de tiempo",
   "play": "Reproducir",
   "notTimed": "Sin medir",
+  "restNotTimed": "{groups, plural, one {# grupo más} other {# grupos más}} · {riders, plural, one {# ciclista} other {# ciclistas}} · Sin medir",
+  "restPartlyTimed": "{groups, plural, one {# grupo más} other {# grupos más}} · {riders, plural, one {# ciclista} other {# ciclistas}} · {same, select, yes {+{min}} other {+{min} a +{max}}}{unmeasured, plural, =0 {} one { · # grupo sin medir} other { · # grupos sin medir}}",
+  "gapPeloton": "el pelotón",
+  "gapBehind": "tras {group}",
+  "gapAhead": "{gap} tras {group}, el grupo justo delante",
+  "showGapAhead": "Muestra la diferencia con el grupo justo delante",
   "chaptersAria": "Capítulos",
   "chapter": {
     "start": "Salida",
@@ -30,6 +36,11 @@
     "empty": "Pulsa Reproducir o elige un capítulo. El relato sigue a la película, así que nada se desvela antes de llegar.",
     "ahead": "El resto de la etapa llega mientras avanza la película.",
     "climbPace": "El ritmo en la subida era demasiado alto.",
+    "happenedAt": "en el km {at}",
+    "measuredAt": "medido en el km {at}",
+    "measuredBehindFront": "medido en el km {at} · a {km} km de la cabeza de carrera",
+    "behindFront": "en el km {at} · a {km} km de la cabeza de carrera",
+    "beforeFinish": "en el km {at} · a {km} km de meta",
     "riderDropped": "{name} se descuelga"
   },
   "climb": {

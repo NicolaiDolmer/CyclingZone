@@ -1368,6 +1368,7 @@ export async function proposeMandateForNewTeam(supabase, {
   riders = [],
   standing = null,
   assignedMembers = null,
+  lastSeenSource = null,
   now = new Date(),
   isBetaTester = false,
 } = {}) {
@@ -1385,6 +1386,7 @@ export async function proposeMandateForNewTeam(supabase, {
     riders,
     standing,
     assignedMembers,
+    lastSeenSource,
     now,
     isBetaTester,
   });
@@ -1412,7 +1414,7 @@ async function loadTeamFormationContext(supabase, teamId, abilitiesOn) {
   const riderSelect = abilitiesOn === undefined ? await resolveBoardFullRiderSelect(supabase) : boardFullRiderSelectFor(abilitiesOn);
   const [teamRes, riders, membersRes] = await Promise.all([
     supabase.from("teams")
-      .select("id, name, division, balance, sponsor_income, team_dna_key")
+      .select("id, user_id, name, division, balance, sponsor_income, team_dna_key")
       .eq("id", teamId).maybeSingle(),
     // #3331: `riders` er deny-listed for ubundne selects (PostgREST capper
     // tavst ved 1000 rækker). En trup er i praksis langt under, men vi
@@ -1423,8 +1425,15 @@ async function loadTeamFormationContext(supabase, teamId, abilitiesOn) {
       .select("archetype_key, selection_kind, alignment_score, is_chairman")
       .eq("team_id", teamId),
   ]);
+  const team = teamRes.error ? null : (teamRes.data ?? null);
+  // #9954 · Fristen følger managerens seneste besøg, så siden viser den rigtige fra start.
+  // Fejler opslaget, gemmes den korte, og mandat-cronen forlænger den.
+  const { data: lastSeenSource } = team?.user_id
+    ? await supabase.from("users").select("last_seen").eq("id", team.user_id).maybeSingle()
+    : { data: null };
   return {
-    team: teamRes.error ? null : (teamRes.data ?? null),
+    team,
+    lastSeenSource,
     riders,
     assignedMembers: membersRes.error || !membersRes.data?.length ? null : membersRes.data,
   };
@@ -1486,12 +1495,13 @@ export async function ensureMandateForTeamFormation(supabase, {
     }
     if (!isSeasonNumber(number)) return { skipped: "no_active_season" };
 
-    const { team, riders, assignedMembers } = await loadTeamFormationContext(supabase, teamId, abilitiesOn);
+    const { team, lastSeenSource, riders, assignedMembers } = await loadTeamFormationContext(supabase, teamId, abilitiesOn);
 
     return await proposeMandateForNewTeam(supabase, {
       teamId,
       currentSeasonNumber: number,
       team,
+      lastSeenSource,
       riders,
       assignedMembers,
       now,

@@ -40,6 +40,20 @@ Filmens ur har en fejl oveni. Mellem to målinger af afstanden er fronten tegnet
 - `V6OwnTimeDetails.tsx`: linjens indhold i ejerens rækkefølge (2A) og kontakten.
 - `V6RaceFilm.tsx` bruger dem kun, når kontakten svarer ja, og loggen har præcise tider. Ellers går hver linje samme vej som før.
 
+## Tilføjet 28/12: filmen må ikke være ringere end i dag på noget punkt
+
+En fast sammenligning med begge kontakter tændt fandt disse steder. De er rettet:
+
+- **Vinderen** står efter alt, der er sket, når uret viser hans tid. Det, der sker senere, står efter ham, for uret går aldrig tilbage. Tryk på vinderen er filmens linje i mål som før.
+- **Jagten** kan foldes ud i linjens eget øjeblik. De forreste er da kørt videre fra det sted, hvor hullet er målt, så stedet alene kan ikke bruges. Linjen siger "målt ved km".
+- **Mærket "Dig"** står ét sted: lige efter hændelsens sætning. Egne ryttere står stadig sidst (2A).
+- **Streg og tid:** hver besked har sin streg, og tiden står altid, når den er kendt. Kun kilometeren er skjult, når den er den samme som på linjen før.
+- **Grupperækken:** navn og tid på første linje, egne ryttere og "efter ..." på den næste. Intet skæres af. En række, der kan foldes ud, har samme pil som jagten.
+- **Listen er rolig:** mens filmen spiller, bliver gruppelisten aldrig lavere, så referatet under den ikke hopper. Stopper man den, bliver teksten stående. Højden passer igen, når man selv flytter filmen, eller siden får en ny bredde.
+- **Uden tid:** står kilometeren allerede på linjen før, siger linjen "Ikke målt" i stedet for at stå tom. Kender loggen stedet, men er dens tid umulig, siger linjen stadig stedet, men ikke hvor langt bagude.
+- **Efter vinderen:** skyderen står allerede yderst. Et tryk dér eller End viser resten af meldingerne.
+- **Jagtens række** viser filmens afstand og hvem den er målt til, som de andre rækker. Det målte hul står i udfoldningen.
+
 ## Hvad der ikke ændres
 
 Løbsmotoren, løbsloggen, resultater, løbshistoriens kontrakt, udvalget af linjer (højst otte plus mellemtider), referatet under filmen og filmen med kontakten slukket.

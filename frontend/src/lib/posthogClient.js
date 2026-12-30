@@ -38,6 +38,7 @@
 //   - lite tilføjer ikke kampagne-UTM automatisk. Vi tilføjer de tilladte
 //     felter som del af capture.
 
+import { importWithoutReload } from "./chunkErrors.js";
 import { isLikelyAutomation, isPrerendering } from "./clarityBotSignals.js";
 import { registerPosthogCapture, setPosthogCaptureDenied, POSTHOG_CAPTURE_READY_EVENT } from "./posthogCapture.ts";
 import { CLICK_ID_KEYS, UTM_KEYS, getLegacyCampaignParams } from "./attribution.js";
@@ -127,7 +128,7 @@ const MAX_PENDING_USER_EVENTS = 50;
 // SDK'et dynamic-importeres så det ikke lander i main bundle (samme mønster
 // som Clarity, #479).
 function loadPosthog() {
-  return import("posthog-js-lite").then((m) => m.PostHog || m.default);
+  return importWithoutReload(() => import("posthog-js-lite")).then((m) => m.PostHog || m.default);
 }
 
 export function isPosthogStarted() {

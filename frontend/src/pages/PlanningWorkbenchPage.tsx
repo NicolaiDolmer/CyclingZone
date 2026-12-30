@@ -583,13 +583,16 @@ function Workbench() {
     setSheetOpen(false);
   };
   const saveAndClose = async () => {
-    const ok = await workbenchRef.current?.save();
+    const ok = await workbenchRef.current?.saveAll();
     if (ok) {
       setCloseAsk(false);
       setSheetOpen(false);
     }
   };
 
+  // Paa telefonen er loebet altid i den kompakte form, i arket og paa siden.
+  const compact = narrow || useSheet;
+  const [askHost, setAskHost] = useState<HTMLElement | null>(null);
   const pendingRace = pendingId ? allRaces.find((r) => r.id === pendingId) : null;
   const stay = () => {
     focusHeading.current = false; // loebet skiftede ikke: naeste valg i listen maa ikke flytte tastaturet
@@ -604,7 +607,8 @@ function Workbench() {
   };
   const saveAndOpen = async () => {
     // Gemmet tager selv sidens skrive-laas: holdes den, sendes intet, og bjaelken bliver staaende.
-    const ok = await workbenchRef.current?.save();
+    // Telefonen gemmer ogsaa taktikken (#8419, tegning 4); computeren er som foer.
+    const ok = compact ? await workbenchRef.current?.saveAll() : await workbenchRef.current?.save();
     if (ok && pendingId) {
       const id = pendingId;
       setPendingId(null);
@@ -614,6 +618,12 @@ function Workbench() {
       setSearchParams((prev) => paramsForPhoneView(prev, "race"), { replace: true });
     }
   };
+
+  // Loebet beder selv om en visning, fx et ubesvaret spoergsmaal i Taktik: staar det bag Liste eller Uge, skal det frem.
+  const showView = useCallback((next: PlanningView) => {
+    changeView(next);
+    if (narrow && phoneView !== "race" && !useSheetRef.current) setSearchParams((prev) => paramsForPhoneView(prev, "race"), { replace: true });
+  }, [changeView, narrow, phoneView, setSearchParams]);
 
   // Spilleren har selv taget over paa fladen (aendret, gemt eller afmeldt): loebet forlader kladden.
   const dropFromDraft = useCallback((raceId: string) => bulk.drop([raceId]), [bulk]);
@@ -989,8 +999,9 @@ function Workbench() {
     </div>
   );
 
+  // Paa telefonen tegner fladen selv spoergsmaalet nederst (UnsavedAsk), i arket eller over bundmenuen.
   const unsavedBar =
-    pendingRace && selected ? (
+    pendingRace && selected && !compact ? (
       <UnsavedBar
         raceName={selected.name}
         nextName={pendingRace.name}
@@ -1009,8 +1020,6 @@ function Workbench() {
   const nextRace = adjacentRace(sheetRaces, selected?.id, 1);
 
   const racePosition = sheetIndex >= 0 ? t("sheet.position", { n: sheetIndex + 1, total: sheetRaces.length }) : null;
-  // Paa telefonen er loebet altid i den kompakte form, i arket og paa siden.
-  const compact = narrow || useSheet;
   // Pilene paa siden skifter loeb uden at rulle: spilleren staar allerede ved dem.
   const stepRace = (id: string) => {
     requestSelect(id);
@@ -1059,7 +1068,7 @@ function Workbench() {
           onWithdrawnChange={onWithdrawnChange}
           onTacticsDraftChange={setTacticsDraft}
           view={view}
-          onView={changeView}
+          onView={showView}
           today={today}
           raceStart={raceStartDate(selected, dates)}
           raceEnd={raceEndDate(selected, dates)}
@@ -1068,6 +1077,13 @@ function Workbench() {
           onOpenRace={hopToRace}
           inSheet={compact}
           onPage={!useSheet}
+          ask={!compact || !(pendingRace || (closeAsk && useSheet)) ? null : {
+            host: askHost,
+            nextName: pendingRace?.name ?? null,
+            onStay: pendingRace ? stay : () => setCloseAsk(false),
+            onDiscard: pendingRace ? discardAndOpen : discardAndClose,
+            onSave: pendingRace ? saveAndOpen : saveAndClose,
+          }}
           boardDay={boardDayFor(raceStartDate(selected, dates) ?? "", dates)}
         />
       ) : (
@@ -1184,7 +1200,7 @@ function Workbench() {
             canNext={lastMonday != null && activeMonday < lastMonday}
           />
         )}
-        {!useSheet && unsavedBar}
+        {unsavedBar}
         <BulkDraftBar
           summary={draftSummary(draft, entries, locks)}
           hasDraft={hasDraft}
@@ -1242,6 +1258,7 @@ function Workbench() {
             </div>
           )}
         </div>
+        {compact && !useSheet && <div ref={setAskHost} className="sticky bottom-[var(--cz-mobile-nav-offset,0px)] z-sticky" />}
         {useSheet && sheetOpen && selected && weekShown && (
           <RaceSheet
             title={selected.name}
@@ -1251,18 +1268,8 @@ function Workbench() {
             onNext={nextRace ? () => requestSelect(nextRace.id) : null}
             onClose={requestCloseSheet}
           >
-            {unsavedBar}
-            {closeAsk && !pendingRace && (
-              <UnsavedBar
-                raceName={selected.name}
-                busy={writing !== null}
-                onStay={() => setCloseAsk(false)}
-                onDiscard={discardAndClose}
-                onSaveAndOpen={saveAndClose}
-                saveLabelKey="unsavedBar.saveAndClose"
-              />
-            )}
             {workbenchPane}
+            <div ref={setAskHost} className="sticky bottom-0 z-sticky" />
           </RaceSheet>
         )}
       </>
