@@ -88,6 +88,8 @@ export interface TacticsBoardV6cProps {
   followsRole?: boolean;
   /** #8419: "sæt alle tilbage" ved telefonens sortering (på computer står den i panelets hoved). */
   reset?: UndoState | null;
+  /** Et ubesvaret spørgsmål om kaptajnen, der er flyttet hertil: telefonen åbner rytterens ark. */
+  question?: { riderId: string } | null;
   /** #8298 pkt. 28: hvor mange ryttere der kører assistentens plan (hero'ens linje på løbssiden v6). */
   summary: { stage: number; assistant: number } | null;
   /** Opgavens navn (races: stagePlan.task.*). */
@@ -116,7 +118,7 @@ export interface TacticsBoardV6cProps {
 const QUICK_STEPS = ["save", "normal", "protect"] as const;
 const quickEffortFor = (step: string): QuickEffort => step === "save" ? "easy" : step === "protect" ? "hard" : "normal";
 
-export default function TacticsBoardV6c({ riders, partLabels, allOrders, followsRole = false, reset = null, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onWhen, onStep, onExtra, onLock, onFollowTeam, onIfCaptain, onAttack }: TacticsBoardV6cProps) {
+export default function TacticsBoardV6c({ riders, partLabels, allOrders, followsRole = false, reset = null, question = null, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onWhen, onStep, onExtra, onLock, onFollowTeam, onIfCaptain, onAttack }: TacticsBoardV6cProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   // #8828: hvilken rytters "Angrib paa"-valg der er aabent, og paa hvilken flade (panel paa computer, ark paa telefon).
   const [attackOpen, setAttackOpen] = useState<{ id: string; surface: "desktop" | "phone" } | null>(null);
@@ -360,7 +362,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
   return (
     <>
     <div className="@min-[58.5rem]/tactics:hidden">
-      <TacticsPhoneBoard rows={rows.map((row, i) => ({ row: riders[i]?.attack ? { ...row, extra: phoneExtra(row.extra, riders[i]) } : row, role: riders[i]?.role ?? null }))} partLabels={labels} allOrders={allOrders} reset={reset} />
+      <TacticsPhoneBoard rows={rows.map((row, i) => ({ row: riders[i]?.attack ? { ...row, extra: phoneExtra(row.extra, riders[i]) } : row, role: riders[i]?.role ?? null }))} partLabels={labels} allOrders={allOrders} reset={reset} question={question} />
       {pickerProps && attackOpen?.surface === "phone" && <LongAttackSheet7884 key={openRider!.id} {...pickerProps} rule={t("attack7884.ruleShort")} />}
     </div>
     <div className={`hidden @min-[58.5rem]/tactics:block ${pickerProps && attackOpen?.surface === "desktop" ? "@min-[80rem]/tactics:grid @min-[80rem]/tactics:grid-cols-[minmax(0,1fr)_26.25rem] @min-[80rem]/tactics:items-start @min-[80rem]/tactics:gap-4" : ""}`}>

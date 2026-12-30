@@ -60,7 +60,7 @@
 // Revisionen læses direkte fra races (RLS: offentlig SELECT); en fejlet
 // læsning betyder legacy, aldrig de nye regler. Prosaen bor i Hjælp.
 
-import { useState, useEffect, useMemo, useCallback, useRef, Suspense } from "react";
+import { useState, useContext, useEffect, useMemo, useCallback, useRef, Suspense } from "react";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js"; // #8297: panelets stykke med retry-vaernet (#5014)
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -144,7 +144,7 @@ import { advanceBaseline, dirtyOrderStages, keepMineAfterConflict, runTacticsSav
 import TacticsSaveStatus from "./TacticsSaveStatus.tsx"; // #7327
 import { useV6TacticsSaved } from "./v6/v6TacticsSaved.ts"; // #7778: løbssiden v6 får besked om et lykket gem
 // #8297: det fælles taktikpanel (wireframe v6c). Kun løbssiden v6 vælger det; ellers som før.
-import { useTacticsLayout, useTacticsRoute } from "../tactics/tacticsLayout.ts";
+import { TacticsSaveRefContext, useTacticsLayout, useTacticsRoute } from "../tactics/tacticsLayout.ts";
 import { mountainStanceNote6912 } from "../tactics/stanceNote6912.ts"; // #6912
 import { saveBadge } from "../tactics/tacticsPanelModel.ts";
 import { otherUnsavedStages } from "../tactics/mobile/tacticsPhoneModel.ts"; // #8386
@@ -278,8 +278,9 @@ function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disable
 //
 // Ejer 25/12 (Refs #8355): `captainLost(role)` giver navnet på den kaptajn, som valget ville tage rollen fra
 // på flere etaper. Så skrives intet, før spilleren har svaret "Kun denne etape" eller "Resten af løbet".
-function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, onAsking, captainLost, scopeChoice = false, scope = "rest", onScope, stageNumber, coCaptainOn = false, luxuryHelperOn = false }) {
-  const [askRole, setAskRole] = useState(/** @type {string | null} */ (null));
+function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, onAsking, startAsk = null, captainLost, scopeChoice = false, scope = "rest", onScope, stageNumber, coCaptainOn = false, luxuryHelperOn = false }) {
+  const [picked, setAskRole] = useState(/** @type {string | null} */ (null));
+  const askRole = picked ?? startAsk; // spørgsmålet kan være flyttet hertil fra den vælger, der blev skjult
   const isCaptain = value === "captain";
   const questionRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   // I telefonens ark kan rækken stå nederst: spørgsmålet skal altid kunne ses.
@@ -362,7 +363,7 @@ function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, onAsking
         if (!asking) return row;
         const question = t("racePage.tactics.captainHowLong", { name: losing });
         return [row, (
-          <div key={`${role}-how-long`} ref={questionRef} role="group" aria-label={question} data-testid="captain-how-long" className="border-b border-cz-border bg-cz-subtle/50 px-3.5 py-2 sm:ps-10">
+          <div key={`${role}-how-long`} ref={questionRef} data-role={role} role="group" aria-label={question} data-testid="captain-how-long" className="border-b border-cz-border bg-cz-subtle/50 px-3.5 py-2 sm:ps-10">
             <p role="status" className="m-0 text-sm font-semibold text-cz-1 sm:text-xs">{question}</p>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:flex">
               {[["stage", "captainThisStage"], ["rest", "captainRestOfRace"]].map(([key, label]) => (
@@ -410,6 +411,17 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
 // skjuler fanens egen vælger. Begge default = uændret.
 /** Ved et etapeskift: Kassér gælder alle etaper og kan stadig fortrydes; "sæt alle tilbage" gælder kun etapen. */
 const discardOnly = (note) => (note?.action === "discard" ? note : null);
+
+/** #8419: planlægningssidens "Gem og luk" bruger fanens eget gem, altid den nyeste udgave. @param {{ save: (from?: unknown) => Promise<import("../tactics/tacticsLayout.ts").TacticsHostSaveResult>, saving: boolean }} props */
+function HostSave({ save, saving }) {
+  const hostRef = useContext(TacticsSaveRefContext);
+  useEffect(() => {
+    if (!hostRef) return undefined;
+    hostRef.current = { save: () => save("host"), saving };
+    return () => { hostRef.current = null; };
+  }, [hostRef, save, saving]);
+  return null;
+}
 
 export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders: showOrdersProp = false, initialStage = null, stage = null, hideStagePicker = false, onDirtyChange = /** @type {((dirty: boolean) => void) | undefined} */ (undefined) }) {
   const { t } = useTranslation("races");
@@ -460,8 +472,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const [openRiderId, setOpenRiderId] = useState(null);
   // #4980: rolle-vælgeren har sin EGEN åbne-rytter — to vælgere i samme række
   // må aldrig stå udfoldet samtidig, og et klik i den ene lukker den anden.
-  const [roleQuestionOpen, setRoleQuestionOpen] = useState(false);
+  // Tælles: tabellens og telefonens vælger kan begge stå med spørgsmålet, og den ene må ikke melde den andens væk.
+  const [questionsOpen, setQuestionsOpen] = useState(0);
+  const setRoleQuestionOpen = useCallback((/** @type {boolean} */ on) => setQuestionsOpen((n) => n + (on ? 1 : -1)), []);
+  const roleQuestionOpen = questionsOpen > 0;
   const [openRoleRiderId, setOpenRoleRiderId] = useState(null);
+  // Tabel og telefon har hver sin vælger. Skifter bredden, mens der spørges, flytter Gem spørgsmålet til den, der ses.
+  const [movedQuestion, setMovedQuestion] = useState(/** @type {{ riderId: string, role: string } | null} */ (null));
+  if (movedQuestion && movedQuestion.riderId !== openRoleRiderId) setMovedQuestion(null);
   // #6095 (beta): "rest" = den åbne etape og løbet ud (forvalgt, ejer 4/10),
   // "stage" = kun den åbne etape. Nulstilles til "rest" når en vælger åbnes.
   const [roleScopeChoice, setRoleScopeChoice] = useState("rest");
@@ -909,13 +927,17 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     if (status === "saved") setStatus("idle");
   }
 
-  async function save() {
+  /** @param {unknown} [from] "host" = telefonens spørgsmål "Gem og luk"; knapperne sender deres klik. */
+  async function save(from) {
     // Et ubesvaret spørgsmål om kaptajnen må ikke forsvinde i et gem: spilleren svarer først.
-    const question = [...document.querySelectorAll('[data-testid="captain-how-long"]')].find((el) => el.getClientRects().length > 0); // tabel og telefon har hver sin vælger
-    if (question) { question.scrollIntoView({ block: "center" }); /** @type {HTMLElement | null} */ (question.querySelector("button"))?.focus(); return; }
+    const asked = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[data-testid="captain-how-long"]')]);
+    const question = asked.find((el) => el.getClientRects().length > 0); // tabel og telefon har hver sin vælger
+    if (question) { question.scrollIntoView({ block: "center" }); /** @type {HTMLElement | null} */ (question.querySelector("button"))?.focus(); return "kept"; }
+    // Spørgsmålet findes, men i den vælger, der ikke ses nu: vis det dér, hvor spilleren er. Intet gemmes imens.
+    if (roleQuestionOpen && openRoleRiderId && asked[0]?.dataset.role) { setMovedQuestion({ riderId: openRoleRiderId, role: asked[0].dataset.role }); return "kept"; }
     if (stageLocked || !dirty) return;
     const headers = await authHeaders();
-    if (!headers) return;
+    if (!headers) return "kept";
     setStatus("saving");
     setReloadFailed(false);
     setErrorKey(null);
@@ -1004,11 +1026,13 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const savedNow = [...outcome.confirmedStages, ...outcome.ordersSaved];
     if (savedNow.length) setOrders(prev => prev ? { ...prev, savedStageNumbers: [...new Set([...prev.savedStageNumbers, ...savedNow])] } : prev);
     if (outcome.status !== "saved" || !Object.keys(bulkSnapshot).length) {
-      setSaveOutcome(outcome);
+      // I telefonens spørgsmål: valgene på den startede etape er væk, og blev intet gemt, siger beskeden heller ikke, at en del blev det.
+      const startedInAsk = started && from === "host";
+      setSaveOutcome({ ...outcome, startedInAsk });
       setErrorKey(started ? "stage_roles_stage_locked" : outcome.errorKey);
-      setStatus(outcome.status === "failed" ? "error" : outcome.status);
+      setStatus(outcome.status === "failed" || (startedInAsk && !savedNow.length) ? "error" : outcome.status);
       if (outcome.status === "saved") { setOpenRiderId(null); setOpenRoleRiderId(null); }
-      return;
+      return started ? "stage_started" : outcome.status === "saved" ? undefined : "kept"; // etapens kladde er vaek, men ikke gemt: vaerten maa ikke tro, alt gik godt
     }
     // Each same-type group is one atomic fill. A failed/foreign destination
     // remains a draft; it is never promoted to an ordinary overwrite on retry.
@@ -1062,6 +1086,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setErrorKey(pending ? bulkError ?? "generic" : null);
     setStatus(combined === "failed" ? "error" : combined);
     if (!pending) { setOpenRiderId(null); setOpenRoleRiderId(null); }
+    return pending ? "kept" : undefined;
   }
 
   /** #9993: de etaper, der er startet siden sidste hentning, låses; deres kladde bliver det, holdet kører med. Resten af kladden står. */
@@ -1336,6 +1361,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     };
     return {
       captainLost: (role) => { const r = loser(role); return r ? surname(r.name) ?? "—" : null; },
+      startAsk: movedQuestion && movedQuestion.riderId === rider.rider_id ? movedQuestion.role : null,
     };
   };
 
@@ -1992,7 +2018,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         )}
         {(status === "partial" || status === "conflict") && saveOutcome && (
           <TacticsSaveStatus t={t} parts={saveOutcome.parts} conflict={status === "conflict"} busy={saving} onLoadNew={loadNewAfterConflict} onKeepMine={keepMine}
-            reason={saveReason} />
+            reason={saveReason} choicesKept={!saveOutcome.startedInAsk} />
         )}
         {status === "idle" && reloadFailed && <p className="m-0 text-xs text-cz-danger">{t("racePage.tactics.loadError")}</p>}
         {status !== "error" && status !== "partial" && status !== "conflict" && <p className="m-0 text-xs text-cz-2">{tt(`footer.${footerLine}`)}</p>}
@@ -2037,6 +2063,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     return (
       <I18nReadyGate ns="tactics" fallback={<Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>}>
       <Suspense fallback={<Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>}>
+      <HostSave save={save} saving={saving} />
       <TacticsPanel
         route={routeCard}
         teamPlan={ready7864 && stagePlanOn ? {
@@ -2099,6 +2126,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             allOrders={allOrders}
             followsRole={stagePlanOn && !activePlan}
             reset={resetUndo}
+            question={movedQuestion}
             summary={stagePlanOn && activeStage != null ? { stage: activeStage, assistant: assistantCount } : null}
             taskLabel={(task) => t(`stagePlan.task.${task}`)}
             choiceLabel={(choice) => choice.hunt ? t(`stagePlan.huntChoice.${choice.hunt}`) : t(`stagePlan.task.${choice.task}`)}
@@ -2163,6 +2191,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     <>
       {routeCard}
     <section data-testid="race-tactics-tab" className="bg-cz-card border border-cz-border rounded-cz overflow-hidden">
+      <HostSave save={save} saving={saving} />
       <div className="px-4 py-3 border-b border-cz-border flex flex-wrap items-baseline justify-between gap-2">
         <div className="min-w-0">
           <h2 className="font-semibold text-cz-1 text-sm">{t("racePage.tactics.title")}</h2>

@@ -32,6 +32,7 @@
 import { resolveBoardIdentityRiderSelect } from "./boardProfileAbilities9545.js";
 import { countTeamStarRiders } from "./boardIdentity.js";
 import { loadGoalContextForBoard } from "./boardGoalContext.js";
+import { isExpiredSeasonBoundGoal } from "./boardGoals.js";
 import { isBoardMandateModelEnabled } from "./boardMandateFlag.js";
 import { queryCurrentSeasonActiveMandate } from "./boardMandateEngine.js";
 import { readReputationStage, isReputationReadEnabled } from "./reputationFlag.js";
@@ -146,12 +147,15 @@ export async function loadBonusOfferSeasonNumber({ supabase, offerId } = {}) {
  * Ældre rækker (skrevet før #4856) bærer ikke `bonus_offer_id`; for dem falder
  * vi tilbage til type+target+source, så en reparation/retry på et gammelt
  * accepteret tilbud heller ikke dublerer.
+ * #10017 · Et udløbet mål fra et andet tilbud er ikke det nye mål, selv om
+ * indholdet er ens.
  */
 export function hasBonusGoalForOffer(goals, { offerId, extraGoal }) {
   if (!Array.isArray(goals)) return false;
   return goals.some((goal) => {
     if (goal?.source !== "bonus_offer") return false;
     if (offerId && goal?.bonus_offer_id) return goal.bonus_offer_id === offerId;
+    if (extraGoal?.season_number != null && isExpiredSeasonBoundGoal(goal, extraGoal.season_number)) return false;
     return goal?.type === extraGoal?.type && goal?.target === extraGoal?.target;
   });
 }
@@ -246,11 +250,11 @@ export async function loadCompletedOneYearBoard({ supabase, teamId } = {}) {
  * der ingen `completed` plan, og målet gik tabt, selv om beløbet var udbetalt.
  * Målet lægges i stedet på den ventende række, og underskriften bærer det med
  * (preserveExternalGoals). Kun når planen gælder målets sæson: et mål for en
- * allerede dømt sæson hører ikke til i den næste plan.
+ * allerede dømt sæson hører ikke til i den næste plan. Er målets sæson ukendt
+ * (opslaget fejlede), bruges planen og dens sæson, så målet ikke går tabt (#10017).
  */
 export async function loadPendingOneYearBoard({ supabase, teamId, seasonNumber } = {}) {
   ensureSupabase(supabase);
-  if (seasonNumber == null) return null;
   const { data, error } = await supabase
     .from("board_profiles")
     .select("id, current_goals, plan_type, plan_start_season_number, negotiation_status")
@@ -260,7 +264,7 @@ export async function loadPendingOneYearBoard({ supabase, teamId, seasonNumber }
     .maybeSingle();
   if (error) throw new Error(`board_profiles pending lookup failed: ${error.message}`);
   const planStart = data?.plan_start_season_number;
-  return planStart != null && Number(planStart) <= Number(seasonNumber) ? data : null;
+  return planStart != null && (seasonNumber == null || Number(planStart) <= Number(seasonNumber)) ? data : null;
 }
 
 /**
@@ -425,7 +429,11 @@ export async function applyAcceptedBonusGoal({
     loadGoalContext,
   });
 
-  const goal = buildBonusExtraGoal({ extraGoal, baseline, offerId, reputationEnabled, seasonNumber });
+  const goal = buildBonusExtraGoal({
+    extraGoal, baseline, offerId, reputationEnabled,
+    // #10017 · Et mål uden sæson tæller aldrig; planens egen sæson er sidste udvej.
+    seasonNumber: seasonNumber ?? oneYrBoard?.plan_start_season_number ?? null,
+  });
 
   const profile = await appendBonusGoalToBoardProfile({ supabase, teamId, goal, offerId, board: oneYrBoard });
 
@@ -449,8 +457,8 @@ export async function applyAcceptedBonusGoal({
 /**
  * #9702 · De accepterede bonusmål på holdets 1-årsplan, som gælder `seasonNumber`.
  * Årsmødets underskrift lægger dem på mandatet, så et mål, der tæller i
- * bestyrelsens dom, også står på listen. Mål uden sæson-stempel (før #8118)
- * tæller stadig i dommen og er derfor med; et mål for en anden sæson er ikke.
+ * bestyrelsens dom, også står på listen. Mangler målet sit sæson-stempel, slås
+ * sæsonen op på tilbuddet (#10017). Mål for en anden eller ukendt sæson er ikke med.
  */
 export async function loadPlanBonusGoals({ supabase, teamId, seasonNumber = null } = {}) {
   ensureSupabase(supabase);
@@ -461,14 +469,44 @@ export async function loadPlanBonusGoals({ supabase, teamId, seasonNumber = null
     .eq("plan_type", "1yr")
     .maybeSingle();
   if (error) throw new Error(`board_profiles bonus goal lookup failed: ${error.message}`);
-  return bonusGoalsForSeason(data?.current_goals, seasonNumber);
+  return bonusGoalsForSeason({ supabase, rawGoals: data?.current_goals, seasonNumber });
 }
 
-function bonusGoalsForSeason(rawGoals, seasonNumber) {
+async function bonusGoalsForSeason({ supabase, rawGoals, seasonNumber }) {
   const goals = typeof rawGoals === "string" && rawGoals.trim() ? JSON.parse(rawGoals) : rawGoals;
   if (!Array.isArray(goals)) return [];
-  return goals.filter((goal) => goal?.source === "bonus_offer"
-    && (goal.season_number == null || seasonNumber == null || Number(goal.season_number) === Number(seasonNumber)));
+  const stamped = await stampBonusGoalsFromOffers({ supabase, goals: goals.filter((goal) => goal?.source === "bonus_offer") });
+  return stamped.filter((goal) => goal.season_number != null
+    && (seasonNumber == null || Number(goal.season_number) === Number(seasonNumber)));
+}
+
+/**
+ * #10017 · Giver mål uden sæson-stempel den sæson, deres tilbud gjaldt. Et mål,
+ * hvis tilbud eller sæson ikke findes, returneres uden stempel og gælder ikke.
+ */
+export async function stampBonusGoalsFromOffers({ supabase, goals }) {
+  const offerIds = [...new Set(goals.filter((g) => g.season_number == null && g.bonus_offer_id).map((g) => g.bonus_offer_id))];
+  if (!offerIds.length) return goals;
+  const { data: offers, error } = await supabase
+    .from("board_consequences")
+    // pagination-safe: ét holds egne accepterede tilbud (højst ét pr. sæson)
+    .select("id, expires_at_season_id")
+    .in("id", offerIds);
+  if (error) throw new Error(`board_consequences bonus goal season lookup failed: ${error.message}`);
+  const seasonIds = [...new Set((offers || []).map((o) => o.expires_at_season_id).filter(Boolean))];
+  if (!seasonIds.length) return goals;
+  const { data: seasons, error: seasonError } = await supabase
+    .from("seasons")
+    // pagination-safe: højst én sæson pr. tilbud ovenfor
+    .select("id, number")
+    .in("id", seasonIds);
+  if (seasonError) throw new Error(`seasons bonus goal lookup failed: ${seasonError.message}`);
+  const numberById = new Map((seasons || []).map((s) => [s.id, s.number]));
+  const seasonByOffer = new Map((offers || []).map((o) => [o.id, numberById.get(o.expires_at_season_id)]));
+  return goals.map((goal) => {
+    const season = goal.season_number == null ? seasonByOffer.get(goal.bonus_offer_id) : null;
+    return season == null ? goal : { ...goal, season_number: Number(season) };
+  });
 }
 
 /**
@@ -486,7 +524,7 @@ export async function alignSignedBonusGoals({ supabase, teamId, mandateId, seaso
     .eq("id", mandateId)
     .maybeSingle();
   if (error) throw new Error(`board_mandates bonus goal lookup failed: ${error.message}`);
-  const mandateGoals = bonusGoalsForSeason(mandate?.goals, seasonNumber);
+  const mandateGoals = await bonusGoalsForSeason({ supabase, rawGoals: mandate?.goals, seasonNumber });
 
   const missingFrom = (list) => (goal) => !hasBonusGoalForOffer(list, { offerId: goal.bonus_offer_id, extraGoal: goal });
   for (const goal of planGoals.filter(missingFrom(mandateGoals))) {

@@ -205,7 +205,8 @@
     "stay": "Stay here",
     "discard": "Discard",
     "saveAndOpen": "Save and open",
-    "saveAndClose": "Save and close"
+    "saveAndClose": "Save and close",
+    "tooMany": "{picked} picked, room for {max}. {count, plural, one {Remove # rider} other {Remove # riders}} to save."
   },
   "bulk": {
     "menu": "Actions",

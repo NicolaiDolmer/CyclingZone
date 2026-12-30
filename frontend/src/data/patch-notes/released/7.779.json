@@ -1,0 +1,24 @@
+{
+  "version": "7.779",
+  "date": "2026-12-30",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "mobile",
+      "en": {
+        "title": "Unsaved changes on your phone",
+        "body": "When you leave a race with unsaved changes, the question now appears at the bottom of the screen, where the save button is. Your list stays where it was. Save and close also saves your tactics. If something can't be saved, the reason is right above the buttons."
+      },
+      "da": {
+        "title": "Ikke gemte ændringer på telefonen",
+        "body": "Forlader du et løb med ugemte ændringer, kommer spørgsmålet nu nederst på skærmen, hvor Gem står. Listen bliver, hvor den var. Gem og luk gemmer også din taktik. Kan noget ikke gemmes, står grunden lige over knapperne."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

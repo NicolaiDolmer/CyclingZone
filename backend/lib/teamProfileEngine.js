@@ -42,6 +42,13 @@ function createHttpError(statusCode, message) {
   return error;
 }
 
+// Keep the reporting marker separate from the error and its HTTP payload.
+const reportedTeamProfileErrors = new WeakSet();
+
+export function wasTeamProfileErrorReported(error) {
+  return reportedTeamProfileErrors.has(error);
+}
+
 // ── #9920 · to samtidige oprettelser fra samme manager ───────────────────────
 // Holdet oprettes én gang, og ét kald ad gangen gør det færdigt under en
 // reservation i databasen (#9307). Det andet kald venter på det første. Loftet
@@ -146,7 +153,9 @@ async function insertTeamHandlingConflicts({
         if (!isUniqueViolation(error)) {
           console.error("[smart-signup] placement failed:", error?.message);
           sentryCapture(error, { tags: { component: "smart-signup-placement" } });
-          throw createHttpError(500, error.message);
+          const responseError = createHttpError(500, error.message);
+          reportedTeamProfileErrors.add(responseError);
+          throw responseError;
         }
         insertError = error;
       }
