@@ -208,22 +208,20 @@ jobs:
               });
             }
 
-  # FARTLOFT (#9079, #9073 punkt 6), TAVS VAGT: LCP/INP/CLS og vaegt for fem
+  # FARTLOFT (#9021, #9079, #9073 punkt 6): LCP/INP/CLS og vaegt for fem
   # kernesider paa en mellemklasse-Android (scripts/perf-budget.mjs). Eget job,
-  # saa det koerer SIDELOEBENDE med perf-gate og ikke forlaenger den; det er
-  # ikke et kraevet tjek. continue-on-error sidder paa JOBBET, saa ogsaa en fejl
-  # i npm ci eller bygget kun giver et roedt job uden at goere workflow-koerslen
-  # roed; maaletrinnet slutter desuden altid med exit 0 (brud = ::warning).
+  # saa det koerer SIDELOEBENDE med perf-gate og ikke forlaenger den. Et brud,
+  # der ogsaa ses i en ny maaling, goer jobbet ROEDT. Det er endnu ikke et kraevet
+  # tjek og spaerrer derfor ikke merge; det kraever ejerens ja (#9021, 30/12).
   # Lofterne er dagens tal og maa kun saenkes (scripts/perf-budget.json).
   # Dependabot medtages: trinnet bruger ingen secrets. Kun PR og dispatch.
   speed-limits:
     # Springes over paa kladder (kladde-vagten, scripts/check-workflow-draft-skip.mjs):
-    # maalingen tager ~3,5 min og hoerer til ready-PR'er. Dag eet er allerede
-    # sat fra CI-run 50042635950; et nyt loft-tal hentes med workflow_dispatch.
+    # maalingen tager ~4,5 min og hoerer til ready-PR'er. Et nyt loft-tal hentes
+    # med workflow_dispatch.
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    continue-on-error: true
     permissions:
       contents: read
       pull-requests: read
@@ -274,28 +272,30 @@ jobs:
         run: npm run build
         working-directory: frontend
 
-      # Maaler med kold cache, 3 koersler pr. side. Brud giver en advarsel og en
-      # tabel i job-oversigten, aldrig et roedt job. Exit 2 = maalingen kunne ikke
-      # gennemfoeres (fx et tryk der ikke findes mere): ogsaa kun en advarsel.
-      - name: Speed limits (advisory)
+      # Maaler med kold cache, 3 koersler pr. side. En side over loftet maales een
+      # gang til; kun det samme brud to gange giver exit 1. Exit 2 = siden kunne
+      # heller ikke maales anden gang (fx et tryk der ikke findes mere).
+      - name: Speed limits
         if: steps.changes.outputs.measure == 'true'
-        continue-on-error: true
         env:
           PERF_BUDGET_CHROME: /usr/bin/google-chrome
         run: |
           set +e
           node --test scripts/perf-budget.test.mjs
           tests=$?
-          node scripts/perf-budget.mjs --json perf-budget-result.json --md perf-budget-report.md
+          node scripts/perf-budget.mjs --confirm --trace-dir perf-traces --json perf-budget-result.json --md perf-budget-report.md
           code=$?
           [ -f perf-budget-report.md ] && cat perf-budget-report.md >> "$GITHUB_STEP_SUMMARY"
-          [ "$tests" -ne 0 ] && echo "::warning title=Speed limits::Unit tests for scripts/perf-budget.mjs failed"
-          [ "$code" -eq 1 ] && echo "::warning title=Speed limits::A core page got slower than today's ceiling (see job summary)"
-          [ "$code" -eq 2 ] && echo "::warning title=Speed limits::Measurement could not be completed (see job summary)"
-          exit 0
+          [ "$code" -eq 1 ] && echo "::error title=Speed limits::A core page got slower or heavier in two measurements (see job summary; DevTools trace in the perf-budget artifact)"
+          [ "$code" -eq 2 ] && echo "::error title=Speed limits::Measurement could not be completed (see job summary)"
+          if [ "$tests" -ne 0 ]; then
+            echo "::error title=Speed limits::Unit tests for scripts/perf-budget.mjs failed"
+            [ "$code" -eq 0 ] && code=1
+          fi
+          exit "$code"
 
       - name: Upload speed-limit measurement
-        if: steps.changes.outputs.measure == 'true'
+        if: ${{ !cancelled() && steps.changes.outputs.measure == 'true' }}
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -303,4 +303,5 @@ jobs:
           path: |
             perf-budget-result.json
             perf-budget-report.md
+            perf-traces/
           if-no-files-found: ignore
