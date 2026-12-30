@@ -1323,7 +1323,8 @@ test("#8045: kørte han fra de fleste, men ikke fra alle, står det ved toppen",
   const top = [gain.params.exact_km ?? gain.km, gain.params.exact_time ?? null];
   assert.deepEqual(outcomes([ride, splitEvent(93, ["r5", "r6"]), splitEvent(97, ["r9"], { gap_seconds: -20 }), gain]), [["partly", "r1", ...top, null]]);
   assert.deepEqual(outcomes([ride, splitEvent(93, ["r5", "r6"]), gain]), [], "kom ingen fra ham, har filmen linjen om vundet tid");
-  assert.deepEqual(outcomes([legEvent(50, "r1", "ride_for_result"), splitEvent(93, ["r5", "r6"]), splitEvent(97, ["r9"], { gap_seconds: -20 }), gain]), [], "uden angreb som opgave er det ikke et angreb");
+  assert.deepEqual(outcomes([splitEvent(93, ["r5", "r6"]), splitEvent(97, ["r9"], { gap_seconds: -20 }), gain]), [["partly", "r1", ...top, null]], "det skete på vejen, så det står der også, når opgaven er ukendt");
+  assert.deepEqual(outcomes([splitEvent(93, ["r5"]), splitEvent(97, ["r9"], { gap_seconds: -20 }), gain]), [], "lige mange foran og bagved er ikke de fleste");
   assert.deepEqual(failed([ride, splitEvent(93, ["r5", "r6"]), splitEvent(97, ["r9"], { gap_seconds: -20 }), gain]), [], "og det er ikke mislykket");
 });
 
@@ -1346,6 +1347,7 @@ test("#8045: hvert angreb på en stigning har ét udfald, og starten står, hvor
   assert.deepEqual(facts(ride, behind, stronger, gain), [["r1", "partly", 93, false]]);
   assert.deepEqual(facts(ride, gain), [["r1", "failed", 100, true]], "et mislykket forsøg står dér, hvor det er afgjort");
   assert.deepEqual(facts(behind, gain), [["r1", "held", null, false]], "uden angreb som opgave ved filmen ikke, hvor han kørte");
+  assert.deepEqual(facts(behind, stronger, gain), [["r1", "partly", null, false]]);
   assert.deepEqual(facts(gain), [["r1", "unknown", null, false]], "loggen viser hverken et angreb eller en gevinst");
   assert.deepEqual(facts(crackEvent("r1")), [["r1", "cracked", null, false]]);
   assert.deepEqual(facts(crackEvent("r1"), splitEvent(98, ["r1"])), [["r1", "dropped", null, false]]);

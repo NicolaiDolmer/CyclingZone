@@ -922,7 +922,7 @@ export function failedClimbAttacks8045(events, opts = {}) {
   return out;
 }
 
-/** Rytterne, der ifølge loggen kørte alt ud på en stigning. `km` er stedet, hvor angrebet begyndte: null, når det ikke var et angreb, eller angrebets forløb allerede fortæller det. */
+/** Rytterne, der ifølge loggen kørte alt ud på en stigning. `km` er stedet, hvor angrebet begyndte: null, når det ikke var et angreb, eller angrebets forløb allerede fortæller det. `ridden` er stedet, hvor han begyndte at køre fra andre: foden, når opgaven er ukendt. */
 function climbTries(events, opts) {
   const { timelineVersion = null, climbs = null, distanceKm = null } = opts;
   if (!Array.isArray(events) || (timelineVersion != null && num(timelineVersion) !== 2)) return [];
@@ -944,7 +944,8 @@ function climbTries(events, opts) {
     const told = his.filter((x) => x.km >= (from ?? climb.foot) - EPS_KM && x.km <= climb.crest + EPS_KM);
     // Efter toppen, til han eventuelt angriber igen: dér kan angrebet stadig ende.
     const rest = his.slice(told.length ? his.indexOf(told.at(-1)) + 1 : his.length), again = rest.findIndex((x) => x.phase === "started");
-    return [{ e, id, top, climb, km: told.some((x) => x.phase === "started") ? null : from, told, later: again < 0 ? rest : rest.slice(0, again), fieldCount }];
+    const shown = told.some((x) => x.phase === "started");
+    return [{ e, id, top, climb, km: shown ? null : from, ridden: shown ? null : from ?? climb.foot, told, later: again < 0 ? rest : rest.slice(0, again), fieldCount }];
   });
 }
 
@@ -958,15 +959,16 @@ function climbTries(events, opts) {
  */
 export function climbAttackOutcomes8045(events, opts = {}) {
   const out = [];
-  for (const { e, id, top, climb, km, told, fieldCount } of climbTries(events, opts)) {
+  for (const { e, id, top, climb, ridden, told, fieldCount } of climbTries(events, opts)) {
     const entry = { rider_id: id, km: top, time: placeTime(e), climb_name: climb.name };
     if (e.type === "all_out_cracked") {
       if (told.some((x) => x.phase === "dropped" && x.cause !== "outpaced")) continue;
       const off = (events ?? []).some((x) => (x?.type === "peloton_splits" || x?.type === "breakaway_dropped") && idsOf(x.params?.rider_ids).includes(id)
         && (num(x.params.gap_seconds) ?? 0) > 0 && placeKm(x) >= top - EPS_KM && placeKm(x) <= climb.crest + EPS_KM);
       out.push({ ...entry, phase: "cracked", cause: off ? "dropped" : null });
-    } else if (km != null) {
-      const { mostly, beaten } = climbResult(events, id, km, top, fieldCount);
+    } else if (ridden != null) {
+      // Hvem han kørte fra, står i loggen for alle. Det kræver ikke hans opgave.
+      const { mostly, beaten } = climbResult(events, id, ridden, top, fieldCount);
       if (mostly && beaten) out.push({ ...entry, phase: "partly" });
     }
   }
