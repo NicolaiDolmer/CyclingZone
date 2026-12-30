@@ -164,7 +164,7 @@ import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOpt
 import { allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasLeader5574, hasOwnRace5574, orderWithoutOwnRace5574, ownRaceClosedByFill5574, setOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
 import { attackPlaceKey7884, oldAttack7884, planAsLastTask7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, plansWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
 import { afterEdit7884, attackMemoryFor, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884 } from "../tactics/attackMemory7884.ts"; // #7884
-import { ATTACK_START, hasRestAfterStart7884, mayAttackFromStart7884, onlyStartAttack7884, planFromStart7884, startErrorOf7884, quickEffortAfterStart7884, startsWithAttack7884 } from "../tactics/attackFromStart7884.ts"; // #7884
+import { ATTACK_START, hasRestAfterStart7884, laterAttack7884, mayAttackFromStart7884, onlyStartAttack7884, planFromStart7884, startErrorOf7884, quickEffortAfterStart7884, startsWithAttack7884 } from "../tactics/attackFromStart7884.ts"; // #7884
 import { ATTACK_OLD, ATTACK_REMOVE, ATTACK_SELF, ATTACK_STAY, carryStay7884, copyStay7884, hasStay7884, mayAttackSelf7884, orderWithoutStay7884, setStay7884, STAY_OFF, stayClosedByFill7884, withoutHiddenStay7884 } from "../tactics/stayInBunch7884.ts"; // #7884
 import { isLuxuryHelperRole, isTimeTrialProfile, setRiderPlan, suggestStagePlan, TASK_ROLES, validateStagePlanLegs, withJerseyHunt7855 } from "./StagePlanModel.ts";
 import { waypointsFor } from "../../lib/stageRouteProfile.js";
@@ -1877,6 +1877,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           // #7884: ét valg af angreb: et sted, "Bliv i feltet" eller intet. Steder, der ikke passer i planens rækkefølge, kan ikke vælges.
           attack: places7884 || attacksSelf ? {
             value: attackPlace ? attackPlace.key : startAttack ? ATTACK_START : oldAttack ? ATTACK_OLD : attacksSelf && hasStay7884(row) ? ATTACK_STAY : ATTACK_SELF,
+            later: places7884 ? laterAttack7884(legsWithPlace) : null,
             start: places7884 && (startAttack || mayAttackFromStart7884(role)) ? (() => { const from = startAttack ? null : planStart(); return { blocked: !!from && !from.plan, error: from?.error ?? null }; })() : null,
             self: attacksSelf, places: places7884?.places ?? [], blocked: new Set((places7884?.places ?? []).filter((p) => !planWith(p)).map((p) => p.key)),
             old: oldAttack && legs ? todayTasks(legs, planRoute.climbs, leaderName).find((x) => x.key === "attack" || x.key === "attackFinale" || x.key === "attackUnspecified") ?? null : null,

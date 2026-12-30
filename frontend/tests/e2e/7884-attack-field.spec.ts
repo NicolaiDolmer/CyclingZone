@@ -335,6 +335,34 @@ test("#7884: er angrebet gemt, husker Kassér stadig opgaven, det dækker", asyn
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan).toEqual(plan);
 });
 
+for (const [name, last, start, other, only] of [
+  ["på en stigning", { at: "kom", kom_index: 1 }, "Fra start · Col du Granier", "climb:1", { at: "climb_start", kom_index: 1 }],
+  ["på de sidste 10 km", { at: "final_km" }, "Fra start · De sidste 10 km", "finale", { at: "finale" }],
+] as const) {
+  test(`#7884: en gammel plan med to angreb, fra start og ${name}: feltet viser begge, og et valg giver ét`, async ({ page }) => {
+    const plan: Leg[] = [{ task: "attack" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }, { task: "attack", from: last }];
+    const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan }, ...PLAN.riders.slice(1)] } });
+    const orders = await openRider(page, panel, phone, "r1");
+    // Begge står i dagens linje og i feltet, og siden lover ikke ét forsøg.
+    await expect(today(panel, orders, phone)).toContainText(other === "finale" ? "Angriber i finalen" : "Angriber på Col du Granier");
+    await expect(today(panel, orders, phone)).toContainText("Angreb");
+    const field = phone ? orders.locator("[data-attack-chosen]") : opener(orders, phone);
+    await expect(field).toContainText(start);
+    await expect(orders.getByText(/^Ét forsøg/)).toHaveCount(0);
+    if (!phone) expect(await field.locator(".truncate").evaluate((el) => el.scrollWidth <= el.clientWidth), "intet afskåret").toBe(true);
+    await shot(page, `to-angreb-${other.replace(":", "")}`, phone, field);
+    await opener(orders, phone).click();
+    const on = phone ? "aria-pressed" : "aria-checked";
+    for (const key of ["start", other]) await expect(choice(orders, key)).toHaveAttribute(on, "true");
+    await choice(orders, other).click();
+    await expect(field).not.toContainText("Fra start");
+    await saveButton(panel, orders, phone).click();
+    await expect.poll(() => saved.length).toBeGreaterThan(0);
+    const attacks = saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan?.filter((leg) => leg.task === "attack");
+    expect(attacks).toEqual([{ task: "attack", from: only }]);
+  });
+}
+
 test("#7884: har han allerede tre opgaver, kan han ikke angribe fra start, og siden siger hvorfor", async ({ page }) => {
   const plan: Leg[] = [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }, { task: "ride_in", from: { at: "dropped" } }];
   const { panel, phone } = await openTactics(page, { plan: { ...PLAN, riders: [...PLAN.riders.slice(0, 2), { rider_id: "r3", plan }] } });

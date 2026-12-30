@@ -1,7 +1,7 @@
 // #7884 · "Fra start" i feltet "Angreb" (ejer 30/12): det angreb, rollerne i dag vælger som opgave på første
 // del af ruten. Ingen ny ordre: planen er den samme, så løbet kører den som før. Han går ikke efter udbruddet.
 import { TASK_ROLES, TERMINAL_TASKS, validateStagePlanLegs, type StagePlanLeg, type StagePlanRole, type StagePlanRoute } from "../race/StagePlanModel.ts";
-import { planWithoutOldAttack7884 } from "./longAttack7884Model.ts";
+import { isPlaceTrigger7884, placeKeyOf7884, planWithoutOldAttack7884 } from "./longAttack7884Model.ts";
 import { applyQuickEffort, QUICK_TASK, type QuickEffort } from "./quickEffort8356.ts";
 import { partChoices, partTaskChoices, type RoutePart } from "./tacticsV6cModel.ts";
 
@@ -12,6 +12,13 @@ export const ATTACK_START = "start";
 export const mayAttackFromStart7884 = (role: StagePlanRole): boolean => TASK_ROLES.attack.includes(role);
 
 export const startsWithAttack7884 = (legs: ReadonlyArray<{ task: string; from?: unknown }> | null | undefined): boolean => legs?.[0]?.task === "attack";
+
+/** En gammel plan kan have to angreb: fra start og ét til. Stedet for det sene, så feltet viser begge. Siden laver aldrig selv to. */
+export function laterAttack7884(legs: ReadonlyArray<{ task: string; from?: unknown }> | null | undefined): string | null {
+  const from = startsWithAttack7884(legs) ? legs?.slice(1).find((leg) => leg.task === "attack")?.from : null;
+  if (isPlaceTrigger7884(from)) return placeKeyOf7884(from);
+  return (from as { at?: unknown } | null | undefined)?.at === "final_km" ? "finale" : null;
+}
 
 /** Kun ét angreb: er det fra start, er intet senere stykke også et angreb. Det får opgaven før. */
 export const onlyStartAttack7884 = (legs: readonly StagePlanLeg[]): StagePlanLeg[] => planWithoutOldAttack7884(legs, "attack");

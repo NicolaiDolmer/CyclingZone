@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { planRole, suggestStagePlan, validateStagePlanLegs, type StagePlanLeg, type StagePlanRole, type StagePlanRoute } from "../race/StagePlanModel.ts";
 import { validateLongAttackLegs7884 } from "../../../../backend/lib/tacticAttackTrigger7884.js";
-import { mayAttackFromStart7884, onlyStartAttack7884, planFromStart7884, startErrorOf7884, quickEffortAfterStart7884, startsWithAttack7884 } from "./attackFromStart7884.ts";
+import { laterAttack7884, mayAttackFromStart7884, onlyStartAttack7884, planFromStart7884, quickEffortAfterStart7884, startErrorOf7884, startsWithAttack7884 } from "./attackFromStart7884.ts";
 import { partsOfRider } from "./chooseWhen7417.ts";
 import { applyQuickEffort } from "./quickEffort8356.ts";
 import { partChoices, partTaskChoices } from "./tacticsV6cModel.ts";
@@ -84,6 +84,16 @@ test("angriber han hele dagen, kan midten få en opgave, også når han har en o
   const two: StagePlanLeg[] = [legs[0], { task: "follow_moves", from: middle }, { task: "attack", from: { at: "final_km" } }];
   const chosen = partTaskChoices(["attack", "follow_moves", "attack"], 1, partsOfRider(two, MOUNTAIN, null), "hunter", MOUNTAIN, two, { oneAttack: true }).find((o) => o.choice.task === "ride_for_result");
   assert.deepEqual(chosen?.legs, [legs[0], { task: "ride_for_result", from: middle }]);
+});
+
+test("en gammel plan med to angreb: det sene angreb findes, så feltet kan vise begge", () => {
+  const plan = (last: unknown) => [{ task: "attack" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }, { task: "attack", from: last }];
+  assert.equal(laterAttack7884(plan({ at: "final_km" })), "finale");
+  assert.equal(laterAttack7884(plan({ at: "finale" })), "finale");
+  assert.equal(laterAttack7884(plan({ at: "climb_start", kom_index: 1 })), "climb:1");
+  assert.equal(laterAttack7884([{ task: "attack" }, { task: "ride_in", from: { at: "dropped" } }]), null, "kun fra start");
+  assert.equal(laterAttack7884([{ task: "follow_moves" }, { task: "attack", from: { at: "final_km" } }]), null, "kun til sidst");
+  assert.equal(laterAttack7884(null), null);
 });
 
 test("en hjælper får ingen plan, og et angreb på de sidste 10 km er ikke et angreb fra start", () => {
