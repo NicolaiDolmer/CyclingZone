@@ -25,7 +25,8 @@
  *     Den fulde rapport (pr. division, puljestørrelser) er scripts/parkingDryRun.js.
  *   - `--apply`: udfører sweepen via `runParkingSweep`. Kræver UDTRYKKELIG
  *     bekræftelse (`--yes-i-am-sure`) oveni, ellers exit 1 med forklaring —
- *     to separate flag forhindrer et enkelt copy-paste-uheld.
+ *     to separate flag forhindrer et enkelt copy-paste-uheld. Stopper også, når
+ *     `season_signup_enabled` ikke er 'on', ligesom sæsonskiftet.
  *
  *   node backend/scripts/parkInactiveTeams.mjs                        # dry-run, markdown
  *   node backend/scripts/parkInactiveTeams.mjs --json                 # dry-run, maskinlæsbart
@@ -48,6 +49,7 @@ import {
   selectTeamsToUnpark,
 } from '../lib/managerParking.js';
 import { daysSinceLastSeen } from '../lib/managerActivity.js';
+import { isSeasonSignupEnabled } from '../lib/seasonSignupFlag.js';
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
@@ -125,6 +127,11 @@ async function runDryRun() {
 async function runApply() {
   if (!confirmed) {
     console.error('--apply kræver også --yes-i-am-sure (to separate flag, forhindrer copy-paste-uheld). Ingen writes udført.');
+    process.exit(1);
+  }
+  // Samme kontakt som sæsonskiftet: er den ikke 'on', tages ingen hold ud, og ingen ansatte opsiges (#7136).
+  if (!await isSeasonSignupEnabled(supabase)) {
+    console.error("Tilmeldingen til næste sæson er ikke tændt for alle (season_signup_enabled er ikke 'on', eller opslaget fejlede). Ingen writes udført.");
     process.exit(1);
   }
   const now = new Date();
