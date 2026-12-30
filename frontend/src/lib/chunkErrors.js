@@ -456,6 +456,26 @@ export function trackChunkRetry() {
   };
 }
 
+/**
+ * Til en import, siden ikke har brug for (#10001): fejler den, genindlæses siden
+ * ikke. Meldingen dækker kun netop denne imports fejl. Har en anden import brug
+ * for samme fil, har den sit eget event, og siden bliver reddet som før.
+ * Den, der kalder, får stadig fejlen og skal selv fange den; ellers genindlæses siden.
+ * @template T
+ * @param {() => Promise<T>} load
+ * @returns {Promise<T>}
+ */
+export async function importWithoutReload(load) {
+  try {
+    return await load();
+  } catch (error) {
+    const settled = trackChunkRetry();
+    settled.claim(error);
+    settled.settle(true);
+    throw error;
+  }
+}
+
 // Globalt net for stale-chunk-fejl der aldrig når React's error-boundary (#906).
 // To kilder:
 //   1. `vite:preloadError` — Vite's helper dispatcher dette når en modulepreload
