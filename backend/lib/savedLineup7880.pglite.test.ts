@@ -245,7 +245,8 @@ test("#3374 PG17: fast plads i én fane og udtag aldrig i en anden på samme tid
   // Den ene er midt i sit gem: den anden venter og får derefter nej.
   await a.exec("BEGIN");
   await save(version, [slot("captain", rider(1))], { on: a });
-  const waiting = never(1, true, { via: b });
+  // Lyt efter svaret, før låsen slippes: afslaget kan komme, før COMMIT har svaret, og så stopper Node prøven.
+  const refused = assert.rejects(never(1, true, { via: b }), code("never_pick_rider_fixed"));
   await a.exec("COMMIT");
-  await assert.rejects(waiting, code("never_pick_rider_fixed"));
+  await refused;
 });
