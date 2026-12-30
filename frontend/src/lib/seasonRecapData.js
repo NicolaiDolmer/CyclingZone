@@ -6,6 +6,11 @@
 // adskillelse som seasonHonours.js (data) vs. dets forbrugere (tekst i komponenten).
 import { divisionLabel } from "./divisionLabel.ts";
 
+/** @param {{division?:number|null, league_division_id?:number|null}|null|undefined} row */
+export function finishedGroupKey(row) {
+  return row?.league_division_id == null ? `tier:${row?.division}` : `pool:${row.league_division_id}`;
+}
+
 /**
  * #9957 · Holdene i samme gruppe som ét hold i DEN sæson, rækkerne er fra
  * (season_standings, aldrig holdets nuværende pulje efter op-/nedrykning).
@@ -16,10 +21,8 @@ import { divisionLabel } from "./divisionLabel.ts";
  * @param {{division?:number|null, league_division_id?:number|null}} own
  */
 export function finishedGroupRows(rows, own) {
-  const pool = own?.league_division_id ?? null;
-  return (rows || []).filter((row) => (pool === null
-    ? row.league_division_id == null && row.division === own?.division
-    : row.league_division_id === pool));
+  const key = finishedGroupKey(own);
+  return (rows || []).filter((row) => finishedGroupKey(row) === key);
 }
 
 /**
