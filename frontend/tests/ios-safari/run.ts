@@ -58,6 +58,8 @@ try {
     "appium:deviceName": phone.name,
     // Rigtige tryk på skærmen, ikke et kald i siden: ellers opdages en dækket knap ikke.
     "appium:nativeWebTap": true,
+    // Ellers lægger iPhones "Save Password?" sig oven på alle sider efter login og fanger trykkene.
+    "appium:autoFillPasswords": false,
     "appium:safariInitialUrl": `http://127.0.0.1:${PORT}/robots.txt`,
     "appium:wdaLaunchTimeout": 10 * 60_000,
     "appium:webviewConnectTimeout": 60_000,
