@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { financeLinkState } from "../lib/financeTelemetry.ts";
 import { getSeasonHonours } from "../lib/rankingsApi.ts";
@@ -16,10 +16,12 @@ import LeaderBadge from "../components/LeaderBadge";
 import SeasonHonours from "../components/SeasonHonours";
 import { RULES_NUMBERS } from "../lib/rulesNumbers";
 import { fetchAllRows } from "../lib/supabasePagination";
+import { readAll } from "../lib/readAll.ts";
+import { useNextSeasonDivisions } from "../data/useNextSeasonDivisions.ts";
 import { divColor } from "../lib/divisionColors.js";
 import { normalizeHonours, isMissingFunctionError } from "../lib/seasonHonours";
 import { pickDefaultSeason } from "../lib/seasonEndDefault.js";
-import { buildTeamPointSeries, resolveSeasonMovement, pickRecapHighlights, pickMyClassicKing, finishedGroupName, finishedGroupSize } from "../lib/seasonRecapData.js";
+import { buildTeamPointSeries, computeSeasonMovement, resolveSeasonMovement, pickRecapHighlights, pickMyClassicKing, finishedGroupKey, finishedGroupName, finishedGroupSize } from "../lib/seasonRecapData.js";
 import { isMissingTableError, buildDocumentaryCardStats } from "../lib/seasonDocumentaryData.js";
 import { exportSeasonDocumentaryPng, downloadBlob } from "../lib/seasonDocumentaryExport.js";
 import SeasonRecapHero from "../components/SeasonRecapHero.jsx";
@@ -36,19 +38,30 @@ import Badge from "../components/ui/Badge.tsx";
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "../components/ui/sentenceCase.ts";
 import { GROUP_CLOSED_EMBED, isClosedGroupRace } from "../lib/closedGroupRaces.ts";
 
-// #2908: division-farven kommer nu fra den delte anti-drift-vokabular
-// (divisionColors.js, #671) i stedet for en lokal DIV_COLORS der stoppede ved 3 —
-// samme kilde som StandingsPage + race-hub, så en 4. tier ikke kræver en ny
-// hardcodet farve her.
-//
-// #2908: ALL_DIVISIONS dækker MIN_DIVISION..MAX_DIVISION (nu 4, #1608-pyramiden)
-// i stedet for et hardcodet [1, 2, 3] — samme mønster som StandingsPage.jsx.
-// Uden dette forsvandt division 4 (57 af 153 ægte hold) helt fra præcis den side
-// season_ended-notifikationen sender alle managere til.
-const ALL_DIVISIONS = Array.from(
-  { length: RULES_NUMBERS.maxDivision - RULES_NUMBERS.minDivision + 1 },
-  (_, i) => RULES_NUMBERS.minDivision + i,
-);
+/** @import { Tables } from "../types/database.types.ts" */
+/** @typedef {Tables<"seasons">} Season */
+/** @typedef {Pick<Tables<"teams">, "id" | "name" | "is_ai">} StandingsTeam */
+/** @typedef {Pick<Tables<"league_divisions">, "label" | "pool_index">} StandingsPool */
+/** @typedef {Tables<"season_standings"> & { team: StandingsTeam | null, pool: StandingsPool | null }} StandingRow */
+/** @typedef {{ status: "loading" | "ready" | "failed", rows: StandingRow[] }} Standings */
+/** @typedef {{ key: string, div: number, pool: StandingsPool | null, rows: StandingRow[], hasStoredRanks: boolean }} StandingsGroup */
+/** @typedef {Pick<Tables<"races">, "id" | "name" | "race_type" | "race_class" | "stages" | "status" | "squad">} CalendarRace */
+/** @typedef {{ rider: Pick<Tables<"riders">, "id" | "firstname" | "lastname">, count: number }} RaceWinner */
+/** @typedef {{
+ *   prize: { team: StandingsTeam | null | undefined, amount: number } | null,
+ *   stageKing: RaceWinner | null,
+ *   classicKing: RaceWinner | null
+ * }} SeasonWinners */
+/** @typedef {{
+ *   standingsRow: StandingRow,
+ *   divisionSize: number | null,
+ *   groupName: string,
+ *   movement: ReturnType<typeof resolveSeasonMovement>,
+ *   nextSeasonStandingDivision: number | null,
+ *   prizeWon: number,
+ *   classicWins: number,
+ *   highlightInputs: Parameters<typeof pickRecapHighlights>[0]
+ * }} TeamRecap */
 
 // Label resolves via t("status.<key>") ved render — se seasonEnd-namespacet.
 // #9447: løbets status er kittets ene `Badge` i neutral tone (TASTE P8, P12).
@@ -152,13 +165,14 @@ function MiniLineChart({ data, color, emptyLabel }) {
 }
 
 export default function SeasonEndPage() {
-  const { t } = useTranslation("seasonEnd");
+  const { t } = useTranslation(["seasonEnd", "standings"]);
   const navigate = useNavigate();
   const { seasonId: urlSeasonId } = useParams();
-  const [seasons, setSeasons] = useState([]);
-  const [selectedSeason, setSelectedSeason] = useState(null);
-  const [standings, setStandings] = useState([]);
-  const [races, setRaces] = useState([]);
+  const [seasons, setSeasons] = useState(/** @type {Season[]} */ ([]));
+  const [selectedSeason, setSelectedSeason] = useState(/** @type {Season | null} */ (null));
+  const [standings, setStandings] = useState(/** @type {Standings} */ ({ status: "loading", rows: [] }));
+  const nextSeasonDivisions = useNextSeasonDivisions(selectedSeason, seasons);
+  const [races, setRaces] = useState(/** @type {CalendarRace[]} */ ([]));
   // #9447: "Kræver 2 løb" må kun stå, når kalenderen faktisk er hentet.
   const [racesLoaded, setRacesLoaded] = useState(false);
   const [racePoints, setRacePoints] = useState([]);
@@ -168,8 +182,9 @@ export default function SeasonEndPage() {
   // #6961 · trøjevindere pr. hold. null = ikke hentet / fejlet → kolonnen skjules
   // i stedet for at vise et forkert 0 (best-effort, vælter aldrig resten af siden).
   const [jerseyByTeam, setJerseyByTeam] = useState(/** @type {Record<string, any> | null} */ (null));
-  const jerseySeasonRef = useRef(null);
-  const [winners, setWinners] = useState({ prize: null, stageKing: null, classicKing: null });
+  const jerseySeasonRef = useRef(/** @type {Season["id"] | null} */ (null));
+  const [winners, setWinners] = useState(/** @type {SeasonWinners | null} */ (null));
+  const seasonLoadRef = useRef(0);
   // #2863 Blokken har sin EGEN state, adskilt fra `error` ovenfor. Blokken er
   // additiv: get_season_honours() applies efter merge, og ~150 managere lander
   // på denne side samtidig ved cutover. En manglende eller fejlende RPC må
@@ -198,7 +213,7 @@ export default function SeasonEndPage() {
   // aldrig kunne vælte recappen (samme isolation som loadDocumentary).
   const [boardVerdict, setBoardVerdict] = useState(null);
   const boardVerdictSeasonRef = useRef(null);
-  const [myTeamId, setMyTeamId] = useState(null);
+  const [myTeamId, setMyTeamId] = useState(/** @type {StandingsTeam["id"] | null | undefined} */ (null));
   // #2752/#2361 — nutids-division + navn på MIT hold. division bruges KUN som
   // fallback-kilde til "hvilken division fik jeg næste sæson" (resolveNextDivision),
   // navnet til recap-heroens overskrift (samme felt som teams.name andre steder).
@@ -207,7 +222,7 @@ export default function SeasonEndPage() {
   // #2752/#2361 — den valgte sæsons per-hold "årbog": min slutstilling, faktisk
   // op-/nedrykning og op til 3 highlights. null = intet at vise (ingen egen
   // række i denne sæsons standings, eller sæsonen er ikke completed endnu).
-  const [teamRecap, setTeamRecap] = useState(null);
+  const [teamRecap, setTeamRecap] = useState(/** @type {TeamRecap | null} */ (null));
   const [loading, setLoading] = useState(true);
   // #2849 bølge 3 — canonisk ErrorState i stedet for stille fejl-degradering.
   // { type: "init" } = sæson-listen kunne ikke hentes; { type: "season", season } =
@@ -333,10 +348,15 @@ export default function SeasonEndPage() {
     }
   };
 
+  /** @param {Season} season */
   const loadSeason = async (season) => {
+    const requestId = ++seasonLoadRef.current;
+    if (season.id !== selectedSeason?.id) setRaces([]);
     setSelectedSeason(season);
     setError(null);
+    setStandings({ status: "loading", rows: [] });
     setTeamRecap(null);
+    setWinners(null);
     // Nulstil troejekolonnen ved hvert saesonskift, ogsaa hvis races-kaldet
     // fejler: ellers kan forrige saesons tal (eller et sent svar) blive staaende.
     jerseySeasonRef.current = season.id;
@@ -347,29 +367,31 @@ export default function SeasonEndPage() {
     setRacesLoaded(false);
     setPointsByTeam(null);
     try {
-      const [standingsRes, racesRes, racePointsRes] = await Promise.all([
-        supabase.from("season_standings")
-          // #2908: team.division fjernet — grupperingen bruger nu standings-
-          // rækkens EGEN division (season_standings.division = tieren holdet
-          // faktisk kørte i under den afsluttede sæson), ikke holdets nuværende
-          // division (team.division), som "Afslut sæson" allerede har flyttet.
-          // #9957: pool = gruppen i DEN sæson, til placeringslinjen.
-          .select("*, team:team_id(id, name, is_ai), pool:league_division_id(label)")
-          .eq("season_id", season.id)
-          .order("division").order("total_points", { ascending: false }),
+      /** @type {Promise<StandingRow[]>} */
+      const standingsRead = readAll(() => supabase.from("season_standings")
+        .select("*, team:team_id(id, name, is_ai), pool:league_division_id(label, pool_index)")
+        .eq("season_id", season.id));
+      const [allStandings, racesRes, racePointsRes] = await Promise.all([
+        standingsRead.catch(e => {
+          console.error("SeasonEndPage: failed to load season standings", e);
+          return null;
+        }),
         supabase.from("races")
           .select(`id, name, race_type, race_class, stages, stages_completed, status, cancel_reason, edition_year, squad, scheduled_for, pool_race:pool_race_id(date_text), ${GROUP_CLOSED_EMBED}`)
           .eq("season_id", season.id)
           .order("name"),
         supabase.from("race_points").select("race_class, result_type, rank, points"),
       ]);
+      if (requestId !== seasonLoadRef.current) return;
       setRacePoints(racePointsRes.data || []);
       if (!racesRes.error) loadJerseys(season, (racesRes.data || []).filter(r => isSeniorSquad(r.squad)).map(r => r.id));
 
-      const allStandings = standingsRes.data || [];
-      const standings = allStandings.filter(s => !s.team?.is_ai);
+      // readAll returns id order. The stable sort preserves it for ties and matches PostgreSQL's DESC NULLS FIRST.
+      allStandings?.sort((a, b) => a.division - b.division
+        || (b.total_points ?? Infinity) - (a.total_points ?? Infinity));
+      const standings = (allStandings ?? []).filter(s => !s.team?.is_ai);
       const humanTeamIds = new Set(standings.map(s => s.team_id));
-      setStandings(standings);
+      setStandings(allStandings ? { status: "ready", rows: allStandings } : { status: "failed", rows: [] });
 
       // Kalenderen sorteres kronologisk (efter løbsdato), ikke alfabetisk (#823).
       // Datoen ligger i pool_race.date_text ("D/M…") → sortér klient-side som på
@@ -389,6 +411,7 @@ export default function SeasonEndPage() {
       // og etapesejre pr. rytter. ~4.756 rækker, ~510 ms i ét kald.
       const { data: recap, error: recapError } = await supabase
         .rpc("get_season_recap", { p_season_id: season.id });
+      if (requestId !== seasonLoadRef.current) return;
       // Kast eksplicit (#1851-klassen): et tavst `|| []` ville vise en tom
       // recap som om sæsonen ingen resultater havde.
       if (recapError) throw new Error(`get_season_recap: ${recapError.message}`);
@@ -412,9 +435,10 @@ export default function SeasonEndPage() {
       setPointsByTeam(teamRacePoints ? buildTeamPointSeries(sortedRaces, teamRacePoints) : null);
 
       // Vindere
-      const teamMeta = Object.fromEntries(allStandings.map(s => [s.team_id, s.team]));
+      const teamMeta = Object.fromEntries(standings.map(s => [s.team_id, s.team]));
 
       // 1. Præmie-leader: sum af aggregatet per menneskehold.
+      /** @type {Record<string, number>} */
       const prizeByTeam = {};
       Object.values(prizeByRace).forEach(perTeam => {
         Object.entries(perTeam || {}).forEach(([teamId, prize]) => {
@@ -465,6 +489,7 @@ export default function SeasonEndPage() {
           }
         : null;
 
+      if (requestId !== seasonLoadRef.current) return;
       setWinners({ prize: prizeWinner, stageKing, classicKing });
 
       // #2752/#2361 — per-hold recap: kun for MIT hold, kun for en completed
@@ -472,7 +497,7 @@ export default function SeasonEndPage() {
       // MÅLRETTEDE ekstra opslag (maks 1 + maks 5 rækker) — ingen af dem er i
       // nærheden af #2891-klassens problem (459k-rækkers offset-paginering).
       const myStandingsRow = standings.find(s => s.team_id === myTeamId);
-      if (myStandingsRow && season.status === "completed") {
+      if (myTeamId && myStandingsRow && season.status === "completed") {
         const nextSeasonMeta = seasons.find(s => s.number === season.number + 1);
         let nextSeasonStandingDivision = null;
         if (nextSeasonMeta) {
@@ -531,11 +556,13 @@ export default function SeasonEndPage() {
         // eller (typisk) LIDT EFTER denne blok — se teamRecapHighlights-
         // useMemo'en nedenfor, som kombinerer disse inputs med
         // documentary.data?.facts hver gang ét af dem ændrer sig.
+        if (requestId !== seasonLoadRef.current) return;
         setTeamRecap({
           standingsRow: myStandingsRow,
-          divisionSize: finishedGroupSize(allStandings, myStandingsRow),
+          divisionSize: finishedGroupSize(allStandings ?? [], myStandingsRow),
           groupName: finishedGroupName(myStandingsRow),
           movement,
+          nextSeasonStandingDivision,
           prizeWon: prizeByTeam[myTeamId] || 0,
           // #5390 · mit holds klassikersejre denne sæson — recap-heroens 5.
           // statistik-tile (kun vist når > 0, se SeasonRecapHero/buildRecapStatKeys).
@@ -551,6 +578,7 @@ export default function SeasonEndPage() {
         });
       }
     } catch (e) {
+      if (requestId !== seasonLoadRef.current) return;
       console.error("SeasonEndPage: failed to load season data", e);
       setError({ type: "season", season });
     }
@@ -560,6 +588,7 @@ export default function SeasonEndPage() {
 
   useEffect(() => {
     if (!seasons.length) return;
+    /** @type {Season | null | undefined} */
     let target = null;
     if (urlSeasonId) target = seasons.find(s => s.id === urlSeasonId);
     // #2752: uden en :seasonId i url'en faldt siden altid tilbage til den AKTIVE
@@ -663,17 +692,30 @@ export default function SeasonEndPage() {
     }), 0);
   }, [races, racePoints]);
 
-  // #2908: gruppér på standings-rækkens EGEN division (den tier holdet faktisk
-  // sluttede sæsonen i), ikke s.team?.division (holdets NUVÆRENDE division efter
-  // en evt. op-/nedrykning). "Afslut sæson" flytter teams.division med det samme,
-  // så et oprykket hold ville ellers vise sig under sin NYE division i en
-  // slutstilling der hører til den gamle sæson.
-  const byDiv = standings.reduce((acc, s) => {
-    const div = s.division ?? RULES_NUMBERS.maxDivision;
-    if (!acc[div]) acc[div] = [];
-    acc[div].push(s);
-    return acc;
-  }, {});
+  const standingsGroups = useMemo(() => {
+    /** @type {Map<string, StandingsGroup>} */
+    const groups = new Map();
+    let ownGroupKey;
+    for (const row of standings.rows) {
+      const key = finishedGroupKey(row);
+      if (row.team_id === myTeamId && row.league_division_id != null) ownGroupKey = key;
+      let group = groups.get(key);
+      if (!group) {
+        group = { key, div: row.division ?? RULES_NUMBERS.maxDivision, pool: row.pool, rows: [], hasStoredRanks: false };
+        groups.set(key, group);
+      }
+      if (row.rank_in_division != null) group.hasStoredRanks = true;
+      if (!row.team?.is_ai) group.rows.push(row);
+    }
+
+    for (const { rows, hasStoredRanks } of groups.values()) {
+      if (hasStoredRanks) rows.sort((a, b) => (a.rank_in_division ?? Infinity) - (b.rank_in_division ?? Infinity));
+    }
+    return [...groups.values()].filter(group => group.rows.length > 0).sort((a, b) => {
+      const ownGroupFirst = Number(b.key === ownGroupKey) - Number(a.key === ownGroupKey);
+      return ownGroupFirst || a.div - b.div || (a.pool?.pool_index ?? Infinity) - (b.pool?.pool_index ?? Infinity);
+    });
+  }, [standings, myTeamId]);
 
   if (loading) return (
     <PageLoader />
@@ -739,9 +781,9 @@ export default function SeasonEndPage() {
               beslutning fra draft-PR #3283: de to læses som ét "sæson
               opsummeret"-øjeblik, ikke to urelaterede kort). Kun for en
               completed sæson hvor mit hold rent faktisk har en række. */}
-          {teamRecap && (
+          {selectedSeason && teamRecap && (
             <SeasonRecapHero
-              seasonNumber={selectedSeason?.number}
+              seasonNumber={selectedSeason.number}
               teamName={myTeamName || "—"}
               division={teamRecap.standingsRow.division}
               divisionSize={teamRecap.divisionSize}
@@ -787,7 +829,7 @@ export default function SeasonEndPage() {
             />
           )}
 
-          {standings.length === 0 ? (
+          {standings.status === "ready" && standingsGroups.length === 0 ? (
             <EmptyState
               icon={<FlagIcon size={26} aria-hidden="true" />}
               title={t("empty.title")}
@@ -802,15 +844,17 @@ export default function SeasonEndPage() {
         <>
           {/* Sæsonens vindere */}
           {/* #9957: "Størst transfer" og "Mest aktive" kommer tilbage, når serveren regner dem. */}
-          <div className={`grid grid-cols-2 gap-3 ${winners.classicKing?.rider ? "lg:grid-cols-3" : ""}`}>
-            <WinnerCard
-              icon={CoinIcon}
-              title={t("winners.prize.title")}
-              primary={winners.prize?.team?.name}
-              secondary={winners.prize ? t("winners.prize.secondary", { amount: formatCz(winners.prize.amount) }) : t("winners.prize.empty")}
-              hasData={!!winners.prize?.team?.id}
-              onClick={() => winners.prize?.team?.id && navigate(`/teams/${winners.prize.team.id}`)}
-            />
+          {winners && <div className={`grid grid-cols-2 gap-3 ${winners.classicKing?.rider ? "lg:grid-cols-3" : ""}`}>
+            {standings.status === "ready" && (
+              <WinnerCard
+                icon={CoinIcon}
+                title={t("winners.prize.title")}
+                primary={winners.prize?.team?.name}
+                secondary={winners.prize ? t("winners.prize.secondary", { amount: formatCz(winners.prize.amount) }) : t("winners.prize.empty")}
+                hasData={!!winners.prize?.team?.id}
+                onClick={() => winners.prize?.team?.id && navigate(`/teams/${winners.prize.team.id}`)}
+              />
+            )}
             <WinnerCard
               icon={BikeIcon}
               title={t("winners.stageKing.title")}
@@ -837,7 +881,7 @@ export default function SeasonEndPage() {
                 onClick={() => navigate(`/riders/${winners.classicKing.rider.id}`)}
               />
             )}
-          </div>
+          </div>}
 
           {/* Kalender */}
           {races.length > 0 && (
@@ -856,7 +900,7 @@ export default function SeasonEndPage() {
               )}
               <div className="flex flex-col">
                 {races.map(race => {
-                  const statusKey = RACE_STATUS_KEYS.has(race.status) ? race.status : "scheduled";
+                  const statusKey = race.status && RACE_STATUS_KEYS.has(race.status) ? race.status : "scheduled";
                   const expectedPrize = isSeniorSquad(race.squad) ? computeExpectedRacePrize({
                     raceClass: race.race_class,
                     raceType: race.race_type,
@@ -882,39 +926,25 @@ export default function SeasonEndPage() {
             </Section>
           )}
 
-          {/* Slutstilling. #2908: alle fire divisioner (ALL_DIVISIONS = MIN..MAX_DIVISION,
-              tidligere hardcodet [1, 2, 3] — division 4 vistes slet ikke). */}
-          {ALL_DIVISIONS.map(div => {
-            const divStandings = byDiv[div] || [];
-            if (!divStandings.length) return null;
+          {selectedSeason && standings.status === "failed" && (
+            <ErrorState
+              title={t("standings:loadError")}
+              action={<Button variant="secondary" size="sm" onClick={() => loadSeason(selectedSeason)}>{t("standings:retry")}</Button>}
+            />
+          )}
+          {/* #9978: Mærkerne følger holdenes division efter sæsonskiftet. */}
+          {standingsGroups.map(({ key, div, pool, rows, hasStoredRanks }) => {
             const color = divColor(div);
-            const isCompleted = selectedSeason?.status === "completed";
+            const headingId = `season-standings-${key}`;
             return (
-              <Card key={div} className="overflow-hidden">
+              <Card key={key} className="overflow-hidden">
                 <div className="flex items-center justify-between px-5 py-4 border-b border-cz-border"
                   style={{ borderLeft: `3px solid ${color}` }}>
-                  <h2 className="font-bold text-sm" style={{ color }}>{t("division", { div })}</h2>
-                  {/* #2908: retningen var byttet om siden dag ét (div 1 = toppen, viste
-                      fejlagtigt "promoted"; bunden viste fejlagtigt "relegated" — se
-                      economyConstants.js "Div 1 = toppen, MAX_DIVISION = bunden").
-                      Ufarligt mens kun div 1-3 rendrede (div 2 dækkede begge betingelser
-                      korrekt), men uden rettelsen ville den nyligt synlige division 4
-                      vise en falsk nedrykningsadvarsel til bundtieren, som ikke kan rykke
-                      længere ned. */}
-                  {isCompleted && div > RULES_NUMBERS.minDivision && (
-                    <span className="inline-flex items-center gap-0.5 text-xs text-cz-3">
-                      <ArrowUpIcon size={10} aria-hidden="true" />
-                      {t("promotionNote")}
-                    </span>
-                  )}
-                  {isCompleted && div < RULES_NUMBERS.maxDivision && (
-                    <span className="inline-flex items-center gap-0.5 text-xs text-cz-3">
-                      <ArrowDownIcon size={10} aria-hidden="true" />
-                      {t("relegationNote")}
-                    </span>
-                  )}
+                  <h2 id={headingId} className="font-bold text-sm" style={{ color }}>
+                    {t("division", { div: finishedGroupName({ division: div, pool }) })}
+                  </h2>
                 </div>
-                <Table data-sort-exempt="Slutstilling, iboende point-orden + op/nedryknings-zoner">
+                <Table aria-labelledby={headingId} data-sort-exempt="Slutstilling, fast orden efter placering">
                   <thead>
                     <tr className="border-b border-cz-border">
                       <Th className="w-8">{t("table.rank")}</Th>
@@ -927,92 +957,80 @@ export default function SeasonEndPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {divStandings.map((s, i) => {
+                    {rows.map((s, index) => {
                       const isMe = s.team_id === myTeamId;
-                      const isPromotion = isCompleted && i < 2 && div > RULES_NUMBERS.minDivision;
-                      const isRelegation = isCompleted && i >= divStandings.length - 2 && div < RULES_NUMBERS.maxDivision;
-                      const isLeader = i === 0;
+                      const rank = hasStoredRanks ? s.rank_in_division : index + 1;
+                      const isLeader = rank === 1;
                       const prog = (pointsByTeam?.[s.team_id] || []).map(p => p.total);
-                      // #2795-opfoelgning: baade zone-bjaelken og "dig"-ringen laa som
-                      // box-shadow paa <tr> og blev malet under cellernes egen
-                      // baggrund - begge var i praksis usynlige. De sidder nu paa
-                      // cellerne (index.css). Zonen ejer venstre margen, saa "dig"
-                      // faar fladetoningen i stedet naar de moedes.
-                      const marks = [];
-                      if (isPromotion) marks.push("cz-zone-up");
-                      else if (isRelegation) marks.push("cz-zone-down");
-                      if (isMe) marks.push(isLeader ? "cz-me-bar" : "cz-me");
-                      const rowMarks = marks.join(" ");
+                      const ownNextDivision = isMe && teamRecap && teamRecap.standingsRow.season_id === selectedSeason?.id
+                        ? teamRecap.nextSeasonStandingDivision
+                        : undefined;
+                      const nextDivision = selectedSeason?.status === "completed" && s.season_id === selectedSeason.id
+                        ? ownNextDivision ?? nextSeasonDivisions?.get(s.team_id)
+                        : undefined;
+                      const movement = computeSeasonMovement(s.division, nextDivision);
+                      const isPromotion = movement === "promoted";
+                      const isRelegation = movement === "relegated";
+                      const rowMarks = [
+                        isPromotion && "cz-zone-up",
+                        isRelegation && "cz-zone-down",
+                        isMe && (isLeader ? "cz-me-bar" : "cz-me"),
+                      ].filter(Boolean).join(" ");
                       return (
-                        <Fragment key={s.id}>
-                          {/* Separator before relegation zone */}
-                          {isCompleted && i === divStandings.length - 2 && div < RULES_NUMBERS.maxDivision && divStandings.length > 4 && (
-                            <tr aria-hidden="true">
-                              <td colSpan={7} className="p-0 leading-0 border-0">
-                                <div className="border-t border-cz-danger/30" />
-                              </td>
-                            </tr>
-                          )}
-                          <tr
-                            className={`border-b border-cz-border last:border-0 hover:bg-cz-subtle cursor-pointer transition-colors ${rowMarks}
-                              ${isLeader ? "bg-cz-accent/8" : isPromotion ? "bg-cz-success-bg" : isRelegation ? "bg-cz-danger-bg" : ""}`}
-                            onClick={() => navigate(`/teams/${s.team_id}`)}>
-                            <Td>
+                        <tr
+                          key={s.id}
+                          className={`border-b border-cz-border last:border-0 hover:bg-cz-subtle cursor-pointer transition-colors ${rowMarks}
+                            ${isLeader ? "bg-cz-accent/8" : isPromotion ? "bg-cz-success-bg" : isRelegation ? "bg-cz-danger-bg" : ""}`}
+                          onClick={() => navigate(`/teams/${s.team_id}`)}>
+                          <Td>
+                            {rank != null && (
                               <span className={`font-mono font-bold text-sm
-                                ${i === 0 ? "text-cz-1" : i === 1 ? "text-cz-2" : "text-cz-3"}`}>
-                                #{i + 1}
+                                ${isLeader ? "text-cz-1" : rank === 2 ? "text-cz-2" : "text-cz-3"}`}>
+                                #{rank}
                               </span>
-                            </Td>
-                            <Td>
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium text-cz-1">
-                                  {s.team?.name}
-                                </span>
-                                {isLeader && <LeaderBadge />}
-                                {isMe && <span className="text-3xs font-bold uppercase px-1.5 py-0.5 rounded-full" style={{ backgroundColor: "rgb(var(--me-badge-bg))", color: "rgb(var(--me-badge-fg))" }}>{t("you")}</span>}
-                                {isPromotion && (
-                                  <ZonePill tone="success">
-                                    <ArrowUpIcon size={10} className="inline -mt-px me-0.5" aria-hidden="true" />
-                                    {t("promotion")}
-                                  </ZonePill>
-                                )}
-                                {isRelegation && (
-                                  <ZonePill tone="danger">
-                                    <ArrowDownIcon size={10} className="inline -mt-px me-0.5" aria-hidden="true" />
-                                    {t("relegation")}
-                                  </ZonePill>
-                                )}
-                              </div>
-                            </Td>
-                            <Td numeric className="hidden sm:table-cell">
-                              {s.stage_wins || 0}
-                            </Td>
-                            <Td numeric className="hidden sm:table-cell">
-                              {s.gc_wins || 0}
-                            </Td>
-                            {jerseyByTeam && (
-                              <Td numeric className="hidden sm:table-cell">
-                                {jerseyByTeam[s.team_id]?.total || 0}
-                              </Td>
                             )}
-                            <Td numeric>
-                              <span className="font-mono font-bold text-cz-1">
-                                {formatNumber(s.total_points) || 0}
+                          </Td>
+                          <Td>
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-cz-1">
+                                {s.team?.name}
                               </span>
+                              {isLeader && <LeaderBadge />}
+                              {isMe && <span className="text-3xs font-bold uppercase px-1.5 py-0.5 rounded-full" style={{ backgroundColor: "rgb(var(--me-badge-bg))", color: "rgb(var(--me-badge-fg))" }}>{t("you")}</span>}
+                              {isPromotion && (
+                                <ZonePill tone="success">
+                                  <ArrowUpIcon size={10} className="inline -mt-px me-0.5" aria-hidden="true" />
+                                  {t("promotion")}
+                                </ZonePill>
+                              )}
+                              {isRelegation && (
+                                <ZonePill tone="danger">
+                                  <ArrowDownIcon size={10} className="inline -mt-px me-0.5" aria-hidden="true" />
+                                  {t("relegation")}
+                                </ZonePill>
+                              )}
+                            </div>
+                          </Td>
+                          <Td numeric className="hidden sm:table-cell">
+                            {s.stage_wins || 0}
+                          </Td>
+                          <Td numeric className="hidden sm:table-cell">
+                            {s.gc_wins || 0}
+                          </Td>
+                          {jerseyByTeam && (
+                            <Td numeric className="hidden sm:table-cell">
+                              {jerseyByTeam[s.team_id]?.total || 0}
                             </Td>
-                            <Td numeric className="hidden md:table-cell">
-                              <MiniLineChart data={prog} color={color} emptyLabel={racesLoaded && pointsByTeam ? t("table.progressionEmpty") : null} />
-                            </Td>
-                          </tr>
-                          {/* Separator after promotion zone */}
-                          {isCompleted && i === 1 && div > RULES_NUMBERS.minDivision && divStandings.length > 2 && (
-                            <tr aria-hidden="true">
-                              <td colSpan={7} className="p-0 leading-0 border-0">
-                                <div className="border-t border-cz-success/30" />
-                              </td>
-                            </tr>
                           )}
-                        </Fragment>
+                          <Td numeric>
+                            <span className="font-mono font-bold text-cz-1">
+                              {formatNumber(s.total_points) || 0}
+                            </span>
+                          </Td>
+                          <Td numeric className="hidden md:table-cell">
+                            <MiniLineChart data={prog} color={color} emptyLabel={racesLoaded && pointsByTeam ? t("table.progressionEmpty") : null} />
+                          </Td>
+                        </tr>
                       );
                     })}
                   </tbody>
