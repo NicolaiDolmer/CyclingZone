@@ -1,0 +1,99 @@
+import { test, expect } from "./e2e-base.js";
+import { AUCTIONS, RIVAL_TEAM, installNetworkMocks, json, stabilizePage } from "./fixtures.js";
+import { mockAuctionChannel } from "./auctionChannelMock.ts";
+
+const NOW = "2026-11-12T12:00:00Z";
+const RIDER = "rider-2";
+const AUCTION = "profile-catch-up";
+
+test("#10064 rider catch-up keeps the bid panel, draft, history tab and scroll", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(NOW));
+  await installNetworkMocks(page);
+  await stabilizePage(page);
+  const live = await mockAuctionChannel(page, new Date(NOW), { channel: `rider-bids-${AUCTION}`, holdJoin: true });
+
+  let price = 100000;
+  let hold: Promise<void> | undefined;
+  let held = 0;
+  async function snapshotPrice() {
+    const snapshot = price;
+    if (hold) {
+      held += 1;
+      await hold;
+    }
+    return snapshot;
+  }
+  const row = { ...AUCTIONS[0], id: AUCTION, rider_id: RIDER, calculated_end: "2026-11-12T13:00:00Z",
+    status: "active", is_youth: false, seller_team_id: RIVAL_TEAM.id, seller: RIVAL_TEAM,
+    current_bidder_id: RIVAL_TEAM.id, current_bidder: RIVAL_TEAM };
+  await page.route(url => url.pathname === "/rest/v1/auctions" && url.searchParams.get("rider_id") === `eq.${RIDER}`,
+    async route => json(route, [{ ...row, current_price: await snapshotPrice() }]));
+  await page.route(`**/api/riders/${RIDER}/bid-timeline`, async route => json(route, {
+    auction_id: AUCTION, status: row.status,
+    bid_timeline: [{ amount: await snapshotPrice(), bid_time: NOW, team_id: RIVAL_TEAM.id, team_name: RIVAL_TEAM.name }],
+  }));
+  await page.goto(`/riders/${RIDER}`);
+  const bid = page.getByRole("textbox", { name: "Dit bud i CZ$" });
+  const priceLabel = (amount: string) => page.getByText(`${amount} CZ$`, { exact: true }).first();
+  await expect(priceLabel("100.000")).toBeVisible();
+  const history = page.getByRole("tab", { name: "Historik", exact: true });
+  await history.click();
+  await expect(history).toHaveAttribute("aria-selected", "true");
+  const historyRows = page.getByTestId("rider-transfer-history");
+  const historyBid = historyRows.locator(":scope > div").filter({ has: page.getByText("Bud", { exact: true }) });
+  await expect(historyBid).toContainText("100.000 CZ$");
+  await bid.fill("125000");
+  await bid.blur();
+  const draft = await bid.inputValue();
+  expect(draft.replace(/\D/g, "")).toBe("125000");
+  await page.evaluate(() => window.scrollTo(0, 180));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const scroll = await page.evaluate(() => window.scrollY);
+
+  const reads: string[] = [];
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (request.method() !== "GET") return;
+    if (url.pathname === "/rest/v1/riders" || url.pathname === "/auth/v1/user" || url.pathname.endsWith("/bid-timeline")
+      || (url.pathname === "/rest/v1/teams" && url.searchParams.get("select") === "id")
+      || (url.pathname === "/rest/v1/auctions" && url.searchParams.has("rider_id"))
+      || (["/rest/v1/auction_proxy_bids", "/rest/v1/auction_bids"].includes(url.pathname) && url.searchParams.has("auction_id"))) {
+      reads.push(url.pathname);
+    }
+  });
+  price = 135000;
+  await live.confirm();
+  await expect(priceLabel("135.000")).toBeVisible();
+  await expect(historyBid).toContainText("135.000 CZ$");
+  await expect(bid).toHaveValue(draft);
+  await expect(page.getByRole("button", { name: "Afgiv bud" })).toHaveAttribute("aria-disabled", "true");
+  await expect(history).toHaveAttribute("aria-selected", "true");
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+  expect(reads.sort()).toEqual([`/api/riders/${RIDER}/bid-timeline`, "/rest/v1/auction_bids", "/rest/v1/auction_proxy_bids", "/rest/v1/auctions"]);
+
+  const delayed = Promise.withResolvers<void>();
+  const sendBid = (amount: number) => live.send("INSERT", { id: `bid-${amount}`, auction_id: AUCTION, amount,
+    team_id: RIVAL_TEAM.id, bid_time: NOW }, "auction_bids");
+  try {
+    hold = delayed.promise;
+    price = 145000;
+    await sendBid(price);
+    await expect.poll(() => held).toBe(2);
+    hold = undefined;
+
+    price = 150000;
+    await sendBid(price);
+    await expect(priceLabel("150.000")).toBeVisible();
+    await expect(historyBid).toContainText("150.000 CZ$");
+    const olderReplies = ["/rest/v1/auction_proxy_bids", "/rest/v1/auction_bids", `/api/riders/${RIDER}/bid-timeline`]
+      .map(path => page.waitForResponse(response => new URL(response.url()).pathname === path));
+    delayed.resolve();
+    await Promise.all(olderReplies.map(async reply => (await reply).finished()));
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(priceLabel("150.000")).toBeVisible();
+    await expect(historyBid).toContainText("150.000 CZ$");
+    await expect(bid).toHaveValue(draft);
+  } finally {
+    delayed.resolve();
+  }
+});

@@ -21,12 +21,13 @@ function makeClient({ session = null } = {}) {
     realtime: {
       setAuth: async (token) => { calls.setAuth.push(token); },
     },
-    channel(name) {
+    channel(name, options) {
       const ch = {
         name,
+        options,
         handlers: [],
         on(...args) { ch.handlers.push(args); return ch; },
-        subscribe() { calls.subscribed.push(name); return ch; },
+        subscribe(callback) { ch.status = callback; calls.subscribed.push(name); return ch; },
       };
       calls.channels.push(ch);
       return ch;
@@ -41,6 +42,26 @@ function makeClient({ session = null } = {}) {
 
 const JWT = "aaa.bbb.ccc";
 const PUBLISHABLE_KEY = "sb_publishable_C83bkExample";
+
+test("Postgres readiness waits for server confirmation on join and rejoin", async () => {
+  const client = makeClient({ session: { access_token: JWT } });
+  let confirmed = 0;
+  const teardown = subscribeAuthedChannelWith(client, "auction", ch => ch, () => { confirmed += 1; });
+  await teardown.armed;
+  const [ch] = client.calls.channels;
+  assert.equal(confirmed, 0);
+  assert.deepEqual(ch.options, { config: { postgres_changes_options: { wait: true } } });
+  ch.status("TIMED_OUT");
+  assert.equal(confirmed, 0);
+  ch.status("SUBSCRIBED");
+  ch.status("CHANNEL_ERROR");
+  ch.status("SUBSCRIBED");
+  assert.equal(confirmed, 2);
+  client.emitAuth("SIGNED_OUT");
+  ch.status("SUBSCRIBED");
+  teardown();
+  assert.equal(confirmed, 2);
+});
 
 test("#4010 isJwt afviser den opake publishable key", () => {
   assert.equal(isJwt(JWT), true);

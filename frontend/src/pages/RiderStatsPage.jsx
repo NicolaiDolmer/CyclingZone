@@ -44,6 +44,8 @@ import {
 import { useAuctionBidding } from "../lib/useAuctionBidding";
 import { computeBidRoom, holdsSeniorSeat } from "../lib/auctionBidRoom";
 import { createLatestLoadGate } from "../lib/latestLoadGate.ts";
+import { createAuctionCatchUp } from "../data/auctionCatchUp.ts";
+import { subscribeAuthedChannel } from "../lib/realtimeChannel.js";
 import { fetchAcademySquadCounts, EMPTY_SQUAD_COUNTS } from "../lib/squadCaps.ts"; // #5568
 import { BidRoomBlockNotice } from "../components/AuctionBidRoomNotice";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
@@ -1178,6 +1180,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   const teamIdPromiseRef = useRef(/** @type {Promise<string | null | undefined> | null} */ (null));
   // Kun det nyeste auktionssvar maa vises (realtime kan overhale indlaesningen).
   const auctionGateRef = useRef(createLatestLoadGate());
+  const bidTimelineGateRef = useRef(createLatestLoadGate());
   // #9213: det samme for holdets svar (åbning, efter et bud, efter autobud).
   const teamGateRef = useRef(createLatestLoadGate());
   // #9213: holdets id, når det først kom efter loftet (TEAM_WAIT_MS). Så er
@@ -1193,7 +1196,6 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // switcheren lade forrige rytters sene svar overskrive den nyes.
   const historyFetchIdRef = useRef(null);
   const interestFetchIdRef = useRef(null);
-  const bidTimelineFetchIdRef = useRef(null);
   const visitsFetchIdRef = useRef(null);
   const watchlistCountFetchIdRef = useRef(null);
   const retirementStatusFetchIdRef = useRef(null); // #2748 samme stale-guard-mønster
@@ -1399,26 +1401,20 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     }
   }, [id]);
 
-  const loadBidTimeline = useCallback(async () => {
-    // Bud-rækkerne flettes ind i Historik-tabellen (review-fund): reset ved
-    // rytter-skift + stale-guard, så forrige rytters bud aldrig optræder i den
-    // nyes handelshistorik. Reset er BETINGET — realtime-callbacks genkalder
-    // loadBidTimeline for SAMME rytter ved hvert live-bud, og et ubetinget
-    // null-reset ville flashe rækkerne væk midt i en auktion.
-    const fetchId = id;
-    if (bidTimelineFetchIdRef.current !== fetchId) setBidTimeline(null);
-    bidTimelineFetchIdRef.current = fetchId;
+  // RiderStats is keyed by rider. Only the newest history request in that
+  // mount may publish, and a failed background read keeps the known rows.
+  const loadBidTimeline = useCallback(() => bidTimelineGateRef.current.run(undefined, async () => {
     try {
       const h = await authHeaders();
-      if (!h) { if (bidTimelineFetchIdRef.current === fetchId) setBidTimeline({ auction_id: null, status: null }); return; }
-      const res = await apiFetch(`${API}/api/riders/${fetchId}/bid-timeline`, { headers: h });
-      const data = res.ok ? res.data : { auction_id: null, status: null };
-      if (bidTimelineFetchIdRef.current !== fetchId) return;
-      setBidTimeline(data);
+      if (!h) return null;
+      const res = await apiFetch(`${API}/api/riders/${id}/bid-timeline`, { headers: h });
+      return res.ok ? res.data : null;
     } catch {
-      if (bidTimelineFetchIdRef.current === fetchId) setBidTimeline({ auction_id: null, status: null });
+      return null;
     }
-  }, [id]);
+  }, data => {
+    if (data) setBidTimeline(data);
+  }), [id]);
 
   const loadDevelopmentHistory = useCallback(async () => {
     // #2000 Part 2 / #918: evnevektor-snapshots fra det RLS-lukkede datalag
@@ -1567,20 +1563,18 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // loadRider, og holdets id kommer fra holdets egen indlæsning. Så hentes
   // kun holdets loft og højeste bud bagefter, og panelet sættes først med dem:
   // budformularen regner tilgængelig saldo ud fra loftet (computeAvailableForBid)
-  // og må ikke være aktiv uden det. Uden `prefetched` (realtime, efter et bud)
-  // hentes alt som før.
+  // og må ikke være aktiv uden det. Genbrug også det kendte hold-id i live-læsninger.
   const loadAuctionData = useCallback(/** @param {any} riderObj @param {any} [prefetched] */ async (riderObj, prefetched) => {
-    const { data: row } = prefetched ?? await fetchActiveAuctionRow();
+    const { data: row, error } = prefetched ?? await fetchActiveAuctionRow();
+    if (error) throw error;
 
     if (!row) return null;
 
     // Embedded "rider" lader getAuctionLeaderId/isManagerSeller arbejde uden ekstra subquery
     const shown = { ...row, rider: riderObj ? { id: riderObj.id, team_id: riderObj.team_id } : null };
 
-    let teamId = /** @type {string | null | undefined} */ (null);
-    if (prefetched && teamIdPromiseRef.current) {
-      teamId = await teamIdPromiseRef.current;
-    } else {
+    let teamId = myTeamIdRef.current ?? await teamIdPromiseRef.current;
+    if (!teamId && (!prefetched || !teamIdPromiseRef.current)) {
       const { data: { user } } = await supabase.auth.getUser();
       if (user?.id) {
         const { data: team } = await supabase.from("teams").select("id").eq("user_id", user.id).maybeSingle();
@@ -1595,6 +1589,8 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
         .eq("auction_id", row.id).eq("team_id", teamId)
         .order("amount", { ascending: false }).limit(1).maybeSingle(),
     ]);
+    if (proxyRes.error) throw proxyRes.error;
+    if (myBidRes.error) throw myBidRes.error;
     return {
       ...shown,
       myProxyMax: proxyRes.data?.max_amount || null,
@@ -1606,7 +1602,8 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // (loadRider). Et realtime-kald, der starter imens, henter en nyere række og
   // skal vinde, også selv om det bliver færdigt først.
   const loadActiveAuctionFull = useCallback(/** @param {any} riderObj @param {any} [prefetched] @param {number} [seqIn] */ (riderObj, prefetched, seqIn) =>
-    auctionGateRef.current.run(seqIn, () => loadAuctionData(riderObj, prefetched), setActiveAuction),
+    auctionGateRef.current.run(seqIn, () => loadAuctionData(riderObj, prefetched), setActiveAuction)
+      .catch(error => { console.error("rider auction read failed:", error); }),
   [loadAuctionData]);
 
   // #3490: rytterens EGEN åbne transferlisting, uanset ejerskab — samme
@@ -1851,31 +1848,45 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     setToasts(prev => prev.filter(t => t.id !== id));
   }
 
-  // #195 + #254: Supabase realtime — kun aktive auktioner. INSERT på auction_bids
-  // refetcher bid-timeline OG activeAuction (ny pris/bidder). UPDATE på auctions
-  // trigger pris-flash + overbid-toast + confetti på win, og kollapser timeline
-  // når status='completed'. Egen kanalnavn pr. auction undgår kollision med
-  // AuctionsPage's "auctions-live" channel.
+  const liveAuctionId = bidTimeline?.status === "active" || bidTimeline?.status === "extended"
+    ? bidTimeline.auction_id : null;
   useEffect(() => {
-    const auctionId = bidTimeline?.auction_id;
-    const isLive = bidTimeline?.status === "active" || bidTimeline?.status === "extended";
-    if (!auctionId || !isLive) return;
-    const channel = supabase.channel(`rider-bids-${auctionId}`)
+    if (!liveAuctionId || !rider) return;
+    let disposed = false;
+    let marketReads = 0;
+    const catchUp = createAuctionCatchUp({
+      current: () => !disposed,
+      busy: () => marketReads > 0,
+      read: () => { void refreshMarket(); },
+    });
+
+    async function refreshMarket() {
+      if (disposed) return;
+      const join = catchUp.beginRead();
+      marketReads += 1;
+      try {
+        const [auction, timeline] = await Promise.all([loadActiveAuctionFull(rider), loadBidTimeline()]);
+        if (!disposed && auction !== undefined && timeline !== null) catchUp.completeRead(join);
+      } finally {
+        marketReads -= 1;
+        catchUp.settledRead();
+      }
+    }
+
+    const unsubscribe = subscribeAuthedChannel(`rider-bids-${liveAuctionId}`, channel => channel
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",
         table: "auction_bids",
-        filter: `auction_id=eq.${auctionId}`,
-      }, () => {
-        loadBidTimeline();
-        loadActiveAuctionFull(rider);
-      })
+        filter: `auction_id=eq.${liveAuctionId}`,
+      }, refreshMarket)
       .on("postgres_changes", {
         event: "UPDATE",
         schema: "public",
         table: "auctions",
-        filter: `id=eq.${auctionId}`,
+        filter: `id=eq.${liveAuctionId}`,
       }, payload => {
+        if (disposed) return;
         const updated = payload.new;
         const prev = activeAuctionRef.current;
         const myTeam = myTeamIdRef.current;
@@ -1893,7 +1904,6 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
           }
         }
         if (updated.status === "completed") {
-          loadBidTimeline();
           // Confetti hvis manager vandt
           const mergedForLeader = { ...(prev || {}), ...updated, rider: prev?.rider };
           if (myTeam && getAuctionLeaderId(mergedForLeader) === myTeam) {
@@ -1903,18 +1913,17 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
               amount: updated.current_price,
             });
           }
-          loadActiveAuctionFull(rider);
+          void refreshMarket();
         } else {
           loadActiveAuctionFull(rider);
         }
-      })
-      .subscribe();
-    return () => supabase.removeChannel(channel);
-    // #4448: loadActiveAuctionFull/loadBidTimeline er useCallback([id]), så de
-    // skifter kun ved rytter-skift, og t læses gennem tRef. Kanalen rives derfor
-    // fortsat kun ned ved auktions-id/status/rytter-skift — samme gen-subscribe-
-    // hyppighed som med den fjernede disable.
-  }, [bidTimeline?.auction_id, bidTimeline?.status, rider, loadActiveAuctionFull, loadBidTimeline]);
+      }), catchUp.channelReady);
+    return () => {
+      disposed = true;
+      catchUp.dispose();
+      unsubscribe();
+    };
+  }, [liveAuctionId, rider, loadActiveAuctionFull, loadBidTimeline]);
 
   // #254: bid-handlers — POST /bid, PATCH /proxy, DELETE /proxy.
   // Re-bruger samme endpoints som AuctionsPage; #194 race-confirm modtages
@@ -2388,6 +2397,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
                 {activeAuction && (
                 <div className="w-full">
                   <RiderBidPanel
+                    key={activeAuction.id}
                     auction={activeAuction}
                     myTeamId={myTeamId}
                     myBalance={myBalance}

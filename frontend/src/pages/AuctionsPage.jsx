@@ -1277,6 +1277,7 @@ export default function AuctionsPage() {
           (budstaten bor i AuctionSheet og overlever), og det vender tilbage bagefter. */}
       {sheetAuction && (
         <AuctionSheet
+          key={sheetAuction.id}
           auction={sheetAuction}
           ctx={bidCtx}
           covered={!!bidConfirm || !!raceConfirm}

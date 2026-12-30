@@ -43,9 +43,10 @@ export async function currentRealtimeToken(client) {
  * @param {any} client                       Supabase-klient.
  * @param {string} channelName               Unikt kanalnavn.
  * @param {(channel: any) => any} configure  Påfør `.on()`-handlers, returnér kanalen.
- * @returns {() => void}                     Cleanup — kald fra useEffect.
+ * @param {() => void} [onPostgresReady]      Kaldes ved bekræftet join/rejoin af Postgres-abonnementet.
+ * @returns {(() => void) & {armed: Promise<void>}} Cleanup — kald fra useEffect.
  */
-export function subscribeAuthedChannelWith(client, channelName, configure) {
+export function subscribeAuthedChannelWith(client, channelName, configure, onPostgresReady) {
   let channel = null;
   let cancelled = false;
 
@@ -65,9 +66,12 @@ export function subscribeAuthedChannelWith(client, channelName, configure) {
     // stadig "returnér kanalen"; `?? fresh` gør bare at en glemt return koster
     // læsbarhed frem for et brud. `.on()` returnerer selv kanalen, så begge
     // kaldstils-varianter ender med samme objekt.
-    const fresh = client.channel(channelName);
-    channel = configure(fresh) ?? fresh;
-    channel.subscribe();
+    const fresh = client.channel(channelName, onPostgresReady ? { config: { postgres_changes_options: { wait: true } } } : undefined);
+    const configured = configure(fresh) ?? fresh;
+    channel = configured;
+    configured.subscribe(onPostgresReady && (status => {
+      if (!cancelled && channel === configured && status === "SUBSCRIBED") onPostgresReady();
+    }));
   }
 
   const armed = arm();
@@ -79,8 +83,9 @@ export function subscribeAuthedChannelWith(client, channelName, configure) {
     if (cancelled) return;
     if (event === "SIGNED_OUT") {
       if (channel) {
-        client.removeChannel(channel);
+        const signedOut = channel;
         channel = null;
+        client.removeChannel(signedOut);
       }
       return;
     }

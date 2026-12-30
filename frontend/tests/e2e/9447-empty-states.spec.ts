@@ -7,21 +7,22 @@
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage, TEST_TEAM, TEST_USER } from "./fixtures.js";
 import type { Page, Request } from "@playwright/test";
+import { mockAuctionChannel } from "./auctionChannelMock.ts";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 
-interface MockAuction { id: string; current_price: number; calculated_end: string; rider: { id: string; lastname: string; team_id: string | null } }
+type MockAuction = ReturnType<typeof auction>;
 
-function auction(id: string, lastname: string, msToEnd: number, teamId: string | null = null): MockAuction {
+function auction(id: string, lastname: string, msToEnd: number, teamId: string | null = null) {
   return {
     id,
     rider_id: `rider-${id}`,
     current_price: 120000,
     min_increment: 5000,
-    current_bidder_id: null,
+    current_bidder_id: null as string | null,
     seller_team_id: null,
     calculated_end: new Date(NOW.getTime() + msToEnd).toISOString(),
     status: "active",
@@ -35,7 +36,7 @@ function auction(id: string, lastname: string, msToEnd: number, teamId: string |
       primary_type: "climber", secondary_type: "gc", market_value: 100000, salary: 10000,
       prize_earnings_bonus: 0, is_u25: false, team_id: teamId,
     },
-  } as MockAuction;
+  };
 }
 
 interface Setup {
@@ -46,45 +47,10 @@ interface Setup {
   status?: () => number;
   /** Rytterne på ønskelisten på serveren. */
   following?: () => string[];
+  realtime?: boolean;
 }
 
-type Send = (type: "INSERT" | "UPDATE", record: Record<string, unknown>) => void;
-
-/** Auktionernes live-kanal. Kaldes før `openWatchlist`, og `connect` når siden er åben. */
-async function mockLive(page: Page) {
-  let send: Send | undefined;
-  await page.routeWebSocket(/realtime\/v1\/websocket/, (socket) => {
-    socket.onMessage((message) => {
-      if (typeof message !== "string") return;
-      const [joinRef, ref, topic, event, payload] = JSON.parse(message);
-      if (event === "phx_join") {
-        const changes = (payload.config?.postgres_changes ?? []).map((change: Record<string, unknown>, i: number) => ({ ...change, id: i + 1 }));
-        socket.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: changes } }]));
-        if (topic === "realtime:auctions-live") send = (type, record) => {
-          const change = changes.find((item: { table: string }) => item.table === "auctions");
-          socket.send(JSON.stringify([joinRef, null, topic, "postgres_changes", { ids: [change.id], data: {
-            schema: "public", table: "auctions", type, commit_timestamp: NOW.toISOString(), columns: [], old_record: {}, record,
-          } }]));
-        };
-      } else if (event === "heartbeat" || event === "phx_leave") {
-        socket.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: {} }]));
-      }
-    });
-  });
-  return async (): Promise<Send> => {
-    // Kanalen åbner kun med et rigtigt formet token.
-    await page.addInitScript((user) => {
-      const token = `${btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${btoa(JSON.stringify({ exp: 1893456000, role: "authenticated" }))}.fixture-signature`;
-      localStorage.setItem("sb-cycling-zone-e2e-auth-token", JSON.stringify({ access_token: token, refresh_token: "e2e-refresh-token", token_type: "bearer", expires_at: 1893456000, user }));
-    }, TEST_USER);
-    send = undefined;
-    await page.goto("/watchlist");
-    await expect.poll(() => typeof send).toBe("function");
-    return send!;
-  };
-}
-
-async function openWatchlist(page: Page, { on, auctions, onWrite, status, following }: Setup) {
+async function openWatchlist(page: Page, { on, auctions, onWrite, status, following, realtime }: Setup) {
   const suggestionReads: string[] = [];
   await page.clock.install({ time: NOW });
   await installNetworkMocks(page);
@@ -103,13 +69,19 @@ async function openWatchlist(page: Page, { on, auctions, onWrite, status, follow
     const code = status?.() ?? 200;
     return json(route, code >= 400 ? { message: "fejl i prøven" } : auctions(), code);
   });
-  await login(page);
+  if (!realtime) await login(page);
   await page.goto("/watchlist");
   return suggestionReads;
 }
 
 const suggestions = (page: Page) => page.getByRole("table", { name: "Auktioner", exact: true });
 const rowOf = (page: Page, lastname: string) => suggestions(page).getByRole("row", { name: new RegExp(lastname) });
+
+async function finishFirstJoin(page: Page, live: Awaited<ReturnType<typeof mockAuctionChannel>>, reads: string[]) {
+  await live.confirm();
+  await page.clock.runFor(3500);
+  await expect.poll(() => reads.length).toBe(2);
+}
 
 test("slukket: den stiplede boks fra før, og ingen forslag hentes", async ({ page }) => {
   const reads = await openWatchlist(page, { on: false, auctions: () => [auction("a", "Alfa", 3 * HOUR)] });
@@ -183,42 +155,67 @@ test("tændt: spillerens egne ryttere foreslås ikke, men frie og andres gør", 
 });
 
 test("tændt: et nyt bud og en forlænget auktion ses med det samme, uden genindlæsning", async ({ page }) => {
-  const connect = await mockLive(page);
   const row = auction("a", "Alfa", 2 * MINUTE);
-  await openWatchlist(page, { on: true, auctions: () => [row, auction("b", "Bravo", 5 * HOUR)] });
-  const send = await connect();
+  const live = await mockAuctionChannel(page, NOW, { holdJoin: true });
+  let served = [row, auction("b", "Bravo", 5 * HOUR)];
+  const reads = await openWatchlist(page, { on: true, auctions: () => served, realtime: true });
   await expect(rowOf(page, "Alfa")).toContainText("Ingen bud endnu");
   await expect(rowOf(page, "Alfa")).toContainText("120.000");
+  await finishFirstJoin(page, live, reads);
 
   const end = new Date(NOW.getTime() + 3 * HOUR).toISOString();
-  send("UPDATE", { id: "a", rider_id: "rider-a", status: "extended", current_price: 135000, current_bidder_id: "team-other", calculated_end: end });
+  const bid = { id: "a", rider_id: "rider-a", status: "extended", current_price: 135000, current_bidder_id: "team-other", calculated_end: end };
+  Object.assign(row, bid);
+  await live.send("UPDATE", bid);
   await expect(rowOf(page, "Alfa")).toContainText("135.000");
   await expect(rowOf(page, "Alfa")).not.toContainText("Ingen bud endnu");
   await expect(rowOf(page, "Alfa")).not.toContainText("120.000");
 
   // En afsluttet auktion forsvinder med det samme.
-  send("UPDATE", { id: "b", status: "completed" });
+  served = [row];
+  await live.send("UPDATE", { id: "b", status: "completed" });
   await expect(rowOf(page, "Bravo")).toHaveCount(0);
 
   // Den gamle sluttid passerer; rytteren er her stadig med den nye tid.
-  Object.assign(row, { current_price: 135000, current_bidder_id: "team-other", calculated_end: end, status: "extended" });
   await page.clock.runFor(2 * MINUTE + SECOND);
   await expect(rowOf(page, "Alfa")).toContainText("2t");
 });
 
 test("tændt: er der ingen auktioner, dukker en ny op af sig selv", async ({ page }) => {
-  const connect = await mockLive(page);
+  const live = await mockAuctionChannel(page, NOW, { holdJoin: true });
   let served: MockAuction[] = [];
-  await openWatchlist(page, { on: true, auctions: () => served });
-  const send = await connect();
+  const reads = await openWatchlist(page, { on: true, auctions: () => served, realtime: true });
   await expect(page.locator("[data-empty-line]")).toBeVisible();
   await expect(suggestions(page)).toHaveCount(0);
+  await finishFirstJoin(page, live, reads);
 
   served = [auction("a", "Alfa", 3 * HOUR)];
-  send("INSERT", { id: "a", rider_id: "rider-a", status: "active", current_price: 120000, calculated_end: served[0].calculated_end });
+  await live.send("INSERT", { id: "a", rider_id: "rider-a", status: "active", current_price: 120000, calculated_end: served[0].calculated_end });
   await page.clock.runFor(SECOND);
   await expect(rowOf(page, "Alfa")).toBeVisible();
 });
+
+for (const reconnect of [false, true]) {
+  test(`#10064 ønskelisten henter et overset bud ved ${reconnect ? "genåbning" : "første åbning"}`, async ({ page }) => {
+    const live = await mockAuctionChannel(page, NOW, { holdJoin: true });
+    const row = auction("a", "Alfa", 3 * HOUR);
+    const reads = await openWatchlist(page, { on: true, auctions: () => [row], realtime: true });
+    await expect(rowOf(page, "Alfa")).toContainText("120.000");
+    if (reconnect) {
+      // Første åbning skal være bekræftet. REST-prøven ved genåbning
+      // skal også kunne nå sin prisassertion på den gamle kode.
+      await live.confirm();
+      await page.clock.runFor(3500);
+      await live.disconnect();
+    }
+
+    // Buddet blev registreret mens abonnementet var væk. Serveren sender ingen delta.
+    await live.confirm(() => { Object.assign(row, { current_price: 135000, current_bidder_id: "team-other" }); });
+    await page.clock.runFor(reconnect ? 13_000 : 3500);
+    await expect(rowOf(page, "Alfa")).toContainText("135.000");
+    expect(reads).toHaveLength(reconnect ? 3 : 2);
+  });
+}
 
 test("tændt: uden live-kanal hentes listen igen, når spilleren vender tilbage til fanen", async ({ page }) => {
   let served: MockAuction[] = [];
@@ -319,15 +316,18 @@ test("tændt: efter et sideskift vises et gammelt bud aldrig, heller ikke mens d
 
 test("tændt: stjernen følger med til Auktioner, også når et bud falder imens", async ({ page, isMobile }) => {
   test.skip(!!isMobile, "samme cache; på telefon er Auktioner ikke en tabel");
-  const connect = await mockLive(page);
+  const live = await mockAuctionChannel(page, NOW, { holdJoin: true });
+  let served = auction("a", "Alfa", 3 * HOUR);
   const following: string[] = [];
-  await openWatchlist(page, {
-    on: true, auctions: () => [auction("a", "Alfa", 3 * HOUR)], following: () => (page.url().endsWith("/auctions") ? [] : following),
+  const reads = await openWatchlist(page, {
+    on: true, auctions: () => [served], following: () => (page.url().endsWith("/auctions") ? [] : following), realtime: true,
   });
-  const send = await connect();
+  await expect(rowOf(page, "Alfa")).toBeVisible();
+  await finishFirstJoin(page, live, reads);
   await rowOf(page, "Alfa").getByRole("button", { name: "Tilføj til ønskeliste" }).click();
   await expect(page.locator("[data-empty-line]")).toContainText("Du følger 1 rytter.");
-  send("UPDATE", { id: "a", status: "active", current_price: 135000, current_bidder_id: "team-other" });
+  served = { ...served, current_price: 135000, current_bidder_id: "team-other" };
+  await live.send("UPDATE", { id: served.id, status: served.status, current_price: served.current_price, current_bidder_id: served.current_bidder_id });
   await expect(rowOf(page, "Alfa")).toContainText("135.000");
   await visit(page, "/auctions");
   const row = page.locator('[data-auction-row="a"]').filter({ visible: true }).first();
