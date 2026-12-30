@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "The annual meeting is ready when the message arrives",
+        "body": "At the season change, the message about the annual meeting now arrives once the new season is open, so the board's proposal is there when you follow it. Your days to answer are counted from the same moment."
+      },
+      "da": {
+        "title": "Årsmødet er klar, når beskeden kommer",
+        "body": "Ved sæsonskiftet kommer beskeden om årsmødet nu først, når den nye sæson er åben, så bestyrelsens forslag er der, når du åbner den. Dine dage til at svare tælles fra samme tidspunkt."
+      },
+      "refs": [
+        9954
+      ]
+    }
+  ]
+}
