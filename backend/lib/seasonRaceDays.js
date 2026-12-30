@@ -1,3 +1,5 @@
+import { readAll } from "./readAll.ts";
+
 // #804/#2512 — seasons.race_days_completed/race_days_total afspejler antallet af
 // DISTINKTE kalender-løbsdage i sæsonen (distinct races.game_day_start), IKKE
 // SUM(stages) over løb.
@@ -45,14 +47,15 @@ export async function recomputeSeasonRaceDays({ supabase, seasonId }) {
   if (!supabase?.from) throw new Error("supabase client kræves");
   if (!seasonId) throw new Error("seasonId kræves");
 
-  const { data: races, error } = await supabase
+  // Alle sider: et svar på højst 1000 rækker ville tælle for få løbsdage i en stor sæson.
+  const races = await readAll(() => supabase
     .from("races")
-    .select("game_day_start, status")
-    .eq("season_id", seasonId);
-  if (error) throw new Error(`Kunne ikke hente løb for race-day-recompute: ${error.message}`);
+    .select("id, game_day_start, status")
+    .eq("season_id", seasonId))
+    .catch((error) => { throw new Error(`Kunne ikke hente løb for race-day-recompute: ${error.message}`, { cause: error }); });
 
-  const raceDaysCompleted = countDistinctRaceDays(races || [], { completedOnly: true });
-  const raceDaysTotal = countDistinctRaceDays(races || [], { completedOnly: false });
+  const raceDaysCompleted = countDistinctRaceDays(races, { completedOnly: true });
+  const raceDaysTotal = countDistinctRaceDays(races, { completedOnly: false });
 
   const { error: updateError } = await supabase
     .from("seasons")

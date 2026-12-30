@@ -58,13 +58,17 @@
     "lane 3 tog 8,9 min; loeftet til 7.",
     "28/12 (#8501): proeverne for top 10 laa i lane 2 af mobile-webkit sammen med 6584-,",
     "og lanen tog 11 min 55 s og 11 min 59 s uden en fejlet test. mobile-webkit maalte",
-    "44 min 28 s samlet; loeftet til 8 som anbefalet."
+    "44 min 28 s samlet; loeftet til 8 som anbefalet.",
+    "29/12: lane 2 af mobile-chromium (448 proever, 10 min 35 s) og lane 3 af mobile-webkit",
+    "(273 proever, 10 min 12 s og 10 min 25 s) faeldede to PR'er uden en fejlet test, og",
+    "lane 2 af mobile-webkit tog 9,9 min. Loeftet til 8 og 10, saa graenserne mellem lanerne",
+    "skaerer de tunge stykker over; een lane mere havde kun flyttet dem lidt."
   ],
   "targetSecondsPerShard": 360,
   "ceilingSecondsPerShard": 600,
   "projects": [
     { "project": "desktop-chromium", "browser": "chromium", "shards": 7 },
-    { "project": "mobile-chromium", "browser": "chromium", "shards": 6 },
-    { "project": "mobile-webkit", "browser": "webkit", "shards": 8 }
+    { "project": "mobile-chromium", "browser": "chromium", "shards": 8 },
+    { "project": "mobile-webkit", "browser": "webkit", "shards": 10 }
   ]
 }

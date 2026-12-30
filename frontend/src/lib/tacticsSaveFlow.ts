@@ -32,7 +32,8 @@ export type RolesBody = { stage_versions?: Record<string, string> } & Record<str
 export type PartState = "saved" | "failed" | "skipped" | "notNeeded";
 export type SaveStatus = "saved" | "partial" | "conflict" | "failed";
 
-export type RolesPutResult = { ok: true } | { ok: false; status: number; error: string | null };
+/** #9993: `ordersSaved` = etaper, hvis ordre serveren gemte i samme skrivning som rollerne (mangler paa en aeldre server). */
+export type RolesPutResult = { ok: true; ordersSaved?: number[] } | { ok: false; status: number; error: string | null };
 
 export interface TacticsSavePlan {
   /** Redigerbare etaper hvor kladden afviger fra baseline (det der skal skrives). */
@@ -51,6 +52,8 @@ export interface TacticsSavePlan {
    * ikke kun den aabne. Udeladt = een ordre (den aabne etape, foer #8381).
    */
   orderStages?: number[];
+  /** #9993: serveren tager ordrerne med i putRoles. Saa sendes flere etapers ordrer ogsaa samlet, naar ingen rolle er aendret. */
+  ordersWithRoles?: boolean;
 }
 
 export interface TacticsSaveDeps {
@@ -115,7 +118,7 @@ export function classifyStages(server: Matrix, plan: Pick<TacticsSavePlan, "stag
   return out;
 }
 
-type RolesResult = { state: "saved" | "failed" | "conflict"; errorKey: string | null; receipt: RolesBody | null; confirmed: number[] };
+type RolesResult = { state: "saved" | "failed" | "conflict"; errorKey: string | null; receipt: RolesBody | null; confirmed: number[]; ordersSaved?: number[] };
 
 async function safePutRoles(deps: TacticsSaveDeps, stages: number[], base: Record<number, string>): Promise<RolesPutResult> {
   try {
@@ -152,7 +155,7 @@ function confirmAfterWrite(plan: TacticsSavePlan, deps: TacticsSaveDeps, receipt
 
 async function saveRoles(plan: TacticsSavePlan, deps: TacticsSaveDeps): Promise<RolesResult> {
   const first = await safePutRoles(deps, plan.stages, plan.baseVersions);
-  if (first.ok) return confirmAfterWrite(plan, deps, await safeRead(deps), null);
+  if (first.ok) return { ...confirmAfterWrite(plan, deps, await safeRead(deps), null), ordersSaved: first.ordersSaved };
 
   const conflict = first.error === "stage_roles_conflict";
   if (!conflict && !isAmbiguousFailure(first.status)) {
@@ -181,7 +184,7 @@ async function saveRoles(plan: TacticsSavePlan, deps: TacticsSaveDeps): Promise<
   // Samme kvitteringsregel som foerste PUT: alle etaper tjekkes mod den friske
   // genlaesning. Fejler den, beholdes den forrige kvittering (de genforsoegte
   // etapers versioner er saa bagud, og et senere gem afklares via 409).
-  if (retry.ok) return confirmAfterWrite(plan, deps, await safeRead(deps), receipt);
+  if (retry.ok) return { ...confirmAfterWrite(plan, deps, await safeRead(deps), receipt), ordersSaved: retry.ordersSaved };
   // En anden fane kan have gemt mellem genlaesningen og genforsoeget: "Behold mine"
   // skal staa paa serverens NUVAERENDE versioner, saa der laeses igen.
   if (retry.error === "stage_roles_conflict") return { state: "conflict", errorKey: "stage_roles_conflict", receipt: (await safeRead(deps)) ?? receipt, confirmed: committed };
@@ -211,6 +214,8 @@ export async function runTacticsSave(plan: TacticsSavePlan, deps: TacticsSaveDep
   let receipt: RolesBody | null = null;
   let confirmedStages: number[] = [];
   let rolesConflict = false;
+  let savedWithRoles: number[] = [];
+  let ordersRefused = false;
 
   if (plan.stages.length) {
     const r = await saveRoles(plan, deps);
@@ -219,15 +224,27 @@ export async function runTacticsSave(plan: TacticsSavePlan, deps: TacticsSaveDep
     errorKey = r.errorKey;
     receipt = r.receipt;
     confirmedStages = r.confirmed;
+    if (r.state === "saved") savedWithRoles = r.ordersSaved ?? [];
+  } else if (plan.ordersWithRoles && plan.ordersNeeded && (plan.orderStages?.length ?? 0) > 1) {
+    // #9993: flere etapers ordrer uden nye roller gemmes ogsaa samlet. Et tvetydigt svar afklares
+    // nedenfor: hver ordre sendes igen for sig (samme indhold, saa det er sikkert).
+    const r = await safePutRoles(deps, [], {});
+    if (r.ok) savedWithRoles = r.ordersSaved ?? [];
+    else if (!isAmbiguousFailure(r.status)) {
+      ordersRefused = true;
+      orders = "failed";
+      errorKey = r.error || "generic";
+    }
   }
 
   // #8381: een ordre pr. etape, hver med sin egen kvittering. En fejlet etape
   // stopper ikke de andre; delen er kun "saved" naar alle er bekraeftet.
   const ordersSaved: number[] = [];
-  if (plan.ordersNeeded && roles !== "failed") {
+  if (plan.ordersNeeded && roles !== "failed" && !ordersRefused) {
     const targets: Array<number | undefined> = plan.orderStages ?? [undefined];
     let allSaved = true;
     for (const sn of targets) {
+      if (sn !== undefined && savedWithRoles.includes(sn)) { ordersSaved.push(sn); continue; } // #9993: gemt sammen med rollerne
       try {
         await deps.putOrders(sn);
         if (sn !== undefined) ordersSaved.push(sn);

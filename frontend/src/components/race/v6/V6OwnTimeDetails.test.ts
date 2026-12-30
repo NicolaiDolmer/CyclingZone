@@ -41,9 +41,9 @@ async function draw(props: Record<string, unknown>, lng = "en") {
   return { html, text: html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|") };
 }
 
-test("forklaringen står før dine ryttere, og dine ryttere har deres egen linje", async () => {
+test("mærket står lige efter sætningen, så kommer forklaringen, og dine ryttere står sidst", async () => {
   const { text } = await draw({ line: line(), note: "Halvorsen, Damgaard" });
-  assert.equal(text, "|The pace on the climb was too high.|You|Halvorsen, Damgaard|");
+  assert.equal(text, "|You|The pace on the climb was too high.|Halvorsen, Damgaard|");
 });
 
 test("nævner hændelsen selv din rytter, står mærket ved sætningen, og forklaringen under den", async () => {

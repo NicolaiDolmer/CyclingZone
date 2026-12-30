@@ -3,6 +3,12 @@
   "meta": "Un seul lecteur · le parcours est la ligne du temps",
   "play": "Lecture",
   "notTimed": "Non mesuré",
+  "restNotTimed": "{groups, plural, one {# autre groupe} other {# autres groupes}} · {riders, plural, one {# coureur} other {# coureurs}} · Non mesuré",
+  "restPartlyTimed": "{groups, plural, one {# autre groupe} other {# autres groupes}} · {riders, plural, one {# coureur} other {# coureurs}} · {same, select, yes {+{min}} other {+{min} à +{max}}}{unmeasured, plural, =0 {} one { · # groupe non mesuré} other { · # groupes non mesurés}}",
+  "gapPeloton": "le peloton",
+  "gapBehind": "derrière {group}",
+  "gapAhead": "{gap} derrière {group}, le groupe juste devant",
+  "showGapAhead": "Affiche l'écart avec le groupe juste devant",
   "chaptersAria": "Chapitres",
   "chapter": {
     "start": "Départ",
@@ -30,6 +36,11 @@
     "empty": "Appuie sur Lecture ou choisis un chapitre. Le récit suit le film, donc rien n'est dévoilé avant que tu y arrives.",
     "ahead": "La suite de l'étape arrive au fil du film.",
     "climbPace": "Le rythme dans la montée était trop élevé.",
+    "happenedAt": "au km {at}",
+    "measuredAt": "mesuré au km {at}",
+    "measuredBehindFront": "mesuré au km {at} · à {km} km de la tête de course",
+    "behindFront": "au km {at} · à {km} km de la tête de course",
+    "beforeFinish": "au km {at} · à {km} km de l'arrivée",
     "riderDropped": "{name} est lâché"
   },
   "climb": {

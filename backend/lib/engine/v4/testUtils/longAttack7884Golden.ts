@@ -51,7 +51,7 @@ type Row = ReturnType<typeof frozenStages>[number];
  * Én etape: menneskeholdenes gemte raekker (`riders`, som race_team_orders.riders) gennem
  * produktions-adapteren, AI-ordrer for resten. `longAttack` = kontakten paa motorens input.
  */
-export function runStage8828(row: Row, seed: string, ctx: Context, teamRiders: ReadonlyMap<string, readonly Record<string, unknown>[]>, longAttack: boolean): StageOutput {
+export function runStage8828(row: Row, seed: string, ctx: Context, teamRiders: ReadonlyMap<string, readonly Record<string, unknown>[]>, longAttack: boolean, extra: Partial<StageInput> = {}): StageOutput {
   const route = routeFromStageProfileRow(row as Parameters<typeof routeFromStageProfileRow>[0]);
   const field = frozenField();
   const human = (team: string) => teamRiders.has(team);
@@ -70,7 +70,7 @@ export function runStage8828(row: Row, seed: string, ctx: Context, teamRiders: R
   }));
   const input = {
     route, startlist, orders: plan.orders, seed: `${seed}:${ctx.stageNumber}`, tuning: RACE_V4_TUNING, rules_revision: REVISION, gc_context: ctx.gc,
-    ...(longAttack ? { long_attack_7884: true } : {}),
+    ...(longAttack ? { long_attack_7884: true } : {}), ...extra,
   } as StageInput;
   return simulateStageV4(input);
 }

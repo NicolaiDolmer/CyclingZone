@@ -99,7 +99,7 @@ function FormMarkBadge({ mark }: { mark: FormMark }) {
   );
 }
 
-function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, picked = false, compact = false, reasonOnly = false, inline = false }: { row: SquadRow; picked?: boolean; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean; inline?: boolean }) {
+function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, picked = false, compact = false, crowded = false, reasonOnly = false, inline = false }: { row: SquadRow; picked?: boolean; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; crowded?: boolean; reasonOnly?: boolean; inline?: boolean }) {
   const { t } = useTranslation("planning");
   const { t: tRider, i18n } = useTranslation("rider");
   const { t: tRaces } = useTranslation("races");
@@ -111,7 +111,8 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, picked = fal
   const approx = detail ? injuryTimeLeft({ injured_until: detail.injuredUntil, injury_race_days_left: detail.injuryRaceDaysLeft }).unit === "race_day" : false;
   return (
     // Paa pc staar maerker og "Rask igen <dato>" paa én linje (ejer 14/11); paa mobil maa de bryde under navnet.
-    <span className="inline-flex flex-wrap items-center gap-1 wide-table:flex-nowrap">
+    // Kun naar tabellen ellers ville rulle vandret (crowded), bryder en raekke med mange maerker.
+    <span className={`inline-flex flex-wrap items-center gap-1 wide-table:flex ${crowded ? "wide-table:w-max wide-table:max-w-[14.5rem]" : "wide-table:flex-nowrap"}`}>
       <RiderBadges badges={[u23 && "u23"]} />
       <RiderBadges badges={[row.injured && "injured"]} appearance="badge" />
       {row.outgoing && (
@@ -123,10 +124,11 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, picked = fal
       )}
       {fitAgain && (() => {
         const date = formatShortDate(fitAgain, i18n.language, false);
-        const full = tRider(approx ? "condition.fitAgainApprox" : "condition.fitAgain", { date });
-        // Trang tabel: kun datoen (hele teksten i titlen), saa tabellen bliver i kortet.
+        // Datoen holdes samlet, naar teksten bryder.
+        const full = tRider(approx ? "condition.fitAgainApprox" : "condition.fitAgain", { date: date.replace(/ /g, "\u00a0") });
+        // Trang tabel: kun datoen (hele teksten i titlen), saa tabellen bliver i kortet. Kun crowded: grunden paa to linjer.
         return (
-          <span className="whitespace-nowrap text-2xs leading-tight text-cz-3" data-testid="planning-fit-again" title={full}>
+          <span className={`text-2xs text-cz-3 ${crowded ? "max-w-[4.5rem] text-left leading-none" : "whitespace-nowrap leading-tight"}`} data-testid="planning-fit-again" title={full}>
             {compact && !reasonOnly ? date : full}
           </span>
         );
@@ -140,10 +142,17 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, picked = fal
             {busyText}
           </span>
         ) : (
-          // Paa pc afkortes et langt navn; hele navnet staar i boblen ved hover, tryk og tastatur.
+          // Paa pc staar loebets navn paa sin egen linje (#8419, ejer 29/12). Foerste linje har altid plads til baade "Koerer"
+          // og "Flyttes fra", saa et kryds ikke flytter kolonnerne. Et meget langt navn afkortes ved samme bredde som foer, saa kolonnen aldrig er bredere; hele navnet staar i boblen.
           <Tooltip label={t(row.movable ? "status.movesTitle" : "status.busyTitle", { race: row.busyIn })}>
-            <button type="button" className={`inline-block ${compact ? (reasonOnly ? "max-w-[8rem]" : "max-w-[6.5rem]") : "max-w-[10rem]"} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}>
-              {busyText}
+            <button type="button" className={`inline-block ${compact ? (reasonOnly ? "max-w-[8rem]" : "max-w-[6.5rem]") : "max-w-[10rem]"} rounded-cz border border-cz-border bg-cz-subtle px-1.5 pt-px text-left text-2xs leading-none text-cz-2`} data-testid="planning-busy-race">
+              <span
+                className="block whitespace-nowrap after:invisible after:block after:h-0 after:overflow-hidden after:content-[attr(data-other)]"
+                data-other={row.movable ? t(picked ? "status.busyShort" : "status.movesShort") : undefined}
+              >
+                {t(row.movable && picked ? "status.movesShort" : "status.busyShort")}
+              </span>
+              <span className="block truncate pb-px">{row.busyIn}</span>
             </button>
           </Tooltip>
         )
@@ -291,6 +300,9 @@ export default function SquadTable({
   // Naeste trin: er der stadig ikke plads (ca. 640-1100 px), flytter Type ind under navnet, saa Rating, Form og Match kan ses uden at rulle.
   const [tight, setTight] = useState(false);
   const compactWidth = useRef(0);
+  // Sidste trin: kun naar tabellen stadig ville rulle vandret, bryder raekker med mange maerker.
+  const [crowded, setCrowded] = useState(false);
+  const tightWidth = useRef(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const helpId = useId();
   const [optional, setOptional] = useState<OptionalColumn[]>(readColumnsPref);
@@ -311,6 +323,7 @@ export default function SquadTable({
       if (compact) {
         fullWidth.current = 0;
         compactWidth.current = 0;
+        setCrowded(false);
         setTight(false);
         setCompact(false);
         return undefined;
@@ -323,6 +336,7 @@ export default function SquadTable({
           setCompact(true);
         }
       } else if (box.clientWidth >= fullWidth.current) {
+        setCrowded(false);
         setTight(false);
         setCompact(false);
       } else if (!tight) {
@@ -331,7 +345,15 @@ export default function SquadTable({
           setTight(true);
         }
       } else if (box.clientWidth >= compactWidth.current) {
+        setCrowded(false);
         setTight(false);
+      } else if (!crowded) {
+        if (table.scrollWidth > box.clientWidth + 1) {
+          tightWidth.current = table.scrollWidth;
+          setCrowded(true);
+        }
+      } else if (box.clientWidth >= tightWidth.current) {
+        setCrowded(false);
       }
     };
     check();
@@ -341,7 +363,7 @@ export default function SquadTable({
     // Flag, skadesdato, loebsdage og formtop kommer efter tabellen: ogsaa et bredere indhold skal maales, ikke kun rammen.
     ro.observe(table);
     return () => ro.disconnect();
-  }, [compact, tight, shape]);
+  }, [compact, tight, crowded, shape]);
 
   // Paa mobil staar kun de valgte tal-kolonner; paa pc alle.
   const onMobile = (key: MobileColumn) => (mobileColumns.includes(key) ? "table-cell" : "hidden wide-table:table-cell");
@@ -381,6 +403,7 @@ export default function SquadTable({
       {label}
     </SortableTh>
   );
+  const roleClass = `h-[26px] py-0! ${compact ? "min-w-[6.6875rem] ps-1.5! pe-[1.1875rem]!" : "min-w-[8rem]"}`;
   const td = "px-1.5 py-[7px] wide-table:py-[3px] font-data text-[13px] tabular-nums";
 
   return (
@@ -417,6 +440,7 @@ export default function SquadTable({
       data-testid="planning-squad-table"
       data-compact={compact ? "true" : undefined}
       data-tight={tight ? "true" : undefined}
+      data-crowded={crowded ? "true" : undefined}
     >
       {/* Telefoner under 390 px: taettere kolonner, saa Match staar helt inde i kortet. */}
       <table data-sortable className="w-full border-collapse @max-[22rem]/squad:[&_td]:px-0.5 @max-[22rem]/squad:[&_th]:px-0.5 @max-[22rem]/squad:[&_th]:whitespace-normal">
@@ -568,7 +592,7 @@ export default function SquadTable({
                 <td className={`${showStatus ? "hidden wide-table:table-cell" : "hidden"} px-1.5 py-[3px] text-left`}>
                   {(shown("status") || reasonRow(row) || mark) && (
                     <div data-testid={lockedRow(row) ? "planning-lock-reason" : undefined}>
-                      <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} picked={checked} compact={compact} reasonOnly={!shown("status")} />
+                      <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} picked={checked} compact={compact} crowded={crowded} reasonOnly={!shown("status")} />
                     </div>
                   )}
                 </td>
@@ -577,10 +601,20 @@ export default function SquadTable({
                     readOnly ? (
                       <span className="text-[13px] text-cz-2">{t(`role.${roleOf(selection, row.id)}`)}</span>
                     ) : (
-                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} terrain={terrain} tight={compact} className={`h-[26px] py-0! ${compact ? "min-w-[6.6875rem] ps-1.5! pe-[1.1875rem]!" : "min-w-[8rem]"}`} />
+                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} terrain={terrain} tight={compact} className={roleClass} />
                     )
                   ) : (
                     <span className="text-cz-3">-</span>
+                  )}
+                  {/* Kolonnen har altid plads til rollevaelgeren, saa det foerste kryds ikke flytter noget (#8419). */}
+                  {index === 0 && !readOnly && !checked && (
+                    <span aria-hidden="true" className="invisible block h-0 overflow-hidden" data-testid="planning-role-room">
+                      <Select size="sm" tabIndex={-1} disabled className={roleClass}>
+                        {roles.map((role) => (
+                          <option key={role}>{t(`role.${role}`)}</option>
+                        ))}
+                      </Select>
+                    </span>
                   )}
                 </td>
                 {/* I en smal ramme er der plads til to linjer på 12 px inden for rækkens 33 px. */}

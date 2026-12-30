@@ -244,6 +244,15 @@ export function isSupabaseUnavailableMessage(message) {
   return SUPABASE_UNAVAILABLE_MARKERS.some((marker) => message.includes(marker));
 }
 
+// CYCLINGZONE-CB: samme udfald uden HTML-side. De samles ikke i nedbrudsklassen ovenfor,
+// men fejlen i Sentry skal have databasens statuskode med.
+const GATEWAY_MESSAGE_RE = /\bbad gateway\b|\bgateway time-?out\b|acquiring connection from connection pool/i;
+
+export function isSupabaseGatewayMessage(message) {
+  if (typeof message !== "string" || OTHER_UPSTREAM_RESPONSE_RE.test(message)) return false;
+  return isSupabaseUnavailableMessage(message) || GATEWAY_MESSAGE_RE.test(message);
+}
+
 // #6105: telemetry-only helper. General application error/retry APIs above stay unchanged.
 const CF_PROBLEM_LABELS = new Map([
   [521, "Web server is down"],

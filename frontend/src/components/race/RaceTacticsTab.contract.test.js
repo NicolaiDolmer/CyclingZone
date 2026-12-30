@@ -104,7 +104,10 @@ test("ét gem rammer begge endpoints for den åbne etape", () => {
   // #6647: ordren gemmes med intentionens indsats, ikke rollens "normal".
   // #8013 g: paa en kopi-etape er det kildeetapens ordre (ordersStage), ellers den aabne etape.
   // #8381: putOrders faar etapen; default er ordersStage, og dens snapshot er ordersStageSnapshot.
-  assert.match(source, /putOrders: \(sn = ordersStage\) => saveTacticsCard\(\{ raceId, stage: sn, order: withoutRoadOrders\(withIntentionEfforts\(orderSnapshotOf\(sn\), /); // #7317
+  assert.match(source, /const sentOrder = \(sn\) => withoutRoadOrders\(withIntentionEfforts\(orderSnapshotOf\(sn\), /); // #7317
+  assert.match(source, /putOrders: \(sn = ordersStage\) => saveTacticsCard\(\{ raceId, stage: sn, order: sentOrder\(sn\), stagePlan \}\)/);
+  // #9993: den samme ordre følger med rollerne, så serveren gemmer begge dele eller intet.
+  assert.match(source, /orders: orderStages\.map\(\(sn\) => \(\{ stage_number: sn, order: tacticsCardBody\(\{ order: sentOrder\(sn\), stagePlan \}\) \}\)\)/);
   assert.match(source, /const orderSnapshotOf = \(sn\) => \(sn === ordersStage \? ordersStageSnapshot : ordersSnapshot\[sn\]\);/);
   assert.match(source, /const ordersStage = fillSource \?\? stage;/);
   assert.match(source, /const ordersStageSnapshot = fillSource === undefined \? orderSnapshot : /);
@@ -192,7 +195,7 @@ test("fog of war: ingen tal, procenter eller loft-signaler i fladens tekst", () 
 test("#6095 gem skriver kun ændrede etaper og respekterer konflikter", () => {
   // Same-type drafts use the atomic fill, never the ordinary role overwrite.
   assert.match(source, /const stages = changedStages\(draftMatrix, initialMatrix\)\.filter\(\(sn\) => editableStages\.includes\(sn\) && bulkSnapshot\[sn\] === undefined\);/);
-  assert.match(source, /stages: sts, base_versions: base \}\)/);
+  assert.match(source, /stages: sts, base_versions: base,/);
   // #7327: en konflikt kasserer ALDRIG kladden af sig selv. Versionerne flyttes
   // foerst ved "Behold mine"; "Hent den nye" er det eneste der genindlaeser.
   assert.doesNotMatch(source, /stage_roles_conflict"\) await load\(\)/);
@@ -344,7 +347,9 @@ test("#8298: låste ryttere beholder planen, og det valgte kort afledes af rytte
   has(source, "const applied = planWithLocks(plan); // #8298: låste ryttere røres ikke");
   has(source, "setDraftMatrix((matrix) => applyTeamPlanRoles(matrix, stage, applied.roleChanges, applied.editableRiderIds));");
   has(source, "order: withLockedRiders(plan.order, order, lockedSet),");
-  has(source, "return bestCount * 2 > active.length ? best : null;");
+  has(source, "if (best && bestCount * 2 > active.length) return best;");
+  // #8419: Let, Normal og Hård oven i holdplanen taler ikke imod den (tacticsUndo8419.test.ts har reglen).
+  has(source, "return teamPlanBehindEfforts(TEAM_PLAN_KINDS, plans, rowsOf(order), route,");
   // Codex P1: en plan, der skifter en låst rytters rolle, er spærret (ellers to kaptajner og overlap ved gem).
   has(source, "const change = plan?.roleChanges?.find((c) => lockedSet.has(c.riderId));");
   has(source, "if (lockedRoleConflict(plan)) return; // #8298: kortet er spærret med forklaring");
@@ -368,6 +373,15 @@ test("#6912: computer og telefon viser den samme linje under holdets valg, og se
   has(panelV6c, "BREAKAWAY_STANCES.some(mountainNote) ? (");
   has(panelV6c, "note: stanceNote(stance)");
   assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "dagens linje står ét sted");
+});
+
+test("#5574: serveren afgør, om løbet har reglen; ellers vises og gemmes ordren uden valget, og ingen får feltet", () => {
+  const adapter = readFileSync(join(__dirname, "../../lib/tacticsOrdersAdapter.js"), "utf8");
+  has(adapter, "helperIfCaptainDropped5574: body.helper_if_captain_dropped_5574 === true,");
+  has(adapter, "context?.helperIfCaptainDropped5574 !== true && stage > (context?.stagesCompleted ?? 0) ? orderWithoutOwnRace5574(attackSaved) : attackSaved;");
+  has(panelV6c, "ifCaptain: orders?.helperIfCaptainDropped5574 && canOwnRace5574(tacticsRoleValue) ?");
+  has(source, "copyOwnRace5574(order, item.plan.order)");
+  has(source, "if (saved.ownRaceOff) ownRaceClosed = true;");
 });
 
 test("#8355: computer og telefon viser den samme linje under holdets valg, og et endagsløb nævner intet klassement", () => {

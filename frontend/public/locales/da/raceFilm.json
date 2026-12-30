@@ -3,6 +3,12 @@
   "meta": "Én afspiller · ruten er tidslinjen",
   "play": "Afspil",
   "notTimed": "Ikke målt",
+  "restNotTimed": "{groups, plural, one {# gruppe mere} other {# grupper mere}} · {riders, plural, one {# rytter} other {# ryttere}} · Ikke målt",
+  "restPartlyTimed": "{groups, plural, one {# gruppe mere} other {# grupper mere}} · {riders, plural, one {# rytter} other {# ryttere}} · {same, select, yes {+{min}} other {+{min} til +{max}}}{unmeasured, plural, =0 {} one { · # gruppe ikke målt} other { · # grupper ikke målt}}",
+  "gapPeloton": "feltet",
+  "gapBehind": "efter {group}",
+  "gapAhead": "{gap} efter {group}, gruppen lige foran",
+  "showGapAhead": "Vis afstanden til gruppen lige foran",
   "chaptersAria": "Kapitler",
   "chapter": {
     "start": "Start",
@@ -30,6 +36,11 @@
     "empty": "Tryk Afspil eller vælg et kapitel. Referatet følger filmen, så intet afsløres, før du når dertil.",
     "ahead": "Resten af etapen kommer, mens filmen kører.",
     "climbPace": "Tempoet på stigningen var for højt.",
+    "happenedAt": "ved km {at}",
+    "measuredAt": "målt ved km {at}",
+    "measuredBehindFront": "målt ved km {at} · {km} km bag de forreste",
+    "behindFront": "ved km {at} · {km} km bag de forreste",
+    "beforeFinish": "ved km {at} · {km} km før mål",
     "riderDropped": "{name} bliver sat"
   },
   "climb": {

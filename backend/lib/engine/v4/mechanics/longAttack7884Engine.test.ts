@@ -137,6 +137,26 @@ test("W5: hentet = ét forsoeg; resten af leddet koeres som Foelg med, og senere
   assert.deepEqual(stagePlanLongAttackers7884(rt), []);
 });
 
+// #5574: hjaelperen koerer sit eget loeb, fordi kaptajnen er sat; saa staar planen stille (rt.paused).
+test("W5b: staar planen stille, slutter et aktivt angreb stadig, naar han er hentet eller over toppen", () => {
+  const attacking = () => {
+    const order = stagePlanOrderFromRow("team-a", ROW, "s5_profiles_v3", () => true)!;
+    const rt = createStagePlanRuntime([order], ROUTE, ENTRANTS, { longAttack7884: true })!;
+    advanceStagePlan(rt, { state: state([group("pel", ["a", "h", "x"], 0)]), segment: SEGMENTS[0], segmentIndex: 0, entrants: ENTRANTS });
+    advanceStagePlan(rt, { state: state([group("pel", ["a", "h", "x"], 0)]), segment: SEGMENTS[1], segmentIndex: 1, entrants: ENTRANTS });
+    stagePlanLongAttackStart7884(rt, [group("pel", ["a", "h", "x"], 0)], 1);
+    assert.deepEqual(stagePlanLongAttackers7884(rt), ["a"]);
+    rt.paused = new Set(["a"]);
+    return rt;
+  };
+  const caught = attacking();
+  advanceStagePlan(caught, { state: state([group("pel", ["a", "h", "x"], 0)]), segment: SEGMENTS[2], segmentIndex: 2, entrants: ENTRANTS });
+  assert.deepEqual(stagePlanLongAttackers7884(caught), [], "hentet: intet tillaeg og ingen pris mere");
+  const over = attacking();
+  advanceStagePlan(over, { state: state([group("solo", ["a"], 0, "solo"), group("pel", ["h", "x"], 20)]), segment: SEGMENTS[2], segmentIndex: 2, entrants: ENTRANTS });
+  assert.deepEqual(stagePlanLongAttackers7884(over), [], "over toppen er angrebet koert");
+});
+
 test("W6: topankomst og finalen: angrebet holder til maal", () => {
   const segs: Segment[] = [{ kind: "flat", from_km: 0, to_km: 80 }, { kind: "climb", from_km: 80, to_km: 100, category: "HC", avg_gradient: 8, top_elevation_m: 2000 }];
   const route: RouteV2 = { ...ROUTE, segments: segs, waypoints: [{ kind: "kom", index: 0, name: "Top", km: 100, category: "HC", summit_finish: true }, { kind: "finish", index: 0, name: "Finish", km: 100 }] };
@@ -179,4 +199,15 @@ test("W9: taendt saetter han af ved foden af den valgte stigning; deterministisk
   assert.ok(Math.abs(launch!.km - foot) < 0.06, `ved foden (${launch!.km} mod ${foot})`);
   assert.notDeepEqual(on, off);
   assert.deepEqual(on, runStage8828(MOUNTAIN, "w9", ctx, rowsWithAttack(), true), "samme input, samme loeb");
+});
+
+test("W10: prisen efter fart og kraefter gaelder kun et angreb i et etapeloeb; uden angreb og i et endagsloeb er loebet som foer", () => {
+  const energy = { attack_energy_7884: { gain: 0.05, cap: 0.2, drain: 1 } }; // runde proevetal, ikke spillets
+  let stage = 0, oneDay = 0;
+  for (const ctx of contexts8828(frozenField().map((r) => r.rider_id).sort())) {
+    const fixed = runStage8828(MOUNTAIN, "w10", ctx, rowsWithAttack(), true), priced = runStage8828(MOUNTAIN, "w10", ctx, rowsWithAttack(), true, energy);
+    if (ctx.gc.status === "one_day") { assert.deepEqual(priced, fixed); oneDay += 1; } else { assert.notDeepEqual(priced, fixed); stage += 1; }
+    assert.deepEqual(runStage8828(MOUNTAIN, "w10", ctx, humanRows8828({}), true, energy), runStage8828(MOUNTAIN, "w10", ctx, humanRows8828({}), true));
+  }
+  assert.ok(stage > 0 && oneDay > 0);
 });
