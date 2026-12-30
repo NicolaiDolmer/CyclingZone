@@ -140,16 +140,16 @@
     },
     "boardPlanExpired": {
       "title": "Plan de la direction expiré",
-      "message": "{headline}. {summary} Satisfaction : {satisfaction} %. Négocie un nouveau plan avec la direction."
+      "message": "Satisfaction : {satisfaction} %. Négocie un nouveau plan avec la direction."
     },
     "boardMidReview": {
       "title": "Bilan à mi-plan",
-      "message": "Bilan à mi-plan : {midMsg} {summary} Satisfaction : {satisfaction} %."
+      "message": "Bilan à mi-plan : {midMsg} Satisfaction : {satisfaction} %."
     },
     "boardSeasonReport": {
       "title": "Rapport de saison",
-      "messageGain": "Saison {seasonsCompleted}/{planDuration} de ton {planLabel} terminée. {summary} Satisfaction : {satisfaction} % (+{delta}).",
-      "messageLoss": "Saison {seasonsCompleted}/{planDuration} de ton {planLabel} terminée. {summary} Satisfaction : {satisfaction} % ({delta})."
+      "messageGain": "Saison {seasonsCompleted}/{planDuration} de ton {planLabel} terminée. Satisfaction : {satisfaction} % (+{delta}).",
+      "messageLoss": "Saison {seasonsCompleted}/{planDuration} de ton {planLabel} terminée. Satisfaction : {satisfaction} % ({delta})."
     },
     "boardMidMessage": {
       "good": "La direction est satisfaite de ta progression.",
@@ -158,8 +158,20 @@
     },
     "boardChairmanReplaced": {
       "title": "La direction a choisi un nouveau président",
-      "message": "Après deux saisons de plan décevantes, la direction a remplacé le président. {chairmanLabel} prend la suite. Attends-toi à un nouveau ton dans les prochaines négociations.",
-      "messageWithName": "Après deux saisons de plan décevantes, la direction a remplacé le président. {chairmanName}, le nouveau {chairmanLabel} du club, prend la suite. Attends-toi à un nouveau ton dans les prochaines négociations."
+      "message": "Après deux saisons de plan décevantes, la direction a remplacé le président. Attends-toi à un nouveau ton dans les prochaines négociations.",
+      "messageWithName": "Après deux saisons de plan décevantes, la direction a remplacé le président. {chairmanName} prend la suite. Attends-toi à un nouveau ton dans les prochaines négociations.",
+      "messageWithRole": "Après deux saisons de plan décevantes, la direction a remplacé le président. {chairmanName} ({chairmanLabel}) prend la suite. Attends-toi à un nouveau ton dans les prochaines négociations."
+    },
+    "boardArchetype": {
+      "sponsoraten": "Le Directeur des sponsors",
+      "traditionalisten": "Le Traditionaliste",
+      "talentspejderen": "Le Recruteur de talents",
+      "resultatjaegeren": "Le Chasseur de résultats",
+      "pragmatikeren": "Le Pragmatique",
+      "ungdomsidealisten": "L'Idéaliste de la jeunesse",
+      "nationalist_purist": "Le Puriste national",
+      "klassiker_purist": "Le Puriste des classiques",
+      "gc_elsker": "Le Romantique du général"
     },
     "boardForcedListing": {
       "title": "La direction exige une vente",

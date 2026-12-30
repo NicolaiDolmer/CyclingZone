@@ -93,7 +93,8 @@
     "quickInvalidPlan": "Valget gør etapeplanen ugyldig.",
     "trainSelf": "Han er sprinteren.",
     "noRoadOrders": "Ingen vej-ordrer på en tidskørsel.",
-    "followTeam": "Følg holdets plan"
+    "followTeam": "Følg holdets plan",
+    "followRole": "Følg hans rolle"
   },
   "short": {
     "stay_sheltered": "I ly",
@@ -150,7 +151,9 @@
     "sort": "Klik på en kolonne for at sortere. En låst rytter beholder sin plan, når du skifter holdplan."
   },
   "footer": {
-    "notSavedLine": "Gør du intet, kører de præcis sådan her"
+    "notSavedLine": "Gør du intet, kører de præcis sådan her",
+    "lastSavedLine": "Gør du intet, kører de din sidst gemte taktik",
+    "byRoleLine": "Gør du intet, kører de efter deres roller"
   },
   "rideInCaptainWarning": "Han kører roligt i finalen og kan miste tid i klassementet.",
   "hero": {
@@ -215,5 +218,42 @@
     "category": "Kategori {category}",
     "km": "km {km}",
     "noRoom": "Så forsvinder opgaven imellem."
+  },
+  "undo": {
+    "all": {
+      "team": "Sæt alle tilbage til holdets plan",
+      "role": "Sæt alle tilbage til deres rolle",
+      "mixed": "Fjern alle valg",
+      "normal": "Sæt alle til Normal"
+    },
+    "allShort": {
+      "team": "Sæt alle tilbage til holdets plan",
+      "role": "Sæt alle tilbage til deres rolle",
+      "mixed": "Fjern alle valg",
+      "normal": "Sæt alle til Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# rytter sat tilbage til holdets plan} other {# ryttere sat tilbage til holdets plan}}",
+      "role": "{count, plural, one {# rytter sat tilbage til sin rolle} other {# ryttere sat tilbage til deres rolle}}",
+      "mixed": "{count, plural, one {Valget er fjernet for # rytter} other {Valget er fjernet for # ryttere}}",
+      "normal": "{count, plural, one {# rytter sat til Normal} other {# ryttere sat til Normal}}"
+    },
+    "doneShort": "{count} sat tilbage",
+    "kept": "{count, plural, one {# har egne ordrer} other {# har egne ordrer}}",
+    "keptShort": "{count, plural, one {# har egne ordrer} other {# har egne ordrer}}",
+    "scopeMany": "{count} etaper",
+    "discardedMany": "Kasseret: {count} etaper",
+    "undo": "Fortryd",
+    "discard": "Kassér",
+    "discardTactics": "Kassér taktik",
+    "discarded": "Kasseret: etape {stages}",
+    "discardedOneDay": "Taktik kasseret",
+    "again": {
+      "own": "Tryk igen for at få hans egne ordrer tilbage",
+      "team": "Tryk igen for at følge holdets plan",
+      "role": "Tryk igen for at køre efter hans rolle",
+      "normal": "Tryk igen for at gå til Normal"
+    },
+    "scope": "Etape {stages}"
   }
 }

@@ -262,7 +262,7 @@ import { buildTeamTransferHistory } from "../lib/teamTransferHistory.js";
 import { buildGlobalTradeFeed, parseTradeFeedQuery } from "../lib/tradeListFeed.js";
 import { buildRiderBidTimeline } from "../lib/riderBidTimeline.js";
 import { buildRaceStory, storyInputsFromResults } from "../lib/raceStory.js"; // #6350: ?story=1 på /timeline
-import { ownDayFormEvents } from "../lib/dayFormVisibility7725.js"; // #7725: dagsform kun for egne ryttere
+import { ownDayFormEvents } from "../lib/dayFormVisibility7725.js"; // #7725: dagsform og etapeplan kun for egne ryttere
 import { withEventPlaces } from "../lib/raceTimeline.js"; // #6350
 import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js";
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
@@ -309,6 +309,7 @@ import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR }
 import { isConfirmedClear, isConfirmedDbRejection, isRaceClearedForTeam, saveWithClearMarks } from "../lib/raceEntryClears.js"; // #9504
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
 import { createYouthSeatsRouter } from "./youthSeats.js"; // #8931
+import { createSavedLineupRouter } from "./savedLineup.ts"; // #7880
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from "../lib/trainingDateConditionFlag.js";
 import { RACE_DAY_DEVELOPMENT_FLAG_KEY } from "../lib/raceDayDevelopmentFlag.js";
@@ -1154,6 +1155,7 @@ router.use("/youth-race-opt-out", createYouthRaceOptOutRouter({
   supabase, requireAuth, writeLimiter: marketWriteLimiter, readLimiter: pageLimiter, captureExceptionFn: captureException,
 }));
 router.use("/youth-seat", createYouthSeatsRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: pageLimiter, captureExceptionFn: captureException })); // #8931
+router.use("/saved-lineup", createSavedLineupRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: pageLimiter, captureExceptionFn: captureException })); // #7880
 // #6000: traeningsgrupper (beta). Ogsaa foer `/training/:riderId`.
 router.use("/training/groups", createTrainingGroupsRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter: trainingWriteLimiter, readLimiter: pageLimiter,
@@ -7100,10 +7102,9 @@ router.post("/races/:raceId/tactics-fill", requireAuth, marketWriteLimiter, asyn
 });
 
 // GET /api/races/:raceId/timeline?stage=N — #2410 (event-log S1), spec §2.4.
-// Spillervendt: RLS bærer adgangskontrollen (race_stage_timelines_read, samme
-// model som race_stage_moments_read — SELECT for alle authenticated) — kræver
-// derfor blot en autentificeret bruger, IKKE et hold (spejler ikke stage-roles'
-// req.team-krav, som er ejer-scopet taktik-data). Frontend-afspillere (Race
+// Spillervendt: dette er klientens eneste vej til tidslinjen (tabellen læses kun af
+// serveren). Kræver en autentificeret bruger, IKKE et hold; det, der kun er for holdet
+// selv, sorteres fra i ownDayFormEvents nedenfor. Frontend-afspillere (Race
 // Centre/løbsfilm) scrubber over `events`.
 router.get("/races/:raceId/timeline", requireAuth, async (req, res) => {
   try {

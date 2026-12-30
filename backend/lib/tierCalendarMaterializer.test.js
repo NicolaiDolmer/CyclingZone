@@ -1,4 +1,5 @@
 import test from "node:test";
+import { countDistinctRaceDays } from "./seasonRaceDays.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildTierMaterializationPlan, materializeTierCalendars, resolveSeasonProfileModel, reconcilePoolCalendarOnActivation, detectCalendarViolations, detectPoolSignatureMismatch, TIER_CLASS_WHITELIST, isMissingRetiredAtColumnError, loadCalendarPools, prepareExtraSeniorPoolCalendar, tierGameDayQuotasFor, DEFAULT_CALENDAR_REAL_DAYS } from "./tierCalendarMaterializer.js";
@@ -1916,7 +1917,7 @@ test("#9307 prepares the remaining ordinary calendar without copying an ongoing 
   const races = [
     { id: "ongoing", league_division_id: 10, pool_race_id: 70, stages: 2, status: "active", stages_completed: 1 },
     { id: "future", league_division_id: 10, pool_race_id: 71, stages: 1, status: "scheduled", stages_completed: 0,
-      scheduled_for: "2026-12-10T12:00:00Z", game_day_start: 9 },
+      scheduled_for: "2026-12-10T12:00:00Z", game_day_start: 2 },
   ];
   const schedules = [
     { league_division_id: 10, race_id: "ongoing", stage_number: 1, game_day: 7, scheduled_at: "2026-12-08T12:00:00Z" },
@@ -1935,10 +1936,38 @@ test("#9307 prepares the remaining ordinary calendar without copying an ongoing 
   assert.equal(result.horizon.remainingRaceDays, 2);
   assert.equal(result.races.length, 1);
   assert.equal(result.races[0].race.pool_race_id, 71);
-  // #9700: same date, same race-day number as the ordinary pool (not counted from 0 again).
-  assert.equal(result.races[0].race.game_day_start, 9);
+  // #10021: the calendar day is the source race's own, not the stage's race-day number.
+  assert.equal(result.races[0].race.game_day_start, 2);
   assert.equal(result.races[0].profiles[0].stage_number, 1);
+  // #9700: same date, same race-day number as the ordinary pool (not counted from 0 again).
   assert.equal(result.races[0].schedule[0].game_day, 9);
+});
+
+test("#10021 a copied pool adds no race days to the season", async () => {
+  const races = [];
+  const stageRows = [];
+  // Five race-day numbers per date: the two units differ from the second date on.
+  for (const poolId of [10, 11]) {
+    for (let day = 0; day < 6; day += 1) {
+      const id = `${poolId}-${day}`;
+      races.push({ id, league_division_id: poolId, pool_race_id: 100 + day, stages: 1, status: "scheduled", stages_completed: 0, game_day_start: day });
+      stageRows.push({ race_id: id, league_division_id: poolId, stage_number: 1, game_day: day * 5 + 3,
+        scheduled_at: new Date(Date.UTC(2026, 11, 8 + day, 12)).toISOString() });
+    }
+  }
+  const args = {
+    tier: 3, season: { id: "fixture-season" }, ordinaryPoolIds: [10, 11], stageRows, now: new Date("2026-12-08T14:00:00Z"),
+    loadProfiles: async (ids) => ids.map((race_id) => ({ race_id, stage_number: 1, profile_type: "flat", generator_version: 1 })),
+  };
+  const { races: copied } = await prepareExtraSeniorPoolCalendar({ ...args, races });
+  assert.equal(copied.length, 5);
+  assert.equal(countDistinctRaceDays([...races, ...copied.map((entry) => entry.race)]), countDistinctRaceDays(races));
+
+  const dayByDate = new Map(races.map((race) => [stageRows.find((stage) => stage.race_id === race.id).scheduled_at.slice(0, 10), race.game_day_start]));
+  for (const { race } of copied) assert.equal(race.game_day_start, dayByDate.get(race.scheduled_for.slice(0, 10)), race.scheduled_for);
+
+  // A source race without its calendar day must stop the copy, not store a wrong one.
+  await assert.rejects(() => prepareExtraSeniorPoolCalendar({ ...args, races: races.map((race) => ({ ...race, game_day_start: null })) }), /calendar day/);
 });
 
 test("S9 generator apply (#9302): refuse an invalid S7 calendar before its first write", async () => {

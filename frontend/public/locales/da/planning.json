@@ -47,7 +47,7 @@
     "allReady": "Alle trupper er klar"
   },
   "weekBoard": {
-    "title": "Ugeoversigt",
+    "title": "Uge\u00adoversigt",
     "prev": "Forrige uge",
     "next": "Næste uge",
     "week": "Uge {week}",
@@ -85,6 +85,8 @@
     "busy": "I {race}",
     "busyTitle": "Udtaget til {race}, som deler løbsdage",
     "moves": "Flyttes fra {race}",
+    "busyShort": "Kører",
+    "movesShort": "Flyttes fra",
     "movesTitle": "Assistenten har udtaget rytteren til {race}. Vælg rytteren her, og gem for at flytte.",
     "overAge": "For gammel",
     "trainNow": "Trænet i dag",
@@ -100,6 +102,7 @@
     "copyFrom": "Kopiér trup fra…",
     "suggest": "Foreslå trup",
     "discard": "Kassér ændringer",
+    "discardSquad": "Kassér trup",
     "save": "Gem trup",
     "saved": "Truppen er gemt.",
     "suggested": "Forslag til trup. Gennemgå den og gem, når du er tilfreds.",

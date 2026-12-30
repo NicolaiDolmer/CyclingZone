@@ -10,6 +10,8 @@
 // REN — ingen import fra oevrigt backend. Overridable i harness/tests via
 // spread (`{ ...RACE_V4_TUNING, selection: { ...RACE_V4_TUNING.selection, ... } }`).
 
+import type { LateCatchTuning } from "./mechanics/lateCatch6912.ts";
+import type { AttackEnergy7884 } from "./mechanics/longAttack7884.ts";
 import type { EffortLevel, EngineTuning, ProfileType, SegmentKind } from "./types.ts";
 
 // Generisk dyb-freeze: RACE_V3_TUNING's moenster (Object.freeze) er fladt fordi
@@ -492,6 +494,50 @@ export const QUEEN_STAGE_GAP_7236_TUNING = deepFreeze({
 export const LONG_ATTACK_7884_TUNING = deepFreeze({
   cpBonus: 0.06, // tillaegget over egen evne, mens reserven raekker
   reserveSharePerHour: 2.4, // reservens pris for tillaegget (andel af fuld reserve pr. time)
+});
+
+// #7884 (kontakten long_attack_7884, SLUKKET): prisen for angrebet i etapeloeb (mechanics/longAttack7884.ts). Maalinger er private.
+export const ATTACK_ENERGY_7884_TUNING: AttackEnergy7884 = deepFreeze({ gain: 0.03, cap: 0.1, drain: 3 });
+
+// #6912 (kontakten breakaway_hold_6912, SLUKKET): udbruddet holdes paa afstand og hentes sent i etapeloeb. Felterne er
+// beskrevet i mechanics/lateCatch6912.ts; maalinger er private.
+export const LATE_CATCH_6912_TUNING: LateCatchTuning = deepFreeze({
+  profiles: ["flat", "rolling", "hilly", "medium_mountain", "mountain", "high_mountain", "cobbles", "gravel"],
+  catchKm: 20,
+  catchKmByKey: { mountain: 8 },
+  startSeconds: 120,
+  startByKey: {
+    flat: 200, rolling: 70, mountain: 60, high_mountain: 35, "high_mountain:long_climb": -60,
+    hilly: 190, "hilly:flat_sprint": 300, "hilly:descent": 130, "hilly:long_climb": 240,
+  },
+  startByKeyWeek: { flat: 160, rolling: -30, mountain: 200 },
+  secondsPerKm: 4,
+  capSeconds: 480,
+  easePerKm: 12,
+  maxClosePerKm: 23,
+  climbLoss: 2,
+  roomLoss: 1,
+  freshLoss: 1.4,
+  freshClimbing: 100,
+  dangerSeconds: 180,
+  dangerExtraKm: 10,
+  dangerFloor: 100,
+  roomShare: 0.8,
+  minRoom: 40,
+  controlPerKm: 8,
+  orderTeamsFull: 2.5,
+  orderCut: 0.33,
+  orderFloor: 40,
+  orderLoad: 0.5,
+  floorPerKm: { flat: 4.5 },
+  floorPull: 12,
+  forceSize: 6,
+  forceSizeExp: 0.6,
+  forceTeamMax: 1.5,
+  forceBounds: [0.4, 2.2] as const,
+  nearlyCaughtSeconds: 30,
+  attackChase: { secondsPerKm: 12, climbShare: 0.35, fullForce: 3 },
+  byStage: { "medium_mountain:long_climb": { startByKey: {}, startByKeyWeek: {}, startSeconds: -5, catchKmByKey: {}, catchKm: 10, capSeconds: 390, roomLoss: 1, orderCut: 0.1 } },
 });
 
 export const STAGE_PLAN_DROPPED_7635_TUNING = deepFreeze({

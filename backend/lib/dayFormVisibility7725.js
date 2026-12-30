@@ -5,20 +5,14 @@
 // filteret sidder alene paa det der sendes ud (GET /api/races/:raceId/timeline), saa
 // alt der laeser svaret (referat, film, Hvorfor?-knappen) er daekket af det samme sted.
 //
+// Etapeplanen er privat paa samme maade: det, planen selv skriver om rytteren, og holdets valg
+// bag en linje i filmen (grunden og reaktionens art) sendes kun til holdet selv.
 // #5574: linjen om en hjaelpers eget loeb (`helper_own_race`) sendes ogsaa kun til hans egen manager.
 
 import { captureException } from "./sentry.js";
+import { eventsForViewer, isOwnRiderOnly } from "./ownEventVisibility7725.js";
 
-const DAY_FORM_TYPES = new Set(["day_word", "bad_day", "helper_own_race"]);
 const MAX_TEAM_RIDERS_IN_RACE = 100;
-
-const isDayForm = (event) => DAY_FORM_TYPES.has(event?.type);
-
-/** Fjerner private haendelser for ryttere uden for `ownRiderIds`. Alt andet er uroert. */
-export function withOwnDayFormOnly(events, ownRiderIds) {
-  if (!Array.isArray(events)) return events;
-  return events.filter((event) => !isDayForm(event) || ownRiderIds.has(event.params?.rider_id));
-}
 
 /** Holdets ryttere i dette loeb: startlisten plus etapens resultat, som referatets "dine egne". */
 async function loadOwnRiderIds(supabase, { raceId, stageNumber, teamId }) {
@@ -34,17 +28,19 @@ async function loadOwnRiderIds(supabase, { raceId, stageNumber, teamId }) {
 }
 
 /**
- * Tidslinjens haendelser som denne seer maa faa dem. Ingen hold = ingen dagsform.
- * Fejler opslaget, sendes ingen dagsform: filmen virker stadig, og intet slipper ud.
+ * Tidslinjens haendelser som denne seer maa faa dem. Ingen hold = intet af det private.
+ * Fejler opslaget, sendes intet af det: filmen virker stadig, og intet slipper ud.
  */
 export async function ownDayFormEvents(supabase, { events, raceId, stageNumber, teamId }) {
-  // Etaper uden dagsform koster intet opslag.
-  if (!Array.isArray(events) || !events.some(isDayForm)) return events;
-  if (!teamId) return withOwnDayFormOnly(events, new Set());
-  try {
-    return withOwnDayFormOnly(events, await loadOwnRiderIds(supabase, { raceId, stageNumber, teamId }));
-  } catch (err) {
-    captureException(err);
-    return withOwnDayFormOnly(events, new Set());
+  if (!Array.isArray(events)) return events;
+  let ownRiderIds = new Set();
+  // Etaper uden haendelser for egne ryttere koster intet opslag.
+  if (teamId && events.some(isOwnRiderOnly)) {
+    try {
+      ownRiderIds = await loadOwnRiderIds(supabase, { raceId, stageNumber, teamId });
+    } catch (err) {
+      captureException(err);
+    }
   }
+  return eventsForViewer(events, { teamId, ownRiderIds });
 }

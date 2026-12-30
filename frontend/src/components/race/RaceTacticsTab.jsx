@@ -159,6 +159,7 @@ import {
   partChoices, partTaskChoices, partTasks, preservesHuntAndDropped, routeParts, setPartTask, todayTasks, withLockedRiders,
 } from "../tactics/tacticsV6cModel.ts";
 import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
+import { canPressAgain, memoryHolds, rememberEffort, stageListText as joinStages, teamPlanBehindEfforts, withoutEffort } from "../tactics/tacticsUndo8419.ts"; // #8419
 import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
 import { allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasLeader5574, hasOwnRace5574, orderWithoutOwnRace5574, ownRaceClosedByFill5574, setOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
 import { attackPlaceKey7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
@@ -407,6 +408,9 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
 // for stage N"). Aaben etape → fanen aabner paa den; ellers dagens regel.
 // #7865: stage = etapen styres udefra (løbssiden v6's ene etapestribe); hideStagePicker
 // skjuler fanens egen vælger. Begge default = uændret.
+/** Ved et etapeskift: Kassér gælder alle etaper og kan stadig fortrydes; "sæt alle tilbage" gælder kun etapen. */
+const discardOnly = (note) => (note?.action === "discard" ? note : null);
+
 export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders: showOrdersProp = false, initialStage = null, stage = null, hideStagePicker = false, onDirtyChange = /** @type {((dirty: boolean) => void) | undefined} */ (undefined) }) {
   const { t } = useTranslation("races");
   const { hasConsent } = /** @type {{ hasConsent: (category: "analytics") => boolean }} */ (useConsent());
@@ -466,6 +470,16 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // #7417: "Vælg hvornår". Et sted, der er valgt, før opgaven er det, huskes her (nøgle: etape og rytter).
   const [chooseWhen7417, setChooseWhen7417] = useState(false);
   const [wantedWhen, setWantedWhen] = useState(/** @type {Record<string, readonly string[]>} */ ({}));
+  // #8419: rytterne, som de var før Let, Normal eller Hård (nøgle: etape og rytter). Gælder kun, til der er
+  // gemt eller hentet igen: `base` er de gemte ordrer, som hukommelsen hører til.
+  const [effortMemory, setEffortMemory] = useState(/** @type {Record<string, import("../tactics/tacticsUndo8419.ts").EffortMemory | null>} */ ({}));
+  // #8419: det sidste "sæt alle tilbage" eller Kassér. Vises, til kladden ændres igen (samme objekter).
+  /** Et gem uden sikkert svar: gælder, til det gemte er hentet, også når spilleren ændrer noget imens. */
+  const unsureSave = useRef(false);
+  useEffect(() => { if (status === "error" || status === "partial") unsureSave.current = true; else if (status === "saved") unsureSave.current = false; }, [status]);
+  const [undoNote, setUndoNote] = useState(/** @type {any} */ (null));
+  const [discarding, setDiscarding] = useState(false); // Kassér henter det gemte: intet bliver gemt imens
+  const [undoMoves, setUndoMoves] = useState({ reset: 0, discard: 0 }); // tæller op, så fokus følger med til Fortryd
   const [readyChoice, setReadyChoice] = useState(/** @type {import("./tacticsReady7864.ts").TeamPlanChoice | null} */ (null));
   const [bulkDrafts, setBulkDrafts] = useState(/** @type {Record<number, number>} */ ({})); // destination -> original source
   useEffect(() => {
@@ -544,6 +558,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setInitialMatrix(seeded);
     setOrdersByStage(seededOrders);
     setInitialOrdersByStage(seededOrders);
+    setEffortMemory({}); // #8419: serverens svar er nu grundlaget
+    unsureSave.current = false;
     setActiveStage((current) => {
       // #8800: en etape styret udefra (v6-striben) vinder altid over fanens egen startregel.
       if (stageRef.current != null && stageNumbers.includes(stageRef.current)) return stageRef.current;
@@ -555,7 +571,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     });
     // NB: status/errorKey nulstilles bevidst IKKE her — "Gemt"-kvitteringen
     // (sat af save() lige før den awaiter load()) må ikke overskrives.
-    return true;
+    return { matrix: seeded, orders: seededOrders };
   }, [raceId, initialStage]);
 
   useEffect(() => { load(); }, [load]);
@@ -651,6 +667,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setActiveStage(stage);
     setOpenRiderId(null);
     setOpenRoleRiderId(null);
+    setUndoNote(discardOnly);
     setStatus((s) => (s === "saved" ? "idle" : s));
   }, [stage]);
   // #7778: et (delvist) lykket gem opdaterer v6-etapestriben straks; uden v6 er den null.
@@ -753,9 +770,116 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     if (status !== "idle") setStatus("idle");
   }
 
+  // #8419: fortryd (ejer 28/12). Kladden, som den er nu, så "sæt alle tilbage" og Kassér kan tages tilbage.
+  // Rytternes egne ordrer huskes, til etapen er gemt med kvittering; et mislykket gem glemmer intet.
+  const forgetEfforts = (stages) => setEffortMemory((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !stages.includes(Number(id.split(":")[0])))));
+  /** @param {"reset" | "discard"} which */
+  const moved = (which) => setUndoMoves((n) => ({ ...n, [which]: n[which] + 1 }));
+  const undoSnapshot = () => ({ draftMatrix, ownOrders, wantedWhen, effortMemory, readyChoice, bulkDrafts });
+  function undoLast() {
+    const back = undoNote?.snapshot;
+    if (!back || saving) return;
+    if (undoNote.reloaded) {
+      // Det gemte er hentet på ny: kun de kasserede etaper, der stadig er åbne, må ændres.
+      const open = undoNote.stages.filter((sn) => editableStages.includes(sn));
+      const pick = (all) => Object.fromEntries(open.filter((sn) => all?.[sn] !== undefined).map((sn) => [sn, all[sn]]));
+      const ofStages = (all) => Object.fromEntries(Object.entries(all).filter(([id]) => open.includes(Number(id.split(":")[0]))));
+      setDraftMatrix((now) => ({ ...now, ...pick(back.draftMatrix) }));
+      setOrdersByStage((now) => ({ ...now, ...pick(back.ownOrders) }));
+      setWantedWhen(ofStages(back.wantedWhen));
+      setEffortMemory(ofStages(back.effortMemory));
+      setBulkDrafts(pick(back.bulkDrafts));
+    } else {
+      setDraftMatrix(back.draftMatrix);
+      setOrdersByStage(back.ownOrders);
+      setWantedWhen(back.wantedWhen);
+      setEffortMemory(back.effortMemory);
+      setReadyChoice(back.readyChoice);
+      setBulkDrafts(back.bulkDrafts);
+    }
+    setUndoNote(null);
+    moved(undoNote.action);
+    setStatus("idle");
+  }
+  /** Rytternes rækker uden deres valg af indsats (withoutEffort), og stederne, de havde før. */
+  function putRidersBack(entries) {
+    const rows = new Map(entries.map((e) => [e.row.rider_id, e.row]));
+    detachBulkStages([activeStage]);
+    const sn = /** @type {number} */ (activeStage);
+    const written = writeShown9993(ownOrders[sn], order, { ...order, riders: (order.riders ?? []).map((r) => rows.get(r.rider_id) ?? r) });
+    // #9993: skjulte rollen hans egen plan, før han trykkede, er det den, der skal ligge i kladden igen.
+    const drafts = new Map(entries.filter((e) => e.draft).map((e) => [e.row.rider_id, e.draft]));
+    const next = { ...ownOrders, [sn]: drafts.size ? { ...written, riders: (written.riders ?? []).map((r) => drafts.get(r.rider_id) ?? r) } : written };
+    setOrdersByStage(next);
+    setWantedWhen((all) => {
+      const kept = { ...all };
+      for (const e of entries) { const id = `${activeStage}:${e.row.rider_id}`; if (e.wanted) kept[id] = e.wanted; else delete kept[id]; }
+      return kept;
+    });
+    if (status !== "idle") setStatus("idle");
+    return next;
+  }
+  /** Det, der sendes for etapen (som et gem), og er det netop det, serveren har? */
+  const savedAsDrafted = (sn, fresh) => {
+    if (changedStages(draftMatrix, fresh.matrix).includes(sn)) return false;
+    const mine = ordersByStage[sn];
+    if (!mine) return true;
+    const sent = withoutRoadOrders(withIntentionEfforts(mine, (id) => effortForStage(intentionFor({ matrix: draftMatrix, stageNumber: sn, riderId: id }), profileTypeOfStage(sn))), profileTypeOfStage(sn));
+    return sameStageOrder7864(sent, fresh.orders[sn]);
+  };
+  function resetEfforts({ back, normal, kind, kept }) {
+    if (saving || stageLocked) return;
+    const snapshot = undoSnapshot();
+    const nextOrders = back.length ? putRidersBack(back) : ownOrders;
+    const nextMatrix = normal.reduce((m, riderId) => setIntention({ matrix: m, stageNumber: activeStage, riderId, effort: "normal" }), draftMatrix);
+    if (normal.length) { detachBulkStages([activeStage]); setDraftMatrix(nextMatrix); }
+    setStatus("idle");
+    setUndoNote({ action: "reset", kind, kept, count: back.length + normal.length, stage: activeStage, matrix: nextMatrix, orders: nextOrders, base: initialOrdersByStage, snapshot });
+    moved("reset");
+  }
+  /** Kassér: samme omfang som Gem, alle ugemte etaper i taktikken. Truppen røres ikke. */
+  async function discardTactics() {
+    if (saving || stageLocked || status === "conflict") return;
+    let stages = discardStages;
+    if (!stages.length) return;
+    const snapshot = undoSnapshot();
+    let saved = { matrix: initialMatrix, orders: initialOrdersByStage };
+    // Også når spilleren har ændret noget efter det gem: en etape uden kendt grundlag kan ikke stilles tilbage herfra.
+    const reloaded = status === "error" || status === "partial" || unsureSave.current || (showOrders && stages.some((sn) => initialOrdersByStage[sn] == null));
+    if (reloaded) {
+      // Et gem uden sikkert svar: det sidst gemte hentes, før siden siger, at det er det, man ser.
+      const before = status;
+      setReloadFailed(false);
+      setStatus("saving");
+      setDiscarding(true);
+      const fresh = await load();
+      setDiscarding(false);
+      if (!fresh) { setReloadFailed(true); setStatus(before); return; }
+      saved = /** @type {Exclude<typeof fresh, boolean>} */ (fresh);
+      stages = stages.filter((sn) => !savedAsDrafted(sn, fresh)); // nåede gemmet frem, er etapen ikke kasseret
+    } else {
+      setDraftMatrix(saved.matrix);
+      setOrdersByStage(saved.orders);
+      setBulkDrafts({});
+      setReadyChoice(null);
+      setEffortMemory({});
+    }
+    setWantedWhen({});
+    setOpenRiderId(null);
+    setOpenRoleRiderId(null);
+    setSaveOutcome(null);
+    setErrorKey(null);
+    setReloadFailed(false);
+    if (!stages.length) { setStatus("saved"); return; }
+    setStatus("idle");
+    setUndoNote({ action: "discard", reloaded, stages, stage: activeStage, matrix: saved.matrix, orders: saved.orders, base: saved.orders, snapshot });
+    moved("discard");
+  }
+
   function copyToNextStage() {
     if (nextStage == null) return;
     detachBulkStages([nextStage]);
+    forgetEfforts([nextStage]);
     // #7332: en enkeltstart som maal faar aldrig grupetto/protect (bliver Kør roligt).
     setDraftMatrix((m) => copyStageIntentions({ matrix: m, fromStage: activeStage, toStage: nextStage, riders, fromProfileType: profileTypeOfStage(activeStage), toProfileType: profileTypeOfStage(nextStage) }));
     // Ordrerne kopieres med: "kopiér til etape N+1" skal flytte HELE dagens
@@ -779,6 +903,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
 
   function openStage(stageNumber) {
     setActiveStage(stageNumber);
+    setUndoNote(discardOnly);
     setOpenRiderId(null);
     setOpenRoleRiderId(null);
     if (status === "saved") setStatus("idle");
@@ -864,6 +989,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       ...outcome.ordersSaved.map((sn) => [sn, orderSnapshotOf(sn)]),
     ];
     if (settled.length) setOrdersByStage((cur) => ({ ...cur, ...Object.fromEntries(settled) }));
+    if (outcome.ordersSaved.length) forgetEfforts(outcome.ordersSaved);
     const dropOwnRace = () => {
       if (!ownRaceClosed) return;
       const withoutChoice = (byStage) => Object.fromEntries(Object.entries(byStage).map(([sn, o]) => [sn, o ? orderWithoutOwnRace5574(o) : o]));
@@ -924,6 +1050,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     }
     setInitialMatrix(prev => advanceBaseline(prev, draftSnapshot, confirmedBulk));
     setInitialOrdersByStage(prev => ({ ...prev, ...Object.fromEntries(confirmedBulk.map(sn => [sn, ordersSnapshot[sn]])) }));
+    forgetEfforts(confirmedBulk);
     dropOwnRace(); // efter linjen over, som ellers lægger valget tilbage
     setBulkDrafts(prev => Object.fromEntries(Object.entries(prev).filter(([sn]) => !confirmedBulk.includes(Number(sn)))));
     const pending = Object.keys(bulkSnapshot).length - confirmedBulk.length;
@@ -948,6 +1075,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setInitialOrdersByStage((cur) => ({ ...cur, ...theirs }));
     setDraftMatrix((m) => ({ ...m, ...Object.fromEntries(started.map((sn) => [sn, savedRoles[sn] ?? initialMatrix[sn]])) }));
     detachBulkStages(started);
+    forgetEfforts(started);
   }
 
   // #7327: aegte konflikt med en anden fane. "Hent den nye" kasserer kladden efter
@@ -1100,13 +1228,29 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       const count = active.filter((id) => rows.get(id) === JSON.stringify(orderByRider.get(id)?.plan ?? null) && planRole(roleFor(riders.find((r) => r.rider_id === id))) === plan.roles[id]).length;
       if (count > bestCount) { best = kind; bestCount = count; }
     }
-    return bestCount * 2 > active.length ? best : null;
+    if (best && bestCount * 2 > active.length) return best;
+    // #8419: ryttere med Let, Normal eller Hård taler ikke imod holdplanen, så den kendes, også når de er flest.
+    const plans = Object.fromEntries(TEAM_PLAN_KINDS.map((kind) => [kind, readyPlans[kind] ? { rows: new Map((readyPlans[kind].order.riders ?? []).map((r) => [r.rider_id, r.plan ?? null])), roles: readyPlans[kind].roles } : null]));
+    const rowsOf = (o) => { const byId = new Map((o?.riders ?? []).map((r) => [r.rider_id, r.plan ?? null])); return riders.filter((r) => !r.abandoned).map((r) => ({ id: r.rider_id, role: planRole(roleFor(r)), plan: byId.get(r.rider_id) ?? null })); };
+    const route = withJerseyHunt7855(readyRoute, !isOneDay && orders?.jerseyHunt7855 === true);
+    return teamPlanBehindEfforts(TEAM_PLAN_KINDS, plans, rowsOf(order), route, savedPlanKind(rowsOf(initialOrder)) ?? teamPlanBehindEfforts(TEAM_PLAN_KINDS, plans, rowsOf(initialOrder), route));
   };
+  /** Holdplanen, som over halvdelen kørte, sidst der blev gemt. */
+  const savedPlanKind = (rows) => TEAM_PLAN_KINDS.find((kind) => {
+    const plan = readyPlans[kind];
+    const byId = new Map((plan?.order.riders ?? []).map((r) => [r.rider_id, JSON.stringify(r.plan ?? null)]));
+    return !!plan && rows.filter((r) => byId.get(r.id) === JSON.stringify(r.plan) && r.role === plan.roles[r.id]).length * 2 > rows.length;
+  }) ?? null;
   const selectedTeamPlan = layout === "v6c" && ready7864 && stagePlanOn
     ? (readyChoice && readyChoice.raceId === raceId && readyChoice.stage === activeStage ? readyChoice.kind : v6cSelectedPlan())
     : (readyChoice && readyChoice.raceId === raceId && readyChoice.stage === activeStage && readyChoice.fingerprint === currentFingerprint ? readyChoice.kind : null);
   const savedStageNumbers = new Set([...(orders?.savedStageNumbers ?? []), ...(orders?.orders ?? []).map(row => row.stage_number), ...(Array.isArray(roles.overrides) ? roles.overrides : []).map(row => row.stage_number)]);
   const manualDraftStages = new Set([...changedStages(draftMatrix, initialMatrix), ...stageNumbers.filter(sn => JSON.stringify(ordersByStage[sn]) !== JSON.stringify(initialOrdersByStage[sn]))]);
+  // #8419: det, Kassér gælder. Som draftDirty: en gemt plan, rollen ikke må køre længere (#9993), er ikke spillerens ændring.
+  const discardStages = [...new Set([
+    ...changedStages(draftMatrix, initialMatrix), ...Object.keys(bulkDrafts).map(Number),
+    ...stageNumbers.filter((sn) => manualDraftStages.has(sn) && JSON.stringify(ownOrders[sn]) !== JSON.stringify(initialOrdersByStage[sn])),
+  ])].sort((a, b) => a - b);
   const sameTypePlans = ready7864 && stagePlanOn && orders?.atomicStageSave === true && selectedTeamPlan && activeStage != null
     ? multiStagePlans7864({ sourceStage: activeStage, kind: selectedTeamPlan, stages: stageList, profiles: profileByStage, orders: ordersByStage, savedStages: savedStageNumbers, manualDraftStages, captainBunchSprint: orders?.captainBunchSprint9895 === true,
       ridersFor: sn => riders.map(rider => ({ ...rider, role: draftMatrix[sn]?.[rider.rider_id]?.race_role ?? baseRoleForRider(rider), baseRole: rider.race_role, routeMatch: stageRouteMatch(rider, sn) })),
@@ -1118,6 +1262,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     if (saving || stageLocked || activeStage == null || Object.keys(bulkDrafts).length || !sameTypePlans.length) return;
     setDraftMatrix(matrix => sameTypePlans.reduce((next, item) => applyTeamPlanRoles(next, item.stage, item.plan.roleChanges, item.plan.editableRiderIds), matrix));
     setOrdersByStage(current => ({ ...current, ...Object.fromEntries(sameTypePlans.map(item => [item.stage, copyOwnRace5574(order, item.plan.order)])) }));
+    forgetEfforts(sameTypePlans.map((item) => item.stage));
     setBulkDrafts(Object.fromEntries(sameTypePlans.map(item => [item.stage, activeStage])));
     setStatus("idle");
   }
@@ -1127,6 +1272,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     if (!ready7864 || saving || stageLocked || stage == null || stage <= stagesCompleted) return;
     if (lockedRoleConflict(plan)) return; // #8298: kortet er spærret med forklaring
     detachBulkStages([stage]);
+    forgetEfforts([stage]); // #8419: holdplanen er nu grundlaget; gamle egne ordrer må ikke dukke op oven i den
     const applied = planWithLocks(plan); // #8298: låste ryttere røres ikke
     setDraftMatrix((matrix) => applyTeamPlanRoles(matrix, stage, applied.roleChanges, applied.editableRiderIds));
     updateOrder(() => applied.order);
@@ -1510,6 +1656,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const roleEditableFor = (rider) => !stageLocked && !rider.abandoned && editableStages.length > 0 && !saving;
     const planEditable = (rider) => !stageLocked && !rider.abandoned && !saving;
     let assistantCount = 0;
+    // #8419: rytterne, "sæt alle tilbage" gælder: dem med Let, Normal eller Hård, og dem, der mistede egne ordrer ved det.
+    const effortBack = /** @type {Array<ReturnType<typeof withoutEffort>>} */ ([]);
+    const effortToNormal = /** @type {string[]} */ ([]);
+    let effortKept = 0; // lyser, men er hans egne ordrer: "sæt alle tilbage" springer ham over og siger det
 
     // #9993: intet skiftes i stilhed. Ved rytteren står, at planen er rollens, og på hvilke etaper.
     // Kun etaper med den rolle, han har på den viste etape: ellers passer ordene ikke til rollen ved siden af.
@@ -1573,6 +1723,17 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const quickPlans = new Map(QUICK_EFFORTS.map(pick => [pick, applyQuickEffort(shown, role, pick, planRoute)]));
         const selected = JSON.stringify(legs) === JSON.stringify(medium) ? null : quickEffortOf(legs, role);
         const level = selected && !quickPlans.get(selected)?.error ? selected : null;
+        // #8419: tryk igen. Rækken fra før valget, ellers holdets plan, ellers rollen.
+        const row = orderByRider.get(id);
+        const memory = effortMemory[whenId] ?? null;
+        const lostOwn = memoryHolds(memory, row) && (memory.own || !!memory.draft);
+        // Egne ordrer, der bare lyser som et af de tre valg, må hverken tryk igen eller "sæt alle tilbage" slette.
+        const removable = row && (lostOwn || (level && canPressAgain({ memory, row, team: medium, role, route: planRoute, level })));
+        const back = row && removable && planEditable(rider)
+          ? withoutEffort({ memory, row, team: medium, hasTeamPlan: !!activePlan, role, route: planRoute, places: places7884, roleDefault: roleDefaultFor(defaultOrderForStage(orders, stageProfileType), id) })
+          : null;
+        if (back && !lockedSet.has(id)) effortBack.push(back);
+        else if (level && !back && planEditable(rider) && !lockedSet.has(id)) effortKept += 1;
         const activeChoices = partChoices(shown, planRoute, parts) ?? parts.map(() => ({ task: "stay_sheltered" }));
         const tasks = activeChoices.map((choice) => choice.task);
         const editable = planEditable(rider);
@@ -1615,6 +1776,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           today: legs ? todayTasks(legs, planRoute.climbs, leaderName) : [{ key: "effort", effort }],
           level: null,
           quickEffort: { role, value: level, errors: Object.fromEntries([...quickPlans].map(([pick, plan]) => [pick, plan.error])) },
+          again: level && back ? back.back : null,
           levelEditable: editable,
           levelText: stageLocked ? (legs ? null : t("intention.roleDefault")) : null,
           parts: orderParts,
@@ -1659,13 +1821,21 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           dayLoad: legs ? dayLoadOfLegs(legsWithPlace ?? legs) : dayLoadOfEffort(effort, false), // #8828: angrebet tæller med
           onLevel: null,
           onQuickEffort: (picked) => {
+            // #8419: et nyt tryk på det samme valg fjerner det (også når valget gav holdets plan og derfor ikke lyser).
+            if (level === picked && !back) return;
+            if (back && (level === picked || (lostOwn && memory.pick === picked))) { putRidersBack([back]); return; }
             const next = quickPlans.get(picked)?.legs;
             if (!editable || !next) return;
             keepWhen();
             // #8912: som writeTasks: stedet følger med, når det stadig passer i den nye plans rækkefølge.
             const withAttack = attackPlace ? planWithAttack7884(next, attackPlace, planRoute) : null;
-            if (withAttack) { updateOrder((o) => setRiderPlan7884(o, id, withAttack)); return; }
-            updateOrder((o) => setRiderPlan(o, id, next));
+            const write = (o) => (withAttack ? setRiderPlan7884(o, id, withAttack) : setRiderPlan(o, id, next));
+            if (row) {
+              const draftRow = ownOrders[/** @type {number} */ (activeStage)]?.riders?.find((r) => r.rider_id === id);
+              const remembered = rememberEffort({ memory, before: row, draft: draftRow ?? null, after: write({ riders: [row] }).riders[0], shown: level, team: medium, role, route: planRoute, wanted, pick: picked });
+              setEffortMemory((all) => ({ ...all, [whenId]: remembered }));
+            }
+            updateOrder(write);
           },
           followTeam: editable && legs && medium && JSON.stringify(legs) !== JSON.stringify(medium) ? () => updateOrder((o) => setRiderPlan(o, id, medium)) : null,
           onPart: (index, choiceKey) => {
@@ -1689,10 +1859,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       const trainBlocked = roadOn ? (tacticsRoleValue === "sprint_captain" ? "trainSelf" : !teamHasSprintCaptain ? "noSprintCaptain" : blockedReasonKey("leadout", riderState, tacticsRoleValue, { teamHasSprintCaptain })) : null;
       const reasonText = (key) => (key == null ? null : key === "trainSelf" || key === "noSprintCaptain" ? tt(`orders.${key}`) : t(key));
       const editable = !stageLocked && !saving;
+      const level = levelOfEffort(effort);
+      const canGoNormal = editable && level !== "medium" && steps.includes("normal") && !effortBlockedKey(rider, "normal"); // #8419
+      if (canGoNormal) effortToNormal.push(id);
       return {
         ...base,
+        again: canGoNormal ? "normal" : null,
         today: [{ key: "effort", effort }],
-        level: levelOfEffort(effort),
+        level,
         levelEditable: editable,
         levelText: stageLocked ? (effort === DEFAULT_EFFORT ? t("intention.roleDefault") : effortLabel(rider)(effort)) : null,
         parts: null,
@@ -1707,8 +1881,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         ] : [],
         dayLoad: dayLoadOfEffort(effort, timeTrial),
         onQuickEffort: null,
-        onLevel: (level) => {
-          const step = effortForLevel(level, steps);
+        onLevel: (picked) => {
+          if (canGoNormal && picked === level) { pickIntention(id, "normal"); return; } // #8419: tryk igen
+          const step = effortForLevel(picked, steps);
           if (step && !effortBlockedKey(rider, step)) pickIntention(id, step);
         },
         onPart: () => {},
@@ -1775,7 +1950,41 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       } : null,
       unsavedStages: otherUnsavedStages({ activeStage, draftMatrix, initialMatrix, ordersByStage, initialOrdersByStage, includeOrders: showOrders, bulkStages: Object.keys(bulkDrafts) }),
     };
+    // #8419: "sæt alle tilbage", Kassér og deres Fortryd (ejer 28/12, tegning 1e).
+    const note = undoNote && status === "idle" && (undoNote.action === "discard" || undoNote.stage === activeStage) && undoNote.matrix === draftMatrix && undoNote.orders === ownOrders && undoNote.base === initialOrdersByStage ? undoNote : null;
+    // Får nogen deres egne ordrer tilbage, må ordet ikke love holdets plan til alle.
+    const backKind = !stagePlanOn ? "normal" : effortBack.some((b) => b.back === "own") ? "mixed" : activePlan ? "team" : "role";
+    const undoShared = { undoLabel: tt("undo.undo"), disabled: saving, onUndo: undoLast };
+    const resetNote = note?.action === "reset" ? note : null;
+    const withKept = (text, key) => (resetNote?.kept ? `${text}, ${tt(`undo.${key}`, { count: resetNote.kept })}` : text);
+    const resetUndo = stageLocked ? null : {
+      ...undoShared, moves: undoMoves.reset,
+      action: effortBack.length + effortToNormal.length ? tt(`undo.all.${backKind}`) : null,
+      actionShort: effortBack.length + effortToNormal.length ? tt(`undo.allShort.${backKind}`) : null,
+      done: resetNote ? withKept(tt(`undo.done.${resetNote.kind}`, { count: resetNote.count }), "kept") : null,
+      doneShort: resetNote ? withKept(tt("undo.doneShort", { count: resetNote.count }), "keptShort") : null,
+      onAction: () => resetEfforts({ back: effortBack, normal: effortToNormal, kind: backKind, kept: effortKept }),
+    };
+    const discardNote = note?.action === "discard" ? note : null;
+    const stagesText = (key, list) => {
+      const stages = joinStages(list, t("intention.listAnd"));
+      return tt(stages === null ? `undo.${key}Many` : `undo.${key}`, { count: list.length, stages });
+    };
+    const discardedText = !discardNote || isOneDay ? tt("undo.discardedOneDay") : stagesText("discarded", discardNote.stages);
+    const unsavedStages = [...new Set([...manualDraftStages, ...Object.keys(bulkDrafts).map(Number)])].sort((a, b) => a - b);
+    const discardUndo = stageLocked ? null : {
+      ...undoShared, moves: undoMoves.discard,
+      action: dirty && discardStages.length && status !== "conflict" ? tt("undo.discardTactics") : null,
+      actionShort: tt("undo.discard"),
+      scope: isOneDay || !discardStages.length ? null : stagesText("scope", discardStages),
+      done: discardNote ? discardedText : null,
+      doneShort: discardNote ? discardedText : null,
+    };
     const badge = saveBadge({ status: /** @type {import("../tactics/tacticsPanelModel.ts").TacticsSaveStatus} */ (status), dirty });
+    // Hvad de kører, hvis intet mere gemmes: det viste, det sidst gemte, eller (uden gemt taktik på etapen) efter deres rolle.
+    const sn = /** @type {number} */ (activeStage);
+    const stageUnsaved = manualDraftStages.has(sn) || bulkDrafts[sn] !== undefined;
+    const footerLine = !stageUnsaved ? "notSavedLine" : savedStageNumbers.has(sn) ? "lastSavedLine" : "byRoleLine";
     const statusLine = (
       <div className="space-y-0.5">
         {status === "error" && errorKey && (
@@ -1786,7 +1995,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             reason={saveReason} />
         )}
         {status === "idle" && reloadFailed && <p className="m-0 text-xs text-cz-danger">{t("racePage.tactics.loadError")}</p>}
-        {status !== "error" && status !== "partial" && status !== "conflict" && <p className="m-0 text-xs text-cz-2">{tt("footer.notSavedLine")}</p>}
+        {status !== "error" && status !== "partial" && status !== "conflict" && <p className="m-0 text-xs text-cz-2">{tt(`footer.${footerLine}`)}</p>}
       </div>
     );
     const costWords = ["easy", "medium", "hard", "veryHard"];
@@ -1888,6 +2097,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             riders={boardRiders.map(({ onLevel: _l, onQuickEffort: _q, onPart: _p, onWhen: _w, onAttack: _a, onIfCaptain: _i, followTeam, extras, ...rest }) => ({ ...rest, canFollowTeam: !!followTeam, extras: extras.map(({ toggle: _t, ...x }) => x) }))}
             partLabels={whenOn ? [] : sharedParts.map((p) => p.label)}
             allOrders={allOrders}
+            followsRole={stagePlanOn && !activePlan}
+            reset={resetUndo}
             summary={stagePlanOn && activeStage != null ? { stage: activeStage, assistant: assistantCount } : null}
             taskLabel={(task) => t(`stagePlan.task.${task}`)}
             choiceLabel={(choice) => choice.hunt ? t(`stagePlan.huntChoice.${choice.hunt}`) : t(`stagePlan.task.${choice.task}`)}
@@ -1917,6 +2128,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         )}
         legend={legend}
         phone={phone}
+        reset={resetUndo}
+        discard={discardUndo}
+        onDiscard={discardTactics}
         footer={{
           locked: stageLocked,
           // #9993: startede etapen, mens fanen var åben, står grunden her. Ellers forsvinder ændringen uden et ord.
@@ -1926,11 +2140,13 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           statusLine,
           copyLabel: nextStage != null ? t("intention.copyToStage", { number: nextStage }) : null,
           onCopy: copyToNextStage,
-          saveLabel: saving
+          saveLabel: saving && !discarding
             ? t("intention.saving")
             : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : Object.keys(bulkDrafts).length ? t("tacticsOrders.save") : isOneDay
               ? t("intention.saveRaceDay")
               : t("intention.save", { number: activeStage }),
+          // #8419: på telefon står de ugemte etaper lige over knappen, så den må ikke kun nævne den viste.
+          phoneSaveLabel: (!saving || discarding) && status !== "partial" && unsavedStages.some((n) => n !== activeStage) ? t("tacticsOrders.save") : null,
           saveDisabled: !(dirty || roleQuestionOpen) || saving || status === "conflict",
           onSave: save,
           busy: saving,

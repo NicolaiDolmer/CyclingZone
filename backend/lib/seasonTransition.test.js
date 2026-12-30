@@ -555,6 +555,7 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
     teams: [{ id: "t1", name: "T1", sponsor_income: 240000, division: 3, is_ai: false, is_bank: false, is_frozen: false, is_test_account: false }],
   });
 
+  const openedMeetings = [];
   const result = await transitionToNextSeason({
     supabase,
     fromSeasonId: "00000000-0000-0000-0000-000000000000",
@@ -585,6 +586,11 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
         };
       },
       notifySeasonEvent: async () => {},
+      // #9954: årsmødet må først åbne, når den nye sæson er den aktive.
+      openAnnualMeetings: async ({ seasonId }) => {
+        openedMeetings.push([seasonId, supabase.__state.seasons.find((s) => s.id === seasonId)?.status]);
+        return { reminders_sent: 1 };
+      },
       // #1663: kontrakt-fornyelse stubbet — egen unit-test dækker DB-laget.
       expireAndRenewContracts: async () => {},
       // #1836: kontraktudløb-notifikationer stubbet — egen unit-test dækker emit-logikken.
@@ -616,10 +622,10 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
   // #2916: +manager_setup_carry_over; #3043: +squad_below_minimum_check;
   // #1150: +ai_contract_auto_renewal = 19; #4482: +board_bonus_offer_expiry = 20
   // og +board_bonus_offer_stamp = 21 (Regel A: sæson-slut-tilbud re-stemples til
-  // den nye sæson). Begge #4482-faser er IKKE flag-gatede og står ALTID i loggen —
+  // den nye sæson); #9954: +annual_meetings_opened = 22. Begge #4482-faser er IKKE flag-gatede og står ALTID i loggen —
   // de lukker et hul (bonustilbud der aldrig udløb), og "hullet er åbent" må ikke
   // kunne blive en tilstand nogen rammer ved et uheld.
-  assert.equal(result.log.length, 21);
+  assert.equal(result.log.length, 22);
   assert.ok(
     result.log.some((l) => l.phase === "board_bonus_offer_expiry"),
     "#4482-fasen skal være i den rigtige transition, ikke kun i hook-modulets egen test",
@@ -686,6 +692,8 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
   assert.equal(result.log[18].sent, true);
   assert.equal(result.log[19].phase, "season_started_notifications");
   assert.equal(result.log[20].phase, "contract_expiring_notifications");
+  assert.equal(result.log[21].phase, "annual_meetings_opened");
+  assert.deepEqual(openedMeetings, [["00000000-0000-0000-0000-000000000001", "active"]]);
 
   assert.deepEqual(sponsorCalls, ["00000000-0000-0000-0000-000000000001"]);
 
