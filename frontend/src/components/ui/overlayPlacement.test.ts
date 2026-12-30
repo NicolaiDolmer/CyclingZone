@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { EDGE, clampLeft, fitPanelShift, panelMaxWidth } from "./overlayPlacement.ts";
+import { EDGE, clampLeft, fitPanelShift, panelSide, panelMaxWidth } from "./overlayPlacement.ts";
 
 const rect = (left: number, top: number, width: number, height: number) =>
   ({ left, top, width, height, right: left + width, bottom: top + height });
@@ -61,4 +61,12 @@ test("#9159: alle kendte ankrede paneler bruger den faelles regel (AnchoredPanel
     const src = readFileSync(new URL(f, import.meta.url), "utf8");
     assert.match(src, /<AnchoredPanel\b/, `${f} skal bruge AnchoredPanel (#9159)`);
   }
+});
+
+test("en høj menu åbner under knappen, når den kan være der, ellers på den side med mest plads", () => {
+  assert.deepEqual(panelSide(357, { top: 100, bottom: 128 }, 800), { up: false, maxHeight: 656 });
+  assert.deepEqual(panelSide(357, { top: 530, bottom: 558 }, 800), { up: true, maxHeight: 514 });
+  // For høj til begge sider: den større side, og menuen ruller indeni.
+  assert.deepEqual(panelSide(600, { top: 200, bottom: 228 }, 500), { up: false, maxHeight: 256 });
+  assert.deepEqual(panelSide(600, { top: 300, bottom: 328 }, 500), { up: true, maxHeight: 284 });
 });

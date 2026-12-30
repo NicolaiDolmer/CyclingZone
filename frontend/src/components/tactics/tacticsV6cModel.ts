@@ -41,44 +41,11 @@ export interface RoutePart {
 export interface NamedClimb { km: number; name: string | null; summit: boolean }
 
 /**
- * Rutedelene. Uden "Angrib på" (kontakten `long_attack_7884` slukket, eller løbet tager ikke imod
- * stederne) er de wireframets faste dele, præcis som før #8828 (legNames i v6c): to stigninger eller
- * flere giver "To <første>", "To <sidste>", "Last 10 km"; én stigning "To <den>", "To the last 10 km",
- * "Last 10 km"; ingen stigninger "To the last 10 km", "Last 10 km".
- *
- * Med "Angrib på" (`everyClimb`, #8828, ejer 26/11, K1 på #7884) er HVER kategoriseret stigning før
- * de sidste 10 km en grænse, så ingen stigning skjules: "To <stigning 1>", "To <stigning 2>", ...,
- * derefter "To <målstigningen>" ved en topafslutning (ellers "To the last 10 km"), og "Last 10 km";
- * en stigning uden navn vises med kategori og km. Fable-dom 28/11: rutedelene ligger bag samme
- * kontakt som resten af "Angrib på", så skærmen er uændret med kontakten slukket.
- *
- * Hver del begynder ved et skift-punkt motoren kender (toppen af forrige stigning, 10 km fra mål),
- * så kæden kan gemmes.
+ * De faste rutedele (legNames i v6c): to stigninger eller flere giver "To <første>", "To <sidste>", "Last 10 km";
+ * én stigning "To <den>", "To the last 10 km", "Last 10 km"; ingen stigninger "To the last 10 km", "Last 10 km".
+ * Hver del begynder ved et skift-punkt motoren kender (toppen af en stigning, 10 km fra mål), så kæden kan gemmes.
  */
-export function routeParts(route: StagePlanRoute, named: readonly NamedClimb[] = [], { everyClimb = false }: { everyClimb?: boolean } = {}): RoutePart[] {
-  if (!everyClimb) return fixedRouteParts(route, named);
-  const finalKm = triggerKm({ at: "final_km" }, route) ?? 0;
-  const lastTen: RoutePart = { km: finalKm, from: { at: "final_km" }, label: { key: "lastTen" } };
-  const climbs = [...route.climbs].filter((c) => c.km < finalKm).sort((a, b) => a.km - b.km || a.index - b.index);
-  if (!climbs.length) return [{ km: 0, from: null, label: { key: "toLastTen" } }, lastTen];
-  const allNamed = [...named].sort((a, b) => a.km - b.km);
-  const nameOf = (km: number, fallback: string | null) => allNamed.find((c) => Math.abs(c.km - km) < 0.05)?.name || fallback || null;
-  const climbLabel = (c: (typeof climbs)[number]): RoutePartLabel => {
-    const name = nameOf(c.km, c.name);
-    return name ? { key: "toClimb", name } : { key: "toClimbUnnamed", category: c.category, km: Math.round(c.km) };
-  };
-  const lastClimb = climbs[climbs.length - 1];
-  const last = allNamed.length ? allNamed[allNamed.length - 1] : null;
-  const afterLast: RoutePartLabel = last && last.km > lastClimb.km + 0.05 && last.name ? { key: "toClimb", name: last.name } : { key: "toLastTen" };
-  return [
-    { km: 0, from: null, label: climbLabel(climbs[0]) },
-    ...climbs.map((c, i): RoutePart => ({ km: c.km, from: { at: "kom", kom_index: c.index }, label: i + 1 < climbs.length ? climbLabel(climbs[i + 1]) : afterLast })),
-    lastTen,
-  ];
-}
-
-/** De faste dele fra før #8828 (uændret; se routeParts). */
-function fixedRouteParts(route: StagePlanRoute, named: readonly NamedClimb[]): RoutePart[] {
+export function routeParts(route: StagePlanRoute, named: readonly NamedClimb[] = []): RoutePart[] {
   const finalKm = triggerKm({ at: "final_km" }, route) ?? 0;
   const lastTen: RoutePart = { km: finalKm, from: { at: "final_km" }, label: { key: "lastTen" } };
   const climbs = [...route.climbs].filter((c) => c.km < finalKm).sort((a, b) => a.km - b.km);
@@ -206,7 +173,8 @@ export function partTaskChoices(
   tasks: readonly StagePlanTask[], index: number, parts: readonly RoutePart[], role: StagePlanRole,
   route: StagePlanRoute, original: readonly StagePlanLeg[] | null = null,
   /** #9352: vis ogsaa de opgaver, der ikke passer i planen, med grunden. Udeladt = de er vaek som i dag. */
-  { explain = false }: { explain?: boolean } = {},
+  /** #7884: kun ét angreb. Et senere stykke, der også er angreb, får den valgte opgave, før planen prøves. */
+  { explain = false, oneAttack = false }: { explain?: boolean; oneAttack?: boolean } = {},
 ): PartTaskChoice[] {
   const current = partChoices(original, route, parts)?.[index] ?? { task: tasks[index] };
   const key = taskChoiceKey(current);
@@ -229,9 +197,10 @@ export function partTaskChoices(
     const isHunt = hunt || task === "hunt_points";
     if (!isHunt && !TASK_ROLES[task].includes(role)) return [];
     // A displayed breakaway on a later part can only be inherited from the opening leg.
-    const next = keepExact && index === 0 && current.task === "breakaway"
+    const chosen = keepExact && index === 0 && current.task === "breakaway"
       ? setPartTask(tasks, index, task).map((previousTask) => previousTask === "breakaway" ? task : previousTask)
       : setPartTask(tasks, index, task);
+    const next = oneAttack ? chosen.map((later, i) => (i > index && later === "attack" ? task : later)) : chosen;
     const legs = keepExact
       ? buildPartLegs(next, parts, route, original)
       : legsFromParts(next, parts, role, route, dropped, original);
@@ -248,7 +217,7 @@ export function partTaskChoices(
         const km = i === 0 ? 0 : triggerKm(leg.from, route);
         return km !== null && km >= part.km && km < end;
       });
-      if (original?.some((leg, i) => i !== changed && !legs.includes(leg))) error = "stage_plan_invalid_leg";
+      if (original?.some((leg, i) => i !== changed && !(oneAttack && i > 0 && leg.task === "attack") && !legs.includes(leg))) error = "stage_plan_invalid_leg";
     }
     if (!error && !keepsEveryPart(legs, next, route, parts)) error = "stage_plan_invalid_leg";
     if (!error && isHunt) {
@@ -346,7 +315,7 @@ export function fatigueTone(value: number | null | undefined): { tone: "neutral"
 
 export type TodayLine =
   | { key: "breakaway"; hunt?: StagePlanTaskChoice["hunt"] }
-  | { key: "attack"; climb: string } | { key: "attackFinale" } | { key: "attackUnspecified" }
+  | { key: "attack"; climb: string } | { key: "attackPlace"; place: string } | { key: "attackFinale" } | { key: "attackUnspecified" }
   | { key: "shelterLeader"; leader: string | null }
   | { key: Exclude<StagePlanTask, "attack" | "shelter_leader" | "breakaway" | "hunt_points" | "hunt_kom"> }
   | { key: "huntPoints" } | { key: "huntKom" };
@@ -357,7 +326,9 @@ export function todayTasks(legs: readonly StagePlanLeg[], climbs: StagePlanRoute
   return (positioned.length ? positioned : legs).map(({ task, from, hunt }): TodayLine => {
     switch (task) {
       case "attack": {
-        if (from?.at === "final_km") return { key: "attackFinale" };
+        const at = (from as { at?: string } | undefined)?.at;
+        if (at === "climb_start") return { key: "attackPlace", place: `climb:${(from as unknown as { kom_index: number }).kom_index}` }; // #7884
+        if (at === "final_km" || at === "finale") return { key: "attackFinale" };
         const climb = from?.at === "kom" ? climbs.find(c => c.index === from.kom_index)?.name : null;
         return climb ? { key: "attack", climb } : { key: "attackUnspecified" };
       }

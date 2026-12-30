@@ -210,7 +210,7 @@ tre tilstande, netop fordi påmindelsen virker i alle tre - modsat autopick-kont
 > Ejer 29/12: "Ja, byg den nu". Kontakt `saved_lineup_7880`, slukket fra start. Kode:
 > `backend/lib/savedLineup7880.ts`, `backend/routes/savedLineup.ts`,
 > `database/2026-12-31-7880-saved-lineup.sql`.
-> **Indtil videre kan den kun hentes og gemmes. Ingen automatisk udtagelse bruger den endnu.**
+> **Indtil videre kan den kun hentes og gemmes. Udvælgelsen kender reglerne, men ingen automatisk udtagelse sender dem med endnu.**
 
 | Regel | Hvor |
 |---|---|
@@ -222,11 +222,17 @@ tre tilstande, netop fordi påmindelsen virker i alle tre - modsat autopick-kont
 | En fast rytter, der senere er solgt, stoppet eller i en anden trup, bliver stående og vises som "kan ikke køre" med årsag. Han skiftes **aldrig** ud i stilhed | `loadLineup7880` |
 | Kun holdet selv kan læse og gemme, altid gennem serveren | ingen adgang for `anon`/`authenticated` |
 | Overlever sæsonskiftet uden særregel | `seasonCarryOver.js` |
+| **Udtag aldrig (#3374):** assistenten vælger aldrig rytteren, heller ikke når holdet så ikke kan stille op | `team_never_pick`, `autopickTeamSelection` (`neverPick`) |
+| En rytter kan ikke både have fast plads og stå på udtag aldrig. Databasen siger selv nej, også når to faner gemmer samtidig | `lineup_or_never_3374` |
+| Faste ryttere, der kan køre, får deres egen rolle. Åbne pladser fyldes med dagens udvælgelse og får den rolle, der står på pladsen | `raceAutopick.pickWithLineup` |
+| Flere faste end pladser: kaptajnen først, så A-kæden, så pladsernes rækkefølge | samme |
+| Kan kaptajnen ikke køre, bliver en af assistentens ryttere kaptajn. Er der ingen, tager en fast rytter rollen | samme |
+| Startopstillingens rolle går forud for Holdstrategi. En åben kaptajnplads følger stadig Holdstrategi | samme |
 
 **Besluttet af ejeren 29/12, ikke bygget endnu:**
 
 - **To løb samme dag:** mål-løbet får de faste ryttere. Ellers får det største løb dem: løbets klasse først, så flest etaper, så det, der starter først. Udfyldes det lille løb først, holdes de faste ryttere tilbage, og det lille løb fyldes med andre. Gælder kun hold med en gemt startopstilling. For alle andre er rækkefølgen som i dag.
-- **Udtag aldrig:** assistenten vælger aldrig rytteren, heller ikke ved start. Spilleren kan stadig selv udtage ham. Siden advarer straks, når der er for få ryttere tilbage til at stille op. En rytter kan ikke både have fast plads og stå på udtag aldrig.
+- **Udtag aldrig:** gælder alle automatiske udtagelser, også redningen ved start. Spilleren kan stadig selv udtage ham. Siden advarer straks, når der er for få ryttere tilbage til at stille op. En rytter kan ikke både have fast plads og stå på udtag aldrig.
 
 ---
 

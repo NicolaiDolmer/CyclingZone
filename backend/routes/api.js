@@ -346,6 +346,8 @@ import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #78
 import { breakawayHold6912OpenForRace } from "../lib/breakawayHold6912Flag.js"; // #6912
 import { helperIfCaptainDropped5574Rule } from "../lib/helperIfCaptainDropped5574Flag.js"; // #5574
 import { anyOwnRace5574, ifCaptainDropped5574Open, takeIfCaptainDropped5574 } from "../lib/ifCaptainDropped5574Api.js"; // #5574
+import { ownLateAttack7884OpenForRace } from "../lib/ownLateAttack7884Flag.js"; // #7884
+import { anyStayInBunch7884, loadOwnLateAttackStages7884, stayInBunch7884Open, takeStayInBunch7884 } from "../lib/stayInBunch7884Api.js"; // #7884
 import { captainBunchSprint9895Rule } from "../lib/captainBunchSprint9895Flag.js"; // #9895
 import { isRaceLineupLocked, isRaceLineupLockedNow, firstStageStartsFromSchedule, loadLockedRaceIds } from "../lib/raceStartLock.js";
 import { loadTeamBindingContext, findRiderBindingConflicts, mapRiderBindingDetails, resolveBindingConflictDetails, teamInRacePool, teamInRaceSquadPool, raceTimeWindow, raceBindingWindow, raceGameDaySpan, isRiderDayInvariantViolation } from "../lib/raceBinding.js";
@@ -416,6 +418,7 @@ import {
   loadForecastRetiringRiderIds,
   loadSeasonSwitchState,
 } from "../lib/seasonSwitchState.ts";
+import { staffLeavesAtSwitch } from "../lib/managerParking.js";
 import { groupCronRuns } from "../lib/cronRunCorrelation.js";
 import { getSeasonPrizePreview, paySeasonPrizesToDate } from "../lib/prizePayoutEngine.js";
 import { payRaceDaySponsorsToDate } from "../lib/sponsorRaceDayIncome.js";
@@ -509,6 +512,7 @@ import {
   loadGoalContextForBoard,
   loadSeasonEndRecentSnapshots,
   preserveExternalGoals,
+  withoutExpiredBonusGoals,
   chooseDnaForTeam,
   isWithinFirstSeasonForTeam,
   resolveBoardRequest,
@@ -585,7 +589,7 @@ import { captureException, setSentryUser } from "../lib/sentry.js";
 import { recordFirstLineupSet } from "../lib/journeyMilestones.ts"; // #9081
 import { summarizeBoardSponsorEffect } from "../lib/sponsorBoardEffect.js";
 import { computeBoardBaseModifier } from "../lib/sponsorEngine.js";
-import { upsertOwnTeamProfile } from "../lib/teamProfileEngine.js";
+import { upsertOwnTeamProfile, wasTeamProfileErrorReported } from "../lib/teamProfileEngine.js";
 import { markActionTiming } from "../lib/actionTimingMonitor8101.js"; // #8101
 import { buildSignupAttributionRow } from "../lib/signupAttribution.js";
 import { recordIdentityEvent } from "../lib/identityTelemetry.js";
@@ -1211,7 +1215,8 @@ router.post("/billing/portal", requireAuth, billingLimiter, (req, res) => billin
 router.get("/billing/founder-seats", async (req, res) => {
   try {
     res.json(await getFounderSeats(supabase));
-  } catch {
+  } catch (err) {
+    captureApiRouteError(err, req);
     res.sendStatus(500);
   }
 });
@@ -1695,6 +1700,7 @@ router.get("/riders/:id/history", requireAuth, async (req, res) => {
     const events = await buildRiderHistory(supabase, req.params.id);
     res.json(events);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1748,6 +1754,7 @@ router.get("/riders/:id/interest", requireAuth, async (req, res) => {
       viewerTeamId: req.team?.id ?? null, viewerUserId: req.user?.id ?? null,
     }));
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1761,6 +1768,7 @@ router.get("/teams/:id/transfer-history", requireAuth, async (req, res) => {
     const events = await buildTeamTransferHistory(supabase, req.params.id);
     res.json(events);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1773,6 +1781,7 @@ router.get("/riders/:id/bid-timeline", requireAuth, async (req, res) => {
     const payload = await buildRiderBidTimeline(supabase, req.params.id);
     res.json(payload);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1793,6 +1802,7 @@ router.get("/riders/:id/development", requireAuth, async (req, res) => {
     });
     res.json(await withAgingFalls(supabase, req.params.id, history)); // #8531: kun fald, der er sket
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1838,6 +1848,7 @@ router.get("/riders/:id/value-trend", requireAuth, async (req, res) => {
     });
     res.json({ windows });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1914,6 +1925,7 @@ router.get("/physiology/division-benchmark", requireAuth, cached({ namespace: "p
 
     res.json({ division, sampleSize: rows.length, mean: meanPhysiology(rows) });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 }));
@@ -2692,6 +2704,7 @@ router.get("/scouting/me", requireAuth, async (req, res) => {
     // "lær dem at kende"-linjen i stedet for kig og "x of 3".
     res.json({ ...state, teamId: req.team.id, scoutSystemEnabled, ownRidersLearnOnly: boughtSwitch.on, ...(jobModel ? { jobModel } : {}) });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2835,6 +2848,7 @@ router.post("/scouting/estimates", requireAuth, pageLimiter, async (req, res) =>
     }
     res.json({ teamId: req.team.id, maxLevel: state.maxLevel, estimates });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2883,6 +2897,7 @@ router.get("/scouting/central", requireAuth, async (req, res) => {
       : [[], 0];
     res.json({ teamId: req.team.id, ...state, queueEnabled, queue, queueMax });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2931,6 +2946,7 @@ router.post("/scouting/assignments", requireAuth, marketWriteLimiter, async (req
     if (!result.ok) return res.status(409).json(result);
     res.json(result);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2975,6 +2991,7 @@ router.post("/scouting/assignments/:id/cancel", requireAuth, marketWriteLimiter,
     if (!result.ok) return res.status(404).json(result);
     res.json(result);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3033,6 +3050,7 @@ router.post("/scouting/:riderId", requireAuth, marketWriteLimiter, async (req, r
       estimate: buildScoutEstimate(rider, nextLevel, req.team.id, SCOUTING_CONFIG, currentYear, scout),
     });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3193,6 +3211,7 @@ router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
       scout: scoutMeta, generatedAt,
     });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3267,6 +3286,7 @@ router.get("/riders/:id/development-projection", requireAuth, async (req, res) =
       pastPeak: pastPeakFromAging(age, await loadPastPeakAging(supabase)), // #7947: som motoren
     });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3577,6 +3597,7 @@ router.get("/training/me", requireAuth, async (req, res) => {
         : {}),
     });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3818,6 +3839,7 @@ router.post("/training/bulk", requireAuth, trainingWriteLimiter, trainNowPlanLoc
       slots: next.slots,
     });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3863,6 +3885,7 @@ router.put("/training/week-plan", requireAuth, trainingWriteLimiter, trainNowPla
     }
     res.json({ ok: true, weekPlan: days });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3881,6 +3904,7 @@ router.delete("/training/week-plan", requireAuth, trainingWriteLimiter, trainNow
     if (delErr) throw new Error(delErr.message);
     res.json({ ok: true, weekPlan: null });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3944,6 +3968,7 @@ router.put("/training/week-plan/:riderId", requireAuth, trainingWriteLimiter, tr
     }
     res.json({ ok: true, riderId, days });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3968,6 +3993,7 @@ router.delete("/training/week-plan/:riderId", requireAuth, trainingWriteLimiter,
     if (delErr) throw new Error(delErr.message);
     res.json({ ok: true, riderId, days: null });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -4016,6 +4042,7 @@ router.post("/training/:riderId", requireAuth, trainingWriteLimiter, trainNowPla
     const { state: next } = await loadTrainingState(req.team.id);
     res.json({ ok: true, riderId, plan: next.plans[riderId] ?? null, slots: next.slots });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -4035,6 +4062,7 @@ router.delete("/training/:riderId", requireAuth, trainingWriteLimiter, trainNowP
     const { state: next } = await loadTrainingState(req.team.id);
     res.json({ ok: true, riderId, plan: null, slots: next.slots });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -6872,7 +6900,7 @@ router.put("/races/:raceId/stage-roles", requireAuth, marketWriteLimiter, async 
     const now = new Date();
     const { data: race, error } = await supabase
       .from("races")
-      .select("id, status, stages, stages_completed, engine_rules_revision, season_id")
+      .select("id, status, stages, stages_completed, engine_rules_revision, season_id, race_type")
       .eq("id", req.params.raceId)
       .maybeSingle();
     if (error) throw error;
@@ -6927,7 +6955,7 @@ router.put("/races/:raceId/stage-roles", requireAuth, marketWriteLimiter, async 
     }));
     if (capability.available && prepared?.plans.length) {
       const saved = await writeTacticsPlan9993({ supabase, teamId: req.team.id, raceId: race.id, rolePlans, orderPlans: prepared.plans, now: null });
-      if (saved) return res.json({ ok: true, orders_saved: saved.orders, ...(prepared.omittedIfCaptainDropped ? { omitted_if_captain_dropped: prepared.omittedIfCaptainDropped } : {}) }); // #5574
+      if (saved) return res.json({ ok: true, orders_saved: saved.orders, ...(prepared.omittedIfCaptainDropped ? { omitted_if_captain_dropped: prepared.omittedIfCaptainDropped } : {}), ...(prepared.omittedStayInBunch ? { omitted_stay_in_bunch: prepared.omittedStayInBunch } : {}) }); // #5574, #7884
     }
     if (capability.available && scope.stages.length) {
       await writeTacticsStages7864({ supabase, teamId: req.team.id, raceId: race.id, mode: "roles", now: null, plans: rolePlans });
@@ -7012,6 +7040,8 @@ router.get("/races/:raceId/team-orders", requireAuth, async (req, res) => {
       // Har holdet valget gemt, kaster en opslagsfejl: ellers ville siden slette det ved naeste gem.
       helper_if_captain_dropped_5574: stagePlanRevisionOk(race) && await helperIfCaptainDropped5574Rule.openForRace({ supabase, race, strict: anyOwnRace5574(ctx.orders) }),
       captain_bunch_sprint_9895: stagePlanRevisionOk(race) && await captainBunchSprint9895Rule.openForRace({ supabase, race }),
+      // #7884: etaperne, hvor en rytter kan angribe selv, naar loebet koerer med reglen. Ellers false. Kun etapenumre.
+      own_late_attack_7884: await ownLateAttack7884OpenForRace({ supabase, race, strict: anyStayInBunch7884(ctx.orders) }) ? await loadOwnLateAttackStages7884({ supabase, raceId: race.id }) : false,
     });
   } catch (err) {
     captureException(err);
@@ -7027,7 +7057,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     const stageNumber = Number(req.params.stageNumber);
     const { data: race, error } = await supabase
       .from("races")
-      .select("id, status, stages, stages_completed, engine_rules_revision")
+      .select("id, status, stages, stages_completed, engine_rules_revision, race_type")
       .eq("id", req.params.raceId)
       .maybeSingle();
     if (error) throw error;
@@ -7044,7 +7074,9 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
       : null;
     const roleByRider = await loadStageRoleByRider({ supabase, raceId: race.id, stageNumber, baseRoleByRider: ctx.baseRoleByRider, overrideRows }); // #7003
     // #5574: koerer loebet ikke med "Hvis kaptajnen er sat", gemmes resten, og svaret naevner hvem valget mangler for.
-    const { order, omitted } = takeIfCaptainDropped5574(req.body || {}, await ifCaptainDropped5574Open({ supabase, race, orders: [req.body] }));
+    const { order: ownRaceOrder, omitted } = takeIfCaptainDropped5574(req.body || {}, await ifCaptainDropped5574Open({ supabase, race, orders: [req.body] }));
+    // #7884: det samme for "Bliv i feltet".
+    const { order, omitted: omittedStay } = takeStayInBunch7884(ownRaceOrder, await stayInBunch7884Open({ supabase, race, orders: [req.body] }), roleByRider);
     const result = validateTeamOrder({
       order,
       stagePlan,
@@ -7075,7 +7107,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     } else {
       saved = await saveTeamOrder({ supabase, teamId: req.team.id, raceId: race.id, stageNumber, order, now });
     }
-    res.json({ ok: true, order: saved, ...(omitted.length ? { omitted_if_captain_dropped: omitted } : {}) });
+    res.json({ ok: true, order: saved, ...(omitted.length ? { omitted_if_captain_dropped: omitted } : {}), ...(omittedStay.length ? { omitted_stay_in_bunch: omittedStay } : {}) });
   } catch (err) {
     const failure = tacticsSaveFailure7864(err, captureException);
     res.status(failure.status).json(failure.body);
@@ -7088,7 +7120,7 @@ router.post("/races/:raceId/tactics-fill", requireAuth, marketWriteLimiter, asyn
   try {
     const now = new Date();
     const { data: race, error } = await supabase.from("races")
-      .select("id, status, stages, stages_completed, engine_rules_revision, season_id").eq("id", req.params.raceId).maybeSingle();
+      .select("id, status, stages, stages_completed, engine_rules_revision, season_id, race_type").eq("id", req.params.raceId).maybeSingle();
     if (error) throw error;
     if (!race) return res.status(404).json({ error: "race_not_found" });
     const receipt = await fillRaceTactics7864({ supabase, race, teamId: req.team.id, body: req.body,
@@ -10472,6 +10504,7 @@ router.get("/inbox/pending", requireAuth, async (req, res) => {
     } catch { /* best-effort: next_updates er kun pynt paa kortet; pending-listen skal altid svare */ }
     res.json({ ...result, next_updates });
   } catch (error) {
+    captureApiRouteError(error, req);
     res.status(500).json({ error: error.message });
   }
 });
@@ -10593,7 +10626,10 @@ router.put("/teams/my", requireAuth, marketWriteLimiter, async (req, res) => {
 
     res.status(result.created ? 201 : 200).json(result);
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message || "Kunne ikke gemme holdprofil" });
+    const status = error.statusCode || 500;
+    // Smart signup can report the original error before wrapping it for HTTP.
+    if (status === 500 && !wasTeamProfileErrorReported(error)) captureApiRouteError(error, req);
+    res.status(status).json({ error: error.message || "Kunne ikke gemme holdprofil" });
   }
 });
 
@@ -10663,6 +10699,7 @@ router.get("/admin/metrics", requireAdmin, async (req, res) => {
     });
   } catch (e) {
     console.error("[admin/metrics] fejl:", e?.message);
+    captureApiRouteError(e, req);
     res.status(500).json({ error: "metrics_failed" });
   }
 });
@@ -10719,6 +10756,7 @@ router.get("/admin/attribution", requireAdmin, async (req, res) => {
 
     res.json({ rows: detail, total: aggregates.total, limit, offset, aggregates });
   } catch (error) {
+    captureApiRouteError(error, req);
     res.status(500).json({ error: error.message || "Kunne ikke hente attribution-data" });
   }
 });
@@ -10749,6 +10787,7 @@ router.get("/admin/retention", requireAdmin, async (req, res) => {
     const result = computeRetentionCohorts(users, new Map(), { now, weeks });
     res.json(result);
   } catch (error) {
+    captureApiRouteError(error, req);
     res.status(500).json({ error: error.message || "Kunne ikke hente retention-data" });
   }
 });
@@ -11165,6 +11204,7 @@ router.get("/admin/balance-drift", requireAdmin, async (req, res) => {
       tierBreaches,
     });
   } catch (error) {
+    captureApiRouteError(error, req);
     res.status(500).json({ error: error.message || "Kunne ikke hente balance-drift-data" });
   }
 });
@@ -11850,11 +11890,13 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       staffRes,
       facilitiesEnabledStage,
       academyRiderCount,
+      signupEnabled,
     ] = await Promise.all([
       supabase
         .from("teams")
         // #4592: parked_at, fordi et parkeret hold ingen sponsor får ved skiftet.
-        .select("id, division, balance, sponsor_income, parked_at")
+        // #7136: og de ansatte er opsagt, før lønnen trækkes.
+        .select("id, division, balance, sponsor_income, parked_at, is_frozen, next_season_signup_at")
         .eq("id", teamId)
         .single(),
       supabase
@@ -11900,6 +11942,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
         .eq("status", "active"),
       readFlagStage(supabase, "facilities_enabled"),
       getTeamAcademyCount(supabase, teamId),
+      isSeasonSignupEnabled(supabase),
     ]);
 
     if (teamRes.error) throw teamRes.error;
@@ -11911,7 +11954,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
     if (facilitiesRes.error) throw facilitiesRes.error;
     if (staffRes.error) throw staffRes.error;
     const facilityTracks = facilitiesRes.data || [];
-    const activeStaffSalaries = staffRes.data || [];
+    const activeStaffSalaries = staffLeavesAtSwitch(team, { signupEnabled }) ? [] : staffRes.data || [];
     // #2357: samme runtime-gate (app_config "facilities_enabled") som
     // køb/ansæt-routerne + economyEngine's sæson-start-opkrævning
     // (defaultRunSeasonPayroll). Fail-safe null → false via evaluateFlagStage.
@@ -15623,7 +15666,6 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
         error: e.message,
       });
     }
-    captureApiRouteError(e, req);
     res.status(500).json({ error: e.message });
   }
 });
@@ -15999,6 +16041,7 @@ router.post("/admin/discord/sync-division-roles", requireAdmin, adminWriteLimite
     const result = await syncAllDivisionRoles({ supabase, botToken });
     res.json({ ok: true, ...result });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -16016,6 +16059,7 @@ router.get("/admin/race-engine-status", requireAdmin, async (req, res) => {
   try {
     res.json(await getRaceEngineStatus({ supabase }));
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -16042,7 +16086,9 @@ router.post("/admin/simulate-race", requireAdmin, adminWriteLimiter, async (req,
     });
     res.json(result);
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message });
+    const status = err.status || 500;
+    if (status === 500) captureApiRouteError(err, req);
+    res.status(status).json({ error: err.message });
   }
 });
 
@@ -16068,7 +16114,9 @@ router.post("/admin/races/:id/simulate-stage", requireAdmin, adminWriteLimiter, 
     });
     res.json(result);
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message });
+    const status = err.status || 500;
+    if (status === 500) captureApiRouteError(err, req);
+    res.status(status).json({ error: err.message });
   }
 });
 
@@ -16080,6 +16128,7 @@ router.get("/admin/prize-payout-preview", requireAdmin, async (req, res) => {
     const preview = await getSeasonPrizePreview(season_id, supabase);
     res.json(preview);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -16097,6 +16146,7 @@ router.post("/admin/pay-prizes-to-date", requireAdmin, adminWriteLimiter, async 
     });
     res.json({ ...result, sponsor_credited: sponsor.credited });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -18360,7 +18410,7 @@ router.get("/board/status", requireAuth, async (req, res) => {
       const renegotiationLock = getBoardRenegotiationLock({ board, activeSeason });
 
       const planEntry = {
-        board,
+        board: { ...board, current_goals: withoutExpiredBonusGoals(board.current_goals, activeSeason?.number ?? null) },
         plan_duration: planDuration,
         seasons_remaining: seasonsRemaining,
         seasons_completed: seasonsCompleted,
@@ -18628,6 +18678,7 @@ router.post("/board/meeting/sign", requireAuth, boardWriteLimiter, async (req, r
         });
       }
       if (signError instanceof MandateSignConflictError) {
+        // route-500-ok: MandateSignConflictError supplies status 409.
         return res.status(signError.status || 409).json({ error: signError.message, errorCode: signError.errorCode });
       }
       throw signError;
@@ -18770,7 +18821,9 @@ router.post("/board/dna-choose", requireAuth, boardWriteLimiter, async (req, res
       if (e.code) body.code = e.code;
       if (e.errorCode) body.errorCode = e.errorCode;
       if (e.errorParams) body.errorParams = e.errorParams;
-      return res.status(e.status || 500).json(body);
+      const status = e.status || 500;
+      if (status === 500) captureApiRouteError(e, req);
+      return res.status(status).json(body);
     }
 
     const dna = getDnaByKey(result.dnaKey);
@@ -20046,6 +20099,7 @@ router.post("/academy/promote", requireAuth, marketWriteLimiter, async (req, res
     if (["not_academy", "squad_cap_violation"].includes(msg)) return res.status(409).json({ error: msg });
     if (msg === PENDING_RELEASE_SQUAD_CODE) { // #8153: vagten paa riders afviste trupskiftet
       const issue = await pendingReleaseSquadResponse(supabase, req.body?.riderId);
+      // route-500-ok: pendingReleaseSquadResponse always returns status 409.
       return res.status(issue.status).json(issue.body);
     }
     captureException(err);
@@ -20091,6 +20145,7 @@ router.post("/academy/demote", requireAuth, marketWriteLimiter, async (req, res)
     }
     if (msg === PENDING_RELEASE_SQUAD_CODE) { // #8153: vagten paa riders afviste nedrykningen
       const issue = await pendingReleaseSquadResponse(supabase, req.body?.riderId);
+      // route-500-ok: pendingReleaseSquadResponse always returns status 409.
       return res.status(issue.status).json(issue.body);
     }
     captureException(err);

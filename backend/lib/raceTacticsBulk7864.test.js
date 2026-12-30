@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareFillStage7864} from './raceTacticsBulk7864.js';
+import {attackPlacesView7884} from './tacticAttackTrigger7884.js';
 
 const now=new Date('2026-11-11T10:00:00Z');
 const baseRoleByRider=new Map([['a','captain'],['b','helper']]);
@@ -24,4 +25,16 @@ test('foreign stage roles, invalid order, abandoned riders and explicit locked c
   {now:new Date('2026-11-12T11:00:00Z')},
   {profile:{...profile,profile_type:'itt'}},
  ])assert.throws(()=>prepareFillStage7864({...args,...change}));
+});
+
+test('#7884: a team plan may carry its own stage attack place when the race takes places, and only then',()=>{
+ const climbs=[{index:0,crest_km:120,length_km:5,category:'1',name:'A'}],mountain={...profile,profile_type:'mountain',climbs};
+ const legs=[{task:'stay_sheltered'},{task:'attack',from:{at:'finale'}}];
+ const fp=attackPlacesView7884(mountain).fingerprint;
+ const withPlace=(extra={})=>({...plan,order:{...plan.order,riders:[{...plan.order.riders[0],plan:legs,long_attack_route_7884:fp,...extra}]}});
+ const open=prepareFillStage7864({...args,profile:mountain,plan:withPlace(),longAttack7884:true});
+ assert.deepEqual(open.order.riders[0].plan,legs);
+ assert.equal(open.order.riders[0].long_attack_route_7884,fp);
+ assert.throws(()=>prepareFillStage7864({...args,profile:mountain,plan:withPlace()}));
+ assert.throws(()=>prepareFillStage7864({...args,profile:mountain,plan:withPlace({long_attack_route_7884:'other'}),longAttack7884:true}));
 });

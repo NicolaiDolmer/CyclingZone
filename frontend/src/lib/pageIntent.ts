@@ -4,6 +4,8 @@
 // Browserens egne "speculation rules" bruges ikke: de henter hele dokumenter og virker ikke i en
 // app, der skifter side uden at hente et nyt dokument (Modern Web Guidance, improve-next-page-load-performance).
 
+import { importWithoutReload } from "./chunkErrors.js";
+
 export type PageIntent = { page: "training" } | { page: "selection"; raceId: string };
 
 /** Så længe skal musen hvile på linket, før det tæller. */
@@ -31,7 +33,7 @@ export function mayPrefetch(connection: Connection | undefined): boolean {
 
 export function listenForPageIntent(
   target: Document,
-  prefetch: (intent: PageIntent) => unknown = (intent) => import("../data/prefetchPages.ts").then((m) => m.prefetchPage(intent)).catch(() => null),
+  prefetch: (intent: PageIntent) => unknown = (intent) => importWithoutReload(() => import("../data/prefetchPages.ts")).then((m) => m.prefetchPage(intent)).catch(() => null),
   connection: () => Connection | undefined = () => (navigator as Navigator & { connection?: Connection }).connection,
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -66,11 +66,11 @@ export function pickDocumentaryText(row, lang) {
  * @param {object|null} facts  get_season_documentary_facts' output, eller null hvis
  *   dokumentaren (endnu) ikke er tilgængelig — kortet degraderer da til kun
  *   "Final points" (fra standingsRow) i stedet for at fejle.
- * @param {{total_points?:number}|null} [standingsRow]  season_standings-rækken for
+ * @param {{total_points?:number|null}|null} [standingsRow]  season_standings-rækken for
  *   MIT hold denne sæson (SeasonEndPage's teamRecap.standingsRow) — fallback-kilde
  *   til "Final points" når facts.myStanding mangler.
  * @param {(n:number)=>string} formatNumber  lib/intl.js's formatNumber (locale-korrekt)
- * @param {(key:string, params?:object)=>string} t  i18next t() bundet til seasonEnd
+ * @param {(key: "documentary.card.pts" | "documentary.card.turningPoint" | "documentary.card.result" | "documentary.card.rival" | "documentary.card.finalPoints") => string} t  i18next t() bundet til seasonEnd
  * @param {{turningPointDateLabel?:string|null}} [extras]  allerede-formateret dato for
  *   "Turning point"-rækken (afledt af race_stage_schedule.scheduled_at, IKKE den rå
  *   pool_race.date_text — se raceCompletionDate.js #3197). Falder tilbage til

@@ -1479,7 +1479,7 @@ test("#4865 ensureBoardGoalsCalibrated taber aldrig et bonus_offer-mål ved kali
   const staticGoals = generateBoardGoals({ focus: "balanced", planType: "1yr" });
   const bonusGoal = {
     type: "signature_rider", label: "Sign 1 star (popularity ≥75)",
-    source: "bonus_offer", bonus_offer_id: "offer-1", target: 1, cumulative: false,
+    source: "bonus_offer", bonus_offer_id: "offer-1", target: 1, cumulative: false, season_number: 1,
   };
   const board = {
     id: "bp-1", team_id: "team-1", plan_type: "1yr", focus: "balanced",

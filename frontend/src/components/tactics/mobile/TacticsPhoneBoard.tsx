@@ -51,6 +51,8 @@ export interface TacticsPhoneBoardProps {
   allOrders: boolean;
   /** #8419: "sæt alle tilbage" og dens Fortryd, på linjen med sorteringen. */
   reset?: UndoState | null;
+  /** Et ubesvaret spørgsmål om kaptajnen, der blev skjult i tabellen: rytterens ark åbner med det. */
+  question?: { riderId: string } | null;
 }
 
 const SORT_LABEL: Readonly<Record<PhoneSortKey, string>> = Object.freeze({
@@ -125,7 +127,7 @@ function OrdersLine({ row, columns, ownLabels }: { row: TacticsRiderRow; columns
         </span>
       ))}
     </div>
-    {row.ownRace && <p data-own-race-order className="m-0 pb-2 text-xs text-cz-2">{row.ownRace}</p>}
+    {row.orderNotes?.map((note) => <p key={note} data-order-note className="m-0 pb-2 text-xs text-cz-2">{note}</p>)}
     </>
   );
 }
@@ -195,6 +197,9 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
             <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ms-auto">{row.ifCaptain.control}</div>
           </div>
         )}
+        {row.attack && ( // #7884. Nøglen: en åben liste følger ikke med til næste rytter.
+          <div key={`${row.id}:attack`} className="[&_[data-when-label]]:text-xs [&_[data-when-label]]:text-cz-2 [&_[data-when-toggle]]:min-h-11 [&_[data-when-toggle]]:text-xs">{row.attack.field}</div>
+        )}
         {row.steps && <div className="flex flex-col gap-1">{label("orders.steps")}{row.steps}</div>}
         {row.extra && <div className="flex flex-col gap-1.5">{label("orders.extra")}<div className="flex flex-wrap gap-1.5">{row.extra}</div></div>}
         {row.note && <p className="m-0 text-2xs text-cz-3">{row.note}</p>}
@@ -205,11 +210,16 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
   );
 }
 
-export default function TacticsPhoneBoard({ rows, partLabels, allOrders, reset = null }: TacticsPhoneBoardProps) {
+export default function TacticsPhoneBoard({ rows, partLabels, allOrders, reset = null, question = null }: TacticsPhoneBoardProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   // Standard er rolle, hver gang siden åbnes (ejer 17/11); et andet valg gælder kun visningen.
   const [sort, setSort] = useState<PhoneSortKey>(DEFAULT_PHONE_SORT);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [shownQuestion, setShownQuestion] = useState(question);
+  if (shownQuestion !== question) {
+    setShownQuestion(question);
+    if (question) setOpenId(question.riderId);
+  }
   const sorted = useMemo(
     () => sortPhoneRiders(rows.map((r) => ({ ...r, id: r.row.id, name: r.row.name, routeMatch: r.row.routeMatch, rating: r.row.rating, form: r.row.form, fatigue: r.row.fatigue })), sort),
     [rows, sort],
