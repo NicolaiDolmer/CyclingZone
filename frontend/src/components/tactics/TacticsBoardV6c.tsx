@@ -173,18 +173,19 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
     const placeLabel = (p: AttackPlace7884) => (p.kind === "finale" ? placeTitle(p) : t("attack7884.from", { place: placeTitle(p), km: p.facts.foot_km }));
     // To angreb i en gammel plan: feltet nævner begge, og sætningen om ét forsøg står der ikke.
     const later = a.later ? a.places.find((p) => p.key === a.later) ?? null : null;
-    const both = later ? [t("attack7884.start"), placeTitle(later)].join(" · ") : null;
-    const label = later ? [t("attack7884.start"), placeLabel(later)].join(" · ") : place ? placeLabel(place)
+    const first = later && place && place.key !== later.key ? place : null; // to steder; ellers er det første fra start
+    const both = later ? [first ? placeTitle(first) : t("attack7884.start"), placeTitle(later)].join(" · ") : null;
+    const label = later ? [first ? placeLabel(first) : t("attack7884.start"), placeLabel(later)].join(" · ") : place ? placeLabel(place)
       : start ? t("attack7884.start") : stay ? t("attack7884.stay") : a.value === ATTACK_OLD && a.old ? todayText(a.old) : self;
     return {
       label: t("attack7884.label"),
       name: r.name || "—",
-      chosen: { key: a.value, also: later ? (start ? later.key : ATTACK_START) : null, label, short: both ?? (place ? placeTitle(place) : label), price: place || start || a.value === ATTACK_OLD ? attackPrice : null, note: place && !later ? t("attack7884.rule") : start || later ? t("attack7884.startNote") : stay ? `${t("attack7884.stayNote")}.` : null, cleared: a.value === ATTACK_SELF },
+      chosen: { key: a.value, also: later ? (first || start ? later.key : ATTACK_START) : null, label, short: both ?? (place ? placeTitle(place) : label), price: place || start || a.value === ATTACK_OLD ? attackPrice : null, note: place && !later ? t("attack7884.rule") : first ? null : start || later ? t("attack7884.startNote") : stay ? `${t("attack7884.stayNote")}.` : null, cleared: a.value === ATTACK_SELF },
       top: [...(a.value === ATTACK_OLD ? [{ key: ATTACK_OLD, label, sub: null }] : []), { key: a.self || a.value === ATTACK_SELF ? ATTACK_SELF : ATTACK_REMOVE, label: self, sub: a.self ? t("attack7884.selfNote") : null }, ...(a.self ? [{ key: ATTACK_STAY, label: t("attack7884.stay"), sub: t("attack7884.stayNote") }] : [])],
       places: [...(a.start ? [{ key: ATTACK_START, label: t("attack7884.start"), sub: t("attack7884.startNote"), category: null, km: t("when7417.km", { km: 0 }), reason: !a.start.blocked ? null : a.start.error ? choiceReason(a.start.error) : t("attack7884.blocked") }] : []), ...a.places.map((p) => ({ key: p.key, label: placeTitle(p), category: p.facts.category ?? null, km: t(p.kind === "finale" ? "when7417.km" : "attack7884.factFoot", { km: p.facts.foot_km }), reason: a.blocked.has(p.key) ? t("attack7884.blocked") : null }))],
       placesLabel: t("attack7884.fromPlace"),
       price: attackPrice,
-      rule: t("attack7884.rule"),
+      rule: later ? null : t("attack7884.rule"),
       removeLabel: t("attack7884.remove", { choice: label }),
       editable: a.editable,
       clearKey: ATTACK_REMOVE,

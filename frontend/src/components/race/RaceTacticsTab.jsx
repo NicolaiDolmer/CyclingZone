@@ -163,9 +163,9 @@ import { canPressAgain, litWithAttack7884, memoryHolds, rememberEffort, stageLis
 import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
 import { allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasLeader5574, hasOwnRace5574, orderWithoutOwnRace5574, ownRaceClosedByFill5574, setOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
 import { attackPlaceKey7884, oldAttack7884, planAsLastTask7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, plansWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
-import { afterEdit7884, attackMemoryFor, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884 } from "../tactics/attackMemory7884.ts"; // #7884
+import { afterEdit7884, attackMemoryFor, discardAttacks7884, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884, savedAttacks7884 } from "../tactics/attackMemory7884.ts"; // #7884
 import { ATTACK_START, hasRestAfterStart7884, laterAttack7884, mayAttackFromStart7884, onlyStartAttack7884, planFromStart7884, startErrorOf7884, quickEffortAfterStart7884, startsWithAttack7884 } from "../tactics/attackFromStart7884.ts"; // #7884
-import { ATTACK_OLD, ATTACK_REMOVE, ATTACK_SELF, ATTACK_STAY, carryStay7884, copyStay7884, hasStay7884, mayAttackSelf7884, orderWithoutStay7884, setStay7884, STAY_OFF, stayClosedByFill7884, withoutHiddenStay7884 } from "../tactics/stayInBunch7884.ts"; // #7884
+import { ATTACK_OLD, ATTACK_REMOVE, ATTACK_SELF, ATTACK_STAY, carryStay7884, copyStay7884, hasStay7884, mayAttackSelf7884, orderWithoutStay7884, setStay7884, STAY_OFF, stayClosedByFill7884, stayForRolesShown7884, withoutHiddenStay7884 } from "../tactics/stayInBunch7884.ts"; // #7884
 import { isLuxuryHelperRole, isTimeTrialProfile, setRiderPlan, suggestStagePlan, TASK_ROLES, validateStagePlanLegs, withJerseyHunt7855 } from "./StagePlanModel.ts";
 import { waypointsFor } from "../../lib/stageRouteProfile.js";
 import I18nReadyGate from "../I18nReadyGate.jsx"; // #8298: "tactics" er route-gatet
@@ -780,9 +780,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // #8419: fortryd (ejer 28/12). Kladden, som den er nu, så "sæt alle tilbage" og Kassér kan tages tilbage.
   // Rytternes egne ordrer huskes, til etapen er gemt med kvittering; et mislykket gem glemmer intet.
   const forgetEfforts = (stages) => setEffortMemory((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !stages.includes(Number(id.split(":")[0])))));
-  /** @template T @param {Record<string, T>} all @param {(stage: number) => boolean} keep */
-  const stagesOf = (all, keep) => Object.fromEntries(Object.entries(all).filter(([id]) => keep(Number(id.split(":")[0]))));
-  const rememberSavedAttacks = (stages) => setSavedAttackMemory((all) => ({ ...stagesOf(all, (sn) => !stages.includes(sn)), ...stagesOf(attackMemory, (sn) => stages.includes(sn)) })); // #7884
+  const rememberSavedAttacks = (stages) => setSavedAttackMemory((all) => savedAttacks7884(all, attackMemory, stages)); // #7884
   /** @param {"reset" | "discard"} which */
   const moved = (which) => setUndoMoves((n) => ({ ...n, [which]: n[which] + 1 }));
   const undoSnapshot = () => ({ draftMatrix, ownOrders, wantedWhen, effortMemory, attackMemory, readyChoice, bulkDrafts });
@@ -831,10 +829,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     if (status !== "idle") setStatus("idle");
     return next;
   }
+  /** #7884: ordren uden "Bliv i feltet" hos dem, hvis rolle på etapen ikke har valget. Så siger siden aldrig "gemt" om noget, serveren ikke gemmer. */
+  const stayAsSaved = (o, sn) => o && stayForRolesShown7884(o, (id) => { const r = riders.find((x) => x.rider_id === id); return draftMatrix[sn]?.[id]?.race_role ?? (r ? baseRoleForRider(r) : null); });
   /** Det, der sendes for etapen (som et gem), og er det netop det, serveren har? */
   const savedAsDrafted = (sn, fresh) => {
     if (changedStages(draftMatrix, fresh.matrix).includes(sn)) return false;
-    const mine = ordersByStage[sn];
+    const mine = stayAsSaved(ordersByStage[sn], sn);
     if (!mine) return true;
     const sent = withoutRoadOrders(withIntentionEfforts(mine, (id) => effortForStage(intentionFor({ matrix: draftMatrix, stageNumber: sn, riderId: id }), profileTypeOfStage(sn))), profileTypeOfStage(sn));
     return sameStageOrder7864(sent, fresh.orders[sn]);
@@ -877,9 +877,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       setEffortMemory({});
     }
     // #7884: et gemt angreb husker stadig opgaven, det dækker. Kun de kasserede etapers egne valg er glemt.
-    const attacksNow = { ...stagesOf(attackMemory, (sn) => !stages.includes(sn)), ...stagesOf(savedAttackMemory, (sn) => stages.includes(sn)) };
-    setAttackMemory(attacksNow);
-    setSavedAttackMemory(attacksNow);
+    // En etape, hvis gem nåede frem, er gemt med det, der huskes nu.
+    const attacks = discardAttacks7884(attackMemory, savedAttacks7884(savedAttackMemory, attackMemory, discardStages.filter((sn) => !stages.includes(sn))), stages);
+    setAttackMemory(attacks.now);
+    setSavedAttackMemory(attacks.saved);
     setWantedWhen({});
     setOpenRiderId(null);
     setOpenRoleRiderId(null);
@@ -940,8 +941,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const stage = /** @type {number} */ (activeStage); // gem-knappen findes kun med en aaben etape
     const draftSnapshot = draftMatrix;
     const bulkSnapshot = { ...bulkDrafts };
-    const ordersSnapshot = ordersByStage;
-    const orderSnapshot = order;
+    const ordersSnapshot = Object.fromEntries(Object.entries(ordersByStage).map(([sn, o]) => [sn, stayAsSaved(o, Number(sn))]));
+    const orderSnapshot = stayAsSaved(order, stage);
     // #7332: en enkeltstart gemmes aldrig med grupetto/protect fra fladen (bliver "save").
     // asStoredBySave: som serveren har etapen efter gemmet, saa kvitteringen kan sammenlignes.
     const normalize = (m, rs = riders) => asStoredBySave({ matrix: withIndividualTimeTrialEfforts({ matrix: m, profileByStage }), riders: rs });
@@ -1071,6 +1072,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     }
     setInitialMatrix(prev => advanceBaseline(prev, draftSnapshot, confirmedBulk));
     setInitialOrdersByStage(prev => ({ ...prev, ...Object.fromEntries(confirmedBulk.map(sn => [sn, ordersSnapshot[sn]])) }));
+    if (confirmedBulk.length) setOrdersByStage((cur) => ({ ...cur, ...Object.fromEntries(confirmedBulk.map((sn) => [sn, ordersSnapshot[sn]])) }));
     forgetEfforts(confirmedBulk);
     rememberSavedAttacks(confirmedBulk);
     dropClosed(); // efter linjen over, som ellers lægger valget tilbage

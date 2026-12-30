@@ -103,6 +103,8 @@ test('#7884 "Bliv i feltet" følger rollen i samme gem, og lukker reglen, gemmes
  assert.ok(closed.ok);assert.deepEqual(fields(closed),[undefined,undefined]);assert.deepEqual(closed.omittedStayInBunch,[rider]);assert.equal(closed.omittedIfCaptainDropped,undefined);
  const open=await prepare({orders,after:'helper',stayOpen:true}) as any;
  assert.ok(open.ok);assert.deepEqual(fields(open),[true,true]);assert.equal(open.omittedStayInBunch,undefined);
+ const hunter=await prepare({orders,after:'hunter',stayOpen:true}) as any; // etape 1 faar rollen i samme gem, etape 2 er stadig hjaelper
+ assert.ok(hunter.ok);assert.deepEqual(fields(hunter),[undefined,true]);assert.equal(hunter.omittedStayInBunch,undefined,'loebet har reglen');
 });
 test('#9993 låst etape og ugyldig krop',async()=>{
  assert.deepEqual(await prepare({orders:[row(3)]}),{ok:false,status:409,error:'team_orders_stage_locked'});

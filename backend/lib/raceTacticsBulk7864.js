@@ -6,6 +6,7 @@ import {isStagePlanEnabled,longAttack7884OpenForRaceApi,stagePlanRevisionOk,with
 import {jerseyHunt7855OpenForRace} from './jerseyHunt7855Flag.js';
 import {ifCaptainDropped5574Open,takeIfCaptainDropped5574} from './ifCaptainDropped5574Api.js'; // #5574
 import {stayInBunch7884Open,takeStayInBunch7884} from './stayInBunch7884Api.js'; // #7884
+import {stayForRoles7884} from './stayInBunch7884.js';
 import {evaluateFlagStage} from './featureStage.js';
 import {raceAllowsCoCaptain} from './raceSelection.js';
 import {fetchAllRows} from './supabasePagination.js';
@@ -28,12 +29,13 @@ export function prepareFillStage7864({plan,rolesCtx,ordersCtx,profile,race,coCap
  const base={route:withJerseyHunt7855(stagePlanRouteFromRaw(profile),jerseyHunt),hasRoute:true,
   roleByRider:new Map([...roleByRider].map(([id,role])=>[id,role==='luxury_helper'?'helper':role]))};
  const stagePlan=longAttack7884?withLongAttack7884Context(base,profile):base; // #7884: etapens egne angrebssteder
- const result=validateTeamOrder({order:plan.order,stagePlan,roleByRider,raceCompleted:ordersCtx.race_completed,stageNumber:stage,stageCount:ordersCtx.stage_count,
+ const order=stayForRoles7884(plan.order,id=>roleByRider.get(id)); // #7884: etapens nye roller
+ const result=validateTeamOrder({order,stagePlan,roleByRider,raceCompleted:ordersCtx.race_completed,stageNumber:stage,stageCount:ordersCtx.stage_count,
   stagesCompleted:ordersCtx.stages_completed,scheduledAt:ordersCtx.scheduleByStage.get(stage)??null,teamRiderIds:activeIds,profileType:profile.profile_type,now});
  if(!result.ok)invalid(result.errors[0]);
  const {distance_km,profile_type,climbs,sprints}=profile;
  return {stage_number:stage,expected_entries:entrySnapshot7864(rolesCtx.rawRoleByRider),expected_roles:roleSnapshot7864(rolesCtx.rawOverrides,stage),
-  roles:roleSnapshot7864(plan.overrides,stage),order:normalizeTeamOrder(plan.order),expected_profile:{distance_km,profile_type,climbs,sprints}};
+  roles:roleSnapshot7864(plan.overrides,stage),order:normalizeTeamOrder(order),expected_profile:{distance_km,profile_type,climbs,sprints}};
 }
 
 async function loadFillContexts7864({supabase,race,teamId,now}){

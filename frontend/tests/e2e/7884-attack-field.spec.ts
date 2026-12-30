@@ -56,7 +56,17 @@ async function openTactics(page: Page, { language = "da", plan = PLAN, own = tru
     climbs: CLIMBS, sprints: [], sectors: [], segments: [{ kind: "flat", from_km: 0, to_km: 150 }],
   }))));
   await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
-  await page.route(`**/api/races/${RACE_ID}/stage-roles`, (route) => json(route, { enabled: true, intention_enabled: true, stages_completed: 1, stage_count: 3, riders, overrides: [] }));
+  let overrides: Array<{ stage_number: number }> = [];
+  await page.route(`**/api/races/${RACE_ID}/stage-roles`, (route) => {
+    if (route.request().method() === "PUT") {
+      // Som serveren: rollerne og ordrerne gemmes samlet.
+      const body = route.request().postDataJSON() as { stages: number[]; overrides: Array<{ stage_number: number }>; orders?: Array<{ stage_number: number; order: Order }> };
+      overrides = [...overrides.filter((o) => !body.stages.includes(o.stage_number)), ...body.overrides.filter((o) => body.stages.includes(o.stage_number))];
+      for (const o of body.orders ?? []) { order = o.order; saved.push(order); }
+      return json(route, { ok: true, orders_saved: (body.orders ?? []).map((o) => o.stage_number) });
+    }
+    return json(route, { enabled: true, intention_enabled: true, stages_completed: 1, stage_count: 3, riders, overrides });
+  });
   await page.route(`**/api/races/${RACE_ID}/tactics-fill`, (route) => {
     const body = route.request().postDataJSON() as { plans: Array<{ stage_number: number; order: Order }> };
     for (const row of body.plans) filled.set(row.stage_number, row.order);
@@ -97,7 +107,7 @@ async function openRider(page: Page, panel: Locator, phone: boolean, id: string)
 /** Knappen, der åbner listen: "Vælg hvornår" i arket, feltet selv på computeren. */
 const opener = (orders: Locator, phone: boolean) => (phone ? orders.locator("[data-attack-field] [data-when-toggle]") : orders.getByRole("button", { name: /^(Angreb|Attack): / }));
 const choice = (orders: Locator, key: string) => orders.locator(`[data-attack-choice="${key}"]`);
-const saveButton = (panel: Locator, orders: Locator, phone: boolean) => (phone ? orders : panel).getByRole("button", { name: /^Gem etape 2/ }).filter({ visible: true }).first();
+const saveButton = (panel: Locator, orders: Locator, phone: boolean) => (phone ? orders : panel).getByRole("button", { name: /^Gem (etape 2|taktik)/ }).filter({ visible: true }).first();
 /** Rytterens "I dag" og dagens belastning. */
 const today = (panel: Locator, orders: Locator, phone: boolean, id = "r1") => (phone ? orders : panel.locator(`[data-tactics-rider=${id}]`).filter({ visible: true }));
 const shot = async (page: Page, name: string, phone: boolean, focus?: Locator) => {
@@ -335,6 +345,103 @@ test("#7884: er angrebet gemt, husker Kassér stadig opgaven, det dækker", asyn
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan).toEqual(plan);
 });
 
+test("#7884: Kassér på en anden etape gør ikke et ugemt valg til det gemte", async ({ page }) => {
+  const plan: Leg[] = [{ task: "follow_moves" }, { task: "ride_for_result", from: { at: "kom", kom_index: 0 } }, { task: "follow_moves", from: { at: "final_km" } }];
+  const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan }, ...PLAN.riders.slice(1)] } });
+  const close = async (orders: Locator) => { if (phone && await orders.isVisible()) await page.keyboard.press("Escape"); };
+  const open = async (id: string) => (phone || !(await panel.locator(`[data-tactics-orders=${id}]`).filter({ visible: true }).count()) ? openRider(page, panel, phone, id) : panel.locator(`[data-tactics-orders=${id}]`).filter({ visible: true }));
+  const remove = async (orders: Locator) => { if (phone) await orders.getByRole("button", { name: /^Fjern: / }).click(); else { await opener(orders, phone).click(); await choice(orders, "self").click(); } };
+  const easyThenDiscard = async () => {
+    const other = await open("r2");
+    await today(panel, other, phone, "r2").getByRole("button", { name: /^Let/ }).click();
+    await close(other);
+    await page.getByRole("button", { name: /^Kassér/ }).filter({ visible: true }).first().click();
+  };
+  const stage = async (n: number) => {
+    await page.getByRole("button", { name: new RegExp(`^Etape ${n} `) }).filter({ visible: true }).first().click();
+    await expect(page.getByRole("heading", { name: `Ordrer til etape ${n}` }).filter({ visible: true }).first()).toBeVisible();
+  };
+  // Gemt på etape 2: angrebet fra start dækker "Følg de bedste".
+  let orders = await open("r1");
+  await opener(orders, phone).click();
+  await choice(orders, "start").click();
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBe(1);
+  // Ikke gemt: nu dækker det "Bliv i læ". Ordren ser ud som den gemte.
+  await close(orders);
+  orders = await open("r1");
+  await remove(orders);
+  await orders.getByRole("button", { name: /^Til / }).filter({ hasText: /Følg/ }).first().click();
+  await orders.locator('[data-task-choice="stay_sheltered"]').click();
+  await opener(orders, phone).click();
+  await choice(orders, "start").click();
+  await close(orders);
+  await expect(page.getByRole("button", { name: /^Kassér/ }).filter({ visible: true }), "ordren er den gemte, så der er intet at kassere").toHaveCount(0);
+  await stage(3);
+  await easyThenDiscard();
+  await stage(2);
+  await page.waitForTimeout(700); // to tryk tæt på hinanden på samme knap er ét dobbelttryk (#8419)
+  await easyThenDiscard();
+  orders = await open("r1");
+  await remove(orders);
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBe(2);
+  expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan, "den gemte opgave").toEqual(plan);
+});
+
+test("#7884: bliver han udbrudsjæger, gemmes \"Bliv i feltet\" ikke skjult, og siden siger det samme som serveren", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan: [{ task: "stay_sheltered" }], stay_in_bunch_7884: true }, ...PLAN.riders.slice(1)] } });
+  let orders = await openRider(page, panel, phone, "r1");
+  await expect(today(panel, orders, phone)).toContainText("Bliver i feltet");
+  const role = async (from: RegExp, to: RegExp) => {
+    await today(panel, orders, phone).getByRole("button", { name: from }).first().click();
+    const picker = phone ? orders : panel.locator("[data-tactics-rider=r1]").filter({ visible: true }).locator("xpath=following-sibling::tr[1]");
+    await picker.getByRole("button", { name: to }).filter({ visible: true }).first().click();
+  };
+  await role(/^Kaptajn/, /^Udbrudsjæger/);
+  await expect(today(panel, orders, phone)).not.toContainText("Bliver i feltet");
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  const mine = saved.at(-1)?.riders.find((r) => r.rider_id === "r1");
+  expect(mine?.plan?.length).toBeGreaterThan(0);
+  expect(mine?.stay_in_bunch_7884).toBeUndefined();
+  if (!(await orders.isVisible())) orders = await openRider(page, panel, phone, "r1");
+  await role(/^Udbrudsjæger/, /^Kaptajn/);
+  await expect(today(panel, orders, phone), "valget er væk hos serveren, så siden viser det heller ikke").not.toContainText("Bliver i feltet");
+});
+
+for (const [first, last, label, keys] of [
+  [{ at: "climb_start", kom_index: 0 }, { at: "climb_start", kom_index: 1 }, ["Col de la Colombière", "Col du Granier"], ["climb:0", "climb:1"]],
+  [{ at: "climb_start", kom_index: 1 }, { at: "finale" }, ["Col du Granier", "De sidste 10 km"], ["climb:1", "finale"]],
+] as const) {
+  test(`#7884: en plan med angreb to steder (${keys.join(" og ")}): feltet viser begge, og et valg giver ét`, async ({ page }) => {
+    const plan: Leg[] = [{ task: "stay_sheltered" }, { task: "attack", from: first }, { task: "attack", from: last }];
+    const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan, long_attack_route_7884: "e2e-7884" }, ...PLAN.riders.slice(1)] } });
+    const orders = await openRider(page, panel, phone, "r1");
+    const field = phone ? orders.locator("[data-attack-chosen]") : opener(orders, phone);
+    for (const name of label) await expect(field).toContainText(name);
+    await expect(today(panel, orders, phone)).toContainText(`Angriber på ${label[0]}`);
+    await expect(today(panel, orders, phone)).toContainText(keys[1] === "finale" ? "Angriber i finalen" : `Angriber på ${label[1]}`);
+    if (!phone) expect(await field.locator(".truncate").evaluate((el) => el.scrollWidth <= el.clientWidth), "intet afskåret").toBe(true);
+    await expect(orders.getByText(/Ét forsøg/)).toHaveCount(0);
+    await shot(page, `to-steder-${keys[1].replace(":", "")}`, phone, field);
+    await opener(orders, phone).click();
+    const on = phone ? "aria-pressed" : "aria-checked";
+    for (const key of keys) await expect(choice(orders, key)).toHaveAttribute(on, "true");
+    await expect(orders.locator(`[data-attack-choice][${on}="true"]`)).toHaveCount(2);
+    await expect(orders.getByText(/Ét forsøg/), "listen lover ikke ét forsøg").toHaveCount(0);
+    await shot(page, `to-steder-${keys[1].replace(":", "")}-aaben`, phone, choice(orders, keys[1]));
+    await choice(orders, keys[0]).click();
+    await expect(field).not.toContainText(label[1]);
+    await opener(orders, phone).click();
+    await expect(orders.getByText(/Ét forsøg/).first()).toBeVisible();
+    await opener(orders, phone).click();
+    await saveButton(panel, orders, phone).click();
+    await expect.poll(() => saved.length).toBeGreaterThan(0);
+    expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan?.filter((leg) => leg.task === "attack")).toEqual([{ task: "attack", from: first }]);
+  });
+}
+
 for (const [name, last, start, other, only] of [
   ["på en stigning", { at: "kom", kom_index: 1 }, "Fra start · Col du Granier", "climb:1", { at: "climb_start", kom_index: 1 }],
   ["på de sidste 10 km", { at: "final_km" }, "Fra start · De sidste 10 km", "finale", { at: "finale" }],
@@ -354,6 +461,7 @@ for (const [name, last, start, other, only] of [
     await opener(orders, phone).click();
     const on = phone ? "aria-pressed" : "aria-checked";
     for (const key of ["start", other]) await expect(choice(orders, key)).toHaveAttribute(on, "true");
+    await expect(orders.getByText(/Ét forsøg/), "listen lover ikke ét forsøg").toHaveCount(0);
     await choice(orders, other).click();
     await expect(field).not.toContainText("Fra start");
     await saveButton(panel, orders, phone).click();

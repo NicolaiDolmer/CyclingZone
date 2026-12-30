@@ -7050,7 +7050,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     // #5574: koerer loebet ikke med "Hvis kaptajnen er sat", gemmes resten, og svaret naevner hvem valget mangler for.
     const { order: ownRaceOrder, omitted } = takeIfCaptainDropped5574(req.body || {}, await ifCaptainDropped5574Open({ supabase, race, orders: [req.body] }));
     // #7884: det samme for "Bliv i feltet".
-    const { order, omitted: omittedStay } = takeStayInBunch7884(ownRaceOrder, await stayInBunch7884Open({ supabase, race, orders: [req.body] }));
+    const { order, omitted: omittedStay } = takeStayInBunch7884(ownRaceOrder, await stayInBunch7884Open({ supabase, race, orders: [req.body] }), roleByRider);
     const result = validateTeamOrder({
       order,
       stagePlan,

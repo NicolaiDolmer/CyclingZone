@@ -13,9 +13,9 @@ export const mayAttackFromStart7884 = (role: StagePlanRole): boolean => TASK_ROL
 
 export const startsWithAttack7884 = (legs: ReadonlyArray<{ task: string; from?: unknown }> | null | undefined): boolean => legs?.[0]?.task === "attack";
 
-/** En gammel plan kan have to angreb: fra start og ét til. Stedet for det sene, så feltet viser begge. Siden laver aldrig selv to. */
+/** En gammel plan kan have to angreb. Stedet for det sene, så feltet viser begge. Siden laver aldrig selv to. */
 export function laterAttack7884(legs: ReadonlyArray<{ task: string; from?: unknown }> | null | undefined): string | null {
-  const from = startsWithAttack7884(legs) ? legs?.slice(1).find((leg) => leg.task === "attack")?.from : null;
+  const from = legs?.filter((leg) => leg.task === "attack")[1]?.from;
   if (isPlaceTrigger7884(from)) return placeKeyOf7884(from);
   return (from as { at?: unknown } | null | undefined)?.at === "final_km" ? "finale" : null;
 }

@@ -35,6 +35,13 @@ export function withoutHiddenStay7884<T extends object>(order: T): T {
   return riders.some(hidden) ? { ...order, riders: riders.map((r) => (hidden(r) ? withChoice(r, false) : r)) } : order;
 }
 
+/** Ordren, som den gemmes: uden valget hos dem, hvis rolle ikke har det (samme regel som serveren). Intet at fjerne: samme objekt. */
+export function stayForRolesShown7884<T extends object>(order: T, roleOf: (riderId: string) => unknown): T {
+  const riders = (order as OrderLike).riders ?? [];
+  const hidden = (r: Row & { rider_id: string }) => r[STAY_IN_BUNCH_7884_FIELD] === true && !mayAttackSelf7884(roleOf(r.rider_id), Array.isArray(r.plan) && r.plan.length > 0);
+  return riders.some(hidden) ? { ...order, riders: riders.map((r) => (hidden(r) ? withChoice(r, false) : r)) } : order;
+}
+
 function withChoice<R extends object>(row: R, on: boolean): R {
   const { [STAY_IN_BUNCH_7884_FIELD]: _choice, [STAY_OFF]: _seen, ...rest } = row as Row;
   return (on ? { ...rest, [STAY_IN_BUNCH_7884_FIELD]: true } : rest) as R;

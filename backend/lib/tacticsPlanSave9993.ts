@@ -42,15 +42,15 @@ export async function prepareOrdersWithRoles9993({supabase,race,teamId,orders,no
  for(const {stage_number:stageNumber,order:sentOrder} of orders as Array<{stage_number:number;order:Record<string,unknown>}>){
   // Kører løbet ikke med valget, gemmes resten, som når ordren gemmes for sig.
   const ownRace=takeIfCaptainDropped5574(sentOrder,ifCaptainOpen) as {order:Record<string,unknown>;omitted:string[]};
-  const {order,omitted}=takeStayInBunch7884(ownRace.order,stayInBunchOpen) as {order:Record<string,unknown>;omitted:string[]};
-  for(const riderId of ownRace.omitted)omittedRiders.add(riderId);
-  for(const riderId of omitted)omittedStay.add(riderId);
   const stageRows=(roleStages.includes(stageNumber)?rolesAfter:rolesNow).filter(row=>row.stage_number===stageNumber);
   const overrideRows=stageRows.filter(row=>ctx.teamRiderIds.has(row.rider_id));
+  const roleByRider=await loadStageRoleByRider({supabase,raceId:race.id,stageNumber,baseRoleByRider:ctx.baseRoleByRider,overrideRows});
+  const {order,omitted}=takeStayInBunch7884(ownRace.order,stayInBunchOpen,roleByRider) as {order:Record<string,unknown>;omitted:string[]};
+  for(const riderId of ownRace.omitted)omittedRiders.add(riderId);
+  for(const riderId of omitted)omittedStay.add(riderId);
   const known=stageNumber>=1&&stageNumber<=ctx.stage_count;
   const stagePlan=planned&&known&&orderHasStagePlan(order)
    ?await loadStagePlanContext({supabase,raceId:race.id,stageNumber,baseRoleByRider:ctx.baseRoleByRider,jerseyHunt7855,longAttack7884,overrideRows} as any):null;
-  const roleByRider=await loadStageRoleByRider({supabase,raceId:race.id,stageNumber,baseRoleByRider:ctx.baseRoleByRider,overrideRows});
   const result=validateTeamOrder({order,stagePlan,roleByRider,abandonedRiderIds,raceCompleted:ctx.race_completed,stageNumber,stageCount:ctx.stage_count,
    stagesCompleted:ctx.stages_completed,scheduledAt:ctx.scheduleByStage.get(stageNumber)??null,teamRiderIds:ctx.teamRiderIds,
    profileType:ctx.profileTypeByStage.get(stageNumber)??null,now} as any);

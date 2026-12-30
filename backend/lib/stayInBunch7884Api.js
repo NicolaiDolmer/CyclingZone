@@ -4,7 +4,7 @@
 // koerer loebet ikke med reglen, gemmes resten af taktikken, og svaret naevner, hvem valget mangler for.
 
 import { ownLateAttack7884OpenForRace } from "./ownLateAttack7884Flag.js";
-import { STAY_IN_BUNCH_7884_FIELD } from "./stayInBunch7884.js";
+import { STAY_IN_BUNCH_7884_FIELD, stayForRoles7884 } from "./stayInBunch7884.js";
 import { attackPlaces7884 } from "./tacticAttackTrigger7884.js";
 
 const hasField = (rider) => rider !== null && typeof rider === "object" && STAY_IN_BUNCH_7884_FIELD in rider;
@@ -19,8 +19,12 @@ export async function stayInBunch7884Open({ supabase, race, orders, openForRace 
   return anyStayInBunch7884(orders) && await openForRace({ supabase, race, strict: true });
 }
 
-/** Ordren, som loebet kan tage imod den, og de ryttere, hvis valg blev udeladt. */
-export function takeStayInBunch7884(order, open) {
+/**
+ * Ordren, som loebet kan tage imod den, og de ryttere, hvis valg blev udeladt. `roleByRider` er etapens roller:
+ * en rolle, siden ikke viser valget for, faar det heller ikke gemt. Det er ikke "udeladt": loebet har reglen.
+ */
+export function takeStayInBunch7884(order, open, roleByRider = null) {
+  if (open && roleByRider) return { order: stayForRoles7884(order, (id) => roleByRider.get(id)), omitted: [] };
   if (open || !ridersOf(order).some(hasField)) return { order, omitted: [] };
   return {
     order: {

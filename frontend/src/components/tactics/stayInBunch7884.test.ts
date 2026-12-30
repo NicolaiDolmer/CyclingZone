@@ -1,9 +1,9 @@
 // #7884 · "Bliv i feltet" på siden: hvem der kan få valget, hvor det følger med, og at et angreb vinder.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { STAY_IN_BUNCH_7884_FIELD as SERVER_FIELD } from "../../../../backend/lib/stayInBunch7884.js";
+import { mayAttackSelf7884 as serverMayAttackSelf, stayForRoles7884, STAY_IN_BUNCH_7884_FIELD as SERVER_FIELD } from "../../../../backend/lib/stayInBunch7884.js";
 import {
-  STAY_IN_BUNCH_7884_FIELD, STAY_OFF, carryStay7884, copyStay7884, hasStay7884, mayAttackSelf7884, orderWithoutStay7884, setStay7884, stayClosedByFill7884,
+  STAY_IN_BUNCH_7884_FIELD, STAY_OFF, carryStay7884, copyStay7884, hasStay7884, mayAttackSelf7884, orderWithoutStay7884, setStay7884, stayClosedByFill7884, stayForRolesShown7884,
 } from "./stayInBunch7884.ts";
 import { sameStageOrder7864, tacticsOrderPayload7864 } from "../../lib/tacticsOrderPayload7864.ts";
 import { withoutRoadOrders } from "../../lib/tacticsProfileGate.ts";
@@ -30,6 +30,17 @@ test("#7884 kun den, der kan finde på at angribe selv, får valget: lederne og 
   for (const role of ["captain", "co_captain", "sprint_captain", "free_role"]) assert.deepEqual([mayAttackSelf7884(role, true), mayAttackSelf7884(role, false)], [true, true], role);
   for (const role of ["helper", "luxury_helper"]) assert.deepEqual([mayAttackSelf7884(role, true), mayAttackSelf7884(role, false)], [false, true], role);
   assert.deepEqual([mayAttackSelf7884("hunter", false), mayAttackSelf7884(null, false)], [false, false]);
+});
+
+test("#7884 serveren gemmer valget for netop de samme, og siden regner med det samme efter et gem", () => {
+  const roles = ["captain", "co_captain", "sprint_captain", "free_role", "helper", "luxury_helper", "hunter", null, undefined, "x"];
+  for (const role of roles) for (const plan of [undefined, [], LEGS]) {
+    assert.equal(serverMayAttackSelf(role, !!plan?.length), mayAttackSelf7884(role, !!plan?.length), `${role}`);
+    const order = { breakaway_stance: "neutral", riders: [{ rider_id: "a", ...(plan ? { plan } : {}), [STAY_IN_BUNCH_7884_FIELD]: true }] };
+    const mine = stayForRolesShown7884(order, () => role);
+    assert.deepEqual(mine, stayForRoles7884(order, () => role));
+    assert.equal(hasStay7884(mine.riders[0]), mayAttackSelf7884(role, !!plan?.length), `${role} ${plan?.length}`);
+  }
 });
 
 test("#7884 et angreb i planen vinder: valget vises og gemmes ikke, og kommer igen uden angrebet", () => {

@@ -145,9 +145,9 @@ test('#7884 GET team-orders giver etaperne, hvor en rytter kan angribe selv, kun
 
 test('#7884 PUT team-orders gemmer resten, naar loebet ikke har reglen, og naevner hvem valget mangler for',async()=>{
  const rider={rider_id:'rider',effort:'normal',try_break:false,leadout:false};
- const put=async(open:boolean)=>{
+ const put=async(open:boolean,role='captain')=>{
   const saved:any[]=[];
-  const response=await fixture({stage:'off'}).invoke('put','/races/:raceId/team-orders/:stageNumber',{...pickOrders,stayInBunch7884Open:async()=>open,
+  const response=await fixture({stage:'off'}).invoke('put','/races/:raceId/team-orders/:stageNumber',{...pickOrders,stayInBunch7884Open:async()=>open,loadStageRoleByRider:async()=>new Map([['rider',role]]),
    saveTeamOrder:async({order}:{order:unknown})=>{saved.push(ordersApi.normalizeTeamOrder(order as any));return saved[0];}},
    {team:{id:'team'},params:{raceId:'race',stageNumber:'1'},body:{breakaway_stance:'chase',riders:[{...rider,stay_in_bunch_7884:true}]}});
   assert.equal(response.statusCode,200,JSON.stringify(response.body));
@@ -156,6 +156,7 @@ test('#7884 PUT team-orders gemmer resten, naar loebet ikke har reglen, og naevn
  assert.deepEqual(closed.saved,{breakaway_stance:'chase',riders:[rider]});assert.deepEqual(closed.body.omitted_stay_in_bunch,['rider']);
  const open=await put(true);
  assert.equal(open.saved.riders[0].stay_in_bunch_7884,true);assert.equal('omitted_stay_in_bunch' in open.body,false);
+ const hunter=await put(true,'hunter');assert.deepEqual(hunter.saved.riders,[rider]);assert.equal('omitted_stay_in_bunch' in hunter.body,false);
 });
 
 test('#7884 alle fire ruter henter loebets type: ellers ligner et etapeloeb et endagsloeb, og valget falder ud i stilhed',()=>{

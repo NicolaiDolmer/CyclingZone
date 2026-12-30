@@ -31,6 +31,18 @@ export const attackMemoryFor = (list: readonly AttackMemory7884[] | null | undef
 export const keepAttackMemory = (list: readonly AttackMemory7884[] | null | undefined, memory: AttackMemory7884): AttackMemory7884[] =>
   [memory, ...(list ?? []).filter((m) => m.result !== memory.result)].slice(0, 20);
 
+/** Hukommelsen pr. rytter pr. etape: nøglen er "etape:rytter". */
+type ByRider7884 = Record<string, AttackMemory7884[]>;
+const ofStages = (all: ByRider7884, keep: (stage: number) => boolean): ByRider7884 => Object.fromEntries(Object.entries(all).filter(([id]) => keep(Number(id.split(":")[0]))));
+
+/** Etaperne er gemt: det, der huskes nu, er det, Kassér går tilbage til. De andre etapers gemte er, som det var. */
+export const savedAttacks7884 = (saved: ByRider7884, now: ByRider7884, stages: readonly number[]): ByRider7884 => ({ ...ofStages(saved, (sn) => !stages.includes(sn)), ...ofStages(now, (sn) => stages.includes(sn)) });
+
+/** Kassér: de kasserede etaper husker det gemte igen. Det gemte er uændret, også for de andre etaper. */
+export function discardAttacks7884(now: ByRider7884, saved: ByRider7884, stages: readonly number[]): { now: ByRider7884; saved: ByRider7884 } {
+  return { now: savedAttacks7884(now, saved, stages), saved };
+}
+
 /** Det, der skal huskes, når planen får et angreb. `base` er planen uden angrebet. */
 export function rememberAttack7884({ memory, row, plan, base }: { memory: AttackMemory7884 | null | undefined; row: object; plan: unknown; base: readonly StagePlanLeg[] }): AttackMemory7884 {
   const before = row as Row;

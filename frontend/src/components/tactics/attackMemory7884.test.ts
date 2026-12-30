@@ -1,7 +1,7 @@
 // #7884 · Fjernes et angreb igen, står rytteren, som han gjorde før det blev valgt.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterEdit7884, attackMemoryFor, attackMemoryHolds, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884 } from "./attackMemory7884.ts";
+import { afterEdit7884, attackMemoryFor, attackMemoryHolds, discardAttacks7884, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884, savedAttacks7884 } from "./attackMemory7884.ts";
 import { planWithoutOldAttack7884 } from "./longAttack7884Model.ts";
 import { STAY_IN_BUNCH_7884_FIELD } from "./stayInBunch7884.ts";
 import type { StagePlanLeg } from "../race/StagePlanModel.ts";
@@ -84,4 +84,18 @@ test("hver plan har sin egen hukommelse, så et fortrudt valg finder den igen", 
   assert.equal(attackMemoryFor(list, { plan: climb }), null);
   assert.equal(attackMemoryFor(undefined, { plan: climb }), null);
   assert.equal(keepAttackMemory(list, { ...first, last: null }).length, 2, "den nyeste for samme plan gælder");
+});
+
+test("Kassér på én etape rører ikke det, en anden etape har gemt", () => {
+  const start: StagePlanLeg[] = [{ task: "attack" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }];
+  const under = (hunt: "hunt_kom" | "hunt_points") => rememberAttack7884({ memory: null, row: { rider_id: "a" }, plan: start, base: [{ task: "breakaway", hunt } as StagePlanLeg, start[1]] });
+  const hunt = (all: Record<string, ReturnType<typeof under>[]>, id: string) => attackMemoryFor(all[id], { plan: start })?.first;
+  // Etape 2 er gemt med angrebet oven på bjergtrøjejagten. Bagefter ligger det oven på pointjagten, og det er ikke gemt.
+  const saved = savedAttacks7884({}, { "2:a": [under("hunt_kom")], "3:a": [under("hunt_kom")] }, [2, 3]);
+  const now = { "2:a": [under("hunt_points")], "3:a": [under("hunt_points")] };
+  const third = discardAttacks7884(now, saved, [3]);
+  assert.deepEqual([hunt(third.now, "2:a"), hunt(third.now, "3:a")], [{ task: "breakaway", hunt: "hunt_points" }, { task: "breakaway", hunt: "hunt_kom" }], "kun etape 3 er kasseret");
+  assert.deepEqual(third.saved, saved, "det gemte er stadig det gemte");
+  const second = discardAttacks7884(third.now, third.saved, [2]);
+  assert.deepEqual(hunt(second.now, "2:a"), { task: "breakaway", hunt: "hunt_kom" });
 });

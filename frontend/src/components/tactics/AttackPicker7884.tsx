@@ -22,7 +22,8 @@ export interface AttackPickerProps {
   places: AttackPlaceRow[];
   placesLabel: string;
   price: string;
-  rule: string;
+  /** Sætningen om ét forsøg. Null, når en gammel plan har to angreb. */
+  rule: string | null;
   removeLabel: string;
   editable: boolean;
   /** Nøglen, krydset vælger. */
@@ -57,7 +58,7 @@ const RING = " focus-visible:-outline-offset-2!";
 const topClass = (on: boolean) => `flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-sm text-cz-1 [@media(max-width:640px),(pointer:coarse)]:min-h-11 ${on ? "bg-cz-accent/10" : "hover:bg-cz-subtle"}`;
 const PLACES_HEAD = "border-y border-cz-border bg-cz-subtle px-2.5 py-1.5 text-2xs text-cz-2";
 
-function Rule({ id, price, rule, className = "" }: { id: string; price: string; rule: string; className?: string }) {
+function Rule({ id, price, rule, className = "" }: { id: string; price: string; rule: string | null; className?: string }) {
   return <p id={id} className={"m-0 text-2xs text-cz-2 " + className}><b id={`${id}-price`} className="font-semibold text-cz-danger">{price}.</b> {rule}</p>;
 }
 

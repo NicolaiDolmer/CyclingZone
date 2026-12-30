@@ -8,6 +8,7 @@ import { findStageFlag } from "./stageFlagCatalog.js";
 import { FRESH_FLAG_KEYS } from "./featureStage.js";
 import { racesStub } from "./__fixtures__/raceStampStub.js";
 import { normalizeTeamOrder, validateTeamOrder } from "./raceTeamOrdersApi.js";
+import { stayForRoles7884 } from "./stayInBunch7884.js";
 
 const row = (extra = {}) => ({ rider_id: "a", effort: "normal", try_break: false, leadout: false, ...extra });
 const body = (...riders) => ({ breakaway_stance: "neutral", riders });
@@ -52,6 +53,19 @@ test("#7884 uden reglen i loebet gemmes resten, og svaret siger, hvem valget man
   assert.equal(order.riders[0].stay_in_bunch_7884, true, "kroppen aendres ikke");
   assert.deepEqual(takeStayInBunch7884(order, true), { order, omitted: [] });
   for (const odd of [undefined, null, "x", { riders: "x" }]) assert.deepEqual(takeStayInBunch7884(odd, false), { order: odd, omitted: [] });
+});
+
+test("#7884 valget foelger rollen: det, siden skjuler, gemmes ikke, og resten af ordren er uroert", () => {
+  const plan = [{ task: "stay_sheltered" }], stay = (rider_id, extra = {}) => row({ rider_id, stay_in_bunch_7884: true, ...extra });
+  const roles = { cap: "captain", hunter: "hunter", free: "helper", busy: "helper", luxury: "luxury_helper" };
+  const order = body(stay("cap", { plan }), stay("hunter", { plan }), stay("free"), stay("busy", { plan }), stay("luxury", { plan: [] }), stay("unknown"));
+  const next = stayForRoles7884(order, (id) => roles[id]);
+  assert.deepEqual(next.riders.filter((r) => r.stay_in_bunch_7884 === true).map((r) => r.rider_id), ["cap", "free", "luxury"]);
+  assert.deepEqual(next.riders[1], row({ rider_id: "hunter", plan }));
+  assert.equal(order.riders[1].stay_in_bunch_7884, true, "kroppen aendres ikke");
+  assert.equal(stayForRoles7884(next, (id) => roles[id]), next);
+  for (const odd of [undefined, null, "x", { riders: "x" }, { riders: [null] }]) assert.equal(stayForRoles7884(odd, () => "hunter"), odd);
+  assert.deepEqual(validate(stayForRoles7884(body(stay("a", { stay_in_bunch_7884: "yes" })), () => "hunter")).errors, ["team_orders_invalid_stay_in_bunch"], "en ugyldig vaerdi afvises stadig");
 });
 
 test("#7884 loebet spoerges kun, naar en rytter har valget, og en opslagsfejl faar gemmet til at fejle", async () => {

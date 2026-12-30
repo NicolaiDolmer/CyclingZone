@@ -94,6 +94,11 @@ test("en gammel plan med to angreb: det sene angreb findes, så feltet kan vise 
   assert.equal(laterAttack7884([{ task: "attack" }, { task: "ride_in", from: { at: "dropped" } }]), null, "kun fra start");
   assert.equal(laterAttack7884([{ task: "follow_moves" }, { task: "attack", from: { at: "final_km" } }]), null, "kun til sidst");
   assert.equal(laterAttack7884(null), null);
+  // To steder, som serveren tager imod: det andet sted.
+  const places = (last: unknown) => [{ task: "stay_sheltered" }, { task: "attack", from: { at: "climb_start", kom_index: 0 } }, { task: "attack", from: last }];
+  assert.equal(laterAttack7884(places({ at: "climb_start", kom_index: 1 })), "climb:1");
+  assert.equal(laterAttack7884(places({ at: "finale" })), "finale");
+  assert.equal(laterAttack7884(places({ at: "dropped" }).slice(0, 2)), null, "ét sted");
 });
 
 test("en hjælper får ingen plan, og et angreb på de sidste 10 km er ikke et angreb fra start", () => {
