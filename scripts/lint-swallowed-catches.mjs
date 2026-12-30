@@ -31,6 +31,11 @@
 //   ubalancerede tuborg-parenteser i en catch-krop er teoretisk en fejlkilde, men
 //   findes ikke i praksis i denne kodebase; markøren er escape-hatch hvis det sker.
 //
+// #10056: route-svar med mulig status 500 har desuden en separat regel uden
+// baseline, også i .ts. En begrundet undtagelse skrives som route-500-ok lige
+// før svaret. Dynamiske statusser og overdragelse af res til en svarhjælper
+// regnes som mulig 500, medmindre koden matcher en kendt rapporteringskontrakt.
+//
 // Usage:
 //   node scripts/lint-swallowed-catches.mjs            # scanner backend/lib + routes + cron.js
 //   node scripts/lint-swallowed-catches.mjs --warn     # rapport-only (exit 0)
@@ -52,19 +57,19 @@ const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // ── Fil-udvælgelse ───────────────────────────────────────────────────────────
 export function collectFiles(root = ROOT) {
   const files = [];
-  const walk = (dir) => {
+  const walk = (dir, routes = false) => {
     if (!existsSync(dir)) return;
     for (const entry of readdirSync(dir)) {
       const full = join(dir, entry);
       const st = statSync(full);
-      if (st.isDirectory()) { walk(full); continue; }
-      if (!entry.endsWith(".js")) continue;
-      if (entry.endsWith(".test.js")) continue; // tests må gerne sluge
+      if (st.isDirectory()) { walk(full, routes); continue; }
+      if (!/\.(?:js|ts)$/.test(entry) || /\.test\.(?:js|ts)$/.test(entry)) continue;
+      if (entry.endsWith(".ts") && !routes) continue; // TS er kun omfattet af route-500-reglen.
       files.push(full);
     }
   };
   walk(join(root, "backend", "lib"));
-  walk(join(root, "backend", "routes")); // #2897 — hele HTTP-fladen
+  walk(join(root, "backend", "routes"), true); // #2897 — hele HTTP-fladen
   const cron = join(root, "backend", "cron.js");
   if (existsSync(cron)) files.push(cron);
   return files;
@@ -74,36 +79,133 @@ export function collectFiles(root = ROOT) {
 // lint-silent-mutations.mjs og lint-dropped-supabase-error.mjs, #2897).
 
 const MARKER_RE = /best[-\s]?effort|swallow-ok|catch-ok/i;
-const HANDLED_RE = /\bcaptureException\b|\bsentryCapture\b|\bcaptureExceptionFn\b|\bthrow\b/;
+const REPORTER = "(?:captureApiRouteError|captureException|sentryCapture|captureExceptionFn|reportError)";
+const HANDLED_RE = /\b(?:captureApiRouteError|captureException|sentryCapture|captureExceptionFn|throw)\b/;
 
 // ── Find catch-blokke via brace-matching på den blankede kilde ────────────────
+function closingDelimiter(src, start, opening, closing) {
+  let depth = 1;
+  for (let i = start + 1; i < src.length; i++) {
+    if (src[i] === opening) depth++;
+    if (src[i] === closing && --depth === 0) return i;
+  }
+  return -1;
+}
+
+function* catchBlocks(src) {
+  const catchRe = /\bcatch\b\s*/g;
+  let m;
+  while ((m = catchRe.exec(src)) !== null) {
+    const start = m.index;
+    const promise = /\.\s*$/.test(src.slice(Math.max(start - 12, 0), start));
+
+    let body = catchRe.lastIndex;
+    let binding = "";
+    if (src[body] === "(") {
+      const end = closingDelimiter(src, body, "(", ")");
+      if (end === -1) continue;
+      if (promise) {
+        const callback = /^\s*(?:async\s+)?(?:\(\s*(?:(\w+)(?:\s*:[^)]*)?)?\s*\)|(\w+))\s*=>\s*/.exec(src.slice(body + 1, end));
+        if (!callback) continue;
+        binding = callback[1] ?? callback[2] ?? "";
+        body += callback[0].length + 1;
+        if (src[body] !== "{") {
+          yield { start, body, end, binding };
+          continue;
+        }
+      } else {
+        binding = /^\s*([\w$]+)/.exec(src.slice(body + 1, end))?.[1] ?? "";
+        body = end + 1;
+        while (/\s/.test(src[body] ?? "")) body++;
+      }
+    }
+    if (src[body] !== "{") continue;
+    const end = closingDelimiter(src, body, "{", "}");
+    if (end !== -1) yield { start, body: body + 1, end, binding };
+  }
+}
+
 export function findSwallowedCatches(rawSrc) {
   const src = blankStringsAndComments(rawSrc);
   const findings = [];
-  const catchRe = /\bcatch\b/g;
-  let m;
-  while ((m = catchRe.exec(src)) !== null) {
-    const catchStart = m.index;
-    // Find den åbnende `{` efter catch (spring evt. `(err)` over).
-    let p = catchStart + 5;
-    while (p < src.length && src[p] !== "{" && src[p] !== "\n" && src[p] !== ";") p++;
-    // tillad newline mellem catch(...) og {
-    while (p < src.length && src[p] !== "{" && /\s/.test(src[p])) p++;
-    if (src[p] !== "{") continue; // ikke en catch-blok (fx ordet i en identifier — usandsynligt efter blanking)
-    // Brace-match
-    let depth = 0;
-    let q = p;
-    for (; q < src.length; q++) {
-      if (src[q] === "{") depth++;
-      else if (src[q] === "}") { depth--; if (depth === 0) { q++; break; } }
-    }
-    const bodyBlanked = src.slice(p, q);   // struktur (strenge/kommentarer blanket)
-    const bodyRaw = rawSrc.slice(catchStart, q); // rå (til markør-søgning)
+  for (const match of src.matchAll(/\bcatch\b[^\n;{]*(?:\s*\n\s*)?\{/g)) {
+    const body = match.index + match[0].length - 1;
+    const end = closingDelimiter(src, body, "{", "}");
+    const bodyBlanked = src.slice(body, end === -1 ? undefined : end);
+    const bodyRaw = rawSrc.slice(match.index, end === -1 ? undefined : end);
 
     const handled = HANDLED_RE.test(bodyBlanked); // capture/throw i ægte kode
     const marked = MARKER_RE.test(bodyRaw);       // eksplicit markør-kommentar
     if (!handled && !marked) {
-      findings.push({ line: lineAt(rawSrc, catchStart) });
+      findings.push({ line: lineAt(rawSrc, match.index) });
+    }
+  }
+  return findings;
+}
+
+// Presence is insufficient: a reporter in a sibling branch, nested callback
+// or inner catch cannot cover a later response in the outer catch.
+function bracesBetween(source) {
+  let depth = 0;
+  for (const brace of source.matchAll(/[{}]/g)) {
+    depth += brace[0] === "{" ? 1 : -1;
+    if (depth < 0) return false;
+  }
+  return true;
+}
+
+const REPLY = /\b(?:res|response|reply)\s*\.\s*(?:(?:status|sendStatus|writeHead|code)\s*\(|statusCode\s*=(?!=))|\b([\w$]+)\s*\((?:[^;{}()\n]*?,\s*|\s*\{\s*)?\s*(?:res|response|reply)\s*(?=[,)}])/g;
+const RESPONSE_EXEMPTION = /^\s*\/\/\s*route-500-ok:\s*\S/;
+
+export function findUnreportedRoute500s(rawSrc) {
+  const src = blankStringsAndComments(rawSrc);
+  const findings = [];
+  const catches = [...catchBlocks(src)];
+  for (const [index, { body, end, binding }] of catches.entries()) {
+    const nested = catches.slice(index + 1).filter((entry) => entry.start < end);
+    let code = src.slice(body, end);
+    for (const inner of nested.reverse()) {
+      const from = inner.start - body;
+      const to = inner.end - body + 1;
+      code = code.slice(0, from) + code.slice(from, to).replace(/[^\r\n]/g, " ") + code.slice(to);
+    }
+
+    for (const response of code.matchAll(REPLY)) {
+      const offset = response.index;
+      const preceding = code.slice(0, offset);
+      const arg = offset + response[0].length;
+      const status = response[0].endsWith("(")
+        ? code.slice(arg, closingDelimiter(code, arg - 1, "(", ")")).split(",")[0].trim()
+        : code.slice(arg).match(/^\s*([^,);\r\n]+)/)?.[1]?.trim() ?? "";
+      if (!response[1] && /^\d{3}(?:\s+as\s+const)?$/.test(status) && !status.startsWith("500")) continue;
+
+      const lineStart = rawSrc.lastIndexOf("\n", body + offset - 1);
+      const previousLine = rawSrc.slice(rawSrc.lastIndexOf("\n", lineStart - 1) + 1, lineStart);
+      if (RESPONSE_EXEMPTION.test(previousLine)) continue;
+
+      if (binding) {
+        const parameter = binding.replace(/\$/g, "\\$");
+        const reporter = new RegExp(`\\b${REPORTER}\\s*(?:\\?\\.)?\\s*\\(\\s*${parameter}\\s*(?=[,)])`, "g");
+        const handled = [...preceding.matchAll(reporter)].some((call) => {
+          if (!bracesBetween(preceding.slice(call.index))) return false;
+          const prefix = preceding.slice(0, call.index).match(/[^;{}]*$/)[0].trim();
+          if (prefix === "" || prefix === "await") return true;
+          // A status-gated report covers that exact status expression. The
+          // team profile predicate covers the mutually exclusive upstream report.
+          const guard = prefix.replace(/\s/g, "");
+          return /^\w+$/.test(status) && (
+            guard === `if(${status}===500)` ||
+            guard === `if(${status}===500&&!wasTeamProfileErrorReported(${binding}))`
+          );
+        });
+        if (handled) continue;
+
+        const tactics = new RegExp(`\\bconst\\s+(\\w+)\\s*=\\s*tacticsSaveFailure7864\\(\\s*${parameter}\\s*,\\s*captureException\\s*\\)`, "g");
+        if ([...preceding.matchAll(tactics)].some((call) =>
+          status === `${call[1]}.status` && bracesBetween(preceding.slice(call.index))
+        )) continue;
+      }
+      findings.push({ line: lineAt(rawSrc, body + offset) });
     }
   }
   return findings;
@@ -121,39 +223,7 @@ export function findSwallowedCatches(rawSrc) {
 // forklarende kommentar der bare mangler markør-token) — det er at forhindre at
 // bunken VOKSER. Whittle den ned over tid ved at markere/capture pr. site.
 const BASELINE = {
-  // #2897 (26/7): backend/routes/** kom i scope. api.js' 174 svaltede catches er
-  // IKKE godkendt — de er frosset, så bunken ikke kan vokse mens den ædes ned.
-  // #3449/#3733: +3 for niveau-korrektionens 3 nye admin/rider-endpoints
-  // (GET .../gate, GET .../dry-run, GET riders/:id/level-correction-receipt).
-  // Alle tre capturer via captureApiRouteError (den delte wrapper), som denne
-  // guards regex ikke genkender som "handled" (kun literal captureException/
-  // sentryCapture/captureExceptionFn/throw tælles) — samme kendte gab som
-  // resten af api.js's 174-baseline allerede bærer.
-  // #4557 (1/9): +1 for GET /board/room (Mandatets Boardroom-endpoint) —
-  // samme captureApiRouteError-mønster, samme kendte regex-gab.
-  // #4557 (3/9): +3 for årsmødet (GET /board/meeting, POST /board/meeting/focus,
-  // POST /board/meeting/sign) — samme captureApiRouteError-mønster på den ydre
-  // catch i alle tre. Den indre signError-catch i POST /sign rethrow'er
-  // (fallback-grenen) og tælles korrekt som handled, ingen ekstra her for den.
-  // #4519 (3/9): +1 for POST /board/request/preview — samme captureApiRouteError-
-  // mønster som resten af de 4 eksisterende /board-handlere. computeBoardRequestOutcome
-  // (den delte kerne for /board/request og /board/request/preview) flyttede den
-  // eksisterende loadGoalContextForBoard-catch fra /board/request uændret; den
-  // tæller ikke ekstra her.
-  // #4873 (17/9): +1 for GET /teams/:id/manager-status — samme captureApiRouteError-
-  // mønster som resten af filen. Fejlen rethrow'es fra begge Supabase-kald (teamError/
-  // userError) FØR catch'en, så selve fejlhåndteringen er reelt korrekt — kun denne
-  // guards regex genkender ikke wrapperen, samme kendte gab.
-  // #5259 (18/9): +7 for beta-adgangens syv nye ruter (GET/POST /me/beta-access*,
-  // GET /admin/beta-access, PATCH /admin/users/:id/beta, POST /admin/beta-requests/
-  // :id/decide, GET+PATCH /admin/feature-flags). Alle capturer via
-  // captureApiRouteError på den ydre catch, samme kendte regex-gab som resten af
-  // filens baseline allerede bærer. De to migrations-grene (isBetaRequestsMissing)
-  // svarer 503 FØR captureApiRouteError, med vilje: et kald i deploy-vinduet er
-  // ikke fejlet, det er for tidligt, og det skal ikke fylde i Sentry.
-  // #5686 (24/9): +1 for GET /admin/value-preview (ejerens værdi-forhåndsvisning),
-  // samme captureApiRouteError-mønster på den ydre catch, samme kendte regex-gab.
-  "backend/routes/api.js": 191,
+  "backend/routes/api.js": 37,
   "backend/lib/seasonTransition.js": 3,
   "backend/lib/responseCache.js": 4,
   "backend/cron.js": 3,
@@ -203,10 +273,15 @@ const overBaseline = [];   // filer der OVERSTIGER baseline → fejl
 const underBaseline = [];  // filer under baseline → info (sænk baseline)
 let liveTotal = 0;
 const allReport = [];
+const route500Report = [];
 for (const file of files) {
   const rawSrc = readFileSync(file, "utf8");
-  const findings = findSwallowedCatches(rawSrc);
   const rel = file.slice(ROOT.length + 1).replace(/\\/g, "/");
+  if (rel.startsWith("backend/routes/")) {
+    for (const { line } of findUnreportedRoute500s(rawSrc)) route500Report.push(`  ${rel}:${line}`);
+  }
+  if (rel.endsWith(".ts")) continue;
+  const findings = findSwallowedCatches(rawSrc);
   const base = BASELINE[rel] ?? 0;
   liveTotal += findings.length;
   for (const f of findings) allReport.push(`  ${rel}:${f.line}`);
@@ -217,8 +292,13 @@ for (const file of files) {
 if (warnOnly) {
   console.log(`lint:catches (--warn) — ${liveTotal} svaltet catch-blok(ke) i alt:`);
   console.log(allReport.join("\n"));
-  process.exit(0);
 }
+
+if (route500Report.length) {
+  console.error(`✗ lint:catches — ${route500Report.length} mulige 500-svar uden fejlrapportering:`);
+  console.error(route500Report.join("\n"));
+}
+if (warnOnly) process.exit(0);
 
 // Info: filer der er kommet UNDER baseline → mind om at stramme (ikke en fejl).
 if (underBaseline.length) {
@@ -226,10 +306,11 @@ if (underBaseline.length) {
   for (const u of underBaseline) console.log(`  ${u.rel}: ${u.count} (baseline ${u.base})`);
 }
 
-if (overBaseline.length === 0) {
+if (overBaseline.length === 0 && route500Report.length === 0) {
   console.log(`✓ lint:catches — ingen net-nye svaltede catch-blokke (baseline-total ${liveTotal})`);
   process.exit(0);
 }
+if (overBaseline.length === 0) process.exit(1);
 
 console.error("✗ lint:catches — NET-NYE svaltede catch-blokke over baseline:");
 for (const o of overBaseline) {
