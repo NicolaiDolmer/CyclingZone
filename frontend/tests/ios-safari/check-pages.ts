@@ -1,12 +1,12 @@
 // Går siderne igennem og samler alt, der er galt (#10064). Kender ikke Appium, så de samme
 // prøver kan køres i en anden browser, når de skal rettes.
 import type { PageSpec } from "./pages.ts";
-import { coveredBy, currentUrl, findVisible, measureLayout, readErrors, scrollToEnd, type Layout, type Target } from "./probes.ts";
+import { coveredBy, currentUrl, findVisible, forgetLogin, measureLayout, readErrors, scrollToEnd, type Layout, type Target } from "./probes.ts";
 import type { Browser } from "./webdriver.ts";
 
 const MARK = "data-cz-safari-tap";
 
-export interface PageResult { name: string; path: string; seconds: number; problems: string[] }
+export interface PageResult { name: string; path: string; seconds: number; problems: string[]; retried?: boolean }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -98,15 +98,25 @@ export async function checkPages({ browser, base, pages, screenshot, timeoutMs =
     const started = Date.now();
     const slug = `${String(index + 1).padStart(2, "0")}-${page.name.toLowerCase().replace(/[^a-zæøå]+/g, "-")}`;
     let problems: string[];
+    let retried = false;
     if (page.nav && !loggedIn) problems = ["Ikke prøvet, fordi login ikke virkede"];
-    else try { problems = await checkPage(browser, base, page, (moment) => screenshot(`${slug}-${moment}`), timeoutMs); }
-    catch (error) {
+    else try {
+      const check = () => checkPage(browser, base, page, (moment) => screenshot(`${slug}-${moment}`), timeoutMs);
+      // En afbrudt prøve siger intet om siden: Mac'en kan gå i stå i flere minutter. Den får ét nyt
+      // forsøg, og det står i resultatet. En fejl fundet på siden kommer som svar og prøves aldrig om.
+      problems = await check().catch(async (error: Error) => {
+        log(`       ${page.name} blev afbrudt og prøves igen: ${error.message.split("\n")[0]}`);
+        retried = true;
+        if (!page.nav) await browser.run(forgetLogin);
+        return check();
+      });
+    } catch (error) {
       problems = [`Prøven kunne ikke gennemføres: ${(error as Error).message.split("\n")[0]}`];
       await screenshot(`${slug}-afbrudt`).catch(() => {});
     }
     if (page.path === "/login") loggedIn = new RegExp("^/dashboard").test(await browser.run(currentUrl).catch(() => ""));
     const seconds = Math.round((Date.now() - started) / 1000);
-    results.push({ name: page.name, path: page.path, seconds, problems });
+    results.push({ name: page.name, path: page.path, seconds, problems, retried });
     log(`${problems.length ? "RØD  " : "GRØN "} ${page.name} (${seconds} s)${problems.map((p) => `\n       ${p}`).join("")}`);
   }
   return results;
@@ -118,6 +128,6 @@ export function report(results: readonly PageResult[], device: string): string {
   return [
     `**Safari på ${device}:** ${red.length ? `${red.length} af ${results.length} sider fejlede` : `alle ${results.length} sider er i orden`}`,
     "", "| Side | Resultat |", "|---|---|",
-    ...results.map((r) => `| ${r.name} | ${r.problems.length ? r.problems.map(clean).join("<br>") : "I orden"} |`), "",
+    ...results.map((r) => `| ${r.name} | ${r.problems.length ? r.problems.map(clean).join("<br>") : r.retried ? "I orden (andet forsøg, fordi maskinen gik i stå)" : "I orden"} |`), "",
   ].join("\n");
 }

@@ -89,3 +89,6 @@ export function readErrors(): string[] {
 }
 
 export function currentUrl(): string { return location.pathname + location.search; }
+
+/** Før et nyt forsøg på en side, der vises uden login. */
+export function forgetLogin(): void { localStorage.clear(); sessionStorage.clear(); }

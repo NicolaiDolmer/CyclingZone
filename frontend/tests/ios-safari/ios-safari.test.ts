@@ -94,6 +94,28 @@ test("virker login ikke, får de næste sider ikke falske fejl", async () => {
   const visited: string[] = [];
   const browser = { goto: async (url: string) => { visited.push(url); throw new Error("nede"); }, run: async () => "/login" as never, tap: async () => {}, type: async () => {} };
   const results = await checkPages({ browser, base: "", pages: PAGES.slice(1, 4), screenshot: async () => {}, log: () => {} });
-  assert.deepEqual(visited, ["/login"]);
+  assert.deepEqual(visited, ["/login", "/login"]);
   assert.deepEqual(results.map((r) => r.problems[0]), ["Prøven kunne ikke gennemføres: nede", ...Array(2).fill("Ikke prøvet, fordi login ikke virkede")]);
+});
+
+test("går maskinen i stå, prøves siden én gang til, men en fejl på siden prøves aldrig om", async () => {
+  const layout = { ...good, nav: null };
+  const browserWith = (stalls: number, errors: string[]) => {
+    const visited: string[] = [];
+    const browser = {
+      goto: async (url: string) => { visited.push(url); if (visited.length <= stalls) throw new Error("Appium svarede ikke"); },
+      run: async (fn: { name: string }) => ({ findVisible: true, measureLayout: layout, readErrors: errors, currentUrl: "/login?mode=signup" } as Record<string, unknown>)[fn.name] ?? null as never,
+      tap: async () => {}, type: async () => {},
+    };
+    return { visited, check: () => checkPages({ browser: browser as never, base: "", pages: PAGES.slice(0, 1), screenshot: async () => {}, log: () => {} }) };
+  };
+  const once = browserWith(1, []);
+  const [recovered] = await once.check();
+  assert.deepEqual([recovered.problems, once.visited.length], [[], 2]);
+  assert.match(report([recovered], "iPhone"), /I orden \(andet forsøg/);
+  const twice = browserWith(9, []);
+  assert.match((await twice.check())[0].problems[0], /Prøven kunne ikke gennemføres/);
+  assert.equal(twice.visited.length, 2);
+  const broken = browserWith(0, ["fejl i siden"]);
+  assert.deepEqual([(await broken.check())[0].problems, broken.visited.length], [["fejl i siden"], 1]);
 });

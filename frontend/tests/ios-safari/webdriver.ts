@@ -43,7 +43,8 @@ export class AppiumSafari implements Browser {
     return new AppiumSafari(`${server}/session/${session.sessionId}`);
   }
 
-  private send(method: string, path: string, body?: unknown) { return call(method, `${this.base}${path}`, body, 120_000); }
+  // Mac'en kan gå i stå i et par minutter kort efter start (målt: 121 sekunder på ét svar).
+  private send(method: string, path: string, body?: unknown) { return call(method, `${this.base}${path}`, body, 5 * 60_000); }
 
   private async find(css: string): Promise<string> {
     const found = await this.send("POST", "/element", { using: "css selector", value: css }) as Record<string, string>;
