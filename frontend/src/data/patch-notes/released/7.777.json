@@ -1,4 +1,6 @@
 {
+  "version": "7.777",
+  "date": "2026-12-30",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Ryttere står stille, mens siden henter",
         "body": "Ryttere: siden hopper ikke længere, mens rytterne hentes."
       },
-      "refs": [9156]
+      "refs": [
+        9156
+      ]
     }
   ]
 }
