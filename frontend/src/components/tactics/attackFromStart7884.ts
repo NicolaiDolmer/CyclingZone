@@ -1,6 +1,7 @@
 // #7884 · "Fra start" i feltet "Angreb" (ejer 30/12): det angreb, rollerne i dag vælger som opgave på første
 // del af ruten. Ingen ny ordre: planen er den samme, så løbet kører den som før. Han går ikke efter udbruddet.
 import { TASK_ROLES, TERMINAL_TASKS, validateStagePlanLegs, type StagePlanLeg, type StagePlanRole, type StagePlanRoute } from "../race/StagePlanModel.ts";
+import { planWithoutOldAttack7884 } from "./longAttack7884Model.ts";
 import { applyQuickEffort, QUICK_TASK, type QuickEffort } from "./quickEffort8356.ts";
 import { partChoices, partTaskChoices, type RoutePart } from "./tacticsV6cModel.ts";
 
@@ -11,6 +12,9 @@ export const ATTACK_START = "start";
 export const mayAttackFromStart7884 = (role: StagePlanRole): boolean => TASK_ROLES.attack.includes(role);
 
 export const startsWithAttack7884 = (legs: ReadonlyArray<{ task: string; from?: unknown }> | null | undefined): boolean => legs?.[0]?.task === "attack";
+
+/** Kun ét angreb: er det fra start, er intet senere stykke også et angreb. Det får opgaven før. */
+export const onlyStartAttack7884 = (legs: readonly StagePlanLeg[]): StagePlanLeg[] => planWithoutOldAttack7884(legs, "attack");
 
 const isOpen = (leg: StagePlanLeg) => !TERMINAL_TASKS.has(leg.task);
 

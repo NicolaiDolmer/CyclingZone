@@ -258,6 +258,48 @@ test("#7884: opgaven, som angrebet fra start dækker, kommer igen, også når en
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan).toEqual([{ task: "follow_moves" }, { task: "ride_in", from: { at: "final_km" } }]);
 });
 
+test("#7884: angriber han hele dagen, og får midten en anden opgave, er der stadig kun ét angreb", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan: [{ task: "breakaway" }] }, ...PLAN.riders.slice(1)] } });
+  const orders = await openRider(page, panel, phone, "r1");
+  await opener(orders, phone).click();
+  await choice(orders, "start").click();
+  await orders.getByRole("button", { name: /^Til de sidste 10 km/i }).filter({ hasText: /Angrib/ }).first().click();
+  await orders.locator('[data-task-choice="follow_moves"]').click();
+  await expect(opener(orders, phone)).toHaveAccessibleDescription("Fra start Meget hård");
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  const mine = () => saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan;
+  expect(mine()).toEqual([{ task: "attack" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }]);
+  if (phone) await orders.getByRole("button", { name: /^Fjern: / }).click();
+  else { await opener(orders, phone).click(); await choice(orders, "self").click(); }
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(1);
+  expect(mine()?.[0], "udbruddet kommer igen").toEqual({ task: "breakaway" });
+});
+
+test("#7884: Kassér glemmer også opgaven, som et kasseret angreb dækkede", async ({ page }) => {
+  const plan: Leg[] = [{ task: "attack" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }];
+  const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan }, ...PLAN.riders.slice(1)] } });
+  let orders = await openRider(page, panel, phone, "r1");
+  const pick = async (key: string) => { await opener(orders, phone).click(); await choice(orders, key).click(); };
+  const remove = async () => { if (phone) await orders.getByRole("button", { name: /^Fjern: / }).click(); else await pick("self"); };
+  await remove();
+  await orders.getByRole("button", { name: /^Til Col de la Colombière/i }).filter({ hasText: /Bliv i læ/ }).first().click();
+  await orders.locator('[data-task-choice="ride_for_result"]').click();
+  await pick("start");
+  if (phone) await page.keyboard.press("Escape");
+  // En ændring hos en anden rytter, så der er noget at kassere.
+  const other = await openRider(page, panel, phone, "r2");
+  await today(panel, other, phone, "r2").getByRole("button", { name: /^Let/ }).click();
+  if (phone) await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^Kassér/ }).filter({ visible: true }).first().click();
+  if (phone) orders = await openRider(page, panel, phone, "r1"); // på computeren er rækken stadig åben
+  await remove();
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan?.[0]).toEqual({ task: "stay_sheltered" });
+});
+
 test("#7884: har han allerede tre opgaver, kan han ikke angribe fra start, og siden siger hvorfor", async ({ page }) => {
   const plan: Leg[] = [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }, { task: "ride_in", from: { at: "dropped" } }];
   const { panel, phone } = await openTactics(page, { plan: { ...PLAN, riders: [...PLAN.riders.slice(0, 2), { rider_id: "r3", plan }] } });

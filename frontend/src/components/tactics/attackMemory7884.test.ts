@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { afterEdit7884, attackMemoryFor, attackMemoryHolds, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884 } from "./attackMemory7884.ts";
+import { planWithoutOldAttack7884 } from "./longAttack7884Model.ts";
 import { STAY_IN_BUNCH_7884_FIELD } from "./stayInBunch7884.ts";
 import type { StagePlanLeg } from "../race/StagePlanModel.ts";
 
@@ -55,12 +56,22 @@ test("opgaven, som angrebet fra start dækker, kommer igen, også når resten er
   const edited: StagePlanLeg[] = [...started.slice(0, 2), { task: "ride_in", from: { at: "final_km" } }];
   const list = keepStartMemory7884([memory], memory, edited);
   const now = attackMemoryFor(list, { plan: edited });
-  assert.equal(now?.first, "follow_moves");
+  assert.deepEqual(now?.first, { task: "follow_moves" });
   assert.equal(now?.row, null, "rækken fra før passer ikke til den ændrede plan");
   assert.equal(attackMemoryFor(keepStartMemory7884(list, now, started), { plan: started }), memory, "går han tilbage til planen, gælder rækken igen");
   const none = [{ task: "ride_for_result" }] as StagePlanLeg[];
   assert.equal(keepStartMemory7884(list, memory, none), list, "er angrebet væk, er der intet at huske");
   assert.equal(keepStartMemory7884(list, null, edited), list);
+});
+
+test("trøjejagten på den dækkede opgave huskes også", () => {
+  const base: StagePlanLeg[] = [{ task: "breakaway", hunt: "hunt_points" }, { task: "ride_for_result", from: { at: "final_km" } }];
+  const started: StagePlanLeg[] = [{ task: "attack" }, base[1]];
+  const memory = rememberAttack7884({ memory: null, row: { rider_id: "a", plan: base }, plan: started, base });
+  const edited: StagePlanLeg[] = [{ task: "attack" }, { task: "ride_in", from: { at: "final_km" } }];
+  const first = attackMemoryFor(keepStartMemory7884([memory], memory, edited), { plan: edited })!.first!;
+  assert.deepEqual(first, { task: "breakaway", hunt: "hunt_points" });
+  assert.deepEqual(planWithoutOldAttack7884(edited, first), [base[0], edited[1]]);
 });
 
 test("hver plan har sin egen hukommelse, så et fortrudt valg finder den igen", () => {

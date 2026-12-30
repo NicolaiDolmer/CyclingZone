@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { planRole, suggestStagePlan, validateStagePlanLegs, type StagePlanLeg, type StagePlanRole, type StagePlanRoute } from "../race/StagePlanModel.ts";
 import { validateLongAttackLegs7884 } from "../../../../backend/lib/tacticAttackTrigger7884.js";
-import { mayAttackFromStart7884, planFromStart7884, startErrorOf7884, quickEffortAfterStart7884, startsWithAttack7884 } from "./attackFromStart7884.ts";
+import { mayAttackFromStart7884, onlyStartAttack7884, planFromStart7884, startErrorOf7884, quickEffortAfterStart7884, startsWithAttack7884 } from "./attackFromStart7884.ts";
 import { partsOfRider } from "./chooseWhen7417.ts";
 import { applyQuickEffort } from "./quickEffort8356.ts";
 import { partChoices, partTaskChoices } from "./tacticsV6cModel.ts";
@@ -60,6 +60,14 @@ test("kan planen ikke bære angrebet i dag, kan den heller ikke her, og grunden 
     assert.equal(fromStart(legs, role, MOUNTAIN), null, `${role}: opgaven på midten må ikke forsvinde`);
     assert.equal(startErrorOf7884(legs, role, MOUNTAIN, partsOfRider(legs, MOUNTAIN, null)), "stage_plan_too_many_legs");
   }
+});
+
+test("der er kun ét angreb: et senere stykke, der stadig var angreb, får opgaven før", () => {
+  const mid: StagePlanLeg = { task: "follow_moves", from: { at: "kom", kom_index: 0 } }, end: StagePlanLeg = { task: "attack", from: { at: "final_km" } }, drop: StagePlanLeg = { task: "ride_in", from: { at: "dropped" } };
+  assert.deepEqual(onlyStartAttack7884([{ task: "attack" }, mid, end, drop]), [{ task: "attack" }, mid, drop]);
+  assert.deepEqual(onlyStartAttack7884([{ task: "ride_for_result" }, { task: "attack", from: { at: "kom", kom_index: 0 } }]), [{ task: "ride_for_result" }], "er angrebet valgt fra på første del, er det væk");
+  const one: StagePlanLeg[] = [{ task: "attack" }, mid];
+  assert.deepEqual(onlyStartAttack7884(one), one);
 });
 
 test("en hjælper får ingen plan, og et angreb på de sidste 10 km er ikke et angreb fra start", () => {

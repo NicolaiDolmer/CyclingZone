@@ -105,11 +105,12 @@ export function oldAttack7884(legs: readonly LegWithPlace[] | null | undefined):
 }
 
 /** Planen uden det angreb: opgaven før fortsætter. Kører han angreb fra starten, får han `opening`. Uden angreb: samme array. */
-export function planWithoutOldAttack7884<T extends LegWithPlace>(legs: readonly T[], opening: StagePlanLeg["task"]): T[] {
+export function planWithoutOldAttack7884<T extends LegWithPlace>(legs: readonly T[], opening: StagePlanLeg["task"] | Pick<StagePlanLeg, "task" | "hunt">): T[] {
   if (!oldAttack7884(legs)) return legs as T[];
+  const first = typeof opening === "string" ? { task: opening } : opening;
   const out: T[] = [];
   legs.forEach((leg, i) => {
-    const next = i === 0 && leg.task === "attack" ? { ...leg, task: opening } : leg;
+    const next = i === 0 && leg.task === "attack" ? { ...leg, ...first } : leg;
     if (i > 0 && leg.task === "attack" && !isPlaceTrigger7884(leg.from)) return;
     if (out[out.length - 1]?.task === next.task) return;
     out.push(next);
