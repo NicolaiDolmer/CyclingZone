@@ -5,22 +5,14 @@
 //
 // Arket er en dialog (fokus fanges, Escape lukker) i appens egen modal-hoejde; useModalA11y ejer
 // rullelaasen paa siden bagved (én laas, saa siden altid kan rulle igen efter lukning).
-import { useRef, type ReactNode, type TouchEvent } from "react";
-import { Link } from "react-router";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, ChevronLeftIcon, ChevronRightIcon, XIcon, useModalA11y, Portal } from "./primitives.ts";
+import { Button, XIcon, useModalA11y, Portal } from "./primitives.ts";
+import RaceNav from "./RaceNav.tsx";
+import { BottomSheet } from "../ui/overlay/Sheet.tsx";
+import { usePhoneNavAtOpen } from "../../lib/usePhoneNavAtOpen.ts";
 
-const SWIPE = 60; // pixels: et bevidst stryg, ikke et tryk der rykker sig lidt
-
-export default function RaceSheet({
-  title,
-  raceId,
-  position,
-  onPrev,
-  onNext,
-  onClose,
-  children,
-}: {
+interface RaceSheetProps {
   title: string;
   /** Navnet linker til loebssiden (#9504); siden spoerger selv foerst ved ugemte aendringer. */
   raceId: string;
@@ -30,28 +22,24 @@ export default function RaceSheet({
   onNext: (() => void) | null;
   onClose: () => void;
   children: ReactNode;
-}) {
+}
+
+/** #8737: følger fingeren bag phone_nav_9465; slukket er arket som før. */
+export default function RaceSheet(props: RaceSheetProps) {
+  return usePhoneNavAtOpen() ? <RaceSheetFollowingFinger {...props} /> : <RaceSheetFixed {...props} />;
+}
+
+function RaceSheetFixed({
+  title,
+  raceId,
+  position,
+  onPrev,
+  onNext,
+  onClose,
+  children,
+}: RaceSheetProps) {
   const { t } = useTranslation("planning");
   const dialogRef = useModalA11y(onClose, true);
-  const touch = useRef<{ x: number; y: number } | null>(null);
-
-  const onTouchStart = (e: TouchEvent) => {
-    const p = e.touches[0];
-    touch.current = p ? { x: p.clientX, y: p.clientY } : null;
-  };
-  const onTouchEnd = (e: TouchEvent) => {
-    const start = touch.current;
-    touch.current = null;
-    const p = e.changedTouches[0];
-    if (!start || !p) return;
-    const dx = p.clientX - start.x;
-    const dy = p.clientY - start.y;
-    if (dy > SWIPE && Math.abs(dy) > Math.abs(dx)) onClose();
-    else if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(dy)) {
-      if (dx < 0) onNext?.();
-      else onPrev?.();
-    }
-  };
 
   return (
     <Portal>
@@ -62,39 +50,51 @@ export default function RaceSheet({
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className="absolute inset-x-0 bottom-0 flex h-[90dvh] flex-col rounded-t-cz border-t border-cz-border bg-cz-body"
+          className="absolute inset-x-0 bottom-0 flex h-[90dvh] flex-col rounded-t-cz border-t border-cz-border bg-cz-body pb-[env(safe-area-inset-bottom)]"
         >
-          <header className="shrink-0 border-b border-cz-border bg-cz-card px-2 pb-2 pt-1.5" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-            <div aria-hidden="true" className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-cz-3/40" />
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onPrev?.()}
-                disabled={!onPrev}
-                aria-label={t("sheet.prev")}
-                iconLeft={<ChevronLeftIcon size={16} aria-hidden="true" />}
-              />
-              <div className="min-w-0 flex-1 text-center">
-                <h2 className="break-words text-[15px] font-semibold leading-snug text-cz-1" data-testid="planning-sheet-title">
-                  <Link to={`/races/${raceId}`} className="-mb-2 inline-flex min-h-11 items-center justify-center px-2 underline-offset-2 hover:underline">{title}</Link>
-                </h2>
-                {position && <p className="font-data text-2xs tabular-nums text-cz-3">{position}</p>}
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onNext?.()}
-                disabled={!onNext}
-                aria-label={t("sheet.next")}
-                iconLeft={<ChevronRightIcon size={16} aria-hidden="true" />}
-              />
-              <Button variant="ghost" size="sm" onClick={onClose} aria-label={t("sheet.close")} iconLeft={<XIcon size={16} aria-hidden="true" />} />
-            </div>
-          </header>
+          <RaceNav
+            title={title}
+            raceId={raceId}
+            position={position}
+            onPrev={onPrev}
+            onNext={onNext}
+            onSwipeDown={onClose}
+            className="shrink-0 border-b border-cz-border bg-cz-card px-2 pb-2 pt-1.5"
+            handle={<div aria-hidden="true" className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-cz-3/40" />}
+            end={<Button variant="ghost" size="sm" onClick={onClose} aria-label={t("sheet.close")} iconLeft={<XIcon size={16} aria-hidden="true" />} />}
+          />
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">{children}</div>
         </div>
       </div>
     </Portal>
+  );
+}
+
+// Træk, fokus, Escape og rullelås ejes af den fælles del. `onClose` er en anmodning: siden spørger først
+// ved ugemte ændringer, og arket glider op igen imens.
+function RaceSheetFollowingFinger({ title, raceId, position, onPrev, onNext, onClose, children }: RaceSheetProps) {
+  const { t } = useTranslation("planning");
+  return (
+    <BottomSheet
+      label={title}
+      size="tall"
+      onClose={onClose}
+      onPrev={onPrev}
+      onNext={onNext}
+      testId="planning-race-sheet"
+      header={(
+        <RaceNav
+          inSheet
+          title={title}
+          raceId={raceId}
+          position={position}
+          onPrev={onPrev}
+          onNext={onNext}
+          end={<Button variant="ghost" size="sm" onClick={onClose} aria-label={t("sheet.close")} iconLeft={<XIcon size={16} aria-hidden="true" />} />}
+        />
+      )}
+    >
+      {children}
+    </BottomSheet>
   );
 }

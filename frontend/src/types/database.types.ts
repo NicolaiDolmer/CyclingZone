@@ -5049,6 +5049,8 @@ export type Database = {
       }
       races: {
         Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
           created_at: string | null
           edition_year: number | null
           engine_rules_revision: string | null
@@ -5070,6 +5072,8 @@ export type Database = {
           status: string | null
         }
         Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
           created_at?: string | null
           edition_year?: number | null
           engine_rules_revision?: string | null
@@ -5091,6 +5095,8 @@ export type Database = {
           status?: string | null
         }
         Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
           created_at?: string | null
           edition_year?: number | null
           engine_rules_revision?: string | null

@@ -37,6 +37,7 @@ import { ageBadgeKey, getRiderAge, seasonNumberFromReferenceYear } from "../lib/
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { getRiderMarketValue, getRiderSalary } from "../lib/marketValues.js";
 import RidersEmptyState from "../components/RidersEmptyState";
+import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
 import OnboardingTour from "../components/OnboardingTour";
 import WatchlistStar from "../components/WatchlistStar";
 import SavedFilters from "../components/filters/SavedFilters.tsx";
@@ -96,9 +97,18 @@ function initialFilterDefaults() {
   return filterDefaultsForViewport(mobile);
 }
 
-function ReputationValue({ rider, enabled, t }) {
+function ReputationValue({ rider, enabled, t, line = false }) {
   const value = riderReputationValue(rider, enabled);
   const bandKey = riderReputationBandKey(rider, enabled);
+  // Ejer 23/12: én linje i den færdige tabel. Ordet står før tallet, så tallene flugter i højre side.
+  if (line) {
+    return (
+      <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+        {enabled && bandKey && <span className="font-sans text-xs text-cz-3">{t(`table.${bandKey}`)}</span>}
+        <span className="text-cz-2 text-xs">{value == null ? "—" : Math.round(value)}</span>
+      </span>
+    );
+  }
   return (
     <span className="inline-flex flex-col items-end leading-tight">
       <span className="text-cz-2 font-mono text-xs">{value == null ? "—" : Math.round(value)}</span>
@@ -179,6 +189,7 @@ function AbilityLegend({ t, tRider }) {
 // #9329: den færdige tabel giver selv listen (`sortable`): alle viste kolonner med hele deres navn.
 function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, potentialSortOn, potentialLabel, sortable = null }) {
   const typeColumnLabel = useTypeColumnLabel(); // #6853: samme naturlige rolle-label som desktop
+  const { t: tTypes } = useTranslation("riderTypes");
   // Samme nøgler + rækkefølge som desktop-kolonnerne (RidersPage's `columns`).
   // Labels genbruger table.*-nøglerne; stat-options bruger de internationale
   // korte evne-labels (oversættes ikke, jf. #487).
@@ -189,6 +200,8 @@ function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, p
     { key: "team_id", label: t("table.team") },
     { key: "is_u25", label: t("table.badges") },
     { key: "primary_type", label: typeColumnLabel },
+    // Valgt på computeren og gemt: så har den også et navn her.
+    ...(sort === "best_role" ? [{ key: "best_role", label: tTypes("bestRole.label") }] : []),
     { key: "value", label: t("table.value") },
     ...(potentialSortOn ? [{ key: "potential", label: potentialLabel }] : []),
     { key: "salary", label: t("table.salary") },
@@ -250,7 +263,10 @@ export default function RidersPage() {
   // #9074: tabellen på den fælles TanStack-DataTable bag tanstack_table_9074 (off = som i dag).
   // G: motoren vælges, før rytterne tegnes, og skifter aldrig bagefter (EngineDataTable.tsx).
   // #9329: tabellens egen kontakt (table_rider_database_9329) går forud; slukket = som før.
-  const tableEngine = useTableEngine("rider_database", { shared: true });
+  // Ejer 20/12: telefonen har præcis dagens tabel, også med tabellens egen kontakt tændt.
+  const engine = useTableEngine("rider_database", { shared: true });
+  const tableEngine = isMobile && engine.standard ? { ...engine.before, standard: false } : engine;
+  const emptyStates = useEmptyStatesEnabled(); // #9447
   const standardOn = tableEngine.standard;
   const tanstackOn = tableEngine.on;
   // #9329 (ejer 17/12): telefonens skifter i den færdige tabel, Overblik eller Evner.
@@ -419,7 +435,7 @@ export default function RidersPage() {
     // (boardIdentity.calculateRiderStarScore) læser. Klient-grant findes allerede
     // (2026-06-10-riders-potentiale-column-privilege.sql grantede alt undtagen
     // potentiale), så ingen ny migration er nødvendig.
-    const riderSelect = "id, firstname, lastname, birthdate, salary, market_value, prize_earnings_bonus, current_production_value, is_u25, nationality_code, primary_type, secondary_type, popularity, reputation, team:team_id(id, name), pending_team:pending_team_id(id, name)";
+    const riderSelect = "id, firstname, lastname, birthdate, salary, contract_end_season, team_id, market_value, prize_earnings_bonus, current_production_value, is_u25, nationality_code, primary_type, secondary_type, popularity, reputation, team:team_id(id, name), pending_team:pending_team_id(id, name)";
     try {
       const { rows, count } = await fetchRidersPage(supabase, {
         filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear, roleOrder,
@@ -683,7 +699,7 @@ export default function RidersPage() {
       sortKey: "best_role",
       render: (r) => {
         const { role } = riderBestRole(r);
-        return role ? <span className="text-cz-2">{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
+        return role ? <span className="text-cz-2" title={tTypes("bestRole.title", { role: tTypes(`types.${role}`) })}>{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
       },
     }] : []),
     // #5292: keep value and the shared scout action beside rating, before
@@ -719,12 +735,13 @@ export default function RidersPage() {
       sortKey: "team_id",
       render: (r) => (
         <TeamCell
+          // Samme farve som i dag, men i fuld styrke, så ordet kan læses (kontrast 4,5).
+          {...(standardOn ? { freeClassName: "text-cz-accent-t text-xs" } : null)}
           team={r.team}
           freeLabel={t("table.teamFree")}
           pendingTeam={r.pending_team}
           pendingTitle={r.pending_team ? t("table.pendingTransfer", { team: r.pending_team.name }) : ""}
           stopPropagation
-          {...(standardOn ? { freeClassName: "text-cz-2 text-xs" } : null)}
         />
       ),
     },
@@ -797,7 +814,7 @@ export default function RidersPage() {
       header: t("table.salary"),
       sortKey: "salary",
       numeric: true,
-      render: (r) => <span className="text-cz-2">{formatNumber(getRiderSalary(r))}</span>,
+      render: (r) => <span className="text-cz-2">{formatNumber(getRiderSalary(r, seasonNumberFromReferenceYear(seasonYear)))}</span>,
     },
     // #3622: popularitet var kun synlig i bestyrelsen (star-score-blandingen,
     // boardIdentity.calculateRiderStarScore); den rå værdi (samme kolonne, 0-100)
@@ -813,7 +830,7 @@ export default function RidersPage() {
       sortKey: reputationOn ? "reputation" : "popularity",
       numeric: true,
       compact: true,
-      render: (r) => <ReputationValue rider={r} enabled={reputationOn} t={t} />,
+      render: (r) => <ReputationValue rider={r} enabled={reputationOn} t={t} line={standardOn} />,
     },
     // #9074: TanStack-tabellen får alle evne-kolonner og skjuler dem selv
     // (columnVisibility); den gamle tabel får kun de synlige.
@@ -869,7 +886,10 @@ export default function RidersPage() {
     <EmptyState
       icon={<BikeIcon size={26} aria-hidden="true" />}
       title={tCommon("controls.noFilterResults")}
-      action={<Button size="sm" onClick={onReset}>{tCommon("controls.clearFilters")}</Button>}
+      variant={emptyStates ? "line" : "card"}
+      framed={!emptyStates}
+      inTable
+      action={<Button size="sm" variant={emptyStates ? "secondary" : "primary"} onClick={onReset}>{tCommon("controls.clearFilters")}</Button>}
     />
   ) : null;
 

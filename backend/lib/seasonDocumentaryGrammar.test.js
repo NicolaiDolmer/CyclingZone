@@ -242,3 +242,11 @@ test("#8361: the Danish text has no English loanwords from the old draft", () =>
     }
   }
 });
+
+// #9957: facts kender kun køb. Et hold uden køb kan have solgt, så teksten må ikke
+// påstå, at truppen var den samme året igennem.
+test("#9957: no-signings sentence makes no claim about the squad staying the same", () => {
+  const doc = buildSeasonDocumentary({ ...FULL_FACTS, signings: [] }, CTX);
+  assert.doesNotMatch(doc.en[1], /squad/i);
+  assert.doesNotMatch(doc.da[1], /Truppen/i);
+});

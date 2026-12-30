@@ -465,6 +465,7 @@ test.describe("#5290 tactics calendar date", () => {
             { stage_number: 4, locked: false, scheduled_at: "2026-09-16T12:00:00Z" },
             { stage_number: 5, locked: false, scheduled_at: "2026-09-17T12:00:00Z" },
           ],
+          orders: [],
         });
       });
       await login(page);
@@ -602,7 +603,7 @@ test("taktik (#7332): enkeltstart viser kun Kør roligt, Normal og Alt ud", asyn
   await expect(visible(panel.getByRole("button", { name: /^Normal/ }))).toBeVisible();
   await panel.screenshot({ path: evidenceShotPath(`pr-screens/7332/itt-picker-${testInfo.project.name}.png`) });
   // Rider Two's gamle "Arbejd" staar som Kør roligt.
-  await expect(visible(panel.getByText("Standard: rytter. I dag: kør roligt."))).toBeVisible();
+  await expect(visible(panel.getByText("Standard: hjælper. I dag: kør roligt."))).toBeVisible();
   for (const label of ["Kør roligt", "Normal", "Alt ud"]) {
     await expect(visible(panel.getByRole("button", { name: new RegExp(`^${label}`) }))).toBeVisible();
   }

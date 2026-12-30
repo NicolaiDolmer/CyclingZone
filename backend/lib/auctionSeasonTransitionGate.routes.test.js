@@ -29,7 +29,9 @@ test("#5846 POST /auctions bruger den tilstandsbevidste grænse (fetchSeasonTran
   const block = routeBlock('router.post("/auctions", ');
   assert.match(block, /fetchSeasonTransitionBoundary\(supabase\)/);
   assert.match(block, /getAuctionSeasonBoundaryIssue\(calculatedEnd, seasonTransitionBoundary\)/);
-  assert.match(block, /errorCode:\s*"auction_end_crosses_season_transition"/);
+  // #8875: reglen og svaret bor i auctionSeasonChange8875.ts og er proevet dér.
+  assert.match(block, /boundaryIssue && await seasonChangeLimit\(supabase, rider\.id\)/);
+  assert.match(block, /if \(seasonLimit\)[\s\S]*seasonChangeLimitBody\(seasonLimit, boundaryText\)/);
 });
 
 test("#5846 POST /auctions/:id/bid har ingen sæsonskifte-gate (bud virker før, under og efter skiftet)", () => {
@@ -42,4 +44,10 @@ test("#5846 PATCH /auctions/:id/proxy har ingen sæsonskifte-gate (autobud virke
   const block = routeBlock('router.patch("/auctions/:id/proxy"');
   assert.doesNotMatch(block, SEASON_GATE);
   assert.doesNotMatch(block, /season_transition_planned_at/);
+});
+
+test("#8875 bud, autobud og ny auktion holder skiftet tilbage, til de er skrevet", () => {
+  for (const marker of ['router.post("/auctions", ', 'router.post("/auctions/:id/bid"', 'router.patch("/auctions/:id/proxy"']) {
+    assert.match(routeBlock(marker).split("\n")[0], /requireAuth, \w+, auctionsOpen8875, async/);
+  }
 });

@@ -50,3 +50,11 @@ test("buildSalaryFilterOr — frossen-grenen kræver salary.not.is.null (matcher
   const or = buildSalaryFilterOr({ max_salary: "100" });
   assert.ok(or.startsWith("and(salary.not.is.null,"));
 });
+
+test("med kendt sæson hører en udløbet kontrakt uden hold til skønnet, ikke til den gemte løn", () => {
+  const bound = Math.round(5000 / SALARY_RATE_PRODUCTION);
+  assert.equal(buildSalaryFilterOr({ max_salary: "5000" }, 6),
+    "and(salary.not.is.null,or(team_id.not.is.null,contract_end_season.gte.6),salary.lte.5000)," +
+    "and(or(salary.is.null,and(team_id.is.null,or(contract_end_season.is.null,contract_end_season.lt.6)))," +
+    `current_production_value.lte.${bound})`);
+});

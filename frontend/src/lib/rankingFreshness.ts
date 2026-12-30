@@ -7,8 +7,7 @@
 //  - Opslaget startes FOER tallene laeses og bruges kun, hvis svaret er
 //    kommet, naar tallene er hentet. Saa beskriver tidspunktet en tilstand,
 //    tallene mindst er lige saa nye som. Ellers vises ingen linje.
-//  - Klokkeslaettet vises i spillets tid (Europe/Copenhagen), som etapeplanen.
-import { RACE_TIMEZONE } from "./stageScheduleConfig.js";
+//  - Klokkeslaettet vises i spillerens egen tid, som alle klokkeslaet (#9090).
 
 /** Tidsstemplet linjen skal vise, eller null naar der ingen linje skal vaere. */
 export function updatedAtFromFreshness(body: unknown): string | null {
@@ -17,12 +16,12 @@ export function updatedAtFromFreshness(body: unknown): string | null {
   return Number.isNaN(Date.parse(value)) ? null : value;
 }
 
-/** Klokkeslaet (tt:mm) i spillets tidszone, "" hvis tidspunktet er ugyldigt. */
+/** Klokkeslaet (tt:mm) i spillerens egen tid, "" hvis tidspunktet er ugyldigt. */
 export function formatUpdatedAtTime(iso: string, locale: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   try {
-    return new Intl.DateTimeFormat(locale || "en", { timeZone: RACE_TIMEZONE, hour: "2-digit", minute: "2-digit" }).format(date);
+    return new Intl.DateTimeFormat(locale || "en", { hour: "2-digit", minute: "2-digit" }).format(date);
   } catch {
     return "";
   }

@@ -12,6 +12,7 @@ import { parseGapSeconds } from "../../../lib/raceLiveStandings.js";
 import type { RiderWhy } from "../../../lib/riderWhyModel.ts";
 import { RiderWhyButton, RiderWhyLine } from "../RiderWhy.tsx";
 import { Button, Flag, RiderLink, Section, Segmented, SkeletonLines } from "./ui.ts";
+import TacticsButton, { type TacticsAction } from "../TacticsButton9951.tsx";
 
 export interface CareerEvent { id: string | number; event_type: string; rider_id?: string | null; rider_name?: string | null; params?: { stageNumber?: number | null } | null }
 
@@ -73,7 +74,7 @@ export interface YourDayCardProps {
   loaded: boolean;
   myTeamId: string | null;
   careerEvents: CareerEvent[];
-  primaryAction: { label: string; onClick: () => void } | null;
+  primaryAction: TacticsAction | null;
   onOpenStandings: () => void;
   /** #7717: null = kontakten er slukket, kortet er uaendret. */
   why?: RowWhy | null;
@@ -158,7 +159,7 @@ export default function YourDayCard({ results, stageNumber, isStageRace, loaded,
         </>
       )}
       <div className="mt-4 flex flex-wrap gap-2.5 border-t border-cz-border pt-4">
-        {primaryAction && <Button variant="primary" size="sm" onClick={primaryAction.onClick}>{primaryAction.label}</Button>}
+        {primaryAction && <TacticsButton {...primaryAction} size="sm" />}
         <Button variant="secondary" size="sm" onClick={onOpenStandings}>{t("stagePageV2.cta.fullResult")}</Button>
       </div>
     </Section>

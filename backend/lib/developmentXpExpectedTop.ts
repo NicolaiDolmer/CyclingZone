@@ -12,7 +12,10 @@
 //   - standardkarrieren er assistentens plan for rytterens type på hver dato, uden
 //     træner, facilitet, Træn nu og dagsvariation. Tallet beskriver rytteren, ikke
 //     hans nuværende arbejdsgiver;
-//   - sæsonskiftet trækker de fysiske evner ned som motoren gør;
+//   - kun de datoer, der er tilbage af sæsonen, lægges til (#8810), så tallet ikke flytter sig
+//     med datoen;
+//   - sæsonskiftet trækker de fysiske evner ned som motoren gør, eller lidt ad gangen gennem
+//     sæsonen, når aldringen er gradvis (#8531);
 //   - topniveauet er den bedste rating, rytteren når undervejs. Den nuværende rating
 //     er med som udgangspunkt, så tallet aldrig ligger under den.
 // Samme fordeling som 10-sæsoners-kørslen (scripts/dev/tenSeasonSim6110.mjs), så
@@ -132,6 +135,9 @@ export interface ExpectedTopRider {
   ceiling?: number | null;
   /** Slid (spec 2026-11-20 §3), læst med xpWearOf. Udeladt = intet. */
   wear?: number | null;
+  /** Sæsonens forløb (seasonCourse8810.ts). Udeladt = hele sæsonen er tilbage, og faldet sker ved skiftet. */
+  seasonProgress?: number;
+  gradualAging?: boolean;
 }
 
 export interface ExpectedCareer {
@@ -185,10 +191,31 @@ export function expectedCareer(
   let topAge = age;
   const agingCfg = xpAgingConfig(params);
   const wear = xpWearOf(rider);
+  const gradual = rider.gradualAging === true;
+  const gone = Math.round(Math.max(0, Math.min(1, rider.seasonProgress ?? 0)) * career.datesPerSeason);
+  // Evnerne efter faldet ved alderen `newAge`, seedet som motoren.
+  // #6110 (ejervalg 19/11): samme aldring som sæsonskiftet under XP (talfilens `aging`).
+  const agedTo = (newAge: number) => developRiderSeasonV2(
+    { id: rider.id, primary_type: primaryType, potentiale: rider.potentiale, age: newAge },
+    state, newAge - 1, agingCfg ? { load: career.declineLoad, cfg: agingCfg } : { load: career.declineLoad },
+  ).next as Record<string, number>;
+  const notePeak = (a: number) => {
+    const rating = ratingOf(state, primaryType, secondaryType);
+    if (rating == null || rating <= top) return;
+    top = rating;
+    topAbilities = { ...state };
+    topAge = a;
+  };
   for (let a = age; a <= career.endAge; a++) {
+    // Gradvis aldring: sæsonens eget fald, jævnt over datoerne. De gåede datoers del er sket.
+    const falls = gradual
+      ? Object.entries(agedTo(a)).map(([ability, after]) => [ability, (Math.round(state[ability]) - after) / career.datesPerSeason] as const)
+        .filter(([, fall]) => fall > 0)
+      : [];
     const physical = xpPerDate({ potentiale: rider.potentiale, age: a }, params);
     const mental = xpPerDate({ potentiale: rider.potentiale, age: a, mental: true }, params);
-    for (let d = 0; d < career.datesPerSeason; d++) {
+    for (let d = a === age ? gone : 0; d < career.datesPerSeason; d++) {
+      for (const [ability, fall] of falls) state[ability] = Math.max(0, state[ability] - fall);
       // Samme afstandsfaktor som motorens tick (developmentXpTick): ud fra evnerne ved
       // datoens start. Ingen grænse pr. dato (G3a), som i motoren.
       const factor = xpDistanceFactor({
@@ -203,21 +230,14 @@ export function expectedCareer(
         bars[ability] = out.bar;
         state[ability] = out.level;
       }
+      // Falder evnerne gennem sæsonen, kan toppen ligge midt i den.
+      if (falls.length) notePeak(a);
     }
-    const rating = ratingOf(state, primaryType, secondaryType);
-    if (rating != null && rating > top) {
-      top = rating;
-      topAbilities = { ...state };
-      topAge = a;
-    }
-    // Sæsonskiftet: alderen i den nye sæson, seedet som motoren.
-    const dev = developRiderSeasonV2(
-      { id: rider.id, primary_type: primaryType, potentiale: rider.potentiale, age: a + 1 },
-      // #6110 (ejervalg 19/11): samme aldring som sæsonskiftet under XP (talfilens `aging`).
-      state, a, agingCfg ? { load: career.declineLoad, cfg: agingCfg } : { load: career.declineLoad },
-    );
-    state = { ...state, ...(dev.next as Record<string, number>) };
+    notePeak(a);
+    // Sæsonskiftet: alderen i den nye sæson.
+    if (!gradual) state = { ...state, ...agedTo(a + 1) };
   }
+  if (gradual) topAbilities = Object.fromEntries(Object.entries(topAbilities).map(([ability, level]) => [ability, Math.round(level)]));
   return { rating: top, ratingNow, abilities: topAbilities, atAge: topAge };
 }
 

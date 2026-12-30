@@ -68,7 +68,7 @@ test("kolonne-knappen viser tabel-ikon + N/M og åbner et ark", () => {
 
 test("søg er ikon på telefon og felt på computer", () => {
   assert.match(src, /sm:hidden/);
-  assert.match(src, /hidden w-48 flex-none sm:block/);
+  assert.match(src, /relative hidden sm:block \$\{search\.wide \? "w-60 min-w-48 shrink" : "w-48 flex-none"\}/);
 });
 
 test("DataTable bruger titellinjen i tabellens ramme og dropper chip-rækken på mobil", () => {

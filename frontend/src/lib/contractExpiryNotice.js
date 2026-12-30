@@ -14,6 +14,8 @@
 // samtidig en anden rytter forlod det (fx forlænget kontrakt) — samme COUNT,
 // forskelligt SET. Sættet er den mindste struktur der er korrekt i begge
 // retninger (ny rytter tilføjet ELLER fjernet fra vinduet).
+import { isContractExpiringAtTransition } from "./riderAge.js";
+
 const DISMISS_KEY_PREFIX = "cz-dashboard-contract-expiry-dismissed-";
 
 export function contractExpiryDismissKey(teamId, seasonNumber) {
@@ -47,6 +49,14 @@ export function writeContractExpiryDismissed(teamId, seasonNumber, riderIds) {
   } catch {
     /* private mode / storage afvist — ignorer, lukningen er stadig anvendt i UI-state */
   }
+}
+
+/**
+ * Rytterne, beskeden handler om. #9785: alle trupper tæller, for skiftet slipper også U23, juniorer
+ * og akademiryttere fri (#5864). En solgt rytter følger med til køberen og slippes ikke fri (#9258).
+ */
+export function ridersExpiringAtTransition(riders, activeSeasonNumber) {
+  return riders.filter((r) => !r.pending_team_id && isContractExpiringAtTransition(r.contract_end_season, activeSeasonNumber));
 }
 
 /**

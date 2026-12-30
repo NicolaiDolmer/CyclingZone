@@ -20,7 +20,7 @@
 // LIVE er deterministisk afspilning (scheduled_at + forløbet tid), ikke realtime
 // — issue-kontrakten forbyder websockets i v1. Et minut-tick driver både
 // nedtælling og afspilnings-position.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
@@ -38,7 +38,7 @@ import { useStageTimeline } from "../hooks/useStageTimeline.js";
 import { useRiderNames } from "../hooks/useRiderNames.js";
 import { collectRiderIds, describeEvent } from "../lib/stageTimelineFilm.js";
 import { honestTimelineEvents } from "../lib/stageTimelineKmSpan.ts";
-import { RACE_TIMEZONE, formatCountdown } from "../lib/stageScheduleConfig.js";
+import { formatCountdown } from "../lib/stageScheduleConfig.js";
 import { applySeniorSquadFilter, withActiveSeniorPools } from "../lib/seniorScope.ts";
 import { isSquadSelectionMissing } from "../lib/raceSquadSelectionStatus.js";
 import { divisionLabel } from "../lib/divisionLabel.ts"; // #6514/#9447: "Division 2 A", ingen lang tankestreg
@@ -51,6 +51,11 @@ import {
   stagePodium,
 } from "../lib/raceCentre.js";
 import { planRaceResultQueries, raceStageResultRows } from "../lib/raceWinnerResultType.ts";
+import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { useRaceCentreV2Enabled } from "../components/race/centre/raceCentreV2Flag.ts";
+
+// #9723: den nye side ligger i sin egen fil og hentes kun med kontakten race_centre_v2_9723.
+const RaceCentreV2 = lazyWithRetry(() => import("../components/race/centre/RaceCentreV2.tsx"));
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -94,7 +99,7 @@ function LiveFilmLine({ card, nowMs, riderNameById, children }) {
   return children(described ? { ...described, km: event.km, kmSpan: event.km_span } : null);
 }
 
-export default function RaceCentrePage() {
+function RaceCentreClassic() {
   // races-namespacet bærer løbs-taksonomien OG film-event-teksterne (#3859),
   // som Race Centre genbruger ordret — ingen parallel oversættelse.
   const { t } = useTranslation("races");
@@ -295,7 +300,6 @@ export default function RaceCentrePage() {
     const common = {
       card,
       t,
-      timeZone: RACE_TIMEZONE,
       playbackPercent,
       countdownLabel: formatCountdown(card.scheduledMs, nowMs, t),
       selection,
@@ -358,5 +362,21 @@ export default function RaceCentrePage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function RaceCentrePage() {
+  const { t } = useTranslation("races");
+  const v2 = useRaceCentreV2Enabled();
+  if (!v2) return <RaceCentreClassic />;
+  return (
+    <Suspense fallback={(
+      <div className="mx-auto w-full max-w-[1600px] pb-16">
+        <PageHeader title={t("raceCentre.title")} subtitle={t("raceCentre.subtitle")} />
+        <PageLoader />
+      </div>
+    )}>
+      <RaceCentreV2 />
+    </Suspense>
   );
 }

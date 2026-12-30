@@ -59,6 +59,7 @@ export const FlagIcon: AnyComponent = ui.FlagIcon as any;
 // Handlinger-menuen (#7535 variant B): spillets egen menu, portal og stroke-ikoner.
 export const TeamIcon: AnyComponent = ui.TeamIcon as any;
 export const XIcon: AnyComponent = ui.XIcon as any;
+export const StarIcon: AnyComponent = ui.StarIcon as any;
 export const AlertTriangleIcon: AnyComponent = ui.AlertTriangleIcon as any;
 export const Menu: AnyComponent = ui.Menu as any;
 export const MenuItem: AnyComponent = ui.MenuItem as any;
@@ -103,3 +104,6 @@ export const rememberSelectionDraft: (raceId: string, sel: unknown) => void = re
 export const readSelectionDraft: (raceId: string) => unknown = readSelectionDraftBase as any;
 export const forgetSelectionDraft: (raceId: string) => void = forgetSelectionDraftBase as any;
 export const reconcileSelectionDraft: (draft: unknown, riders: unknown) => any = reconcileSelectionDraftBase as any;
+
+/** Pil til forrige/naeste (#8419): ogsaa slukket fanger den klikket, saa hurtige klik aldrig rammer linjen bagved. */
+export const STEP_ARROW = "disabled:!pointer-events-auto disabled:cursor-not-allowed disabled:hover:!border-cz-border";

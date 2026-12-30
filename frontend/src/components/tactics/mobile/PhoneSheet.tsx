@@ -5,6 +5,8 @@
 // skal lukkes for at nå den næste.
 import { useRef, type ReactNode, type TouchEvent } from "react";
 import { Portal as PortalJs, XIcon as XIconJs, ChevronLeftIcon as ChevronLeftIconJs, ChevronRightIcon as ChevronRightIconJs } from "../../ui/index.js";
+import { BottomSheet } from "../../ui/overlay/Sheet.tsx";
+import { usePhoneNavAtOpen } from "../../../lib/usePhoneNavAtOpen.ts";
 import { useModalA11y as useModalA11yJs } from "../../../hooks/useModalA11y.js";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
@@ -33,7 +35,12 @@ export interface PhoneSheetProps {
   children: ReactNode;
 }
 
-export default function PhoneSheet({ label, heading, onClose, closeLabel, nav = null, footer = null, testId, children }: PhoneSheetProps) {
+/** #8737: følger fingeren bag phone_nav_9465; slukket er arket som før. */
+export default function PhoneSheet(props: PhoneSheetProps) {
+  return usePhoneNavAtOpen() ? <PhoneSheetFollowingFinger {...props} /> : <PhoneSheetFixed {...props} />;
+}
+
+function PhoneSheetFixed({ label, heading, onClose, closeLabel, nav = null, footer = null, testId, children }: PhoneSheetProps) {
   const dialogRef = useModalA11y(onClose, true);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const onTouchStart = (e: TouchEvent) => {
@@ -87,5 +94,39 @@ export default function PhoneSheet({ label, heading, onClose, closeLabel, nav = 
         </div>
       </div>
     </Portal>
+  );
+}
+
+// Træk, fokus, Escape, højde og bundstreg ejes af den fælles del (ui/overlay/Sheet.tsx).
+function PhoneSheetFollowingFinger({ label, heading, onClose, closeLabel, nav = null, footer = null, testId, children }: PhoneSheetProps) {
+  return (
+    <BottomSheet
+      label={label}
+      onClose={onClose}
+      onPrev={nav?.onPrev}
+      onNext={nav?.onNext}
+      footer={footer}
+      testId={testId}
+      header={(
+        <div className="flex items-center gap-2">
+          {nav && (
+            <button type="button" className={ICON_BUTTON} aria-label={nav.prevLabel} disabled={!nav.onPrev} onClick={() => nav.onPrev?.()}>
+              <ChevronLeftIcon size={16} aria-hidden="true" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1 text-center">{heading}</div>
+          {nav && (
+            <button type="button" className={ICON_BUTTON} aria-label={nav.nextLabel} disabled={!nav.onNext} onClick={() => nav.onNext?.()}>
+              <ChevronRightIcon size={16} aria-hidden="true" />
+            </button>
+          )}
+          <button type="button" className={`${ICON_BUTTON} border-transparent bg-transparent`} aria-label={closeLabel} onClick={onClose}>
+            <XIcon size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    >
+      {children}
+    </BottomSheet>
   );
 }

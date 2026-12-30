@@ -209,7 +209,13 @@ test.describe("computer", () => {
     await openTeamProfile(page, true);
     const open = page.getByTestId("table-columns-open");
     const label = open.getByText("Kolonner", { exact: true });
-    await expect.poll(async () => (await label.boundingBox())?.width ?? 0).toBeGreaterThan(20);
+    // Som i de andre tabeller: ikonet og tallene ses, ordet er til skærmlæseren.
+    await expect(open).toHaveAccessibleName(/^Kolonner/);
+    expect((await label.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+    // Ejer 23/12: kun flaget. Landets navn er flagets titel og billedtekst.
+    const flagCell = page.locator("tbody tr").first().locator("td").first();
+    await expect(flagCell).toHaveText("");
+    await expect(flagCell.getByRole("img")).toHaveAttribute("title", /\p{L}{4,}/u);
     const total = (await headerTexts(page)).length;
     expect(total).toBe(6 + ABILITY_KEYS.length);
     await expect(open).toContainText(`${total}/${total}`);

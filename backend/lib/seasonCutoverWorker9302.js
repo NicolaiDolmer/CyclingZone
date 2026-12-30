@@ -6,6 +6,8 @@ import { saleEscrowTransitionGuard } from './saleEscrowView6181.js';
 import { ensureSeasonStandings } from './seasonStandingsBootstrap.js';
 import { processSeasonEnd, updateStandings } from './economyEngine.js';
 
+const AUCTION_WAIT = 'Season cutover is waiting for auction settlement';
+
 async function rpc(supabase, name, args) {
   const { data, error } = await supabase.rpc(name, args);
   if (error) {
@@ -17,8 +19,25 @@ async function rpc(supabase, name, args) {
   return data;
 }
 
+/**
+ * #8875: a bid or a settlement in progress is done within moments, but on a busy evening there may
+ * be a new one at every minute's check. So the claim is tried again for a few seconds.
+ */
+async function claimWhenAuctionsAreStill(claim, wait) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await claim();
+    } catch (error) {
+      if (!String(error.message).startsWith(AUCTION_WAIT)) throw error;
+      if (attempt === 20) throw blocked('Auktioner er ved at blive gjort op', 'season_end_incomplete', ['auctions']);
+      await wait(500);
+    }
+  }
+}
+
 /** Run preparation with the same source, destination and persistent claim on retry. */
-export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, now, clock, beforeTransitionWrites, work }) {
+export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, now, clock, beforeTransitionWrites, work,
+  wait = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
   const pair = { p_from_season_id: fromSeason.id, p_to_season_id: toSeason.id };
   const existing = await rpc(supabase, 'read_season_cutover_preparation', pair);
   if (existing?.finalization_completed_at) return { status: 'already_published', from_season_id: fromSeason.id, to_season_id: toSeason.id };
@@ -69,7 +88,7 @@ export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, 
   const mark = phase => rpc(supabase, 'record_season_cutover_progress', {
     ...identity, p_phase: phase, p_now: clock().toISOString(),
   });
-  const progress = await claim();
+  const progress = await claimWhenAuctionsAreStill(claim, wait);
   if (progress?.status === 'busy' || progress?.status === 'already_published') return progress;
   if (progress?.status !== 'claimed') throw new Error('Invalid season cutover claim response');
 

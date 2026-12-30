@@ -21,9 +21,9 @@ export function lensShowsMatrix(lens: SeasonLens): boolean {
   return lens === "entries" || lens === "load";
 }
 
-/** "Kun problemer" handler om udtagelserne, saa knappen hoerer til de to matrix-linser. */
+/** "Kun problemer" handler om udtagelserne: alle linser undtagen Form viser dem. */
 export function lensUsesProblemsFilter(lens: SeasonLens): boolean {
-  return lensShowsMatrix(lens);
+  return lens !== "form";
 }
 
 /** Matrixens egen linse for en matrix-linse ("entries" er standard for de andre). */
@@ -52,6 +52,8 @@ export interface RouteGridRace {
   id: string;
   name: string;
   gameDayStart?: number | null;
+  gameDayEnd?: number | null;
+  raceClass?: string | null;
   demandVector?: Record<string, number> | null;
   withdrawn?: boolean;
   didNotStart?: boolean;
@@ -145,9 +147,42 @@ export function activeSeasonNumber(seasons: SeasonOption[] | null | undefined): 
   return (seasons || []).find((s) => s.status === "active")?.number ?? null;
 }
 
+/**
+ * Saesonmenuen (ejer 24/12): alle saesoner, den nyeste foerst, med den tekst hver af dem skal have. Peger adressen
+ * paa en saeson, der ikke er oprettet, staar den ogsaa i menuen, saa menuen aldrig viser en anden end siden.
+ */
+export type SeasonMenuKind = "current" | "upcoming" | "previous" | "other";
+export function seasonMenu(seasons: SeasonOption[] | null | undefined, active: number | null, current: number | null): Array<{ number: number; kind: SeasonMenuKind }> {
+  const numbers = new Set((seasons || []).map((s) => s.number));
+  if (current != null) numbers.add(current);
+  const kindOf = (n: number): SeasonMenuKind => {
+    if (active == null || !(seasons || []).some((s) => s.number === n)) return "other";
+    if (n === active) return "current";
+    if (n > active) return "upcoming";
+    return n === active - 1 ? "previous" : "other";
+  };
+  return [...numbers].sort((a, b) => b - a).map((number) => ({ number, kind: kindOf(number) }));
+}
+
 /** Saesonen der vises: et eksplicit valg, ellers den aktive. */
 export function viewedSeason(choice: number | null, seasons: SeasonOption[] | null | undefined): number | null {
   return choice ?? activeSeasonNumber(seasons);
+}
+
+/** Datoen for holdets foerste loeb i saesonen, eller null, mens kalenderen mangler. */
+export function firstRaceDate(races: Array<{ gameDayStart?: number | null }>, dayDates: Array<{ gameDay: number; date: string }>): string | null {
+  const days = races.map((r) => r.gameDayStart).filter((d): d is number => typeof d === "number");
+  if (!days.length) return null;
+  const first = Math.min(...days);
+  return dayDates.find((d) => d.gameDay === first)?.date ?? null;
+}
+
+/** Datoen for holdets sidste loebsdag i saesonen, eller null, mens kalenderen mangler. */
+export function lastRaceDate(races: Array<{ gameDayEnd?: number | null }>, dayDates: Array<{ gameDay: number; date: string }>): string | null {
+  const days = races.map((r) => r.gameDayEnd).filter((d): d is number => typeof d === "number");
+  if (!days.length) return null;
+  const last = Math.max(...days);
+  return dayDates.find((d) => d.gameDay === last)?.date ?? null;
 }
 
 interface MatrixColumnLike {
@@ -185,11 +220,12 @@ export function firstRaceFromToday(
 }
 
 /**
- * #8848 (TASTE P11, én sandhed): linjen under matrixen maa ikke sige "Ingen problemer", mens
- * sidehovedet melder loeb uden fuld trup. Siden giver sit eget tal (samme regel som sidehovedet),
- * og linjen naevner begge dele. `needSquad` undefined = den gamle side, uaendret.
+ * #8848 (TASTE P11, én sandhed): linjen under matrixen maa ikke sige "Ingen problemer", mens den viste saeson
+ * har loeb uden fuld trup. Tallet er alle kommende loeb i saesonen (tidslinjens regel), og linjen naevner begge
+ * dele. `needSquad` undefined = den gamle side, uaendret; null = saesonen kan kun ses, saa linjen er tom.
  */
-export function matrixFooterParts(conflicts: number, needSquad: number | undefined): Array<"needSquad" | "problems"> | "none" {
+export function matrixFooterParts(conflicts: number, needSquad: number | null | undefined): Array<"needSquad" | "problems"> | "none" | "hidden" {
+  if (needSquad === null) return "hidden";
   const parts: Array<"needSquad" | "problems"> = [];
   if ((needSquad ?? 0) > 0) parts.push("needSquad");
   if (conflicts > 0) parts.push("problems");

@@ -59,6 +59,11 @@ export const CONTROLS = Object.freeze({
       WHERE t.balance - b.balance <> COALESCE(f.total, 0)`,
   K07: `SELECT count(*) FROM (SELECT 1 FROM ${NEW_FINANCE} n GROUP BY team_id, type, reason_code, season_id, related_loan_id, related_entity_type, related_entity_id, description, amount HAVING count(*) > 1) x`,
   K08: `SELECT count(*) FROM (SELECT rider_id FROM rider_development_log WHERE season_number = 7 GROUP BY 1 HAVING count(*) > 1) x`,
+  // No automatic loans for wages (owner 24/12): the balance goes below zero instead. Yes or no, never how many.
+  // Such wages never mark a team either: only the debt ceiling does, and the old streak column is left alone.
+  K09: `SELECT (EXISTS (SELECT 1 FROM ${NEW_FINANCE} n WHERE n.type = 'emergency_loan')
+      OR EXISTS (SELECT 1 FROM teams t JOIN rehearsal.teams_before b ON b.id = t.id WHERE NOT t.is_ai AND (t.emergency_loan_streak IS DISTINCT FROM b.emergency_loan_streak
+        OR (t.transfer_frozen AND NOT COALESCE(b.transfer_frozen, false) AND COALESCE(t.debt_breach_streak, 0) = 0))))::int`,
 });
 
 // One made-up breach per control that is easy to break. A control that stays green is no control.

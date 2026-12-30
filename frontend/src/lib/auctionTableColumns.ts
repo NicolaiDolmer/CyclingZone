@@ -26,14 +26,17 @@ export function auctionPhoneOrder(selected = readMobileColumnKeys(LEGACY_AUCTION
     .filter(c => c.key !== "action")
     .map(({ key }) => key === "ratingPotential" ? "rating" : key === "bidTime" ? "highestBid" : key);
 }
-const defaultAbilities = new Set(["climbing", "tempo", "punch"]);
+// Ejer 26/12: alle evner vises fra start, som i dag. Før var det kun disse tre, så et valg, en
+// spiller gemte dengang, læses stadig sådan (`wasHidden`).
+const firstAbilities = new Set(["climbing", "tempo", "punch"]);
 
 const columns = {
   nation: { slot: "nation", group: "rider", sortKey: "nationality_code" },
   name: { slot: "name", group: "rider" },
   watch: { slot: "watch", group: "rider", phoneColumn: false },
-  age: { slot: "age", group: "rider" },
-  status: { group: "rider" },
+  // Ejer 23/12: alderen ses først, og mærkerne (FLASH, U25) lige efter potentialet, også i et smalt vindue.
+  age: { slot: "age", place: "watch", group: "rider" },
+  status: { place: "type", group: "rider" },
   // Equal slots keep the price and its status adjacent in the default order.
   highestBid: { slot: "status", group: "auction" },
   bidStatus: { slot: "status", group: "auction", phoneColumn: false },
@@ -41,6 +44,7 @@ const columns = {
   seller: { group: "auction" },
   bid: { group: "auction", locked: true },
   rating: { slot: "rating", group: "level" },
+  best_role: { slot: "best_role", group: "level", phoneColumn: false },
   potential: { slot: "potential", group: "level", phoneColumn: false },
   value: { slot: "value", group: "economy" },
   salary: { slot: "salary", group: "economy" },
@@ -53,7 +57,7 @@ export function standardAuctionColumns(source: StandardColumn[]): StandardColumn
     ...col,
     sheetLabel: col.mobileLabel ?? col.header,
     ...(columns[col.key as keyof typeof columns] ?? {
-      slot: "abilities", group: "abilities", phoneHeader: col.mobileLabel, defaultHidden: !defaultAbilities.has(col.key),
+      slot: "abilities", group: "abilities", phoneHeader: col.mobileLabel, wasHidden: !firstAbilities.has(col.key),
     }),
   }));
 }

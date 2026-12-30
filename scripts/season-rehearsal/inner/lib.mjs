@@ -55,12 +55,12 @@ export function rememberErrors(baseFetch) {
   };
 }
 
-/** The same client the scheduler in production uses, against the local API. */
-export async function openGame() {
+/** The same client the scheduler in production uses, against the local API. `guard` may refuse some of its calls. */
+export async function openGame(guard = (fetch) => fetch) {
   const { createClient } = await import(fromBackend.resolve('@supabase/supabase-js'));
   const { createSupabaseFetchWithRetry } = await import('/app/backend/lib/supabaseFetchRetry.js');
   return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: createSupabaseFetchWithRetry(rememberErrors(globalThis.fetch)) },
+    auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: guard(createSupabaseFetchWithRetry(rememberErrors(globalThis.fetch))) },
   });
 }
 

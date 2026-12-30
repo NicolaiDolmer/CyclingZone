@@ -5,7 +5,7 @@
 //      IKKE her — modulet er rene funktioner uden DB-adgang).
 //   2. Clamp: ±5 point pr. weekend (WEEKEND_SATISFACTION_CLAMP). En enkelt
 //      katastrofe-weekend kan aldrig alene udløse hårde konsekvenser.
-//   3. Hårde konsekvens-lag (salary cap → signing-restriktion → tvangssalg →
+//   3. Hårde konsekvens-lag (salary cap → signing-restriktion →
 //      pullout) trigges KUN ved checkpoints: mid-season + sæson-slut
 //      (getConsequenceCheckpoint). Den bløde genforhandlings-trigger (<50,
 //      boardMidSeason.js) fortsætter uændret.

@@ -26,6 +26,11 @@ on:
       - 'frontend/package-lock.json'
       - 'marketing/package-lock.json'
       - '.github/workflows/prod-dependency-audit.yml'
+      # #9040: de tre steder, Node-versionen er laast, og kontrollen selv.
+      - 'backend/package.json'
+      - 'backend/Dockerfile.ghcr'
+      - '.github/workflows/season-cutover-rehearsal.yml'
+      - 'scripts/check-node-security-release.mjs'
   workflow_dispatch:
 
 permissions:
@@ -37,6 +42,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # #9040: npm audit ser kun pakker. Dette job melder, naar den laaste
+  # Node-version mangler en sikkerhedsudgivelse. En netvaerksfejl giver kun en
+  # advarsel; et ulaeseligt svar er roedt (#4463).
+  node-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Compare the pinned Node.js version with nodejs.org
+        id: node
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/check-node-security-release.mjs "$RUNNER_TEMP"
+
+      - name: Opret eller opdater issue ved en ny sikkerhedsudgivelse
+        if: failure() && steps.node.outputs.status == 'outdated'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TITLE=$(cat "$RUNNER_TEMP/node-release-title.txt")
+          EXISTING=$(gh issue list --state open --label node-security-release --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue edit "$EXISTING" --title "$TITLE" --body-file "$RUNNER_TEMP/node-release-body.md"
+          else
+            gh label create node-security-release --color B60205 --description "Ny sikkerhedsudgivelse af Node.js (#9040)" 2>/dev/null || true
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/node-release-body.md" \
+              --label node-security-release --label security --label priority:high --label claude:todo
+          fi
+
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10

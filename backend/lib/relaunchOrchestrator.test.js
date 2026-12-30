@@ -28,7 +28,7 @@ function makeDeps(order) {
     // #1688: clear FØR fyld (begge kaldes med options-objekt, ikke (supabase, opts)) —
     // egne stubs så call-order-asserten ser dem.
     clearAllAiTeams: async () => { order.push({ name: "clearAiTeams" }); return { teams: 1 }; },
-    generateAndAllocateAiTeams: async () => { order.push({ name: "aiTeams" }); return { created: 72, removed: 0, pools: [] }; },
+    generateAndAllocateAiTeams: async (opts = {}) => { order.push({ name: "aiTeams", openingSeasonNumber: opts.openingSeasonNumber }); return { created: 72, removed: 0, pools: [] }; },
     seedSeasonZero: async (_s, opts = {}) => { order.push({ name: "seedSeason0", dryRun: opts.dryRun }); return { seasonId: computeSeasonUuid(0) }; },
     // transitionToNextSeason returnerer { ok, plan, log }; orchestrator udvinder den nye
     // sæson-id fra plan.to_season.id til kalender-materialiseringen.
@@ -70,6 +70,7 @@ test("runRelaunchSeason1 (apply): kalder reset + seedSeason0 + transition i korr
     "retire", "reset", "population", "physiology", "types", "baseValue", "allocation",
     "leaguePools", "clearAiTeams", "aiTeams", "seedSeason0", "transition", "calendar", "unlockBoard", "contracts", "founder",
   ]);
+  assert.equal(order.find((o) => o.name === "aiTeams").openingSeasonNumber, 1, "#9808: alder efter sæson 1");
 });
 
 // #1680: bestyrelsen skal være låst OP fra start i sæson 1. Apply-stien flipper

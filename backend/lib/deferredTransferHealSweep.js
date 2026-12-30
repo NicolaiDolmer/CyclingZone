@@ -53,7 +53,7 @@ export async function runDeferredTransferHealSweep({
   const parked = await fetchAllRows(() =>
     supabase
       .from("riders")
-      .select("id, firstname, lastname, pending_team_id")
+      .select("id, firstname, lastname, pending_team_id, squad")
       .not("pending_team_id", "is", null)
       .order("id")
   );

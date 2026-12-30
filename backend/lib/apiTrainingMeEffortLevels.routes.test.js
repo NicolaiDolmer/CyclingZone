@@ -22,7 +22,7 @@ function trainingMeHandler() {
 
 test("#8541 GET /training/me laeser training_effort_levels med samme funktion som motoren", () => {
   assert.match(apiSource, /import \{[^}]*\bisTrainingEffortLevelsEnabled\b[^}]*\} from "\.\.\/lib\/trainingEffortLevels\.js"/);
-  assert.match(trainingMeHandler(), /isTrainingEffortLevelsEnabled\(supabase\)/);
+  assert.match(trainingMeHandler(), /isTrainingEffortLevelsEnabled\(db\)/);
 });
 
 test("#8541 feltet sendes kun som true og udelades helt med kontakten off", () => {
@@ -32,6 +32,13 @@ test("#8541 feltet sendes kun som true og udelades helt med kontakten off", () =
 });
 
 test("#8541 klienterne laeser netop feltet `effortLevels` fra traeningssvaret", () => {
-  const useTraining = readFileSync(resolve(__dirname, "../../frontend/src/lib/useTraining.js"), "utf8");
-  assert.match(useTraining, /\(data\)\.effortLevels === true/);
+  const view = readFileSync(resolve(__dirname, "../../frontend/src/lib/trainingView.ts"), "utf8");
+  assert.match(view, /\beffortLevels: data\.effortLevels === true\b/);
+});
+
+test("#9173 GET /training/me sender også risikoen ved hård træning, for dagens valg kan være et andet end det faste", () => {
+  const handler = trainingMeHandler();
+  assert.match(handler, /const riskAt = \(intensity\) => \(outlook && fatigue == null \? null : injuryRisk\(\{ intensity, fatigue: Number\(fatigue \?\? 0\) \}\)\);/);
+  assert.match(handler, /risk: riskAt\(program\.intensity\),/);
+  assert.match(handler, /risk_hard: riskAt\("hard"\),/);
 });

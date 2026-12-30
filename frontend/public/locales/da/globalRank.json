@@ -13,6 +13,8 @@
   "searchPlaceholder": "Søg hold...",
   "noMatch": "Ingen hold matcher din søgning",
   "noData": "Ingen Global Rank-data endnu",
+  "thRank": "Plads",
+  "thChange": "Ændring",
   "thTeam": "Manager & hold",
   "thDivision": "Division",
   "thScore": "Point",

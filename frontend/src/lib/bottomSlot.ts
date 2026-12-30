@@ -11,9 +11,9 @@
 // Nu registrerer hver flade sit ØNSKE om bundkanten her, og kun én ad gangen får
 // den. Prioriteten er fast og ejer-beskrevet i #5440:
 //
-//   samtykke > release > NPS
+//   telefonens åbne menu > samtykke > release > NPS
 //
-// Samtykke er en juridisk beslutning og ejer kanten alene. Release-banneret er
+// Samtykke er en juridisk beslutning og ejer kanten alene, når menuen er lukket. Release-banneret er
 // spillerens eneste synlige udvej når appen IKKE må genindlæse af sig selv, så
 // det slår en frivillig spørgeskema-bar. Står to krav med samme prioritet (fx to
 // monterede NPS-flader), vinder det der kom først, så baren ikke skifter plads.
@@ -30,6 +30,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 export const BOTTOM_SLOT_PRIORITY = Object.freeze({
+  // #9465 (ejer 23/12): telefonens åbne menu dækker hele skærmen, så ingen bjælke
+  // må tegne oven på den. Menuen tegner ikke selv i kanten, den holder den fri.
+  menu: 4,
   consent: 3,
   release: 2,
   nps: 1,

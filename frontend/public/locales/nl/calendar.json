@@ -9,7 +9,8 @@
   },
   "seasonMenu": {
     "label": "Seizoen",
-    "option": "S{number}"
+    "option": "S{number}",
+    "optionLong": "Seizoen {number}"
   },
   "notGenerated": {
     "title": "De kalender van seizoen {number} is nog niet klaar",
@@ -46,13 +47,13 @@
     "cancelled": "Geannuleerd"
   },
   "weekday": {
-    "mon": "MA",
-    "tue": "DI",
-    "wed": "WO",
-    "thu": "DO",
-    "fri": "VR",
-    "sat": "ZA",
-    "sun": "ZO"
+    "mon": "Ma",
+    "tue": "Di",
+    "wed": "Wo",
+    "thu": "Do",
+    "fri": "Vr",
+    "sat": "Za",
+    "sun": "Zo"
   },
   "today": "Vandaag",
   "legend": {

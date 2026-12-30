@@ -192,7 +192,7 @@
   "tour": {
     "balance": {
       "title": "Ton solde et ta trésorerie",
-      "body": "Le solde évolue avec le sponsor (revenu en début de saison), les salaires (payés au début de la saison suivante, une fois le sponsor arrivé), les transferts et les gains (en continu). Les chiffres rouges signifient un solde négatif, et le mécanisme d'emprunt d'urgence se déclenche au début de la saison suivante si le sponsor et le solde ne couvrent pas les salaires et les intérêts."
+      "body": "Le solde évolue avec le sponsor (revenu en début de saison), les salaires (payés au début de la saison suivante, une fois le sponsor arrivé), les transferts et les gains (en continu). Les chiffres rouges signifient un solde négatif."
     },
     "debtCeiling": {
       "title": "Plafond de dette par division",

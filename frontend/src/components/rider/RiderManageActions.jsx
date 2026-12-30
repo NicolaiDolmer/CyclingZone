@@ -25,6 +25,7 @@ import { resolveApiError } from "../../lib/apiError.js";
 import { getRiderAge } from "../../lib/riderAge.js";
 import { currentSquadOf, hasMoveTarget } from "../../lib/squadTarget.ts"; // #5748
 import { fetchRiderQuote, postRiderContractAction } from "../../lib/riderContractActions.js";
+import { useTabSeen } from "../../lib/whenTabVisible.ts"; // #9369
 import { extendCapGate } from "../../lib/extendCapGate.js";
 import { useAcademy } from "../../lib/useAcademy.js";
 import { reportActionFailure } from "../../lib/actionTelemetry.js";
@@ -131,6 +132,8 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
   // knappens disabled-state.
   const [extendCapped, setExtendCapped] = useState(false);
   const [extendCapSeason, setExtendCapSeason] = useState(null);
+  // #8875: kontrakten udløb, mens han lå på auktion hen over sæsonskiftet. Så er der ingen knap.
+  const [extendImpossible, setExtendImpossible] = useState(false);
   // #3186: Sentry CYCLINGZONE-45 blev ved med at logge afviste rider_extend_quote-
   // kald EFTER #3164 gik live (5 af 10 hændelser lå EFTER PR #3169, spredt over
   // 3 dage, alle mobil Safari). Root cause: knappen startede ENABLED mens det
@@ -187,6 +190,8 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
   // det #3186 fandt stadig blev udnyttet (mobilnet, hurtige tryk). Rammer
   // IKKE-kappede ryttere cacher vi tilbuddet med det samme, så openExtend()
   // ikke behøver hente det igen når panelet åbnes.
+  // #9369: en fane, der åbnes i baggrunden, henter først prisen, når den vises.
+  const tabSeen = useTabSeen();
   useEffect(() => {
     let cancelled = false;
     // #3597: nulstil FØR tjekket. Komponenten remountes ikke når man navigerer
@@ -201,6 +206,8 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
     setExtendCapped(false);
     setExtendCapSeason(null);
     setExtendCapInfo(null);
+    setExtendImpossible(false);
+    if (!tabSeen) { setExtendLoading(true); return undefined; }
     (async () => {
       setExtendLoading(true);
       try {
@@ -212,6 +219,8 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
         } else if (data?.errorCode === "contract_extension_cap_reached") {
           setExtendCapped(true);
           setExtendCapSeason(data?.errorParams?.maxSeason ?? null);
+        } else if (/** @type {any} */ (data)?.errorCode === "rider_on_auction_contract_expired") {
+          setExtendImpossible(true);
         }
         // Andre fejl (fx netværk) ignoreres stille her — openExtend() forsøger
         // igen og viser den rigtige fejlbesked hvis spilleren rent faktisk klikker.
@@ -219,7 +228,7 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
       finally { if (!cancelled) setExtendLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [rider.id, setExtendOpen]);
+  }, [rider.id, setExtendOpen, tabSeen]);
 
   // ── Forlæng kontrakt (#1720) ────────────────────────────────────────────────
   async function openExtend() {
@@ -360,7 +369,7 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
   // Forlæng kontrakt (#1720) — delt panel for BÅDE senior- og akademi-ryttere
   // (#2179: akademi-ryttere kan forlænge direkte, ingen op-/nedrykning krævet).
   // Samme knap/panel-markup begge steder, kun placeringen i rækken varierer.
-  const extendPanel = (
+  const extendPanel = extendImpossible ? null : (
     <div className="contents">
       {/* #2718: triggeren viser selv at den henter vilkårene — ellers ser det
           ud som om klikket ikke gjorde noget mens requesten er undervejs.
@@ -524,7 +533,7 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
           handlinger (salg/auktion, injiceret af parent) · fyr (destruktiv
           sidst; ruten vælges af isAcademyRider, #4009). */}
       {extendPanel}
-      {canMoveSquad && (
+      {canMoveSquad && tabSeen && (
         <RiderMoveSquadAction rider={rider} seasonYear={seasonYear}
           onResult={flashResult} onChanged={onChanged} />
       )}

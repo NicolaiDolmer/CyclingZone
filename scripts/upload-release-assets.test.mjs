@@ -182,6 +182,14 @@ test("resolveStoreConfig: lokal mappe vinder; ellers URL + noegle; noeglen staar
   assert.equal(resolveStoreConfig({ SUPABASE_URL: "u", SUPABASE_SERVICE_KEY: "k", CZ_RELEASE_ASSETS_DISABLE: "1" }).kind, "none");
 });
 
+test("resolveStoreConfig: SUPABASE_SECRET_KEY vinder over de aeldre felter, som stadig virker alene", () => {
+  const url = { SUPABASE_URL: "https://p.supabase.co" };
+  const alle = { ...url, SUPABASE_SECRET_KEY: "ny", SUPABASE_SERVICE_ROLE_KEY: "rolle", SUPABASE_SERVICE_KEY: "service" };
+  assert.equal(resolveStoreConfig(alle).key, "ny");
+  assert.equal(resolveStoreConfig({ ...alle, SUPABASE_SECRET_KEY: "" }).key, "rolle");
+  assert.equal(resolveStoreConfig({ ...url, SUPABASE_SERVICE_KEY: "service" }).key, "service");
+});
+
 function fakeFetch(handler) {
   const calls = [];
   const fn = async (url, init = {}) => {
@@ -234,6 +242,42 @@ test("Supabase-adapter: Cloudflare 520 paa PUT proeves igen; en PUT der lykkedes
   const store = createSupabaseStore({ url: "https://p.supabase.co", key: "sb_secret_x", fetchImpl });
   assert.deepEqual(await store.put("assets/a.js", Buffer.from("x")), { created: false });
   assert.equal(puts, 2);
+});
+
+test("Supabase-adapter: stopper filteret foran lageret en fil, sendes den pakket og laeses ud igen uaendret", async () => {
+  const source = Buffer.from("export const a = 1;\n".repeat(50));
+  const bodies = [];
+  const fetchImpl = async (_url, init) => {
+    if (init.method === "GET") return { ok: true, status: 200, arrayBuffer: async () => bodies.at(-1) };
+    bodies.push(init.body);
+    if (bodies.length === 1) return { ok: false, status: 403, headers: new Headers({ "cf-ray": "abc-CPH" }), text: async () => "<!DOCTYPE html>\n<title>Blocked</title>" };
+    return { ok: true, status: 200 };
+  };
+  const store = createSupabaseStore({ url: "https://p.supabase.co", key: "sb_secret_x", fetchImpl });
+  assert.deepEqual(await store.put("assets/a.js", source), { created: true });
+  assert.equal(bodies.length, 2);
+  assert.deepEqual(bodies[0], source);
+  assert.notDeepEqual(bodies[1], source);
+  assert.deepEqual(await store.getBytes("assets/a.js"), source);
+});
+
+test("Supabase-adapter: afviser filteret ogsaa den pakkede fil, fejler det med cf-ray og svar i beskeden", async () => {
+  let puts = 0;
+  const fetchImpl = async () => {
+    puts += 1;
+    return { ok: false, status: 403, headers: new Headers({ "cf-ray": "abc-CPH" }), text: async () => "<!DOCTYPE html>\n<title>Blocked</title>" };
+  };
+  await assert.rejects(
+    createSupabaseStore({ url: "https://p.supabase.co", key: "sb_secret_hemmelig", fetchImpl }).put("assets/a.js", Buffer.from("x")),
+    (err) => /svarede 403 \(cf-ray abc-CPH\): <!DOCTYPE html> <title>Blocked/.test(err.message) && !err.message.includes("sb_secret_hemmelig"),
+  );
+  assert.equal(puts, 2);
+});
+
+test("Supabase-adapter: 403 fra lageret selv (fx forkert noegle) fejler med det samme", async () => {
+  const fetchImpl = fakeFetch(() => ({ status: 403, body: { statusCode: "403", error: "Unauthorized" } }));
+  await assert.rejects(createSupabaseStore({ url: "https://p.supabase.co", key: "sb_secret_x", fetchImpl }).put("assets/a.js", Buffer.from("x")), /svarede 403: .*Unauthorized/);
+  assert.equal(fetchImpl.calls.length, 1);
 });
 
 test("Supabase-adapter: sb_secret-noegle kun i apikey; legacy JWT ogsaa som Bearer", async () => {

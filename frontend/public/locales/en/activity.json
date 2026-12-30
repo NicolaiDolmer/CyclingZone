@@ -8,6 +8,7 @@
   "refreshing": "Refreshing...",
   "refreshTitle": "Refresh data",
   "countdown": {
+    "paused": "Pause",
     "ended": "Ended"
   },
   "tabs": {
@@ -50,7 +51,7 @@
     "transfersTitle": "No active transfers",
     "transfersSub": "Offers you send or receive show up here",
     "watchlistTitle": "Your watchlist is empty",
-    "watchlistSub": "Add riders from the rider database with the star button.",
+    "watchlistSub": "Add riders from the Riders page with the star button.",
     "historyTitle": "No history yet",
     "historySub": "Completed deals show up here"
   },

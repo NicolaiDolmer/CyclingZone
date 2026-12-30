@@ -11,6 +11,7 @@ import vm from "node:vm";
 import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
 import { CLUB_RIDER_CAP } from "./squads.js";
 import { isPotentialEstimateDisplayEnabled } from "./potentialEstimateFlag.js";
+import { riderForPlayer } from "./riderPlayerView.ts";
 import {
   buildAcademyFromViews,
   buildEstimatesFromViews,
@@ -86,7 +87,7 @@ function context(supabase, extra = {}) {
   return {
     supabase,
     router: {},
-    requireAuth() {}, presencePulseLimiter() {},
+    requireAuth() {}, presencePulseLimiter() {}, pageLimiter() {},
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : ["2026-11-05T12:00:00Z"])); } },
     isPotentialEstimateDisplayEnabled: (client, opts) => isPotentialEstimateDisplayEnabled(client, { ...opts, now: flagClock }),
     // regel 16: builderne får rutetestens faste ur, ikke vægur-tiden
@@ -105,6 +106,7 @@ function context(supabase, extra = {}) {
     },
     getActiveSeasonNumber: async () => 4,
     resolveScoutBandSeasonNumber: async () => 4,
+    riderForPlayer,
     ageForSeason: () => 23,
     scoutBandAge: () => 23,
     fetchAllRowsChunkedIn: legacy("fetchAllRowsChunkedIn"),

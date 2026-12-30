@@ -1,0 +1,24 @@
+{
+  "version": "7.697",
+  "date": "2026-12-23",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "area": "interface",
+      "en": {
+        "title": "See every contract that runs out",
+        "body": "The dashboard now counts your U23 and junior riders too. A rider you don't renew before the season change becomes a free agent."
+      },
+      "da": {
+        "title": "Se alle kontrakter, der udløber",
+        "body": "Dashboardet tæller nu også dine U23-ryttere og juniorer med. En rytter, du ikke forlænger inden sæsonskiftet, bliver fri."
+      },
+      "refs": [
+        9785
+      ]
+    }
+  ]
+}

@@ -42,7 +42,7 @@ import {
   DAILY_TRAINING_CONFIG, growthFractionForAge, RACE_PROFILE_ABILITY_MAP, RACE_DEV_CONFIG,
 } from "../lib/dailyTraining.js";
 import { TRAINING_CONFIG, TRAINING_FOCUSES, TRAINING_FOCUS_KEYS } from "../lib/training.js";
-import { youthMultiplier } from "../lib/academyFlag.js";
+import { youthMultiplier } from "../lib/academyFlag.ts";
 import { youthRateForPotential } from "../lib/riderProgression.js";
 import { VISIBLE_ABILITIES } from "../lib/abilityDerivation.js";
 import { nextFatigue, CONDITION_CONFIG, conditionMultiplier } from "../lib/riderCondition.js";

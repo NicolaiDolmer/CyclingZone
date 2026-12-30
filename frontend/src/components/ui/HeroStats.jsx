@@ -36,8 +36,8 @@ import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./sentenceCase.ts";
 export function HeroStats({ items, className = "", flush = false }) {
   const frame = flush ? "" : "mt-5 border-t border-cz-border pt-4 ";
   const gridBase = items.length >= 5
-    ? `${frame}grid grid-cols-3 gap-x-4 gap-y-4 sm:flex sm:gap-0 sm:overflow-x-auto`
-    : `${frame}grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:gap-0 sm:overflow-x-auto`;
+    ? `cz-field-rules ${frame}grid grid-cols-3 gap-x-4 gap-y-4 sm:flex sm:gap-0 sm:overflow-x-auto`
+    : `cz-field-rules ${frame}grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:gap-0 sm:overflow-x-auto`;
   return (
     <div
       className={`${gridBase} ${className}`.trim()}

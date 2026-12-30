@@ -49,6 +49,7 @@ import { fetchAllRows } from "./supabasePagination.js";
 import { captureException } from "./sentry.js";
 import { generateBoardMemberNames } from "./boardMandateNames.js";
 import { boardFullRiderSelectFor, resolveBoardFullRiderSelect } from "./boardProfileAbilities9545.js";
+import { buildGoalBasis } from "./boardGoalBasis.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -829,25 +830,32 @@ export function selectCurrentSeasonMandate(rows, currentSeason = null) {
 }
 
 /**
- * Er mandatets sæson afsluttet (`seasons.status = 'completed'`)? Slår op på
- * `season_id`, ellers `season_number`. En sæson der ikke kan findes tæller
- * ikke som afsluttet (samme forsigtighed som før: ingen gættet blokering).
- * Kaster ved I/O-fejl, kalderen er en skrive-sti.
+ * Status på mandatets sæson (`seasons.status`). Slår op på `season_id`, ellers
+ * `season_number`. `null`, når sæsonen ikke kan findes. Kaster ved I/O-fejl,
+ * kalderen er en skrive-sti.
  */
-export async function isMandateSeasonEnded(supabase, mandate) {
+export async function loadMandateSeasonStatus(supabase, mandate) {
   ensureSupabase(supabase);
-  if (!mandate) return false;
+  if (!mandate) return null;
   let query = supabase.from("seasons").select("id, number, status");
   if (mandate.season_id) {
     query = query.eq("id", mandate.season_id);
   } else if (mandate.season_number != null && Number.isFinite(Number(mandate.season_number))) {
     query = query.eq("number", Number(mandate.season_number));
   } else {
-    return false;
+    return null;
   }
   const { data, error } = await query.maybeSingle();
   if (error) throw new Error(`seasons lookup failed: ${error.message}`);
-  return data?.status === "completed";
+  return data?.status ?? null;
+}
+
+/**
+ * Er mandatets sæson afsluttet? En sæson der ikke kan findes tæller ikke som
+ * afsluttet (samme forsigtighed som før: ingen gættet blokering).
+ */
+export async function isMandateSeasonEnded(supabase, mandate) {
+  return await loadMandateSeasonStatus(supabase, mandate) === "completed";
 }
 
 /**
@@ -1060,7 +1068,7 @@ export async function proposeNextMandate(supabase, {
 
   const { data: targetSeason, error: seasonError } = await supabase
     .from("seasons")
-    .select("id, number")
+    .select("id, number, status")
     .eq("number", seasonNumber)
     .maybeSingle();
   if (seasonError) throw new Error(`seasons lookup failed: ${seasonError.message}`);
@@ -1098,11 +1106,15 @@ export async function proposeNextMandate(supabase, {
     request_used: false,
     extraordinary_request_unlocked: false,
     extraordinary_request_used: false,
-    proposed_at: now.toISOString(),
+    // #9954 · NULL = mødet er ikke åbnet. Skrives forslaget, før sæsonen er åben,
+    // sætter openAnnualMeetings (boardMandateAutoAccept.js) tidspunkt og endelig frist.
+    proposed_at: targetSeason.status === "upcoming" ? null : now.toISOString(),
     auto_accept_deadline: deadline.toISOString(),
     source: {
       method: "annual_meeting",
       negotiation_power: negotiationPower,
+      // #9950 · årsmødet regner målene om på samme placering og division.
+      goal_basis: buildGoalBasis({ team, standing }),
     },
   };
 
@@ -1141,14 +1153,9 @@ export async function proposeNextMandate(supabase, {
  * hold. Guarden gør skiftet til en ren no-op i stedet: det aktive mandat står
  * urørt, og næste kørsel (efter sæson 4 er oprettet, #4270) samler op.
  *
- * #5752 · ÅRSMØDET INDKALDES I SAMME MINUT. Når et NYT `proposed`-mandat er
- * skrevet, sendes åbnings-notifikationen ("The board has called the annual
- * meeting") straks via `notifyUser` (default: samme Discord-spejlede board-
- * notifier som cronen bruger). Før kom den fra auto-accept-cronen op til et
- * døgn senere, og bestyrelsen var tavs i selve skifte-øjeblikket. Cronens
- * `sendOpeningNotice` er stadig fallback og springer over når notitsen findes.
- * Fail-safe: en fejl i notifikationen vælter ALDRIG sæsonskiftet, mandatet er
- * skrevet og returneres uanset (`opening_notice.sent === false`).
+ * #9954 · Her sendes INGEN besked. Den nye sæson er ikke åben endnu, og siden
+ * viser kun den aktive sæsons forslag. Skiftet åbner mødet og sender beskeden
+ * lige efter, at sæsonen er åbnet (`openAnnualMeetings`).
  */
 export async function advanceMandateAtSeasonEnd(supabase, {
   teamId = /** @type {string | undefined} */ (undefined),
@@ -1161,8 +1168,6 @@ export async function advanceMandateAtSeasonEnd(supabase, {
   lastSeenSource = null,
   now = new Date(),
   isBetaTester = false,
-  notifyUser = null,
-  captureExceptionFn = captureException,
 } = {}) {
   ensureSupabase(supabase);
   if (!await isBoardMandateModelEnabled(supabase, { isBetaTester, engineWrite: true })) return null;
@@ -1209,24 +1214,15 @@ export async function advanceMandateAtSeasonEnd(supabase, {
     isBetaTester,
   });
 
-  const openingNotice = await sendOpeningNoticeSafely(supabase, {
-    teamId,
-    proposal,
-    now,
-    notifyUser,
-    captureExceptionFn,
-  });
-
   return {
     completed_active: Boolean(activeMandate),
     closed_ended_seasons: closedStale,
     proposal,
-    opening_notice: openingNotice,
   };
 }
 
 // ---------------------------------------------------------------------------
-// 6b. #5752 · Årsmødets åbnings-notits (delt af sæsonskiftet og cron-fallbacken)
+// 6b. #5752 · Årsmødets åbnings-notits (sendes af openAnnualMeetings og cronen)
 // ---------------------------------------------------------------------------
 
 export const MANDATE_OPENED_TITLE_CODE = "notif.boardMandateOpened.title";
@@ -1234,18 +1230,6 @@ export const MANDATE_OPENED_MESSAGE_CODES = Object.freeze({
   withChairman: "notif.boardMandateOpened.messageWithChairman",
   noChairman: "notif.boardMandateOpened.messageNoChairman",
 });
-
-/**
- * Dage til bestyrelsen selv skriver under, rundet OP (4,2 dage er "5 dage"
- * for spilleren, ellers ville beskeden love mindre tid end han har). Aldrig
- * under 1. `null` når deadlinen ikke kan læses.
- */
-export function daysUntilAutoAccept(autoAcceptDeadline, now = new Date()) {
-  if (!autoAcceptDeadline) return null;
-  const deadlineMs = new Date(autoAcceptDeadline).getTime();
-  if (!Number.isFinite(deadlineMs)) return null;
-  return Math.max(1, Math.ceil((deadlineMs - now.getTime()) / DAY_MS));
-}
 
 /**
  * Formandens fulde navn, med SAMME navnelogik som Boardroom (`boardRoom.js`):
@@ -1356,7 +1340,7 @@ export async function notifyMandateOpened(supabase, {
  * importerer motoren. `cronRun: false` fordi sæsonskiftet er admin-request-
  * scopet, ikke en cron-kørsel (#2571-rate-guarden tæller kun cron-strømme).
  */
-async function buildDefaultBoardNotifier(supabase) {
+export async function buildDefaultBoardNotifier(supabase) {
   const [{ notifyUser }, { notifyBoardUpdateDM }, { makeBoardDmNotifier }] = await Promise.all([
     import("./notificationService.js"),
     import("./discordNotifier.js"),
@@ -1367,66 +1351,6 @@ async function buildDefaultBoardNotifier(supabase) {
     notifyBoardUpdateDM: (args) => notifyBoardUpdateDM({ ...args, cronRun: false }),
     supabase,
   });
-}
-
-/**
- * Sæsonskiftets indpakning: kun for et NYSKREVET mandat (et `skipped`-resultat,
- * fx `already_exists` ved retry, sender intet — cronen/den første kørsel har
- * allerede dækket det). Kaster ALDRIG: notitsen er pynt oven på et mandat der
- * allerede er skrevet, samme try/catch-disciplin som economyEngine.js omkring
- * hele årsmøde-hooket.
- */
-async function sendOpeningNoticeSafely(supabase, { teamId, proposal, now, notifyUser, captureExceptionFn }) {
-  // NB: `{ skipped: "already_exists" }` bærer OGSÅ `mandate_id` (det
-  // eksisterende), så `skipped` skal tjekkes eksplicit.
-  if (!proposal?.mandate_id || proposal.skipped) return { sent: false, reason: "no_new_mandate" };
-  try {
-    // Default-notifieren bygges først når der faktisk er en modtager (AI-hold
-    // og hold uden manager når aldrig så langt).
-    const notify = notifyUser ?? (async (args) => (await buildDefaultBoardNotifier(supabase))(args));
-    const result = await notifyMandateOpened(supabase, {
-      teamId,
-      mandateId: proposal.mandate_id,
-      seasonNumber: proposal.season_number,
-      days: daysUntilAutoAccept(proposal.auto_accept_deadline, now),
-      notifyUser: notify,
-      now,
-    });
-    // #6946 (Codex P1): stempl mandatet her, hvor beskeden faktisk leveres. Ellers
-    // var stemplet kun sat, hvis cronen naaede at finde notits-raekken, foer
-    // spilleren slettede den, og saa sendte cronen beskeden (og DM'en) igen.
-    if (result?.delivered || result?.deduped) await stampOpeningNotice(supabase, proposal.mandate_id, now);
-    return { sent: Boolean(result?.delivered), reason: result?.reason ?? (result?.deduped ? "deduped" : null) };
-  } catch (error) {
-    console.warn(`⚠️  [mandate] opening notice failed for team ${teamId} (mandate is written, the cron picks it up): ${error.message}`);
-    try {
-      captureExceptionFn?.(error, {
-        tags: { flow: "season-transition", stage: "mandate-opening-notice" },
-        extra: { teamId, mandateId: proposal.mandate_id },
-      });
-    } catch { /* best-effort: en fejlende alarm må aldrig vælte sæsonskiftet */ }
-    return { sent: false, reason: "error" };
-  }
-}
-
-/**
- * #6946 · Åbnings-stemplet (`board_mandates.opened_notified_at`, samme kolonne som
- * MANDATE_NOTICE_STAMPS.opened i boardMandateAutoAccept.js; ikke importeret for at
- * undgå en import-cirkel). Kun hvis det stadig er NULL. Fejl (fx kolonnen findes
- * ikke endnu i migrations-vinduet) vælter intet: beskeden ER sendt, og cronen
- * stempler ud fra notits-rækken som før.
- */
-async function stampOpeningNotice(supabase, mandateId, now) {
-  try {
-    const { error } = await supabase
-      .from("board_mandates")
-      .update({ opened_notified_at: now.toISOString() })
-      .eq("id", mandateId)
-      .is("opened_notified_at", null);
-    if (error) console.warn(`⚠️  [mandate] opened_notified_at stamp failed for ${mandateId}: ${error.message}`);
-  } catch (error) { // best-effort: beskeden er sendt; cronen stempler ud fra notits-raekken
-    console.warn(`⚠️  [mandate] opened_notified_at stamp failed for ${mandateId}: ${error.message}`);
-  }
 }
 
 /**

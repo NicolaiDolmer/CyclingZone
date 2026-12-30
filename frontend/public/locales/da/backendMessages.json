@@ -122,29 +122,17 @@
       "title": "Lån oprettet",
       "message": "Du har optaget et langt lån på {principal} CZ$. Gebyr: {fee} CZ$. Samlet tilbagebetaling: {totalOwed} CZ$."
     },
-    "emergencyLoan": {
-      "title": "Nødlån oprettet",
-      "message": "Dit hold havde ikke midler til at betale løn. Der er automatisk oprettet et nødlån på {amount} CZ$ med {feeRate}% gebyr og {interestRate}% rente. Samlet gæld: {totalOwed} CZ$."
-    },
-    "emergencyLoanBreach": {
-      "title": "Gældsloft overskredet",
-      "message": "Dit nødlån presser holdets gæld {breachAmount} CZ$ over divisions-loftet på {ceiling} CZ$. Du kan stadig drive klubben videre, men du SKAL reducere udgifterne (sælg ryttere, fyr stjernekontrakter) inden næste sæsonslut for at undgå spiral."
-    },
-    "emergencyLoanEscalation": {
-      "title": "Bestyrelsen fryser transfers",
-      "message": "Dit hold har haft brug for et nødlån {streak} sæsoner i træk. Bestyrelsen fryser transfers indtil din økonomi stabiliseres."
-    },
     "debtCeilingFreeze": {
-      "title": "Transfers frosset: gæld over loftet",
-      "message": "Din gæld på {debt} CZ$ er over divisionsloftet på {ceiling} CZ$. Bestyrelsen fryser transfers, indtil du er under loftet igen. Betal gæld af eller sælg ryttere inden næste sæson, ellers gennemtvinger bestyrelsen et salg."
+      "title": "Din gæld er over loftet",
+      "message": "Din gæld på {debt} CZ$ er over divisionsloftet på {ceiling} CZ$. Du kan ikke tage nye lån, før du er under loftet ved et sæsonskifte. Du kan stadig købe ryttere for penge, du har, og sælge ryttere på auktion eller transferlisten. Er du stadig over loftet ved næste sæsonskifte, sælger bestyrelsen ryttere for dig."
     },
     "debtCeilingFinalWarning": {
       "title": "Én sæson før et tvunget salg",
-      "message": "Din gæld på {debt} CZ$ er over divisionsloftet på {ceiling} CZ$, og transfers er allerede frosset. Er du stadig over loftet ved næste sæsonskifte, sælger bestyrelsen dine mest værdifulde ryttere for at lukke hullet. Betal lån af, sælg selv ryttere, eller skær ned på lønnen inden da."
+      "message": "Din gæld på {debt} CZ$ er over divisionsloftet på {ceiling} CZ$. Er du stadig over loftet ved næste sæsonskifte, sælger bestyrelsen dine mest værdifulde ryttere for at lukke hullet. Betal lån af, sælg selv ryttere, eller skær ned på lønnen inden da."
     },
     "debtCeilingForcedSale": {
       "title": "Bestyrelsen gennemtvang et salg",
-      "message": "Din gæld på {debt} CZ$ har været over divisionsloftet på {ceiling} CZ$ i {streak} sæsoner i træk, så bestyrelsen solgte {riders} for {proceeds} CZ$ og satte pengene direkte i dine lån. Din gæld er nu {remainingDebt} CZ$, og transfers forbliver frosset, indtil du er under loftet igen. Er du stadig over det ved næste sæsonskifte, sælger bestyrelsen igen. Betal lån af, sælg selv ryttere, eller skær ned på lønnen inden da."
+      "message": "Din gæld på {debt} CZ$ har været over divisionsloftet på {ceiling} CZ$ i {streak} sæsoner i træk, så bestyrelsen solgte {riders} for {proceeds} CZ$ og satte pengene direkte i dine lån. Din gæld er nu {remainingDebt} CZ$. Du kan ikke tage nye lån, før du er under loftet ved et sæsonskifte. Er du stadig over det ved næste sæsonskifte, sælger bestyrelsen igen. Betal lån af, sælg selv ryttere, eller skær ned på lønnen inden da."
     },
     "loanPaidOff": {
       "title": "Lån tilbagebetalt",
@@ -152,16 +140,16 @@
     },
     "boardPlanExpired": {
       "title": "Bestyrelsesplan udløbet",
-      "message": "{headline}. {summary} Tilfredshed: {satisfaction}%. Forhandl en ny plan med bestyrelsen."
+      "message": "Tilfredshed: {satisfaction}%. Forhandl en ny plan med bestyrelsen."
     },
     "boardMidReview": {
       "title": "Halvvejsevaluering",
-      "message": "Halvvejsevaluering: {midMsg} {summary} Tilfredshed: {satisfaction}%."
+      "message": "Halvvejsevaluering: {midMsg} Tilfredshed: {satisfaction}%."
     },
     "boardSeasonReport": {
       "title": "Sæsonrapport",
-      "messageGain": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. {summary} Tilfredshed: {satisfaction}% (+{delta}).",
-      "messageLoss": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. {summary} Tilfredshed: {satisfaction}% ({delta})."
+      "messageGain": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. Tilfredshed: {satisfaction}% (+{delta}).",
+      "messageLoss": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. Tilfredshed: {satisfaction}% ({delta})."
     },
     "boardMidMessage": {
       "good": "Bestyrelsen er tilfreds med din fremgang.",
@@ -170,8 +158,20 @@
     },
     "boardChairmanReplaced": {
       "title": "Bestyrelsen har valgt en ny formand",
-      "message": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanLabel} overtager. Forvent ny tone i de kommende forhandlinger.",
-      "messageWithName": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanName}, klubbens nye {chairmanLabel}, overtager. Forvent ny tone i de kommende forhandlinger."
+      "message": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. Forvent ny tone i de kommende forhandlinger.",
+      "messageWithName": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanName} overtager. Forvent ny tone i de kommende forhandlinger.",
+      "messageWithRole": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanName} ({chairmanLabel}) overtager. Forvent ny tone i de kommende forhandlinger."
+    },
+    "boardArchetype": {
+      "sponsoraten": "Sponsoraten",
+      "traditionalisten": "Traditionalisten",
+      "talentspejderen": "Talentspejderen",
+      "resultatjaegeren": "Resultatjægeren",
+      "pragmatikeren": "Pragmatikeren",
+      "ungdomsidealisten": "Ungdoms-idealisten",
+      "nationalist_purist": "Nationalist-purist",
+      "klassiker_purist": "Klassiker-purist",
+      "gc_elsker": "GC-elsker"
     },
     "boardForcedListing": {
       "title": "Bestyrelsen kræver salg",
@@ -390,7 +390,7 @@
     },
     "boardMandateOpened": {
       "title": "Bestyrelsen har indkaldt til årsmøde",
-      "message": "Din bestyrelse har foreslået næste sæsons bestyrelsesplan. Tag den tid du har brug for. Du får en påmindelse, før bestyrelsen underskriver selv.",
+      "message": "Din bestyrelse har foreslået en ny bestyrelsesplan. Tag den tid du har brug for. Du får en påmindelse, før bestyrelsen underskriver selv.",
       "messageWithChairman": "{chairman} har foreslået din bestyrelsesplan for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under.",
       "messageNoChairman": "Din bestyrelse har foreslået din bestyrelsesplan for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under."
     },
@@ -513,7 +513,9 @@
       "completed": {
         "title": "Transfer gennemført!",
         "message": "{riderName} skifter hold for {price} CZ$",
-        "messageDeferred": "{riderName} er handlet for {price} CZ$. Han skifter hold, når hans igangværende etapeløb er kørt færdigt."
+        "messageDeferred": "{riderName} er handlet for {price} CZ$. Han skifter hold, når hans igangværende etapeløb er kørt færdigt.",
+        "messageBuyer": "{riderName} er nu på dit seniorhold for {price} CZ$",
+        "messageBuyerDeferred": "{riderName} er købt for {price} CZ$. Han skifter til dit seniorhold, når hans igangværende etapeløb er kørt færdigt."
       },
       "issue": {
         "title": "Transfer annulleret",
@@ -556,7 +558,7 @@
       },
       "swapCompleted": {
         "title": "Byttehandel gennemført!",
-        "message": "{offeredName} <-> {requestedName} er nu skiftet",
+        "message": "{offeredName} <-> {requestedName} er nu skiftet. Begge er på deres nye seniorhold",
         "messageDeferred": "{offeredName} <-> {requestedName} er byttet. Rytterne skifter hold, når deres igangværende etapeløb er kørt færdigt."
       },
       "swapCancelledStale": {
@@ -662,8 +664,8 @@
     },
     "auction": {
       "wonTitle": "Du vandt auktionen",
-      "wonMessage": "{rider} er nu på dit hold for {price} CZ$",
-      "wonMessageDeferred": "{rider} er købt for {price} CZ$. Han skifter til dit hold, når hans igangværende etapeløb er kørt færdigt.",
+      "wonMessage": "{rider} er nu på dit seniorhold for {price} CZ$",
+      "wonMessageDeferred": "{rider} er købt for {price} CZ$. Han skifter til dit seniorhold, når hans igangværende etapeløb er kørt færdigt.",
       "wonMessageJunior": "{rider} er nu på dit juniorhold for {price} CZ$",
       "wonMessageU23": "{rider} er nu på dit U23-hold for {price} CZ$",
       "wonMessageDeferredJunior": "{rider} er købt for {price} CZ$. Han skifter til dit juniorhold, når hans igangværende etapeløb er kørt færdigt.",
@@ -743,7 +745,10 @@
     },
     "riderArrived": {
       "title": "Rytteren er ankommet",
-      "message": "{riderName} er nu skiftet til dit hold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}"
+      "message": "{riderName} er nu skiftet til dit hold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}",
+      "messageSenior": "{riderName} er nu på dit seniorhold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}",
+      "messageU23": "{riderName} er nu på dit U23-hold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}",
+      "messageJunior": "{riderName} er nu på dit juniorhold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}"
     },
     "riderReleasePending": {
       "title": "Frigivelse bestilt",
@@ -802,6 +807,14 @@
       "plannedTitle": "En spilleridé er planlagt",
       "liveTitle": "En spilleridé er live",
       "archivedTitle": "Din idé er arkiveret"
+    },
+    "youthSeat": {
+      "title": {
+        "junior": "Du er med i juniorgruppe {group}",
+        "u23": "Du er med i U23-gruppe {group}"
+      },
+      "message": "Næste løb i din gruppe er {race} {raceDate}.",
+      "messageNoRace": "Der er ikke flere løb i din gruppe i denne sæson."
     }
   },
   "error": {
@@ -812,8 +825,7 @@
     "debtCapReached": "Gældsloft på {ceiling} CZ$ nået for denne division",
     "loanMarketPaused": "Markedet er sat på pause, så du kan ikke tage et lån lige nu.",
     "loanTeamFrozen": "Dit hold er fastfrosset, så du kan ikke tage et nyt lån lige nu.",
-    "loanTeamFrozenDebt": "Dit hold blev fastfrosset ved et sæsonskifte, fordi gælden, uden den lånerente der blev bogført ved skiftet, var over divisionens loft. Frysningen ophæves ved et sæsonskifte, hvor gælden, regnet på samme måde, er på eller under loftet, og saldoen ikke har manglet penge til lønnen ved både det skifte og skiftet før.",
-    "loanTeamFrozenEmergency": "Dit hold blev fastfrosset, fordi saldoen manglede penge til lønnen ved to sæsonskifter i træk. Frysningen ophæves ved et sæsonskifte, hvor gælden, uden den lånerente der blev bogført ved skiftet, er på eller under divisionens loft, og saldoen ikke har manglet penge til lønnen ved både det skifte og skiftet før. Et skifte med daglig løn eller ingen løn at betale tæller som et skifte uden mangel.",
+    "loanTeamFrozenDebt": "Nye lån er lukket for dit hold, fordi gælden var over divisionens loft ved sæsonskiftet. Du kan stadig købe og sælge ryttere. Lån åbner igen ved et sæsonskifte, når gælden er på eller under loftet. Den lånerente, der bliver bogført ved skiftet, tæller ikke med.",
     "loanGateRaceDaysOnly": "Nye hold skal have kørt {minRaceDays} løbsdag(e) før de kan optage lån. I har kørt {raceDaysRun} indtil videre.",
     "loanGateAccountAgeOnly": "Nye hold skal være {minAccountAgeDays} dag(e) gamle før de kan optage lån. Jeres hold er lige nu {accountAgeDays} dag(e) gammelt.",
     "loanGateEither": "Nye hold skal have kørt {minRaceDays} løbsdag(e) eller være {minAccountAgeDays} dag(e) gamle før de kan optage lån. I har kørt {raceDaysRun} indtil videre, og jeres hold er {accountAgeDays} dag(e) gammelt."
@@ -822,7 +834,6 @@
     "layer": {
       "salaryCap": "Lønloft",
       "signingRestriction": "Underskriv-restriktion",
-      "forcedListing": "Tvunget salg",
       "sponsorPullout": "Sponsor-pull-out",
       "bonusOffer": "Bonus-tilbud"
     },

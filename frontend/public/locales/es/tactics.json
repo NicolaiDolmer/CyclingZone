@@ -16,7 +16,12 @@
     "neutral": "Decidir en carrera",
     "let_go": "Dejarlo a otros",
     "reacts": "Reacciona si la escapada amenaza la general de {name}.",
-    "reactsNoLeader": "Reacciona si la escapada amenaza tu general."
+    "reactsNoLeader": "Reacciona si la escapada amenaza tu general.",
+    "reactsOneDay": "El equipo decide cuándo perseguir para ganar.",
+    "mountainChase": "Tus gregarios tiran en cabeza y recortan tiempo a la escapada. Les cuesta energía, también mañana.",
+    "mountainNeutral": "El equipo decide cuándo perseguir, por la general de {name} y por la etapa.",
+    "mountainNeutralNoLeader": "El equipo decide cuándo perseguir, por tu general y por la etapa.",
+    "mountainLetGo": "El equipo nunca persigue. Tus gregarios guardan su energía para {name}."
   },
   "plan": {
     "gc": "Todos corren para tu líder de la general y lo mantienen fuera de problemas.",
@@ -24,7 +29,21 @@
     "sprint": "El equipo lo guarda para el final, con un tren en los últimos 10 km.",
     "break": "Dos corredores intentan la escapada. El resto rueda tranquilo.",
     "save": "Todos ruedan hasta meta. Menos fatiga esta noche.",
-    "lockedConflict": "Desbloquea a {name} para usar este plan. Cambia su rol."
+    "lockedConflict": "Desbloquea a {name} para usar este plan. Cambia su rol.",
+    "needCaptain": "Este plan necesita un jefe de filas.",
+    "pickCaptain": "Elegir jefe de filas",
+    "needSprinter": "Elige para quién esprinta el equipo.",
+    "pickSprinter": "Elegir sprinter",
+    "gcPickTitle": "¿Para quién corre el equipo en la etapa {number}?",
+    "gcPickTitleOneDay": "¿Para quién corre el equipo?",
+    "gcPickNote": "Será jefe de filas en la etapa {number}. En las demás etapas conserva su rol.",
+    "gcPickNoteOneDay": "Será jefe de filas.",
+    "gcPickSprinter": "Si eliges a otro que no sea tu sprinter, el sprinter será gregario en la etapa {number}.",
+    "gcPickSprinterOneDay": "Si eliges a otro que no sea tu sprinter, el sprinter será gregario.",
+    "sprintPickTitle": "¿Para quién esprinta el equipo en la etapa {number}?",
+    "sprintPickTitleOneDay": "¿Para quién esprinta el equipo?",
+    "sprintPickNote": "Será Sprinter en la etapa {number}. En las demás etapas conserva su rol.",
+    "sprintPickNoteOneDay": "Será Sprinter."
   },
   "col": {
     "rider": "Corredor",
@@ -55,16 +74,27 @@
     "toClimbUnnamed": "Hasta la categoría {category} en el km {km}",
     "toLastTen": "Hasta los últimos 10 km",
     "lastTen": "Últimos 10 km",
+    "toFinish": "Hasta la meta",
+    "breakNotFirst": "La fuga solo puede ser su primera tarea.",
+    "tooManyTasks": "Puede tener tres tareas como máximo.",
+    "nothingAfter": "Ninguna otra tarea puede ir después de esta.",
     "tryBreak": "Intentar la escapada",
     "sprintTrain": "Tren de sprint",
+    "rolePlan": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol.",
+    "rolePlanStages": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "roleBreakOff": "Su orden de escapada no encaja con este rol y queda desactivada.",
+    "roleBreakOffStages": "Su orden de escapada no encaja con este rol y queda desactivada. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "roleLeadoutOff": "Su orden de tren de sprint no encaja con este rol y queda desactivada.",
+    "roleLeadoutOffStages": "Su orden de tren de sprint no encaja con este rol y queda desactivada. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
     "notForRole": "No para este rol.",
-    "noSprintCaptain": "Tu equipo no tiene capitán de sprint.",
+    "noSprintCaptain": "Ningún ciclista tiene el rol Sprinter.",
     "trainAfterBreak": "Un corredor en la escapada no puede lanzar el sprint.",
     "quickNoOpeningTask": "El plan empieza con una tarea final.",
     "quickInvalidPlan": "Esta opción dejaría el plan de etapa sin validez.",
     "trainSelf": "Él es el sprinter.",
     "noRoadOrders": "Sin órdenes de ruta en una contrarreloj.",
-    "followTeam": "Seguir el plan del equipo"
+    "followTeam": "Seguir el plan del equipo",
+    "followRole": "Seguir su rol"
   },
   "short": {
     "stay_sheltered": "Resguardado",
@@ -121,7 +151,9 @@
     "sort": "Haz clic en una columna para ordenar. Un corredor bloqueado mantiene su plan cuando cambias el plan del equipo."
   },
   "footer": {
-    "notSavedLine": "Si no haces nada, corren exactamente así"
+    "notSavedLine": "Si no haces nada, corren exactamente así",
+    "lastSavedLine": "Si no haces nada, corren con tu última táctica guardada",
+    "byRoleLine": "Si no haces nada, corren según su rol"
   },
   "rideInCaptainWarning": "Afloja en el final y puede perder tiempo en la general.",
   "hero": {
@@ -169,5 +201,59 @@
     "remove": "Quitar el ataque",
     "close": "Cerrar",
     "blocked": "No encaja en el orden de su plan en esta etapa"
+  },
+  "ifCaptain5574": {
+    "label": "Si el jefe de filas se descuelga",
+    "follow": "Seguir el plan",
+    "own": "Correr su propia carrera",
+    "today": "Carrera propia si el jefe de filas se descuelga",
+    "allAlone": "Todos los gregarios corren su propia carrera si el jefe de filas se descuelga. Entonces el jefe de filas se queda solo.",
+    "off": "\"Si el jefe de filas se descuelga\" no se aplica en esta carrera.",
+    "noLeader": "El equipo no tiene ni jefe de filas ni Sprinter en esta etapa, así que la elección no cambia nada."
+  },
+  "when7417": {
+    "button": "Elegir cuándo",
+    "aria": "Elegir cuándo: {part}, {name}",
+    "list": "¿Dónde cambia de tarea?",
+    "category": "Categoría {category}",
+    "km": "km {km}",
+    "noRoom": "La tarea intermedia desaparecería."
+  },
+  "undo": {
+    "all": {
+      "team": "Volver todos al plan",
+      "role": "Volver todos a su rol",
+      "mixed": "Quitar todas las elecciones",
+      "normal": "Poner todos en Normal"
+    },
+    "allShort": {
+      "team": "Todos al plan",
+      "role": "Todos a su rol",
+      "mixed": "Quitar elecciones",
+      "normal": "Todos en Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# corredor vuelve al plan del equipo} other {# corredores vuelven al plan del equipo}}",
+      "role": "{count, plural, one {# corredor vuelve a su rol} other {# corredores vuelven a su rol}}",
+      "mixed": "{count, plural, one {Elección quitada a # corredor} other {Elecciones quitadas a # corredores}}",
+      "normal": "{count, plural, one {# corredor en Normal} other {# corredores en Normal}}"
+    },
+    "doneShort": "{count} de vuelta",
+    "kept": "{count, plural, one {# con órdenes propias} other {# con órdenes propias}}",
+    "keptShort": "{count, plural, one {# sin tocar} other {# sin tocar}}",
+    "scopeMany": "{count} etapas",
+    "discardedMany": "Descartado: {count} etapas",
+    "undo": "Deshacer",
+    "discard": "Descartar",
+    "discardTactics": "Descartar táctica",
+    "discarded": "{count, plural, one {Descartado: etapa {stages}} other {Descartado: etapas {stages}}}",
+    "discardedOneDay": "Táctica descartada",
+    "again": {
+      "own": "Pulsa otra vez para recuperar sus propias órdenes",
+      "team": "Pulsa otra vez para seguir el plan del equipo",
+      "role": "Pulsa otra vez para correr según su rol",
+      "normal": "Pulsa otra vez para pasar a Normal"
+    },
+    "scope": "{count, plural, one {Etapa {stages}} other {Etapas {stages}}}"
   }
 }

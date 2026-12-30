@@ -20,8 +20,8 @@ import { riderSuitability } from "../../lib/suitability";
 import { statStyle } from "../../lib/statColor";
 import { Flag } from "../Flag";
 import RiderTypeBadge from "../rider/RiderTypeBadge";
-import { Section, SectionHeader, SectionStack, StarIcon, FlagIcon, AlertTriangleIcon, LockIcon, XIcon, ChevronRightIcon } from "../ui";
-import { formatOrdinalShort, formatRaceDateLabel, riderShortName, dateToOrdinal, statusMeta } from "./plannerShared";
+import { Section, SectionHeader, SectionStack, StarIcon, FlagIcon, AlertTriangleIcon, LockIcon, XIcon, ChevronRightIcon, ChevronDownIcon } from "../ui";
+import { formatOrdinalShort, formatRaceDateLabel, riderFullName, dateToOrdinal, statusMeta } from "./plannerShared";
 import { squadSlots, riderPendingSuggestions, targetableRacesFor, paybackRiskRaceIds, locksImmediatelyRaceIds, riderSeasonLoad, splitPlannerSquads } from "./plannerSquadModel";
 
 // Tabellen bliver til en kort-liste under md. Cellerne beholder deres semantik
@@ -95,7 +95,7 @@ export function PeakValue({ peak, paybackDays, months }) {
         )
       )}
       {!peak.isSuggestion && peak.windowStart && (
-        <div className="mt-1 font-data text-3xs uppercase tracking-wider tabular-nums text-cz-3">
+        <div className="mt-1 font-data text-3xs tabular-nums text-cz-3">
           {t("squad.window", {
             start: formatOrdinalShort(dateToOrdinal(peak.windowStart), months),
             end: formatOrdinalShort(dateToOrdinal(peak.windowEnd), months),
@@ -176,18 +176,26 @@ function PeakSlot({ rider, slot, races, todayOrd, months, paybackDays, busy, dis
       </span>
       {/* min-h[44px] på mobil (#2883 accept-kriterie: alle interaktive mål på
           /planner ≥44×44px — en select under det er et for lille tap-mål).
-          Desktop-rækkerne beholder deres tættere rytme (md:min-h-0). */}
-      <select
-        className={`min-h-[44px] min-w-0 flex-1 rounded-cz border bg-cz-card px-2 py-1.5 text-[12.5px] text-cz-1 disabled:opacity-50 md:min-h-0 ${peak ? "border-cz-border" : "border-dashed border-cz-border text-cz-3"}`}
-        value={currentTargetId ?? ""}
-        disabled={selectDisabled}
-        aria-label={t("squad.pickRace", { name: riderShortName(rider) })}
-        title={lockedTitle ?? undefined}
-        onChange={onChange}
-      >
-        <option value="">{t("squad.noPeak")}</option>
-        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-      </select>
+          Desktop-rækkerne beholder deres tættere rytme (md:min-h-0). w-0: den
+          længste valgmulighed må ikke gøre tabellen bredere end kortet. */}
+      {/* En lukket <select> kan ikke bryde teksten, så den valgte linje tegnes under den (#8419). */}
+      <span className={`relative flex min-h-[44px] w-0 min-w-0 flex-1 items-center rounded-cz border bg-cz-card px-2 py-1.5 text-[12.5px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-cz-accent-t md:min-h-0 ${selectDisabled ? "opacity-50" : ""} ${peak ? "border-cz-border text-cz-1" : "border-dashed border-cz-border text-cz-3"}`}>
+        <span aria-hidden="true" className="min-w-0 flex-1 break-words leading-snug">
+          {options.find((o) => o.id === currentTargetId)?.label ?? t("squad.noPeak")}
+        </span>
+        <ChevronDownIcon size={14} aria-hidden="true" className="ms-2 shrink-0" />
+        <select
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+          value={currentTargetId ?? ""}
+          disabled={selectDisabled}
+          aria-label={t("squad.pickRace", { name: riderFullName(rider) })}
+          title={lockedTitle ?? undefined}
+          onChange={onChange}
+        >
+          <option value="">{t("squad.noPeak")}</option>
+          {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+      </span>
       {peak && !isSuggestion && (
         <button
           type="button"
@@ -211,24 +219,25 @@ function PeakSlot({ rider, slot, races, todayOrd, months, paybackDays, busy, dis
 // besat. Accept = samme createPeak-kald som en manuel peak (forslaget har
 // ingen egen plan-id); "Nulstil til blank" fjerner ALLE rytterens forslag
 // denne sæson (samme dismiss-mekanisme som rytter-skuffen).
-function SuggestionGhostRow({ rider, suggestion, busy, disabled, onAcceptSuggestion, onDismissSuggestion }) {
+function SuggestionGhostRow({ rider, suggestion, race, busy, disabled, onAcceptSuggestion, onDismissSuggestion }) {
   const { t } = useTranslation("planner");
   const months = t("months", { returnObjects: true });
   return (
     <div className="flex items-center gap-1.5 rounded-cz border border-dashed border-cz-accent-t bg-cz-subtle px-2 py-1.5">
       <StarIcon size={12} className="shrink-0 text-cz-accent-t" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-2xs text-cz-2">
-        {formatOrdinalShort(dateToOrdinal(suggestion.windowStart), months)} · {suggestion.targetRaceName || "—"}
+      <span className="w-0 min-w-0 flex-1 break-words text-2xs leading-snug text-cz-2">
+        {/* Loebets egen dato, som i listen over loeb. Formtoppens start (windowStart) ligner loebets startdato, men er dagen foer eller to foer. */}
+        {[race ? formatRaceDateLabel(race, months) : null, suggestion.targetRaceName || "—"].filter(Boolean).join(" · ")}
       </span>
       <button
         type="button"
-        className="shrink-0 text-3xs text-cz-accent-t hover:underline disabled:opacity-40"
+        className="min-h-11 shrink-0 px-1 text-2xs text-cz-accent-t hover:underline md:min-h-0 md:px-0 md:text-3xs disabled:opacity-40"
         disabled={busy || disabled}
         onClick={() => onAcceptSuggestion(rider.id, suggestion.targetRaceId)}
       >{t("assistant.accept")}</button>
       <button
         type="button"
-        className="shrink-0 text-3xs text-cz-3 hover:text-cz-1 disabled:opacity-40"
+        className="min-h-11 shrink-0 px-1 text-2xs text-cz-3 hover:text-cz-1 md:min-h-0 md:px-0 md:text-3xs disabled:opacity-40"
         disabled={busy || disabled}
         onClick={() => onDismissSuggestion(rider.id)}
       >{t("assistant.reset")}</button>
@@ -243,6 +252,7 @@ export default function PlannerSquad({
 }) {
   const { t } = useTranslation("planner");
   const todayOrd = dateToOrdinal(today);
+  const raceById = useMemo(() => new Map((races || []).map((r) => [r.id, r])), [races]);
 
   // Bedste ryttere først: det er dem en manager bruger sine peaks på, og det er
   // den rækkefølge truppen ellers vises i på tværs af appen. #2772: belastningen
@@ -275,10 +285,10 @@ export default function PlannerSquad({
         <table className="block w-full border-collapse md:table" data-sort-exempt="Rangeret efter rating; input-raekker, ikke en sammenlignings-tabel">
           <thead className="hidden md:table-header-group">
             <tr>
-              <th className="bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3">{t("squad.colRider")}</th>
-              <th className="bg-cz-card px-2 py-3 text-right font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3">{t("squad.colForm")}</th>
-              <th className="w-[38%] bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3">{t("squad.colTarget")}</th>
-              <th className="bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3">{t("squad.colValue")}</th>
+              <th className="bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold text-cz-3">{t("squad.colRider")}</th>
+              <th className="bg-cz-card px-2 py-3 text-right font-data text-2xs font-semibold text-cz-3">{t("squad.colForm")}</th>
+              <th className="w-[38%] bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold text-cz-3">{t("squad.colTarget")}</th>
+              <th className="bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold text-cz-3">{t("squad.colValue")}</th>
             </tr>
           </thead>
           <tbody className="block md:table-row-group">
@@ -297,24 +307,24 @@ export default function PlannerSquad({
                       <div className="min-w-0">
                         <button
                           type="button"
-                          className="flex items-center gap-1.5 text-left text-[13.5px] font-medium text-cz-1 hover:text-cz-accent-t"
+                          className="flex min-h-11 items-center gap-1.5 text-left text-[13.5px] md:min-h-0 font-medium text-cz-1 hover:text-cz-accent-t"
                           onClick={() => onSelectRider(rider.id)}
                         >
-                          <span className="truncate">{riderShortName(rider)}</span>
+                          <span className="min-w-0 break-words">{riderFullName(rider)}</span>
                           <ChevronRightIcon size={13} aria-hidden="true" className="shrink-0 text-cz-3" />
                         </button>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                           {rider.nationality && <Flag code={rider.nationality} className="text-[11px]" />}
                           {rider.primaryType && <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} size="sm" />}
                           {rider.age != null && (
-                            <span className="whitespace-nowrap font-data text-3xs uppercase tracking-wider tabular-nums text-cz-3">{t("squad.age", { age: rider.age })}</span>
+                            <span className="whitespace-nowrap font-data text-3xs tabular-nums text-cz-3">{t("squad.age", { age: rider.age })}</span>
                           )}
                           {/* #2772: sæson-belastning — en peak er kun troværdig hvis
                               rytteren ikke også er kørt træt i optakten. Tallet gør
                               opportunity cost synlig, uden en opfundet farve-tærskel. */}
                           {load.raceDays > 0 && (
                             <span
-                              className="whitespace-nowrap font-data text-3xs uppercase tracking-wider tabular-nums text-cz-3"
+                              className="whitespace-nowrap font-data text-3xs tabular-nums text-cz-3"
                               title={t("squad.loadTitle", { races: load.races, days: load.raceDays })}
                             >{t("squad.load", { days: load.raceDays })}</span>
                           )}
@@ -322,7 +332,7 @@ export default function PlannerSquad({
                       </div>
                       {/* Formen står hos navnet på mobil; på desktop har den sin egen kolonne. */}
                       <span className="ms-auto font-data text-[13px] tabular-nums text-cz-1 md:hidden">
-                        {t("squad.formInline", { value: rider.form ?? "-" })}
+                        <span className="whitespace-nowrap">{t("squad.formInline", { value: rider.form ?? "-" })}</span>
                       </span>
                     </div>
                   </td>
@@ -344,7 +354,7 @@ export default function PlannerSquad({
                       {suggestions.map((s) => (
                         <SuggestionGhostRow
                           key={s.id}
-                          rider={rider} suggestion={s} busy={busy} disabled={divisionPending}
+                          rider={rider} suggestion={s} race={raceById.get(s.targetRaceId)} busy={busy} disabled={divisionPending}
                           onAcceptSuggestion={onAcceptSuggestion} onDismissSuggestion={onDismissSuggestion}
                         />
                       ))}
@@ -393,14 +403,14 @@ function YouthPeaksSection({ riders, races, months, busy, onRemovePeak }) {
           <li key={rider.id} className="flex flex-col gap-1.5 py-2.5 md:flex-row md:items-center md:gap-4">
             <div className="flex min-w-0 items-center gap-1.5 md:w-[34%]">
               {rider.nationality && <Flag code={rider.nationality} className="text-2xs" />}
-              <span className="truncate text-[13.5px] font-medium text-cz-1">{riderShortName(rider)}</span>
-              <span className="whitespace-nowrap font-data text-3xs uppercase tracking-wider tabular-nums text-cz-3">{t(`squad.youth.squad.${rider.squad}`)}</span>
+              <span className="min-w-0 break-words text-[13.5px] font-medium text-cz-1">{riderFullName(rider)}</span>
+              <span className="whitespace-nowrap font-data text-3xs tabular-nums text-cz-3">{t(`squad.youth.squad.${rider.squad}`)}</span>
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               {(rider.peaks || []).filter((p) => !p.isSuggestion && p.targetRaceId).map((p) => (
                 <div key={p.id} className="flex items-center gap-1.5">
                   <FlagIcon size={13} aria-hidden="true" className="shrink-0 text-cz-3" />
-                  <span className="min-w-0 flex-1 truncate text-[12.5px] text-cz-2">
+                  <span className="min-w-0 flex-1 break-words text-[12.5px] leading-snug text-cz-2">
                     <span className="font-data tabular-nums">{dateLabel(p)}</span> · {p.targetRaceName || "-"}
                   </span>
                   <button

@@ -132,7 +132,8 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       await setSwitch(page, true, { expectedValue: lens === "strength" ? "Andreas Christiansen" : "1.480.000" });
       await expect(page.locator('[data-table-engine="standard"] table')).toHaveCount(1);
       await expect(page.getByText(/^Founder$/)).toHaveCount(FOUNDERS.length);
-      await expect(headers).toHaveText(before);
+      // Ejer 23/12: Plads er sin egen kolonne forrest på computeren.
+      await expect(headers).toHaveText(["Plads", ...before]);
       const after = await tableFacts(page);
       expect(after.rowHeights).toHaveLength(heights.length);
       after.rowHeights.forEach((height, i) => expect(height).toBeLessThanOrEqual(heights[i]));
@@ -147,8 +148,8 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       }
       await page.getByTestId("table-columns-open").click();
       const shown = page.getByTestId("columns-shown");
-      await expect(shown.locator("li[data-panel-key]")).toHaveCount(before.length);
-      await expect(shown.locator("li[data-panel-key]")).toContainText(before);
+      await expect(shown.locator("li[data-panel-key]")).toHaveCount(before.length + 1);
+      await expect(shown.locator("li[data-panel-key]")).toContainText(["Plads", ...before]);
       await expect(page.getByTestId("columns-hidden").locator("li")).toHaveCount(0);
     });
   }
@@ -219,7 +220,7 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
     expect(new Set(facts.rowHeights).size, "alle rækker er lige høje (ingen brudt linje)").toBeLessThanOrEqual(2);
     expect(facts.rankButton).toEqual({ width: 26, height: 26 });
     expect(facts.shareBars, "én værdi pr. celle: ingen andelsbjælke under navnet").toBe(0);
-    expect(facts.headers).toBe(7);
+    expect(facts.headers).toBe(8);
     expect(facts.pageOverflowX).toBeLessThanOrEqual(0);
   });
 
@@ -245,8 +246,8 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       const scroller = table.parentElement!;
       return {
         overflowX: scroller.scrollWidth - scroller.clientWidth,
-        nameLeft: table.querySelector("tbody tr td")!.getBoundingClientRect().left,
-        secondLeft: table.querySelector("tbody tr td:nth-child(2)")!.getBoundingClientRect().left,
+        nameLeft: table.querySelector("tbody tr td:nth-child(2)")!.getBoundingClientRect().left,
+        secondLeft: table.querySelector("tbody tr td:nth-child(3)")!.getBoundingClientRect().left,
         firstRowTop: table.querySelector("tbody tr")!.getBoundingClientRect().top,
       };
     });
@@ -289,9 +290,9 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       document.querySelector("table")!.parentElement!.scrollLeft = 120;
     });
     await expect
-      .poll(() => page.evaluate(() => document.querySelector("table tbody tr td:nth-child(2)")!.getBoundingClientRect().left))
+      .poll(() => page.evaluate(() => document.querySelector("table tbody tr td:nth-child(3)")!.getBoundingClientRect().left))
       .toBeLessThan(before.secondLeft - 60);
-    const nameLeft = await page.evaluate(() => document.querySelector("table tbody tr td")!.getBoundingClientRect().left);
+    const nameLeft = await page.evaluate(() => document.querySelector("table tbody tr td:nth-child(2)")!.getBoundingClientRect().left);
     expect(Math.abs(nameLeft - before.nameLeft), "navnekolonnen står fast").toBeLessThanOrEqual(1);
   });
 
@@ -335,6 +336,16 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
     const styled = await page.locator("table tbody td.text-right span[style*='color']").count();
     expect(styled, "point må ikke farves med divisionens farve").toBe(0);
     await expect(page.locator("table tbody td.text-right .text-cz-accent-t")).toHaveCount(0);
+  });
+
+  test("kontakten tændt: top 3 skiller sig ud uden guld, og søgefeltet er lige så bredt som i dag", async ({ page }) => {
+    await openWithSwitch(page, true, DESKTOP);
+    const colors = await page.locator("table tbody tr td:first-child button").evaluateAll((buttons) => buttons.map((b) => getComputedStyle(b).color));
+    expect(new Set(colors.slice(0, 3)).size, "1, 2 og 3 har samme farve").toBe(1);
+    expect(colors[3], "4 og ned er dæmpet").not.toBe(colors[0]);
+    await expect(page.locator("table tbody tr td:first-child button.text-cz-accent-t")).toHaveCount(0);
+    const search = await page.locator('[data-table-engine="standard"]').getByPlaceholder(/search|søg/i).boundingBox();
+    expect(search!.width).toBeGreaterThanOrEqual(239);
   });
 
   test("telefon: D-047 som i dag, også med tændt kontakt", async ({ page }) => {

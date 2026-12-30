@@ -1,5 +1,5 @@
 import { test, expect } from "./e2e-base.js";
-import { installNetworkMocks, login, stabilizePage, json, evidenceShotPath, raceResultsRoute } from "./fixtures.js";
+import { installNetworkMocks, login, stabilizePage, json, evidenceShotPath, raceResultsRoute, openStandingsTab } from "./fixtures.js";
 
 // #3519 — to uafhængige spillerønsker: (a) synlige point pr. waypoint på
 // etape-resultatsiden (allerede bygget, Sub-2 #2770/#2448 — PassageList/
@@ -171,7 +171,7 @@ test("#3519 waypoint-point synlige på etape-resultatsiden", async ({ page }, te
   // Resultater-fanen, og holdudtagelsens egen etape-vælger bor i Hold-fanen —
   // de to "Etape 2"-knapper deler ikke længere flade, så nth(1)-hacket (som
   // pegede på resultat-striben på den gamle scroll-side) er ikke længere nødvendigt.
-  await page.getByRole("tab", { name: "Stillinger" }).click();
+  await openStandingsTab(page);
   await page.getByRole("button", { name: "Etape 2", exact: true }).click();
 
   const passageHeading = page.getByText("Mellemresultater", { exact: true });
@@ -199,7 +199,7 @@ test("#3519 løbende bjerg-/pointkonkurrence synlig mens etapeløbet er i gang",
   await page.goto("/races/race-e2e-3519");
 
   // #4613: klassementerne bor i Resultater-fanen; siden åbner på Overblik.
-  await page.getByRole("tab", { name: "Stillinger" }).click();
+  await openStandingsTab(page);
   // v2 aabner Stillinger paa den valgte etape; Samlet er et eksplicit valg.
   await page.getByRole("button", { name: "Samlet", exact: true }).click();
 

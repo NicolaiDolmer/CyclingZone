@@ -4,6 +4,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import StatusBadgeJs from "../../ui/StatusBadge.jsx";
 import { Button } from "../../race/stagePageV2/ui.ts";
+import UndoControl, { type UndoState } from "../UndoControl.tsx"; // #8419
 import type { TacticsSaveBadge } from "../tacticsPanelModel.ts";
 
 const StatusBadge = StatusBadgeJs as unknown as (props: { state: string; className?: string; children: ReactNode }) => ReactNode;
@@ -13,10 +14,13 @@ export interface PhoneSaveState {
   badge: TacticsSaveBadge;
   badgeLabels: { saved: string; notSaved: string };
   saveLabel: string;
+  phoneSaveLabel?: string | null;
   saveDisabled: boolean;
   onSave: () => void;
   /** Panelets forklaring ved fejl, delvist gem og konflikt (med genvejene), så arket ikke skjuler den. */
   statusLine?: ReactNode;
+  /** #8419: Kassér og dens Fortryd, til venstre for Gem. */
+  discard?: UndoState | null;
 }
 
 /** Panelets gem til rytterens ark (null uden for panelet, fx den klassiske løbsside). */
@@ -34,14 +38,23 @@ export function PhoneSaveLine({ save, withStatus = false }: { save: PhoneSaveSta
     : save.badge === "unsaved" || save.badge === "problem"
       ? <StatusBadge state="closing">{save.badgeLabels.notSaved}</StatusBadge>
       : null;
+  // Mærket og etaperne, Kassér gælder, står på linjen over. Så er kun ordet trykflade, og Gem er mindst lige så bred som uden.
+  // I rytterens ark står den ikke: den gælder hele holdet.
+  const discard = !withStatus && save.discard && (save.discard.done || (badge && save.discard.action)) ? { ...save.discard, action: save.discard.actionShort ?? save.discard.action } : null;
   return (
     <div data-tactics-phone-save className="flex flex-col gap-2">
       {/* Ved fejl, delvist gem eller konflikt står forklaringen og genvejene her, ikke bag arket. */}
       {withStatus && save.badge === "problem" && save.statusLine && <div className="min-w-0 text-xs text-cz-2">{save.statusLine}</div>}
-      <div className="flex items-center gap-3">
-        {badge && <span className="shrink-0">{badge}</span>}
+      <div className={discard ? "flex flex-wrap items-center gap-x-6 gap-y-1" : "flex items-center gap-3"}>
+        {badge && !discard?.done && (
+          <span className={discard ? "flex w-full min-w-0 items-center gap-2" : "shrink-0"}>
+            {badge}
+            {discard?.scope && <span className="min-w-0 text-xs text-cz-2">{discard.scope}</span>}
+          </span>
+        )}
+        {discard && <UndoControl state={discard} look="bar" short testId="tactics-discard-phone" />}
         <Button variant="primary" size="md" disabled={save.saveDisabled} onClick={save.onSave} className="min-h-11 flex-1">
-          {save.saveLabel}
+          {save.phoneSaveLabel ?? save.saveLabel}
         </Button>
       </div>
     </div>

@@ -67,5 +67,11 @@
   "previousDateSettling": {
     "text": "Se está contando el entrenamiento de ayer. Podrás guardar de nuevo cuando termine.",
     "dismissAriaLabel": "Cerrar mensaje"
+  },
+  "seasonChangeLine": {
+    "day": "El cambio de temporada es el {day} a las {time}",
+    "today": "El cambio de temporada es hoy a las {time}",
+    "started": "El cambio de temporada está en marcha",
+    "link": "Ver qué ocurre"
   }
 }

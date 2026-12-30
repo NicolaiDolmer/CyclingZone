@@ -313,8 +313,8 @@ function defaultStorage(): StorageLike | null {
 // Klienten hentes dynamisk (samme greb som userUiPrefs.ts): de rene funktioner
 // her testes i node uden at trække supabase-klienten med ind.
 async function deps() {
-  const [{ apiFetch }, { authHeaders, getSession }] = await Promise.all([import("./apiFetch.ts"), import("./supabase.ts")]);
-  return { apiFetch, authHeaders, getSession };
+  const [{ apiFetch }, share, { authHeaders, getSession }] = await Promise.all([import("./apiFetch.ts"), import("./tabShare.ts"), import("./supabase.ts")]);
+  return { apiFetch, share, authHeaders, getSession };
 }
 
 const appBackend: SeenMarkersBackend = {
@@ -325,15 +325,15 @@ const appBackend: SeenMarkersBackend = {
     return data?.session?.user?.id ?? null;
   },
   async fetchMarkers() {
-    const { apiFetch, authHeaders } = await deps();
+    const { share, authHeaders } = await deps();
     const headers = await authHeaders({ json: false });
     if (!headers) return null;
-    const res = await apiFetch("/api/me/seen-markers", { headers }, { source: "seen-markers" });
+    const res = await share.sharedApiFetch("/api/me/seen-markers", { headers }, { name: "seen-markers", maxAgeMs: share.TAB_SHARE_MS.seenMarkers }, { source: "seen-markers" });
     const body = res.data as { markers?: unknown; available?: boolean } | null;
     return { ok: res.ok, available: body?.available !== false, markers: body?.markers };
   },
   async putMarkers(markers) {
-    const { apiFetch, authHeaders } = await deps();
+    const { apiFetch, share, authHeaders } = await deps();
     const headers = await authHeaders({ json: true });
     if (!headers) return false;
     const res = await apiFetch(
@@ -341,6 +341,7 @@ const appBackend: SeenMarkersBackend = {
       { method: "PUT", headers, body: JSON.stringify({ markers }) },
       { source: "seen-markers" },
     );
+    share.dropShared(headers, "seen-markers"); // #9369: de andre faner skal se det nye
     return res.ok;
   },
   announce(markers, options) {

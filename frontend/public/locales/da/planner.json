@@ -4,7 +4,7 @@
   },
   "empty": {
     "title": "Sæsonplanlæggeren er ikke live endnu",
-    "description": "Her planlægger du hver rytters form-peaks henover sæsonen. Kig forbi snart."
+    "description": "Her planlægger du hver rytters formtoppe hen over sæsonen. Kig forbi snart."
   },
   "seasonMenu": {
     "label": "Sæson",
@@ -16,10 +16,10 @@
   },
   "nextSeasonBanner": {
     "title": "Sæson {number} er åben for planlægning",
-    "body": "Kalenderen for sæson {number} er klar. Du kan sætte peaks for den nu, inden sæsonen starter.",
+    "body": "Kalenderen for sæson {number} er klar. Du kan sætte formtoppe for den nu, inden sæsonen starter.",
     "cta": "Skift til sæson {number}",
     "dismiss": "Afvis",
-    "bodyUpcoming": "Kalenderen for sæson {number} er klar til at kigge i. Din division for den sæson afgøres ved sæsonskiftet, så peaks åbner når den er bekræftet."
+    "bodyUpcoming": "Kalenderen for sæson {number} er klar til at kigge i. Din division for den sæson afgøres ved sæsonskiftet, så formtoppe åbner når den er bekræftet."
   },
   "tabs": {
     "squad": "Trup",
@@ -29,7 +29,7 @@
     "title": "Sæsonbræt"
   },
   "statusLine": {
-    "peaks": "{count, plural, =0 {Ingen peaks planlagt} one {# peak planlagt} other {# peaks planlagt}}",
+    "peaks": "{count, plural, =0 {Ingen formtoppe planlagt} one {# formtop planlagt} other {# formtoppe planlagt}}",
     "needsAction": "{count, plural, one {# kræver handling} other {# kræver handling}}",
     "allClear": "Intet kræver handling",
     "nextLeadup": "{count, plural, =0 {En optakt begynder i dag} one {Næste optakt om # dag} other {Næste optakt om # dage}}",
@@ -40,10 +40,10 @@
     "count": "{count, plural, one {# rytter} other {# ryttere}}",
     "colRider": "Rytter",
     "colForm": "Form",
-    "colTarget": "Peak-mål",
+    "colTarget": "Formtop-mål",
     "colValue": "Hvad den er værd",
-    "noPeak": "Ingen peak",
-    "pickRace": "Peak-mål for {name}",
+    "noPeak": "Ingen formtop",
+    "pickRace": "Formtop-mål for {name}",
     "raceOption": "{date} · {race} · match {fit}",
     "raceOptionPayback": "{date} · {race} · match {fit} · risiko for formhul",
     "raceOptionLocksNow": "{date} · {race} · match {fit} · låser med det samme",
@@ -51,25 +51,25 @@
     "load": "{days, plural, one {# løbsdag} other {# løbsdage}}",
     "loadTitle": "Sæson-belastning: {races, plural, one {# løb} other {# løb}}, {days, plural, one {# løbsdag} other {# løbsdage}} tilmeldt denne sæson",
     "formInline": "Form {value}",
-    "remove": "Fjern peak",
-    "window": "Optakt {start} til {end}",
+    "remove": "Fjern formtop",
+    "window": "Formtop {start} til {end}",
     "locksOn": "Låser {date}",
-    "lockedTooltip": "Låst siden peak-vinduet begyndte {date}. Peaks låser når deres vindue starter og kan ikke længere ændres.",
-    "lockedTooltipGeneric": "Denne peaks vindue er begyndt, så den er låst og kan ikke længere ændres.",
+    "lockedTooltip": "Låst, siden formtoppen begyndte {date}. En formtop låser, når den begynder, og kan ikke længere ændres.",
+    "lockedTooltipGeneric": "Denne formtop er begyndt, så den er låst og kan ikke længere ændres.",
     "value": {
       "range": "+{floor} til +{ceiling} form",
       "current": "+{current} form",
       "rangeHint": "Afhænger af hvordan optakten køres. Derefter {payback} form i {days} dage.",
       "currentHint": "Derefter {payback} form i {days} dage.",
-      "unset": "Sæt et mål for at se hvad en peak er værd."
+      "unset": "Sæt et mål for at se, hvad en formtop er værd."
     },
     "payback": {
-      "collision": "Dykket efter denne peak dækker {race}, {days, plural, one {# dag} other {# dage}} senere. Regn med {payback} form dér.",
+      "collision": "Dykket efter denne formtop dækker {race}, {days, plural, one {# dag} other {# dage}} senere. Regn med {payback} form dér.",
       "unknownRace": "et andet løb på rytterens program"
     },
     "youth": {
       "title": "U23- og juniorryttere",
-      "note": "Disse ryttere kører U23- og juniorløb. Peaks planlægges mod seniorkalenderen, så deres peaks kan kun fjernes her.",
+      "note": "Disse ryttere kører U23- og juniorløb. Formtoppe planlægges mod seniorkalenderen, så deres formtoppe kan kun fjernes her.",
       "squad": {
         "u23": "U23",
         "junior": "Junior"
@@ -77,22 +77,22 @@
     }
   },
   "assistant": {
-    "cardTitle": "Assistenten har udkastet {peaks, plural, one {# peak} other {# peaks}} til {riders, plural, one {# rytter} other {# ryttere}}",
+    "cardTitle": "Assistenten har udkastet {peaks, plural, one {# formtop} other {# formtoppe}} til {riders, plural, one {# rytter} other {# ryttere}}",
     "cardWhy": "Hver enkelt er valgt ud fra rytterens egen løbskalender, type og alder. Acceptér det hele, eller ret dem enkeltvis i listen nedenfor.",
-    "cardRule": "Hver rytter kan peake mod op til {max} løb pr. sæson, så vælg hvor det gør en forskel.",
+    "cardRule": "Hver rytter kan have formtop til højst {max} løb pr. sæson, så vælg dem, hvor det gør en forskel.",
     "acceptAll": "Acceptér alle",
-    "acceptedAll": "{count, plural, one {# peak sat} other {# peaks sat}}. Ret dem enkeltvis i listen.",
+    "acceptedAll": "{count, plural, one {# formtop sat} other {# formtoppe sat}}. Ret dem enkeltvis i listen.",
     "acceptedPartial": "{created} sat, {skipped} kunne ikke sættes. Listen viser hvad der landede.",
     "badge": "Assistentens forslag",
-    "badgeMixed": "{real, plural, one {# peak} other {# peaks}} + {count, plural, one {# forslag} other {# forslag}}",
+    "badgeMixed": "{real, plural, one {# formtop} other {# formtoppe}} + {count, plural, one {# forslag} other {# forslag}}",
     "accept": "Acceptér",
     "reset": "Nulstil til blank",
     "resetDone": "Forslag ryddet. Vælg et mål-løb når du er klar.",
     "reasonRegistered": "Matcher et løb du allerede har tilmeldt rytteren.",
     "reasonSuitability": "Bedste type-match i kalenderen.",
-    "reasonNoPeak": "Assistenten foreslår ikke endnu en peak til denne rytter lige nu.",
-    "noPeakTitle": "Ingen yderligere peak anbefalet",
-    "keepOnePeak": "Behold én peak"
+    "reasonNoPeak": "Assistenten foreslår ikke en formtop til denne rytter lige nu.",
+    "noPeakTitle": "Ingen yderligere formtop anbefalet",
+    "keepOnePeak": "Behold én formtop"
   },
   "filter": {
     "mine": "Mine løb",
@@ -103,7 +103,7 @@
   },
   "raceList": {
     "title": "Sæsonens løb",
-    "subtitle": "Alle løb denne sæson: hvornår de køres, og hvad de kræver. Åbn et for at planlægge en peak, eller hop til den fulde løbsside.",
+    "subtitle": "Alle løb denne sæson: hvornår de køres, og hvad de kræver. Åbn et for at planlægge en formtop, eller hop til den fulde løbsside.",
     "count": "{count, plural, one {# løb} other {# løb}}",
     "viewPage": "Åbn løbsside for {race}",
     "mine": "I din kalender",
@@ -114,28 +114,28 @@
   "legend": {
     "potential": "Potentiel top",
     "realized": "Realiseret (trænet)",
-    "block": "Opbygning / taper",
-    "token": "Peak-token",
-    "drag": "Træk en bracket for at ændre mål"
+    "block": "Opbygning og nedtrapning",
+    "token": "Formtop",
+    "drag": "Træk en formtop til et andet løb for at skifte mål"
   },
   "status": {
-    "onTrack": "Taper på sporet",
-    "atRisk": "Peak i fare",
+    "onTrack": "Nedtrapning på sporet",
+    "atRisk": "Formtop i fare",
     "pending": "Optakt ikke begyndt",
     "locked": "Låst"
   },
   "tokens": {
-    "label": "{used} af {max} peaks brugt"
+    "label": "{used} af {max} formtoppe brugt"
   },
   "ovr": {
-    "label": "OVR"
+    "label": "Rating"
   },
   "today": "I dag",
   "form": {
     "now": "Nuværende form {value}"
   },
   "lane": {
-    "noPeaks": "Ingen peaks sat. En flad sæson indtil du planlægger en."
+    "noPeaks": "Ingen formtoppe sat. Formen er flad, indtil du planlægger en."
   },
   "drawer": {
     "close": "Luk",
@@ -147,13 +147,13 @@
       "viewProfiles": "Vis etape-profiler",
       "hideProfiles": "Skjul etape-profiler",
       "openStage": "Åbn etape {stage} i en ny fane",
-      "setPeak": "Sæt peak",
+      "setPeak": "Sæt formtop",
       "demands": "Dette løb kræver",
       "alreadyPeaking": "Topper her",
       "suggestedHere": "Assistenten foreslår her",
       "viewPage": "Se løbsside",
       "peaksLocked": "Division afventer",
-      "maxedReached": "Peak-grænsen er nået (maks {max} pr. rytter)",
+      "maxedReached": "Grænsen for formtoppe er nået (maks {max} pr. rytter)",
       "started": "Startet"
     },
     "rider": {
@@ -161,17 +161,18 @@
       "suggestedBlock": "Foreslået optakt",
       "autoPlan": "Auto-planlæg træning",
       "build": "Opbygningsuge",
-      "taper": "Taper-uge",
+      "taper": "Nedtrapningsuge",
       "focus": "Anbefalet fokus: {focus}",
       "accepted": "{week} skrevet til {name}s træning",
-      "noPeak": "Ingen peak endnu. Vælg et mål-løb for at planlægge en.",
-      "peakFor": "Peak mod {race}",
+      "noPeak": "Ingen formtop endnu. Vælg et mål-løb for at planlægge en.",
+      "peakFor": "Formtop til {race}",
       "pickRace": "Vælg et mål-løb",
-      "removePeak": "Fjern peak",
-      "windowLabel": "Peak-vindue {start} – {end}"
+      "removePeak": "Fjern formtop",
+      "windowLabel": "Formtop {start} til {end}"
     }
   },
   "terrain": {
+    "flat": "Flad",
     "sprint": "Sprint",
     "hilly": "Kuperet",
     "mountain": "Bjerg",
@@ -189,19 +190,19 @@
     "loebslaere": "Løbslære"
   },
   "error": {
-    "max_reached": "Denne rytter har allerede det maksimale antal på {max} peaks.",
+    "max_reached": "Denne rytter har allerede det maksimale antal på {max} formtoppe.",
     "duplicate_target": "Denne rytter topper allerede for det løb.",
-    "locked": "Denne peak er låst og kan ikke længere ændres.",
+    "locked": "Denne formtop er låst og kan ikke længere ændres.",
     "race_not_in_calendar": "Det løb er ikke i din divisions kalender.",
     "race_not_scheduled": "Det løb er ikke planlagt endnu.",
     "generic": "Noget gik galt. Prøv igen.",
     "title": "Kunne ikke indlæse sæsonplanlæggeren",
-    "description": "Intet gik tabt. Dine peaks og træningsplaner er sikre. Prøv igen.",
+    "description": "Intet gik tabt. Dine formtoppe og træningsplaner er sikre. Prøv igen.",
     "session": "Din session er udløbet. Log ind igen for at planlægge videre.",
     "retry": "Prøv igen",
-    "division_not_settled": "Din division for den sæson afgøres ved sæsonskiftet, så peaks kan ikke sættes endnu.",
-    "race_already_started": "Det løb er allerede startet, så det kan ikke længere være et peak-mål.",
-    "rider_not_senior_squad": "Peaks planlægges for seniorryttere. Denne rytter er i din U23- eller juniortrup."
+    "division_not_settled": "Din division for den sæson afgøres ved sæsonskiftet, så formtoppe kan ikke sættes endnu.",
+    "race_already_started": "Det løb er allerede startet, så det kan ikke længere være et formtop-mål.",
+    "rider_not_senior_squad": "Formtoppe planlægges for seniorryttere. Denne rytter er i din U23- eller juniortrup."
   },
   "months": [
     "jan",
@@ -220,7 +221,8 @@
   "divisionPending": {
     "title": "Din division i sæson {number} afgøres ved sæsonskiftet",
     "body": "Op- og nedrykning falder først på plads når den nuværende sæson lukker, så jeg kan ikke vise dig hvilken kalender der er din endnu. Alle divisioners løb i sæson {number} står nedenfor, så du kan nå at studere ruterne.",
-    "hint": "Peaks for sæson {number} åbner så snart din division er bekræftet."
+    "routes": "Under Sæson kan du se ruterne i alle divisioner.",
+    "hint": "Formtoppe for sæson {number} åbner, så snart din division er bekræftet."
   },
   "expectedDivision": {
     "label": "Division",

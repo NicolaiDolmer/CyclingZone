@@ -166,6 +166,7 @@ const PlanningHubPage = lazy(() => import("./pages/PlanningHubPage"));
 // #7535: den nye planlaegningsside. Egen lazy chunk; ruten sender videre til /planning, naar kontakten
 // planning_workbench er slukket (standard), saa den nuvaerende side er uaendret.
 const PlanningWorkbenchPage = lazy(() => import("./pages/PlanningWorkbenchPage.js"));
+const SeasonChangePage = lazy(() => import("./pages/SeasonChangePage.tsx")); // #9785
 const StaffProfilePage = lazy(() => import("./pages/StaffProfilePage"));
 
 // #8009: hvilken side et internt link peger på, så koden kan hentes, når linket
@@ -179,7 +180,8 @@ const PRELOAD_TABLE = [
   ["/sponsors", SponsorsPage], ["/notifications", NotificationsPage], ["/forum", ForumPage],
   ["/forum/:postId", ForumPostPage], ["/compare", RiderComparePage], ["/profile", ProfilePage],
   ["/pro", ProUpgradePage], ["/watchlist", WatchlistPage], ["/planning", PlanningHubPage],
-  ["/planning/workbench", PlanningWorkbenchPage], ["/races/:raceId", RaceDetailPage], ["/seasons", SeasonEndPage],
+  ["/planning/workbench", PlanningWorkbenchPage], ["/planning/season-change", SeasonChangePage], // #9785
+  ["/races/:raceId", RaceDetailPage], ["/seasons", SeasonEndPage],
   ["/races/strategy", {}], // redirect: må ikke blive opfattet som et løb
   ["/seasons/:seasonId", SeasonEndPage], ["/seasons/:seasonId/finance/:teamId", SeasonFinanceReport], ["/resultater", ResultaterPage],
   ["/race-centre", RaceCentrePage], ["/race-archive/:raceSlug", RaceHistoryPage], ["/finance", FinancePage],
@@ -448,6 +450,8 @@ export default function App({ initialSession = undefined }) {
                 fane-mapping. */}
             <Route path="planning" element={<Suspense fallback={<PlanningSkeleton />}><PlanningHubPage /></Suspense>} />
             <Route path="planning/workbench" element={<Suspense fallback={<PlanningSkeleton />}><I18nReadyGate ns="planning" fallback={<PlanningSkeleton />}><PlanningWorkbenchPage /></I18nReadyGate></Suspense>} />
+            {/* #9785: "Sæsonskiftet" hører under Kalender i Planlægning. Er kontakten slukket, viser siden sin tomme tilstand. */}
+            <Route path="planning/season-change" element={<I18nReadyGate ns="seasonChange"><SeasonChangePage /></I18nReadyGate>} />
             <Route path="races" element={<RacesLegacyRedirect />} />
             <Route path="races/strategy" element={<Navigate to="/planning?tab=strategy" replace />} />
             <Route path="races/:raceId" element={<RaceDetailPage />} />

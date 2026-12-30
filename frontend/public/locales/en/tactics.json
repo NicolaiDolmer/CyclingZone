@@ -16,15 +16,34 @@
     "neutral": "Judge it on the road",
     "let_go": "Leave it to others",
     "reacts": "Reacts if the break threatens {name}'s GC.",
-    "reactsNoLeader": "Reacts if the break threatens your GC."
+    "reactsNoLeader": "Reacts if the break threatens your GC.",
+    "reactsOneDay": "Your team decides when to chase for the win.",
+    "mountainChase": "Your domestiques ride at the front and pull the break back. It costs them energy, tomorrow too.",
+    "mountainNeutral": "Your team decides when to chase, for {name}'s overall standing and for the stage.",
+    "mountainNeutralNoLeader": "Your team decides when to chase, for your overall standing and for the stage.",
+    "mountainLetGo": "Your team never chases. Your domestiques save their energy for {name}."
   },
   "plan": {
     "gc": "Everyone rides for your GC leader and keeps him out of trouble.",
     "stage": "The team works for the rider who suits today's route best.",
-    "sprint": "The team saves him for the finish, with a train in the last 10 km.",
+    "sprint": "The team saves him for the finish, with a lead-out train in the last 10 km.",
     "break": "Two riders try the break. The rest ride easy.",
     "save": "Everyone rides in. Lowest fatigue tonight.",
-    "lockedConflict": "Unlock {name} to use this plan. It changes his role."
+    "lockedConflict": "Unlock {name} to use this plan. It changes his role.",
+    "needCaptain": "This plan needs a captain.",
+    "pickCaptain": "Pick a captain",
+    "needSprinter": "Pick who the team sprints for.",
+    "pickSprinter": "Pick a sprinter",
+    "gcPickTitle": "Who does the team ride for on stage {number}?",
+    "gcPickTitleOneDay": "Who does the team ride for?",
+    "gcPickNote": "He becomes captain on stage {number}. He keeps his role on the other stages.",
+    "gcPickNoteOneDay": "He becomes captain.",
+    "gcPickSprinter": "If you pick someone other than your sprinter, the sprinter becomes a domestique on stage {number}.",
+    "gcPickSprinterOneDay": "If you pick someone other than your sprinter, the sprinter becomes a domestique.",
+    "sprintPickTitle": "Who does the team sprint for on stage {number}?",
+    "sprintPickTitleOneDay": "Who does the team sprint for?",
+    "sprintPickNote": "He becomes Sprinter on stage {number}. He keeps his role on the other stages.",
+    "sprintPickNoteOneDay": "He becomes Sprinter."
   },
   "col": {
     "rider": "Rider",
@@ -55,16 +74,27 @@
     "toClimbUnnamed": "To category {category} at km {km}",
     "toLastTen": "To the last 10 km",
     "lastTen": "Last 10 km",
+    "toFinish": "To the finish",
+    "breakNotFirst": "The break can only be his first task.",
+    "tooManyTasks": "He can have three tasks at most.",
+    "nothingAfter": "No other task can follow this one.",
     "tryBreak": "Try the break",
-    "sprintTrain": "Sprint train",
+    "sprintTrain": "Lead-out",
+    "rolePlan": "His old task doesn't fit this role. He gets the role's suggested plan.",
+    "rolePlanStages": "His old task doesn't fit this role. He gets the role's suggested plan. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
+    "roleBreakOff": "His breakaway order doesn't fit the role and is switched off.",
+    "roleBreakOffStages": "His breakaway order doesn't fit the role and is switched off. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
+    "roleLeadoutOff": "His lead-out order doesn't fit the role and is switched off.",
+    "roleLeadoutOffStages": "His lead-out order doesn't fit the role and is switched off. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
     "notForRole": "Not for this role.",
-    "noSprintCaptain": "Your team has no sprint captain.",
+    "noSprintCaptain": "No rider has the Sprinter role.",
     "trainAfterBreak": "A rider in the break can't lead out the sprint.",
     "quickNoOpeningTask": "The plan starts with a finishing task.",
     "quickInvalidPlan": "This choice would make the stage plan invalid.",
     "trainSelf": "He is the sprinter.",
     "noRoadOrders": "No road orders in a time trial.",
-    "followTeam": "Follow team plan"
+    "followTeam": "Follow team plan",
+    "followRole": "Follow his role"
   },
   "short": {
     "stay_sheltered": "Sheltered",
@@ -121,7 +151,9 @@
     "sort": "Click a column to sort. A locked rider keeps his plan when you change the team plan."
   },
   "footer": {
-    "notSavedLine": "If you do nothing, they ride exactly this"
+    "notSavedLine": "If you do nothing, they ride exactly this",
+    "lastSavedLine": "If you do nothing, they ride your last saved tactics",
+    "byRoleLine": "If you do nothing, they ride by their roles"
   },
   "rideInCaptainWarning": "He eases off in the finale and can lose time in the overall.",
   "hero": {
@@ -169,5 +201,59 @@
     "remove": "Remove the attack",
     "close": "Close",
     "blocked": "Does not fit the order of his plan on this stage"
+  },
+  "ifCaptain5574": {
+    "label": "If the captain is dropped",
+    "follow": "Follow the plan",
+    "own": "Ride your own race",
+    "today": "Own race if the captain is dropped",
+    "allAlone": "Every domestique rides their own race if the captain is dropped. The captain will then be alone.",
+    "off": "\"If the captain is dropped\" does not apply in this race.",
+    "noLeader": "The team has neither a captain nor a Sprinter on this stage, so the choice makes no difference."
+  },
+  "when7417": {
+    "button": "Choose when",
+    "aria": "Choose when: {part}, {name}",
+    "list": "Where does he switch task?",
+    "category": "Category {category}",
+    "km": "km {km}",
+    "noRoom": "That would drop the task in between."
+  },
+  "undo": {
+    "all": {
+      "team": "Set all back to the team plan",
+      "role": "Set all back to their role",
+      "mixed": "Clear all choices",
+      "normal": "Set all to Normal"
+    },
+    "allShort": {
+      "team": "Set all back to the team plan",
+      "role": "Set all back to their role",
+      "mixed": "Clear all choices",
+      "normal": "Set all to Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# rider set back to the team plan} other {# riders set back to the team plan}}",
+      "role": "{count, plural, one {# rider set back to his role} other {# riders set back to their role}}",
+      "mixed": "{count, plural, one {Choice cleared for # rider} other {Choices cleared for # riders}}",
+      "normal": "{count, plural, one {# rider set to Normal} other {# riders set to Normal}}"
+    },
+    "doneShort": "{count} set back",
+    "kept": "{count, plural, one {# has own orders} other {# have own orders}}",
+    "keptShort": "{count, plural, one {# has own orders} other {# have own orders}}",
+    "scopeMany": "{count} stages",
+    "discardedMany": "Discarded: {count} stages",
+    "undo": "Undo",
+    "discard": "Discard",
+    "discardTactics": "Discard tactics",
+    "discarded": "{count, plural, one {Discarded: stage {stages}} other {Discarded: stages {stages}}}",
+    "discardedOneDay": "Tactics discarded",
+    "again": {
+      "own": "Press again to get his own orders back",
+      "team": "Press again to follow the team plan",
+      "role": "Press again to ride on his role",
+      "normal": "Press again to go to Normal"
+    },
+    "scope": "{count, plural, one {Stage {stages}} other {Stages {stages}}}"
   }
 }

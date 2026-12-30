@@ -1,6 +1,6 @@
 # apply-staging-migrations.ps1 - bring load-test-staging (#5904) op paa repoets schema.
 #
-# Samme mekanik som .github/workflows/auto-migrate.yml (pending = database/2026-*.sql minus
+# Samme mekanik som .github/workflows/auto-migrate.yml (pending = database/YYYY-*.sql minus
 # staging.schema_migrations, manuel-only-markoer stopper), men KUN mod den godkendte
 # staging-branch. Raekkefoelge: -OrderFile (en fil pr. linje, typisk prods applied_at-
 # raekkefoelge laest read-only) efterfulgt af resterende pending i navne-orden.
@@ -33,7 +33,7 @@ $applied = @{}
 foreach ($l in (& psql $db -tAc "SELECT filename FROM schema_migrations")) {
   if ($l) { $applied[($l.Trim() -replace '^database/', '')] = $true }
 }
-$local = Get-ChildItem (Join-Path $repo "database") -File -Filter "2026-*.sql" | ForEach-Object { $_.Name } | Sort-Object { $_ } -Culture ([cultureinfo]::InvariantCulture)
+$local = Get-ChildItem (Join-Path $repo "database") -File | ForEach-Object { $_.Name } | Where-Object { $_ -cmatch '^[0-9]{4}-[^/]*\.sql$' } | Sort-Object { $_ } -Culture ([cultureinfo]::InvariantCulture)
 $pending = @($local | Where-Object { -not $applied[$_] })
 $ordered = @()
 if ($OrderFile) {

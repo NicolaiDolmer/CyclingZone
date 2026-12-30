@@ -41,7 +41,7 @@
     "filters": {
       "tab": "Filtres enregistrés",
       "headline": "Réutilise cette recherche en un clic",
-      "body": "Nomme une recherche et retrouve-la dans la base de coureurs, aux enchères et sur le marché des transferts. Jusqu'à {max} filtres, enregistrés sur ton compte sur tous tes appareils.",
+      "body": "Nomme une recherche et retrouve-la sur la page Coureurs, aux enchères et sur le marché des transferts. Jusqu'à {max} filtres, enregistrés sur ton compte sur tous tes appareils.",
       "sampleCaption": "Exemples de filtres",
       "examples": {
         "youngClimbers": "Jeunes grimpeurs",

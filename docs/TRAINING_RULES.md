@@ -1,5 +1,12 @@
 # Træningens regler - SSOT
 
+## Sæsonskiftet ændrer aldrig på løbets træning (#9935, ejer 26/12/2026)
+
+- Løbets træning afregnes efter etapen alle dage, også på sæsonens sidste dato.
+- Resten af dagens træning kører ved Træn nu, ellers kl. 24. Trænes den efter skiftet, regnes den fra den nulstillede form og følger med ind i den nye sæson (ejer 18/12, fastholdt 26/12).
+- Rækkefølgen følger uret: en rytter uden hold på træningstidspunktet trænes ikke. En fri rytter, der hentes senere samme dag, trænes stadig.
+- Alle divisioner har de samme fem løbsdage på en dato, også en division der åbner sent på sæsonen og kun har løb på den sidste dato.
+
 ## Sidste dato før sæsonafslutning (#6898, ejer-go 19/10/2026)
 
 Før `POST /admin/seasons/:id/end` claimer eller skriver sæsonafslutningen, kræver
@@ -1011,7 +1018,8 @@ Kun en visning. Day load ændrer intet i motoren, i træthed, form eller udbytte
 - **Kilde pr. felt, i denne forrang:**
   1. **Kvitteringen.** Et felt der allerede er kørt i dag, læses fra datoens afregnede kvittering (det rytteren faktisk kørte). Planen kan ændres efter kørslen og gælder så fra i morgen, så en redigering flytter hverken felter, indsats eller Day load for en kørt dag (samme regel som den gamle fanes afregnede kolonne).
   2. **Løbet.** Et felt med en etape er låst til etapen.
-  3. **Programmet, ellers rytterens egen dag.** Programmets felt for i dag (rytterens program, gruppe eller egen ugeplan) vinder over rytterens gemte dag; uden begge er feltet tomt.
+  3. **Dagens valg (#9173).** Har rytteren et valg, der kun gælder i dag (§13.12), viser de frie felter det. Er kun indsatsen valgt, viser de programmets pas på det niveau, uden program det faste valgs pas. Et felt, træthedsgrænsen tog, viser grænsens pas.
+  4. **Programmet, ellers rytterens egen dag.** Programmets felt for i dag (rytterens program, gruppe eller egen ugeplan) vinder over rytterens gemte dag; uden begge er feltet tomt.
 - **Hvor:** modellen er `frontend/src/components/training/r5/todayR5Model.ts` (`dayFields`, `settledDayFields`, `dayLoad`), pinnet i `todayR5Model.test.ts`. Båndgrænserne er en visningsregel, ikke en balancekonstant.
 
 ## 4. Ugerytme: hvem vinder når to lag siger noget forskelligt
@@ -1102,13 +1110,13 @@ bestyrelses-notifikationer (`.claude/learnings/2026-08-03-ai-rider-recovery-filt
 Målt i `app_config` 30/8. De øvrige `season_form_reset_*`-parametre står også i `app_config`
 og blev sidst rørt 3/8.
 
-**Skader (#5865, bygget, SLUKKET):** `seasonInjuryReset.js` bag `season_injury_reset_mode`
-= **`off`** (nuværende adfærd: en aktiv skade eller sygdom løber uændret ind i den nye sæson).
+**Skader (#5865, TÆNDT, ejer-ja 19/11):** `seasonInjuryReset.js` bag `season_injury_reset_mode`
+= **`clear`**. Med `off` løber en aktiv skade eller sygdom uændret ind i den nye sæson.
 Modes: `clear` (alle forsvinder, også skadefelter efter en udløbet skade), `cap` (afkortes til `season_injury_reset_cap_days` dage efter
 skiftet), `light` (kun skader inden for `season_injury_reset_light_max_days` dage forsvinder).
 Dagene regnes fra den nye sæsons `start_date` (skiftets dato). Rører kun skade-kolonnerne,
-er idempotent, og springes over hvis den nye sæson allerede har kørt løbsdage. Ejeren vælger
-mode; design: [2026-11-16-5865](design/reviews/2026-11-16-5865-skader-ved-saesonskiftet.md).
+er idempotent, og springes over hvis den nye sæson allerede har kørt løbsdage. Ejeren valgte
+`clear`; design: [2026-11-16-5865](design/reviews/2026-11-16-5865-skader-ved-saesonskiftet.md).
 
 Bemærk at de to blev bevidst adskilt: `seasonFatigueReset` rører **ikke** form, fordi
 `nextForm` kobler form til træthed, og en reset der skrev begge ville flytte to
@@ -1605,6 +1613,14 @@ Ejeren formulerede 18/9 aften den regel al løbsdags-mekanik skal måles mod. Fu
 | 4 | Sweepen tikker hele spændet fra divisionens sidste løbsdag **før** i dag til dagens højeste. Løbsdagene i spændet uden etape ER de rene træningsdage. Knappen "Kør dagens træning nu" bruger samme loader | `trainingDayCloseTrigger.js` (`gameDaySpansByDivision`, `loadDayCloseSpans`) |
 | 4 | **Præcis 140 tickede løbsdage pr. division (#4846).** Sæsonens første løbsdato starter på løbsdag 0; sæsonens sidste løbsdato forlænges til kalenderens eget sæsonmål − 1, alt-eller-intet under ops-loftet. **Fra #8719 (design A, 30/11): højst 5 træningsdage pr. kalenderdato**, se "Dato-loftet" nedenfor; en kalender med flere løbsdage end datoer × 5 tikker derfor færre end målet (S6: 135) | `trainingDateSpans.js` (`gameDaySpansByDivision`, `MAX_TRAINING_DAYS_PER_DATE`), `trainingDayCloseTrigger.js` (`loadPriorMaxGameDayByDivision`, `loadLastRaceDateByDivision`, `loadDayCloseSpans`), `trainingRaceDayTick.js` (`resolveCalendarRaceDayTarget`) |
 
+**En ny gruppe træner fra den dag, den bliver oprettet (ejer 22/12, #9727).** Også før gruppens første løb, og efter samme regel som alle andre: spilleren træner selv, ellers træner spillet kl. 24.
+
+- **Reglen.** Fra sæson 7 ejer hver løbsdato fem faste løbsdage (første løbsdato = 0-4, den næste = 5-9), ens i alle grupper. Giver seniorgruppens egne etaper ikke netop datoens fem, får den datoens fem alligevel: når den ingen etape har på datoen, og på dens første løbsdato, hvor spændet ellers rakte tilbage i dage, holdet allerede har trænet. En gruppe, hvis etaper giver en fuld dato, er uændret.
+- **Først fra oprettelsen.** Grænsen er den tidligste `races.created_at` i gruppen, så et hold, der flytter ind i en ny gruppe, ikke får datoer fra før gruppen fandtes. En ekstragruppe oprettet på sæsonens sidste løbsdato har ingen løb og får kun den dato.
+- **En etape på en anden datos numre** er en fejl i kalenderen. Den retter reglen ikke: datoen afvises, og varslet melder den.
+- **Samme svar overalt.** Kl. 24, Træn nu, sidens status og ugen frem bruger `trainingFixedDateDays9727.js`. Databasen bruger samme regel (`training_pool_has_fixed_date`), når den afgør, om gårsdagen stadig er åben. De to skal ændres sammen; `newPoolTraining9727.pglite.test.js` sammenligner dem dato for dato.
+- **Varslet** godtager en ekstragruppe uden etape. En ordinær gruppe uden etape træner også, men meldes stadig som en fejl i kalenderen.
+
 **Kanterne (#4846, bygget bag flaget 24/9).** Pakkeren lægger de tomme løbsdage *foran* datoens løb, også på løbsdag 0, og positionen efter aksens sidste løb arver den sidste dato. Uden en særregel fik netop de dage aldrig et tick, og en division endte under 140.
 
 - **Sæsonens første løbsdato.** Opslaget "sidste løbsdag før i dag" har tre svar: et tal, *ingen* (et vellykket, tomt opslag: spændet starter på løbsdag 0) og *ved det ikke* (opslaget fejlede: fail-safe, kun dagens egne løbsdage).
@@ -1813,33 +1829,50 @@ Kontakt `ai_team_frozen_state_8614`, binær: kun den eksakte værdi `"on"` tænd
 
   Forskellen mod menneskeholdene er tilsigtet og ikke en fair-play-fejl. Spillerfladerne viser kun form for eget hold. Engangsnulstillingen kører ved næste sæsonskifte.
 
-### 13.12 Kun denne dag: et pas på én dato (#8592; bag slukket kontakt)
+### 13.12 Kun denne dag: et pas på én dato (#8592; tændt for alle 28/11)
 
-Kontakt `training_day_override_8592` (off | beta | on), seedet off; tænding er ejer-only. Ejerbeslutning 26/11 på #8592 og #8819 (to svar plus Fable-dommens fire fund). Dommer-scenarier: `docs/audits/8592-kun-denne-dag-dommer-scenarier.md` (DO-1..13). Kode: `backend/lib/trainingDayOverride8592.js`.
+Kontakt `training_day_override_8592` (off | beta | on), seedet off; tænding er ejer-only. Ejerbeslutning 26/11 på #8592 og #8819 (to svar plus Fable-dommens fire fund). Dommer-scenarier: `docs/audits/8592-kun-denne-dag-dommer-scenarier.md` (DO-1..13). Kode: `backend/lib/trainingDayOverride8592.js`. Et tryk på I dag for en rytter med program bruger samme række fra #9173 (ejer 16/12: "gælder kun i dag"); scenarier ID-1..47: `docs/audits/9173-i-dag-vinder-i-dag-dommer-scenarier.md`.
 
-- **Data:** `training_day_overrides`, én række pr. (hold, rytter, dato) med ét pas fra programkataloget. Ugeplanen (`training_week_plans`) røres aldrig. Datoen skal ligge i den rullende uge (i morgen til og med om 7 dage); fortiden, i dag og dag 8 giver 400 `invalid_date`. Et valg fra en tidligere dato bevares, til datoen er gjort op for holdet (`training_date_work` = `complete`), så en genkørsel bruger det; først derefter slettes det ved næste læsning eller skrivning (DO-9). Et valg på en dato uden nogen registrering for holdet ryddes først, når datoen er over 7 dage gammel og holdet har en registrering på en senere dato (motoren er forbi datoen). En fejlet læsning af kontakten i motoren kaster, så datoen prøves igen, og et valg tabes aldrig i stilhed. API og prognose afgør beta på holdets ejer ligesom motoren (#8834, Fable 27/11).
-- **Forrang:** løb / binding / skade > træthedsgrænsen (medmindre valget er nyere end grænsens markering) > dato-valget > rotation > ugeblok > ugedagens felt > plan.
-- **Træthedsgrænsen (DO-10, nyeste information vinder):** dagsvælgeren viser grænsens markering for i morgen (dagens prognose for i aften er morgendagens start; samme regel som motoren, felt 1). Gemmer spilleren et valg, mens markeringen er synlig, sætter serveren `beats_fatigue_rule` på rækken, og på datoen går valget forud for grænsen. Ellers bestemmer grænsen, og feltet stemples `fatigue_rule`. Klienten sender intet om grænsen, og datoer efter i morgen får aldrig markeringen. Valget gælder alle datoens frie felter; felter med løb, bundet hvile og skade er urørte.
-- **Rotation og ugeblokke:** rotationen venter på datoen (intet stempel), og næste frie felt efter datoen kører passet, der stod for tur. Ugeblokkens kildefelt og lås gælder ikke på datoen.
+- **Data:** `training_day_overrides`, én række pr. (hold, rytter, dato) med ét pas fra programkataloget. Ugeplanen (`training_week_plans`) røres aldrig. Datoen er i dag eller en dag i den rullende uge (i morgen til og med om 7 dage); fortiden og dag 8 giver 400 `invalid_date`. I dag kan ændres, til et tryk på Træn nu låser dagen, eller til datoen må gøres op ved automatisk træning (kl. 24, eller kl. 20 uden `training_midnight_from`); derefter svarer serveren 409 `train_now_locked`. Er gårsdagen ved at blive gjort op, svarer den 409 `previous_date_settling` (#9173). Et valg fra en tidligere dato bevares, til datoen er gjort op for holdet (`training_date_work` = `complete`), så en genkørsel bruger det; først derefter slettes det ved næste læsning eller skrivning (DO-9). Et valg på en dato uden nogen registrering for holdet ryddes først, når datoen er over 7 dage gammel og holdet har en registrering på en senere dato (motoren er forbi datoen). En fejlet læsning af kontakten i motoren kaster, så datoen prøves igen, og et valg tabes aldrig i stilhed. API og prognose afgør beta på holdets ejer ligesom motoren (#8834, Fable 27/11).
+- **Indsats på dagen (#9173):** rækken kan bære `effort` (`easy`, `normal`, `hard`; tom = passets eget niveau). Har spilleren kun valgt indsatsen, står `session` som `program`: hvert felt kører programmets eget pas på det niveau, også rotationens og ugeblokkens, og et hvilepas forbliver hvile. `training_before_rest` husker dagens træning, når spilleren vælger Hvile, så Let, Mellem og Hård bagefter vender tilbage til den. Med `training_effort_levels` slukket bruges niveauet ikke, og et valg med kun indsats får udfaldet `unavailable`.
+- **I dag (#9173):** har rytteren eget program (egen ugeplan, rotation eller en gruppes program), gemmer hvert tryk på I dag dagens valg her og aldrig rytterens faste valg. Uden program gemmes det faste valg som før, og et ældre valg for i dag fjernes, så det nyeste tryk gælder. Har en rytter uden program allerede et valg for i dag, ændrer Hvile, Let, Mellem og Hård i rækken, holdlinjen og gruppen netop det valg, og hans træning og faste valg står; først en ny træning bliver hans faste valg. Valgpanelet gemmer altid hans faste valg, også Hvile. Hele holdet og flere valgte ryttere deles på samme måde. Når dagen er trænet, gælder et fast valg fra i morgen, og der er ingen knap for en rytter med program. "Høj skaderisiko" og assistentens forslag regnes som motoren regner dagen: gennemsnittet af de fem felter, hvor kun hårde pas tæller, og aldrig et pas, træthedsgrænsen tager (`limitSlots` i prognosen, også uden et valg).
+- **Forrang:** løb / skade > træthedsgrænsen (medmindre valget er nyere end grænsens markering) > dato-valget > rotation > ugeblok > ugedagens felt > plan.
+- **Træthedsgrænsen (DO-10, nyeste information vinder):** dagsvælgeren viser grænsens markering for i morgen (dagens prognose for i aften er morgendagens start; samme regel som motoren, felt 1), og I dag viser den på et valg for i dag, som grænsen har taget (#9173). Gemmer spilleren et valg, mens markeringen er synlig, sætter serveren `beats_fatigue_rule` på rækken, og på datoen går valget forud for grænsen. Ellers bestemmer grænsen, og feltet stemples `fatigue_rule`. Klienten sender intet om grænsen, og datoer efter i morgen får aldrig markeringen. Valget gælder alle datoens frie felter, også et bundet felt uden etape (#9204); felter med løb og skade er urørte.
+- **Rotation og ugeblokke:** rotationen venter på datoen (intet stempel), og næste frie felt efter datoen kører passet, der stod for tur. Ugeblokkens kildefelt og lås gælder ikke på datoen. Er kun indsatsen valgt, kører begge som ellers, og rotationen rykker (#9173).
 - **Markering:** hvert felt på datoen får `date_override: { session, outcome }` på kvitteringen; `outcome` er `trained`, `race`, `bound_rest`, `injured`, `unknown`, `fatigue_rule` eller `unavailable`. Med `beats_fatigue_rule` får stemplet også `beats_fatigue_rule: true`. Spilleren ser udfaldet tre steder (DO-12): dagsvælgeren (løb og hvile som før, plus grænsens markering i morgen), I dag (prognosens `dateOverride.outcome`/`some`) og efter datoen (GET svarer `recent` for de seneste 7 datoer, fra kvitteringerne).
 - **Alle hold (DO-11):** det virker også uden program. Motoren læser kontakten for alle hold (samtidig med indsats-kontakten) og tabellen kun med kontakten on. Uden program er planen den samme som i går, og valget erstatter den kun på datoen.
 - **Adgang (DO-13):** spilleren må kun læse eget holds rækker (RLS SELECT); API'et skriver med service-role. Erklæret i `data-api-access` i migrationen.
-- **API:** `GET|PUT|DELETE /api/training/programs/day-overrides`. PUT tager `{ riderIds?, groupId?, date, session }` (en gruppe giver én række pr. medlem på skrivetidspunktet); DELETE er "Tilbage til planen".
+- **API:** `GET|PUT|DELETE /api/training/programs/day-overrides`. PUT tager `{ riderIds?, groupId?, date, session, effort? }` eller `{ riderIds, date, levelOnly: true, effort }` (en gruppe giver én række pr. medlem på skrivetidspunktet). Mangler `effort`, beholdes rækkens niveau; `null` er passets eget. Et niveau (`effort` eller `levelOnly`) kan kun sendes for i dag, ellers 400 `invalid_effort`. DELETE er "Tilbage til planen".
 - **Prognoser:** `GET /forecast` og `GET /forecast/week` får datoens valg (`dateOverride` pr. rytter i dag, `dayOverrides` pr. dag i ugen) og regner med samme forrang.
 - **Kontakten off:** motoren er bit-identisk med en frossen kopi af merge-basen (`backend/lib/trainingDayOverride8592.golden.json`), og API'et afviser skrivning med 409 `feature_disabled`.
 
-### 13.13 Gradvis aldring: ét point ad gangen gennem sæsonen (#8531; bag slukket kontakt)
+### 13.13 Gradvis aldring: ét point ad gangen gennem sæsonen (#8531)
 
-Kontakt `gradual_aging_8531` (kun `on` tænder), seedet off; tænding er ejer-only og skal ske før sæsonskiftet. Ejerbeslutninger 16/12 og 22/12 på #8531. Kode: `backend/lib/gradualAging8531.ts`, `database/2026-12-22-8531-gradual-aging.sql`.
+Kontakt `gradual_aging_8531` (kun `on` tænder), tændt 26/12 før skiftet til sæson 7. En ændring er ejer-only. Ejerbeslutninger 16/12 og 22/12 på #8531. Kode: `backend/lib/gradualAging8531.ts`, `database/2026-12-22-8531-gradual-aging.sql`.
 
-- **Skiftet:** samme beregning som før. Faldet gemmes i `rider_aging_plan` (ét point pr. række) i samme transaktion som rytterens udviklingslog; evnerne røres ikke. Lofter, pension og varsler er uændrede. AI-hold og ryttere, der går på pension i skiftet, får hele faldet straks, som før.
+- **Skiftet:** samme beregning som før. Faldet gemmes i `rider_aging_plan` (ét point pr. række) i samme transaktion som rytterens udviklingslog; evnerne røres ikke. Lofter, pension og varsler er uændrede. Det gælder alle ryttere ens, også på AI-hold og uden kontrakt (ejer 23/12). Kun ryttere, der går på pension i skiftet, får hele faldet straks.
 - **Fordelingen:** fast pr. rytter og sæson, jævnt over sæsonens løbsdatoer undtagen den sidste. Planen følger rytteren ved salg, frigivelse og kontrakt.
-- **Natten:** når datoen er slut, og rytterens træning på datoen er afregnet (senest kl. 06), trækker `apply_due_rider_aging` de forfaldne point relativt og aldrig under 0, med slid og kvittering i samme transaktion. Mistede nætter indhentes. Aldrig mellem to etaper samme dag: er dagens første etape i gang, venter faldet, til dagens etaper er kørt.
+- **Natten:** når datoen er slut, og rytterens træning på datoen er afregnet (senest kl. 06), trækker `apply_due_rider_aging` de forfaldne point relativt og aldrig under 0, med slid og kvittering i samme transaktion. Mistede nætter indhentes. Aldrig mellem to etaper samme dag: er dagens første etape i gang, venter faldet, til dagens etaper er kørt. Løb i en gruppe uden hold køres aldrig og holder ikke faldet tilbage (samme regel som løbsplanlæggeren, `backend/lib/emptyPoolPolicy.js`; `database/2026-12-29-8531-aging-empty-groups.sql`). Et rigtigt løb, der hænger eller mangler, holder faldet tilbage natten efter sin egen dato.
 - **Slid** tilskrives, når pointet falder. Holdarbejde og lederskab planlægges ikke og får intet slid, for de falder aldrig i databasen (#9681).
 - **Træningen:** er et point faldet for rytteren inden for den seneste time, afviser `commit_training_date_tick` gemningen. Feltet læses og regnes om, og nyt forsøg sender de læste evner med til præcis sammenligning. Uden et nyt fald er der intet ekstra kald. Ingen kompensation: rytteren træner ud fra sit niveau den dag.
 - **Næste skifte** trækker først resten af tidligere sæsoners plan, også med slukket kontakt, og et skifte med en uafsluttet plan afvises.
+- **Hjælp** skifter selv med kontakten (`agingV2XpGradual`, `ceilingReachedXpGradual`, `restForDevelopedXpGradualFaq`). Løbsdage og hårde træningsdage bremser den næste sæsons fald, ikke det, der allerede er planlagt.
 - **Spilleren** ser kun `rider_aging_falls`, dvs. fald, der er sket. Planen må aldrig læses af et endpoint, en fejltekst eller et adminbillede.
 - **Kontakten off:** skiftet og træningen skriver som før (skiftet spørger kun ekstra, om der ligger en uafsluttet plan). Slukkes den midt i en sæson, venter resten til næste skifte.
+
+### 13.14 Rytterens historie gemmes: potentiale, prognose og træningsvalg (#2490, #9664; bag slukket kontakt)
+
+Kontakt `rider_history_2490` (kun `on` tænder), seedet off; tænding er ejer-only og sker tidligst efter sæsonskiftet 26/12. Ejerbeslutning 22/12 på #2490. Lageret til livshistorien; spillerne ser intet endnu. Kode: `database/2026-12-23-2490-rider-history.sql`, `backend/lib/riderHistoryCheck2490.ts`.
+
+- **Hvad:** `rider_potential_history` (hvert nyt tal eller ord), `rider_prognosis_history` (hver ændring for holdets egne ryttere) og `training_choice_history` (fast valg, ugeprogram, dagens valg). Er intet ændret, gemmes intet. Tom `value` eller `choice` betyder, at det ikke gælder mere.
+- **Hvordan:** triggere på de fem levende tabeller skriver i samme transaktion som ændringen. Kode, der gemmer et valg, skal derfor ikke huske noget. Træningen og løbene hverken læser eller skriver tabellerne.
+- **En ny kolonne, der er et valg,** på `training_plans`, `training_week_plans` eller `training_day_overrides` skal også ind i `training_choice_2490`, ellers ses en ændring af den ikke. Dagens `effort` fra #9173 er med på forhånd.
+- **Ikke et valg:** sæsonskiftets kopi af de faste valg, rotationens plads (`rev`, `anchor`), at dagens valg ryddes, når datoen er gjort op, og et salg: holdets valg får ingen slutrække, fordi ingen har fjernet dem.
+- **Kopien kendes på,** at den er oprettet og gemt i samme øjeblik. Kode, der opretter et fast valg for en spiller, skal derfor sende sit eget `updated_at`, som alle ruter gør i dag. Ellers findes valget først af den daglige kontrol.
+- **En fejl koster aldrig en gemning.** Den bliver til en advarsel i databasens log, og den daglige kontrol kl. 06.10 skriver det manglende ind med `found = true`. Manglede en ændring, giver den besked med antal. Et ophør alene giver ingen besked, for det er også det, der sker med et fast valg, som ikke fulgte med ind i en ny sæson.
+- **Datoen** `valid_from` er øjeblikket, ændringen skete. På fundne rækker er den den dato, den levende række selv bærer; et fast valg følges tilbage gennem sæsonskiftets kopier til spillerens seneste gemning. `season_number` er tom på fundne rækker, så ingen sæson gættes.
+- **Tændes kontakten,** gemmes det, der gælder nu, i samme transaktion. Kan det ikke gemmes, forbliver kontakten slukket.
+- **Adgang:** kun serveren må læse, og rækker kan ikke rettes eller slettes. Et kommende endpoint må kun vise et hold dets egne rækker, så en køber aldrig ser det gamle holds. Loftet, usikkerheden og videnens nøgle kopieres aldrig.
 
 ## Program R5 · tildeling og gruppemedlemmer (#8608, ejer 23/11)
 

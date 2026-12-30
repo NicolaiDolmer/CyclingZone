@@ -23,7 +23,6 @@ import {
   NEGATIVE_BALANCE_INTEREST_RATE,
   DEBT_CEILING_BY_DIVISION,
   PRIZE_PER_POINT,
-  STAR_RIDER_MARKET_VALUE,
   MIN_DIVISION,
   MAX_DIVISION,
   DIVISION_BONUSES,
@@ -36,7 +35,7 @@ import {
   MIN_RIDERS_FOR_RACE,
   TRANSFER_WINDOW_SOFT_CAP_BUFFER,
 } from "../../../backend/lib/marketUtils.js";
-import { ACADEMY } from "../../../backend/lib/academyFlag.js";
+import { ACADEMY } from "../../../backend/lib/academyFlag.ts";
 import { CLUB_RIDER_CAP, SQUAD_CAPS } from "../../../backend/lib/squads.js";
 
 test("squad numbers match backend constants", () => {
@@ -71,7 +70,6 @@ test("economy numbers match backend constants", () => {
   assert.equal(RULES_NUMBERS.debtD3, DEBT_CEILING_BY_DIVISION[3]);
   assert.equal(RULES_NUMBERS.debtD4, DEBT_CEILING_BY_DIVISION[4]);
   assert.equal(RULES_NUMBERS.prizePerPoint, PRIZE_PER_POINT);
-  assert.equal(RULES_NUMBERS.starValue, STAR_RIDER_MARKET_VALUE);
 });
 
 test("season structure matches backend constants", () => {

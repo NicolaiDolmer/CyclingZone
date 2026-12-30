@@ -162,7 +162,7 @@ export default function RacePeekCard({ entry, status, days, seasonNumber, t, loc
             {t("peek.openRace")}
           </Link>
           {canPick && (
-            <Link to={selectionHref(range?.start, days)} className={buttonClass({ variant: "primary", size: "sm" })} onClick={onClose}>
+            <Link to={selectionHref(range?.start, days, entry.id)} className={buttonClass({ variant: "primary", size: "sm" })} onClick={onClose}>
               {status === "selected" ? t("peek.editSquad") : t("peek.pick")}
             </Link>
           )}

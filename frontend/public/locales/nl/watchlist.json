@@ -3,7 +3,7 @@
   "subtitle": "{count} renners op je volglijst, alleen zichtbaar voor jou",
   "addRiders": "+ Renners toevoegen",
   "emptyTitle": "Je volglijst is leeg",
-  "emptyBody": "Klik op de ster naast een renner in de rennersdatabase om hem hier toe te voegen",
+  "emptyBody": "Klik op de ster naast een renner op de pagina Renners om hem hier toe te voegen",
   "emptyCta": "Naar Renners",
   "searchPlaceholder": "Renners zoeken...",
   "searchAria": "Renners zoeken",
@@ -36,5 +36,17 @@
   "pagination": "{from}–{to} van {total} getoond",
   "prev": "Vorige",
   "next": "Volgende",
-  "auctionStarted": "Veiling gestart.\n\nLet op: je staat nu aan de leiding in veilingen voor {total} renners (max. {max}). Het plafond is een harde grens, dus je kunt niet meer renners winnen dan je selectie kan bevatten."
+  "auctionStarted": "Veiling gestart.\n\nLet op: je staat nu aan de leiding in veilingen voor {total} renners (max. {max}). Het plafond is een harde grens, dus je kunt niet meer renners winnen dan je selectie kan bevatten.",
+  "suggestions": {
+    "title": "Je volgt nog geen renners.",
+    "titleShort": "Je volgt nog niemand.",
+    "body": "Dit zijn de renners die nu geveild worden. Tik op de ster om er een te volgen.",
+    "bodyShort": "Deze renners worden nu geveild.",
+    "searchAll": "Zoeken in alle renners",
+    "searchAllShort": "Alle renners",
+    "follow": "Volgen",
+    "more": "{count, plural, one {Nog # renner in de veiling} other {Nog # renners in de veiling}}",
+    "following": "{count, plural, one {Je volgt # renner.} other {Je volgt # renners.}}",
+    "showList": "Mijn volglijst tonen"
+  }
 }

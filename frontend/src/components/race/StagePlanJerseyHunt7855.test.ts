@@ -225,6 +225,14 @@ test("#7855 filmen: passagen siger hvem der koerte efter pointene, og navnene he
   assert.ok(collectRiderIds([event]).includes("h1"));
 });
 
+test("#9723 i18n: spurtens navn findes kun paa engelsk i data og naevnes ikke; stigningens navn goer", () => {
+  for (const lang of ["en", "da", "es", "fr", "nl"]) {
+    const film = JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/races.json`, import.meta.url), "utf8")).detail.film.event;
+    for (const key of ["intermediate_sprint", "intermediate_sprint_hunted"]) assert.ok(film[key].startsWith("{rider} "), `${lang}: ${key}`);
+    assert.ok(film.kom_passage_hunted.includes("{name}"), lang);
+  }
+});
+
 test("#7855 i18n: alle nye noegler findes paa de fem sprog", () => {
   for (const lang of ["en", "da", "es", "fr", "nl"]) {
     const j = JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/races.json`, import.meta.url), "utf8"));

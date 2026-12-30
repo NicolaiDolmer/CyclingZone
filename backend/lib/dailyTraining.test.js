@@ -6,7 +6,7 @@ import {
   computeAcademySeasonCeiling, applyRaceDevelopmentTick, RACE_PROFILE_ABILITY_MAP, RACE_DEV_CONFIG,
 } from "./dailyTraining.js";
 import { TRAINING_CONFIG, TRAINING_FOCUSES } from "./training.js";
-import { youthMultiplier } from "./academyFlag.js";
+import { youthMultiplier } from "./academyFlag.ts";
 import { youthRateForPotential } from "./riderProgression.js";
 import { staffTrainingBonus, facilityTrainingMultiplier } from "./staffTrainingBonus.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";

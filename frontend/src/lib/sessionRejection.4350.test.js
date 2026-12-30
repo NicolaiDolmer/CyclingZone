@@ -30,6 +30,7 @@ import { readFileSync } from "node:fs";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const layout = read("../components/Layout.jsx");
+const tabShare = read("./tabShare.ts");
 const loginPage = read("../pages/LoginPage.jsx");
 const sessionExpiry = read("./sessionExpiry.js");
 
@@ -53,9 +54,11 @@ test("#4350 hjerteslaget kigger på svaret i stedet for at fyre og glemme", () =
   const send = layout.slice(layout.indexOf("async function sendPresence"), layout.indexOf("async function sendPresence") + 900);
   assert.match(
     send,
-    /apiFetch\(`\$\{API\}\/api\/presence`/,
+    /sharedApiFetch\(`\$\{API\}\/api\/presence`/,
     "hjerteslagets presence-kald skal gå gennem apiFetch — den kigger ALTID på status (401 afgøres inden den returnerer, se apiFetch.test.ts), så #4350's 'fyr og glem' ikke kan genopstå",
   );
+  // #9369: fanerne deler svaret, men selve kaldet går stadig gennem apiFetch.
+  assert.match(tabShare, /const load = \(\) => apiFetch\(url, options, ctx\);/, "sharedApiFetch skal hente gennem apiFetch");
   assert.match(layout, /sendPresence\(h, "heartbeat"\)/, "hjerteslaget skal kalde sendPresence, ikke et eget fyr-og-glem-kald");
 });
 

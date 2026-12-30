@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ACADEMY, isAcademyEnabled, youthMultiplier, isAcademyAge, academySeasonFracForAge } from "./academyFlag.js";
+import { ACADEMY, isAcademyEnabled, youthMultiplier, isAcademyAge, academySeasonFracForAge } from "./academyFlag.ts";
 
 test("ACADEMY-konstanter", () => {
   assert.equal(ACADEMY.SLOTS, 8);

@@ -22,7 +22,8 @@ export function riderNameSortKey(rider) {
 // markedets riderFilters-instans, eget hold, watchlist — alle driver via
 // useClientRiderFilters i useRiderFilters.js). Server-sortering (fetchRidersPage/
 // RidersPage) har sin egen sti — se mergeSalarySortedIds nedenfor.
-export function compareRidersByFilter(a, b, filters) {
+/** @param {any} a @param {any} b @param {any} filters @param {number | null} [seasonNumber] */
+export function compareRidersByFilter(a, b, filters, seasonNumber = null) {
   if (filters.sort === "reputation") return compareDisplayedReputation(a, b, filters.sort_dir === "asc");
   if (filters.sort === "firstname") {
     const aName = riderNameSortKey(a);
@@ -86,8 +87,8 @@ export function compareRidersByFilter(a, b, filters) {
     // rå salary-kolonne. Den generiske gren nedenfor (`a[filters.sort] || 0`)
     // gav 0 for enhver rytter med salary NULL (free agents m.fl.), som dermed
     // klumpede i bunden uanset deres faktisk viste (estimerede) løn.
-    aVal = getRiderSalary(a);
-    bVal = getRiderSalary(b);
+    aVal = getRiderSalary(a, seasonNumber);
+    bVal = getRiderSalary(b, seasonNumber);
   } else {
     aVal = a[filters.sort] || 0;
     bVal = b[filters.sort] || 0;

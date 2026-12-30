@@ -211,7 +211,7 @@ test("formatCommitWarning: tom uden fund, ellers navngivne numre og reglen", () 
 });
 
 // Stop-hooken end-to-end: en commit der fjerner et nummer fra MASTERPLAN giver
-// en decision:block-advarsel; nummeret staar i I_GANG -> ingen advarsel.
+// en advarsel til Claude; nummeret staar i I_GANG -> ingen advarsel.
 const HOOK = fileURLToPath(new URL("./check-now-md.sh", import.meta.url));
 const NOW_S = 1_800_000_000;
 
@@ -259,10 +259,10 @@ function runHookFixture({ iGang }) {
   }
 }
 
-test("Stop-hook: fjernet MASTERPLAN-nummer uden anden plads giver decision:block", () => {
+test("Stop-hook: fjernet MASTERPLAN-nummer uden anden plads giver en besked til Claude", () => {
   const out = runHookFixture({ iGang: "# I gang\n" });
   assert.match(out, /fjernede #7899 fra MASTERPLAN/);
-  assert.match(out, /"decision":"block"/);
+  assert.match(JSON.parse(out).hookSpecificOutput.additionalContext, /#7899/);
 });
 
 test("Stop-hook: nummeret staar i I_GANG -> ingen plan-advarsel", () => {

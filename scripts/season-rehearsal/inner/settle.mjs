@@ -1,7 +1,9 @@
 // Brings the copy from today to Saturday 26/12 at 16:30: every S6 race is run, the market is
 // closed and training is settled, as the plan for the day says it will be. Race results and
 // prizes that have not happened yet are not invented, so the standings are today's, and nobody
-// is entered in a race without results: training would wait for that result for ever.
+// is entered in a race without results: training would wait for that result for ever. The start
+// list of such a stage is saved as empty; without one the night waits until 02:00 for every rider
+// the assistant could have picked.
 // It also saves what the controls compare with (schema rehearsal).
 //   --calendar=none   without the new season's races, also when production has them already (G5)
 import { MANAGER } from './controls.mjs';
@@ -12,6 +14,9 @@ const SETTLE = `
     AND NOT EXISTS (SELECT 1 FROM race_results x WHERE x.race_id = r.id);
   UPDATE races SET status = 'completed', stages_completed = COALESCE(stages, 1), finalize_state = NULL, finalize_updated_at = NULL
     WHERE season_id = '${S6}' AND status <> 'completed';
+  INSERT INTO race_simulation_runs (race_id, stage_number, seed, entrant_snapshot, input_checksum)
+    SELECT s.race_id, s.stage_number, 0, '[]'::jsonb, 0 FROM race_stage_schedule s JOIN races r ON r.id = s.race_id WHERE r.season_id = '${S6}'
+      AND NOT EXISTS (SELECT 1 FROM race_simulation_runs x WHERE x.race_id = s.race_id AND x.stage_number = s.stage_number);
   UPDATE races SET prize_paid_at = now() WHERE season_id = '${S6}' AND prize_paid_at IS NULL AND COALESCE(squad, 'senior') = 'senior';
   UPDATE auctions SET status = 'cancelled', actual_end = COALESCE(actual_end, now()) WHERE status IN ('active', 'extended');
   UPDATE riders SET pending_team_id = NULL WHERE pending_team_id IS NOT NULL;

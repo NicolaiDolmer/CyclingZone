@@ -167,7 +167,9 @@ export async function trainDay(db, { team, season = S6, date, day, riders, at, b
     if (stamped.has(rider)) return [done.length === 4 ? state : { rider_id: rider, form: state.form, fatigue: state.fatigue, provisional: true }];
     return day === DAYS[date].at(-1) ? [state] : [];
   });
-  return (await db.query(`SELECT commit_training_date_tick('${team}','${season}','senior',${day},'${date}','{${DAYS[date]}}','${by}',${j(report)},'[]',${j(conditions)},'[]','[]','[]','[]',false,'${at}') AS r`)).rows[0].r;
+  // The engine sends the stage loads it counted; the settlement refuses a date whose loads differ (#9935).
+  const loads = (await db.query(`SELECT rider_id,race_id,stage_number,game_day,load FROM training_race_loads WHERE season_id='${season}' AND tick_date='${date}' AND rider_id = ANY(${list})`)).rows;
+  return (await db.query(`SELECT commit_training_date_tick('${team}','${season}','senior',${day},'${date}','{${DAYS[date]}}','${by}',${j(report)},'[]',${j(conditions)},'[]','[]','[]',${j(loads)},false,'${at}') AS r`)).rows[0].r;
 }
 
 /**

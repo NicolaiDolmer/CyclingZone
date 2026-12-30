@@ -31,6 +31,7 @@ import {
 import { expectedTopRating, lowestTopRating } from "./developmentXpExpectedTop.ts";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { ageForSeason } from "./riderSeasonAge.js";
+import { FULL_SEASON, loadSeasonCourse } from "./seasonCourse8810.ts";
 import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
 import {
   BOUGHT_MIN_LOOKS, loadBoughtOrigins, readBoughtKnowledgeSwitch, stampAcquiredBasis,
@@ -307,12 +308,12 @@ const XP_ABILITY_COLUMNS = `rider_id, ${REGISTRY_ABILITY_KEYS.join(", ")}`;
  * afhænger kun af rytteren, ikke af holdet, så en rytter, som flere hold har
  * scoutet, regnes og læses kun én gang (søndagskørslen og tændingens backfill).
  */
-export async function loadExpectedTops(supabase, riderIds, developmentXp, { cache = null } = {}) {
+export async function loadExpectedTops(supabase, riderIds, developmentXp, { cache = null, now = new Date() } = {}) {
   const none = { top: null, lowest: null };
   const wanted = [...new Set((riderIds ?? []).filter(Boolean))];
   if (cache) {
     const missing = wanted.filter((id) => !cache.has(id));
-    if (missing.length) for (const [id, top] of await loadExpectedTops(supabase, missing, developmentXp)) cache.set(id, top);
+    if (missing.length) for (const [id, top] of await loadExpectedTops(supabase, missing, developmentXp, { now })) cache.set(id, top);
     return new Map(wanted.map((id) => [id, cache.get(id) ?? none]));
   }
   const ids = wanted;
@@ -323,11 +324,12 @@ export async function loadExpectedTops(supabase, riderIds, developmentXp, { cach
       .from("riders").select("id, potentiale, birthdate, primary_type, secondary_type").in("id", chunk).order("id")),
     fetchAllRowsChunkedIn(ids, (chunk) => supabase
       .from("rider_derived_abilities").select(XP_ABILITY_COLUMNS).in("rider_id", chunk).order("rider_id")),
-    supabase.from("seasons").select("number").eq("status", "active").maybeSingle(),
+    supabase.from("seasons").select("number, start_date").eq("status", "active").maybeSingle(),
   ]);
   if (season.error) throw new Error(`seasons: ${season.error.message}`);
   const seasonNumber = Number(season.data?.number);
   if (!Number.isFinite(seasonNumber)) return truth;
+  const course = await loadSeasonCourse(supabase, season.data, now);
   const abilities = new Map(abilityRows.map((row) => [row.rider_id, row]));
   for (const rider of riderRows) {
     const input = {
@@ -336,6 +338,7 @@ export async function loadExpectedTops(supabase, riderIds, developmentXp, { cach
       age: ageForSeason(rider.birthdate, seasonNumber),
       primaryType: rider.primary_type,
       secondaryType: rider.secondary_type,
+      ...course,
     };
     const top = expectedTopRating({ ...input, potentiale: rider.potentiale }, developmentXp);
     // planEstimateWrite kræver 1-99; en rating på 0 er ikke et tal at skønne over.
@@ -401,7 +404,7 @@ export async function planTeamEstimatesFromDb({ supabase, teamId, riders, trigge
     lookTier !== undefined ? lookTier : loadScoutTier(supabase, teamId),
     ownIds.length ? loadStaffSpeed(supabase, teamId) : 0,
     // XP slukket: ingen ekstra opslag, og det sande tal er talent_ceiling som før.
-    config.developmentXp ? loadExpectedTops(supabase, riderIds, config.developmentXp, { cache: config.truthCache ?? null }) : null,
+    config.developmentXp ? loadExpectedTops(supabase, riderIds, config.developmentXp, { cache: config.truthCache ?? null, now }) : null,
   ]);
   // #8024: kun med kontakten tændt, og kun holdets egne ryttere kan være købt.
   const originByRider = config.boughtKnowledge && ownIds.length
@@ -463,10 +466,10 @@ const RAISE_CHUNK_SIZE = 50;
  * Den daglige kontrol af bunden (#9230): evnerne flytter sig hver dag, men skønnene skrives kun
  * ved nyt kig, holdskifte og om søndagen. Hvert gemt skøn under rytterens lavest mulige top
  * løftes til den. Kun tallet ændres, aldrig ordet, viden eller det loft, skønnet blev skrevet
- * med. Idempotent. Læser ikke det skjulte potentiale.
+ * med. Idempotent. Læser ikke det skjulte potentiale. `course` er sæsonens forløb (seasonCourse8810.ts).
  * Returnerer { checked, raised }. Kaster ved databasefejl.
  */
-export async function raiseEstimatesToLowest({ supabase, developmentXp, seasonNumber, now = new Date() }) {
+export async function raiseEstimatesToLowest({ supabase, developmentXp, seasonNumber, course = FULL_SEASON, now = new Date() }) {
   if (!developmentXp || !Number.isFinite(seasonNumber) || !(await isPotentialEstimateWritesEnabled(supabase))) return { checked: 0, raised: 0 };
   const stored = await fetchAllRows(() => supabase.from(POTENTIAL_ESTIMATES_TABLE)
     .select("rider_id, team_id, value, certainty").order("rider_id").order("team_id"));
@@ -488,7 +491,7 @@ export async function raiseEstimatesToLowest({ supabase, developmentXp, seasonNu
       if (rider.is_retired === true) continue;
       const lowest = lowestTopRating({
         id: rider.id, abilities: abilities.get(rider.id) ?? null, age: ageForSeason(rider.birthdate, seasonNumber),
-        primaryType: rider.primary_type, secondaryType: rider.secondary_type,
+        primaryType: rider.primary_type, secondaryType: rider.secondary_type, ...course,
       }, developmentXp);
       if (lowest == null) continue;
       const floor = Math.min(99, lowest);

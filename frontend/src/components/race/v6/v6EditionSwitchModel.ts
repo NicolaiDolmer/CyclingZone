@@ -22,6 +22,7 @@ export interface EditionRaceRow {
   season_id: string | null;
   league_division_id: number | null;
   status?: string | null;
+  cancel_reason?: string | null;
   stages?: number | null;
   stages_completed?: number | null;
   season?: { number?: number | null; status?: string | null } | null;

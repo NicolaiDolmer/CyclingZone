@@ -47,6 +47,15 @@ export async function fetchSquadCountInputs(supabase, teamId) {
   };
 }
 
+/**
+ * Ejede ryttere, der taeller mod loftet. #1308: akademiryttere goer ikke. Som paa Mit hold er kun en
+ * rytter, der er maerket som akademi, ude.
+ * @param {Record<string, any>[]} riders
+ */
+export function ridersTowardsCap(riders) {
+  return riders.filter((r) => !r.is_academy);
+}
+
 export function computeDashboardSquadStats({
   riders = [],
   pendingIncomingCount = 0,

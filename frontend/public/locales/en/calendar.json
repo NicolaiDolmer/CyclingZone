@@ -9,7 +9,8 @@
   },
   "seasonMenu": {
     "label": "Season",
-    "option": "S{number}"
+    "option": "S{number}",
+    "optionLong": "Season {number}"
   },
   "notGenerated": {
     "title": "Season {number}'s calendar isn't ready yet",
@@ -46,13 +47,13 @@
     "cancelled": "Cancelled"
   },
   "weekday": {
-    "mon": "MON",
-    "tue": "TUE",
-    "wed": "WED",
-    "thu": "THU",
-    "fri": "FRI",
-    "sat": "SAT",
-    "sun": "SUN"
+    "mon": "Mon",
+    "tue": "Tue",
+    "wed": "Wed",
+    "thu": "Thu",
+    "fri": "Fri",
+    "sat": "Sat",
+    "sun": "Sun"
   },
   "today": "Today",
   "legend": {

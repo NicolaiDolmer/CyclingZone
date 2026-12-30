@@ -214,7 +214,7 @@ export async function runPath(image, { early, flags, settleAt, eveningAt, quiet 
   if (early) {
     settled = await runRaceSessionSettlement({
       supabase: fake.supabase, now: settleAt, logger: quiet ? QUIET : console, loadDaySpans: async () => new Map(),
-      loadContext: async () => contextFromJson(image.context), loadFinalDate: async () => image.finalDate,
+      loadContext: async () => contextFromJson(image.context),
     });
   }
   const evening = await eveningForTeam({ state, fake, image, now: eveningAt });

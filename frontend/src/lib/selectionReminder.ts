@@ -1,6 +1,6 @@
 // #4983 — den synlige påmindelse før trup-udtagelsesfristen: rene funktioner
-// bag nav-markeringen (Layout.jsx) og boksen på planlægningssiden
-// (SelectionDeadlineReminder.tsx). Samme opskrift som navBadges.js/navDots:
+// bag nav-markeringen (Layout.jsx) og fristen i planlægningssidens hoved
+// (PlanningHeadLine.tsx). Samme opskrift som navBadges.js/navDots:
 // logikken bor i en test-bar fil, React-wiringen bliver i fladen.
 //
 // Kilden til tallene er backend (`GET /api/me/selection-reminder`,
@@ -119,11 +119,6 @@ export const NAV_DOT_TONE_CLASS: Record<Exclude<SelectionReminderTone, "none">, 
   urgent: "bg-cz-danger",
 };
 
-export const REMINDER_BOX_TONE_CLASS: Record<Exclude<SelectionReminderTone, "none">, string> = {
-  warning: "border-cz-warning/40 bg-cz-warning-bg",
-  urgent: "border-cz-danger/40 bg-cz-danger-bg",
-};
-
 export const REMINDER_TEXT_TONE_CLASS: Record<Exclude<SelectionReminderTone, "none">, string> = {
   warning: "text-cz-warning",
   urgent: "text-cz-danger",
@@ -176,4 +171,16 @@ export function pickHeaderRace(reminder: SelectionReminder): SelectionReminderRa
   const urgent = reminder.tone === "urgent" ? reminder.races.filter((race) => race.tone === "urgent") : [];
   const pool = urgent.length ? urgent : reminder.races;
   return pool.reduce((a, b) => (b.hours_until < a.hours_until ? b : a));
+}
+
+/** #8339: under saa mange timer til fristen er den gul i den nye planlaegningssides hoved. */
+export const HEAD_DEADLINE_SOON_HOURS = 24;
+
+/** #8339: fristen i den nye planlaegningssides hoved: timer til den, og tonen (roed fra serveren, gul under 24 t). */
+export function headDeadline(reminder: SelectionReminder | null | undefined): { hours: number; tone: SelectionReminderTone } | null {
+  if (!reminder || !hasHeaderDeadline(reminder)) return null;
+  const race = pickHeaderRace(reminder);
+  if (!race) return null;
+  if (reminder.tone === "urgent") return { hours: race.hours_until, tone: "urgent" };
+  return { hours: race.hours_until, tone: race.hours_until < HEAD_DEADLINE_SOON_HOURS ? "warning" : "none" };
 }

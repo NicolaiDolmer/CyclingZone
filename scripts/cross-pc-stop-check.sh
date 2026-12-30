@@ -31,12 +31,11 @@
 #                         off   = advar aldrig (transcript-sync koerer stadig)
 #   CROSS_PC_ACTIVE_DAYS  vindue for "anden PC er aktiv", i dage (default 14)
 #
-# Output: systemMessage til Claude Code via JSON paa stdout. Exit altid 0 (non-blocking).
-
-# Ejer 4/11: advarslen skal ogsaa naa Claude (systemMessage ses kun af ejeren). Ved
-# stop_hook_active=true (Claude fortsatte allerede pga. en Stop-hook) blokeres ikke igen.
+# Output: besked kun til Claude, aldrig til ejeren (ejer 23/12, hooks/lib/tell-agent.sh).
+# Exit altid 0. Ved stop_hook_active=true (Claude fortsatte allerede pga. en Stop-hook) siges
+# intet, og fundet gemmes ikke som vist, saa det kommer efter naeste tur.
 #
-# EN GANG PR. SESSION (ejer 5/11): Stop fyrer efter HVER tur, og "decision: block"
+# EN GANG PR. SESSION (ejer 5/11): Stop fyrer efter HVER tur, og beskeden
 # vaekker Claude igen. En session der var faerdig og havde faaet besked paa at stoppe
 # blev derfor vaekket efter hvert svar af den samme advarsel og brugte tokens paa at
 # svare hooken. Hver slags fund har nu en noegle; en noegle der er vist i sessionen
@@ -132,7 +131,9 @@ fi
 upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)
 if [ -n "$upstream" ]; then
   ahead=$(git rev-list --count "@{u}..HEAD" 2>/dev/null || echo "0")
-  if [ "$ahead" -gt 0 ]; then
+  # #8331: grenen maa ikke pushes, foer forhaandstjekket er groent. Koerer det nu for denne
+  # mappe, er "ikke pushet" ikke en fejl. Noeglen gemmes ikke, saa linjen kommer bagefter.
+  if [ "$ahead" -gt 0 ] && ! node "$(dirname "$0")/hooks/lib/running-work.mjs" preflight 2>/dev/null; then
     branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
     issues+=("$branch er $ahead commit(s) ahead af $upstream (ikke pushet)")
     keys+=("ahead")
@@ -171,24 +172,23 @@ if [ -d ".codex.local" ]; then
   fi
 fi
 
-if [ ${#issues[@]} -eq 0 ]; then
+if [ ${#issues[@]} -eq 0 ] || [ -n "$STOP_ACTIVE" ]; then
   exit 0
 fi
 
 # Allerede vist i denne session: kun en ny slags fund maa vaekke Claude igen.
+new_keys=()
 if [ -n "$SESSION_ID" ]; then
   mkdir -p .claude/run 2>/dev/null || true
   seen_file=".claude/run/cross-pc-stop-$SESSION_ID.seen"
   find .claude/run -maxdepth 1 -name "cross-pc-stop-*.seen" -mtime +7 -delete 2>/dev/null || true
   if touch "$seen_file" 2>/dev/null; then
-    new_keys=()
     for k in "${keys[@]}"; do
       grep -qxF "$k" "$seen_file" 2>/dev/null || new_keys+=("$k")
     done
     if [ ${#new_keys[@]} -eq 0 ]; then
       exit 0
     fi
-    for k in "${new_keys[@]}"; do echo "$k" >> "$seen_file" 2>/dev/null || true; done
   fi
 fi
 
@@ -203,11 +203,13 @@ else
   msg="$msg | Anden PC kan ikke fortsaette uden disse aendringer (CROSS_PC_STOP_CHECK=always)."
 fi
 
-# Escape til JSON (escape backslash og quote)
-msg_json=$(echo "$msg" | sed 's/\\/\\\\/g; s/"/\\"/g')
-if [ -z "$STOP_ACTIVE" ]; then
-  echo "{\"systemMessage\": \"$msg_json\", \"decision\": \"block\", \"reason\": \"$msg_json | Push nu, eller skriv kort hvorfor ikke (fx et merge-tog verificerer main).\"}"
-else
-  echo "{\"systemMessage\": \"$msg_json\"}"
+# shellcheck source=hooks/lib/tell-agent.sh
+. "$(dirname "$0")/hooks/lib/tell-agent.sh" 2>/dev/null
+out=$(printf '%s\n%s\n%s' "$msg" "Er forhaandstjekket groent, saa push dit eget arbejde. Venter det med vilje (fx paa et merge-tog), saa lad det ligge." "$AGENT_HANDLES" | tell_agent Stop 2>/dev/null)
+# Husk foerst fundet som vist, naar beskeden er sendt.
+if [ -n "$out" ]; then
+  if [ ${#new_keys[@]} -gt 0 ]; then printf '%s\n' "${new_keys[@]}" >> "$seen_file" 2>/dev/null || true; fi
+  printf '%s\n' "$out"
 fi
+
 exit 0

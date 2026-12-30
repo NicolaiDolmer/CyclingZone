@@ -105,8 +105,15 @@ export function describeGcReactionEvent(
     const ids = Array.isArray(p.rider_ids) ? p.rider_ids : [];
     const names = ids.map((id) => nameOf(id)).filter((n): n is string => Boolean(n));
     if (!names.length) return null;
-    const riders = names.join(", ");
     const gcRider = nameOf(p.protected_rider_id);
+    // Sidder han selv foran, nævnes han kun én gang; `riders` er så hans holdkammerater.
+    if (gcRider && ids.includes(p.protected_rider_id)) {
+      const mates = ids.filter((id) => id !== p.protected_rider_id).map((id) => nameOf(id)).filter((n): n is string => Boolean(n));
+      return mates.length
+        ? { key: "own_riders_ahead_self_mates", params: { rider: gcRider, riders: mates.join(", ") } }
+        : { key: "own_riders_ahead_self", params: { rider: gcRider } };
+    }
+    const riders = names.join(", ");
     return gcRider
       ? { key: "own_riders_ahead", params: { rider: gcRider, riders, count: names.length } }
       : { key: "own_riders_ahead_team", params: { riders, count: names.length } };

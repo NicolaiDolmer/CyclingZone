@@ -11,7 +11,6 @@ import { copenhagenDateString } from "./copenhagenTime.js";
 import { readFlagStage } from "./featureStage.js";
 import { shouldAlertOnChange } from "./opsAlertDedupe.js";
 import { seededUnitMixed } from "./riderProgression.js";
-import { readAll } from "./readAll.ts";
 
 export const GRADUAL_AGING_FLAG = "gradual_aging_8531";
 
@@ -83,11 +82,7 @@ export async function prepareSeasonAging({ supabase, seasonId, seasonNumber, now
 
   const { data: season, error: seasonError } = await supabase.from("seasons").select("start_date").eq("id", seasonId).maybeSingle();
   if (seasonError || !season?.start_date) throw new Error(`gradual aging: season start date: ${seasonError?.message ?? "missing"}`);
-  const aiTeams = await readAll<{ id: string }>(() => supabase.from("teams").select("id").eq("is_ai", true));
-  return {
-    dates: agingDates({ seasonNumber, seasonStartDate: season.start_date }),
-    aiTeamIds: new Set<string>(aiTeams.map((team) => team.id)),
-  };
+  return { dates: agingDates({ seasonNumber, seasonStartDate: season.start_date }) };
 }
 
 /** Trækker forfaldne point i små bidder af hele hold, så ingen træning venter længe på en lås. */

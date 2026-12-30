@@ -53,10 +53,11 @@ function topLayer() {
  * Meld et åbent vindue ind i stakken. Kaldes i layout-fasen, før React Aria
  * gør baggrunden inaktiv.
  * @param {Element} node vinduets panel
- * @param {{ shared?: boolean }} [options] shared = det fælles React Aria-vindue
+ * @param {{ shared?: boolean, close?: () => void }} [options] shared = det fælles React Aria-vindue;
+ *   close = sådan beder et lag nedenunder dette om at lukke (telefonens tilbage)
  */
-export function registerDialogLayer(node, { shared = false } = {}) {
-  const layer = { node, shared };
+export function registerDialogLayer(node, { shared = false, close = undefined } = {}) {
+  const layer = { node, shared, close };
   const raised = !shared && layers.some((l) => l.shared) ? portalRoot(node) : null;
   if (raised) {
     raised.setAttribute(TOP_LAYER, "");
@@ -65,6 +66,13 @@ export function registerDialogLayer(node, { shared = false } = {}) {
   layers.push(layer);
   return {
     isTop: () => topLayer() === layer,
+    /** Ligger et andet lag øverst, bedes det om at lukke. false = dette er det øverste. */
+    closeAbove() {
+      const top = topLayer();
+      if (top === layer) return false;
+      top.close?.();
+      return true;
+    },
     remove() {
       const i = layers.indexOf(layer);
       if (i >= 0) layers.splice(i, 1);
@@ -98,7 +106,7 @@ export function useModalA11y(onClose, active = true) {
   useLayoutEffect(() => {
     const node = containerRef.current;
     if (!active || !node || typeof document === "undefined") return undefined;
-    const layer = registerDialogLayer(node);
+    const layer = registerDialogLayer(node, { close: () => onCloseRef.current?.() });
     layerRef.current = layer;
     return () => {
       layer.remove();

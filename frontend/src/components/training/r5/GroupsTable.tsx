@@ -207,7 +207,7 @@ export default function GroupsTable({
       count={hasGroups ? null : `${riderCount} · ${tR5("programR5.ownWins")}`}
       standardProps={{
         tableId: "training_groups",
-        phoneBelow: TABLE_MIN_PX,
+        frameMin: TABLE_MIN_PX,
         sections,
         titleBar: () => (
           <div className="flex items-center justify-between gap-3 px-4 py-2 max-sm:py-3">

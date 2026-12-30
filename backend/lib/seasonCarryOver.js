@@ -108,6 +108,11 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     why: "#4173: ren afledning af race_entries × race_stage_schedule — én række pr. (løb, rytter, løbsdag), vedligeholdt af de fire binding-triggere. Manageren konfigurerer intet her. Rækkerne følger deres udtagelse via FK (race_id, rider_id) ON DELETE CASCADE og genopbygges af race_entry_days_rebuild() når kalenderen, afmeldingen eller løbets status ændrer sig. season_id ligger på rækken fordi game_day er sæson-RELATIV (#3070) — uden den ville en ny sæsons løbsdag 4 kollidere med den forriges — ikke fordi tabellen bærer manager-opsætning.",
   },
   {
+    table: "youth_seat_requests",
+    disposition: CARRY_OVER_DISPOSITION.PERSISTS,
+    why: "#8931: en ventende tilmelding til en ungdomsplads bliver stående, til holdet får en plads eller selv fortryder (ejer 23/12). Rækken overlever skiftet af sig selv: køen (settle_youth_seat) flytter season_id til den aktive sæson, nulstiller den gamle gruppe og beholder created_at, altså pladsen i køen. Afgjorte rækker er historik og bliver i deres sæson.",
+  },
+  {
     table: "sponsor_contracts",
     disposition: CARRY_OVER_DISPOSITION.RESET_BY_DESIGN,
     why: "Sponsorvalget er et bevidst valg pr. sæson. Motoren har allerede en eksplicit fase (expireAndRenewContracts): matchende pending-kontrakt aktiveres, ellers default-fornyes med 'safe' (#2914). Ingen carry-over her — ændring af default-varianten er en økonomi-beslutning, ikke en carry-over-bug.",
