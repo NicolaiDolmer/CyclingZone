@@ -255,8 +255,10 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const lines = useMemo<FilmReportLine[]>(() => {
     const baseLines = attackStoryOn ? v6ReportLines(highlights, gainLines) : v6ReportLines(storyLines, attackLines);
     const withSplits = v6WithSplitLines(baseLines, splitLines);
-    return withChaseLines<Exclude<FilmReportLine, ChaseLine>>(attackStoryOn ? reportLinesWithAttackStory(withSplits, [...attackStory, ...earlyAttacks]) : withSplits, turns);
-  }, [attackStoryOn, storyLines, highlights, attackStory, earlyAttacks, attackLines, gainLines, splitLines, turns]);
+    // Et mislykket forsøg står kun på filmens eget ur (#6350). Uden det kom linjen, når de forreste var ved stedet, og røbede udfaldet, før rytteren var der.
+    const attacks = clock ? attackStory : attackStory.filter((l) => l.phase !== "failed");
+    return withChaseLines<Exclude<FilmReportLine, ChaseLine>>(attackStoryOn ? reportLinesWithAttackStory(withSplits, [...attacks, ...earlyAttacks]) : withSplits, turns);
+  }, [attackStoryOn, clock, storyLines, highlights, attackStory, earlyAttacks, attackLines, gainLines, splitLines, turns]);
   const report = useMemo(() => (clock ? v6OwnTimeReport(lines, clock, narrative.events as V6ClockEvent[] | null, D, narrative.effortByRider, cast.mine) : null), [clock, lines, narrative, D, cast.mine]);
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: report?.chapters ?? highlights }), [D, climbs, profile, report, highlights]);
   const filmBelowFinish = useRef(false);

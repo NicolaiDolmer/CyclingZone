@@ -126,6 +126,15 @@ test("#8045: tændt beholder filmen kun linjen om vundet tid, når loggen viser 
   }
 });
 
+// r3 kører i feltet, to minutter bag udbruddet, og prøver at angribe på Col Test uden at komme fri.
+test("#8045: et mislykket forsøg står først, når rytteren selv er ved stedet, aldrig når de forreste er der", () => {
+  const log = logOf([...events.slice(0, 5), at(62, 5700, "stage_plan_leg", { rider_id: "r3", leg: 1, task: "attack" }), at(68, 6240, "all_out_gain", { rider_id: "r3" }), events.at(-1)]);
+  const climbs = [{ name: "Col Test", crest_km: 68, length_km: 6, category: "1" }], failed = /tries to attack on Col Test, but cannot get clear/;
+  assert.doesNotMatch(text(true, 68, true, log, climbs), failed, "de forreste er ved toppen, han er to minutter bagved");
+  assert.match(text(true, 72, true, log, climbs), failed);
+  for (const km of [68, 72, 100]) assert.doesNotMatch(text(true, km, false, log, climbs), failed, "uden filmens ur kan den ikke stå på hans tid");
+});
+
 // Feltet deles ved km 65, to minutter efter at udbruddet kørte forbi stedet (1:37:30).
 const SPLIT = /km 65 1:39:30 A group splits off You 7/;
 // Tændt er både sted og tid løbets: kl. 1:39:30 er udbruddet ved km 66,3, og feltet deles 1,3 km bag det.
