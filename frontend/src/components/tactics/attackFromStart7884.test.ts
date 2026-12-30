@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { planRole, suggestStagePlan, validateStagePlanLegs, type StagePlanLeg, type StagePlanRole, type StagePlanRoute } from "../race/StagePlanModel.ts";
 import { validateLongAttackLegs7884 } from "../../../../backend/lib/tacticAttackTrigger7884.js";
-import { mayAttackFromStart7884, planFromStart7884, quickEffortAfterStart7884, startsWithAttack7884 } from "./attackFromStart7884.ts";
+import { mayAttackFromStart7884, planFromStart7884, startErrorOf7884, quickEffortAfterStart7884, startsWithAttack7884 } from "./attackFromStart7884.ts";
 import { partsOfRider } from "./chooseWhen7417.ts";
 import { applyQuickEffort } from "./quickEffort8356.ts";
 import { partChoices, partTaskChoices } from "./tacticsV6cModel.ts";
@@ -47,6 +47,19 @@ test("skal han i udbrud hele dagen, angriber han hele dagen i stedet, og servere
     assert.equal(validateLongAttackLegs7884(legs, "captain", MOUNTAIN, []), null, "serveren");
   }
   assert.equal(validateStagePlanLegs(plan, "hunter", MOUNTAIN), null);
+});
+
+test("kan planen ikke bære angrebet i dag, kan den heller ikke her, og grunden er den samme", () => {
+  const rest: StagePlanLeg = { task: "ride_for_result", from: { at: "final_km" } };
+  const cases: Array<[StagePlanRole, StagePlanLeg[]]> = [
+    ["sprint_captain", [{ task: "stay_sheltered" }, rest, { task: "grupetto", from: { at: "dropped" } }]],
+    ["hunter", [{ task: "stay_sheltered" }, rest, { task: "ride_in", from: { at: "dropped" } }]],
+  ];
+  for (const [role, legs] of cases) {
+    assert.equal(validateStagePlanLegs(legs, role, MOUNTAIN), null);
+    assert.equal(fromStart(legs, role, MOUNTAIN), null, `${role}: opgaven på midten må ikke forsvinde`);
+    assert.equal(startErrorOf7884(legs, role, MOUNTAIN, partsOfRider(legs, MOUNTAIN, null)), "stage_plan_too_many_legs");
+  }
 });
 
 test("en hjælper får ingen plan, og et angreb på de sidste 10 km er ikke et angreb fra start", () => {

@@ -1,7 +1,7 @@
 // #7884 · Fjernes et angreb igen, står rytteren, som han gjorde før det blev valgt.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterEdit7884, attackMemoryFor, attackMemoryHolds, keepAttackMemory, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884 } from "./attackMemory7884.ts";
+import { afterEdit7884, attackMemoryFor, attackMemoryHolds, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884 } from "./attackMemory7884.ts";
 import { STAY_IN_BUNCH_7884_FIELD } from "./stayInBunch7884.ts";
 import type { StagePlanLeg } from "../race/StagePlanModel.ts";
 
@@ -46,6 +46,21 @@ test("opgaven, som angrebet på de sidste 10 km dækker, kommer igen, også når
   const same: StagePlanLeg[] = [{ task: "ride_for_result" }];
   assert.equal(planUnderAttack7884(same, memory), same);
   assert.equal(planUnderAttack7884(same, null), same);
+});
+
+test("opgaven, som angrebet fra start dækker, kommer igen, også når resten er ændret", () => {
+  const base: StagePlanLeg[] = [{ task: "follow_moves" }, { task: "ride_for_result", from: { at: "final_km" } }];
+  const started: StagePlanLeg[] = [{ task: "attack" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }, base[1]];
+  const memory = rememberAttack7884({ memory: null, row: { rider_id: "a", plan: base }, plan: started, base });
+  const edited: StagePlanLeg[] = [...started.slice(0, 2), { task: "ride_in", from: { at: "final_km" } }];
+  const list = keepStartMemory7884([memory], memory, edited);
+  const now = attackMemoryFor(list, { plan: edited });
+  assert.equal(now?.first, "follow_moves");
+  assert.equal(now?.row, null, "rækken fra før passer ikke til den ændrede plan");
+  assert.equal(attackMemoryFor(keepStartMemory7884(list, now, started), { plan: started }), memory, "går han tilbage til planen, gælder rækken igen");
+  const none = [{ task: "ride_for_result" }] as StagePlanLeg[];
+  assert.equal(keepStartMemory7884(list, memory, none), list, "er angrebet væk, er der intet at huske");
+  assert.equal(keepStartMemory7884(list, null, edited), list);
 });
 
 test("hver plan har sin egen hukommelse, så et fortrudt valg finder den igen", () => {

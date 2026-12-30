@@ -56,8 +56,11 @@ const topClass = (on: boolean) => `flex w-full items-center gap-2.5 px-2.5 py-2 
 const PLACES_HEAD = "border-y border-cz-border bg-cz-subtle px-2.5 py-1.5 text-2xs text-cz-2";
 
 function Rule({ id, price, rule, className = "" }: { id: string; price: string; rule: string; className?: string }) {
-  return <p id={id} className={"m-0 text-2xs text-cz-2 " + className}><b className="font-semibold text-cz-danger">{price}.</b> {rule}</p>;
+  return <p id={id} className={"m-0 text-2xs text-cz-2 " + className}><b id={`${id}-price`} className="font-semibold text-cz-danger">{price}.</b> {rule}</p>;
 }
+
+/** Prisen gælder alle steder, sætningen om ét forsøg kun et sted uden sin egen forklaring ("Fra start" har én). */
+const describedBy = (place: AttackPlaceRow, ruleId: string) => (place.sub ? `${ruleId}-price` : ruleId);
 
 /** Telefon: én række, indtil der er valgt noget. */
 export function AttackField7884({ label, name, chosen, top, places, placesLabel, price, rule, removeLabel, editable, clearKey, onPick }: AttackPickerProps): ReactNode {
@@ -83,7 +86,7 @@ export function AttackField7884({ label, name, chosen, top, places, placesLabel,
             {choices.length > 0 && places.length > 0 && <li className={PLACES_HEAD + " border-t-0"}>{placesLabel}</li>}
             {places.map((p) => (
               <li key={p.key} className="border-b border-cz-border last:border-b-0">
-                <button type="button" data-attack-choice={p.key} aria-pressed={p.key === chosen.key} aria-describedby={ruleId} aria-disabled={p.reason ? true : undefined} onClick={() => { if (!p.reason) pick(p.key); }} className={placeRowClass(p.key === chosen.key, !!p.reason) + RING}>
+                <button type="button" data-attack-choice={p.key} aria-pressed={p.key === chosen.key} aria-describedby={describedBy(p, ruleId)} aria-disabled={p.reason ? true : undefined} onClick={() => { if (!p.reason) pick(p.key); }} className={placeRowClass(p.key === chosen.key, !!p.reason) + RING}>
                   <PlaceContent on={p.key === chosen.key} category={p.category} label={p.label} sub={p.sub} reason={p.reason} km={p.km} />
                 </button>
               </li>
@@ -127,7 +130,7 @@ export function AttackMenu7884({ label, name, chosen, top, places, placesLabel, 
         <div role="group" aria-labelledby={headId}>
           <div id={headId} className={PLACES_HEAD + " border-t-0"}>{placesLabel}</div>
           {places.map((p) => (
-            <button key={p.key} type="button" role="menuitemradio" tabIndex={-1} data-task-choice={p.key} data-attack-choice={p.key} aria-checked={p.key === chosen.key} aria-describedby={ruleId} aria-disabled={p.reason ? true : undefined} onClick={() => { if (!p.reason) pick(p.key); }} className={placeRowClass(p.key === chosen.key, !!p.reason) + RING + " border-b border-cz-border"}>
+            <button key={p.key} type="button" role="menuitemradio" tabIndex={-1} data-task-choice={p.key} data-attack-choice={p.key} aria-checked={p.key === chosen.key} aria-describedby={describedBy(p, ruleId)} aria-disabled={p.reason ? true : undefined} onClick={() => { if (!p.reason) pick(p.key); }} className={placeRowClass(p.key === chosen.key, !!p.reason) + RING + " border-b border-cz-border"}>
               <PlaceContent on={p.key === chosen.key} category={p.category} label={p.label} sub={p.sub} reason={p.reason} km={p.km} />
             </button>
           ))}

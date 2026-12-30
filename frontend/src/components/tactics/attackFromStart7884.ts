@@ -12,18 +12,28 @@ export const mayAttackFromStart7884 = (role: StagePlanRole): boolean => TASK_ROL
 
 export const startsWithAttack7884 = (legs: ReadonlyArray<{ task: string; from?: unknown }> | null | undefined): boolean => legs?.[0]?.task === "attack";
 
+const isOpen = (leg: StagePlanLeg) => !TERMINAL_TASKS.has(leg.task);
+
+/** Valget "Angrib" på første del, som siden giver det i dag, også når det ikke kan lade sig gøre. */
+function todaysChoice(legs: readonly StagePlanLeg[], role: StagePlanRole, route: StagePlanRoute, parts: readonly RoutePart[]) {
+  const tasks = partChoices(legs, route, parts)?.map((choice) => choice.task);
+  return (tasks && partTaskChoices(tasks, 0, parts, role, route, legs, { explain: true }).find((option) => option.choice.task === "attack")) || null;
+}
+
 /** Planen med angrebet fra start. `legs` er planen uden et angreb. Null = rollen må ikke, eller planen kan ikke bære det. */
 export function planFromStart7884(legs: readonly StagePlanLeg[], role: StagePlanRole, route: StagePlanRoute, parts: readonly RoutePart[]): StagePlanLeg[] | null {
   if (!mayAttackFromStart7884(role) || !legs.length) return null;
-  const tasks = partChoices(legs, route, parts)?.map((choice) => choice.task);
-  const today = tasks && partTaskChoices(tasks, 0, parts, role, route, legs).find((option) => option.choice.task === "attack");
+  const today = todaysChoice(legs, role, route, parts);
   if (today && !today.error) return today.legs;
-  // Skal han i udbrud hele dagen, har første del intet slutpunkt: så angriber han hele dagen i stedet.
+  // Kun udbrud hele dagen: første del har intet slutpunkt, så han angriber hele dagen i stedet. Ellers ville en anden opgave forsvinde.
+  if (legs[0].task !== "breakaway" || legs.slice(1).some(isOpen)) return null;
   const all: StagePlanLeg[] = [{ task: "attack" }, ...legs.slice(1)];
   return validateStagePlanLegs(all, role, route) === null ? all : null;
 }
 
-const isOpen = (leg: StagePlanLeg) => !TERMINAL_TASKS.has(leg.task);
+/** Hvorfor planen ikke kan bære angrebet: den samme grund, som siden giver i dag. */
+export const startErrorOf7884 = (legs: readonly StagePlanLeg[], role: StagePlanRole, route: StagePlanRoute, parts: readonly RoutePart[]): string | null =>
+  (legs.length ? todaysChoice(legs, role, route, parts)?.error : null) ?? null;
 
 /** Har planen noget efter angrebet fra start, som Let, Normal og Hård kan ændre? */
 export const hasRestAfterStart7884 = (legs: readonly StagePlanLeg[] | null | undefined): boolean => startsWithAttack7884(legs) && !!legs?.slice(1).some(isOpen);

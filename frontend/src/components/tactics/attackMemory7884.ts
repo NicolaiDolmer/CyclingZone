@@ -13,6 +13,8 @@ export interface AttackMemory7884 {
   result: string;
   /** Opgaven på de sidste 10 km. Et angreb dér tager dens plads i planen. */
   last: StagePlanLeg | null;
+  /** Opgaven på første del. Et angreb fra start tager dens plads i planen. */
+  first: StagePlanLeg["task"] | null;
 }
 
 const key = (plan: unknown) => JSON.stringify(plan ?? null);
@@ -35,12 +37,19 @@ export function rememberAttack7884({ memory, row, plan, base }: { memory: Attack
     row: attackMemoryHolds(memory, before) ? memory.row : hasAttack(before) ? null : before,
     result: key(plan),
     last: base.find((leg) => leg.from?.at === "final_km") ?? null,
+    first: base[0]?.task ?? null,
   };
 }
 
 /** Er resten af planen ændret under et angreb på de sidste 10 km, er kun den dækkede opgave værd at huske. */
 export function afterEdit7884(plan: unknown, base: readonly StagePlanLeg[]): AttackMemory7884 {
-  return { row: null, result: key(plan), last: base.find((leg) => leg.from?.at === "final_km") ?? null };
+  return { row: null, result: key(plan), last: base.find((leg) => leg.from?.at === "final_km") ?? null, first: base[0]?.task ?? null };
+}
+
+/** Er resten af planen ændret under et angreb fra start, følger opgaven, det dækker, med. Kendes planen allerede, gælder dens egen hukommelse. */
+export function keepStartMemory7884(list: AttackMemory7884[], memory: AttackMemory7884 | null | undefined, plan: readonly StagePlanLeg[]): AttackMemory7884[] {
+  if (!memory?.first || plan[0]?.task !== "attack" || attackMemoryFor(list, { plan })?.first === memory.first) return list;
+  return keepAttackMemory(list, { row: null, result: key(plan), last: null, first: memory.first });
 }
 
 /** Rækken fra før angrebet, eller null. Låsen og "eget løb" (#5574) er, som de er nu. */

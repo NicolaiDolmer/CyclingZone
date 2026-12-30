@@ -80,7 +80,7 @@ export interface BoardRider {
    * angribe selv på etapen, så han kan bedes om at blive i feltet. `places` er tom, når løbet ikke tager imod steder.
    * `blocked` kan ikke ligge i planens rækkefølge. `old`: angrebet i planen, der ikke ligger ved et sted. Null = intet felt.
    */
-  attack?: { value: string; self: boolean; start: { blocked: boolean } | null; places: AttackPlace7884[]; blocked: ReadonlySet<string>; old: BoardToday | null; editable: boolean } | null;
+  attack?: { value: string; self: boolean; start: { blocked: boolean; error: string | null } | null; places: AttackPlace7884[]; blocked: ReadonlySet<string>; old: BoardToday | null; editable: boolean } | null;
   /** #7884: han skulle blive i feltet, men løbet har ikke reglen. */
   stayOff?: boolean;
 }
@@ -177,7 +177,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
       name: r.name || "—",
       chosen: { key: a.value, label, short: place ? placeTitle(place) : label, price: place || start || a.value === ATTACK_OLD ? attackPrice : null, note: place ? t("attack7884.rule") : start ? t("attack7884.startNote") : stay ? `${t("attack7884.stayNote")}.` : null, cleared: a.value === ATTACK_SELF },
       top: [...(a.value === ATTACK_OLD ? [{ key: ATTACK_OLD, label, sub: null }] : []), { key: a.self || a.value === ATTACK_SELF ? ATTACK_SELF : ATTACK_REMOVE, label: self, sub: a.self ? t("attack7884.selfNote") : null }, ...(a.self ? [{ key: ATTACK_STAY, label: t("attack7884.stay"), sub: t("attack7884.stayNote") }] : [])],
-      places: [...(a.start ? [{ key: ATTACK_START, label: t("attack7884.start"), sub: t("attack7884.startNote"), category: null, km: t("when7417.km", { km: 0 }), reason: a.start.blocked ? t("attack7884.blocked") : null }] : []), ...a.places.map((p) => ({ key: p.key, label: placeTitle(p), category: p.facts.category ?? null, km: t(p.kind === "finale" ? "when7417.km" : "attack7884.factFoot", { km: p.facts.foot_km }), reason: a.blocked.has(p.key) ? t("attack7884.blocked") : null }))],
+      places: [...(a.start ? [{ key: ATTACK_START, label: t("attack7884.start"), sub: t("attack7884.startNote"), category: null, km: t("when7417.km", { km: 0 }), reason: !a.start.blocked ? null : a.start.error ? choiceReason(a.start.error) : t("attack7884.blocked") }] : []), ...a.places.map((p) => ({ key: p.key, label: placeTitle(p), category: p.facts.category ?? null, km: t(p.kind === "finale" ? "when7417.km" : "attack7884.factFoot", { km: p.facts.foot_km }), reason: a.blocked.has(p.key) ? t("attack7884.blocked") : null }))],
       placesLabel: t("attack7884.fromPlace"),
       price: attackPrice,
       rule: t("attack7884.rule"),
