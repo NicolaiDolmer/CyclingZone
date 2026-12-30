@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Season",
+      "area": "races",
+      "en": {
+        "title": "Final standings are shown by group",
+        "body": "When a season is over, the season page now shows one table for each group, with yours first. Positions, promotions and relegations match the group."
+      },
+      "da": {
+        "title": "Slutstillingen vises pr. gruppe",
+        "body": "Når en sæson er slut, viser sæsonsiden nu en tabel for hver gruppe med din egen først. Placeringer, oprykninger og nedrykninger passer med gruppen."
+      },
+      "refs": [9978]
+    }
+  ]
+}
