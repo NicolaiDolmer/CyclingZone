@@ -11,8 +11,9 @@ export const currentRealtimeToken = () => tokenFor(supabase);
  * @param {string} channelName               Unikt kanalnavn.
  * @param {(channel: any) => any} configure  Påfør `.on()`-handlers, returnér kanalen.
  * @param {() => void} [onPostgresReady]      Kaldes ved bekræftet join/rejoin af Postgres-abonnementet.
+ * @param {(status: "TIMED_OUT" | "CHANNEL_ERROR" | "CLOSED" | "SIGNED_OUT") => void} [onUnavailable]
  * @returns {() => void}                     Cleanup — kald fra useEffect.
  */
-export function subscribeAuthedChannel(channelName, configure, onPostgresReady) {
-  return subscribeAuthedChannelWith(supabase, channelName, configure, onPostgresReady);
+export function subscribeAuthedChannel(channelName, configure, onPostgresReady, onUnavailable) {
+  return subscribeAuthedChannelWith(supabase, channelName, configure, onPostgresReady, onUnavailable);
 }

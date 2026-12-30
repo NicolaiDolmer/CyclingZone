@@ -17,10 +17,15 @@ export async function mockAuctionChannel(page: Page, now: Date, { holdJoin = fal
       const [joinRef, ref, topic, event, payload] = JSON.parse(message);
       if (event === "phx_join") {
         const bindings = (payload.config?.postgres_changes ?? []).map((filter: { table: string }) => ({ ...filter, id: ++bindingId }));
-        const acknowledge = () => socket.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: bindings } }]));
+        let replied = false;
+        const acknowledge = () => {
+          if (replied) return;
+          replied = true;
+          socket.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: bindings } }]));
+        };
         if (topic === topicName) {
           current = { socket, joinRef, bindings, acknowledge };
-          if (holdJoin) return;
+          if (holdJoin && payload.config?.postgres_changes_options?.wait === true) return;
         }
         acknowledge();
       } else if (event === "heartbeat" || event === "phx_leave") {

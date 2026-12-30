@@ -1,45 +1,62 @@
 const JOIN_DELAY_MS = 500;
 const JOIN_SPREAD_MS = 3000;
 const JOIN_READ_MIN_INTERVAL_MS = 10_000;
+const FALLBACK_DELAY_MS = 5000;
+const RETRY_MAX_MS = 60_000;
 
-/** Recover changes missed before a confirmed Postgres join or rejoin. */
+/** Recover missed changes after a Postgres join, with REST fallback for a lost channel. */
 export function createAuctionCatchUp({ current, busy, read }: {
   current: () => boolean;
   busy: () => boolean;
-  read: () => void;
+  read: () => Promise<boolean | void>;
 }) {
   const visibility = typeof document === "undefined" ? undefined : document;
   let join = 0;
   let pending = false;
-  let due: number | undefined;
+  let awaitingJoin = false;
+  let fallbackTimer = false;
+  let reading = false;
+  let failures = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let lastRead = -Infinity;
 
   function clearTimer() {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
-    due = undefined;
+    fallbackTimer = false;
   }
 
   function clear() {
     clearTimer();
     pending = false;
+    failures = 0;
     visibility?.removeEventListener("visibilitychange", onVisibilityChange);
   }
 
+  const canRead = () => current() && !visibility?.hidden && globalThis.navigator?.onLine !== false;
   function schedule() {
-    if (!pending || !current() || visibility?.hidden || timer !== undefined) return;
+    if (!pending || !canRead() || reading || timer !== undefined) return;
     const now = Date.now();
-    // An older read can outlast the first window. Spread again when it settles.
-    if (due === undefined || due <= now) {
-      due = Math.max(now + JOIN_DELAY_MS, lastRead + JOIN_READ_MIN_INTERVAL_MS) + Math.random() * JOIN_SPREAD_MS;
-    }
-    timer = setTimeout(() => {
+    const delay = failures
+      ? Math.min(JOIN_READ_MIN_INTERVAL_MS * 2 ** (failures - 1), RETRY_MAX_MS - JOIN_SPREAD_MS)
+      : awaitingJoin ? FALLBACK_DELAY_MS : JOIN_DELAY_MS;
+    fallbackTimer = awaitingJoin && failures === 0;
+    const due = Math.max(now + delay, lastRead + JOIN_READ_MIN_INTERVAL_MS) + Math.random() * JOIN_SPREAD_MS;
+    timer = setTimeout(async () => {
       timer = undefined;
-      if (!current() || visibility?.hidden || busy()) return;
-      clear();
+      fallbackTimer = false;
+      if (!canRead() || busy()) return;
+      const attempt = join;
       lastRead = Date.now();
-      read();
+      reading = true;
+      try {
+        if (await read() === false && pending && attempt === join) failures += 1;
+      } catch {
+        if (pending && attempt === join) failures += 1;
+      } finally {
+        reading = false;
+        schedule();
+      }
     }, due - now);
   }
 
@@ -48,13 +65,28 @@ export function createAuctionCatchUp({ current, busy, read }: {
     else schedule();
   }
 
+  function requestRead() {
+    join += 1;
+    pending = true;
+    visibility?.addEventListener("visibilitychange", onVisibilityChange);
+    schedule();
+  }
+
   return {
     channelReady() {
-      if (!current()) return;
-      join += 1;
-      pending = true;
-      visibility?.addEventListener("visibilitychange", onVisibilityChange);
-      schedule();
+      if (!current()) return false;
+      const recovering = awaitingJoin;
+      awaitingJoin = false;
+      if (fallbackTimer) clearTimer();
+      requestRead();
+      return recovering;
+    },
+    channelLost(offline = false) {
+      if (!current() || (awaitingJoin && !offline)) return false;
+      awaitingJoin = true;
+      if (offline) clearTimer();
+      requestRead();
+      return true;
     },
     isPending: () => pending,
     beginRead: () => join,
@@ -62,6 +94,10 @@ export function createAuctionCatchUp({ current, busy, read }: {
       if (readJoin === join) clear();
     },
     settledRead: schedule,
-    dispose: clear,
+    dispose() {
+      join += 1;
+      awaitingJoin = false;
+      clear();
+    },
   };
 }

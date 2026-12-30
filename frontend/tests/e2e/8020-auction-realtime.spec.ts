@@ -7,12 +7,16 @@ import type { Page } from "@playwright/test";
 const NOW = "2026-11-12T12:00:00Z";
 async function finishFirstJoin(page: Page, live: Awaited<ReturnType<typeof mockAuctionChannel>>) {
   // The initial join read is independent of the delta whose request budget is measured below.
-  const [response] = await Promise.all([page.waitForResponse(reply => {
+  const [response, team] = await Promise.all([page.waitForResponse(reply => {
     const url = new URL(reply.url());
     return url.pathname === "/rest/v1/auctions" && (url.searchParams.get("select") ?? "").includes("seller:")
       && reply.request().method() === "GET";
+  }), page.waitForResponse(reply => {
+    const url = new URL(reply.url());
+    return url.pathname === "/rest/v1/teams" && url.searchParams.has("user_id") && reply.request().method() === "GET";
   }), live.confirm()]);
-  await response.finished();
+  await Promise.all([response.finished(), team.finished()]);
+  await expect(page.locator("main header .cz-skeleton-static")).toHaveCount(0);
 }
 
 for (const ownBid of [false, true]) {
@@ -35,6 +39,7 @@ for (const ownBid of [false, true]) {
       if (url.searchParams.has("team_id")) return json(route, ownBid ? [{ auction_id: rows[20]!.id, amount: 90000 }] : []);
       return route.fallback();
     });
+    await page.route("**/api/auctions/*/bid", route => json(route, { ok: true }));
     await page.goto("/auctions?tab=all");
     await page.locator('[data-auction-row="catch-up-20"]:visible').evaluate(el => el.scrollIntoView({ block: "center" }));
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
@@ -66,6 +71,14 @@ for (const ownBid of [false, true]) {
     const expected = ["auction_bids", "auction_proxy_bids", "auctions", "rider_watchlist", "riders"];
     if (ownBid) expected.unshift("auction_bids");
     expect(reads.sort()).toEqual(expected);
+
+    await sheet.getByRole("button", { name: "Byd", exact: true }).click();
+    const confirm = page.getByRole("dialog", { name: "Bekræft bud" });
+    const sent = page.waitForRequest(request => request.method() === "POST" && /\/api\/auctions\/[^/]+\/bid$/.test(new URL(request.url()).pathname));
+    await confirm.getByRole("button", { name: "Byd", exact: true }).click();
+    const request = await sent;
+    expect(new URL(request.url()).pathname).toBe(`/api/auctions/${rows[20]!.id}/bid`);
+    expect(request.postDataJSON()).toMatchObject({ amount: 175000 });
   });
 }
 

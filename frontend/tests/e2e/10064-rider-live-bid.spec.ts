@@ -32,6 +32,7 @@ test("#10064 rider catch-up keeps the bid panel, draft, history tab and scroll",
     auction_id: AUCTION, status: row.status,
     bid_timeline: [{ amount: await snapshotPrice(), bid_time: NOW, team_id: RIVAL_TEAM.id, team_name: RIVAL_TEAM.name }],
   }));
+  await page.route("**/api/auctions/*/bid", route => json(route, { ok: true }));
   await page.goto(`/riders/${RIDER}`);
   const bid = page.getByRole("textbox", { name: "Dit bud i CZ$" });
   const priceLabel = (amount: string) => page.getByText(`${amount} CZ$`, { exact: true }).first();
@@ -42,10 +43,10 @@ test("#10064 rider catch-up keeps the bid panel, draft, history tab and scroll",
   const historyRows = page.getByTestId("rider-transfer-history");
   const historyBid = historyRows.locator(":scope > div").filter({ has: page.getByText("Bud", { exact: true }) });
   await expect(historyBid).toContainText("100.000 CZ$");
-  await bid.fill("125000");
+  await bid.fill("175000");
   await bid.blur();
   const draft = await bid.inputValue();
-  expect(draft.replace(/\D/g, "")).toBe("125000");
+  expect(draft.replace(/\D/g, "")).toBe("175000");
   await page.evaluate(() => window.scrollTo(0, 180));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   const scroll = await page.evaluate(() => window.scrollY);
@@ -66,7 +67,6 @@ test("#10064 rider catch-up keeps the bid panel, draft, history tab and scroll",
   await expect(priceLabel("135.000")).toBeVisible();
   await expect(historyBid).toContainText("135.000 CZ$");
   await expect(bid).toHaveValue(draft);
-  await expect(page.getByRole("button", { name: "Afgiv bud" })).toHaveAttribute("aria-disabled", "true");
   await expect(history).toHaveAttribute("aria-selected", "true");
   expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
   expect(reads.sort()).toEqual([`/api/riders/${RIDER}/bid-timeline`, "/rest/v1/auction_bids", "/rest/v1/auction_proxy_bids", "/rest/v1/auctions"]);
@@ -96,4 +96,12 @@ test("#10064 rider catch-up keeps the bid panel, draft, history tab and scroll",
   } finally {
     delayed.resolve();
   }
+
+  await page.getByRole("button", { name: "Afgiv bud" }).click();
+  const confirm = page.getByRole("dialog", { name: "Bekræft bud" });
+  const sent = page.waitForRequest(request => request.method() === "POST" && /\/api\/auctions\/[^/]+\/bid$/.test(new URL(request.url()).pathname));
+  await confirm.getByRole("button", { name: "Byd", exact: true }).click();
+  const request = await sent;
+  expect(new URL(request.url()).pathname).toBe(`/api/auctions/${AUCTION}/bid`);
+  expect(request.postDataJSON()).toMatchObject({ amount: 175000 });
 });

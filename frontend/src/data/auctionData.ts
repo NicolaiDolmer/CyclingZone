@@ -54,9 +54,9 @@ export function useAuctionData(options?: AuctionOptions) {
     queryKey: key,
     enabled: ready && !!team,
     refetchOnMount: options?.freshOnMount ? "always" : true,
-    // Let a confirmed, pending join keep its visibility spread on tab focus or network resume.
+    // Let pending recovery keep its visibility spread. Otherwise keep the runtime defaults.
     refetchOnWindowFocus: () => !realtime.catchUpPending(),
-    refetchOnReconnect: () => !realtime.catchUpPending(),
+    refetchOnReconnect: () => realtime.catchUpPending() ? false : "always",
     queryFn: async ({ signal }) => {
       const ticket = realtime.beginRead(signal, true);
       try {
@@ -189,13 +189,23 @@ export function useAuctionEvents(owner: AuctionRealtime, onAuction: (value: Auct
   useEffect(() => {
     if (!scope.viewerId || !scope.teamId) return;
     const lease = owner.start();
+    const offline = () => owner.channelLost(lease, true);
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", owner.networkResumed);
+    if (!navigator.onLine) offline();
     const unsubscribe = subscribeAuthedChannel(
       "auctions-live",
       channel => channel
         .on("postgres_changes", { event: "*", schema: "public", table: "auctions" }, (payload: Parameters<AuctionRealtime["auction"]>[0]) => owner.auction(payload, (next, previous) => callbacks.current.onAuction(next, previous), lease))
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "auction_bids" }, (payload: Parameters<AuctionRealtime["bid"]>[0]) => owner.bid(payload, bid => callbacks.current.onBid(bid), lease)),
       () => owner.channelReady(lease),
+      status => { if (status === "SIGNED_OUT") owner.dispose(); else owner.channelLost(lease); },
     );
-    return () => { unsubscribe(); owner.dispose(); };
+    return () => {
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", owner.networkResumed);
+      unsubscribe();
+      owner.dispose();
+    };
   }, [owner, scope.generation, scope.viewerId, scope.teamId]);
 }

@@ -11,7 +11,7 @@ function auction(id = "a") {
     seller_team_id: "seller", current_bidder_id: "rival", rider: { id: "rider", firstname: "Ada" }, seller: { id: "seller", name: "Seller" }, current_bidder: { id: "rival", name: "Rival" }, myHighestBid: 90, myProxyMax: 180 };
 }
 function snapshot() { return { auctions: [auction()], moneyPending: false, _serverRead: 0, recentBids: [], watchlist: new Set(["rider"]), currentRiderCount: 9, academySquadCounts: { senior: 9 } }; }
-const flush = async () => { for (let i = 0; i < 15; i += 1) await Promise.resolve(); };
+const flush = async () => { for (let i = 0; i < 60; i += 1) await Promise.resolve(); };
 const priced = (price: number) => ({ ...snapshot(), auctions: [{ ...auction(), current_price: price }] });
 function setup(t: test.TestContext, seed = true) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: NOW });
@@ -46,10 +46,105 @@ async function auctionChannel(t: test.TestContext, owner: ReturnType<typeof crea
     auth: { getSession: async () => ({ data: { session: { access_token: "a.b.c" } } }), onAuthStateChange: () => ({}) },
   };
   const lease = owner.start();
-  const unsubscribe = subscribeAuthedChannelWith(client, "auctions-live", ch => ch, () => owner.channelReady(lease));
+  const unsubscribe = subscribeAuthedChannelWith(client, "auctions-live", ch => ch, () => owner.channelReady(lease), () => owner.channelLost(lease));
   t.after(unsubscribe);
   await unsubscribe.armed;
   return (value: string) => status?.(value);
+}
+
+test("a failed confirmed read stays pending with growing, capped retry delays", async t => {
+  t.mock.method(Math, "random", () => 0.5);
+  const s = setup(t);
+  s.load(async () => { throw new Error("offline"); });
+  const channel = await auctionChannel(t, s.owner);
+  channel("SUBSCRIBED");
+  t.mock.timers.tick(2000);
+  await flush();
+  assert.equal(s.counts().reads, 1);
+  assert.equal(s.owner.catchUpPending(), true);
+  const delays = [11_500, 21_500, 41_500, 58_500];
+  for (const [index, delay] of delays.entries()) {
+    t.mock.timers.tick(delay - 1);
+    await flush();
+    assert.equal(s.counts().reads, index + 1);
+    t.mock.timers.tick(1);
+    await flush();
+    assert.equal(s.counts().reads, index + 2);
+  }
+  s.load(async () => priced(135));
+  t.mock.timers.tick(58_499);
+  assert.equal(s.counts().reads, 5);
+  t.mock.timers.tick(1);
+  await flush();
+  assert.equal(s.data()?.auctions[0].current_price, 135);
+  assert.equal(s.owner.catchUpPending(), false);
+});
+
+for (const previousLeader of ["mine", "rival"]) {
+  test(`a rejoin confirms the balance after a missed settlement (previous leader: ${previousLeader})`, async t => {
+    t.mock.method(Math, "random", () => 0);
+    const s = setup(t);
+    const channel = await auctionChannel(t, s.owner);
+    const before = snapshot();
+    before.auctions[0].current_bidder_id = previousLeader;
+    if (previousLeader === "rival") Object.assign(before.auctions[0], { myHighestBid: null, myProxyMax: null });
+    s.load(async () => before);
+    channel("SUBSCRIBED");
+    await s.runtime.client.fetchQuery({ queryKey: s.key, staleTime: 0 });
+    const cash = Promise.withResolvers<{ id: string; balance: number }>();
+    s.load(async () => ({ ...snapshot(), auctions: [] }));
+    s.teamLoad(async () => cash.promise);
+    channel("CHANNEL_ERROR");
+    channel("SUBSCRIBED");
+    t.mock.timers.tick(500);
+    await flush();
+    assert.equal(s.data()?.auctions.length, 0);
+    assert.equal(s.data()?.moneyPending, true);
+    assert.equal(s.teamReads(), 1);
+    cash.resolve({ id: "mine", balance: 865 });
+    await flush();
+    assert.deepEqual(s.runtime.client.getQueryData(s.teamKey), { id: "mine", balance: 865 });
+    assert.equal(s.data()?.moneyPending, false);
+    assert.equal(s.counts().reads, 2);
+  });
+}
+
+test("a late confirmation needs a second read if REST fallback has already completed", async t => {
+  t.mock.method(Math, "random", () => 0);
+  const s = setup(t);
+  s.load(async () => priced(135));
+  const channel = await auctionChannel(t, s.owner);
+  channel("CHANNEL_ERROR");
+  t.mock.timers.tick(5000);
+  await flush();
+  assert.equal(s.data()?.auctions[0].current_price, 135);
+  assert.equal(s.counts().reads, 1);
+  s.load(async () => priced(150));
+  channel("SUBSCRIBED");
+  t.mock.timers.tick(9999);
+  await flush();
+  assert.equal(s.counts().reads, 1);
+  t.mock.timers.tick(1);
+  await flush();
+  assert.equal(s.data()?.auctions[0].current_price, 150);
+  assert.equal(s.counts().reads, 2);
+});
+
+for (const status of ["TIMED_OUT", "CHANNEL_ERROR"]) {
+  test(`a ${status} channel recovers a fresh cached price without confirmation`, async t => {
+    t.mock.method(Math, "random", () => 0);
+    const s = setup(t);
+    s.load(async () => priced(135));
+    const channel = await auctionChannel(t, s.owner);
+    channel(status);
+    t.mock.timers.tick(7500);
+    await flush();
+    assert.equal(s.data()?.auctions[0].current_price, 135);
+    assert.equal(s.counts().reads, 1);
+    t.mock.timers.tick(60_000);
+    await flush();
+    assert.equal(s.counts().reads, 1);
+  });
 }
 
 for (const reconnect of [false, true]) {
@@ -129,11 +224,11 @@ test("confirmed join waits for an older read and journals a bid during catch-up"
   assert.equal(s.runtime.client.getQueryState(s.key)?.fetchStatus, "idle");
 });
 
-test("rejoins coalesce behind a ten-second floor and each extra read is attempted once", async t => {
+test("rejoins coalesce behind a ten-second floor", async t => {
   t.mock.method(Math, "random", () => 0.5);
   const s = setup(t);
   const channel = await auctionChannel(t, s.owner);
-  s.load(async () => { throw new Error("offline"); });
+  s.load(async () => priced(135));
   channel("SUBSCRIBED");
   t.mock.timers.tick(1999);
   await flush();

@@ -9,7 +9,7 @@ type Ticket = { revision: number; epoch: number; join: number; signal?: AbortSig
 type Change = { revision: number; patch: Partial<AuctionView>; removed: boolean; settlementKnown?: boolean };
 // Control metadata only, never rows or guessed private values. It survives a
 // cold view's disposal until confirmed receipts or an auth/team scope reset.
-type Uncertainty = { scope: DataScope; revision: number; needsTeam: boolean; unsubscribe: () => void };
+type Uncertainty = { scope: DataScope; revision: number; needsTeam: boolean; auctionFirst: boolean; unsubscribe: () => void };
 const uncertainty = new WeakMap<DataRuntime, Uncertainty>();
 const sameScope = (a: DataScope, b: DataScope) => a.generation === b.generation && a.viewerId === b.viewerId && a.teamId === b.teamId;
 const fields = ["rider_id", "current_price", "min_increment", "calculated_end", "status", "is_guaranteed_sale", "is_flash", "is_youth", "seller_team_id", "current_bidder_id", "reservation_squad"] as const;
@@ -24,6 +24,7 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
   const key = privateKey(scope, "auctions");
   let disposed = false, epoch = 0, revision = 0, resyncing = false, dirty = false, namesDirty = false;
   let serverRead = 0, settlementRevision = 0, moneyPending = false, needsTeam = false;
+  let joined = false, auctionFirst = false;
   let settlementPromise: Promise<void> | undefined;
   const teamKey = ["private", scope.generation, scope.viewerId, null, "team"] as const;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -40,8 +41,12 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
     && runtime.scope().viewerId === scope.viewerId && runtime.scope().teamId === scope.teamId;
   const catchUp = createAuctionCatchUp({
     current,
-    busy: () => runtime.client.getQueryState(key)?.fetchStatus !== "idle",
-    read: () => { void runtime.client.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { cancelRefetch: false }); },
+    busy: () => !!settlementPromise || runtime.client.getQueryState(key)?.fetchStatus !== "idle",
+    read: async () => {
+      // Even a previously unrelated auction can have been won in another tab.
+      if (!auctionFirst) holdCatchUpMoney();
+      await settleMoney();
+    },
   });
   const data = () => runtime.client.getQueryData<CacheState>(key);
   const pending = () => {
@@ -50,12 +55,15 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
   };
   function syncPending() {
     const value = pending();
-    if (value) { moneyPending = true; needsTeam ||= value.needsTeam; settlementRevision = Math.max(settlementRevision, value.revision); }
+    if (value) {
+      moneyPending = true; needsTeam ||= value.needsTeam; auctionFirst ||= value.auctionFirst;
+      settlementRevision = Math.max(settlementRevision, value.revision);
+    }
   }
   function rememberPending() {
     let value = pending();
     if (!value) {
-      value = { scope, revision: settlementRevision, needsTeam, unsubscribe: () => {} };
+      value = { scope, revision: settlementRevision, needsTeam, auctionFirst, unsubscribe: () => {} };
       uncertainty.set(runtime, value);
       const captured = value;
       value.unsubscribe = runtime.subscribe(() => {
@@ -66,6 +74,7 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
     }
     value.revision = Math.max(value.revision, settlementRevision);
     value.needsTeam ||= needsTeam;
+    value.auctionFirst ||= auctionFirst;
   }
   function markBudget(includeTeam: boolean) {
     syncPending(); moneyPending = true; needsTeam ||= includeTeam;
@@ -109,7 +118,10 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
       timer = undefined;
       if (!current()) return;
       if (namesDirty) flushNames();
-      if (moneyPending) { void settleMoney().catch(() => {}); return; }
+      if (moneyPending) {
+        if (!catchUp.isPending()) void settleMoney().catch(() => {});
+        return;
+      }
       if (!dirty || runtime.client.getQueryState(key)?.fetchStatus === "fetching") return;
       dirty = false; resyncing = true; const captured = epoch;
       void runtime.client.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { cancelRefetch: false })
@@ -131,6 +143,11 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
       || previous?.seller_team_id === scope.teamId;
   }
   function markSettlement() { markBudget(true); dirty = true; }
+  function holdCatchUpMoney() {
+    auctionFirst = true;
+    markBudget(true);
+    publish(state => state ? { ...state, moneyPending: true, _moneyNeedsTeam: true } : state);
+  }
   function update(state: CacheState, id: string, change: Change): CacheState {
     const rows = state.auctions.flatMap(row => row.id !== id ? [row] : change.removed ? [] : [enrich({ ...row, ...change.patch })]);
     if (change.patch.calculated_end !== undefined) rows.sort((a, b) => Date.parse(a.calculated_end) - Date.parse(b.calculated_end));
@@ -148,21 +165,33 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
     if (!moneyPending) return Promise.resolve();
     if (settlementPromise) return settlementPromise;
     const captured = epoch, version = settlementRevision, includeTeam = needsTeam;
+    const ordered = includeTeam && auctionFirst;
     dirty = false;
-    const previousTeamRead = runtime.client.getQueryState(teamKey)?.dataUpdateCount ?? 0;
-    const previousAuctionRead = data()?._serverRead ?? 0;
     let repeat = false;
+    const assertCurrent = () => {
+      if (!current() || captured !== epoch) throw new DOMException("Data scope changed", "AbortError");
+    };
     settlementPromise = Promise.resolve().then(async () => {
       await Promise.all([
-        includeTeam ? runtime.client.cancelQueries({ queryKey: teamKey, exact: true }) : Promise.resolve(),
+        includeTeam && !ordered ? runtime.client.cancelQueries({ queryKey: teamKey, exact: true }) : Promise.resolve(),
         runtime.client.cancelQueries({ queryKey: key, exact: true }),
       ]);
-      if (!current() || captured !== epoch) throw new DOMException("Data scope changed", "AbortError");
-      await Promise.all([
-        includeTeam ? runtime.client.invalidateQueries({ queryKey: teamKey, exact: true, refetchType: "all" }, { throwOnError: true }) : Promise.resolve(),
-        runtime.client.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { throwOnError: true }),
-      ]);
-      if (!current() || captured !== epoch) throw new DOMException("Data scope changed", "AbortError");
+      assertCurrent();
+      const readJoin = catchUp.beginRead();
+      const previousAuctionRead = data()?._serverRead ?? 0;
+      const auctionRead = runtime.client.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { throwOnError: true });
+      if (ordered) {
+        // A settlement can commit between two requests. Read cash after the active
+        // list so a vanished reservation cannot be paired with the pre-payment cash.
+        await auctionRead;
+        assertCurrent();
+        await runtime.client.cancelQueries({ queryKey: teamKey, exact: true });
+        assertCurrent();
+      }
+      const previousTeamRead = runtime.client.getQueryState(teamKey)?.dataUpdateCount ?? 0;
+      const teamRead = includeTeam ? runtime.client.invalidateQueries({ queryKey: teamKey, exact: true, refetchType: "all" }, { throwOnError: true }) : undefined;
+      await Promise.all([auctionRead, teamRead]);
+      assertCurrent();
       repeat = version !== (pending()?.revision ?? settlementRevision);
       if (repeat) syncPending();
       if (repeat) return;
@@ -170,15 +199,17 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
       // reads may confirm spendable cash after releasing a closing reservation.
       if ((includeTeam && (runtime.client.getQueryState(teamKey)?.dataUpdateCount ?? 0) <= previousTeamRead)
         || (data()?._serverRead ?? 0) <= previousAuctionRead) throw new DOMException("Settlement read cancelled", "AbortError");
-      moneyPending = false; needsTeam = false;
+      moneyPending = false; needsTeam = false; auctionFirst = false;
       const confirmed = pending();
       if (confirmed) { uncertainty.delete(runtime); confirmed.unsubscribe(); }
       publish( state => state ? { ...state, moneyPending: false, _moneyNeedsTeam: false } : state);
+      if (ordered) catchUp.completeRead(readJoin);
     }).finally(() => {
       if (captured !== epoch) return;
       settlementPromise = undefined;
-      if (repeat) void settleMoney().catch(() => {});
-      else if (current() && (dirty || namesDirty)) schedule();
+      if (repeat && !catchUp.isPending()) void settleMoney().catch(() => {});
+      else if (!repeat && current() && (dirty || namesDirty)) schedule();
+      catchUp.settledRead();
     });
     return settlementPromise;
   }
@@ -191,9 +222,16 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
       return epoch;
     },
     channelReady(lease: number) {
-      if (lease === epoch) catchUp.channelReady();
+      if (lease !== epoch || !current()) return;
+      const recovering = catchUp.channelReady();
+      if (joined || recovering) holdCatchUpMoney();
+      joined = true;
+    },
+    channelLost(lease: number, offline = false) {
+      if (lease === epoch && catchUp.channelLost(offline)) holdCatchUpMoney();
     },
     catchUpPending: catchUp.isPending,
+    networkResumed: catchUp.settledRead,
     async moneyReady() { syncPending(); while (moneyPending || data()?.moneyPending) { moneyPending = true; needsTeam ||= !!data()?._moneyNeedsTeam; rememberPending(); await settleMoney(); syncPending(); } },
     beginRead(signal?: AbortSignal, protectedSnapshot = false): Ticket {
       const ticket: Ticket = { revision, epoch, join: catchUp.beginRead(), signal, protected: protectedSnapshot || runtime.client.getQueryState(key)?.isInvalidated === true, abort: () => {
@@ -217,7 +255,7 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
       for (const entry of bids.values()) if (entry.revision > ticket.revision) next = applyBid(next, entry.bid);
       for (const [id, own] of ownBids) if (own.revision > ticket.revision) next = { ...next, auctions: next.auctions.map(row => row.id === id ? { ...row, myHighestBid: Math.max(row.myHighestBid ?? 0, own.amount) } : row) };
       for (const row of next.auctions) hydrate(row);
-      catchUp.completeRead(ticket.join);
+      if (!next.moneyPending) catchUp.completeRead(ticket.join);
       return next as T;
     },
     settledRead(ticket?: Ticket) {
@@ -293,6 +331,7 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
     },
     dispose() {
       disposed = true; epoch += 1;
+      joined = false;
       if (reads.size || resyncing || settlementPromise) void runtime.client.cancelQueries({ queryKey: key, exact: true });
       if (settlementPromise) void runtime.client.cancelQueries({ queryKey: teamKey, exact: true });
       resyncing = false; settlementPromise = undefined;

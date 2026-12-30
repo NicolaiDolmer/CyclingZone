@@ -44,9 +44,10 @@ export async function currentRealtimeToken(client) {
  * @param {string} channelName               Unikt kanalnavn.
  * @param {(channel: any) => any} configure  Påfør `.on()`-handlers, returnér kanalen.
  * @param {() => void} [onPostgresReady]      Kaldes ved bekræftet join/rejoin af Postgres-abonnementet.
+ * @param {(status: "TIMED_OUT" | "CHANNEL_ERROR" | "CLOSED" | "SIGNED_OUT") => void} [onUnavailable]
  * @returns {(() => void) & {armed: Promise<void>}} Cleanup — kald fra useEffect.
  */
-export function subscribeAuthedChannelWith(client, channelName, configure, onPostgresReady) {
+export function subscribeAuthedChannelWith(client, channelName, configure, onPostgresReady, onUnavailable) {
   let channel = null;
   let cancelled = false;
 
@@ -66,12 +67,20 @@ export function subscribeAuthedChannelWith(client, channelName, configure, onPos
     // stadig "returnér kanalen"; `?? fresh` gør bare at en glemt return koster
     // læsbarhed frem for et brud. `.on()` returnerer selv kanalen, så begge
     // kaldstils-varianter ender med samme objekt.
-    const fresh = client.channel(channelName, onPostgresReady ? { config: { postgres_changes_options: { wait: true } } } : undefined);
+    const fresh = onPostgresReady
+      ? client.channel(channelName, { config: { postgres_changes_options: { wait: true } } })
+      : client.channel(channelName);
     const configured = configure(fresh) ?? fresh;
     channel = configured;
-    configured.subscribe(onPostgresReady && (status => {
-      if (!cancelled && channel === configured && status === "SUBSCRIBED") onPostgresReady();
-    }));
+    if (!onPostgresReady && !onUnavailable) {
+      configured.subscribe();
+      return;
+    }
+    configured.subscribe(status => {
+      if (cancelled || channel !== configured) return;
+      if (status === "SUBSCRIBED") onPostgresReady?.();
+      if (status === "TIMED_OUT" || status === "CHANNEL_ERROR" || status === "CLOSED") onUnavailable?.(status);
+    });
   }
 
   const armed = arm();
@@ -87,6 +96,7 @@ export function subscribeAuthedChannelWith(client, channelName, configure, onPos
         channel = null;
         client.removeChannel(signedOut);
       }
+      onUnavailable?.("SIGNED_OUT");
       return;
     }
     arm();

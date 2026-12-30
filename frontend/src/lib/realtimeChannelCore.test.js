@@ -47,7 +47,8 @@ const PUBLISHABLE_KEY = "sb_publishable_C83bkExample";
 test("Postgres readiness waits for server confirmation on join and rejoin", async () => {
   const client = makeClient({ session: { access_token: JWT } });
   let confirmed = 0;
-  const teardown = subscribeAuthedChannelWith(client, "auction", ch => ch, () => { confirmed += 1; });
+  const unavailable = /** @type {string[]} */ ([]);
+  const teardown = subscribeAuthedChannelWith(client, "auction", ch => ch, () => { confirmed += 1; }, status => unavailable.push(status));
   await teardown.armed;
   const [ch] = client.calls.channels;
   assert.equal(confirmed, 0);
@@ -60,8 +61,10 @@ test("Postgres readiness waits for server confirmation on join and rejoin", asyn
   assert.equal(confirmed, 2);
   client.emitAuth("SIGNED_OUT");
   ch.status("SUBSCRIBED");
+  ch.status("CHANNEL_ERROR");
   teardown();
   assert.equal(confirmed, 2);
+  assert.deepEqual(unavailable, ["TIMED_OUT", "CHANNEL_ERROR", "SIGNED_OUT"]);
 });
 
 test("#4010 isJwt afviser den opake publishable key", () => {
