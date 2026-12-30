@@ -37,6 +37,12 @@ jobs:
     name: Safari på simuleret iPhone
     runs-on: macos-26
     timeout-minutes: 45
+    # MIDLERTIDIGT bevis: en rød kørsel og tre grønne i træk, én Mac ad gangen.
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: [{ nr: 1, fault: all }, { nr: 2, fault: none }, { nr: 3, fault: none }, { nr: 4, fault: none }]
     defaults:
       run:
         working-directory: frontend
@@ -75,7 +81,7 @@ jobs:
 
       - name: Check the pages in Safari
         env:
-          FAULT: ${{ inputs.fault || 'none' }}
+          FAULT: ${{ matrix.fault }}
         run: node tests/ios-safari/run.ts --fault "$FAULT"
 
       - name: Show the result
@@ -94,7 +100,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ios-safari
+          name: ios-safari-${{ matrix.nr }}
           path: frontend/test-results/ios-safari/
           retention-days: 7
 
