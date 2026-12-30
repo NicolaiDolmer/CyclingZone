@@ -771,9 +771,12 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       }
       let started = false, kept = false;
       await gate.run("save", async () => {
-        // Vent kun paa noget, der er paa vej: fanen kommer frem, etapen skifter, eller fanen er selv ved at gemme.
+        // Er fanen selv ved at gemme, ventes der paa svaret, hvor langsomt det end er: det samme maa ikke sendes to gange.
+        while (tacticsRef.current?.saving()) await new Promise((resolve) => { setTimeout(resolve, 20); });
+        if (!hasTacticsDraft()) return;
+        // Vent kun paa noget, der er paa vej: fanen kommer frem, eller etapen skifter.
         // Staar der en konflikt, er dens gem slukket, til den er loest, og saa kom ventetiden oven i hvert tryk.
-        await settled(() => !tacticsRef.current?.questionHidden() && (tacticsDraftRef.current || !(picks || tacticsRef.current?.saving())));
+        await settled(() => !tacticsRef.current?.questionHidden() && (tacticsDraftRef.current || !picks));
         const result = await tacticsRef.current?.saveDraft();
         started = result === "stage_started";
         kept = result === "kept"; // kladden forsvinder ikke: der er intet at vente paa

@@ -19,7 +19,7 @@ async function open(page: Page, { lang = "", path = `/planning/workbench?show=li
     return { rider_id: id, name: r.name, race_role: i === 0 ? "captain" : "helper", abandoned: false, form: r.form, fatigue: r.fatigue, stage_fit: Object.fromEntries(r.stageSuitability.map((v: number, s: number) => [s + 1, v])) };
   });
   const own = <T extends { race_id: string }>(rows: T[]) => rows.filter((p) => p.race_id === RACE);
-  const state = { calls: [] as string[], roles: [] as any[], orders: new Map<number, any>(), selectionError, tacticsError, loadError, conflict: false, ordersError: false, oldServer: false, lockedStages };
+  const state = { calls: [] as string[], roles: [] as any[], orders: new Map<number, any>(), selectionError, tacticsError, loadError, conflict: false, ordersError: false, oldServer: false, lockedStages, puts: 0, slow: null as Promise<void> | null };
   const on = (pattern: string, handle: (route: Route, url: URL) => unknown) => page.route(pattern, async (route) => {
     const q = route.request();
     if (q.method() === "OPTIONS") await route.fulfill({ status: 204, headers: corsHeaders(q) });
@@ -36,8 +36,10 @@ async function open(page: Page, { lang = "", path = `/planning/workbench?show=li
   await on("**/rest/v1/race_results**", raceResultsRoute([]));
   await on("**/rest/v1/race_stage_profiles**", (r) => json(r, own(PLANNING_STAGE_PROFILES as any[])));
   await on("**/rest/v1/race_stage_schedule**", (r) => json(r, own(PLANNING_STAGE_SCHEDULE)));
-  await on(`**/api/races/${RACE}/stage-roles`, (r) => {
+  await on(`**/api/races/${RACE}/stage-roles`, async (r) => {
     if (r.request().method() === "PUT") {
+      state.puts += 1;
+      await state.slow;
       if (state.tacticsError) return r.abort();
       if (state.conflict) return r.fulfill({ status: 409, headers: corsHeaders(r.request()), contentType: "application/json", body: JSON.stringify({ error: "stage_roles_conflict", errors: ["stage_roles_conflict"] }) });
       const body = r.request().postDataJSON();
@@ -51,8 +53,10 @@ async function open(page: Page, { lang = "", path = `/planning/workbench?show=li
     }
     return json(r, { enabled: true, role_scope_choice: askCaptain, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stages_completed: state.lockedStages, stage_count: seed.stages, riders, overrides: state.roles, stage_versions: {} });
   });
-  await on(`**/api/races/${RACE}/team-orders**`, (r, u) => {
+  await on(`**/api/races/${RACE}/team-orders**`, async (r, u) => {
     if (r.request().method() === "PUT") {
+      state.puts += 1;
+      await state.slow;
       if (state.tacticsError) return r.abort();
       const stage = Number(u.pathname.split("/").at(-1)), body = r.request().postDataJSON();
       if (state.ordersError) return r.abort();
@@ -251,6 +255,25 @@ test("er taktikken ændret et andet sted, bliver spilleren på sin etape", async
   expect(sent - pressed, "ventetid, før der sendes").toBeLessThan(900);
   expect(performance.now() - sent, "ventetid efter svaret").toBeLessThan(900);
   expect(await line.innerText()).toBe(there);
+});
+
+test("er fanens eget gem på vej, venter Gem og luk på det og sender ikke igen", async ({ page }) => {
+  const state = await open(page);
+  await openSheet(page);
+  await toTactics(page);
+  await setHard(page);
+  let answer = () => {};
+  state.slow = new Promise<void>((resolve) => { answer = resolve; });
+  await sheet(page).getByRole("button", { name: /^Gem etape|^Gem taktik/ }).filter({ visible: true }).first().click();
+  await expect.poll(() => state.puts).toBe(1);
+  await close(page).click();
+  await bar(page).getByRole("button", { name: "Gem og luk" }).click();
+  await page.waitForTimeout(4500); // længere end den gamle ventetid, også i WebKit
+  expect(state.puts, "det samme gem er kun sendt én gang").toBe(1);
+  await expect(bar(page).getByRole("button", { name: "Gem og luk" })).toBeDisabled();
+  answer();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(state.puts).toBe(1);
 });
 
 for (const kind of ["konflikt", "delvist gem"]) test(`${kind}: taktikkens besked læses op én gang pr. gem, og ikke igen ved Bliv her`, async ({ page }) => {
