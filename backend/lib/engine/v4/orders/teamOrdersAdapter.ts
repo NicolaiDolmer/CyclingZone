@@ -124,6 +124,7 @@ export type StageOrderContext = {
   kom_hunter_rider_ids?: readonly string[] | null;
   /** #6912 (VALGFRIT, KUN s5_profiles_v3 + kontakten breakaway_hold_6912): marker managerens eget valg paa bjerg. */
   breakaway_hold_6912?: true;
+  late_catch_6912?: true;
   /** #9895 (VALGFRIT, KUN s5_profiles_v3 + kontakten captain_bunch_sprint_9895): spillerens gemte indsats som ordre for spurten. */
   captain_bunch_sprint_9895?: true;
   /** #5574 (VALGFRIT, KUN s5_profiles_v3 + kontakten helper_if_captain_dropped_5574): "Hvis kaptajnen er sat" pr. hjaelper. */
@@ -386,7 +387,7 @@ export function buildStageOrderPlan(args: {
     // selv (ejer 21/12), praecis som et hold uden gemt ordre, saa den giver holdets standard. Kun hvor
     // holdene vurderer jagten: i et endagsloeb staar en gemt Neutral som foer.
     const hold6912 = context?.breakaway_hold_6912 === true && breakawayHold6912Profile(context.route.profile_type);
-    const ownStance = hold6912 && (row?.breakaway_stance === "chase" || row?.breakaway_stance === "let_go");
+    const ownStance = (hold6912 || context?.late_catch_6912 === true) && (row?.breakaway_stance === "chase" || row?.breakaway_stance === "let_go");
     const overlay = row ? rowToStageOverlay(row) : null;
     const assesses = hold6912 && assessesChase6912(context?.gc_context as { status?: string } | undefined);
     const order = overlay ? applyStageOverlayToOrder(base, assesses && !ownStance ? { ...overlay, breakaway_stance: undefined } : overlay) : base;

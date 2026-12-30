@@ -1,3 +1,4 @@
+import { isFromAnotherPage, isPageGone } from "./pageOwner.ts";
 import { isReloadAllowed, onReloadAllowed } from "./reloadGate.js";
 
 // Moenstre der KUN kan stamme fra en fejlet modul-/chunk-load. Sikre nok til
@@ -374,6 +375,8 @@ function notifyRecoveryDeferred(source = "unknown") {
  * @param {(listener: () => void) => () => void} [opts.subscribeAllowed] kalder
  *   lytteren, når porten åbner. Handlerne kører selv et nyt forsøg herfra.
  * @param {(source: string) => void} [opts.notifyDeferred] banner-signalet.
+ * @param {() => boolean} [opts.pageGone] sand når `window` nu hører til en anden
+ *   side. En forladt sides kode må hverken genindlæse den nye eller bruge af budgettet.
  * @returns {Promise<"reloaded"|"deferred"|"exhausted"|"cancelled">}
  */
 export async function attemptRecoveryReload({
@@ -385,10 +388,11 @@ export async function attemptRecoveryReload({
   isAllowed = isReloadAllowed,
   subscribeAllowed = onReloadAllowed,
   notifyDeferred = notifyRecoveryDeferred,
+  pageGone = isPageGone,
 } = {}) {
-  if (isCancelled()) return "cancelled";
+  if (isCancelled() || pageGone()) return "cancelled";
   const alive = await probe?.();
-  if (!alive || isCancelled()) return "cancelled";
+  if (!alive || isCancelled() || pageGone()) return "cancelled";
   if (!isAllowed()) {
     // Porten er lukket: INTET automatisk reload. Abonnementet og signalet
     // sættes SYNKRONT efter tjekket, så der ikke er et vindue hvor den sidste
@@ -400,7 +404,7 @@ export async function attemptRecoveryReload({
       if (isCancelled()) return;
       Promise.resolve(
         attemptRecoveryReload({
-          probe, claim, reload, source, isCancelled, isAllowed, subscribeAllowed, notifyDeferred,
+          probe, claim, reload, source, isCancelled, isAllowed, subscribeAllowed, notifyDeferred, pageGone,
         }),
       ).catch(() => {});
     });
@@ -678,7 +682,11 @@ export function installChunkReloadHandlers({ target, release, storage, reload, d
   // Handleren må derfor ALDRIG kalde preventDefault() på dette event, og der er
   // ikke brug for at gemme `event.payload`: når Vite kaster, ER payload'en den
   // fejl loaderen fanger. Derfor kan loaderens nye forsøg genkendes på den.
+  //
+  // Undtagelsen er en fejl fra den side, spilleren lige har forladt: i Safari
+  // lander den her, og denne side mangler ikke noget (#10001).
   const onPreloadError = (event) => {
+    if (isFromAnotherPage(event)) return;
     reloadOncePerRelease(event?.payload);
   };
 
