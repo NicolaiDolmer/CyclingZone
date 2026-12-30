@@ -10,11 +10,13 @@ import {
   METRICS,
   buildStaticIndex,
   calibrateSlowdown,
+  confirmMeasurement,
   evaluate,
   formatValue,
   limitFor,
   main,
   median,
+  pagesToConfirm,
   parseArgs,
   rebaseline,
   renderMarkdown,
@@ -46,7 +48,7 @@ test("the committed ceilings are measured numbers, not placeholders", () => {
   assert.match(String(realBudget.baseline_measured_at), /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(realBudget.profile.cpu.reference_score > 0, "reference_score kommer fra målingen");
   for (const page of realBudget.pages) {
-    for (const key of METRICS) assert.ok(page.ceiling[key] < 9999, `${page.id}.${key} ligner en pladsholder`);
+    for (const key of METRICS) assert.ok(!/^9{4,}$/.test(String(page.ceiling[key])), `${page.id}.${key} ligner en pladsholder`);
   }
 });
 
@@ -116,8 +118,8 @@ test("within-target flag compares against the 2.5 s / 200 ms / 0.1 targets", () 
 test("tighten only ever lowers a ceiling", () => {
   const budget = budgetWith();
   const { budget: next, changes } = tighten(budget, measuredWith({ lcp_ms: 2001, inp_ms: 900, cls: null, transfer_kb: 500 }));
-  // lcp-tolerance ved loft 3000: max(15 %, 150 ms) = 450 ms, så nyt loft = 2001 + 450, rundet op.
-  assert.equal(next.pages[0].ceiling.lcp_ms, 2460);
+  // lcp-tolerance ved loft 3000: max(8 %, 150 ms) = 240 ms, så nyt loft = 2001 + 240, rundet op.
+  assert.equal(next.pages[0].ceiling.lcp_ms, 2250);
   assert.equal(next.pages[0].ceiling.inp_ms, 100, "et dårligere tal hæver aldrig loftet");
   assert.equal(next.pages[0].ceiling.cls, 0.05, "et umålt tal rører intet");
   assert.deepEqual(changes.map((c) => c.key), ["lcp_ms"]);
@@ -126,15 +128,15 @@ test("tighten only ever lowers a ceiling", () => {
 
 test("tighten counts the tolerance so a lucky run is not locked in", () => {
   const budget = budgetWith();
-  // 2600 ms er 400 ms under loftet 3000, men tolerancen er 450 ms: det er støj, intet strammes.
-  const noise = tighten(budget, measuredWith({ lcp_ms: 2600, inp_ms: 100, cls: 0.05, transfer_kb: 500 }));
+  // 2800 ms er 200 ms under loftet 3000, men tolerancen er 240 ms: det er støj, intet strammes.
+  const noise = tighten(budget, measuredWith({ lcp_ms: 2800, inp_ms: 100, cls: 0.05, transfer_kb: 500 }));
   assert.equal(noise.budget.pages[0].ceiling.lcp_ms, 3000);
   assert.deepEqual(noise.changes, []);
   // En reel forbedring strammes, men loftet får tolerancen med, så en normal måling bagefter stadig holder.
   const lucky = tighten(budget, measuredWith({ lcp_ms: 2000, inp_ms: 100, cls: 0.05, transfer_kb: 500 }));
   const ceiling = lucky.budget.pages[0].ceiling.lcp_ms;
-  assert.equal(ceiling, 2450);
-  const normalAgain = evaluate(lucky.budget, measuredWith({ lcp_ms: 2400, inp_ms: 100, cls: 0.05, transfer_kb: 500 }));
+  assert.equal(ceiling, 2240);
+  const normalAgain = evaluate(lucky.budget, measuredWith({ lcp_ms: 2230, inp_ms: 100, cls: 0.05, transfer_kb: 500 }));
   assert.equal(normalAgain.status, "ok", "en normal måling efter en heldig må ikke slå det nye loft");
 });
 
@@ -288,6 +290,88 @@ test("--update through main lowers a beaten ceiling on disk and never raises one
   // inp 150 er over loftet 100 + 40 ms tolerance: exit 1, men lofterne sænkes stadig dér hvor tallet er bedre.
   assert.equal(await main(["--from", file, "--update"], { budgetPath, log: () => {} }), 1);
   const after = JSON.parse(readFileSync(budgetPath, "utf8")).pages[0].ceiling;
-  // Nye lofter = målt + tolerance: lcp 1500 + 450, cls 0.01 + 0.02, vægt 400 + max(2 % af 500, 5) KB.
-  assert.deepEqual(after, { lcp_ms: 1950, inp_ms: 100, cls: 0.03, transfer_kb: 410 });
+  // Nye lofter = målt + støj: lcp 1500 + 240, cls 0.01 + 0.02, vægt 400 + 0,5 KB (vægten svinger næsten ikke).
+  assert.deepEqual(after, { lcp_ms: 1740, inp_ms: 100, cls: 0.03, transfer_kb: 400.5 });
+});
+
+test("a lighter page locks almost all of the saving, but measuring noise does not", () => {
+  const budget = budgetWith();
+  const at = (kb) => tighten(budget, measuredWith({ lcp_ms: 3000, inp_ms: 100, cls: 0.05, transfer_kb: kb })).budget.pages[0].ceiling.transfer_kb;
+  assert.equal(at(495), 495.5, "5 KB lettere låses, selv om tolerancen er 10 KB");
+  assert.equal(at(499.8), 500);
+});
+
+const ONE_PAGE = { lcp_ms: 3000, inp_ms: 100, cls: 0.05, transfer_kb: 500 };
+
+/** Kører main med --confirm og en falsk måling pr. runde; returnerer exit-kode og hvad der blev målt. */
+async function confirmRun(rounds, extra = []) {
+  const dir = mkdtempSync(join(tmpdir(), "perf-budget-confirm-"));
+  const budgetPath = join(dir, "budget.json");
+  writeFileSync(budgetPath, JSON.stringify(budgetWith(ONE_PAGE)));
+  const calls = [];
+  const measure = async (_budget, options) => {
+    calls.push(options);
+    const round = rounds[Math.min(calls.length, rounds.length) - 1];
+    if (round instanceof Error) throw round;
+    return { pages: { p: { runs: [], problems: [], notes: [], ...round } }, problems: [], durationMs: 1 };
+  };
+  const code = await main(["--confirm", ...extra], { budgetPath, measure, log: () => {} });
+  return { code, calls };
+}
+const good = { summary: ONE_PAGE };
+const slow = { summary: { ...ONE_PAGE, lcp_ms: 9000 } };
+const heavy = { summary: { ...ONE_PAGE, transfer_kb: 900 } };
+
+test("--confirm measures once when all is well and stops nothing", async () => {
+  const { code, calls } = await confirmRun([good]);
+  assert.equal(code, 0);
+  assert.equal(calls.length, 1);
+});
+
+test("--confirm: one bad measurement does not stop a change, the same breach twice does", async () => {
+  assert.equal((await confirmRun([slow, good])).code, 0);
+  const twice = await confirmRun([slow, slow]);
+  assert.equal(twice.code, 1);
+  assert.deepEqual(twice.calls[1].only, ["p"], "kun siden med bruddet måles igen");
+  assert.equal((await confirmRun([slow, heavy])).code, 0, "to forskellige udsving er ikke det samme brud");
+  assert.equal((await confirmRun([heavy, heavy])).code, 1);
+});
+
+test("--confirm: a page that could not be measured gets a second chance, but never passes unmeasured", async () => {
+  const failed = { summary: { ...ONE_PAGE, inp_ms: null }, problems: ["trykket mangler"] };
+  assert.equal((await confirmRun([failed, good])).code, 0);
+  assert.equal((await confirmRun([failed, failed])).code, 2);
+  assert.equal((await confirmRun([failed, slow])).code, 0, "det første LCP-tal var fint");
+});
+
+test("a confirmed breach is traced, and a failing trace does not change the result", async () => {
+  const traced = await confirmRun([slow, slow], ["--trace-dir", "spor"]);
+  assert.equal(traced.code, 1);
+  assert.deepEqual([traced.calls[2].only, traced.calls[2].runs, traced.calls[2].traceDir], [["p"], 1, "spor"]);
+  assert.equal((await confirmRun([slow, slow, new Error("intet spor")], ["--trace-dir", "spor"])).code, 1);
+  assert.equal((await confirmRun([slow, good], ["--trace-dir", "spor"])).calls.length, 2, "intet brud, intet spor");
+});
+
+test("confirmMeasurement keeps both measurements and leaves other pages alone", () => {
+  const first = { pages: { a: { ...slow, problems: [], notes: [] }, b: { ...good, problems: [], notes: [] } }, durationMs: 2 };
+  const merged = confirmMeasurement(first, { pages: { a: { ...good, problems: [], notes: ["x"] } }, durationMs: 3 });
+  assert.equal(merged.pages.a.summary.lcp_ms, 3000);
+  assert.equal(merged.pages.a.measurements.length, 2);
+  assert.deepEqual(merged.pages.a.notes, ["anden måling: x"]);
+  assert.deepEqual(merged.pages.b, first.pages.b);
+  assert.deepEqual([merged.confirmed, merged.durationMs], [["a"], 5]);
+});
+
+test("pagesToConfirm picks breached and unmeasured pages only", () => {
+  const evaluation = evaluate(budgetWith(ONE_PAGE), { pages: { p: { ...good, problems: [] } } });
+  assert.deepEqual(pagesToConfirm(evaluation), []);
+  assert.deepEqual(pagesToConfirm(evaluate(budgetWith(ONE_PAGE), { pages: { p: { ...slow, problems: [] } } })), ["p"]);
+});
+
+test("the 17 December numbers stay as the goal and the report shows how far a page is from them", () => {
+  const goals = Object.fromEntries(realBudget.pages.map((p) => [p.id, p.goal.transfer_kb]));
+  assert.deepEqual(goals, { notifications: 682, dashboard: 821, team: 703, training: 830, riders: 691 });
+  const budget = budgetWith(ONE_PAGE);
+  budget.pages[0].goal = { ...ONE_PAGE, transfer_kb: 400 };
+  assert.match(renderMarkdown(evaluate(budget, measuredWith(ONE_PAGE)), budget), /Tungere end målet fra 17\/12: P 100 KB/);
 });

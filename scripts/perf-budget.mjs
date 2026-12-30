@@ -24,19 +24,26 @@
 //
 // Lofterne er dagens tal og må kun blive bedre: `ceiling` må aldrig ligge
 // over `baseline` (dag ét), og `--update` kan kun sænke et loft. Målene
-// (LCP 2,5 s / INP 200 ms / CLS 0,1) vises ved siden af.
+// (LCP 2,5 s / INP 200 ms / CLS 0,1) vises ved siden af. `goal` er tallene fra
+// 17/12-2026, som siderne mindst skal tilbage til (ejer 30/12, #9021).
+//
+// `--confirm`: er en side over loftet, eller kunne den ikke måles, måles den én
+// gang til. Kun et brud i BEGGE målinger tæller, så et enkelt udsving ikke
+// stopper noget. Et bekræftet brud får et DevTools-spor (--trace-dir), som kan
+// åbnes i Chrome (Performance, Load profile) for at finde årsagen.
 //
 // Brug (kræver `npm ci` + `npm run build` i frontend/ først):
 //   node scripts/perf-budget.mjs                  mål og hold op mod lofterne
 //   node scripts/perf-budget.mjs --only riders    kun én side (kan gentages)
 //   node scripts/perf-budget.mjs --runs 5         flere kørsler end standard
+//   node scripts/perf-budget.mjs --confirm --trace-dir spor
 //   node scripts/perf-budget.mjs --json r.json --md r.md
 //   node scripts/perf-budget.mjs --from r.json    bedøm en gemt måling igen
-//   node scripts/perf-budget.mjs --update         sænk lofter der er slået med mere end tolerancen
+//   node scripts/perf-budget.mjs --update         sænk lofter der er slået med mere end støjen
 //   node scripts/perf-budget.mjs --rebaseline     sæt dag ét forfra (bevidst)
 // Exit-koder: 0 = inden for lofterne, 1 = et loft er brudt, 2 = målingen
 // kunne ikke gennemføres (build mangler, browser mangler, et tryk findes ikke).
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import http from "node:http";
 import http2 from "node:http2";
@@ -108,6 +115,46 @@ export function limitFor(key, ceiling, tolerance = {}) {
 }
 
 /**
+ * Hvor meget en metrik svinger på uændret kode. Bruges kun til at sænke lofter.
+ * Vægten er næsten ens hver gang, så den kan låses tæt på det målte; tidsmålene
+ * har ingen egen støj i budgettet og bruger tolerancen.
+ */
+function noiseFor(key, ceiling, budget) {
+  return limitFor(key, ceiling, budget.noise?.[key] ? budget.noise : budget.tolerance) - ceiling;
+}
+
+/** Sider der skal måles igen: over loftet, ikke målt eller med et måleproblem. */
+export function pagesToConfirm(evaluation) {
+  return evaluation.pages.filter((p) => p.problems.length || p.metrics.some((m) => m.status !== "ok")).map((p) => p.id);
+}
+
+/**
+ * Samler to målinger, så en side kun er over loftet, hvis den var det begge gange:
+ * det bedste af de to tal tæller. Et måleproblem tæller også kun, hvis det kom igen.
+ */
+export function confirmMeasurement(first, second) {
+  const merged = structuredClone(first);
+  for (const [id, again] of Object.entries(second.pages ?? {})) {
+    const page = merged.pages[id];
+    const summary = {};
+    for (const key of METRICS) {
+      const values = [page.summary?.[key], again.summary?.[key]].filter((v) => Number.isFinite(v));
+      summary[key] = values.length ? Math.min(...values) : null;
+    }
+    merged.pages[id] = {
+      ...page,
+      summary,
+      problems: page.problems?.length ? again.problems ?? [] : [],
+      notes: [...(page.notes ?? []), ...(again.notes ?? []).map((text) => `anden måling: ${text}`)],
+      measurements: [{ runs: page.runs, summary: page.summary }, { runs: again.runs, summary: again.summary }],
+    };
+  }
+  merged.confirmed = Object.keys(second.pages ?? {});
+  merged.durationMs = (first.durationMs ?? 0) + (second.durationMs ?? 0);
+  return merged;
+}
+
+/**
  * Holder en måling op mod lofterne.
  * status pr. metrik: "ok" | "over" (loft + tolerance brudt) | "unmeasured".
  * `canTighten` er sand når tallet ligger så langt under loftet at støj ikke
@@ -136,7 +183,7 @@ export function evaluate(budget, measured, { only = null } = {}) {
         baseline: page.baseline[key],
         status,
         withinTarget: target == null || !Number.isFinite(value) ? null : value <= target,
-        canTighten: Number.isFinite(value) && ceiling - value > limit - ceiling && roundUp(key, value) < ceiling,
+        canTighten: Number.isFinite(value) && ceiling - value > noiseFor(key, ceiling, budget) && roundUp(key, value) < ceiling,
       };
     });
     pages.push({ id: page.id, label: page.label, path: page.path, metrics, problems: result?.problems ?? [], notes: result?.notes ?? [] });
@@ -159,10 +206,10 @@ export function evaluate(budget, measured, { only = null } = {}) {
 
 /**
  * Sænker lofter der er slået med mere end støjen. Et loft kan ALDRIG stige her.
- * Toleransen regnes med, så en heldig måling ikke låses fast som nyt loft:
- * - der strammes kun når tallet ligger mere end tolerancen under loftet
+ * Støjen (noiseFor) regnes med, så en heldig måling ikke låses fast som nyt loft:
+ * - der strammes kun når tallet ligger mere end støjen under loftet
  *   (samme grænse som `canTighten` i evaluate), og
- * - det nye loft er det målte tal PLUS tolerancen (rundet op), så næste
+ * - det nye loft er det målte tal PLUS støjen (rundet op), så næste
  *   normale måling ikke slår loftet bare fordi denne var heldig.
  * Umålte tal rører intet.
  */
@@ -176,7 +223,7 @@ export function tighten(budget, measured) {
       const value = summary[key];
       if (!Number.isFinite(value)) continue;
       const ceiling = page.ceiling[key];
-      const margin = limitFor(key, ceiling, budget.tolerance) - ceiling;
+      const margin = noiseFor(key, ceiling, budget);
       if (ceiling - value <= margin) continue;
       const candidate = roundUp(key, value + margin);
       if (candidate < ceiling) {
@@ -231,6 +278,8 @@ export function validateBudget(budget) {
   }
   for (const key of METRICS) {
     const tol = budget?.tolerance?.[key];
+    const noise = budget?.noise?.[key];
+    if (noise && (!num(noise.pct) || !num(noise.abs))) errors.push(`noise.${key} skal have pct og abs`);
     if (!tol || !num(tol.pct) || !num(tol.abs)) errors.push(`tolerance.${key} skal have pct og abs`);
   }
   if (!Array.isArray(budget?.pages) || budget.pages.length === 0) {
@@ -287,8 +336,8 @@ export function renderMarkdown(evaluation, budget, meta = {}) {
   const lines = [];
   const headline = {
     ok: "Fartloft: alle sider holder dagens loft",
-    over: "Fartloft: en side er blevet langsommere (blokerer ikke)",
-    error: "Fartloft: målingen kunne ikke gennemføres (blokerer ikke)",
+    over: "Fartloft: en side er blevet langsommere eller tungere",
+    error: "Fartloft: målingen kunne ikke gennemføres",
   }[evaluation.status];
   lines.push(`## ${headline}`, "");
   lines.push(
@@ -311,6 +360,15 @@ export function renderMarkdown(evaluation, budget, meta = {}) {
       );
     }
   }
+  if (meta.confirmed?.length) {
+    lines.push("", `Målt to gange: ${meta.confirmed.join(", ")}. Kun et brud i begge målinger tæller.`);
+  }
+  const heavier = evaluation.pages.flatMap((p) => {
+    const goal = budget.pages.find((page) => page.id === p.id)?.goal?.transfer_kb;
+    const value = p.metrics.find((m) => m.key === "transfer_kb")?.value;
+    return Number.isFinite(goal) && Number.isFinite(value) && value > goal ? [`${p.label} ${da(value - goal, 0)} KB`] : [];
+  });
+  if (heavier.length) lines.push("", `Tungere end målet fra 17/12: ${heavier.join(", ")}.`);
   if (evaluation.problems.length) {
     lines.push("", "**Måleproblemer:**", ...evaluation.problems.map((p) => `- ${p}`));
   }
@@ -544,7 +602,7 @@ function resolveChrome(env) {
   return candidates.find((path) => path && existsSync(path)) ?? null;
 }
 
-async function measureAll(budget, { only, runs, log }) {
+async function measureAll(budget, { only, runs, log, traceDir = null }) {
   const started = Date.now();
   const frontendRequire = createRequire(join(FRONTEND, "package.json"));
   let chromium;
@@ -627,8 +685,11 @@ async function measureAll(budget, { only, runs, log }) {
       for (const page of pages) {
         const entry = measured.pages[page.id];
         try {
-          const result = await measureOnce({ browser, contextOptions, storageState, sealContext, fixtures, vitalsSource, server, profile, slowdown, page });
-          entry.runs.push(result);
+          const result = await measureOnce({ browser, contextOptions, storageState, sealContext, fixtures, vitalsSource, server, profile, slowdown, page, traceDir });
+          // Fillisten er ens fra kørsel til kørsel: gem den én gang pr. side.
+          const { files, ...numbers } = result;
+          entry.files ??= files;
+          entry.runs.push(numbers);
           log(
             `  ${page.id.padEnd(14)} kørsel ${run + 1}: LCP ${formatValue("lcp_ms", result.lcp_ms)} · INP ${formatValue("inp_ms", result.inp_ms)} · ` +
               `CLS ${formatValue("cls", result.cls)} · ${formatValue("transfer_kb", result.transfer_kb)} i ${result.requests} kald`
@@ -655,7 +716,7 @@ async function measureAll(budget, { only, runs, log }) {
   return measured;
 }
 
-async function measureOnce({ browser, contextOptions, storageState, sealContext, fixtures, vitalsSource, server, profile, slowdown, page }) {
+async function measureOnce({ browser, contextOptions, storageState, sealContext, fixtures, vitalsSource, server, profile, slowdown, page, traceDir }) {
   const context = await browser.newContext({ ...contextOptions, storageState });
   try {
     await sealContext(context);
@@ -677,6 +738,7 @@ async function measureOnce({ browser, contextOptions, storageState, sealContext,
 
     const cdp = await context.newCDPSession(tab);
     const requests = new Map();
+    const files = [];
     let transferBytes = 0;
     let requestCount = 0;
     await cdp.send("Network.enable");
@@ -686,6 +748,7 @@ async function measureOnce({ browser, contextOptions, storageState, sealContext,
       if (!url.startsWith(server.origin)) return;
       transferBytes += event.encodedDataLength;
       requestCount += 1;
+      files.push({ path: new URL(url).pathname, kb: Number((event.encodedDataLength / 1024).toFixed(2)) });
     });
     await cdp.send("Network.emulateNetworkConditions", {
       offline: false,
@@ -695,6 +758,10 @@ async function measureOnce({ browser, contextOptions, storageState, sealContext,
     });
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: slowdown });
 
+    if (traceDir) {
+      mkdirSync(traceDir, { recursive: true });
+      await browser.startTracing(tab, { path: join(traceDir, `${page.id}.json`) });
+    }
     const timeout = 90_000;
     await tab.goto(page.path, { waitUntil: "load", timeout });
     await tab.locator(page.ready).first().waitFor({ state: "visible", timeout });
@@ -708,6 +775,7 @@ async function measureOnce({ browser, contextOptions, storageState, sealContext,
     const atLoad = await tab.evaluate(() => window.__czPerf);
     const transferKb = transferBytes / 1024;
     const loadRequests = requestCount;
+    const loadFiles = files.slice().sort((a, b) => b.kb - a.kb);
 
     for (const step of page.interactions) {
       const name = step.tap ?? step.type ?? step.press;
@@ -723,6 +791,7 @@ async function measureOnce({ browser, contextOptions, storageState, sealContext,
     }
     await tab.waitForTimeout(400);
     const atEnd = await tab.evaluate(() => window.__czPerf);
+    if (traceDir) await browser.stopTracing();
     // web-vitals melder kun tryk over 16 ms. Er alle tryk udført uden fejl og
     // intet meldt, var det langsomste under 16 ms: så er 16 ms et ærligt loft.
     const tapsOk = !problems.some((p) => p.startsWith("trykket"));
@@ -736,6 +805,7 @@ async function measureOnce({ browser, contextOptions, storageState, sealContext,
       cls: atEnd?.cls?.value ?? (atLoad?.lcp ? 0 : null),
       transfer_kb: transferKb,
       requests: loadRequests,
+      files: loadFiles,
       lcp_target: atLoad?.lcp?.target ?? null,
       inp_detail: atEnd?.inp ?? null,
       cls_target: atEnd?.cls?.target ?? null,
@@ -751,7 +821,7 @@ class SetupError extends Error {}
 // ── CLI ────────────────────────────────────────────────────────────────────
 
 export function parseArgs(argv) {
-  const args = { only: [], runs: null, json: null, md: null, from: null, update: false, rebaseline: false };
+  const args = { only: [], runs: null, json: null, md: null, from: null, confirm: false, traceDir: null, update: false, rebaseline: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const value = () => {
@@ -764,6 +834,8 @@ export function parseArgs(argv) {
     else if (arg === "--json") args.json = value();
     else if (arg === "--md") args.md = value();
     else if (arg === "--from") args.from = value();
+    else if (arg === "--trace-dir") args.traceDir = value();
+    else if (arg === "--confirm") args.confirm = true;
     else if (arg === "--update") args.update = true;
     else if (arg === "--rebaseline") args.rebaseline = true;
     else throw new SetupError(`Ukendt argument: ${arg}`);
@@ -773,7 +845,7 @@ export function parseArgs(argv) {
   return args;
 }
 
-export async function main(argv, { budgetPath = BUDGET_PATH, log = console.log, today = null } = {}) {
+export async function main(argv, { budgetPath = BUDGET_PATH, log = console.log, today = null, measure = measureAll } = {}) {
   let args;
   let budget;
   try {
@@ -794,8 +866,13 @@ export async function main(argv, { budgetPath = BUDGET_PATH, log = console.log, 
 
   let measured;
   try {
-    measured = args.from ? JSON.parse(readFileSync(args.from, "utf8")).measured : await measureAll(budget, { only, runs, log });
+    measured = args.from ? JSON.parse(readFileSync(args.from, "utf8")).measured : await measure(budget, { only, runs, log });
     if (!measured?.pages) throw new SetupError(`${args.from} indeholder ingen måling`);
+    const again = args.confirm && !args.from ? pagesToConfirm(evaluate(budget, measured, { only })) : [];
+    if (again.length) {
+      log(`\nMåler igen: ${again.join(", ")}`);
+      measured = confirmMeasurement(measured, await measure(budget, { only: again, runs, log }));
+    }
   } catch (error) {
     console.error(`❌ ${error instanceof SetupError ? error.message : error.stack}`);
     return 2;
@@ -807,10 +884,21 @@ export async function main(argv, { budgetPath = BUDGET_PATH, log = console.log, 
     cpu: measured.cpu,
     blockedExternal: measured.blockedExternalCount,
     durationMs: measured.durationMs,
+    confirmed: measured.confirmed,
   });
   log(`\n${report}`);
   if (args.json) writeFileSync(args.json, JSON.stringify({ status: evaluation.status, evaluation, measured }, null, 2) + "\n");
   if (args.md) writeFileSync(args.md, report);
+  if (args.traceDir && evaluation.breaches.length) {
+    // Sporet er kun en hjælp til at finde årsagen og må ikke ændre resultatet.
+    const slow = [...new Set(evaluation.breaches.map((b) => b.page))];
+    try {
+      await measure(budget, { only: slow, runs: 1, log: () => {}, traceDir: args.traceDir });
+      log(`DevTools-spor gemt i ${args.traceDir}: ${slow.join(", ")}`);
+    } catch (error) {
+      log(`DevTools-spor kunne ikke gemmes: ${error.message.split("\n")[0]}`);
+    }
+  }
 
   if (args.rebaseline || args.update) {
     if (evaluation.problems.length) {
