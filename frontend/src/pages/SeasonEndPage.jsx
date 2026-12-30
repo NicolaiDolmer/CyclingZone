@@ -16,6 +16,7 @@ import LeaderBadge from "../components/LeaderBadge";
 import SeasonHonours from "../components/SeasonHonours";
 import { RULES_NUMBERS } from "../lib/rulesNumbers";
 import { fetchAllRows } from "../lib/supabasePagination";
+import { readAll } from "../lib/readAll.ts";
 import { useNextSeasonDivisions } from "../data/useNextSeasonDivisions.ts";
 import { divColor } from "../lib/divisionColors.js";
 import { normalizeHonours, isMissingFunctionError } from "../lib/seasonHonours";
@@ -36,6 +37,31 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 import Badge from "../components/ui/Badge.tsx";
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "../components/ui/sentenceCase.ts";
 import { GROUP_CLOSED_EMBED, isClosedGroupRace } from "../lib/closedGroupRaces.ts";
+
+/** @import { Tables } from "../types/database.types.ts" */
+/** @typedef {Tables<"seasons">} Season */
+/** @typedef {Pick<Tables<"teams">, "id" | "name" | "is_ai">} StandingsTeam */
+/** @typedef {Pick<Tables<"league_divisions">, "label" | "pool_index">} StandingsPool */
+/** @typedef {Tables<"season_standings"> & { team: StandingsTeam | null, pool: StandingsPool | null }} StandingRow */
+/** @typedef {{ status: "loading" | "ready" | "failed", rows: StandingRow[] }} Standings */
+/** @typedef {{ key: string, div: number, pool: StandingsPool | null, rows: StandingRow[], hasStoredRanks: boolean }} StandingsGroup */
+/** @typedef {Pick<Tables<"races">, "id" | "name" | "race_type" | "race_class" | "stages" | "status" | "squad">} CalendarRace */
+/** @typedef {{ rider: Pick<Tables<"riders">, "id" | "firstname" | "lastname">, count: number }} RaceWinner */
+/** @typedef {{
+ *   prize: { team: StandingsTeam | null | undefined, amount: number } | null,
+ *   stageKing: RaceWinner | null,
+ *   classicKing: RaceWinner | null
+ * }} SeasonWinners */
+/** @typedef {{
+ *   standingsRow: StandingRow,
+ *   divisionSize: number | null,
+ *   groupName: string,
+ *   movement: ReturnType<typeof resolveSeasonMovement>,
+ *   nextSeasonStandingDivision: number | null,
+ *   prizeWon: number,
+ *   classicWins: number,
+ *   highlightInputs: Parameters<typeof pickRecapHighlights>[0]
+ * }} TeamRecap */
 
 // Label resolves via t("status.<key>") ved render — se seasonEnd-namespacet.
 // #9447: løbets status er kittets ene `Badge` i neutral tone (TASTE P8, P12).
@@ -142,11 +168,11 @@ export default function SeasonEndPage() {
   const { t } = useTranslation(["seasonEnd", "standings"]);
   const navigate = useNavigate();
   const { seasonId: urlSeasonId } = useParams();
-  const [seasons, setSeasons] = useState([]);
-  const [selectedSeason, setSelectedSeason] = useState(null);
-  const [standings, setStandings] = useState({ status: "loading", rows: [] });
+  const [seasons, setSeasons] = useState(/** @type {Season[]} */ ([]));
+  const [selectedSeason, setSelectedSeason] = useState(/** @type {Season | null} */ (null));
+  const [standings, setStandings] = useState(/** @type {Standings} */ ({ status: "loading", rows: [] }));
   const nextSeasonDivisions = useNextSeasonDivisions(selectedSeason, seasons);
-  const [races, setRaces] = useState([]);
+  const [races, setRaces] = useState(/** @type {CalendarRace[]} */ ([]));
   // #9447: "Kræver 2 løb" må kun stå, når kalenderen faktisk er hentet.
   const [racesLoaded, setRacesLoaded] = useState(false);
   const [racePoints, setRacePoints] = useState([]);
@@ -156,8 +182,8 @@ export default function SeasonEndPage() {
   // #6961 · trøjevindere pr. hold. null = ikke hentet / fejlet → kolonnen skjules
   // i stedet for at vise et forkert 0 (best-effort, vælter aldrig resten af siden).
   const [jerseyByTeam, setJerseyByTeam] = useState(/** @type {Record<string, any> | null} */ (null));
-  const jerseySeasonRef = useRef(null);
-  const [winners, setWinners] = useState(null);
+  const jerseySeasonRef = useRef(/** @type {Season["id"] | null} */ (null));
+  const [winners, setWinners] = useState(/** @type {SeasonWinners | null} */ (null));
   const seasonLoadRef = useRef(0);
   // #2863 Blokken har sin EGEN state, adskilt fra `error` ovenfor. Blokken er
   // additiv: get_season_honours() applies efter merge, og ~150 managere lander
@@ -187,7 +213,7 @@ export default function SeasonEndPage() {
   // aldrig kunne vælte recappen (samme isolation som loadDocumentary).
   const [boardVerdict, setBoardVerdict] = useState(null);
   const boardVerdictSeasonRef = useRef(null);
-  const [myTeamId, setMyTeamId] = useState(null);
+  const [myTeamId, setMyTeamId] = useState(/** @type {StandingsTeam["id"] | null | undefined} */ (null));
   // #2752/#2361 — nutids-division + navn på MIT hold. division bruges KUN som
   // fallback-kilde til "hvilken division fik jeg næste sæson" (resolveNextDivision),
   // navnet til recap-heroens overskrift (samme felt som teams.name andre steder).
@@ -196,7 +222,7 @@ export default function SeasonEndPage() {
   // #2752/#2361 — den valgte sæsons per-hold "årbog": min slutstilling, faktisk
   // op-/nedrykning og op til 3 highlights. null = intet at vise (ingen egen
   // række i denne sæsons standings, eller sæsonen er ikke completed endnu).
-  const [teamRecap, setTeamRecap] = useState(null);
+  const [teamRecap, setTeamRecap] = useState(/** @type {TeamRecap | null} */ (null));
   const [loading, setLoading] = useState(true);
   // #2849 bølge 3 — canonisk ErrorState i stedet for stille fejl-degradering.
   // { type: "init" } = sæson-listen kunne ikke hentes; { type: "season", season } =
@@ -322,6 +348,7 @@ export default function SeasonEndPage() {
     }
   };
 
+  /** @param {Season} season */
   const loadSeason = async (season) => {
     const requestId = ++seasonLoadRef.current;
     if (season.id !== selectedSeason?.id) setRaces([]);
@@ -340,15 +367,15 @@ export default function SeasonEndPage() {
     setRacesLoaded(false);
     setPointsByTeam(null);
     try {
+      /** @type {Promise<StandingRow[]>} */
+      const standingsRead = readAll(() => supabase.from("season_standings")
+        .select("*, team:team_id(id, name, is_ai), pool:league_division_id(label, pool_index)")
+        .eq("season_id", season.id));
       const [allStandings, racesRes, racePointsRes] = await Promise.all([
-        fetchAllRows(() => supabase.from("season_standings")
-          .select("*, team:team_id(id, name, is_ai), pool:league_division_id(label, pool_index)")
-          .eq("season_id", season.id)
-          .order("division").order("total_points", { ascending: false }).order("id"))
-          .catch(e => {
-            console.error("SeasonEndPage: failed to load season standings", e);
-            return null;
-          }),
+        standingsRead.catch(e => {
+          console.error("SeasonEndPage: failed to load season standings", e);
+          return null;
+        }),
         supabase.from("races")
           .select(`id, name, race_type, race_class, stages, stages_completed, status, cancel_reason, edition_year, squad, scheduled_for, pool_race:pool_race_id(date_text), ${GROUP_CLOSED_EMBED}`)
           .eq("season_id", season.id)
@@ -359,6 +386,9 @@ export default function SeasonEndPage() {
       setRacePoints(racePointsRes.data || []);
       if (!racesRes.error) loadJerseys(season, (racesRes.data || []).filter(r => isSeniorSquad(r.squad)).map(r => r.id));
 
+      // readAll returns id order. The stable sort preserves it for ties and matches PostgreSQL's DESC NULLS FIRST.
+      allStandings?.sort((a, b) => a.division - b.division
+        || (b.total_points ?? Infinity) - (a.total_points ?? Infinity));
       const standings = (allStandings ?? []).filter(s => !s.team?.is_ai);
       const humanTeamIds = new Set(standings.map(s => s.team_id));
       setStandings(allStandings ? { status: "ready", rows: allStandings } : { status: "failed", rows: [] });
@@ -408,6 +438,7 @@ export default function SeasonEndPage() {
       const teamMeta = Object.fromEntries(standings.map(s => [s.team_id, s.team]));
 
       // 1. Præmie-leader: sum af aggregatet per menneskehold.
+      /** @type {Record<string, number>} */
       const prizeByTeam = {};
       Object.values(prizeByRace).forEach(perTeam => {
         Object.entries(perTeam || {}).forEach(([teamId, prize]) => {
@@ -466,7 +497,7 @@ export default function SeasonEndPage() {
       // MÅLRETTEDE ekstra opslag (maks 1 + maks 5 rækker) — ingen af dem er i
       // nærheden af #2891-klassens problem (459k-rækkers offset-paginering).
       const myStandingsRow = standings.find(s => s.team_id === myTeamId);
-      if (myStandingsRow && season.status === "completed") {
+      if (myTeamId && myStandingsRow && season.status === "completed") {
         const nextSeasonMeta = seasons.find(s => s.number === season.number + 1);
         let nextSeasonStandingDivision = null;
         if (nextSeasonMeta) {
@@ -528,7 +559,7 @@ export default function SeasonEndPage() {
         if (requestId !== seasonLoadRef.current) return;
         setTeamRecap({
           standingsRow: myStandingsRow,
-          divisionSize: finishedGroupSize(allStandings, myStandingsRow),
+          divisionSize: finishedGroupSize(allStandings ?? [], myStandingsRow),
           groupName: finishedGroupName(myStandingsRow),
           movement,
           nextSeasonStandingDivision,
@@ -557,6 +588,7 @@ export default function SeasonEndPage() {
 
   useEffect(() => {
     if (!seasons.length) return;
+    /** @type {Season | null | undefined} */
     let target = null;
     if (urlSeasonId) target = seasons.find(s => s.id === urlSeasonId);
     // #2752: uden en :seasonId i url'en faldt siden altid tilbage til den AKTIVE
@@ -661,15 +693,17 @@ export default function SeasonEndPage() {
   }, [races, racePoints]);
 
   const standingsGroups = useMemo(() => {
+    /** @type {Map<string, StandingsGroup>} */
     const groups = new Map();
     let ownGroupKey;
     for (const row of standings.rows) {
       const key = finishedGroupKey(row);
       if (row.team_id === myTeamId && row.league_division_id != null) ownGroupKey = key;
-      if (!groups.has(key)) {
-        groups.set(key, { key, div: row.division ?? RULES_NUMBERS.maxDivision, pool: row.pool, rows: [], hasStoredRanks: false });
+      let group = groups.get(key);
+      if (!group) {
+        group = { key, div: row.division ?? RULES_NUMBERS.maxDivision, pool: row.pool, rows: [], hasStoredRanks: false };
+        groups.set(key, group);
       }
-      const group = groups.get(key);
       if (row.rank_in_division != null) group.hasStoredRanks = true;
       if (!row.team?.is_ai) group.rows.push(row);
     }
@@ -747,9 +781,9 @@ export default function SeasonEndPage() {
               beslutning fra draft-PR #3283: de to læses som ét "sæson
               opsummeret"-øjeblik, ikke to urelaterede kort). Kun for en
               completed sæson hvor mit hold rent faktisk har en række. */}
-          {teamRecap && (
+          {selectedSeason && teamRecap && (
             <SeasonRecapHero
-              seasonNumber={selectedSeason?.number}
+              seasonNumber={selectedSeason.number}
               teamName={myTeamName || "—"}
               division={teamRecap.standingsRow.division}
               divisionSize={teamRecap.divisionSize}
@@ -866,7 +900,7 @@ export default function SeasonEndPage() {
               )}
               <div className="flex flex-col">
                 {races.map(race => {
-                  const statusKey = RACE_STATUS_KEYS.has(race.status) ? race.status : "scheduled";
+                  const statusKey = race.status && RACE_STATUS_KEYS.has(race.status) ? race.status : "scheduled";
                   const expectedPrize = isSeniorSquad(race.squad) ? computeExpectedRacePrize({
                     raceClass: race.race_class,
                     raceType: race.race_type,
@@ -892,7 +926,7 @@ export default function SeasonEndPage() {
             </Section>
           )}
 
-          {standings.status === "failed" && (
+          {selectedSeason && standings.status === "failed" && (
             <ErrorState
               title={t("standings:loadError")}
               action={<Button variant="secondary" size="sm" onClick={() => loadSeason(selectedSeason)}>{t("standings:retry")}</Button>}
@@ -928,10 +962,10 @@ export default function SeasonEndPage() {
                       const rank = hasStoredRanks ? s.rank_in_division : index + 1;
                       const isLeader = rank === 1;
                       const prog = (pointsByTeam?.[s.team_id] || []).map(p => p.total);
-                      const ownNextDivision = isMe && teamRecap?.standingsRow.season_id === selectedSeason.id
+                      const ownNextDivision = isMe && teamRecap && teamRecap.standingsRow.season_id === selectedSeason?.id
                         ? teamRecap.nextSeasonStandingDivision
                         : undefined;
-                      const nextDivision = selectedSeason.status === "completed" && s.season_id === selectedSeason.id
+                      const nextDivision = selectedSeason?.status === "completed" && s.season_id === selectedSeason.id
                         ? ownNextDivision ?? nextSeasonDivisions?.get(s.team_id)
                         : undefined;
                       const movement = computeSeasonMovement(s.division, nextDivision);

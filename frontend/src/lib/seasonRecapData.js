@@ -176,12 +176,12 @@ export function isBoardVerdictShowable(v) {
  *
  * @param {object} p
  * @param {number|null} [p.rank]
- * @param {number} [p.points]
- * @param {number} [p.stageWins]
+ * @param {number|null} [p.points]
+ * @param {number|null} [p.stageWins]
  * @param {number} [p.prizeWon]
  * @param {number} [p.classicWins]  #5390 · vises KUN som en 5. tile når > 0
  *   (TASTE P11, docs/design/TASTE.md: intet tal for noget der ikke findes).
- * @returns {Array<{key:"rank"|"points"|"stageWins"|"prize"|"classicWins", value:*}>}
+ * @returns {Array<{key:"rank"|"points"|"stageWins"|"prize"|"classicWins", value:number|null}>}
  */
 export function buildRecapStatKeys({ rank = null, points = 0, stageWins = 0, prizeWon = 0, classicWins = 0 } = {}) {
   const keys = [

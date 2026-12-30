@@ -14,7 +14,7 @@ vi.mock("../../src/lib/supabase.ts", () => ({
     from: () => ({
       select: () => ({
         eq: (_column: string, seasonId: string) => ({
-          order: () => ({ range: () => readStandings(seasonId) }),
+          order: () => ({ limit: () => readStandings(seasonId) }),
         }),
       }),
     }),

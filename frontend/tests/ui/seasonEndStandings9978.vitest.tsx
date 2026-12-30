@@ -32,7 +32,7 @@ function standing(id: string, rank: number | null, group: number | null, isAi = 
 
 type Standing = ReturnType<typeof standing>;
 type Season = typeof finishedSeason;
-type Query = { seasonId: string; columns: string; order: string[]; start: number };
+type Query = { seasonId: string; columns: string; order: string[]; after: string | null };
 
 const data = vi.hoisted(() => ({
   standings: [] as Standing[],
@@ -48,22 +48,26 @@ vi.mock("../../src/lib/supabase.ts", () => {
     let columns = "";
     let seasonId = "";
     let teamId = "";
+    let after: string | null = null;
     const order: string[] = [];
 
-    function response(fromIndex = 0, toIndex = 999) {
+    function response(count = 1_000) {
       if (table === "season_standings") {
         const rows = seasonId === nextSeason.id ? data.nextStandings : data.standings;
-        if (columns === "team_id, division") {
-          data.movementReads.push({ seasonId, columns, order, start: fromIndex });
-          if (data.nextError) return { data: null, error: new Error("Synthetic next-season read failure") };
-          return {
-            data: rows.slice(fromIndex, toIndex + 1).map(({ team_id, division }) => ({ team_id, division })),
-            error: null,
-          };
+        const isMovementRead = columns === "team_id, division";
+        if (isMovementRead) {
+          data.movementReads.push({ seasonId, columns, order, after });
         }
-        if (data.standingError) return { data: null, error: new Error("Synthetic standings read failure") };
-        const sorted = [...rows].sort((a, b) => a.division - b.division || b.total_points - a.total_points || a.id.localeCompare(b.id));
-        return { data: sorted.slice(fromIndex, toIndex + 1), error: null };
+        if (isMovementRead ? data.nextError : data.standingError) {
+          return { data: null, error: new Error("Synthetic standings read failure") };
+        }
+        const key = isMovementRead ? "team_id" : "id";
+        const page = rows.filter(row => after === null || row[key].localeCompare(after) > 0)
+          .sort((a, b) => a[key].localeCompare(b[key])).slice(0, count);
+        return {
+          data: isMovementRead ? page.map(({ team_id, division }) => ({ team_id, division })) : page,
+          error: null,
+        };
       }
       if (table === "seasons") return { data: data.seasons, error: null };
       if (table === "races") return { data: [calendarRace], error: null };
@@ -77,10 +81,14 @@ vi.mock("../../src/lib/supabase.ts", () => {
         if (field === "team_id") teamId = value;
         return this;
       },
-      gt() { return this; },
+      gt(field: string, value: string) {
+        if (field === "id" || field === "team_id") after = value;
+        return this;
+      },
       in() { return this; },
       order(field: string) { order.push(field); return this; },
-      range(start: number, end: number) { return Promise.resolve(response(start, end)); },
+      limit(count: number) { return Promise.resolve(response(count)); },
+      range() { return Promise.resolve(response()); },
       maybeSingle() {
         if (table === "season_standings" && columns === "division" && seasonId === nextSeason.id) {
           const row = data.nextStandings.find((row) => row.team_id === teamId);
@@ -304,10 +312,9 @@ it("shows movement up from the next season even when its row is past the first p
   expect(within(row).queryByText(seasonEnd.relegation)).toBeNull();
   expect(screen.queryByText(seasonEnd.promotionNote)).toBeNull();
   expect(screen.queryByText(seasonEnd.relegationNote)).toBeNull();
-  expect(data.movementReads[0]).toEqual({
-    seasonId: nextSeason.id, columns: "team_id, division", order: ["team_id"], start: 0,
-  });
-  expect(data.movementReads.some(query => query.start === 1_000)).toBe(true);
+  expect(data.movementReads).toEqual([null, "cpu-999"].map(after => ({
+    seasonId: nextSeason.id, columns: "team_id, division", order: ["team_id"], after,
+  })));
 });
 
 it("shows movement down from the top division with the existing danger badge", async () => {

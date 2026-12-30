@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase.ts";
-import { fetchAllRows } from "../lib/supabasePagination.js";
+import { readAll } from "../lib/readAll.ts";
 import type { Tables } from "../types/database.types.ts";
 
 type Season = Pick<Tables<"seasons">, "id" | "number" | "status">;
@@ -25,11 +25,10 @@ export function useNextSeasonDivisions(
     if (!seasonId || !nextSeasonId) return;
 
     let active = true;
-    fetchAllRows(() => supabase.from("season_standings")
+    readAll<DivisionRow>(() => supabase.from("season_standings")
       .select("team_id, division")
-      .eq("season_id", nextSeasonId)
-      .order("team_id"))
-      .then((rows: DivisionRow[]) => {
+      .eq("season_id", nextSeasonId), { key: "team_id" })
+      .then(rows => {
         if (!active) return;
         const byTeam = new Map(rows.map(row => [row.team_id, row.division]));
         setResult({ seasonId, nextSeasonId, byTeam });
