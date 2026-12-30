@@ -5,6 +5,7 @@ import { isJwt, currentRealtimeToken, subscribeAuthedChannelWith } from "./realt
 
 // Fake Supabase-klient. Registrerer hvad realtime faktisk fik at vide, så
 // testene kan holde fast i at api-nøglen ALDRIG når frem som access_token.
+/** @param {{ session?: { access_token: string } | null }} [options] */
 function makeClient({ session = null } = {}) {
   const calls = { setAuth: [], channels: [], subscribed: [], removed: [], unsubscribed: 0 };
   let authListener = null;
