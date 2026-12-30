@@ -472,7 +472,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const [openRiderId, setOpenRiderId] = useState(null);
   // #4980: rolle-vælgeren har sin EGEN åbne-rytter — to vælgere i samme række
   // må aldrig stå udfoldet samtidig, og et klik i den ene lukker den anden.
-  const [roleQuestionOpen, setRoleQuestionOpen] = useState(false);
+  // Tælles: tabellens og telefonens vælger kan begge stå med spørgsmålet, og den ene må ikke melde den andens væk.
+  const [questionsOpen, setQuestionsOpen] = useState(0);
+  const setRoleQuestionOpen = useCallback((/** @type {boolean} */ on) => setQuestionsOpen((n) => n + (on ? 1 : -1)), []);
+  const roleQuestionOpen = questionsOpen > 0;
   const [openRoleRiderId, setOpenRoleRiderId] = useState(null);
   // Tabel og telefon har hver sin vælger. Skifter bredden, mens der spørges, flytter Gem spørgsmålet til den, der ses.
   const [movedQuestion, setMovedQuestion] = useState(/** @type {{ riderId: string, role: string } | null} */ (null));
@@ -1357,7 +1360,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     };
     return {
       captainLost: (role) => { const r = loser(role); return r ? surname(r.name) ?? "—" : null; },
-      startAsk: movedQuestion?.riderId === rider.rider_id ? movedQuestion.role : null,
+      startAsk: movedQuestion && movedQuestion.riderId === rider.rider_id ? movedQuestion.role : null,
     };
   };
 

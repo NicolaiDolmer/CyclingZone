@@ -100,10 +100,11 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
   const discardControl = discard && <UndoControl state={discard} look="button" testId="tactics-discard" />;
   // #8419: på planlægningssiden står status ved hovedets gem-knap; her i bunden kun, når ingen har bedt om den.
   const statusSlot = useTacticsStatusSlot();
-  const statusAtSave = statusSlot && !footer.locked && (footer.badge === "saved" || footer.badge === "unsaved" || footer.badge === "problem") ? statusSlot : null;
+  const askOpen = useContext(TacticsAskOpenContext);
+  // Låst: kun telefonens spørgsmål får grunden, når den sidste åbne etape startede, mens der blev gemt.
+  const statusAtSave = statusSlot && (!footer.locked || (askOpen && footer.badge === "problem")) && (footer.badge === "saved" || footer.badge === "unsaved" || footer.badge === "problem") ? statusSlot : null;
   // Står telefonens spørgsmål åbent, er det pladsen ved dets knapper, der læses op, én gang pr. gem: beskeden her
   // er tavs imens, og også når den kommer tilbage efter "Bliv her", til næste gem.
-  const askOpen = useContext(TacticsAskOpenContext);
   const problem = footer.badge === "problem";
   const [heard, setHeard] = useState(false);
   if (heard !== (problem && (heard || askOpen))) setHeard(!heard);

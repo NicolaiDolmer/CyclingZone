@@ -349,6 +349,25 @@ test("etapen starter, og kun noget blev gemt: boksen siger det, men ikke at alle
   expect(state.calls).toContain("orders 4");
 });
 
+test("den sidste åbne etape starter imens: grunden står i spørgsmålet, også fra Trup", async ({ page }) => {
+  const state = await open(page);
+  await openSheet(page);
+  await toTactics(page);
+  await setHard(page);
+  await page.getByTestId("planning-view-switch").getByRole("button").first().click();
+  await close(page).click();
+  state.lockedStages = 4;
+  await page.clock.setFixedTime(own1());
+  const save = bar(page).getByRole("button", { name: "Gem og luk" });
+  await save.click();
+  await expect(bar(page)).toContainText("En af ændringerne er på en etape, der allerede er startet, og kan ikke gemmes.");
+  await expect(bar(page)).not.toContainText("Dine valg er her stadig");
+  expect(state.calls).toEqual([]);
+  await expect(save).toBeEnabled();
+  await save.click(); // intet mere at gemme: spilleren sidder ikke fast
+  await expect(sheet(page)).toHaveCount(0);
+});
+
 test("skifter gemmet etape, følger Match med", async ({ page }) => {
   await open(page, { lockedStages: 1, tacticsError: true });
   await openSheet(page);
@@ -422,12 +441,17 @@ const viaList = async (page: Page) => {
 };
 /** Uden svar gemmes intet, og løbet bliver. Med et svar gemmer næste tryk det hele, også kaptajnen. */
 const answerFirst = async (page: Page, state: Awaited<ReturnType<typeof open>>) => {
-  await bar(page).getByRole("button", { name: "Gem og åbn" }).click();
-  await expect(question(page)).toBeInViewport();
-  await expect(bench(page)).toHaveAccessibleName("Tour de Preview");
-  expect(state.calls).toEqual([]);
+  const riderSheet = page.getByTestId("tactics-phone-rider-sheet");
+  for (const again of [true, false]) {
+    await bar(page).getByRole("button", { name: "Gem og åbn" }).click();
+    await expect(question(page)).toBeInViewport();
+    await expect(bench(page)).toHaveAccessibleName("Tour de Preview");
+    expect(state.calls).toEqual([]);
+    // Lukkes rytterens ark uden svar, spørger næste tryk igen.
+    if (again && await riderSheet.count()) { await page.keyboard.press("Escape"); await expect(riderSheet).toHaveCount(0); }
+  }
   await question(page).getByRole("button", { name: "Resten af løbet" }).click();
-  if (await page.getByTestId("tactics-phone-rider-sheet").count()) await page.keyboard.press("Escape");
+  if (await riderSheet.count()) await page.keyboard.press("Escape");
   await bar(page).getByRole("button", { name: "Gem og åbn" }).click();
   await expect(bench(page)).not.toHaveAccessibleName("Tour de Preview");
   expect(state.calls).toEqual(expect.arrayContaining(["roles", "orders 1"]));

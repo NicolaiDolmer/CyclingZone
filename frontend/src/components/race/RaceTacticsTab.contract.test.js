@@ -130,7 +130,8 @@ test("#8355: uden ændringer er Gem kun åben, når et svar om kaptajnen mangler
   // Samme regel på begge gem-knapper (klassisk kort og fælles panel).
   assert.equal(source.split('!(dirty || roleQuestionOpen) || saving || status === "conflict"').length - 1, 2);
   // Kun rollevælgeren kan åbne knappen, og kun mens dens spørgsmål er ubesvaret.
-  assert.match(source, /const \[roleQuestionOpen, setRoleQuestionOpen\] = useState\(false\);/);
+  assert.match(source, /const setRoleQuestionOpen = useCallback\(.* => setQuestionsOpen\(\(n\) => n \+ \(on \? 1 : -1\)\), \[\]\);/);
+  assert.match(source, /const roleQuestionOpen = questionsOpen > 0;/);
   assert.equal(source.split("setRoleQuestionOpen").length - 1, 1 + source.split("onAsking={setRoleQuestionOpen}").length - 1);
   assert.match(source, /const unanswered = askRole != null && losingFor\(askRole\) != null;/);
   assert.match(source, /if \(!unanswered\) return undefined;\s*onAsking\?\.\(true\);\s*return \(\) => onAsking\?\.\(false\);/);
