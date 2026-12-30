@@ -184,7 +184,7 @@ export function findUnreportedRoute500s(rawSrc) {
       if (RESPONSE_EXEMPTION.test(previousLine)) continue;
 
       if (binding) {
-        const parameter = binding.replace(/\$/g, "\\$");
+        const parameter = binding.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
         const reporter = new RegExp(`\\b${REPORTER}\\s*(?:\\?\\.)?\\s*\\(\\s*${parameter}\\s*(?=[,)])`, "g");
         const handled = [...preceding.matchAll(reporter)].some((call) => {
           if (!bracesBetween(preceding.slice(call.index))) return false;
