@@ -1285,7 +1285,7 @@
       "luxury_helper": "gregario de lujo"
     },
     "errors": {
-      "stage_roles_invalid_body": "No se pudieron guardar las intenciones. Inténtalo de nuevo.",
+      "stage_roles_invalid_body": "No se pudieron guardar tus tácticas. Tus elecciones siguen aquí, así que inténtalo de nuevo.",
       "stage_roles_stage_locked": "Uno de los cambios es de una etapa que ya ha empezado, así que no se puede guardar.",
       "stage_roles_rider_not_entered": "Uno de los ciclistas no está inscrito en esta carrera.",
       "stage_roles_invalid_role": "Uno de los roles no es válido.",
@@ -1295,7 +1295,7 @@
       "stage_roles_duplicate": "El mismo ciclista aparece dos veces para la misma etapa.",
       "stage_roles_rider_abandoned": "Uno de los ciclistas está fuera de la carrera y ya no se le puede dar una intención.",
       "stage_roles_race_completed": "Esta carrera ha terminado, así que las intenciones ya no se pueden cambiar.",
-      "generic": "No se pudieron guardar las intenciones. Inténtalo de nuevo.",
+      "generic": "No se pudieron guardar tus tácticas. Tus elecciones siguen aquí, así que inténtalo de nuevo.",
       "stage_roles_conflict": "Tus tácticas se cambiaron en otra ventana. Se ha cargado la última versión. Compruébala y vuelve a guardar.",
       "team_orders_grupetto_with_break": "Un corredor en la grupeta no puede intentar la fuga.",
       "team_orders_grupetto_with_train": "Un corredor en la grupeta no puede ir en el tren de sprint.",
