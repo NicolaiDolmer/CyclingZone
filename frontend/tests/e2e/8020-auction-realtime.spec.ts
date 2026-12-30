@@ -83,7 +83,7 @@ for (const ownBid of [false, true]) {
   });
 }
 
-test("#10064 a reconnect leaves bids open and waits for a new reservation before showing cash", async ({ page }) => {
+test("#10064 a reconnect leaves bids open and keeps the last balance until the new one is complete", async ({ page }) => {
   await page.clock.install({ time: new Date(NOW) });
   await page.setViewportSize({ width: 1440, height: 900 });
   await installNetworkMocks(page);
@@ -118,7 +118,7 @@ test("#10064 a reconnect leaves bids open and waits for a new reservation before
     route => json(route, { ...TEST_TEAM, balance: purchased ? 350000 : 500000 }));
   await page.route("**/api/auctions/new-bid/bid", route => json(route, { error: "insufficient_balance" }, 400));
   const balance = page.locator("main header");
-  const sidebar = page.locator("aside").filter({ visible: true });
+  const sidebar = page.locator("aside.bg-cz-sidebar").filter({ visible: true });
 
   await page.goto("/auctions?tab=all");
   await expect(page.locator('[data-auction-row="new-bid"]:visible')).toBeVisible();
@@ -130,7 +130,7 @@ test("#10064 a reconnect leaves bids open and waits for a new reservation before
     await live.confirm(() => { purchased = true; });
     await page.clock.runFor(13_000);
     await expect.poll(() => listHeld).toBe(true);
-    await expect(balance.locator(".cz-skeleton-static")).toBeVisible();
+    await expect(balance).toContainText("150.000 CZ$ til rådighed");
     const sheet = await openAuctionSheet(page, target.id);
     const bid = sheet.getByTestId("auction-sheet-bid-input");
     await bid.fill("200000");
@@ -143,8 +143,8 @@ test("#10064 a reconnect leaves bids open and waits for a new reservation before
 
     releaseList.resolve();
     await expect.poll(() => reservationHeld).toBe(true);
-    await expect(balance.locator(".cz-skeleton-static")).toBeVisible();
-    await expect(sidebar.getByText(/CZ\$ til rådighed/)).toHaveCount(0);
+    await expect(balance).toContainText("150.000 CZ$ til rådighed");
+    await expect(sidebar).toContainText("150.000 CZ$ til rådighed");
     releaseReservation.resolve();
     await expect(balance).toContainText("300.000 CZ$ til rådighed");
     await expect(sidebar).toContainText("300.000 CZ$ til rådighed");

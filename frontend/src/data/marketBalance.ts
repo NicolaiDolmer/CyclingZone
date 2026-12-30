@@ -3,6 +3,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase.ts";
 import { fetchReservedBalance, resolveBalanceDisplay } from "../lib/availableBalance.js";
 import { viewerKey, type DataRuntime, type DataScope } from "./queryRuntime.ts";
+import type { AuctionRecovery } from "./auctionRealtime.ts";
 import { MARKET_RESERVATION_RESOURCE as RESERVATION, queryKeys } from "./queryKeys.ts";
 import { appRuntime, useDataScope } from "./useDataScope.ts";
 
@@ -36,11 +37,11 @@ export async function readFreshReservation(runtime: DataRuntime, scope: DataScop
   await runtime.client.fetchQuery({ ...options, staleTime: 0 });
 }
 
-export function useAuctionRecoveryPending(runtime: DataRuntime, scope: DataScope) {
-  return useQuery<boolean>({
+export function useAuctionRecovery(runtime: DataRuntime, scope: DataScope): AuctionRecovery {
+  return useQuery<AuctionRecovery>({
     queryKey: queryKeys.market.auctionRecovery(scope),
     queryFn: skipToken,
-  }, runtime.client).data === true;
+  }, runtime.client).data ?? false;
 }
 
 /**
@@ -56,7 +57,7 @@ export function useMarketBalance(fallbackBalance?: number | null): MarketBalance
     queryFn,
     enabled: ready && Boolean(team?.id),
   }, runtime.client);
-  const recovering = useAuctionRecoveryPending(runtime, scope);
+  const recovery = useAuctionRecovery(runtime, scope);
   const failed = reservation.isError;
   const waiting = reservation.data === undefined && !failed;
   const [timedOut, setTimedOut] = useState(false);
@@ -72,7 +73,7 @@ export function useMarketBalance(fallbackBalance?: number | null): MarketBalance
   const reservationUnconfirmed = reservation.isFetching
     && runtime.client.getQueryState(reservationKey)?.isInvalidated === true;
   const balanceUnconfirmed = !team || teamRefreshing || Boolean(teamError) || reservationUnconfirmed;
-  if (recovering) return { mode: "pending", value: null, locked: 0 };
+  if (typeof recovery === "object") return resolveBalanceDisplay(recovery.balance, recovery.reserved);
   return resolveBalanceDisplay(balance, reservation.data ?? null, { failed, timedOut, balanceUnconfirmed });
 }
 
@@ -80,6 +81,9 @@ export function refreshMarketBalance(): void {
   const runtime = appRuntime();
   const scope = runtime.scope();
   if (!scope.ready || scope.viewerId == null) return;
+  // The player's own bid makes the held balance old, so show the reads it triggers instead.
+  const recoveryKey = queryKeys.market.auctionRecovery(scope);
+  if (runtime.client.getQueryData<AuctionRecovery>(recoveryKey)) runtime.client.setQueryData<AuctionRecovery>(recoveryKey, true);
   void runtime.client.invalidateQueries({ queryKey: viewerKey(scope, "team"), exact: true });
   void runtime.client.invalidateQueries({ queryKey: queryKeys.market.reservation(scope), exact: true });
 }

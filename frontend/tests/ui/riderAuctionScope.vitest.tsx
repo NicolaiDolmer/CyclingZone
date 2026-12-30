@@ -5,7 +5,7 @@ import { Link, Route, Routes } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import RiderStatsPage from "../../src/pages/RiderStatsPage.jsx";
 import { useAuctionData, useAuctionEvents } from "../../src/data/auctionData.ts";
-import { useMarketBalance } from "../../src/data/marketBalance.ts";
+import { refreshMarketBalance, useMarketBalance } from "../../src/data/marketBalance.ts";
 import { appRuntime } from "../../src/data/useDataScope.ts";
 import { subscribeAuthedChannel } from "../../src/lib/realtimeChannel.js";
 import { renderUi } from "./support/render.tsx";
@@ -43,7 +43,7 @@ async function advance(action: () => void, delay: number) {
   }
 }
 
-it("all balance surfaces wait for a fresh reservation after a missed purchase", async () => {
+it("all balance surfaces keep the last balance until the reservation is fresh after a missed purchase", async () => {
   vi.spyOn(Math, "random").mockReturnValue(0);
   const release = Promise.withResolvers<void>();
   const reservationStarted = Promise.withResolvers<void>();
@@ -74,7 +74,7 @@ it("all balance surfaces wait for a fresh reservation after a missed purchase", 
     await waitFor(() => {
       expect(result.current.data.auctions).toHaveLength(0);
       for (const balance of [result.current.list, result.current.sidebar, result.current.dashboard]) {
-        expect(balance).toEqual({ mode: "pending", value: null, locked: 0 });
+        expect(balance).toEqual({ mode: "available", value: 700, locked: 300 });
       }
     });
     await reservationStarted.promise;
@@ -87,6 +87,48 @@ it("all balance surfaces wait for a fresh reservation after a missed purchase", 
   } finally {
     release.resolve();
   }
+});
+
+it("a failing recovery keeps the balance visible, and the player's own bid updates it", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const failed = Promise.withResolvers<void>();
+  let broken = false;
+  let reserved = 250;
+  server.use(http.get(`${DB}/rest/v1/:table`, ({ params, request }) => {
+    const filters = new URL(request.url).searchParams;
+    if (params.table === "teams") return HttpResponse.json({ id: "mine", balance: 1000 });
+    if (params.table === "auctions" && filters.has("current_bidder_id")) {
+      if (broken) { failed.resolve(); return HttpResponse.json({ message: "down" }, { status: 500 }); }
+      return HttpResponse.json([{ id: "lead", current_price: reserved }]);
+    }
+    if (params.table === "auctions") return HttpResponse.json([{ id: "lead", status: "active", current_price: 250 }]);
+    return HttpResponse.json([]);
+  }));
+  const { result } = renderHook(() => {
+    const data = useAuctionData();
+    useAuctionEvents(data.realtime, () => {}, () => {});
+    return { data, balance: useMarketBalance() };
+  });
+  const before = { mode: "available", value: 750, locked: 250 };
+  await waitFor(() => {
+    expect(result.current.balance).toEqual(before);
+    expect(result.current.data.auctions).toHaveLength(1);
+  });
+  const channel = vi.mocked(subscribeAuthedChannel).mock.calls.findLast(([name]) => name === "auctions-live");
+  broken = true;
+  await act(async () => { channel?.[3]?.("CHANNEL_ERROR"); });
+  await waitFor(() => expect(result.current.data.recovering).toBe(true));
+  expect(result.current.balance).toEqual(before);
+  await act(async () => { channel?.[2]?.(); });
+  await failed.promise;
+  await act(async () => {});
+  expect(result.current.data.recovering).toBe(true);
+  expect(result.current.balance).toEqual(before);
+
+  broken = false;
+  reserved = 400;
+  await act(async () => { refreshMarketBalance(); });
+  await waitFor(() => expect(result.current.balance).toEqual({ mode: "available", value: 600, locked: 400 }));
 });
 
 function renderRiderAuction({

@@ -17,6 +17,9 @@ const fields = ["rider_id", "current_price", "min_increment", "calculated_end", 
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" ? value as Record<string, unknown> : {};
 const active = (row: AuctionView) => row.status === "active" || row.status === "extended";
 
+/** The balance players saw when recovery began. `true`: recovering without one. */
+export type AuctionRecovery = boolean | { balance: number; reserved: number };
+
 /** One canonical cache owner. Realtime is committed server data, never a money write. */
 export function createAuctionRealtime({ runtime, scope, resolveTeam, readReservation }: {
   runtime: DataRuntime; scope: DataScope;
@@ -30,8 +33,17 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam, readReserva
   let settlementPromise: Promise<void> | undefined;
   const teamKey = viewerKey(scope, "team");
   const recoveryKey = queryKeys.market.auctionRecovery(scope);
-  const recovering = () => runtime.client.getQueryData<boolean>(recoveryKey) === true;
-  const holdCatchUpMoney = () => { runtime.client.setQueryData(recoveryKey, true); };
+  const recovering = () => !!runtime.client.getQueryData<AuctionRecovery>(recoveryKey);
+  const holdCatchUpMoney = () => {
+    if (recovering()) return;
+    // Cash and reservation are read apart. Keep the last pair until a new pair is complete.
+    const balance = object(runtime.client.getQueryData(teamKey)).balance;
+    const reservationKey = queryKeys.market.reservation(scope);
+    const reserved = runtime.client.getQueryData(reservationKey);
+    const confirmed = !runtime.client.getQueryState(reservationKey)?.isInvalidated && !runtime.client.getQueryState(teamKey)?.isInvalidated;
+    const held = confirmed && typeof balance === "number" && typeof reserved === "number" ? { balance, reserved } : true;
+    runtime.client.setQueryData<AuctionRecovery>(recoveryKey, held);
+  };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let abortNames = new AbortController();
   const reads = new Set<Ticket>();
@@ -51,11 +63,15 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam, readReserva
       const lease = epoch, join = catchUp.beginRead(), version = settlementRevision;
       const stillCurrent = () => current() && lease === epoch && join === catchUp.beginRead() && version === settlementRevision;
       holdCatchUpMoney();
+      const previousAuctionRead = data()?._serverRead ?? 0;
+      const readList = () => runtime.client.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { throwOnError: true, cancelRefetch: false });
+      await readList();
+      // A bid can restart the list and cancel this read. Join the newer one instead of waiting for a retry.
+      if (stillCurrent() && (data()?._serverRead ?? 0) <= previousAuctionRead) await readList();
+      if (!stillCurrent() || (data()?._serverRead ?? 0) <= previousAuctionRead) return false;
+      // Only a change between the reservation and the cash read can break the pair.
       const revision = await runtime.beforeRead();
       if (!stillCurrent()) return false;
-      const previousAuctionRead = data()?._serverRead ?? 0;
-      await runtime.client.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { throwOnError: true, cancelRefetch: false });
-      if (!stillCurrent() || (data()?._serverRead ?? 0) <= previousAuctionRead) return false;
       await readReservation();
       if (!stillCurrent()) return false;
       // Read cash last so a released reservation cannot be paired with pre-payment cash.
