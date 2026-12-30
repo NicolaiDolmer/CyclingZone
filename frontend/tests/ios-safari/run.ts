@@ -56,6 +56,9 @@ try {
     "appium:udid": phone.udid,
     "appium:platformVersion": phone.version,
     "appium:deviceName": phone.name,
+    // Telefonen er allerede startet uden vindue. Uden denne genstarter Appium den for at vise et.
+    "appium:isHeadless": true,
+    "appium:simulatorStartupTimeout": 10 * 60_000,
     // Rigtige tryk på skærmen, ikke et kald i siden: ellers opdages en dækket knap ikke.
     "appium:nativeWebTap": true,
     // Ellers lægger iPhones "Save Password?" sig oven på alle sider efter login og fanger trykkene.
