@@ -391,6 +391,13 @@ test("#6912 vurdering: stoerst interesse foerst, og ikke flere hold end der skal
   assert.deepEqual(chasing(assign([auto("A"), auto("B")], { riders: racing(Object.keys(ENTRANTS), { B2: 0.5, B3: 0.5, B4: 0.5 }) })), ["A"], "et traet hold venter");
 });
 
+test("#6912 sen jagt, vurdering: uden en ordre jager kun hold med en grund, managerens Jag altid", () => {
+  const over = { interestByTeam: () => new Map([["B", 3]]) };
+  assert.deepEqual(chasing(assign([auto("A"), auto("B"), auto("C")], { ...over, onlyWithReason: true })), ["B"]);
+  assert.deepEqual(chasing(assign([own("A", "chase"), auto("C")], { interestByTeam: () => new Map(), onlyWithReason: true })), ["A"]);
+  assert.ok(chasing(assign([auto("A"), auto("B"), auto("C")], over)).length > 1, "slukket: som i dag");
+});
+
 test("#6912 vurdering: jagten der er gaaet i staa, holder pause og vurderes igen", () => {
   const orders = assign([auto("B")]);
   const note = (state: HoldState6912 | undefined, toKm: number, gapBefore: number, gapAfter: number) => noteChases6912({ state, orders, groupId: "breakaway-0", chaseKm: 6, toKm, gapBefore, gapAfter });
