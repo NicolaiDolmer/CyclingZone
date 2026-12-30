@@ -1,0 +1,24 @@
+{
+  "version": "7.760",
+  "date": "2026-12-28",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Squads",
+      "area": "interface",
+      "en": {
+        "title": "Move squad shows the right message",
+        "body": "If your squads could not be loaded, Move squad said moving was unavailable and showed 0 riders in every squad. It now tells you to try again shortly and shows no numbers until they are known. Many open tabs also load less in the background."
+      },
+      "da": {
+        "title": "Flyt trup viser den rigtige besked",
+        "body": "Kunne dine trupper ikke hentes, skrev Flyt trup, at flytning ikke var mulig, og viste 0 ryttere i alle trupper. Nu får du besked om at prøve igen om lidt, og der står ingen tal, før de er kendt. Mange åbne faner henter også mindre i baggrunden."
+      },
+      "refs": [
+        9369
+      ]
+    }
+  ]
+}

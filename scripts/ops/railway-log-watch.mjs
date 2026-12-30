@@ -150,9 +150,12 @@ export function aggregate(entries) {
     const hit = classifyLine(entry);
     if (!hit) continue;
     const key = `${hit.tag}::${hit.bucket}`;
+    // #9369: [rate-limit]-linjer samler et helt minut og bærer selv antallet.
+    const collected = hit.tag === "rate-limit" ? /count='(\d+)'$/.exec(String(entry.message).trim()) : null;
+    const weight = collected ? Number(collected[1]) : 1;
     const row = counts.get(key);
-    if (row) row.cnt += 1;
-    else counts.set(key, { tag: hit.tag, bucket: hit.bucket, cnt: 1 });
+    if (row) row.cnt += weight;
+    else counts.set(key, { tag: hit.tag, bucket: hit.bucket, cnt: weight });
   }
   return [...counts.values()].sort((a, b) => b.cnt - a.cnt);
 }

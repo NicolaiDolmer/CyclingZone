@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase.ts";
 import { copenhagenDayKey, copenhagenDayRange } from "../lib/raceCentre.js";
+import { GROUP_CLOSED_EMBED } from "../lib/closedGroupRaces.ts";
 import { isStageRaceType, planRaceResultQueries, type RaceResultType } from "../lib/raceWinnerResultType.ts";
 import { readAll } from "../lib/readAll.ts";
 import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
@@ -22,7 +23,7 @@ import { queryOptions } from "./queryPolicy.ts";
 import type { DataRuntime, DataScope } from "./queryRuntime.ts";
 import { useDataScope } from "./useDataScope.ts";
 
-const RACE_COLUMNS = "id, name, stages, stages_completed, status, race_type, league_division_id, squad";
+const RACE_COLUMNS = `id, name, stages, stages_completed, status, race_type, league_division_id, squad, cancel_reason, ${GROUP_CLOSED_EMBED}` as const;
 /** Så mange kommende etaper læses ad gangen, til et løb, holdet kan køre med i, er fundet. */
 const NEXT_LOOKAHEAD = 60;
 /** Så længe efter en start hentes holdets ryttere igen: assistenten kan fylde op, og en syg kan blive hjemme. */
@@ -124,7 +125,8 @@ export function useCentreDay(nowMs: number): { day: DayState; reload: () => void
     }),
   }, runtime.client);
   const divisions = useQuery({
-    ...queryOptions("static"),
+    // En lukket ungdomsgruppe kan åbnes igen midt i sæsonen (#10002).
+    ...queryOptions("rare"),
     queryKey: queryKeys.raceCentre.divisions(),
     enabled: signedIn,
     queryFn: fenced(runtime, scope, readDivisions),

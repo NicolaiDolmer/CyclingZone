@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { waitingRaceIds } from "../components/race/centre/raceCentreModel.ts";
 import { joinSlots, NO_ROWS, nonStarters, parseSelection, ridingDivisions, toSlot, type RaceRow } from "./raceCentreRows.ts";
 
 const race = (over: Partial<RaceRow> = {}): RaceRow => ({ id: "r", name: "Løb", stages: 3, stages_completed: 1, status: "scheduled", race_type: "stage_race", league_division_id: 2, squad: null, ...over });
@@ -68,6 +69,15 @@ test("senere etaper: den, der aldrig startede, er stadig ude, også når skaden 
 
 test("en etape uden sit løb udelades i stedet for at stå uden navn", () => {
   assert.equal(joinSlots([row, { ...row, race_id: "ukendt" }], [race()], NO_ROWS).length, 1);
+});
+
+test("#10002: et løb i en lukket gruppe vises ikke og ventes ikke på, men kommer frem, når gruppen åbnes", () => {
+  const unraced = (retired_at: string | null) => joinSlots([{ ...row, stage_number: 1 }], [race({ stages_completed: 0, division: { retired_at } })], NO_ROWS);
+  const after = Date.parse(row.scheduled_at) + 3_600_000;
+  assert.deepEqual(waitingRaceIds(unraced("2026-08-10T10:00:00Z"), after), []);
+  assert.equal(unraced("2026-08-10T10:00:00Z").length, 0);
+  assert.equal(unraced(null).length, 1);
+  assert.deepEqual(waitingRaceIds(unraced(null), after), ["r"]);
 });
 
 test("udtagelsen: antal og mål, og null når den ikke kan aflæses", () => {

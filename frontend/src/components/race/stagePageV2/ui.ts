@@ -30,7 +30,7 @@ interface ButtonProps {
   children: ReactNode;
 }
 interface SegmentedOption { value: string; label: ReactNode; title?: string; disabled?: boolean }
-interface SegmentedProps { label: string; value: string; onChange: (next: string) => void; options: SegmentedOption[]; className?: string }
+interface SegmentedProps { label: string; value: string; onChange: (next: string) => void; options: SegmentedOption[]; className?: string; onActive?: (value: string) => void }
 interface SkeletonLinesProps { lines?: number }
 interface TabsProps { value: string; onChange: (next: string) => void; className?: string; children: ReactNode }
 interface TabListProps { label: string; className?: string; fit?: boolean; accent?: boolean; children: ReactNode }

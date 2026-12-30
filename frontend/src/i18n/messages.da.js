@@ -30,12 +30,10 @@ import riderFilters from "../../public/locales/da/riderFilters.json";
 import riderTypes from "../../public/locales/da/riderTypes.json";
 import team from "../../public/locales/da/team.json";
 import finance from "../../public/locales/da/finance.json";
-import sponsor from "../../public/locales/da/sponsor.json";
 import headtohead from "../../public/locales/da/headtohead.json";
 import halloffame from "../../public/locales/da/halloffame.json";
 import races from "../../public/locales/da/races.json";
 import academy from "../../public/locales/da/academy.json";
-import klub from "../../public/locales/da/klub.json";
 import staff from "../../public/locales/da/staff.json";
 import landing from "../../public/locales/da/landing.json";
 import globalRank from "../../public/locales/da/globalRank.json";
@@ -54,12 +52,10 @@ export default {
   riderTypes,
   team,
   finance,
-  sponsor,
   headtohead,
   halloffame,
   races,
   academy,
-  klub,
   staff,
   landing,
   globalRank,

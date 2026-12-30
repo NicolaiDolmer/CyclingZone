@@ -262,6 +262,12 @@ try {
   node scripts/lint-riders-column-grant.mjs
   if ($LASTEXITCODE -ne 0) { $failed += "riders-column-grant-guard" }
 
+  Write-Host "== race-read-access-guard (klientens felter paa race_entries, tidslinjen kun fra serveren) ==" -ForegroundColor Cyan
+  node --test scripts/lint-race-read-access.test.mjs
+  if ($LASTEXITCODE -ne 0) { $failed += "race-read-access-guard (selvtest)" }
+  node scripts/lint-race-read-access.mjs
+  if ($LASTEXITCODE -ne 0) { $failed += "race-read-access-guard" }
+
   # Spejler CI's "warning-budget"-job praecis (backend + frontend, max 0
   # advarsler). Kan tage et minuts tid (kører eslint to gange paa frontend,
   # én gang via npm run lint ovenfor, én gang her via warning-budget-scriptet

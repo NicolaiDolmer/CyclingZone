@@ -310,9 +310,12 @@ Klausul-typen `top_half` (før 3/8) og `top_40pct` (efter) lever side om side i
 |---|---|---|
 | Delvise UNIQUE-indekser | Højst én `active` og én `pending` pr. hold | `sponsor_contracts` |
 | Idempotency-nøgler | Race-day og resultat-bonus dobbeltbetales ikke ved cron-retry | `sponsor_race_day:<raceId>:<teamId>` |
-| Pre-filter + DB-constraint | To lag på samme idempotens (#3123) | `fetchPaidSponsorKeys` |
+| Pre-filter + DB-constraint | To lag på samme idempotens (#3123) | `fetchPaidSponsorLedger` |
+| Aftalens egne sæsoner | En aftale udbetaler kun løbspenge og resultat-bonus for løb i `start_season` til `expires_after_season`. Et løb fra den gamle sæson følger den aftale, der gjaldt dengang, også når den er `expired` midt i skiftet (#3316) | `loadContractsForSeason` |
+| Eftertjek af udløbne aftaler | Et hold, som skiftets fornyelse ikke nåede (valgte midt i skiftet, eller var frosset), får en aftale for den aktive sæson: sit eget valg, ellers standardaftalen. Løbspenge fra da af, intet bagud og intet garantibeløb. Et hold, der aldrig har haft en aftale, vælger stadig selv, men et frosset hold får en, når det tøs op (#3316) | `renewOutdatedSponsorContracts` (hver udbetalingskørsel), `thawTeam` (optøning: aftalen først, så holdet; ved fejl er holdet stadig frosset og kan prøves igen) |
+| Eftertjek af underskriftsbonus | Blev en aftale aktiv, uden at bonussen nåede at blive udbetalt, udbetales den ved næste kørsel. Kun aftaler, der gælder den aktive sæson, aldrig frosne hold, og aldrig to gange (`sponsor_signing:<aftale-id>`, #10011) | `payMissingSigningBonuses` (hver udbetalingskørsel) |
 | `resolveContractForNewSeason` | Preview og udførelse kan ikke drive fra hinanden (#2926) | ren funktion, delt af begge |
-| `results_bonus_paid` | Resultat-klausulernes loft kan ikke overskrides | `sponsorRaceDayIncome` |
+| `results_bonus_paid` + sæsonens posteringer | Resultat-klausulernes loft pr. sæson kan ikke overskrides. Når skiftet er begyndt, tæller posteringerne alene, så gamle løb ikke bruger af det nye loft | `sponsorRaceDayIncome` |
 | Delt scorecard | Arketype-EV kan måles mod ægte population før ship. **Manuel praksis, ikke en gate** — intet i CI kræver at den er kørt | `scripts/sponsorChoiceScorecard.js` |
 | **Intet i dag** | At et holds `renownTarget` ligger uden for `[base[div] ; base[div] × 1,40]` | §8.1 |
 | **Intet i dag** | At `per_race_day_rate`s divisor matcher sæsonens faktiske etapetal | §8.2 |

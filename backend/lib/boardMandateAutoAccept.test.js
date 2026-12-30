@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { processMandateAutoAcceptCron } from "./boardMandateAutoAccept.js";
+import { openAnnualMeetings, processMandateAutoAcceptCron } from "./boardMandateAutoAccept.js";
 
 // ── Fake-supabase: board_mandates(status=proposed) + teams + users, plus alt
 // signMandate (boardMandateMeeting.js) selv rører når den kaldes med Keep på
@@ -740,4 +740,112 @@ test("#8110 kan parkeringen ikke aflæses (parked_at mangler i opslaget), fejler
   );
   assert.equal(notified.length, 0, "ingen besked, når parkeringen ikke kan aflæses");
   assert.ok(supabase._state.mandates.every((m) => m.status === "proposed"), "intet underskrevet");
+});
+
+// =============================================================================
+// #9954 · Mødet åbner først, når sæsonen er åben
+// =============================================================================
+
+const meetingWorld = ({ seasonStatus = "active", lastSeen = null, mandate = {}, userId = /** @type {string|null} */ ("u1"), notifications = [] } = {}) => makeCronSupabase({
+  mandates: [{ id: "m1", team_id: "t1", season_id: "s8", season_number: 8, status: "proposed", proposed_at: null, auto_accept_deadline: "2027-01-28T18:20:00.000Z", ...mandate }],
+  teams: [{ id: "t1", user_id: userId, name: "Team 1", team_dna_key: null }],
+  users: [{ id: "u1", last_seen: lastSeen }],
+  boardMembers: [{ archetype_key: "sponsoraten", is_chairman: true }],
+  seasons: [{ id: "s7", number: 7, status: "completed" }, { id: "s8", number: 8, status: seasonStatus }],
+  notifications,
+});
+
+test("#9954 sæsonen er ikke åbnet: ingen besked, ingen frist og ingen underskrift, uanset hvor længe det varer", async () => {
+  for (const mandate of [{}, { proposed_at: "2027-01-23T18:20:00.000Z" }]) {
+    const supabase = meetingWorld({ seasonStatus: "upcoming", mandate });
+    const notified = [];
+    for (const at of ["2027-01-23T18:40:00Z", "2027-02-20T18:40:00Z"]) {
+      await processMandateAutoAcceptCron({ supabase, notifyUser: makeNotifyUser(notified), now: new Date(at) });
+    }
+    assert.equal(notified.length, 0);
+    assert.equal(supabase._state.mandates[0].status, "proposed");
+    assert.equal(supabase._state.mandates[0].proposed_at, mandate.proposed_at ?? null);
+  }
+});
+
+test("#9954 sæsonen er åbnet: fristen regnes fra åbningen, og beskeden siger det samme antal dage", async () => {
+  const now = new Date("2027-01-23T18:50:00Z");
+  for (const [lastSeen, days] of [[null, 5], ["2027-01-23T10:00:00Z", 10]]) {
+    const supabase = meetingWorld({ lastSeen });
+    const notified = [];
+    const summary = await openAnnualMeetings({ supabase, seasonId: "s8", notifyUser: makeNotifyUser(notified), now });
+    const [mandate] = supabase._state.mandates;
+    assert.equal(summary.reminders_sent, 1);
+    assert.equal(mandate.proposed_at, now.toISOString());
+    assert.equal(mandate.auto_accept_deadline, new Date(now.getTime() + days * 86_400_000).toISOString());
+    assert.equal(mandate.opened_notified_at, now.toISOString());
+    assert.equal(notified[0].metadata.messageParams.days, days);
+  }
+});
+
+test("#9954 genforsøg af skiftet og reservejobbet sender ikke igen og flytter ikke fristen", async () => {
+  const supabase = meetingWorld();
+  const notified = [];
+  const notifyUser = makeNotifyUser(notified);
+  await openAnnualMeetings({ supabase, seasonId: "s8", notifyUser, now: new Date("2027-01-23T18:50:00Z") });
+  const deadline = supabase._state.mandates[0].auto_accept_deadline;
+  await openAnnualMeetings({ supabase, seasonId: "s8", notifyUser, now: new Date("2027-01-23T18:55:00Z") });
+  await processMandateAutoAcceptCron({ supabase, notifyUser, now: new Date("2027-01-23T19:20:00Z") });
+  assert.equal(notified.length, 1);
+  assert.equal(supabase._state.mandates[0].auto_accept_deadline, deadline);
+});
+
+test("#9954 skiftet nåede ikke at åbne mødet: reservejobbet gør det med fuld frist", async () => {
+  const supabase = meetingWorld();
+  const notified = [];
+  const now = new Date("2027-01-24T07:00:00Z");
+  await processMandateAutoAcceptCron({ supabase, notifyUser: makeNotifyUser(notified), now });
+  assert.equal(notified.length, 1);
+  assert.equal(supabase._state.mandates[0].proposed_at, now.toISOString());
+});
+
+test("#9954 beskeden fejlede ved åbningen: reservejobbet sender den", async () => {
+  const supabase = meetingWorld();
+  const notified = [];
+  const summary = await openAnnualMeetings({
+    supabase, seasonId: "s8", now: new Date("2027-01-23T18:50:00Z"),
+    notifyUser: async () => { throw new Error("notifications insert failed"); },
+  });
+  assert.equal(summary.errors, 1);
+  await processMandateAutoAcceptCron({ supabase, notifyUser: makeNotifyUser(notified), now: new Date("2027-01-23T19:20:00Z") });
+  assert.equal(notified.length, 1);
+});
+
+test("#5752 openAnnualMeetings: hold uden manager (AI) → mødet åbner, men ingen notits", async () => {
+  const supabase = meetingWorld({ userId: null });
+  const notified = [];
+  const now = new Date("2027-01-23T18:50:00Z");
+  const summary = await openAnnualMeetings({ supabase, seasonId: "s8", notifyUser: makeNotifyUser(notified), now });
+  assert.equal(notified.length, 0);
+  assert.equal(summary.reminders_sent, 0);
+  assert.equal(summary.errors, 0);
+  assert.equal(supabase._state.mandates[0].proposed_at, now.toISOString());
+});
+
+test("#9954 openAnnualMeetings rører kun den sæson, der er åbnet", async () => {
+  const supabase = meetingWorld();
+  const notified = [];
+  await openAnnualMeetings({ supabase, seasonId: "andet", notifyUser: makeNotifyUser(notified), now: new Date() });
+  assert.equal(notified.length, 0);
+  assert.equal(supabase._state.mandates[0].proposed_at, null);
+});
+
+test("#9954 lovet 10 dage: bestyrelsen skriver ikke under før fristen, selv om spilleren bliver væk", async () => {
+  const supabase = meetingWorld({ lastSeen: "2027-01-13T12:00:00Z" });
+  const notified = [];
+  const notifyUser = makeNotifyUser(notified);
+  const opened = new Date("2027-01-23T18:50:00Z").getTime();
+  const at = (days) => new Date(opened + days * 86_400_000);
+  await openAnnualMeetings({ supabase, seasonId: "s8", notifyUser, now: at(0) });
+  assert.equal(notified[0].metadata.messageParams.days, 10);
+  for (const day of [4, 5, 7, 8, 9.9]) await processMandateAutoAcceptCron({ supabase, notifyUser, now: at(day) });
+  assert.equal(supabase._state.mandates[0].status, "proposed");
+  assert.deepEqual(notified.slice(1).map((n) => n.metadata.messageParams.daysLeft), [5, 2]);
+  await processMandateAutoAcceptCron({ supabase, notifyUser, now: at(10) });
+  assert.equal(supabase._state.mandates[0].status, "active");
 });

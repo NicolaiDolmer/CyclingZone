@@ -13,19 +13,32 @@ export interface StageListScene {
   mineOut?: boolean;
   /** Den første af dine ryttere har et meget langt navn og et langt holdnavn på rivalen. */
   longName?: boolean;
+  /** Navne og hold så lange som de længste i spillet, og ikonet til rytterkortet foran navnet. */
+  fullNames?: boolean;
+  /** Holdkonkurrencen har tider og point. */
+  teamPoints?: boolean;
+  /** Historie-mærker og dagsform ved din første rytter. */
+  tags?: boolean;
+  /** Placeringer med udbrudsflag. */
+  flags?: number[];
   shield?: boolean;
   /** Endagsløb med klassementsrækker alene (ingen etaperækker). */
   gcOnly?: boolean;
   tab?: string;
-  lang?: "da" | "en" | "es";
+  lang?: "da" | "en" | "es" | "fr" | "nl";
   /** Årsagen til, at din første udgåede ikke kom i mål. */
   outKind?: string;
   storyFails?: boolean;
+  /** Løbets historie venter på dette løfte. */
+  holdStory?: Promise<void>;
   /** Alle kom i mål. */
   noOut?: boolean;
 }
 
 const FIRST = ["Ada", "Bo", "Carl", "Dario", "Emil", "Finn", "Gustav", "Hugo", "Ivan", "Jonas", "Karl", "Luca", "Mads", "Nils", "Oskar"];
+/** Opdigtede navne på højst 24 og 31 tegn (28/12 er de længste i spillet 23 og 31). */
+export const FULL_NAMES = [["Gregory", "Ashworth"], ["Matheo", "Corriveau"], ["Alexander", "Vestergaardsen"], ["Goncalo", "Azevedo"], ["Rok", "Levandovsky"], ["Theo", "Vidalin"], ["Quincy", "McKendrick"], ["Kristian L.", "Van der Bergh"]];
+export const FULL_TEAMS = ["Chuchette", "ROCKETEERS Cycling Team", "Sprocketeer Cycling Society 31x", "Volkersen Cycling Team"];
 const LAST = ["Lund", "Ricci", "Petit", "Vos", "Holm", "Berg", "Marchand", "Serra", "Novak", "Kildahl"];
 const NATIONS = ["dk", "it", "fr", "nl", "es", "be"];
 export const FINISHERS = 143;
@@ -35,8 +48,13 @@ const mmss = (s: number) => `+${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 function build(scene: StageListScene) {
   const mine = scene.mine ?? [];
   const rider = (n: number, own: boolean) => {
-    const team = own ? TEST_TEAM : n % 3 === 0 ? { ...RIVAL_TEAM, name: scene.longName ? "Konfederationen af Cykelvenner Nordvest" : RIVAL_TEAM.name } : { id: `team-${n % 18}`, name: `Hold ${n % 18}` };
+    const team = own ? { ...TEST_TEAM } : n % 3 === 0 ? { ...RIVAL_TEAM, name: scene.longName ? "Konfederationen af Cykelvenner Nordvest" : RIVAL_TEAM.name } : { id: `team-${n % 18}`, name: `Hold ${n % 18}` };
     const names = own && scene.longName && n === mine[0] ? LONG : { firstname: FIRST[n % FIRST.length], lastname: `${LAST[n % LAST.length]}${n > 10 ? ` ${String.fromCharCode(65 + (n % 26))}` : ""}` };
+    if (scene.fullNames) {
+      const [firstname, lastname] = FULL_NAMES[n % FULL_NAMES.length];
+      Object.assign(names, { firstname, lastname });
+      if (!own) team.name = FULL_TEAMS[n % FULL_TEAMS.length];
+    }
     return { id: `r-${n}`, ...names, nationality_code: NATIONS[n % NATIONS.length], team: { id: team.id, name: team.name } };
   };
   const field = Array.from({ length: FINISHERS }, (_, i) => rider(i + 1, mine.includes(i + 1)));
@@ -49,9 +67,9 @@ function build(scene: StageListScene) {
     id: `${type}-${r.id}`, race_id: RACE_ID, stage_number: 1, result_type: type, rank: i + 1, rider_id: r.id,
     rider_name: `${r.firstname} ${r.lastname}`, team_id: r.team.id, team_name: r.team.name,
     finish_time: i === 0 ? "4:02:10" : mmss(Math.floor(i / 4) * 9), points_earned: i < 25 ? Math.max(1, 60 - i * 2) : 0,
-    prize_money: 0, in_breakaway: false, breakaway_caught: false, rider: r,
+    prize_money: 0, in_breakaway: !!scene.flags?.includes(i + 1), breakaway_caught: false, rider: r,
   });
-  const team = (id: string, name: string, i: number) => ({ id: `team-${id}`, race_id: RACE_ID, stage_number: 1, result_type: "team", rank: i + 1, rider_id: null, rider_name: null, team_id: id, team_name: name, finish_time: null, points_earned: 0, prize_money: 0, rider: null, team: { id, name } });
+  const team = (id: string, name: string, i: number) => ({ id: `team-${id}`, race_id: RACE_ID, stage_number: 1, result_type: "team", rank: i + 1, rider_id: null, rider_name: null, team_id: id, team_name: name, finish_time: scene.teamPoints ? (i ? "+0:12" : "12:06:30") : null, points_earned: scene.teamPoints ? 120 - i : 0, prize_money: 0, rider: null, team: { id, name } });
   const types = scene.gcOnly ? ["gc"] : ["stage", "gc"];
   const results = [
     ...types.flatMap((type) => field.map((r, i) => row(type, r, i))),
@@ -83,20 +101,22 @@ export async function openStageResults(page: Page, scene: StageListScene) {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.clock.setFixedTime(new Date("2026-11-18T16:00:00Z"));
-  await page.route("**/api/feature-flags", (route) => json(route, { flags: { race_page_v6: true, rider_why_button: true } }));
+  await page.route("**/api/feature-flags", (route) => json(route, { flags: { race_page_v6: true, rider_why_button: true, rider_hover_card: !!scene.fullNames } }));
   await page.route("**/api/me/spoiler-shield?**", (route) => json(route, {
     enabled: true, settings: { shieldAll: false, openFinishedIn: "results" }, race: { shield: !!scene.shield, openedStages: [] },
   }));
   await page.route("**/rest/v1/races**", (route) => json(route, route.request().headers().accept?.includes("vnd.pgrst.object") ? race : [race]));
   await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, Array.from({ length: race.stages }, (_, i) => ({ ...PROFILE, stage_number: i + 1 }))));
   await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
-  await page.route("**/rest/v1/race_stage_moments**", (route) => json(route, []));
+  await page.route("**/rest/v1/race_stage_moments**", (route) => json(route, scene.tags
+    ? [["tag_helper_sacrifice", {}], ["tag_perfect_peak", {}], ["dayform_line", { band: -3 }]].map(([moment_key, params], i) => ({ id: `m-${i}`, race_id: RACE_ID, stage_number: 1, moment_key, rider_ids: [`r-${scene.mine?.[0]}`], team_ids: [TEST_TEAM.id], params }))
+    : []));
   await page.route("**/rest/v1/race_stage_passages**", (route) => json(route, []));
   await page.route("**/rest/v1/race_incidents**", (route) => json(route, incidents));
   await page.route("**/rest/v1/race_results**", raceResultsRoute(results));
-  await page.route(`**/api/races/${RACE_ID}/timeline**`, (route) => (scene.storyFails
+  await page.route(`**/api/races/${RACE_ID}/timeline**`, async (route) => { await scene.holdStory; return (scene.storyFails
     ? route.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "{}" })
-    : json(route, { timeline_version: 1, stage_number: 1, created_at: "2026-11-18T14:00:00Z", events, story: null })));
+    : json(route, { timeline_version: 1, stage_number: 1, created_at: "2026-11-18T14:00:00Z", events, story: null })); });
   await login(page);
   await page.addInitScript((lang) => localStorage.setItem("cz_lang", lang), scene.lang ?? "da");
   await page.goto(`/races/${RACE_ID}?tab=${scene.tab ?? "results"}&stage=1`);

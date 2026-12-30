@@ -9,6 +9,8 @@
 import { isAutoPrizeEnabled } from "./autoPrizeFlag.js";
 import { paySeasonPrizesToDate } from "./prizePayoutEngine.js";
 import { payRaceDaySponsorsToDate } from "./sponsorRaceDayIncome.js";
+import { renewOutdatedSponsorContracts } from "./sponsorContractsService.js";
+import { captureException } from "./sentry.js";
 import { chargeRaceDayTravelStaffToDate } from "./upkeepPerRaceDay.ts";
 import { FINANCE_ACTOR_TYPE } from "./economyConstants.js";
 
@@ -18,13 +20,24 @@ export async function runAutoPrizeSweep({
   payFn = paySeasonPrizesToDate,
   sponsorFn = payRaceDaySponsorsToDate,
   travelStaffFn = chargeRaceDayTravelStaffToDate,
+  renewSponsorsFn = renewOutdatedSponsorContracts,
+  now = new Date(),
 } = {}) {
   if (!(await isEnabled(supabase))) return { paid: 0, skipped: "flag_off" };
 
   const { data: season, error } = await supabase
-    .from("seasons").select("id").eq("status", "active").maybeSingle();
+    .from("seasons").select("id, number").eq("status", "active").maybeSingle();
   if (error) throw new Error(`seasons: ${error.message}`);
   if (!season) return { paid: 0, skipped: "no_active_season" };
+
+  // #3316: hold, som skiftets fornyelse ikke nåede, får deres aftale, FØR løbene gøres op.
+  // En fejl her må ikke holde de andre holds penge tilbage; næste kørsel prøver igen.
+  try {
+    await renewSponsorsFn({ supabase, seasonNumber: season.number, now });
+  } catch (renewError) {
+    console.error("[auto-prize] sponsor catch-up failed (non-fatal):", renewError?.message || renewError);
+    captureException(renewError, { tags: { flow: "sponsor-catch-up", stage: "sweep" } });
+  }
 
   const result = await payFn(season.id, null, supabase, { actorType: FINANCE_ACTOR_TYPE.SYSTEM });
 

@@ -56,6 +56,7 @@ import {
   withJerseyHunt7855,
   JERSEY_HUNT_TASKS,
 } from "./StagePlanModel.ts";
+import { ownRaceLines5574, recapWithOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
 import type { JerseyHuntTask, StagePlanLeg, StagePlanRecapItem, StagePlanRole, StagePlanRoute, StagePlanTask, StagePlanTrigger } from "./StagePlanModel.ts";
 
 type TFn = { (key: string): string; (key: string, opts: Record<string, unknown>): string };
@@ -175,9 +176,9 @@ const OUTCOME_MARK = {
 } as const;
 
 /** Efter etapen: hvad rytteren faktisk gjorde i hvert led. */
-function PlanRecap({ t, legs, route, events, riderId, rank = null, leader = null, crossCheck = false }: { t: TFn; legs: StagePlanLeg[]; route: StagePlanRoute; events: TimelineEvent[]; riderId: string; rank?: number | null; leader?: PlanRider | null; crossCheck?: boolean }) {
+function PlanRecap({ t, legs, route, events, riderId, rank = null, leader = null, crossCheck = false, ownFromKm = null }: { ownFromKm?: number | null; t: TFn; legs: StagePlanLeg[]; route: StagePlanRoute; events: TimelineEvent[]; riderId: string; rank?: number | null; leader?: PlanRider | null; crossCheck?: boolean }) {
   // #7636 (kontakten stage_plan_dropped_front_7635): krydstjek mod rytterens gruppe i filmen.
-  const items = stagePlanRecap(legs, events, riderId, crossCheck ? { inFrontOrFieldAt: (km) => riderInFrontOrFieldAt(events as SplitTimelineEvent[], riderId, km) } : {});
+  const items = recapWithOwnRace5574(stagePlanRecap(legs, events, riderId, crossCheck ? { inFrontOrFieldAt: (km) => riderInFrontOrFieldAt(events as SplitTimelineEvent[], riderId, km) } : {}), ownFromKm);
   // #7706: markeringen er udfaldet, ikke om leddet blev koert. Uden gruppe-gab svarer filmen ikke.
   const film = events as SplitTimelineEvent[];
   const withLeader = leader?.name
@@ -381,6 +382,7 @@ export default function StagePlanBoard({
   stageCompleted,
   saving,
   teamHasSprintCaptain,
+  captainBunchSprint9895 = false,
   jerseyHunt7855 = false,
   renderRoleCell,
   rolePickerFor,
@@ -403,6 +405,8 @@ export default function StagePlanBoard({
   stageCompleted: boolean;
   saving: boolean;
   teamHasSprintCaptain: boolean;
+  /** #9895: løbet kører med reglen for kaptajnen i massespurten. */
+  captainBunchSprint9895?: boolean;
   /** #7855: troejejagtens opgaver kan vaelges i dette loeb (serverens jersey_hunt_7855). */
   jerseyHunt7855?: boolean;
   renderRoleCell: (rider: PlanRider, options?: { mobile?: boolean }) => React.ReactNode;
@@ -440,7 +444,7 @@ export default function StagePlanBoard({
   const timeTrial = route.profile_type === "itt" || route.profile_type === "itt_hilly" || route.profile_type === "ttt";
 
   // #5982: luksushjaelperens forslag er hans standardplan (den motoren koerer uden en gemt plan).
-  const suggestionFor = (rider: PlanRider) => suggestStagePlan({ role: planRole(roleFor(rider)), route, teamHasSprintCaptain, luxuryHelper: isLuxuryHelperRole(roleFor(rider)) });
+  const suggestionFor = (rider: PlanRider) => suggestStagePlan({ role: planRole(roleFor(rider)), route, teamHasSprintCaptain, luxuryHelper: isLuxuryHelperRole(roleFor(rider)), captainBunchSprint: captainBunchSprint9895 });
   const editable = (rider: PlanRider) => !stageLocked && !rider.abandoned && !timeTrial;
   const missing = riders.filter((r) => editable(r) && !planByRider.get(r.rider_id));
 
@@ -481,6 +485,11 @@ export default function StagePlanBoard({
     return null;
   }
 
+  // #5574: hvad der skete med ordren "Hvis kaptajnen er sat". Uden hændelsen (reglen er slukket) står der intet.
+  const nameOfRider = (id: string) => riders.find((r) => r.rider_id === id)?.name ?? null;
+  const ownRaceOf = (rider: PlanRider) => ownRaceLines5574(stageCompleted ? events : null, rider.rider_id, nameOfRider, Boolean(planByRider.get(rider.rider_id)));
+  const ownRaceNote = (rider: PlanRider) => ownRaceOf(rider).lines.map((line, i) => <p key={i} data-own-race className="mt-1 text-xs text-cz-2 tabular-nums">{t(line.key, line.params)}</p>);
+
   function renderPlanCell(rider: PlanRider, { compact = false }: { compact?: boolean } = {}) {
     const legs = planByRider.get(rider.rider_id);
     const role = planRole(roleFor(rider));
@@ -499,7 +508,8 @@ export default function StagePlanBoard({
       const ranWithoutHunt = events.some((e) => e.type === "stage_plan_hunt_fallback" && e.params?.rider_id === rider.rider_id);
       return (
         <>
-          <PlanRecap t={t} legs={ranWithoutHunt ? planWithoutJerseyHunt(legs) : legs} route={route} events={events} riderId={rider.rider_id} rank={ranks.get(rider.rider_id) ?? null} leader={teamLeaderFor(rider)} crossCheck={crossCheck7636} />
+          <PlanRecap t={t} legs={ranWithoutHunt ? planWithoutJerseyHunt(legs) : legs} route={route} events={events} riderId={rider.rider_id} rank={ranks.get(rider.rider_id) ?? null} leader={teamLeaderFor(rider)} crossCheck={crossCheck7636} ownFromKm={ownRaceOf(rider).ownFromKm} />
+          {ownRaceNote(rider)}
           {ranWithoutHunt && <p className="mt-1 text-3xs text-cz-3">{t("stagePlan.huntOffNote")}</p>}
         </>
       );
@@ -526,10 +536,13 @@ export default function StagePlanBoard({
     }
     if (stageLocked) {
       return (
-        <span className="inline-flex items-center gap-1 text-3xs text-cz-3">
-          <LockIcon size={11} aria-hidden="true" />
-          {noPlanText(rider, stageCompleted)}
-        </span>
+        <>
+          <span className="inline-flex items-center gap-1 text-3xs text-cz-3">
+            <LockIcon size={11} aria-hidden="true" />
+            {noPlanText(rider, stageCompleted)}
+          </span>
+          {ownRaceNote(rider)}
+        </>
       );
     }
     const suggestion = suggestionFor(rider);

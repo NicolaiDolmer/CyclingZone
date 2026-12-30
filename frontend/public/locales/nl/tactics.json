@@ -80,6 +80,12 @@
     "nothingAfter": "Na deze taak kan geen andere taak meer komen.",
     "tryBreak": "Vlucht proberen",
     "sprintTrain": "Sprinttrein",
+    "rolePlan": "Zijn oude taak past niet bij deze rol. Hij krijgt het voorgestelde plan van de rol.",
+    "rolePlanStages": "Zijn oude taak past niet bij deze rol. Hij krijgt het voorgestelde plan van de rol. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
+    "roleBreakOff": "Zijn opdracht voor de vlucht past niet bij deze rol en staat uit.",
+    "roleBreakOffStages": "Zijn opdracht voor de vlucht past niet bij deze rol en staat uit. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
+    "roleLeadoutOff": "Zijn opdracht voor de sprinttrein past niet bij deze rol en staat uit.",
+    "roleLeadoutOffStages": "Zijn opdracht voor de sprinttrein past niet bij deze rol en staat uit. {count, plural, one {Etappe {stages}} other {Etappes {stages}}}.",
     "notForRole": "Niet voor deze rol.",
     "noSprintCaptain": "Geen renner heeft de rol Sprinter.",
     "trainAfterBreak": "Een renner in de vlucht kan de sprint niet aantrekken.",
@@ -87,7 +93,8 @@
     "quickInvalidPlan": "Deze keuze maakt het ritplan ongeldig.",
     "trainSelf": "Hij is de sprinter.",
     "noRoadOrders": "Geen wegorders in een tijdrit.",
-    "followTeam": "Teamplan volgen"
+    "followTeam": "Teamplan volgen",
+    "followRole": "Zijn rol volgen"
   },
   "short": {
     "stay_sheltered": "Uit de wind",
@@ -144,7 +151,9 @@
     "sort": "Klik op een kolom om te sorteren. Een vergrendelde renner houdt zijn plan als je het teamplan wijzigt."
   },
   "footer": {
-    "notSavedLine": "Doe je niets, dan rijden ze precies zo"
+    "notSavedLine": "Doe je niets, dan rijden ze precies zo",
+    "lastSavedLine": "Doe je niets, dan rijden ze je laatst opgeslagen tactiek",
+    "byRoleLine": "Doe je niets, dan rijden ze volgens hun rol"
   },
   "rideInCaptainWarning": "Hij laat het lopen in de finale en kan tijd verliezen in het klassement.",
   "hero": {
@@ -193,6 +202,15 @@
     "close": "Sluiten",
     "blocked": "Past niet in de volgorde van zijn plan in deze etappe"
   },
+  "ifCaptain5574": {
+    "label": "Als de kopman gelost is",
+    "follow": "Volg het plan",
+    "own": "Rijd je eigen koers",
+    "today": "Eigen koers als de kopman gelost is",
+    "allAlone": "Alle knechten rijden hun eigen koers als de kopman gelost is. Dan is de kopman alleen.",
+    "off": "\"Als de kopman gelost is\" geldt niet in deze koers.",
+    "noLeader": "De ploeg heeft in deze etappe geen kopman en geen Sprinter, dus de keuze maakt geen verschil."
+  },
   "when7417": {
     "button": "Kies wanneer",
     "aria": "Kies wanneer: {part}, {name}",
@@ -200,5 +218,42 @@
     "category": "Categorie {category}",
     "km": "km {km}",
     "noRoom": "Dan verdwijnt de taak ertussen."
+  },
+  "undo": {
+    "all": {
+      "team": "Alles terug naar plan",
+      "role": "Alles terug naar rol",
+      "mixed": "Alle keuzes wissen",
+      "normal": "Alles op Normaal"
+    },
+    "allShort": {
+      "team": "Alles terug naar plan",
+      "role": "Alles terug naar rol",
+      "mixed": "Keuzes wissen",
+      "normal": "Alles op Normaal"
+    },
+    "done": {
+      "team": "{count, plural, one {# renner terug naar het teamplan} other {# renners terug naar het teamplan}}",
+      "role": "{count, plural, one {# renner terug naar zijn rol} other {# renners terug naar hun rol}}",
+      "mixed": "{count, plural, one {Keuze gewist voor # renner} other {Keuzes gewist voor # renners}}",
+      "normal": "{count, plural, one {# renner op Normaal} other {# renners op Normaal}}"
+    },
+    "doneShort": "{count} teruggezet",
+    "kept": "{count, plural, one {# met eigen orders} other {# met eigen orders}}",
+    "keptShort": "{count, plural, one {# eigen orders} other {# eigen orders}}",
+    "scopeMany": "{count} etappes",
+    "discardedMany": "Wijzigingen gewist: {count} etappes",
+    "undo": "Ongedaan maken",
+    "discard": "Wissen",
+    "discardTactics": "Tactiekwijzigingen wissen",
+    "discarded": "{count, plural, one {Wijzigingen gewist: etappe {stages}} other {Wijzigingen gewist: etappes {stages}}}",
+    "discardedOneDay": "Wijzigingen gewist",
+    "again": {
+      "own": "Druk nog eens om zijn eigen orders terug te halen",
+      "team": "Druk nog eens om het teamplan te volgen",
+      "role": "Druk nog eens om op zijn rol te rijden",
+      "normal": "Druk nog eens om naar Normaal te gaan"
+    },
+    "scope": "{count, plural, one {Etappe {stages}} other {Etappes {stages}}}"
   }
 }

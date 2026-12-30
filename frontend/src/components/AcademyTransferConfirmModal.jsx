@@ -68,6 +68,7 @@ export function AcademyTransferConfirmModal({
   onSelectSquad,        // (squad) => void
   currentSquad = null,  // rytterens nuværende trup (til undertitlen)
   seasonAge = null,     // til undertitlen og "Natural squad at age N"
+  unavailable = false,  // #9369: pladserne kendes ikke: vis "-", aldrig "0", og lad intet kunne vælges
   loading = false,      // pladser/nuværende trup hentes stadig
   error = null,         // backendens afvisning, vist i dialogen (den forbliver åben)
   onCancel,
@@ -132,7 +133,7 @@ export function AcademyTransferConfirmModal({
     ? t("academy:moveSquad.title", { name: riderName || t("academy:moveSquad.fallbackRider") })
     : t("academy:transferModal.promoteTitle");
 
-  const confirmLabel = busy || salaryLoading || loading
+  const confirmLabel = busy || (salaryLoading && !unavailable) || loading
     ? t("common:actions.loadingShort")
     : hasPicker
       ? (selectedSquad ? t(`academy:moveSquad.confirm.${selectedSquad}`) : t("academy:moveSquad.confirmNone"))
@@ -213,14 +214,14 @@ export function AcademyTransferConfirmModal({
                     data-testid={`move-squad-row-${row.squad}`}
                     data-state={row.state}
                     className={`flex items-center gap-3 rounded-cz border bg-cz-subtle px-3 py-2.5 transition-colors ${ringClass}
-                      ${selectable ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}
+                      ${selectable && !unavailable ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}
                   >
                     <input
                       type="radio"
                       name="move-squad-target"
                       value={row.squad}
                       checked={checked}
-                      disabled={!selectable || loading}
+                      disabled={!selectable || loading || unavailable}
                       onChange={() => onSelectSquad?.(row.squad)}
                       className={`h-4 w-4 shrink-0 ${row.squad === "senior" ? "accent-cz-accent" : "accent-cz-warning"}`}
                     />
@@ -229,7 +230,7 @@ export function AcademyTransferConfirmModal({
                       <span className={`block text-xs ${blocked ? "text-cz-danger" : "text-cz-3"}`}>{rowHint(row)}</span>
                     </span>
                     <span className="shrink-0 font-mono text-xs tabular-nums text-cz-2">
-                      {loading ? "..." : placesText(row.used, row.max)}
+                      {loading ? "..." : unavailable ? "-" : placesText(row.used, row.max)}
                     </span>
                   </label>
                 );
