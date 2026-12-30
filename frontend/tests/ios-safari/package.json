@@ -1,0 +1,13 @@
+{
+  "name": "cycling-zone-ios-safari",
+  "private": true,
+  "description": "Kun natproeven i rigtig Safari (#10064). Egen lockfil, saa Appium aldrig ligger i spillets afhaengigheder.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
+  "dependencies": {
+    "appium": "4.1.0",
+    "appium-xcuitest-driver": "13.11.2"
+  }
+}
