@@ -79,9 +79,11 @@ export function holdTuning6912(parts: HoldParts6912): Tuning {
 export const OWN_STANCE_6912_PARAM = "own_stance_6912";
 
 /** Hook-kontekstens felt: kun s5_profiles_v3 med kontakten paa en bjergprofil. Tomt objekt = uaendret. */
-export function breakawayHold6912For(input: Pick<StageInput, "rules_revision" | "breakaway_hold_6912" | "route" | "gc_context" | "squad">): { breakawayHold6912?: HoldParts6912 } {
+export function breakawayHold6912For(input: Pick<StageInput, "rules_revision" | "breakaway_hold_6912" | "route" | "gc_context" | "squad" | "late_catch_6912">): { breakawayHold6912?: HoldParts6912 } {
   const value = input.breakaway_hold_6912;
   if (!value || !isS5ProfilesV3OrLater(input.rules_revision) || !breakawayHold6912Profile(input.route.profile_type)) return {};
+  // Ejer 28/12: endagsloeb beholder jagten som i dag, til de er maalt for sig.
+  if (input.late_catch_6912 && !assessesChase6912(input.gc_context)) return {};
   if (value !== true) return { breakawayHold6912: value };
   const limits = YOUTH_LIMITS_6912[input.squad ?? "senior"];
   return { breakawayHold6912: { ...ALL_PARTS, assess: assessesChase6912(input.gc_context), ...(limits ? { limits } : {}) } };
@@ -228,6 +230,7 @@ export function assignChase6912<T extends StanceOrder>(input: {
   workOf: (riderId: string) => number;
   state: HoldState6912 | undefined;
   fromKm: number;
+  onlyWithReason?: boolean; // ejer 28/12: uden en ordre jager kun hold med en grund, ogsaa naar der saa er faa om det
 }, t: Tuning = BREAKAWAY_HOLD_6912_TUNING): T[] {
   if (input.harmless) return [...input.orders];
   const squads = squadsIn(input.chaseGroupRiderIds, input.entrants, input.riders);
@@ -242,6 +245,7 @@ export function assignChase6912<T extends StanceOrder>(input: {
   const interest = input.interestByTeam();
   const candidates = input.orders
     .filter((o) => o.auto_chase_6912 === true && !ahead(o.team_id) && !input.reactingTeamIds.has(o.team_id)
+      && (input.onlyWithReason !== true || (interest.get(o.team_id) ?? 0) > 0)
       && !((input.state?.chases?.[o.team_id]?.rest_until_km ?? -Infinity) > input.fromKm)
       && workers(o.team_id).some((id) => freshnessOf(input.riders[id]) >= t.minFreshness))
     .sort((a, b) => (interest.get(b.team_id) ?? 0) - (interest.get(a.team_id) ?? 0) || compareIds(a.team_id, b.team_id));
@@ -410,10 +414,10 @@ export function dayBreakaway6912(groups: readonly RaceGroup[]): RaceGroup | null
  * i enhver gruppe der er taettere paa dem end paa favoritterne. Dem ville jagten hente foerst. Er han taettere paa
  * favoritterne, er han sat af, og holdet maa koere igen. Er udbruddet selv koert forbi af favoritterne, er ingen foran.
  */
-export function aheadGroups6912(front: RaceGroup, groups: readonly RaceGroup[], favourites: readonly Ranked[]): RaceGroup[] {
+export function aheadGroups6912(front: RaceGroup, groups: readonly RaceGroup[], favourites: readonly Ranked[], nearlyCaughtSeconds = Infinity): RaceGroup[] {
   const behind = favouriteGroup6912(groups, favourites)?.gap_seconds ?? front.gap_seconds;
   if (front.gap_seconds > behind) return [];
-  return groups.filter((g) => g.id === front.id || g.gap_seconds - front.gap_seconds < behind - g.gap_seconds);
+  return groups.filter((g) => g.id === front.id || g.gap_seconds - front.gap_seconds < behind - g.gap_seconds || behind - g.gap_seconds > nearlyCaughtSeconds);
 }
 
 /**

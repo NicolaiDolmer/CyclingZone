@@ -140,16 +140,16 @@
     },
     "boardPlanExpired": {
       "title": "Bestyrelsesplan udløbet",
-      "message": "{headline}. {summary} Tilfredshed: {satisfaction}%. Forhandl en ny plan med bestyrelsen."
+      "message": "Tilfredshed: {satisfaction}%. Forhandl en ny plan med bestyrelsen."
     },
     "boardMidReview": {
       "title": "Halvvejsevaluering",
-      "message": "Halvvejsevaluering: {midMsg} {summary} Tilfredshed: {satisfaction}%."
+      "message": "Halvvejsevaluering: {midMsg} Tilfredshed: {satisfaction}%."
     },
     "boardSeasonReport": {
       "title": "Sæsonrapport",
-      "messageGain": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. {summary} Tilfredshed: {satisfaction}% (+{delta}).",
-      "messageLoss": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. {summary} Tilfredshed: {satisfaction}% ({delta})."
+      "messageGain": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. Tilfredshed: {satisfaction}% (+{delta}).",
+      "messageLoss": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. Tilfredshed: {satisfaction}% ({delta})."
     },
     "boardMidMessage": {
       "good": "Bestyrelsen er tilfreds med din fremgang.",
@@ -158,8 +158,20 @@
     },
     "boardChairmanReplaced": {
       "title": "Bestyrelsen har valgt en ny formand",
-      "message": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanLabel} overtager. Forvent ny tone i de kommende forhandlinger.",
-      "messageWithName": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanName}, klubbens nye {chairmanLabel}, overtager. Forvent ny tone i de kommende forhandlinger."
+      "message": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. Forvent ny tone i de kommende forhandlinger.",
+      "messageWithName": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanName} overtager. Forvent ny tone i de kommende forhandlinger.",
+      "messageWithRole": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanName} ({chairmanLabel}) overtager. Forvent ny tone i de kommende forhandlinger."
+    },
+    "boardArchetype": {
+      "sponsoraten": "Sponsoraten",
+      "traditionalisten": "Traditionalisten",
+      "talentspejderen": "Talentspejderen",
+      "resultatjaegeren": "Resultatjægeren",
+      "pragmatikeren": "Pragmatikeren",
+      "ungdomsidealisten": "Ungdoms-idealisten",
+      "nationalist_purist": "Nationalist-purist",
+      "klassiker_purist": "Klassiker-purist",
+      "gc_elsker": "GC-elsker"
     },
     "boardForcedListing": {
       "title": "Bestyrelsen kræver salg",

@@ -338,6 +338,28 @@ test("#6097 buildV4StageInput: kun orders_gc_v2 giver AI-holdet et udbrudsforsø
   assert.deepEqual(tryBreak(buildV4StageInput(args)), []);
 });
 
+test("#6912 + #7884 buildV4StageInput: hver kontakt tager sine nye regler med, og slukket er input som foer", async () => {
+  const [entrants, route, orders] = await Promise.all([
+    import("./engine/v4/adapters/entrantAdapter.ts"), import("./engine/v4/adapters/routeAdapter.ts"), import("./engine/v4/orders/teamOrdersAdapter.ts"),
+  ]);
+  const modules = { entrants, route, orders, tuning: { RACE_V4_TUNING: {} } };
+  const field = Array.from({ length: 30 }, (_, i) => ({ rider_id: `o${i}`, team_id: `t${i % 5}`, race_role: "helper", abilities: { climbing: 30 + i, sprint: 10 }, fatigue: 0 }));
+  const hilly = { stage_number: 1, profile_type: "hilly", finale_type: "reduced_sprint", distance_km: 180 };
+  const teamOrderRows = [{ team_id: "t1", stage_number: 1, breakaway_stance: "chase", riders: [] }];
+  const build = (flags, rulesRevision = "s5_profiles_v3") => buildV4StageInput({
+    modules, entrants: field, stageProfile: hilly, seedString: "race:6912:1", stageNumber: 1, isStageRace: true, raceStages: [hilly], teamOrderRows, rulesRevision, ...flags,
+  });
+  const keys = ["breakaway_hold_6912", "late_catch_6912", "long_attack_7884", "attack_energy_7884"];
+  const set = (input) => keys.filter((k) => k in input).map((k) => [k, input[k]]);
+  assert.deepEqual(set(build({})), []);
+  assert.deepEqual(set(build({ breakawayHold6912: true })), [["breakaway_hold_6912", true], ["late_catch_6912", true]]);
+  assert.deepEqual(set(build({ longAttack7884: true })), [["long_attack_7884", true], ["attack_energy_7884", true]]);
+  assert.deepEqual(set(build({ breakawayHold6912: true, longAttack7884: true }, "s5_profiles_v2")), []);
+  // Managerens Jag er hans eget valg paa alle slags etaper, ikke kun paa bjerg.
+  const own = (input) => JSON.stringify(input.orders.find((o) => o.team_id === "t1" && o.kind === "team_tactics").params);
+  assert.notEqual(own(build({ breakawayHold6912: true })), own(build({})));
+});
+
 // ── 3. Determinisme (rigtig motor) ─────────────────────────────────────────
 
 test("#3855 determinisme: samme etape kørt to gange giver byte-identiske rækker", async () => {
