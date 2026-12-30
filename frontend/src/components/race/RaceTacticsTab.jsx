@@ -1138,7 +1138,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const fallbackErrorKey = choicesKept ? "intention.errors.generic" : "tacticsOrders.saveError";
   const saveErrorText = () => t(menuReason || (!choicesKept && genericError) ? fallbackErrorKey : [`intention.errors.${errorKey}`, fallbackErrorKey]);
   const saveReason = reloadFailed ? t("racePage.tactics.loadError")
-    : status === "partial" && errorKey && !menuReason && !genericError && i18n.exists(`races:intention.errors.${errorKey}`) ? t(`intention.errors.${errorKey}`) : null;
+    : status === "partial" && errorKey && !menuReason && i18n.exists(`races:intention.errors.${errorKey}`) ? t(genericError ? "tacticsOrders.saveError" : `intention.errors.${errorKey}`) : null;
   /** På en låst etape er statuslinjen væk: grunden til, at gemmet ikke lykkedes, står ved låsen. */
   const lockedReason = status === "error" && errorKey ? (reloadFailed ? t("racePage.tactics.loadError") : saveErrorText()) : saveReason;
 
@@ -2478,7 +2478,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             )}
             {(status === "partial" || status === "conflict") && saveOutcome && (
               <TacticsSaveStatus t={t} parts={saveOutcome.parts} conflict={status === "conflict"} busy={saving} onLoadNew={loadNewAfterConflict} onKeepMine={keepMine}
-                 reason={saveReason} choicesKept={choicesKept} />
+                reason={saveReason} choicesKept={choicesKept} />
             )}
             {status === "idle" && reloadFailed && <p className="text-xs text-cz-danger">{t("racePage.tactics.loadError")}</p>}
             {status === "saved" && <p className="text-xs text-cz-success">{t("intention.saved")}</p>}

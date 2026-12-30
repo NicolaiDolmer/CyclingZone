@@ -64,7 +64,7 @@ export default function TacticsSaveStatus({
         })}
       </ul>
       {reason && <p className="text-3xs text-cz-danger">{reason}</p>}
-      {choicesKept && <p className="text-3xs text-cz-3">
+      {(conflict || choicesKept) && <p className="text-3xs text-cz-3">
         {t(conflict ? "racePage.tactics.saveStatus.conflictNote" : "racePage.tactics.saveStatus.keptNote")}
       </p>}
       {conflict && (
