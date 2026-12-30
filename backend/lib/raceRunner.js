@@ -490,7 +490,7 @@ export function v4HillySelection8799Arg(v4Engine, rulesRevision) {
   return v4Engine?.hillySelection8799 === true && isS5ProfilesV3OrLater(rulesRevision) ? { hillySelection8799: true } : {};
 }
 
-/** #6912: udbrudsreglerne paa bjerg (flag breakaway_hold_6912), kun et loeb stemplet ved sin foerste etape. */
+/** #6912: udbrudsreglerne i etapeloeb, og holdreglerne paa bjerg (flag breakaway_hold_6912), kun et loeb stemplet ved sin foerste etape. */
 export function v4BreakawayHold6912Arg(v4Engine, rulesRevision) {
   return v4Engine?.breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision) ? { breakawayHold6912: true } : {};
 }

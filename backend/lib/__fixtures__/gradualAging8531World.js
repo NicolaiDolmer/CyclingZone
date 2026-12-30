@@ -6,6 +6,7 @@ import { developRidersForSeason, LAUNCH_REFERENCE_YEAR } from "../riderProgressi
 import { openPglite, openPgliteDump, openServer, source, transport as trainingTransport } from "./trainingRaceSlot9248Schema.js";
 
 export const AGING_MIGRATION = "2026-12-22-8531-gradual-aging.sql";
+const EMPTY_GROUPS_MIGRATION = "2026-12-29-8531-aging-empty-groups.sql";
 export const AGING_FLAG = "gradual_aging_8531";
 const BASE = [
   "2026-07-20-rider-development-atomic-rpc.sql",
@@ -19,7 +20,7 @@ const BASE = [
 /** Bygger kaeden videre. `aging: false` er databasen, som den er paa main. */
 async function extend(db, { aging }) {
   await db.exec("CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT 'service_role'::text $$");
-  for (const name of aging ? [...BASE, AGING_MIGRATION] : BASE) {
+  for (const name of aging ? [...BASE, AGING_MIGRATION, EMPTY_GROUPS_MIGRATION] : BASE) {
     try { await db.exec(await source(name)); } catch (error) { throw new Error(`${name}: ${error.message}`, { cause: error }); }
   }
   return db;

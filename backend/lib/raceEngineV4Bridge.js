@@ -691,7 +691,7 @@ export function buildV4StageInput({
       // legacy/orders_gc_v1 faar et uaendret kontekst-objekt.
       ...(isOrdersGcV2OrLater(rulesRevision) ? { rules_revision: rulesRevision } : {}),
       // #6912 (KUN s5_profiles_v3 + kontakten, SLUKKET): adapteren markerer managerens eget valg.
-      ...(breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision) ? { breakaway_hold_6912: true } : {}),
+      ...(breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision) ? { breakaway_hold_6912: true, late_catch_6912: true } : {}),
       // #9895 (KUN s5_profiles_v3 + kontakten, SLUKKET): adapteren sender spillerens gemte indsats som ordre for spurten.
       ...(captainBunchSprint9895 === true && isS5ProfilesV3OrLater(rulesRevision) ? { captain_bunch_sprint_9895: true } : {}),
       // #5574 (KUN s5_profiles_v3 + kontakten, SLUKKET): adapteren sender hjaelpernes "Hvis kaptajnen er sat".
@@ -747,7 +747,8 @@ export function buildV4StageInput({
     // #8799 (KUN s5_profiles_v3, SLUKKET): dalens selektion (#7645) og afslutningen efter dagens haardhed (#8189); kun for et loeb stemplet til app_config hilly_selection_8799 ved foerste etape.
     if (hillySelection8799 === true && isS5ProfilesV3OrLater(rulesRevision)) input.hilly_selection_8799 = true;
     // #6912 (KUN s5_profiles_v3, SLUKKET): udbrudsreglerne paa bjerg; kun for et loeb stemplet til kontakten ved foerste etape.
-    if (breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision)) input.breakaway_hold_6912 = true;
+    // Samme kontakt (ejer 28/12): feltet holder udbruddet paa afstand og henter det sent i etapeloeb (mechanics/lateCatch6912.ts).
+    if (breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision)) Object.assign(input, { breakaway_hold_6912: true, late_catch_6912: true });
     // #9895 (KUN s5_profiles_v3, SLUKKET): kaptajnen i massespurten; kun for et etapeloeb stemplet til kontakten ved foerste etape.
     if (captainBunchSprint9895 === true && isS5ProfilesV3OrLater(rulesRevision)) input.captain_bunch_sprint_9895 = true;
     // #5574 (KUN s5_profiles_v3, SLUKKET): "Hvis kaptajnen er sat"; kun for et loeb stemplet til kontakten ved foerste etape.
@@ -759,7 +760,8 @@ export function buildV4StageInput({
     // #7855 (KUN s5_profiles_v3, SLUKKET): troejejagten i etapeplanen; kun for et loeb bundet til kontakten foer start.
     if (jerseyHunt7855 === true && isS5ProfilesV3OrLater(rulesRevision)) input.jersey_hunt_7855 = true;
     // #8828 (KUN s5_profiles_v3, SLUKKET): "Angrib paa"-stederne i etapeplanen; kun for et loeb stemplet til kontakten ved foerste etape.
-    if (longAttack7884 === true && isS5ProfilesV3OrLater(rulesRevision)) input.long_attack_7884 = true;
+    // Samme kontakt (ejer 28/12): prisen foelger rytterens niveau, feltets fart og hans kraefter (mechanics/longAttack7884.ts).
+    if (longAttack7884 === true && isS5ProfilesV3OrLater(rulesRevision)) Object.assign(input, { long_attack_7884: true, attack_energy_7884: true });
     // #7715 (KUN s5_profiles_v3, SLUKKET): hvem der er for traette til etapen; kun naar raceRunner har bundet kontakten til loebet.
     if (timeLimitFatigue7715 === true && isS5ProfilesV3OrLater(rulesRevision)) input.time_limit_fatigue_7715 = timeLimitFatigueSeverities7715({ riders: entrants, stageRow: stageProfile, revision: rulesRevision });
     if (dayForm6649 === true && isS5ProfilesV3OrLater(rulesRevision)) input.day_form_6649 = true;
