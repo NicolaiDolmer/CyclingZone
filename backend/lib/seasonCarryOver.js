@@ -137,6 +137,22 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     disposition: CARRY_OVER_DISPOSITION.PERSISTS,
     why: "Faste rytter-rolle-regler (always_captain m.fl.) er team+rider-scoped UDEN season_id og overlever skiftet af sig selv. Konsumeres kun via raceStrategy.normalizeStrategy, som allerede filtrerer mod rosterIds — en afgået rytters regel forsvinder automatisk ved læsning, uafhængigt af sæsonskiftet. Med i registret så nogen ikke fejlagtigt tilføjer season_id uden en COPY-handler.",
   },
+  {
+    table: "team_lineups",
+    disposition: CARRY_OVER_DISPOSITION.PERSISTS,
+    why: "#7880: den gemte startopstilling er hold+trup-scoped uden season_id og fortsætter uændret over skiftet.",
+  },
+  {
+    table: "team_lineup_slots",
+    disposition: CARRY_OVER_DISPOSITION.PERSISTS,
+    why: "#7880: pladserne i startopstillingen. En rytter, der ikke længere kan køre for truppen, bliver stående og vises med årsag, til spilleren vælger en ny.",
+  },
+
+  {
+    table: "team_never_pick",
+    disposition: CARRY_OVER_DISPOSITION.PERSISTS,
+    why: "#3374: rytterne, assistenten aldrig vælger, er hold+rytter-scoped uden season_id og fortsætter uændret over skiftet.",
+  },
 
   // ── Motor-output / ledgere (ingen manager-opsætning) ──────────────────────
   {
