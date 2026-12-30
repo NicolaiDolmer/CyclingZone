@@ -1,4 +1,6 @@
 {
+  "version": "7.775",
+  "date": "2026-12-30",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Op og Ned vises kun i ranglisten",
         "body": "Når du ser ligaen efter holdstyrke, er holdene ikke længere mærket Op eller Ned, for mærkerne følger point. Tophold under Resultater viser nu kun hold fra den division, du har valgt."
       },
-      "refs": [9958]
+      "refs": [
+        9958
+      ]
     }
   ]
 }
