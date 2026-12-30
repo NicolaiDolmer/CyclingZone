@@ -1,16 +1,20 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, Navigate } from "react-router";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import SeasonEndPage from "../../src/pages/SeasonEndPage.jsx";
 import seasonEnd from "../../public/locales/en/seasonEnd.json";
-import { createTestI18n } from "./support/i18n.ts";
+import seasonEndDa from "../../public/locales/da/seasonEnd.json";
+import seasonEndEs from "../../public/locales/es/seasonEnd.json";
+import standingsLocale from "../../public/locales/en/standings.json";
+import { createTestI18n, en } from "./support/i18n.ts";
 
 const secondGroup = { label: "Division 2 — B", pool_index: 1 };
 const firstGroup = { label: "Division 2 — A", pool_index: 0 };
 const finishedSeason = { id: "finished-season", status: "completed", number: 2 };
 const nextSeason = { id: "next-season", status: "active", number: 3 };
 const laterSeason = { id: "later-season", status: "upcoming", number: 4 };
+const calendarRace = { id: "race", name: "Calendar fixture", status: "scheduled", pool_race: { date_text: "1/1" } };
 
 function standing(id: string, rank: number | null, group: number | null, isAi = false) {
   return {
@@ -35,6 +39,7 @@ const data = vi.hoisted(() => ({
   nextStandings: [] as Standing[],
   seasons: [] as Season[],
   movementReads: [] as Query[],
+  standingError: false,
   nextError: false,
 }));
 
@@ -42,6 +47,7 @@ vi.mock("../../src/lib/supabase.ts", () => {
   function from(table: string) {
     let columns = "";
     let seasonId = "";
+    let teamId = "";
     const order: string[] = [];
 
     function response(fromIndex = 0, toIndex = 999) {
@@ -55,9 +61,12 @@ vi.mock("../../src/lib/supabase.ts", () => {
             error: null,
           };
         }
-        return { data: rows.slice(fromIndex, toIndex + 1), error: null };
+        if (data.standingError) return { data: null, error: new Error("Synthetic standings read failure") };
+        const sorted = [...rows].sort((a, b) => a.division - b.division || b.total_points - a.total_points || a.id.localeCompare(b.id));
+        return { data: sorted.slice(fromIndex, toIndex + 1), error: null };
       }
       if (table === "seasons") return { data: data.seasons, error: null };
+      if (table === "races") return { data: [calendarRace], error: null };
       return { data: [], error: null };
     }
 
@@ -65,13 +74,19 @@ vi.mock("../../src/lib/supabase.ts", () => {
       select(value: string) { columns = value; return this; },
       eq(field: string, value: string) {
         if (field === "season_id") seasonId = value;
+        if (field === "team_id") teamId = value;
         return this;
       },
       gt() { return this; },
+      in() { return this; },
       order(field: string) { order.push(field); return this; },
       range(start: number, end: number) { return Promise.resolve(response(start, end)); },
       maybeSingle() {
-        return Promise.resolve({ data: table === "teams" ? { id: "own", division: 1, name: "own" } : null, error: null });
+        if (table === "season_standings" && columns === "division" && seasonId === nextSeason.id) {
+          const row = data.nextStandings.find((row) => row.team_id === teamId);
+          return Promise.resolve({ data: row ? { division: row.division } : null, error: null });
+        }
+        return Promise.resolve({ data: table === "teams" ? { id: "own", division: 2, name: "own" } : null, error: null });
       },
       then(resolve: (result: ReturnType<typeof response>) => void) { resolve(response()); },
     };
@@ -108,17 +123,27 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function loadPage(rows: Standing[], options: { nextStandings?: Standing[]; nextError?: boolean } = {}) {
-  const { nextStandings, nextError = false } = options;
+async function loadPage(rows: Standing[], options: {
+  nextStandings?: Standing[];
+  nextError?: boolean;
+  standingError?: boolean;
+  language?: "en" | "es" | "da";
+  season?: Season;
+} = {}) {
+  const { nextStandings, nextError = false, standingError = false, language = "en", season = finishedSeason } = options;
   Object.assign(data, {
     standings: rows,
     nextStandings: nextStandings ?? [],
     nextError,
+    standingError,
     movementReads: [],
-    seasons: nextStandings ? [laterSeason, nextSeason, finishedSeason] : [finishedSeason],
+    seasons: nextStandings ? [laterSeason, nextSeason, season] : [season],
   });
   const i18n = createTestI18n();
-  i18n.addResourceBundle("en", "seasonEnd", seasonEnd);
+  const messages = { en: seasonEnd, es: seasonEndEs, da: seasonEndDa }[language];
+  i18n.addResourceBundle(language, "seasonEnd", messages);
+  i18n.addResourceBundle("en", "standings", standingsLocale);
+  if (language !== "en") await i18n.changeLanguage(language);
   render(
     <I18nextProvider i18n={i18n}>
       <MemoryRouter initialEntries={[nextStandings ? `/seasons/${finishedSeason.id}` : "/season-end"]}>
@@ -130,7 +155,7 @@ async function loadPage(rows: Standing[], options: { nextStandings?: Standing[];
       </MemoryRouter>
     </I18nextProvider>,
   );
-  await screen.findAllByRole("columnheader", { name: seasonEnd.table.rank });
+  if (!standingError) await screen.findAllByRole("columnheader", { name: messages.table.rank });
 }
 
 function standingsTables() {
@@ -183,14 +208,59 @@ it("uses the stored rank and its order with the computer team hidden", async () 
   expect(within(table).queryByText("computer")).toBeNull();
 });
 
-it("keeps a team without a group apart from the named group without inventing a rank", async () => {
-  await loadPage([standing("own", 1, 12), standing("no group", null, null)]);
+it("keeps a team without a group apart from the named group", async () => {
+  await loadPage([standing("own", 1, 12), standing("no group", 2, null)]);
   const tables = standingsTables();
   expect(tables).toHaveLength(2);
   expect(tables[0]).toHaveAccessibleName("Division 2 B");
   expect(tables[1]).toHaveAccessibleName("Division 2");
   const row = teamRow("no group", tables[1]);
-  expect(within(row).getAllByRole("cell")[0]).toBeEmptyDOMElement();
+  expect(within(row).getAllByRole("cell")[0]).toHaveTextContent(/^#2$/);
+});
+
+it("numbers an unranked group by points and keeps unknown ranks blank in ranked groups", async () => {
+  await loadPage([
+    { ...standing("follower", null, 12), total_points: 10 },
+    { ...standing("own", null, 12), total_points: 20 },
+    standing("unranked", null, 11),
+    standing("ranked", 2, 11),
+    standing("hidden leader", 1, null, true),
+    standing("ungrouped", null, null),
+  ], { season: { ...finishedSeason, status: "active" } });
+  const group = screen.getByRole("table", { name: "Division 2 B" });
+  const own = within(teamRow("own", group));
+  expect(own.getAllByRole("cell")[0]).toHaveTextContent(/^#1$/);
+  expect(own.getByTitle(en.common.leaderBadge)).toBeInTheDocument();
+  expect(within(teamRow("follower", group)).getAllByRole("cell")[0]).toHaveTextContent(/^#2$/);
+  const rankedGroup = screen.getByRole("table", { name: "Division 2 A" });
+  expect(within(teamRow("ranked", rankedGroup)).getAllByRole("cell")[0]).toHaveTextContent(/^#2$/);
+  expect(within(teamRow("unranked", rankedGroup)).getAllByRole("cell")[0]).toBeEmptyDOMElement();
+  expect(within(teamRow("ungrouped", screen.getByRole("table", { name: "Division 2" }))).getAllByRole("cell")[0]).toBeEmptyDOMElement();
+});
+
+it("keeps the calendar and honours visible when standings fail and restores standings on retry", async () => {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  await loadPage([standing("own", 1, 12)], { standingError: true });
+  expect(await screen.findByText(standingsLocale.loadError)).toBeInTheDocument();
+  expect(screen.getByText(calendarRace.name)).toBeInTheDocument();
+  expect(screen.getByText(/Rider fixture/)).toBeInTheDocument();
+  expect(await screen.findByText(seasonEnd.winners.stageKing.title)).toBeInTheDocument();
+  expect(screen.queryByText(seasonEnd.winners.prize.title)).toBeNull();
+  expect(screen.queryByText(seasonEnd.empty.title)).toBeNull();
+  expect(screen.queryByTestId("board-verdict")).toBeNull();
+  expect(screen.queryByRole("table", { name: "Division 2 B" })).toBeNull();
+
+  data.standingError = false;
+  fireEvent.click(screen.getByRole("button", { name: standingsLocale.retry }));
+  expect(screen.getByText(calendarRace.name)).toBeInTheDocument();
+  expect(await screen.findByRole("table", { name: "Division 2 B" })).toBeInTheDocument();
+  expect(await screen.findByTestId("board-verdict")).toBeInTheDocument();
+  consoleError.mockRestore();
+});
+
+it("translates the division heading and keeps the group letter in Spanish", async () => {
+  await loadPage([standing("own", 1, 12)], { language: "es" });
+  expect(screen.getByRole("table", { name: "Divisi\u00f3n 2 B" })).toBeInTheDocument();
 });
 
 it("omits movement marks and notes where the seasonal rules cannot be confirmed", async () => {
@@ -258,7 +328,7 @@ it.each([
 ])("omits movement when %s", async (_scenario, nextStandings) => {
   await loadPage([standing("own", 1, 12)], { nextStandings });
   expectNoMovement(teamRow("own", standingsTables()[0]));
-  expect(data.movementReads.map(query => query.seasonId)).toEqual([nextSeason.id]);
+  await waitFor(() => expect(data.movementReads.map(query => query.seasonId)).toEqual([nextSeason.id]));
 });
 
 it("clears movement when switching to an ongoing season that also has a successor", async () => {
@@ -274,11 +344,25 @@ it("clears movement when switching to an ongoing season that also has a successo
 it("keeps the standings and recap usable when the optional movement lookup fails", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   await loadPage([standing("own", 1, 12)], {
-    nextStandings: [inNextSeason("own", 1)],
+    nextStandings: [inNextSeason("other", 1)],
     nextError: true,
   });
   expectNoMovement(teamRow("own", standingsTables()[0]));
   expect(await screen.findByTestId("board-verdict")).toBeInTheDocument();
   expect(data.movementReads.map(query => query.seasonId)).toEqual([nextSeason.id]);
+  warn.mockRestore();
+});
+
+it("shows the same promotion in the recap and standings from the confirmed single-team lookup", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await loadPage([standing("own", 1, 12), standing("other", 2, 12)], {
+    language: "da",
+    nextStandings: [inNextSeason("own", 1), inNextSeason("other", 1)],
+    nextError: true,
+  });
+  expect(await screen.findByText(seasonEndDa.recap.movement.promoted)).toBeInTheDocument();
+  const table = screen.getByRole("table", { name: "Division 2 B" });
+  expect(within(teamRow("own", table)).getByText(seasonEndDa.promotion)).toBeInTheDocument();
+  expect(within(teamRow("other", table)).queryByText(seasonEndDa.promotion)).toBeNull();
   warn.mockRestore();
 });
