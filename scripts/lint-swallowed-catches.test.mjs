@@ -118,6 +118,14 @@ test("CI-kontrollen afviser nye tavse 500-svar i JS og TS uafhængigt af kvoten"
       return sendReportedFailure(res, error);
     }
     work().catch(() => res.sendStatus(500));
+    try { work(); } catch (error) {
+      if (refused) return res.status(error.code === "invalid" ? 400 : 409).end();
+      captureApiRouteError(error, req);
+      return res.status(500).end();
+    }
+    try { work(); } catch (error) {
+      return res.status(error.code === "invalid" ? 400 : 500).end();
+    }
   `);
 
   const result = spawnSync(process.execPath, [guard], { encoding: "utf8" });
@@ -125,5 +133,6 @@ test("CI-kontrollen afviser nye tavse 500-svar i JS og TS uafhængigt af kvoten"
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.deepEqual(result.stderr.match(/backend\/routes\/(?:api\.js|new\.ts):\d+/g), [
     "backend/routes/api.js:4", "backend/routes/new.ts:6", "backend/routes/new.ts:9", "backend/routes/new.ts:15",
+    "backend/routes/new.ts:22",
   ]);
 });

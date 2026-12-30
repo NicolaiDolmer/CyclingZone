@@ -178,6 +178,9 @@ export function findUnreportedRoute500s(rawSrc) {
         ? code.slice(arg, closingDelimiter(code, arg - 1, "(", ")")).split(",")[0].trim()
         : code.slice(arg).match(/^\s*([^,);\r\n]+)/)?.[1]?.trim() ?? "";
       if (!response[1] && /^\d{3}(?:\s+as\s+const)?$/.test(status) && !status.startsWith("500")) continue;
+      // A choice between two literal client statuses, `x ? 400 : 409`, can never be a 500.
+      const choice = status.match(/^[^?:]+\?\s*(\d{3})\s*:\s*(\d{3})$/);
+      if (!response[1] && choice && Number(choice[1]) < 500 && Number(choice[2]) < 500) continue;
 
       const lineStart = rawSrc.lastIndexOf("\n", body + offset - 1);
       const previousLine = rawSrc.slice(rawSrc.lastIndexOf("\n", lineStart - 1) + 1, lineStart);
