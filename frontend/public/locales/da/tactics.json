@@ -187,6 +187,8 @@
     "stayToday": "Bliver i feltet",
     "stayOff": "\"Bliv i feltet\" gælder ikke i dette løb.",
     "fromPlace": "Angrib fra et bestemt sted",
+    "start": "Fra start",
+    "startNote": "Kører alt ud fra km 0. Går ikke efter morgenens udbrud.",
     "from": "{place}, fra km {km}",
     "today": "Angriber på {place}",
     "unnamed": "Kategori {category} ved km {km}",

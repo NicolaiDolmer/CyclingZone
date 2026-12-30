@@ -187,6 +187,8 @@
     "stayToday": "Blijft in het peloton",
     "stayOff": "\"Blijf in het peloton\" geldt niet in deze koers.",
     "fromPlace": "Aanvallen vanaf een vaste plek",
+    "start": "Vanaf de start",
+    "startNote": "Rijdt voluit vanaf km 0. Gaat niet voor de ochtendontsnapping.",
     "from": "{place}, vanaf km {km}",
     "today": "Valt aan op {place}",
     "unnamed": "Categorie {category} bij km {km}",

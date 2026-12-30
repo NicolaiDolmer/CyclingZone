@@ -123,7 +123,7 @@ test("#7884: \"Bliv i feltet\" vælges, siges i dagens linje, koster intet og bl
   await shot(page, "intet-valgt", phone);
   await opener(orders, phone).click();
   await expect(choice(orders, "self")).toContainText("Kun sent på etapen, når kræfterne og chancen er der");
-  await expect(orders.locator("[data-attack-choice]")).toHaveCount(7);
+  await expect(orders.locator("[data-attack-choice]")).toHaveCount(8);
   await expect(choice(orders, "climb:1")).toContainText("fod km 80");
   await expect(choice(orders, "climb:2")).toContainText("Kategori 3 ved km 113");
   await expect(choice(orders, "finale")).toContainText("De sidste 10 km");
@@ -170,6 +170,85 @@ test("#7884: et sted til angrebet afløser \"Bliv i feltet\", viser prisen og bl
   expect(mine?.plan).toEqual([{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "kom", kom_index: 1 } }, { task: "attack", from: { at: "climb_start", kom_index: 3 } }]);
   expect(mine?.long_attack_route_7884).toBe("e2e-7884");
   expect(mine?.stay_in_bunch_7884).toBeUndefined();
+});
+
+test("#7884: \"Fra start\" står øverst for de roller, der kan i dag, siger hvad det betyder, og gemmer den samme plan", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page);
+  const orders = await openRider(page, panel, phone, "r1");
+  await opener(orders, phone).click();
+  const start = choice(orders, "start");
+  await expect(start).toContainText("Fra start");
+  await expect(start).toContainText("Kører alt ud fra km 0. Går ikke efter morgenens udbrud.");
+  await expect(start).toContainText("km 0");
+  const y = async (key: string) => (await choice(orders, key).boundingBox())!.y;
+  expect(await y("stay")).toBeLessThan(await y("start"));
+  expect(await y("start")).toBeLessThan(await y("climb:0"));
+  if (phone) expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await shot(page, "fra-start-aaben", phone, start);
+  await start.click();
+  await expect(opener(orders, phone)).toHaveAccessibleDescription(phone ? "Fra start Meget hård" : "Fra start Meget hård");
+  await expect(today(panel, orders, phone)).toContainText("Meget hård");
+  await shot(page, "fra-start-valgt", phone, opener(orders, phone));
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  const mine = saved.at(-1)?.riders.find((r) => r.rider_id === "r1");
+  // Præcis det, opgaven "Angrib" på første del giver i dag.
+  expect(mine?.plan).toEqual([{ task: "attack" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }]);
+  expect(mine?.long_attack_route_7884).toBeUndefined();
+});
+
+test("#7884: der er kun ét angreb: fra start og et sted afløser hinanden, og fjernes det, står han som før", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page);
+  const orders = await openRider(page, panel, phone, "r1");
+  const pick = async (key: string) => { await opener(orders, phone).click(); await choice(orders, key).click(); };
+  await pick("start");
+  await pick("climb:3");
+  const line = today(panel, orders, phone);
+  await expect(line).toContainText("Angriber på Mont Salève");
+  await pick("start");
+  await expect(line).not.toContainText("Mont Salève");
+  await opener(orders, phone).click();
+  await expect(choice(orders, "start").locator("svg")).toHaveCount(1);
+  await expect(choice(orders, "climb:3").locator("svg")).toHaveCount(0);
+  await choice(orders, "stay").click();
+  await expect(line).toContainText("Bliver i feltet");
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  const mine = saved.at(-1)?.riders.find((r) => r.rider_id === "r1");
+  expect(mine?.plan).toEqual(FOLLOW);
+  expect(mine?.stay_in_bunch_7884).toBe(true);
+});
+
+test("#7884: Let, Normal og Hård lader angrebet fra start stå, og et nyt tryk giver dagen igen", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page);
+  const orders = await openRider(page, panel, phone, "r1");
+  await opener(orders, phone).click();
+  await choice(orders, "start").click();
+  const line = today(panel, orders, phone);
+  const easy = line.getByRole("button", { name: /^Let/ });
+  await easy.click();
+  await expect(easy).toHaveAttribute("aria-pressed", "true");
+  await expect(opener(orders, phone)).toHaveAccessibleDescription("Fra start Meget hård");
+  await page.waitForTimeout(450); // længere end et dobbelttryk
+  await easy.click();
+  await expect(easy).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(450); // længere end et dobbelttryk
+  await easy.click();
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan).toEqual([{ task: "attack" }, { task: "stay_sheltered", from: { at: "kom", kom_index: 0 } }]);
+});
+
+test("#7884: en hjælper kan ikke angribe fra start, og et gemt angreb fra start står i feltet", async ({ page }) => {
+  const { panel, phone } = await openTactics(page, { plan: { ...PLAN, riders: [PLAN.riders[0], PLAN.riders[1], { rider_id: "r3", plan: [{ task: "attack" }, { task: "ride_for_result", from: { at: "kom", kom_index: 1 } }] }] } });
+  const helper = await openRider(page, panel, phone, "r2");
+  await opener(helper, phone).click();
+  await expect(choice(helper, "climb:0")).toBeVisible();
+  await expect(choice(helper, "start")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  if (phone) await page.keyboard.press("Escape");
+  const hunter = await openRider(page, panel, phone, "r3");
+  await expect(opener(hunter, phone)).toHaveAccessibleDescription("Fra start Meget hård");
 });
 
 test("#7884: et gammelt angreb fra toppen begynder ved foden, siden siger det, og det kan gemmes", async ({ page }) => {
@@ -414,7 +493,7 @@ for (const language of ["en", "es", "fr", "nl"]) {
     const text = (await orders.innerText()).toLowerCase();
     expect(text).not.toContain("attack7884");
     const width = page.viewportSize()!.width;
-    for (const key of ["self", "climb:2", "finale"]) { const box = (await choice(orders, key).boundingBox())!; expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width); }
+    for (const key of ["self", "start", "climb:2", "finale"]) { const box = (await choice(orders, key).boundingBox())!; expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width); }
     await shot(page, `aaben-${language}`, phone, choice(orders, "climb:1"));
   });
 }

@@ -68,7 +68,7 @@ export function WhenHeader({ label, name, open, listId, toggleRef, onFlip, descr
 export const placeRowClass = (on: boolean, blocked: boolean) => `flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-sm [@media(max-width:640px),(pointer:coarse)]:min-h-11 ${on ? "bg-cz-accent/10 font-semibold text-cz-accent-t" : blocked ? "cursor-not-allowed text-cz-3" : "text-cz-1 hover:bg-cz-subtle"}`;
 
 /** Et sted på ruten: stigningens mærke, navnet, et flueben ved det valgte og kilometeren. */
-export function PlaceContent({ on = false, category, label, reason, km }: { on?: boolean; category: string | null; label: string; reason: string | null; km: string }) {
+export function PlaceContent({ on = false, category, label, sub, reason, km }: { on?: boolean; category: string | null; label: string; sub?: string; reason: string | null; km: string }) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   const hard = category === "HC" || category === "1";
   return (
@@ -79,6 +79,7 @@ export function PlaceContent({ on = false, category, label, reason, km }: { on?:
         : <span aria-hidden="true" className="inline-block h-0.5 w-6 shrink-0 bg-cz-2" />}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="break-words">{label}</span>
+        {sub && <span className="text-2xs font-normal text-cz-2">{sub}</span>}
         {reason && <span className="text-2xs font-normal text-cz-3">{reason}</span>}
       </span>
       {on && <CheckIcon size={14} className="shrink-0" aria-hidden="true" />}

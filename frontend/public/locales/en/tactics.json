@@ -187,6 +187,8 @@
     "stayToday": "Stays in the bunch",
     "stayOff": "\"Stay in the bunch\" does not apply in this race.",
     "fromPlace": "Attack from a set place",
+    "start": "From the start",
+    "startNote": "Goes all out from km 0. Doesn't go for the morning break.",
     "from": "{place}, from km {km}",
     "today": "Attacks on {place}",
     "unnamed": "Category {category} at km {km}",

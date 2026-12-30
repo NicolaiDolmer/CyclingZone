@@ -187,6 +187,8 @@
     "stayToday": "Reste dans le peloton",
     "stayOff": "\"Reste dans le peloton\" ne s'applique pas dans cette course.",
     "fromPlace": "Attaquer depuis un endroit précis",
+    "start": "Dès le départ",
+    "startNote": "Roule à fond dès le km 0. Ne vise pas l'échappée du matin.",
     "from": "{place}, dès le km {km}",
     "today": "Attaque dans {place}",
     "unnamed": "Catégorie {category} au km {km}",

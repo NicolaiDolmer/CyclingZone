@@ -9,7 +9,7 @@ import { PlaceContent, placeRowClass, useWhenList, WhenHeader } from "./WhenPick
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
 const XIcon = XIconJs as unknown as (props: IconProps) => ReactNode;
 
-export interface AttackPlaceRow { key: string; label: string; category: string | null; km: string; reason: string | null }
+export interface AttackPlaceRow { key: string; label: string; /** Hvad valget betyder, under navnet. */ sub?: string; category: string | null; km: string; reason: string | null }
 
 export interface AttackPickerProps {
   /** Feltets navn, og rytterens til skærmlæseren. */
@@ -84,7 +84,7 @@ export function AttackField7884({ label, name, chosen, top, places, placesLabel,
             {places.map((p) => (
               <li key={p.key} className="border-b border-cz-border last:border-b-0">
                 <button type="button" data-attack-choice={p.key} aria-pressed={p.key === chosen.key} aria-describedby={ruleId} aria-disabled={p.reason ? true : undefined} onClick={() => { if (!p.reason) pick(p.key); }} className={placeRowClass(p.key === chosen.key, !!p.reason) + RING}>
-                  <PlaceContent on={p.key === chosen.key} category={p.category} label={p.label} reason={p.reason} km={p.km} />
+                  <PlaceContent on={p.key === chosen.key} category={p.category} label={p.label} sub={p.sub} reason={p.reason} km={p.km} />
                 </button>
               </li>
             ))}
@@ -128,7 +128,7 @@ export function AttackMenu7884({ label, name, chosen, top, places, placesLabel, 
           <div id={headId} className={PLACES_HEAD + " border-t-0"}>{placesLabel}</div>
           {places.map((p) => (
             <button key={p.key} type="button" role="menuitemradio" tabIndex={-1} data-task-choice={p.key} data-attack-choice={p.key} aria-checked={p.key === chosen.key} aria-describedby={ruleId} aria-disabled={p.reason ? true : undefined} onClick={() => { if (!p.reason) pick(p.key); }} className={placeRowClass(p.key === chosen.key, !!p.reason) + RING + " border-b border-cz-border"}>
-              <PlaceContent on={p.key === chosen.key} category={p.category} label={p.label} reason={p.reason} km={p.km} />
+              <PlaceContent on={p.key === chosen.key} category={p.category} label={p.label} sub={p.sub} reason={p.reason} km={p.km} />
             </button>
           ))}
           <Rule id={ruleId} price={price} rule={rule} className="px-2.5 py-2" />
