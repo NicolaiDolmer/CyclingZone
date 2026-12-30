@@ -3,6 +3,12 @@
   "meta": "One player · the route is the timeline",
   "play": "Play",
   "notTimed": "Not timed",
+  "restNotTimed": "{groups, plural, one {# more group} other {# more groups}} · {riders, plural, one {# rider} other {# riders}} · Not timed",
+  "restPartlyTimed": "{groups, plural, one {# more group} other {# more groups}} · {riders, plural, one {# rider} other {# riders}} · {same, select, yes {+{min}} other {+{min} to +{max}}}{unmeasured, plural, =0 {} one { · # group not timed} other { · # groups not timed}}",
+  "gapPeloton": "the peloton",
+  "gapBehind": "behind {group}",
+  "gapAhead": "{gap} behind {group}, the group just ahead",
+  "showGapAhead": "Show the gap to the group just ahead",
   "chaptersAria": "Chapters",
   "chapter": {
     "start": "Start",
@@ -30,6 +36,11 @@
     "empty": "Press Play or pick a chapter. The report follows the film, so nothing is given away before you get there.",
     "ahead": "The rest of the stage follows as the film plays.",
     "climbPace": "The pace on the climb was too high.",
+    "happenedAt": "at km {at}",
+    "measuredAt": "measured at km {at}",
+    "measuredBehindFront": "measured at km {at} · {km} km behind the front of the race",
+    "behindFront": "at km {at} · {km} km behind the front of the race",
+    "beforeFinish": "at km {at} · {km} km from the finish",
     "riderDropped": "{name} is dropped"
   },
   "climb": {
