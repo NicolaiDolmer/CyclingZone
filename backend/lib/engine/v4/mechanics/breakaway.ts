@@ -2101,6 +2101,12 @@ function pullOf6912(id: string, work: number, riders: EngineState["riders"], pow
   return work * clamp(Number.isFinite(fresh) ? (fresh as number) : 1, 0, 1) * clamp(power.fieldEngine > 0 ? power.engineOf(id) / power.fieldEngine : 1, lo, hi);
 }
 
+/** Kraften i en jagt: hvor mange hjaelpere hvert hold har fremme, hvor friske og hvor staerke de er. Et jaevnt, frisk hold er 1. */
+export function crewForce6912(input: { crews: ReadonlyMap<string, readonly string[]>; workOf: (id: string) => number; riders: EngineState["riders"]; power: Pick<ChasePower6912, "engineOf" | "fieldEngine">; tuning: LateCatchTuning }): number {
+  const { crews, workOf, riders, power, tuning } = input;
+  return chaseForce(new Map([...crews].map(([team, ids]) => [team, ids.reduce((sum, id) => sum + pullOf6912(id, workOf(id), riders, power), 0)])), TEAM_CHASE.referenceChasers, tuning);
+}
+
 /**
  * Dagens udbrud holdes paa afstand, til jagten begynder (#6912, KUN kontakten).
  *
@@ -2150,7 +2156,7 @@ function holdUntilChase6912(input: {
   if ((threatened || tighten > 0) && !input.descentFinish && km > 0) {
     const gcTeams = threatened ? leadingTeams6912(finals, field, ctx.entrants).filter((id) => !own.any.has(id) && !input.letGoOrderTeams.has(id) && !jagCrews.has(id)) : [];
     gcCrews = crewsOf([...new Set(gcTeams)]);
-    const most = t.controlPerKm * Math.min(1, (gcCrews.size / against + force) / 3) * km;
+    const most = t.controlPerKm * Math.min(1, (crewForce6912({ crews: gcCrews, workOf, riders: state.riders, power, tuning: t }) / against + force) / 3) * km;
     const wanted = Math.min(Math.max(0, field.gap_seconds - front.gap_seconds - roomCeiling(ctx.route, toKm, room ?? t.capSeconds, t, tighten)), most);
     const to = Math.max(field.gap_seconds - wanted, ...others.map((g) => g.gap_seconds)), closed = field.gap_seconds - to;
     if (closed > 0) { groups = groups.map((g) => (g.id === field.id ? { ...g, gap_seconds: to } : g)); pulled = closed / most; }
@@ -3051,8 +3057,7 @@ function chaseLongAttack7884(entry: EngineState, result: SegmentHookResult, ctx:
   const crews = climbChaseClimbers({ teamIds, chaseGroupRiderIds: able, entrants: ctx.entrants, riders: state.riders, ...(ctx.segment.kind === "climb" ? {} : { demandKeys: CHASE_ENGINE_KEYS }) });
 
   const power = chasePower6912(state, ctx, field.rider_ids, null, t), workOf = (id: string) => helperCostMultiplier(ctx.entrants[id].effort);
-  const pull = new Map([...crews].filter(([, ids]) => ids.length > 0).map(([team, ids]) => [team, ids.reduce((sum, id) => sum + pullOf6912(id, workOf(id), state.riders, power), 0)]));
-  const force = chaseForce(pull, TEAM_CHASE.referenceChasers, t) / breakForce(attackers.flatMap((g) => g.rider_ids).map(power.engineOf), power.fieldEngine, t), effort = Math.min(1, force / chase.fullForce);
+  const force = crewForce6912({ crews, workOf, riders: state.riders, power, tuning: t }) / breakForce(attackers.flatMap((g) => g.rider_ids).map(power.engineOf), power.fieldEngine, t), effort = Math.min(1, force / chase.fullForce);
   const most = chase.secondsPerKm * (ctx.segment.kind === "climb" ? chase.climbShare : 1) * effort * km; // paa en stigning er der faa hjaelpere tilbage og ingen lae
   const floor = Math.max(nearest, ...ahead.filter((g) => !attackers.includes(g)).map((g) => g.gap_seconds));
   const closed = field.gap_seconds - Math.max(field.gap_seconds - most, floor);
