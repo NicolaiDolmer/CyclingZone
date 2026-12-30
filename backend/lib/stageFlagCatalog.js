@@ -132,6 +132,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "youth_squad_pages", area: "squad", label: "U23 team- og Junior team-sider" },
   // #8931: "Deltag" i ungdomsløb: tilmelding, køen hvert 5. minut og nye holds ungdomsplads. Seedet off.
   { key: "youth_join", area: "squad", label: "Deltag i ungdomsløb" },
+  // #7880: gemt startopstilling, faste og åbne pladser. Kun hent og gem på serveren endnu. Seedet off.
+  { key: "saved_lineup_7880", area: "squad", label: "Gemt startopstilling" },
   // #7824: mestertrøjer ved rytternavne. Kun visning, seedet off.
   { key: "champion_jerseys_7824", area: "squad", label: "Mestertrøjer ved rytternavne (verden, U23, kontinent, national)" },
   { key: "facilities_enabled", area: "club", label: "Faciliteter" },
@@ -252,9 +254,10 @@ export const STAGE_FLAGS = Object.freeze([
   // #8799: selektion på kuperet og mellembjerg (#7645) + afslutninger på kuperet og bølget (#8189), kun s5_profiles_v3
   // og kun løb der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (hillySelection8799Flag.js). Ejer-only flip.
   { key: "hilly_selection_8799", area: "race-engine", label: "Kuperet — selektion og afslutninger (S6)" },
-  // #6912: et hold holder afstanden til et ufarligt udbrud paa bjerg, kaptajnens sidste hjaelper spares, og jagten vurderes.
+  // #6912: etapeloeb: feltet holder udbruddet paa afstand og henter det sent, paa alle linjeetaper. Paa bjerg ogsaa: et hold
+  // holder afstanden til et ufarligt udbrud, kaptajnens sidste hjaelper spares, og jagten vurderes. Taendes foer long_attack_7884.
   // Kun s5_profiles_v3 og kun loeb der ikke er startet. Seedet off; kun "on" taender; "stop" er noedstop (breakawayHold6912Flag.js). Ejer-only flip.
-  { key: "breakaway_hold_6912", area: "race-engine", label: "Bjergetaper — ét hold holder afstanden til udbruddet" },
+  { key: "breakaway_hold_6912", area: "race-engine", label: "Etapeløb — udbruddet holdes på afstand og hentes sent" },
   // #9895: kaptajnen spurter i et etapeløbs massespurt, når spilleren beder om det, eller etapen passer ham.
   // Kun s5_profiles_v3 og kun etapeløb der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop (raceStampedRule.js). Ejer-only flip.
   { key: "captain_bunch_sprint_9895", area: "race-engine", label: "Massespurt — kaptajnen kører om sejren" },
