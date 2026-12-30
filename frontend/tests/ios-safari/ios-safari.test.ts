@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { test } from "node:test";
-import { layoutProblems, report } from "./check-pages.ts";
+import { checkPages, layoutProblems, report, until } from "./check-pages.ts";
 import { FAULT_KINDS, faultFor, parseFault } from "./faults.ts";
 import { globToRegExp, liveFlags } from "./mock-server.ts";
 import { PAGES } from "./pages.ts";
@@ -82,4 +82,18 @@ test("styringen af Safari starter, trykker og melder Appiums fejl videre", async
     assert.deepEqual(seen, ["POST /session", "POST /session/s1/element", "POST /session/s1/element/e1/click"]);
     await assert.rejects(safari.goto("http://127.0.0.1/"), /timeout: siden svarer ikke/);
   } finally { server.closeAllConnections(); server.close(); }
+});
+
+test("et langsomt svar bruger ikke hele ventetiden", async () => {
+  let asked = 0;
+  assert.equal(await until(async () => { asked += 1; return asked === 3; }, 0), true);
+  assert.equal(await until(async () => false, 0), false);
+});
+
+test("virker login ikke, får de næste sider ikke falske fejl", async () => {
+  const visited: string[] = [];
+  const browser = { goto: async (url: string) => { visited.push(url); throw new Error("nede"); }, run: async () => "/login" as never, tap: async () => {}, type: async () => {} };
+  const results = await checkPages({ browser, base: "", pages: PAGES.slice(1, 4), screenshot: async () => {}, log: () => {} });
+  assert.deepEqual(visited, ["/login"]);
+  assert.deepEqual(results.map((r) => r.problems[0]), ["Prøven kunne ikke gennemføres: nede", ...Array(2).fill("Ikke prøvet, fordi login ikke virkede")]);
 });

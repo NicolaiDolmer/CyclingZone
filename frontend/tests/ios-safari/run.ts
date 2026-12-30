@@ -7,7 +7,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { checkPages, report } from "./check-pages.ts";
+import { checkPages, report, waitUntilResponsive } from "./check-pages.ts";
 import { parseFault } from "./faults.ts";
 import { startServer } from "./mock-server.ts";
 import { PAGES } from "./pages.ts";
@@ -67,6 +67,8 @@ try {
   });
   // Billedet er hele telefonen, så Safaris egne linjer kan ses.
   const screenshot = async (name: string) => { execFileSync("xcrun", ["simctl", "io", phone.udid, "screenshot", path.join(OUT, `${name}.png`)], { stdio: "ignore", timeout: 60_000 }); };
+  await waitUntilResponsive(safari, `http://127.0.0.1:${PORT}/login`);
+  console.log("Safari er klar");
   const results = await checkPages({ browser: safari, base: `http://127.0.0.1:${PORT}`, pages, screenshot });
   writeFileSync(path.join(OUT, "resultat.md"), report(results, device));
   failed = results.some((r) => r.problems.length > 0);

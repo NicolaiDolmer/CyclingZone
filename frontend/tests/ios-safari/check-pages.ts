@@ -10,14 +10,30 @@ export interface PageResult { name: string; path: string; seconds: number; probl
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Spørger, indtil svaret er ja. Prøven venter på en tilstand, aldrig bare på tid. */
-async function until(check: () => Promise<boolean>, timeoutMs: number): Promise<boolean> {
+/**
+ * Spørger, indtil svaret er ja. Prøven venter på en tilstand, aldrig bare på tid. Der spørges
+ * altid mindst ti gange: på en travl Mac kan ét langsomt svar ellers bruge hele ventetiden.
+ */
+export async function until(check: () => Promise<boolean>, timeoutMs: number): Promise<boolean> {
   const end = Date.now() + timeoutMs;
-  for (;;) {
+  for (let asked = 1; ; asked += 1) {
     if (await check()) return true;
-    if (Date.now() > end) return false;
+    if (Date.now() > end && asked >= 10) return false;
     await sleep(250);
   }
+}
+
+/** En nystartet simulator arbejder i baggrunden. Vent, til Safari har svaret hurtigt fem gange i træk. */
+export async function waitUntilResponsive(browser: Browser, url: string, timeoutMs = 10 * 60_000): Promise<void> {
+  let fast = 0;
+  const calm = await until(async () => {
+    const started = Date.now();
+    await browser.goto(url);
+    await browser.run(currentUrl);
+    fast = Date.now() - started < 3_000 ? fast + 1 : 0;
+    return fast >= 5;
+  }, timeoutMs);
+  if (!calm) throw new Error("Den simulerede iPhone blev aldrig hurtig nok til at prøve på");
 }
 
 const label = (target: Target) => target.text ?? target.css;
@@ -77,15 +93,18 @@ export async function checkPages({ browser, base, pages, screenshot, timeoutMs =
   browser: Browser; base: string; pages: readonly PageSpec[]; screenshot: (name: string) => Promise<void>; timeoutMs?: number; log?: (line: string) => void;
 }): Promise<PageResult[]> {
   const results: PageResult[] = [];
+  let loggedIn = true;
   for (const [index, page] of pages.entries()) {
     const started = Date.now();
     const slug = `${String(index + 1).padStart(2, "0")}-${page.name.toLowerCase().replace(/[^a-zæøå]+/g, "-")}`;
     let problems: string[];
-    try { problems = await checkPage(browser, base, page, (moment) => screenshot(`${slug}-${moment}`), timeoutMs); }
+    if (page.nav && !loggedIn) problems = ["Ikke prøvet, fordi login ikke virkede"];
+    else try { problems = await checkPage(browser, base, page, (moment) => screenshot(`${slug}-${moment}`), timeoutMs); }
     catch (error) {
       problems = [`Prøven kunne ikke gennemføres: ${(error as Error).message.split("\n")[0]}`];
       await screenshot(`${slug}-afbrudt`).catch(() => {});
     }
+    if (page.path === "/login") loggedIn = new RegExp("^/dashboard").test(await browser.run(currentUrl).catch(() => ""));
     const seconds = Math.round((Date.now() - started) / 1000);
     results.push({ name: page.name, path: page.path, seconds, problems });
     log(`${problems.length ? "RØD  " : "GRØN "} ${page.name} (${seconds} s)${problems.map((p) => `\n       ${p}`).join("")}`);

@@ -54,7 +54,19 @@ export class AppiumSafari implements Browser {
   async run<T>(fn: (...args: never[]) => T, ...args: unknown[]) {
     return await this.send("POST", "/execute/sync", { script: `return (${fn.toString()}).apply(null, arguments);`, args }) as T;
   }
-  async tap(css: string) { await this.send("POST", `/element/${await this.find(css)}/click`, {}); }
-  async type(css: string, text: string) { await this.send("POST", `/element/${await this.find(css)}/value`, { text }); }
+  async tap(css: string) { await this.touch(css, "click", {}); }
+  async type(css: string, text: string) { await this.touch(css, "value", { text }); }
+
+  /**
+   * Før et rigtigt tryk lægger Appium sit eget lag over siden og måler, hvor fingeren rammer.
+   * Når den måling ikke lykkes, er spillet ikke blevet trykket på, så der måles igen. Alle andre
+   * fejl går videre med det samme, og et tryk, der er sendt, gentages aldrig.
+   */
+  private async touch(css: string, action: string, body: unknown) {
+    for (let attempt = 1; ; attempt += 1) {
+      try { await this.send("POST", `/element/${await this.find(css)}/${action}`, body); return; }
+      catch (error) { if (attempt === 3 || !/calibration overlay/.test((error as Error).message)) throw error; }
+    }
+  }
   async stop() { await this.send("DELETE", ""); }
 }
