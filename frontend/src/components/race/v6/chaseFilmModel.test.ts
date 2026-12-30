@@ -31,10 +31,11 @@ test("#6350: på filmens ur vises føringen i linjens eget øjeblik, også når 
   assert.equal(chaseDetail(turns, now, 43.6, 451), null);
   assert.equal(chaseDetail(turns, { ...now, riderIds: ["b", "c"] }, 43.6, 450), null);
   assert.equal(chaseDetail(turns, now, 42.5), null, "uden uret gælder kilometeren og hullet som i dag");
-  // Kender uret ikke linjens øjeblik, er det de forreste, der er ved kilometeren. Gruppen selv kan være bagved, så hullet skal passe som i dag.
+  // Kender uret ikke linjens øjeblik, ved ingen, hvornår gruppen selv er fremme. Et uændret hul beviser det ikke.
   const unknown = turns.map((l) => ({ ...l, known: null }));
   assert.equal(chaseDetail(unknown, now, 42.5, 440), null);
-  assert.equal(chaseDetail(unknown, group, 42.5, 440)?.frontGap, 50);
+  assert.equal(chaseDetail(unknown, group, 42.5, 440), null);
+  assert.equal(chaseDetail(unknown, group, 42.5)?.frontGap, 50, "uden uret som i dag");
 });
 
 test("ny reference, huller i loggen og navneløse føringer giver ingen opdigtet tidsforskel", () => {
