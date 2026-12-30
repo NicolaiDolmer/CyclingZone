@@ -21,9 +21,6 @@ on:
         type: choice
         default: none
         options: [none, all, js-error, overflow, behind-nav, dead-button]
-  # MIDLERTIDIGT: kun for at bevise prøven, før den ligger på main. Fjernes før aflevering.
-  push:
-    branches: [claude/project-thread-6cab87]
 
 permissions:
   contents: read
@@ -37,12 +34,6 @@ jobs:
     name: Safari på simuleret iPhone
     runs-on: macos-26
     timeout-minutes: 45
-    # MIDLERTIDIGT bevis: en rød kørsel og tre grønne i træk, én Mac ad gangen.
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include: [{ nr: 1, fault: all }, { nr: 2, fault: none }, { nr: 3, fault: none }, { nr: 4, fault: none }]
     defaults:
       run:
         working-directory: frontend
@@ -81,26 +72,18 @@ jobs:
 
       - name: Check the pages in Safari
         env:
-          FAULT: ${{ matrix.fault }}
+          FAULT: ${{ inputs.fault || 'none' }}
         run: node tests/ios-safari/run.ts --fault "$FAULT"
 
       - name: Show the result
         if: always()
         run: cat test-results/ios-safari/resultat.md >> "$GITHUB_STEP_SUMMARY"
 
-      # MIDLERTIDIGT: billeder og tider i loggen, mens prøven bygges.
-      - name: Debug output
-        if: always()
-        run: |
-          cd test-results/ios-safari
-          grep -E '(<-- [A-Z]+ .* [0-9]{4,} ms)|xcodebuild|WebDriverAgent (has|succ|version)|Building|calibrat' appium.log | cut -c1-260 | head -150
-          for f in *.png; do sips -Z 640 -s format jpeg -s formatOptions 45 "$f" --out "/tmp/$f.jpg" > /dev/null; echo "IMG $f $(base64 -i "/tmp/$f.jpg" | tr -d '\n')"; done
-
       - name: Upload screenshots and log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ios-safari-${{ matrix.nr }}
+          name: ios-safari
           path: frontend/test-results/ios-safari/
           retention-days: 7
 
