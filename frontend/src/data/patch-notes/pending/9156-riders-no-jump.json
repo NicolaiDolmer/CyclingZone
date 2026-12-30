@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Riders stays still while it loads",
+        "body": "Riders: the page no longer jumps while the riders load."
+      },
+      "da": {
+        "title": "Ryttere står stille, mens siden henter",
+        "body": "Ryttere: siden hopper ikke længere, mens rytterne hentes."
+      },
+      "refs": [9156]
+    }
+  ]
+}
