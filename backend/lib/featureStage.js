@@ -59,6 +59,8 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "team_chase_7730",
   "jersey_hunt_7855",
   "hilly_selection_8799",
+  "captain_bunch_sprint_9895", // #9895: kaptajnen i massespurten (motorens input, startstempel)
+  "helper_if_captain_dropped_5574", // #5574: "Hvis kaptajnen er sat" (motorens input, startstempel)
   "breakaway_hold_6912", // #6912: udbrudsreglerne paa bjerg (motorens input, startstempel)
   "long_attack_7884", // #8828: "Angrib paa"-stederne (motorens input, startstempel)
   "team_class_per_stage_9357", // #9357: holdklassementet pr. etape (aendrer resultater, startstempel)
@@ -118,6 +120,10 @@ function mapFor(store, client) {
   }
   return m;
 }
+
+let clearedCount = 0;
+/** #8389: tæller op, hver gang kontakterne er glemt. En side, der har hentet dem samlet, spørger så igen. */
+export const flagCacheClears = () => clearedCount;
 
 async function queryFlagValue(supabase, key) {
   try {
@@ -200,6 +206,7 @@ export async function readFlagStage(supabase, key, { fresh = false, strict = fal
  * @param {{ client?: object, key?: string }} [opts]
  */
 export function clearFlagStageCache({ client, key } = {}) {
+  clearedCount += 1;
   // #8143 (H): den delte hukommelse glemmer altid samme nøgle (eller alt).
   forgetSharedConfig(client ? key : undefined);
   if (!client) {

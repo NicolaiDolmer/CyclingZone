@@ -1,0 +1,24 @@
+{
+  "version": "7.750",
+  "date": "2026-12-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "The dashboard says your board plan is waiting",
+        "body": "While the annual meeting is open, the board card on your dashboard now says which season's plan is waiting for your signature and how long you have to respond. The old plan's four scores are back once you have signed."
+      },
+      "da": {
+        "title": "Dashboardet siger, at din bestyrelsesplan venter",
+        "body": "Mens årsmødet er åbent, siger bestyrelseskortet på dit dashboard nu, hvilken sæsons plan der venter på din underskrift, og hvor længe du har til at svare. De fire tal for resultater, økonomi, identitet og rangering vises igen, når du har skrevet under."
+      },
+      "refs": [
+        9959
+      ]
+    }
+  ]
+}

@@ -140,16 +140,16 @@
     },
     "boardPlanExpired": {
       "title": "Bestyrelsesplan udløbet",
-      "message": "{headline}. {summary} Tilfredshed: {satisfaction}%. Forhandl en ny plan med bestyrelsen."
+      "message": "Tilfredshed: {satisfaction}%. Forhandl en ny plan med bestyrelsen."
     },
     "boardMidReview": {
       "title": "Halvvejsevaluering",
-      "message": "Halvvejsevaluering: {midMsg} {summary} Tilfredshed: {satisfaction}%."
+      "message": "Halvvejsevaluering: {midMsg} Tilfredshed: {satisfaction}%."
     },
     "boardSeasonReport": {
       "title": "Sæsonrapport",
-      "messageGain": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. {summary} Tilfredshed: {satisfaction}% (+{delta}).",
-      "messageLoss": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. {summary} Tilfredshed: {satisfaction}% ({delta})."
+      "messageGain": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. Tilfredshed: {satisfaction}% (+{delta}).",
+      "messageLoss": "Sæson {seasonsCompleted}/{planDuration} af din {planLabel} afsluttet. Tilfredshed: {satisfaction}% ({delta})."
     },
     "boardMidMessage": {
       "good": "Bestyrelsen er tilfreds med din fremgang.",
@@ -158,8 +158,20 @@
     },
     "boardChairmanReplaced": {
       "title": "Bestyrelsen har valgt en ny formand",
-      "message": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanLabel} overtager. Forvent ny tone i de kommende forhandlinger.",
-      "messageWithName": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanName}, klubbens nye {chairmanLabel}, overtager. Forvent ny tone i de kommende forhandlinger."
+      "message": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. Forvent ny tone i de kommende forhandlinger.",
+      "messageWithName": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanName} overtager. Forvent ny tone i de kommende forhandlinger.",
+      "messageWithRole": "Efter to skuffende plansæsoner har bestyrelsen udskiftet formanden. {chairmanName} ({chairmanLabel}) overtager. Forvent ny tone i de kommende forhandlinger."
+    },
+    "boardArchetype": {
+      "sponsoraten": "Sponsoraten",
+      "traditionalisten": "Traditionalisten",
+      "talentspejderen": "Talentspejderen",
+      "resultatjaegeren": "Resultatjægeren",
+      "pragmatikeren": "Pragmatikeren",
+      "ungdomsidealisten": "Ungdoms-idealisten",
+      "nationalist_purist": "Nationalist-purist",
+      "klassiker_purist": "Klassiker-purist",
+      "gc_elsker": "GC-elsker"
     },
     "boardForcedListing": {
       "title": "Bestyrelsen kræver salg",
@@ -378,7 +390,7 @@
     },
     "boardMandateOpened": {
       "title": "Bestyrelsen har indkaldt til årsmøde",
-      "message": "Din bestyrelse har foreslået næste sæsons bestyrelsesplan. Tag den tid du har brug for. Du får en påmindelse, før bestyrelsen underskriver selv.",
+      "message": "Din bestyrelse har foreslået en ny bestyrelsesplan. Tag den tid du har brug for. Du får en påmindelse, før bestyrelsen underskriver selv.",
       "messageWithChairman": "{chairman} har foreslået din bestyrelsesplan for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under.",
       "messageNoChairman": "Din bestyrelse har foreslået din bestyrelsesplan for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under."
     },
@@ -501,7 +513,9 @@
       "completed": {
         "title": "Transfer gennemført!",
         "message": "{riderName} skifter hold for {price} CZ$",
-        "messageDeferred": "{riderName} er handlet for {price} CZ$. Han skifter hold, når hans igangværende etapeløb er kørt færdigt."
+        "messageDeferred": "{riderName} er handlet for {price} CZ$. Han skifter hold, når hans igangværende etapeløb er kørt færdigt.",
+        "messageBuyer": "{riderName} er nu på dit seniorhold for {price} CZ$",
+        "messageBuyerDeferred": "{riderName} er købt for {price} CZ$. Han skifter til dit seniorhold, når hans igangværende etapeløb er kørt færdigt."
       },
       "issue": {
         "title": "Transfer annulleret",
@@ -544,7 +558,7 @@
       },
       "swapCompleted": {
         "title": "Byttehandel gennemført!",
-        "message": "{offeredName} <-> {requestedName} er nu skiftet",
+        "message": "{offeredName} <-> {requestedName} er nu skiftet. Begge er på deres nye seniorhold",
         "messageDeferred": "{offeredName} <-> {requestedName} er byttet. Rytterne skifter hold, når deres igangværende etapeløb er kørt færdigt."
       },
       "swapCancelledStale": {
@@ -650,8 +664,8 @@
     },
     "auction": {
       "wonTitle": "Du vandt auktionen",
-      "wonMessage": "{rider} er nu på dit hold for {price} CZ$",
-      "wonMessageDeferred": "{rider} er købt for {price} CZ$. Han skifter til dit hold, når hans igangværende etapeløb er kørt færdigt.",
+      "wonMessage": "{rider} er nu på dit seniorhold for {price} CZ$",
+      "wonMessageDeferred": "{rider} er købt for {price} CZ$. Han skifter til dit seniorhold, når hans igangværende etapeløb er kørt færdigt.",
       "wonMessageJunior": "{rider} er nu på dit juniorhold for {price} CZ$",
       "wonMessageU23": "{rider} er nu på dit U23-hold for {price} CZ$",
       "wonMessageDeferredJunior": "{rider} er købt for {price} CZ$. Han skifter til dit juniorhold, når hans igangværende etapeløb er kørt færdigt.",
@@ -731,7 +745,10 @@
     },
     "riderArrived": {
       "title": "Rytteren er ankommet",
-      "message": "{riderName} er nu skiftet til dit hold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}"
+      "message": "{riderName} er nu skiftet til dit hold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}",
+      "messageSenior": "{riderName} er nu på dit seniorhold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}",
+      "messageU23": "{riderName} er nu på dit U23-hold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}",
+      "messageJunior": "{riderName} er nu på dit juniorhold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}"
     },
     "riderReleasePending": {
       "title": "Frigivelse bestilt",
@@ -817,7 +834,6 @@
     "layer": {
       "salaryCap": "Lønloft",
       "signingRestriction": "Underskriv-restriktion",
-      "forcedListing": "Tvunget salg",
       "sponsorPullout": "Sponsor-pull-out",
       "bonusOffer": "Bonus-tilbud"
     },

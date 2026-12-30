@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
+import { coalesceUntilVisible } from "../lib/whenTabVisible.ts";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS } from "../lib/sharedRequestCache.js";
 import {
   normalizeSelectionReminder,
@@ -108,13 +109,16 @@ export function useSelectionReminder(): {
 
   useEffect(() => {
     load(false);
-    const timer = setInterval(() => load(false), REFRESH_MS);
+    // #9369: en skjult fane venter og henter én gang, når den vises.
+    const periodic = coalesceUntilVisible(() => { void load(false); });
+    const timer = setInterval(periodic.call, REFRESH_MS);
     // `false`: invalideringen er allerede bestilt af refreshSelectionReminder()
     // via pendingRefresh, så kun den første af de to forbrugere rammer nettet.
     const listener = () => { void load(false); };
     refreshListeners.add(listener);
     return () => {
       clearInterval(timer);
+      periodic.cancel();
       refreshListeners.delete(listener);
     };
   }, [load]);

@@ -8,20 +8,22 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase.ts";
 import { copenhagenDayKey, copenhagenDayRange } from "../lib/raceCentre.js";
+import { GROUP_CLOSED_EMBED } from "../lib/closedGroupRaces.ts";
 import { isStageRaceType, planRaceResultQueries, type RaceResultType } from "../lib/raceWinnerResultType.ts";
 import { readAll } from "../lib/readAll.ts";
 import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
 import { STAGE_PROFILE_COLUMNS } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 import type { StageProfile } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { canRide, raceKey, squadOf, stageResult, waitingRaceIds, type CentreRace, type CentreSlot, type ResultAnswer, type ResultRow, type SelectionStatus, type SquadKey, type StageResult } from "../components/race/centre/raceCentreModel.ts";
+import { selectionQuery } from "./selectionData.ts";
 import { joinSlots, NO_ROWS, parseSelection, nonStarters, ridingDivisions, toSlot, type EntryRow, type IncidentRow, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
 import { sameScopePlaceholder } from "./dashboardQueryPolicy.ts";
 import { queryKeys } from "./queryKeys.ts";
 import { queryOptions } from "./queryPolicy.ts";
 import type { DataRuntime, DataScope } from "./queryRuntime.ts";
-import { apiRead, useDataScope } from "./useDataScope.ts";
+import { useDataScope } from "./useDataScope.ts";
 
-const RACE_COLUMNS = "id, name, stages, stages_completed, status, race_type, league_division_id, squad";
+const RACE_COLUMNS = `id, name, stages, stages_completed, status, race_type, league_division_id, squad, cancel_reason, ${GROUP_CLOSED_EMBED}` as const;
 /** Så mange kommende etaper læses ad gangen, til et løb, holdet kan køre med i, er fundet. */
 const NEXT_LOOKAHEAD = 60;
 /** Så længe efter en start hentes holdets ryttere igen: assistenten kan fylde op, og en syg kan blive hjemme. */
@@ -123,7 +125,8 @@ export function useCentreDay(nowMs: number): { day: DayState; reload: () => void
     }),
   }, runtime.client);
   const divisions = useQuery({
-    ...queryOptions("static"),
+    // En lukket ungdomsgruppe kan åbnes igen midt i sæsonen (#10002).
+    ...queryOptions("rare"),
     queryKey: queryKeys.raceCentre.divisions(),
     enabled: signedIn,
     queryFn: fenced(runtime, scope, readDivisions),
@@ -255,7 +258,9 @@ export function useSelectionStatuses(raceIds: readonly string[]): ReadonlyMap<st
         ...queryOptions("live"),
         queryKey: queryKeys.race.teamEntry(scope, raceId),
         enabled: ready,
-        queryFn: apiRead(runtime, scope, `/api/races/${raceId}/selection`, parseSelection),
+        // #9392: hele svaret huskes, så løbssidens udtagelse åbner med det samme; her vises kun status.
+        queryFn: selectionQuery(runtime, scope, raceId).queryFn,
+        select: parseSelection,
       })),
     };
   }, [idKey, runtime, scope, ready]);

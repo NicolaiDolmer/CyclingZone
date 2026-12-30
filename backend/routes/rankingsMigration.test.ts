@@ -8,7 +8,7 @@ const views = ["rider_rankings_mv", "global_rank_mv", "team_standings_ext_mv", "
 
 test("trin 2 revoke is active in database/ (not staged in proposals/)", () => {
   assert.equal(existsSync(new URL("../../database/2026-09-13-5176-revoke-matview-select.sql", import.meta.url)), true,
-    "trin 2 of #5176 must live in database/ to be picked up by auto-migrate.yml's database/2026-*.sql glob");
+    "trin 2 of #5176 must live in database/ to be picked up by auto-migrate.yml's database/YYYY-*.sql glob");
   assert.equal(existsSync(new URL("../../database/proposals/2026-09-12-5176-revoke-matview-select.sql", import.meta.url)), false,
     "the staged proposal copy must not remain in database/proposals/");
 });

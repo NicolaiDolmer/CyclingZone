@@ -62,7 +62,7 @@ Væksten fra 9 til 101 skyldes primært (men ikke udelukkende) engangs-backup/sn
 
 ### `schema_migrations` — Systemtabel
 
-- Oprettet af `database/2026-05-04-schema-migrations-table.sql`. Hver migrationsfil under `database/2026-*.sql` indeholder sin egen `INSERT INTO schema_migrations`-linje, kørt af migrations-runneren (`auto-migrate.yml`/manuel psql-lignende kørsel) med `postgres`-rollen — ikke supabase-js med anon/authenticated-nøgle.
+- Oprettet af `database/2026-05-04-schema-migrations-table.sql`. Hver migrationsfil under `database/YYYY-*.sql` indeholder sin egen `INSERT INTO schema_migrations`-linje, kørt af migrations-runneren (`auto-migrate.yml`/manuel psql-lignende kørsel) med `postgres`-rollen — ikke supabase-js med anon/authenticated-nøgle.
 - Læses kun af `backend/scripts/audit-feature-liveness.js:375,685` (drift-detektion: "er denne migration committed men ikke applied i prod") og af diverse lint-scripts (`scripts/lint-migration-idempotency.mjs`, `scripts/lint-sql-strings.mjs`) som statisk tekst-reference, ikke runtime-query.
 - Ingen frontend-reference overhovedet (kun `database.types.ts`, auto-genereret).
 - Spørgsmålet "skal en klient kunne læse/skrive dette" giver ikke mening for en migrations-bogføringstabel — samme kategori som issuets eget gæt.

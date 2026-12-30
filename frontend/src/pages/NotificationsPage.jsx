@@ -140,8 +140,8 @@ const TYPE_CONFIG = {
   emergency_loan:            { Icon: AlertTriangleIcon, color: "text-cz-danger",   bg: "bg-cz-danger/8 border-cz-danger/15",    link: "/finance" },
   loan_paid_off:             { Icon: CheckIcon,        color: "text-cz-success",  bg: "bg-cz-success/8 border-cz-success/15", link: "/finance" },
   board_update:              { Icon: ClipboardIcon,    color: "text-cz-info",     bg: "bg-cz-info/8 border-cz-info/15",     link: "/board" },
-  // #3505: mest handlingskrævende bestyrelses-hændelse (tvangssalg, bonus-mål,
-  // lag 4-6-konsekvenser fra boardConsequences.js) — danger-styling, samme
+  // #3505: mest handlingskrævende bestyrelses-hændelse (sponsor-exit, bonus-mål,
+  // lag 5-6-konsekvenser fra boardConsequences.js) — danger-styling, samme
   // link som board_update, men manglede sit eget TYPE_CONFIG-entry.
   board_critical:            { Icon: AlertTriangleIcon, color: "text-cz-danger",   bg: "bg-cz-danger/8 border-cz-danger/15",    link: "/board" },
   // #2945: mission-fund har intet riderId → falder tilbage til /scouting.

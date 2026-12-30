@@ -526,16 +526,23 @@ test("run-tests.js og ci.yml er koblet til tidsfordelingen, og de paakraevede na
   assert.doesNotMatch(runner, /process\.env\.BACKEND_TEST_SHARD/u);
   assert.match(runner, /selectShardFiles/u);
   const ci = readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
-  assert.match(ci, /--backend-shard=\$\{\{ matrix\.shard \}\}\/5/u);
+  assert.match(ci, /--backend-shard=\$\{\{ matrix\.shard \}\}\/7/u);
   assert.doesNotMatch(ci, /--test-shard=/u, "node:test's egen fordeling efter antal filer maa ikke bruges ved siden af tidslisten");
   assert.match(ci, /\r?\n  backend-tests:\r?\n/u);
-  assert.match(ci, /shard: \[1, 2, 3, 4, 5\]/u);
-  assert.match(ci, /name: backend-test-shard \$\{\{ matrix\.shard \}\}\/5/u);
-  assert.equal(SHARD_TOTAL, 5);
+  assert.match(ci, /shard: \[1, 2, 3, 4, 5, 6, 7\]/u);
+  assert.match(ci, /name: backend-test-shard \$\{\{ matrix\.shard \}\}\/7/u);
+  assert.equal(SHARD_TOTAL, 7);
   assert.match(ci, /verify --logs-dir/u);
 });
 
 test("needs-backend: en aendret tidsliste udloeser backend-testene", () => {
   assert.ok(relevanceOf("scripts/ci/backend-test-durations.json", []));
   assert.ok(relevanceOf("scripts/ci/backend-test-assign.mjs", []));
+});
+
+test("assignShards: en enkelt lang fil taeller dobbelt, saa dens del faar faerre andre filer (#8505)", () => {
+  const files = { "lib/lang.test.js": 240_000, ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`lib/k${i}.test.js`, 60_000])) };
+  const [first, second] = assignShards(Object.keys(files), TIMES(files), 2);
+  assert.deepEqual([first.length, second.length], [3, 10]);
+  assert.ok(first.includes("lib/lang.test.js"));
 });

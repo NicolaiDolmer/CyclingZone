@@ -1,11 +1,12 @@
 // #9723 · Rene oversættelser fra databasens rækker til Løbscenterets model. Ingen React
 // og ingen netværk; hentningen ligger i raceCentreData.ts.
+import { isClosedGroupRace } from "../lib/closedGroupRaces.ts";
 import { isSquadSelectionMissing } from "../lib/raceSquadSelectionStatus.js";
 import { squadOf, type Absence, type CentreSlot, type SelectionStatus } from "../components/race/centre/raceCentreModel.ts";
 
 export interface TeamRow { id: string; league_division_id?: number | null; u23_league_division_id?: number | null; junior_league_division_id?: number | null }
 export interface SlotRow { race_id: string; stage_number: number; scheduled_at: string }
-export interface RaceRow { id: string; name: string; stages: number | null; stages_completed: number | null; status: string | null; race_type: string | null; league_division_id: number | null; squad: string | null }
+export interface RaceRow { id: string; name: string; stages: number | null; stages_completed: number | null; status: string | null; race_type: string | null; league_division_id: number | null; squad: string | null; cancel_reason?: string | null; division?: { retired_at: string | null } | null }
 /** En rytter, der er ude af løbet. injury/illness = stillede ikke til start på etapen. */
 export interface AbandonRow { race_id: string; rider_id: string; stage_number: number; kind: string | null }
 export interface OwnRows { riders: Array<{ race_id: string; rider_id: string }>; abandons: AbandonRow[]; withdrawals: Array<{ race_id: string; withdrawn_reason: string | null }> }
@@ -72,11 +73,13 @@ export function toSlot(row: SlotRow, race: RaceRow, own: OwnRows): CentreSlot {
 
 export const NO_ROWS: OwnRows = { riders: [], abandons: [], withdrawals: [] };
 
+/** #10002: løb i en lukket gruppe køres ikke, så de vises ikke, og siden venter ikke på et resultat.
+ * Lukketiden læses med løbet, så det kommer frem igen, når gruppen åbnes. */
 export function joinSlots(schedule: readonly SlotRow[] | undefined, races: readonly RaceRow[] | undefined, own: OwnRows): CentreSlot[] {
   const byId = new Map((races ?? []).map((r) => [r.id, r]));
   return (schedule ?? []).flatMap((row) => {
     const race = byId.get(row.race_id);
-    return race ? [toSlot(row, race, own)] : [];
+    return race && !isClosedGroupRace(race) ? [toSlot(row, race, own)] : [];
   });
 }
 

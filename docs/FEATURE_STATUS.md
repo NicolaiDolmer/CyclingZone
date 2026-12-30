@@ -9,6 +9,8 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## race-engine
 
+**live:** The captain sprints when the stage suits him (`race-captain-bunch-sprint-9895`) 2026-12-29 · If the captain is dropped (`race-if-captain-dropped-5574`) 2026-12-29 · Atomic stage write and resume checkpoint (`race-stage-atomic-resume`) 2026-12-29
+
 **arkiv:** `form-and-fatigue` · `luxury-helper-role` · `race-all-out-7280` · `race-day-form-6649` · `race-day-words-7725` · `race-descent-task-7380` · `race-engine-profile-hills` · `race-engine-s5-profiles` · `race-engine-v3` · `race-engine-v3-scoring` · `race-engine-v4` · `race-final-km-boundary-7383` · `race-finalize-resumable` · `race-form-peaks` · `race-hilly-selection-8799` · `race-intention-choice` · `race-itt-no-day-roll-7726` · `race-itt-save-7332` · `race-itt-terrain-6595` · `race-jersey-hunt-7855` · `race-notify-outbox` · `race-peak-leadup-all-rows-8180` · `race-team-chase-7730` · `race-team-class-per-stage-9357` · `team-selection-and-roles` · `race-official-times-v1`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
@@ -16,7 +18,6 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Long descent chase cap (`race-descent-regroup-cap-7644`)|dormant|`descent_regroup_cap_7644`|[doc](RACE_ENGINE_RULES.md)|#7644|2026-11-04|Slukket; tændes af ejeren.|
 |One team holds a harmless mountain breakaway (`race-breakaway-hold-6912`)|building|`breakaway_hold_6912`|[doc](RACE_ENGINE_RULES.md)|#6912|2026-12-23|Slukket.|
 |Attack on a chosen climb (`race-long-attack-7884`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7884|2026-11-26|Nøgle long_attack_7884 (off).|
-|Atomic stage write and resume checkpoint (`race-stage-atomic-resume`)|building|-|[doc](GAME_INVARIANTS.md)|#9615|2026-12-21|race_stage_atomic_resume_9615 (off). Kræver ejer-ja.|
 |Own claim for every attempt at a stage (`race-stage-claim-lease`)|building|-|[doc](GAME_INVARIANTS.md)|#9684|2026-12-24|Miljøvariabel CZ_STAGE_CLAIM_9684, off. Kræver migrationen og ejer-ja.|
 |Tired riders can miss the time limit, with a warning (`race-time-limit-fatigue-7715`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7715|2026-11-07|Nøgle time_limit_fatigue_7715 (off).|
 
@@ -54,11 +55,12 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Phone navigation (`phone-navigation-9465`)|dormant|`phone_nav_9465`|[doc](design/TASTE.md)|#9465|2026-12-22|Trin 1. Slukket; ejeren tænder den: først admin (kun ham), så beta, så on.|
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[doc](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data. Mangler #5348 og #5349.|
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[doc](RIDER_GENERATION.md)|#8696|2026-11-25|Eksisterende ryttere ændres ikke.|
+|Saved lineup (`saved-lineup-7880`)|building|-|[doc](ASSISTANT_RULES.md)|#7880|2026-12-29|Slukket (app_config-nøgle saved_lineup_7880). Kan kun hentes og gemmes på serveren.|
 |Rider database on the shared TanStack table (`tanstack-table-9074`)|building|`tanstack_table_9074`|-|#9074|2026-12-05|Off. Kun computer.|
 
 ## training
 
-**live:** Gradual aging (`gradual-aging`) 2026-12-26 · Injuries heal over the off-season (`season-injury-reset`) 2026-12-26
+**live:** Gradual aging (`gradual-aging`) 2026-12-26 · Rider history is kept (`rider-history`) 2026-12-29 · Injuries heal over the off-season (`season-injury-reset`) 2026-12-26
 
 **arkiv:** `ability-cap-per-date` · `ai-team-frozen-state-8614` · `condition-model-v2` · `condition-v2-race-date-training-day` · `daily-training` · `development-curve-b` · `development-xp-model` · `peak-planner` · `potential-estimate-display` · `potential-estimate-writes` · `potential-single-number` · `prognosis-trend-8604` · `race-day-role-yield` · `season-fatigue-reset` · `settle-race-session-after-stage` · `train-now-bonus` · `train-now-instant` · `train-now-whole-day` · `training-bulk-day` · `training-catalog-v3` · `training-condition-per-date` · `training-daily-receipt` · `training-day-override-8592` · `training-decision-card` · `training-effort-levels-7947` · `training-fatigue-now-7801` · `training-fatigue-rules` · `training-groups` · `training-hard-sessions-cobbles-echelon-attack` · `training-mobile-table` · `training-no-division-human-no-tick-6110` · `training-page-r5` · `training-program-cells` · `training-programs` · `training-rotation-8548` · `training-score` · `training-tick-per-race-day` · `training-tick-system` · `training-train-now` · `training-w1-v2-7947` · `training-week-forecast-8580` · `training-week-priority-8549`
 
@@ -67,7 +69,6 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Development Score B in the engine (`development-score-b-engine`)|dormant|`development_score_v2`|[doc](TRAINING_RULES.md)|#6110|2026-11-13|Parkeret. Aldrig samtidig med XP (#7584).|
 |Catch-up via racing (`race-day-catchup`)|dormant|`race_day_catchup_enabled`|[doc](TRAINING_RULES.md)|#6950|2026-10-25|Ejer, med Udvikling 2.0.|
 |Race day role base day (`race-day-role-base-day`)|dormant|`race_day_role_base_day_enabled`|[doc](TRAINING_RULES.md)|#6110|2026-11-03|Under race-day-role-yield.|
-|Rider history is kept (`rider-history`)|building|-|[doc](TRAINING_RULES.md)|#2490|2026-12-23|Nøgle rider_history_2490, off. Tidligst 28/12, efter ejer-ja.|
 |One race day, one use (`training-race-slot-guard`)|building|-|[doc](TRAINING_RULES.md)|#9248|2026-12-17|training_race_slot_guard_9248 (off), #9472.|
 
 ## academy

@@ -13,6 +13,7 @@ import { TABLE_FLAG_IDS, tableFlagKey } from "../lib/tableRegistry.ts"; // #9329
 import { UI_PREF_SCHEMA } from "../lib/userUiPrefs.ts"; // #9466
 import { previewPotentialEstimateEnabled } from "./potentialEstimateMock.ts";
 import { previewSeasonChangeMode } from "./seasonChange9785PreviewMock.ts"; // #9785
+import { captainRulesPreviewActive } from "./captainRules5574PreviewMock.ts"; // #5574, #9895
 import { previewXpLinesActive } from "./xpLinesPreviewMock.ts"; // #8540
 import "../components/training/r5/todayR5PreviewSeed.ts"; // #7947: ?trainingR5=1 giver I dag R5 et fuldt hold
 
@@ -123,6 +124,8 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_train_now_bonus", // #7741 bonusmaerket og teksterne (on; ?trainNowBonus=off skjuler dem)
   "patch_notes_v2_8049", // #8049 (off; ?patchNotesV2=on paa preview)
   "choose_when_7417", // #7417 (off; ?chooseWhen=on paa preview)
+  "helper_if_captain_dropped_5574", // #5574 Hjaelp (off; ?captainRules=1 paa preview)
+  "captain_bunch_sprint_9895", // #9895 Hjaelp (off; ?captainRules=1 paa preview)
   "attack_story_8045", // #8045 (off; ?attackStory=on paa preview)
   "film_own_time_6350", // #6350 (off; ?filmOwnTime=on paa preview)
   "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
@@ -485,6 +488,7 @@ function playerFlags() {
     if (key === "scouting_v2_9119") return [key, previewScoutV2Enabled()];
     if (key === "patch_notes_v2_8049") return [key, previewPatchNotesV2Enabled()];
     if (key === "choose_when_7417") return [key, previewChooseWhen7417Enabled()];
+    if (key === "helper_if_captain_dropped_5574" || key === "captain_bunch_sprint_9895") return [key, captainRulesPreviewActive()];
     if (key === "attack_story_8045") return [key, previewAttackStory8045Enabled()];
     if (key === "film_own_time_6350") return [key, previewFilmOwnTime6350Enabled()];
     // #8298: holdplanerne (Today's plan) foelger ?stagePlan=1 paa preview; i prod er kontakten taendt.

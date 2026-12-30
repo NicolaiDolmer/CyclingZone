@@ -42,7 +42,6 @@ import {
 import {
   LockIcon,
   XIcon,
-  BellIcon,
   CoinIcon,
   ClockIcon,
   EditIcon,
@@ -1345,14 +1344,13 @@ function BoardRequestPanel({ requestOptions, requestStatus, requestError, reques
 // S-02b · "Bestyrelse"-feed (Q-batch 1C Q21).
 // Info-only board-relaterede notifs (board_update + board_critical) vises her
 // så manageren har én samlet oversigt over bestyrelsens seneste reaktioner.
-// S-02e · Konsekvens-tier (lag 2-5).
+// S-02e · Konsekvens-tier (lag 2, 3 og 5; lag 4 er fjernet, #9930).
 // Q-batch 1C Q21 låser routing: lag 1 (passive_modifier) vises kun via tilfredshed.
-// Lag 2-3 = warning på BoardPage (ingen notif). Lag 4-5 = røde events i Bestyrelse-feed
+// Lag 2-3 = warning på BoardPage (ingen notif). Lag 5 = rødt event i Bestyrelse-feed
 // + 'Skal handles' notif. Lag 6 (bonus_offer) har egen card-komponent (BonusOfferCard).
 const CONSEQUENCE_LAYER_STYLE = {
   2: { Icon: LockIcon, severity: "warning"  },
   3: { Icon: XIcon,    severity: "warning"  },
-  4: { Icon: BellIcon, severity: "critical" },
   5: { Icon: CoinIcon, severity: "critical" },
 };
 
@@ -1361,7 +1359,6 @@ function describeConsequence(t, c) {
   switch (c.layer) {
     case 2: return t("consequence.layer2.describe", { cash });
     case 3: return t("consequence.layer3.describe", { cash });
-    case 4: return t("consequence.layer4.describe", { rider: c.payload?.rider_name || t("consequence.layer4DefaultRider"), cash });
     case 5: return t("consequence.layer5.describe");
     default: return "";
   }
@@ -2153,7 +2150,7 @@ function WizardStep3({ finalGoals, planType, onSign, saving, onBack, hasExisting
 export default function BoardPage() {
   const { t } = useTranslation("board");
   // #1663 · separat sponsor-namespace til CTA + tilbuds-modal (forhandling for kommende sæson)
-  const { t: tSponsor } = useTranslation("sponsor");
+  const { t: tSponsor, ready: sponsorReady } = useTranslation("sponsor");
   // Plandata
   const [plans, setPlans] = useState({ "5yr": null, "3yr": null, "1yr": null });
   // #955 · aktiv plan-fane (5/3/1-år vises én ad gangen, fuld bredde)
@@ -2728,7 +2725,7 @@ export default function BoardPage() {
     && !(renewalQueue.length > 1 && renewalQueueIdx > 0);
   const wizardDialogRef = useModalA11y(wizardClosable ? closeWizard : null, Boolean(wizardPlanType));
 
-  if (loading) return (
+  if (loading || !sponsorReady) return (
     <PageLoader />
   );
 

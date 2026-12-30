@@ -316,6 +316,24 @@ test("buildTransitionPlan — sæson 1 → 2 preview bruger kontrakt-basen, ikke
   assert.ok(plan.sponsor_base_total < 1_245_000, "kontrakt-modellen må aldrig give mere end den kontraktfri");
 });
 
+test("#9987: default-aftalen i planen følger sæsonen før den, der slutter, også for et hold i tilbagegang", async () => {
+  const row = (season_id, team_id, rank_in_division, total_points) => ({ season_id, team_id, division: 3, rank_in_division, total_points });
+  const supabase = createMockSupabase({
+    seasons: [
+      { id: "season-1", number: 1, status: "completed", start_date: "2026-05-15", end_date: "2026-06-15" },
+      { id: "season-2", number: 2, status: "active", start_date: "2026-06-16", end_date: null },
+    ],
+    teams: [{ id: "team-1", name: "Falling Team", sponsor_income: 240000, division: 3, is_ai: false, is_bank: false, is_frozen: false, is_test_account: false }],
+    season_standings: [
+      row("season-1", "team-1", 1, 180), row("season-1", "team-2", 2, 120), row("season-1", "team-3", 3, 60),
+      row("season-2", "team-1", 3, 0), row("season-2", "team-2", 1, 180), row("season-2", "team-3", 2, 120),
+    ],
+  });
+  const plan = await buildTransitionPlan({ supabase, fromSeasonId: "season-2" });
+  assert.equal(plan.sponsor_breakdown[0].sponsor_contract_source, "default");
+  assert.equal(plan.sponsor_breakdown[0].sponsor_base, 437_920);
+});
+
 // ─── #2926 · Kontraktbestand-bevidst sponsor-preview ──────────────────────────
 
 test("buildTransitionPlan — managerens pending valg aktiveres og bærer basen", async () => {
@@ -537,6 +555,7 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
     teams: [{ id: "t1", name: "T1", sponsor_income: 240000, division: 3, is_ai: false, is_bank: false, is_frozen: false, is_test_account: false }],
   });
 
+  const openedMeetings = [];
   const result = await transitionToNextSeason({
     supabase,
     fromSeasonId: "00000000-0000-0000-0000-000000000000",
@@ -567,6 +586,11 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
         };
       },
       notifySeasonEvent: async () => {},
+      // #9954: årsmødet må først åbne, når den nye sæson er den aktive.
+      openAnnualMeetings: async ({ seasonId }) => {
+        openedMeetings.push([seasonId, supabase.__state.seasons.find((s) => s.id === seasonId)?.status]);
+        return { reminders_sent: 1 };
+      },
       // #1663: kontrakt-fornyelse stubbet — egen unit-test dækker DB-laget.
       expireAndRenewContracts: async () => {},
       // #1836: kontraktudløb-notifikationer stubbet — egen unit-test dækker emit-logikken.
@@ -598,10 +622,10 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
   // #2916: +manager_setup_carry_over; #3043: +squad_below_minimum_check;
   // #1150: +ai_contract_auto_renewal = 19; #4482: +board_bonus_offer_expiry = 20
   // og +board_bonus_offer_stamp = 21 (Regel A: sæson-slut-tilbud re-stemples til
-  // den nye sæson). Begge #4482-faser er IKKE flag-gatede og står ALTID i loggen —
+  // den nye sæson); #9954: +annual_meetings_opened = 22. Begge #4482-faser er IKKE flag-gatede og står ALTID i loggen —
   // de lukker et hul (bonustilbud der aldrig udløb), og "hullet er åbent" må ikke
   // kunne blive en tilstand nogen rammer ved et uheld.
-  assert.equal(result.log.length, 21);
+  assert.equal(result.log.length, 22);
   assert.ok(
     result.log.some((l) => l.phase === "board_bonus_offer_expiry"),
     "#4482-fasen skal være i den rigtige transition, ikke kun i hook-modulets egen test",
@@ -668,6 +692,8 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
   assert.equal(result.log[18].sent, true);
   assert.equal(result.log[19].phase, "season_started_notifications");
   assert.equal(result.log[20].phase, "contract_expiring_notifications");
+  assert.equal(result.log[21].phase, "annual_meetings_opened");
+  assert.deepEqual(openedMeetings, [["00000000-0000-0000-0000-000000000001", "active"]]);
 
   assert.deepEqual(sponsorCalls, ["00000000-0000-0000-0000-000000000001"]);
 

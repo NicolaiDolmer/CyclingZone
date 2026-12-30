@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import { RaceTacticsTab, Button } from "./primitives.ts";
 import { V6TacticsSavedContext, V6TacticsSummaryContext } from "../race/v6/v6TacticsSaved.ts";
 import { V6TacticsResultsHiddenContext } from "../race/v6/v6TacticsSpoiler.ts";
-import { TacticsLayoutContext, TacticsStatusSlotContext } from "../tactics/tacticsLayout.ts";
+import { TacticsLayoutContext, TacticsStatusSlotContext, TacticsUndoHostContext, type TacticsUndoHost } from "../tactics/tacticsLayout.ts";
 import type { StageProfileRow } from "../../lib/planningWorkbenchData.ts";
 
 type SummaryReport = (summary: { stage: number; assistant: number } | null) => void;
@@ -26,6 +26,8 @@ type SummaryReport = (summary: { stage: number; assistant: number } | null) => v
 export interface TacticsExtras {
   /** Elementet ved vaertens gem-knap, hvor gem-status og fejl skal staa. Null: panelets egen bund. */
   statusSlot: HTMLElement | null;
+  /** #8419: pladsen ved værtens Gem til Kassér taktik. Undefined: panelets egen bund (telefonen). */
+  undoHost: TacticsUndoHost | undefined;
   /** Telefonen: panelets egen faste gem-bjaelke (med maerket) er den ene gem-knap. */
   ownSaveBar: boolean;
   /** Arket ligger over appens menu, saa bjaelken skal helt i bund. */
@@ -174,7 +176,7 @@ function TacticsBody({
           en taktik-kladde ikke forsvinder. Et gem af truppen henter fanen paa ny (squadVersion). */}
       <div hidden={squadDirty}>
         {/* #8350: samme faelles taktik-komponent som loebssiden v6 (wireframe v6c, #8297), ikke den gamle. */}
-        <TacticsLayoutContext.Provider value="v6c"><V6TacticsSavedContext.Provider value={onSaved ?? null}><V6TacticsSummaryContext.Provider value={extras?.onSummary ?? null}><V6TacticsResultsHiddenContext.Provider value={extras?.resultsHidden ?? false}><TacticsStatusSlotContext.Provider value={extras?.statusSlot ?? null}>
+        <TacticsLayoutContext.Provider value="v6c"><V6TacticsSavedContext.Provider value={onSaved ?? null}><V6TacticsSummaryContext.Provider value={extras?.onSummary ?? null}><V6TacticsResultsHiddenContext.Provider value={extras?.resultsHidden ?? false}><TacticsStatusSlotContext.Provider value={extras?.statusSlot ?? null}><TacticsUndoHostContext.Provider value={extras?.undoHost}>
           <RaceTacticsTab
             key={`${raceId}:${squadVersion}`}
             raceId={raceId}
@@ -183,7 +185,7 @@ function TacticsBody({
             hideStagePicker={isStageRace}
             onDirtyChange={onDirtyChange}
           />
-        </TacticsStatusSlotContext.Provider></V6TacticsResultsHiddenContext.Provider></V6TacticsSummaryContext.Provider></V6TacticsSavedContext.Provider></TacticsLayoutContext.Provider>
+        </TacticsUndoHostContext.Provider></TacticsStatusSlotContext.Provider></V6TacticsResultsHiddenContext.Provider></V6TacticsSummaryContext.Provider></V6TacticsSavedContext.Provider></TacticsLayoutContext.Provider>
       </div>
     </div>
   );

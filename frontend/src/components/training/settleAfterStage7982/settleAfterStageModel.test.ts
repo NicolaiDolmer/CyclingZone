@@ -93,7 +93,8 @@ test("en afgjort dato vises som i dag, ogsaa med kontakten on", () => {
 
 test("wiring: ugegitteret faar laasen fra modellen, og teksten om etapen beholdes", () => {
   const page = read("../../../pages/TrainingPage.jsx");
-  assert.match(page, /<RaceSessionNote forecast=\{fatigueForecast\.forecast\}/);
+  assert.match(page, /const raceNoteForecast = useRaceNoteForecast\(fatigueForecast\.forecast,/);
+  assert.match(page, /<RaceSessionNote forecast=\{raceNoteForecast\}/);
   for (const program of ["ProgramR5", "ProgramWeekV2"]) {
     assert.match(read("../r5/" + program + ".tsx"), /todayLockedSlots\(forecast, id\)/);
   }

@@ -35,7 +35,9 @@ test("Segmented er en hairline-gruppe med guld-tekst paa det aktive segment", ()
 });
 
 test("Segmented giver det aktive segment hverken handler eller pointer-cursor (#3188)", () => {
-  assert.match(segmented, /onClick=\{active \? undefined :/);
+  // #8419: kun en gruppe, der selv beder om det (onActive, "tryk igen"), har et klik paa det aktive segment.
+  assert.match(segmented, /onClick=\{active \? \(onActive \? \(\) => onActive\(option\.value\) : undefined\) :/);
+  assert.match(segmented, /onActive \? "" : "cursor-default "/);
   assert.match(segmented, /cursor-default/);
 });
 

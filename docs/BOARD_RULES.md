@@ -53,6 +53,7 @@ Dette afsnit afløser ældre STATUS-påstande nedenfor, ikke de uændrede mekani
 - Under sæsonskiftets overlap med flere aktive sæsoner vælger Boardroom den med højest sæsonnummer via `loadSingleActiveSeason`. Samme sæson bruges til mandat, målkontekst, milepæle og bonustilbud; `upcoming` vælges ikke (#6876).
 - Ved sæsonskiftet lukkes alle åbne mandater for afsluttede sæsoner (`closeEndedSeasonMandates`): `active` → `completed`, `proposed` → `lapsed`. Kun status ændres; tillid, kvitteringer og tilfredshed røres ikke.
 - Et forslag for en afsluttet sæson kan ikke underskrives (fejlkode `board_mandate_season_ended`, en+da).
+- **Årsmødet åbner, når sæsonen er åben (#9954).** Forslaget skrives ved sæsonslut med `proposed_at = NULL`. Lige efter offentliggørelsen sætter `openAnnualMeetings` (`boardMandateAutoAccept.js`) start og frist og sender beskeden. Mandat-cronen samler op, hvis skiftet blev afbrudt, og rører aldrig et forslag, hvis sæson er `upcoming`. Fristen (kort eller langt vindue efter seneste besøg) er den, siden og beskeden viser, og bestyrelsen skriver aldrig under før den. Kommer en spiller med kort frist tilbage, får holdet det lange vindue. **Undtagelse, ikke rettet endnu:** får et hold sit forslag midt i en åben sæson (nyt hold, optøet hold eller cronens automatiske DNA-valg), gemmes altid den korte frist, mens beskeden regner på seneste besøg. Den kan derfor love det lange vindue, og bliver spilleren væk, kan bestyrelsen skrive under før den lovede dag.
 - **Målene i årsmødet regnes på den senest afsluttede sæson (#9950, ejer 27/12).** Placering og division fra første forslag gemmes i planens `source.goal_basis`, og nyt fokus, underskrift, anmodning og vision regner på det samme (`boardGoalBasis.js`). En plan uden gemt grundlag slår sæsonen før sin egen op. Den igangværende sæsons stilling afgør kun, hvordan det går nu. Underskrevne planer ændres ikke.
 - Bonusmål (`source: 'bonus_offer'`) skrives til mandatet for målets egen sæson (#9702). Engangsreparationen af S3-mandater (`closeStaleMandates6773.mjs`, ejer-gated) flytter bonusmål fra et gammelt mandat til holdets aktuelle, før det gamle lukkes.
 - **Bonusmål hører til én sæson (#8118, 17/11).** Accept stempler målet med den sæson, tilbuddet gjaldt (`season_number`, `loadBonusOfferSeasonNumber`, #9702): tilbuddets `expires_at_season_id`, ellers sæsonen efter planens seneste sæsonslut, ellers den aktive sæson. Venter 1yr-planen på årsmødet, lægges målet på den ventende plan uden at flytte dens frist. Målet dømmes ved den sæsons slut og tæller derefter ikke mere: `calculateBoardPerformance` og halvsæson-tjekket springer et stemplet bonusmål fra en tidligere sæson over (`isExpiredSeasonBoundGoal`), og en ny plan (årsmøde, auto-accept, `/board/sign`) bærer det ikke med (`preserveExternalGoals` med `seasonNumber`). Et bonusmål accepteret i den nye sæson, før planen er underskrevet, bæres med som før (#4865), og underskriften lægger det også på mandatet. Ustemplede bonusmål (accepteret før #8118) opfører sig som før, indtil de er stemplet (datareparation i PR'en for #8118, ejer-gated).
@@ -170,7 +171,7 @@ Verificeret mod kode og prod 31/8 under #4382. Dette var det hul §7 række 8 pe
 | Fase | Hvad sker der | Kode |
 |---|---|---|
 | Løbetid | Planen løber `getPlanDuration(plan_type)` sæsoner (1/3/5). `seasons_completed` tælles op ved hver sæson-slut, og `cumulative_stage_wins` / `cumulative_gc_wins` akkumulerer på tværs af planens sæsoner | `boardGoals.js:29`, `economyEngine.js:1659-1661` |
-| Midtvejs-review | `isMidReview = !planIsComplete && seasons_completed === Math.floor(planDuration / 2)` → 3yr efter 1 sæson, 5yr efter 2. Sender én notifikation (`notif.boardMidReview.*`). **Ingen konsekvens knyttet til** | `economyEngine.js:1664, 1851-1879` |
+| Midtvejs-review | `isMidReview = !planIsComplete && seasons_completed === Math.floor(planDuration / 2)` → 3yr efter 1 sæson, 5yr efter 2. Sender én notifikation (`notif.boardMidReview.*`). **Undtagelse (#9953/#5849):** er mandat-modellen `on`, sendes hverken midtvejsbeskeden, beskeden om udløbet plan (`notif.boardPlanExpired.*`) eller sæsonrapporten (`notif.boardSeasonReport.*`); dommen regnes og gemmes uændret. **Ingen konsekvens knyttet til** | `economyEngine.js:1664, 1851-1879` |
 | Udløb | `planIsComplete = seasons_completed >= planDuration` → planen **udsættes ikke**. `negotiation_status` sættes til `pending`, `seasons_completed` og begge cumulative-tællere nulstilles, og plan-vinduet rulles frem | `economyEngine.js:1663, 1761-1776` |
 | Genforhandling | Obligatorisk. En `pending` plan tæller **ikke** med i `computeBoardBaseModifier`, der kun midler `completed`-planer, så en overset flerårsplan falder ud af sponsor-modifierens gennemsnit | `sponsorEngine.js:193-202` |
 
@@ -307,7 +308,7 @@ grunden til at bonustilbuddets timing føles tilfældig for spillerne.
 | 1 | Sponsor-modifier | løbende | ±20 %, §2 |
 | 2 | Lønloft | tilfredshed < 40 | Loft = lønsum × 1,5, gulv 5.000. **Strammes aldrig** under en tidligere sat cap. 30 dages grace for nye managere |
 | 3 | Signerings-restriktion | < 30 | Køb over **300.000 CZ$** kræver bestyrelsens godkendelse |
-| 4 | Tvangslistning | < 15 | Beskytter højt profilerede ryttere og ryttere med stjerne-værdi. Når `rider_reputation_enabled` er `on`, læses samme optjente `riders.reputation` som rytterfladerne og stjerneprofilen; `shadow`/`off` bevarer den gamle popularitetsbeskyttelse |
+| 4 | *Fjernet* | – | Tvangslistning under 15 % er fjernet uden erstatning (ejer 27/12, #9930). Nummeret genbruges ikke, fordi databasen har gamle rækker med det. Hjælp nummererer trinnene 1-5 for spilleren |
 | 5 | Sponsor-pullout | < 10 **eller** 2× planudløb i træk under 30 % | Faktor **0,90**, stacker multiplikativt med lag 1. Varer én sæson |
 | 6 | Bonustilbud | **> 75** (strengt, `isBonusOfferEligible` afviser `satisfaction <= 75`) **og** mindst 75 % af mål nået | **200.000 CZ$**. Bestyrelsens eneste egne penge. Berettigelsen tjekkes **pr. plan**, så alle tre plantyper kan udløse tilbuddet, men højst ét pr. hold pr. sæson (`expires_at_season_id`-guard). Det accepterede ekstra-mål lægges **altid** på 1-årsplanen, uanset hvilken plan der udløste tilbuddet (`api.js:15125-15145`). **Rettet 5/9 (#3574):** ekstra-målet (`signature_rider` eller `monument_podium`, `selectBonusExtraGoal`) er en beholdning, ikke en handling — uden en baseline ville et hold der allerede kvalificerede sig (sandsynligt, da netop det er tilbuddets forudsætning) se målet opfyldt i samme sekund det blev tilføjt. Accept-routen fastfryser nu holdets stjerne-antal/podie-sum PÅ ACCEPT-TIDSPUNKTET som `baseline` på goal-objektet; `evaluateGoal`/`evaluateGoalProgress` (`boardGoals.js`) kræver NETTO +target oveni baseline for disse to typer når feltet er sat — DNA-tradition-mål af samme typer bærer aldrig `baseline` og er uændrede |
 
@@ -319,7 +320,7 @@ Et hold med `teams.parked_at` sat får ingen bestyrelsesdom og ingen konsekvense
 ugentlige kørsel efter et løb (tilfredshed, budget-modifier, løbs-events, mandat-sync,
 mid-season-checkpointets lag 2-6 og beskeder) eller ved sæson-slut. Sandheden er
 `managerParking.isParkedTeam` i begge stier; `evaluateAndApplyConsequences` afviser desuden selv
-et parkeret hold, så ingen anden kalder kan give det en konsekvens eller en tvangssalgsliste.
+et parkeret hold, så ingen anden kalder kan give det en konsekvens.
 Halvsæson-tjekket (`boardMidSeason.js`, #8099) bruger samme filter: et parkeret hold får hverken
 "Mid-season check"-beskeden eller oplåsning af den ekstraordinære forespørgsel, og mangler
 `parked_at` i opslaget, stopper kørslen uden at sende noget (fail-closed).
@@ -334,7 +335,7 @@ sæsonskiftet (ejer 13/11, #8100).
 
 **Rytteromdømme (#4956/#5828):** Ved `rider_reputation_enabled=on` viser
 rytterfladerne mindst den gamle popularitet: `max(popularity, reputation)`.
-Den aktuelle stjerneprofil, tvangslistning og nye mål bruger det samme tal.
+Den aktuelle stjerneprofil og nye mål bruger det samme tal.
 Nye `signature_rider`-mål bærer `star_score_basis: "reputation"`; eksisterende
 mål uden markøren beholder det oprindelige stjerne-kriterium ved evaluering
 og progress, også når flaget senere er on. En bonus-baseline og dens senere
@@ -386,7 +387,7 @@ mærkbar uden at indføre en ny pengestrøm, og ejer-valg 4 af 7/8 forbød netop
 | **Budget-modifier ±20 %** | **Bestyrelse** | at nå bestyrelsens mål |
 | **Sponsor-pullout −10 %** | **Bestyrelse** | at undgå at falde under 10 % tilfredshed |
 | **Bonustilbud 200.000** | **Bestyrelse** | at nå ≥ 75 % af målene med ≥ 75 % tilfredshed |
-| Lønloft, signerings-restriktion, tvangslistning | **Bestyrelse** | tilfredshed |
+| Lønloft, signerings-restriktion | **Bestyrelse** | tilfredshed |
 
 **Læseregel:** sponsoren betaler for hvad klubben **er** og hvad den **gør**. Bestyrelsen justerer
 udbetalingen efter om den **stoler på manageren**. Sponsoren kender ikke dine bestyrelsesmål;

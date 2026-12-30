@@ -203,10 +203,6 @@
           "title": "Herramientas de IA y automatización",
           "text": "Puedes usar herramientas de IA y hojas de cálculo para analizar ciclistas y planificar tu equipo. Las pujas, los fichajes, las tácticas y cualquier otra acción del juego las tienes que hacer tú. Los scripts, bots o agentes de IA que actúan en tu cuenta se consideran trampa."
         },
-        "starProtection": {
-          "title": "Protección de ciclistas estrella",
-          "text": "Un ciclista cuyo valor de mercado sea de al menos {starValue} CZ$ cuenta como estrella y está protegido de las ventas forzosas. Es el mismo valor que ves en el perfil del ciclista."
-        },
         "noBoardForBots": {
           "title": "Equipos IA, banco y congelados",
           "text": "Los equipos IA, el banco y los equipos congelados nunca tienen funciones de directiva; son solo para mánagers. Tampoco activan nunca consecuencias de la directiva."

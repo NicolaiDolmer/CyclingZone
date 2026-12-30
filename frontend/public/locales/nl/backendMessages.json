@@ -140,16 +140,16 @@
     },
     "boardPlanExpired": {
       "title": "Bestuursplan verlopen",
-      "message": "{headline}. {summary} Tevredenheid: {satisfaction}%. Onderhandel met het bestuur over een nieuw plan."
+      "message": "Tevredenheid: {satisfaction}%. Onderhandel met het bestuur over een nieuw plan."
     },
     "boardMidReview": {
       "title": "Tussentijdse beoordeling",
-      "message": "Tussentijdse beoordeling: {midMsg} {summary} Tevredenheid: {satisfaction}%."
+      "message": "Tussentijdse beoordeling: {midMsg} Tevredenheid: {satisfaction}%."
     },
     "boardSeasonReport": {
       "title": "Seizoensrapport",
-      "messageGain": "Seizoen {seasonsCompleted}/{planDuration} van je {planLabel} is voltooid. {summary} Tevredenheid: {satisfaction}% (+{delta}).",
-      "messageLoss": "Seizoen {seasonsCompleted}/{planDuration} van je {planLabel} is voltooid. {summary} Tevredenheid: {satisfaction}% ({delta})."
+      "messageGain": "Seizoen {seasonsCompleted}/{planDuration} van je {planLabel} is voltooid. Tevredenheid: {satisfaction}% (+{delta}).",
+      "messageLoss": "Seizoen {seasonsCompleted}/{planDuration} van je {planLabel} is voltooid. Tevredenheid: {satisfaction}% ({delta})."
     },
     "boardMidMessage": {
       "good": "Het bestuur is tevreden over je voortgang.",
@@ -158,8 +158,20 @@
     },
     "boardChairmanReplaced": {
       "title": "Het bestuur heeft een nieuwe voorzitter gekozen",
-      "message": "Na twee teleurstellende planningsseizoenen heeft het bestuur de voorzitter vervangen. {chairmanLabel} neemt het over. Verwacht een nieuwe toon in de komende onderhandelingen.",
-      "messageWithName": "Na twee teleurstellende planningsseizoenen heeft het bestuur de voorzitter vervangen. {chairmanName}, de nieuwe {chairmanLabel} van de club, neemt het over. Verwacht een nieuwe toon in de komende onderhandelingen."
+      "message": "Na twee teleurstellende planningsseizoenen heeft het bestuur de voorzitter vervangen. Verwacht een nieuwe toon in de komende onderhandelingen.",
+      "messageWithName": "Na twee teleurstellende planningsseizoenen heeft het bestuur de voorzitter vervangen. {chairmanName} neemt het over. Verwacht een nieuwe toon in de komende onderhandelingen.",
+      "messageWithRole": "Na twee teleurstellende planningsseizoenen heeft het bestuur de voorzitter vervangen. {chairmanName} ({chairmanLabel}) neemt het over. Verwacht een nieuwe toon in de komende onderhandelingen."
+    },
+    "boardArchetype": {
+      "sponsoraten": "De Sponsordirecteur",
+      "traditionalisten": "De Traditionalist",
+      "talentspejderen": "De Talentscout",
+      "resultatjaegeren": "De Resultatenjager",
+      "pragmatikeren": "De Pragmaticus",
+      "ungdomsidealisten": "De Jeugdidealist",
+      "nationalist_purist": "De Nationalistische Purist",
+      "klassiker_purist": "De Klassiekerpurist",
+      "gc_elsker": "De Klassementsromanticus"
     },
     "boardForcedListing": {
       "title": "Het bestuur eist een verkoop",
@@ -378,7 +390,7 @@
     },
     "boardMandateOpened": {
       "title": "Het bestuur heeft de jaarvergadering bijeengeroepen",
-      "message": "Je bestuur heeft het bestuursplan voor volgend seizoen voorgesteld. Neem de tijd die je nodig hebt. Je krijgt een herinnering voordat het bestuur zelf tekent.",
+      "message": "Je bestuur heeft een nieuw bestuursplan voorgesteld. Neem de tijd die je nodig hebt. Je krijgt een herinnering voordat het bestuur zelf tekent.",
       "messageWithChairman": "{chairman} heeft je bestuursplan voor seizoen {season} voorgesteld. Je hebt {days} dagen voordat het bestuur zelf tekent.",
       "messageNoChairman": "Je bestuur heeft je bestuursplan voor seizoen {season} voorgesteld. Je hebt {days} dagen voordat het bestuur zelf tekent."
     },
@@ -501,7 +513,9 @@
       "completed": {
         "title": "Transfer afgerond!",
         "message": "{riderName} wisselt van team voor {price} CZ$",
-        "messageDeferred": "{riderName} is verhandeld voor {price} CZ$. Hij wisselt van team zodra zijn lopende etappekoers is afgelopen."
+        "messageDeferred": "{riderName} is verhandeld voor {price} CZ$. Hij wisselt van team zodra zijn lopende etappekoers is afgelopen.",
+        "messageBuyer": "{riderName} zit nu in je seniorenploeg voor {price} CZ$",
+        "messageBuyerDeferred": "{riderName} is gekocht voor {price} CZ$. Hij komt bij je seniorenploeg zodra zijn lopende etappekoers is afgelopen."
       },
       "issue": {
         "title": "Transfer geannuleerd",
@@ -544,7 +558,7 @@
       },
       "swapCompleted": {
         "title": "Ruil afgerond!",
-        "message": "{offeredName} <-> {requestedName} zijn nu van team gewisseld",
+        "message": "{offeredName} <-> {requestedName} zijn nu van team gewisseld. Beiden zitten in hun nieuwe seniorenploeg",
         "messageDeferred": "{offeredName} <-> {requestedName} zijn geruild. De renners wisselen van team zodra hun lopende etappekoers is afgelopen."
       },
       "swapCancelledStale": {
@@ -650,8 +664,8 @@
     },
     "auction": {
       "wonTitle": "Je hebt de veiling gewonnen",
-      "wonMessage": "{rider} zit nu in je team voor {price} CZ$",
-      "wonMessageDeferred": "{rider} is gekocht voor {price} CZ$. Hij komt bij je team zodra zijn lopende etappekoers is afgelopen.",
+      "wonMessage": "{rider} zit nu in je seniorenploeg voor {price} CZ$",
+      "wonMessageDeferred": "{rider} is gekocht voor {price} CZ$. Hij komt bij je seniorenploeg zodra zijn lopende etappekoers is afgelopen.",
       "wonMessageJunior": "{rider} zit nu in je juniorenploeg voor {price} CZ$",
       "wonMessageU23": "{rider} zit nu in je U23-ploeg voor {price} CZ$",
       "wonMessageDeferredJunior": "{rider} is gekocht voor {price} CZ$. Hij komt bij je juniorenploeg zodra zijn lopende etappekoers klaar is.",
@@ -731,7 +745,10 @@
     },
     "riderArrived": {
       "title": "De renner is aangekomen",
-      "message": "{riderName} heeft zich bij je team aangesloten. {reason, select, tourFinished {{raceName} is afgelopen.} tourFinishedUnnamed {Zijn etappekoers is afgelopen.} dealCompleted {Zijn deal is nu afgerond.} other {}}"
+      "message": "{riderName} heeft zich bij je team aangesloten. {reason, select, tourFinished {{raceName} is afgelopen.} tourFinishedUnnamed {Zijn etappekoers is afgelopen.} dealCompleted {Zijn deal is nu afgerond.} other {}}",
+      "messageSenior": "{riderName} zit nu in je seniorenploeg. {reason, select, tourFinished {{raceName} is afgelopen.} tourFinishedUnnamed {Zijn etappekoers is afgelopen.} dealCompleted {Zijn deal is nu afgerond.} other {}}",
+      "messageU23": "{riderName} zit nu in je U23-ploeg. {reason, select, tourFinished {{raceName} is afgelopen.} tourFinishedUnnamed {Zijn etappekoers is afgelopen.} dealCompleted {Zijn deal is nu afgerond.} other {}}",
+      "messageJunior": "{riderName} zit nu in je juniorenploeg. {reason, select, tourFinished {{raceName} is afgelopen.} tourFinishedUnnamed {Zijn etappekoers is afgelopen.} dealCompleted {Zijn deal is nu afgerond.} other {}}"
     },
     "riderReleasePending": {
       "title": "Vrijgave aangevraagd",
@@ -817,7 +834,6 @@
     "layer": {
       "salaryCap": "Salarisplafond",
       "signingRestriction": "Contracteerbeperking",
-      "forcedListing": "Verplichte verkoop",
       "sponsorPullout": "Sponsorterugtrekking",
       "bonusOffer": "Bonusaanbod"
     },

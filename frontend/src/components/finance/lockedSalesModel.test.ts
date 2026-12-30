@@ -81,7 +81,7 @@ test("menuen opdaterer sig selv: ved sideskift, fokus og ny besked, og alle sted
   assert.match(component, /window\.addEventListener\("focus", refresh\);/);
   assert.match(component, /window\.addEventListener\(LOCKED_SALES_REFRESH_EVENT, refreshFresh\);/);
   assert.match(component, /const refreshFreshShared = coalesceLatest\(\(refreshKey: unknown\) => loadLockedSales\(refreshKey, \{ fresh: true \}\)\);/, "en ny besked genbruger aldrig det delte svar, men samles for hele skaermen");
-  assert.match(component, /const refreshFresh = \(\) => \{ void refreshFreshShared\(refreshKey\); \};/, "hvert sted paa skaermen gaar gennem den samme samler");
+  assert.match(component, /const whenSeen = coalesceUntilVisible\(\(\) => \{ void refreshFreshShared\(refreshKey\); \}\);\s*const refreshFresh = whenSeen\.call;/, "hvert sted paa skaermen gaar gennem den samme samler; en skjult fane venter, til den vises (#9369)");
   assert.match(component, /if \(target !== store \|\| current\.session\?\.user\?\.id !== userId\) return;/, "et forsinket svar fra en anden session vises aldrig");
   assert.match(component, /latest = stored;\n\s*for \(const listener of listeners\) listener\(\);/, "hvert svar gaar til alle steder paa skaermen");
   assert.match(component, /return res\.ok \? lockedSalesFromResponse\(res\.data\) : null;/, "en fejl er ikke 'intet laast'");

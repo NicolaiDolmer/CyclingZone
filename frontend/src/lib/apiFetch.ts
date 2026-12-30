@@ -38,6 +38,7 @@
 
 import { reportUnauthorizedResponse, type AuthClientLike } from "./networkErrorGuards.ts";
 import { apiUrl } from "./apiBase.ts";
+import { changesSelection, selectionChanged, written } from "./selectionChanged.ts";
 import { announcePreviousDateSettling, isPreviousDateSettlingResponse } from "./previousDateSettling.ts";
 
 /**
@@ -136,6 +137,8 @@ export async function apiFetch(
     return { ok: false, status: 429, limited: true, retryAt: blockedUntil, data: null };
   }
 
+  const writes = Boolean(options.method) && options.method !== "GET" && options.method !== "HEAD";
+  if (writes) written();
   let res: ApiFetchResponseLike;
   try {
     res = await fetchImpl(resolvedUrl, options);
@@ -152,6 +155,8 @@ export async function apiFetch(
     // en unmount'et komponent ikke render en "kan ikke nå serveren"-fejl.
     if ((error as { name?: string } | null)?.name === "AbortError") throw error;
     return { ok: false, status: 0, networkError: true, error, data: null };
+  } finally {
+    if (writes) written();
   }
 
   if (res.status === 401) {
@@ -188,6 +193,8 @@ export async function apiFetch(
   }
   // #9435: ét sted for alle gem — striben øverst forklarer, at gårsdagen tælles op.
   if (isPreviousDateSettlingResponse(res.status, data)) announcePreviousDateSettling();
+  // #9392: ét sted for alle gem, der ændrer en udtagelse, så en husket trup aldrig vises bagefter.
+  if (res.ok && changesSelection(resolvedUrl, options.method)) selectionChanged();
   return { ok: res.ok, status: res.status, data };
 }
 

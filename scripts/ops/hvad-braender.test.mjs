@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifySentry, classifyCi, classifyDb, classifyTraining, classifyDeploy, classifyWaveTokens, classifyTracks, parseState, parseWaveTokenComments, renderReport, alreadyReported } from "./hvad-braender.mjs";
+import { classifySentry, classifyCi, classifyDb, classifyTraining, trainingSettlementSeconds, classifyDeploy, classifyWaveTokens, classifyTracks, parseState, parseWaveTokenComments, renderReport, alreadyReported } from "./hvad-braender.mjs";
 
 const NOW = Date.parse("2026-10-13T06:00:00Z");
 const h = (n) => new Date(NOW - n * 3600000).toISOString();
@@ -38,6 +38,41 @@ test("Training: >2 min or >3 open teams is red, 1-3 open is amber", () => {
   assert.equal(classifyTraining({ tickDate: "d", total: 263, complete: 259, durationSeconds: 60 }).level, "RØD");
   assert.equal(classifyTraining({ tickDate: "d", total: 263, complete: 263, durationSeconds: 60 }).level, "GRØN");
   assert.equal(classifyTraining({ tickDate: "d", total: 0, complete: 0, durationSeconds: null }).level, "INGEN DATA");
+});
+
+test("Training duration: a midnight-settled date runs from 24:00 to the last training run (#5911)", () => {
+  const at = (iso) => Date.parse(iso) / 1000;
+  const night = {
+    tickDate: "2026-12-26", midnightFrom: "2026-12-23",
+    lastStageAt: at("2026-12-26T15:00:00+01:00"), eveningAt: at("2026-12-26T20:00:00+01:00"), midnightAt: at("2026-12-27T00:00:00+01:00"),
+  };
+  // Målt 26/12: sidste hold 00.07.39,9. Den gamle måling viste 14.425 s hver aften.
+  assert.equal(trainingSettlementSeconds({ ...night, lastRunAt: at("2026-12-27T00:07:39.915+01:00") }), 460);
+  assert.equal(trainingSettlementSeconds({ ...night, lastRunAt: at("2026-12-27T00:03:58+01:00") }), 238);
+  // Alle hold trænede selv før kl. 24: natten havde intet at afregne.
+  assert.equal(trainingSettlementSeconds({ ...night, lastRunAt: at("2026-12-26T21:00:00+01:00") }), 0);
+  assert.equal(trainingSettlementSeconds({ ...night, lastRunAt: null }), null);
+});
+
+test("Training duration: dates before the switch, or with the switch off, run from 20:00 or the last stage", () => {
+  const at = (iso) => Date.parse(iso) / 1000;
+  const evening = {
+    tickDate: "2026-12-22", lastStageAt: at("2026-12-22T19:00:00+01:00"),
+    eveningAt: at("2026-12-22T20:00:00+01:00"), midnightAt: at("2026-12-23T00:00:00+01:00"), lastRunAt: at("2026-12-22T20:05:14+01:00"),
+  };
+  assert.equal(trainingSettlementSeconds({ ...evening, midnightFrom: "2026-12-23" }), 314);
+  assert.equal(trainingSettlementSeconds({ ...evening, midnightFrom: "off" }), 314);
+  assert.equal(trainingSettlementSeconds({ ...evening, midnightFrom: null }), 314);
+  assert.equal(trainingSettlementSeconds({ ...evening, midnightFrom: null, lastStageAt: null }), 314);
+  assert.equal(trainingSettlementSeconds({ ...evening, midnightFrom: null, lastStageAt: at("2026-12-22T20:04:14+01:00") }), 60);
+  // En ugyldig kontakt må aldrig give et gættet tal, og den må ikke skjule uafsluttede hold.
+  const unknown = trainingSettlementSeconds({ ...evening, midnightFrom: "i morgen" });
+  assert.equal(unknown, null);
+  assert.equal(classifyTraining({ tickDate: "d", total: 20, complete: 10, durationSeconds: unknown }).level, "RØD");
+  // Ukendt varighed er aldrig grøn, heller ikke når alle hold er færdige.
+  assert.equal(classifyTraining({ tickDate: "d", total: 20, complete: 20, durationSeconds: unknown }).level, "GUL");
+  // SQL'en sender en tom eller null-kontakt som "ugyldig"; kun en manglende række betyder slukket (Codex, PR #9966).
+  assert.equal(trainingSettlementSeconds({ ...evening, midnightFrom: "ugyldig" }), null);
 });
 
 test("Deploy verify: latest completed main run decides", () => {

@@ -140,16 +140,16 @@
     },
     "boardPlanExpired": {
       "title": "Plan de la directiva caducado",
-      "message": "{headline}. {summary} Satisfacción: {satisfaction} %. Negocia un plan nuevo con la directiva."
+      "message": "Satisfacción: {satisfaction} %. Negocia un plan nuevo con la directiva."
     },
     "boardMidReview": {
       "title": "Revisión a mitad del plan",
-      "message": "Revisión a mitad del plan: {midMsg} {summary} Satisfacción: {satisfaction} %."
+      "message": "Revisión a mitad del plan: {midMsg} Satisfacción: {satisfaction} %."
     },
     "boardSeasonReport": {
       "title": "Informe de la temporada",
-      "messageGain": "Temporada {seasonsCompleted}/{planDuration} de tu {planLabel} completada. {summary} Satisfacción: {satisfaction} % (+{delta}).",
-      "messageLoss": "Temporada {seasonsCompleted}/{planDuration} de tu {planLabel} completada. {summary} Satisfacción: {satisfaction} % ({delta})."
+      "messageGain": "Temporada {seasonsCompleted}/{planDuration} de tu {planLabel} completada. Satisfacción: {satisfaction} % (+{delta}).",
+      "messageLoss": "Temporada {seasonsCompleted}/{planDuration} de tu {planLabel} completada. Satisfacción: {satisfaction} % ({delta})."
     },
     "boardMidMessage": {
       "good": "La directiva está contenta con tu progreso.",
@@ -158,8 +158,20 @@
     },
     "boardChairmanReplaced": {
       "title": "La directiva ha elegido a un nuevo presidente",
-      "message": "Tras dos temporadas decepcionantes del plan, la directiva ha sustituido al presidente. Asume el cargo {chairmanLabel}. Espera un tono nuevo en las próximas negociaciones.",
-      "messageWithName": "Tras dos temporadas decepcionantes del plan, la directiva ha sustituido al presidente. Asume el cargo {chairmanName}, nuevo {chairmanLabel} del club. Espera un tono nuevo en las próximas negociaciones."
+      "message": "Tras dos temporadas decepcionantes del plan, la directiva ha sustituido al presidente. Espera un tono nuevo en las próximas negociaciones.",
+      "messageWithName": "Tras dos temporadas decepcionantes del plan, la directiva ha sustituido al presidente. Asume el cargo {chairmanName}. Espera un tono nuevo en las próximas negociaciones.",
+      "messageWithRole": "Tras dos temporadas decepcionantes del plan, la directiva ha sustituido al presidente. Asume el cargo {chairmanName} ({chairmanLabel}). Espera un tono nuevo en las próximas negociaciones."
+    },
+    "boardArchetype": {
+      "sponsoraten": "El Director de patrocinios",
+      "traditionalisten": "El Tradicionalista",
+      "talentspejderen": "El Ojeador de talentos",
+      "resultatjaegeren": "El Cazador de resultados",
+      "pragmatikeren": "El Pragmático",
+      "ungdomsidealisten": "El Idealista juvenil",
+      "nationalist_purist": "El Purista nacional",
+      "klassiker_purist": "El Purista de las clásicas",
+      "gc_elsker": "El Romántico de la general"
     },
     "boardForcedListing": {
       "title": "La directiva exige una venta",
@@ -378,7 +390,7 @@
     },
     "boardMandateOpened": {
       "title": "La directiva ha convocado la junta anual",
-      "message": "Tu directiva ha propuesto el plan de la directiva para la próxima temporada. Tómate el tiempo que necesites. Recibirás un recordatorio antes de que la directiva firme por su cuenta.",
+      "message": "Tu directiva ha propuesto un nuevo plan de la directiva. Tómate el tiempo que necesites. Recibirás un recordatorio antes de que la directiva firme por su cuenta.",
       "messageWithChairman": "{chairman} ha propuesto tu plan de la directiva para la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta.",
       "messageNoChairman": "Tu directiva ha propuesto tu plan de la directiva para la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta."
     },
@@ -501,7 +513,9 @@
       "completed": {
         "title": "¡Fichaje completado!",
         "message": "{riderName} cambia de equipo por {price} CZ$",
-        "messageDeferred": "{riderName} se traspasó por {price} CZ$. Cambia de equipo cuando termine su carrera por etapas en curso."
+        "messageDeferred": "{riderName} se traspasó por {price} CZ$. Cambia de equipo cuando termine su carrera por etapas en curso.",
+        "messageBuyer": "{riderName} ya está en tu equipo sénior por {price} CZ$",
+        "messageBuyerDeferred": "{riderName} se ha comprado por {price} CZ$. Se une a tu equipo sénior cuando termine su carrera por etapas en curso."
       },
       "issue": {
         "title": "Fichaje cancelado",
@@ -544,7 +558,7 @@
       },
       "swapCompleted": {
         "title": "¡Intercambio completado!",
-        "message": "{offeredName} <-> {requestedName} ya han cambiado de equipo",
+        "message": "{offeredName} <-> {requestedName} ya han cambiado de equipo. Los dos están en su nuevo equipo sénior",
         "messageDeferred": "{offeredName} <-> {requestedName} intercambiados. Los ciclistas cambian de equipo cuando termine su carrera por etapas en curso."
       },
       "swapCancelledStale": {
@@ -650,8 +664,8 @@
     },
     "auction": {
       "wonTitle": "Has ganado la subasta",
-      "wonMessage": "{rider} ya está en tu equipo por {price} CZ$",
-      "wonMessageDeferred": "{rider} se ha comprado por {price} CZ$. Se une a tu equipo cuando termine su carrera por etapas en curso.",
+      "wonMessage": "{rider} ya está en tu equipo sénior por {price} CZ$",
+      "wonMessageDeferred": "{rider} se ha comprado por {price} CZ$. Se une a tu equipo sénior cuando termine su carrera por etapas en curso.",
       "wonMessageJunior": "{rider} ya está en tu equipo júnior por {price} CZ$",
       "wonMessageU23": "{rider} ya está en tu equipo sub-23 por {price} CZ$",
       "wonMessageDeferredJunior": "{rider} ha sido comprado por {price} CZ$. Se une a tu equipo júnior cuando termine su vuelta por etapas en curso.",
@@ -731,7 +745,10 @@
     },
     "riderArrived": {
       "title": "El ciclista ha llegado",
-      "message": "{riderName} se ha unido a tu equipo. {reason, select, tourFinished {{raceName} ha terminado.} tourFinishedUnnamed {Su carrera por etapas ha terminado.} dealCompleted {Su trato ya está completado.} other {}}"
+      "message": "{riderName} se ha unido a tu equipo. {reason, select, tourFinished {{raceName} ha terminado.} tourFinishedUnnamed {Su carrera por etapas ha terminado.} dealCompleted {Su trato ya está completado.} other {}}",
+      "messageSenior": "{riderName} ya está en tu equipo sénior. {reason, select, tourFinished {{raceName} ha terminado.} tourFinishedUnnamed {Su carrera por etapas ha terminado.} dealCompleted {Su trato ya está completado.} other {}}",
+      "messageU23": "{riderName} ya está en tu equipo sub-23. {reason, select, tourFinished {{raceName} ha terminado.} tourFinishedUnnamed {Su carrera por etapas ha terminado.} dealCompleted {Su trato ya está completado.} other {}}",
+      "messageJunior": "{riderName} ya está en tu equipo júnior. {reason, select, tourFinished {{raceName} ha terminado.} tourFinishedUnnamed {Su carrera por etapas ha terminado.} dealCompleted {Su trato ya está completado.} other {}}"
     },
     "riderReleasePending": {
       "title": "Liberación solicitada",
@@ -817,7 +834,6 @@
     "layer": {
       "salaryCap": "Tope salarial",
       "signingRestriction": "Restricción de fichajes",
-      "forcedListing": "Venta forzosa",
       "sponsorPullout": "Retirada del patrocinador",
       "bonusOffer": "Oferta de bonus"
     },

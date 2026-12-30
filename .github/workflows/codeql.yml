@@ -39,6 +39,9 @@ jobs:
       pull-requests: read
     outputs:
       languages: ${{ steps.pick.outputs.languages }}
+      # Kun PR'er: JavaScript/TypeScript som tre samtidige job (#8505).
+      parts: ${{ steps.pick.outputs.parts }}
+      part_ids: ${{ steps.pick.outputs.part_ids }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -109,9 +112,9 @@ jobs:
   analyze-pr:
     # Pull requests: analysér uden upload. Kun laeseadgang, saa det virker ens for
     # Dependabot, forks og egne grene.
-    name: Analyze PR (${{ matrix.language }})
+    name: Analyze PR (${{ matrix.part.id }})
     needs: changes
-    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.changes.outputs.languages != '[]' }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.changes.outputs.parts != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -126,7 +129,7 @@ jobs:
       fail-fast: false
       matrix:
         # Kun de sprog hvis filer er aendret (javascript-typescript altid).
-        language: ${{ fromJSON(needs.changes.outputs.languages) }}
+        part: ${{ fromJSON(needs.changes.outputs.parts) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -136,8 +139,8 @@ jobs:
       - name: Initialize CodeQL
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          languages: ${{ matrix.language }}
-          config-file: ./.github/codeql/codeql-config.yml
+          languages: ${{ matrix.part.language }}
+          config-file: ${{ matrix.part.config }}
 
       - name: Autobuild
         uses: github/codeql-action/autobuild@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -145,14 +148,14 @@ jobs:
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          category: /language:${{ matrix.language }}
+          category: /language:${{ matrix.part.id }}
           upload: never
           output: ${{ runner.temp }}/codeql-sarif
 
       - name: Extract high/critical findings
         shell: bash
         env:
-          LANGUAGE: ${{ matrix.language }}
+          LANGUAGE: ${{ matrix.part.id }}
         run: |
           set -euo pipefail
           node scripts/codeql-pr-gate.mjs extract --sarif-dir "$RUNNER_TEMP/codeql-sarif" --root . \
@@ -161,8 +164,8 @@ jobs:
       - name: Upload findings
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: codeql-findings-head-${{ matrix.language }}
-          path: ${{ runner.temp }}/codeql-findings/head-${{ matrix.language }}.json
+          name: codeql-findings-head-${{ matrix.part.id }}
+          path: ${{ runner.temp }}/codeql-findings/head-${{ matrix.part.id }}.json
           if-no-files-found: error
           retention-days: 5
 
@@ -170,9 +173,9 @@ jobs:
     # Kun naar PR'en har high/critical-fund, som ikke alle staar som alarmer paa
     # main (samme regel, fil og linje): analysér base-commit'en, saa gamle fund
     # (ogsaa flyttede) ikke taeller som nye.
-    name: Baseline (${{ matrix.language }})
+    name: Baseline (${{ matrix.part.id }})
     needs: [changes, analyze-pr]
-    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.changes.outputs.languages != '[]' }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.changes.outputs.parts != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -185,7 +188,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: ${{ fromJSON(needs.changes.outputs.languages) }}
+        part: ${{ fromJSON(needs.changes.outputs.parts) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -208,7 +211,7 @@ jobs:
       - name: Download head findings
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: codeql-findings-head-${{ matrix.language }}
+          name: codeql-findings-head-${{ matrix.part.id }}
           path: ${{ runner.temp }}/codeql-head
 
       - name: Read alerts on main
@@ -235,7 +238,7 @@ jobs:
         id: head
         shell: bash
         env:
-          LANGUAGE: ${{ matrix.language }}
+          LANGUAGE: ${{ matrix.part.id }}
         run: |
           set -euo pipefail
           node scripts/codeql-pr-gate.mjs prefilter --head "$RUNNER_TEMP/codeql-head/head-$LANGUAGE.json" \
@@ -253,15 +256,15 @@ jobs:
         if: ${{ steps.head.outputs.analyze_base == 'true' }}
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          languages: ${{ matrix.language }}
-          config-file: ./.github/codeql/codeql-config.yml
+          languages: ${{ matrix.part.language }}
+          config-file: ${{ matrix.part.config }}
           source-root: base-src
 
       - name: Perform CodeQL Analysis (base)
         if: ${{ steps.head.outputs.analyze_base == 'true' }}
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          category: /language:${{ matrix.language }}
+          category: /language:${{ matrix.part.id }}
           checkout_path: ${{ github.workspace }}/base-src
           upload: never
           output: ${{ runner.temp }}/codeql-sarif-base
@@ -270,7 +273,7 @@ jobs:
         if: ${{ steps.head.outputs.analyze_base == 'true' }}
         shell: bash
         env:
-          LANGUAGE: ${{ matrix.language }}
+          LANGUAGE: ${{ matrix.part.id }}
         run: |
           set -euo pipefail
           node scripts/codeql-pr-gate.mjs extract --sarif-dir "$RUNNER_TEMP/codeql-sarif-base" --root base-src \
@@ -280,8 +283,8 @@ jobs:
         if: ${{ steps.head.outputs.high != '0' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: codeql-findings-base-${{ matrix.language }}
-          path: ${{ runner.temp }}/codeql-findings/base-${{ matrix.language }}.json
+          name: codeql-findings-base-${{ matrix.part.id }}
+          path: ${{ runner.temp }}/codeql-findings/base-${{ matrix.part.id }}.json
           if-no-files-found: error
           retention-days: 5
 
@@ -314,7 +317,7 @@ jobs:
       - name: Fail on new high/critical findings
         shell: bash
         env:
-          LANGUAGES: ${{ needs.changes.outputs.languages }}
+          LANGUAGES: ${{ needs.changes.outputs.part_ids }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           ANALYZE_RESULT: ${{ needs.analyze-pr.result }}
           BASELINE_RESULT: ${{ needs.baseline.result }}

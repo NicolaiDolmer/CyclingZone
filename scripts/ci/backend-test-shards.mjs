@@ -1,6 +1,6 @@
 // scripts/ci/backend-test-shards.mjs
 // ============================================================
-// #7582 (CI-hastighed del 2, punkt 4+5): backend-testene koerer i fem
+// #7582 (CI-hastighed del 2, punkt 4+5): backend-testene koerer i syv
 // parallelle dele, og springes over paa PR'er der ikke kan paavirke dem.
 // #6864: delene er balanceret efter MAALT koeretid, ikke efter antal filer.
 //

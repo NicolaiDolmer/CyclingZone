@@ -2,7 +2,7 @@
 // ==============================
 // Når transfer_windows.board_test_mode === true er board-UI + crons åbne (styret
 // af board_negotiation_state), men ØKONOMI-laget neutraliseres: sponsor-modifier
-// tvinges 1.0, ingen board-relaterede finance_transactions, tvangssalg/pullout
+// tvinges 1.0, ingen board-relaterede finance_transactions, sponsor-pullout
 // suppress. Se database/2026-05-30-board-test-mode.sql for fuld semantik.
 //
 // Læser seneste window (samme mønster som boardAutoAccept.js / boardMidSeason.js).
@@ -30,7 +30,7 @@ export async function isBoardTestModeActive(supabase) {
       .limit(1)
       .maybeSingle();
     // #2395: fail-forkert retning — en fejl her får test-mode til at fremstå SLUKKET,
-    // så økonomi-laget anvender ægte konsekvenser (sponsor-modifier, tvangssalg) der
+    // så økonomi-laget anvender ægte konsekvenser (sponsor-modifier, sponsor-pullout) der
     // skulle være suppress'et i et testvindue. Capture så det ikke sker tavst.
     if (error) {
       captureException(new Error(`isBoardTestModeActive query failed: ${error.message}`), { tags: { lib: "boardTestMode" } });

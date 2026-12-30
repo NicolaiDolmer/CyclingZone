@@ -26,6 +26,7 @@ import { applyFatigueRules, loadTeamFatigueRules } from "./trainingFatigueRules.
 import { isInjuredOnRaceDay } from "./injuryRaceDays.js";
 import { copenhagenDateString, copenhagenMidnightUTC, copenhagenWeekdayKey } from "./copenhagenTime.js";
 import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
+import { fillsOneDate, fixedDateGameDays, loadSeasonFixedAnchor } from "./trainingFixedDateDays9727.js";
 
 export const TRAINING_WEEK_FORECAST_FLAG_KEY = "training_week_forecast";
 // 8 datoer: dagsvælgeren viser i dag + 7 dage (#8580, wireframe R5 Day); Program-fanens
@@ -231,6 +232,15 @@ export async function loadTeamWeekForecast({ supabase, team, seasonId, now = new
 
   const basePrior = priorMap.get(divisionId) ?? null;
   const gameDaysByDate = weekGameDaysByDate({ dates, stagesByDate, divisionId, basePrior });
+  // #9727: en ny gruppe har datoens faste loebsdage, ogsaa paa datoer uden etape foer sit foerste loeb.
+  if (dates.some((date) => !fillsOneDate(gameDaysByDate.get(date)))) {
+    const anchor = await loadSeasonFixedAnchor(supabase, { id: seasonId });
+    for (const date of dates) {
+      if (fillsOneDate(gameDaysByDate.get(date))) continue;
+      const days = fixedDateGameDays({ ...anchor, tickDate: date });
+      if (days && stagesByDate.get(date).every((row) => days.includes(Number(row.game_day)))) gameDaysByDate.set(date, days);
+    }
+  }
   const races = new Map(divisionRaces.map((r) => [r.id, r]));
 
   const riderIds = riders.map((r) => r.id);

@@ -235,6 +235,18 @@ export default function V6TacticsAfter({ raceId, stageNumber, isStageRace, resul
                     </span>
                   </div>
                 )}
+                {rider.ownRace.length > 0 && ( // #5574: ordren "Hvis kaptajnen er sat"
+                  <div data-own-race className="grid gap-x-6 gap-y-1 border-t border-cz-border py-2.5 md:grid-cols-2">
+                    <div className="min-w-0">
+                      <span className="block font-data text-2xs uppercase tracking-wider text-cz-3">{t("racePageV6.tacticsAfter.ownRace.label")}</span>
+                      <span className="block text-sm font-semibold text-cz-1">{t("racePageV6.tacticsAfter.ownRace.own")}</span>
+                    </div>
+                    <div className="flex min-w-0 items-start gap-2 text-sm">
+                      <span className="w-4 flex-none pt-0.5 text-cz-3"><InfoIcon size={14} aria-hidden="true" /></span>
+                      <span className="min-w-0 text-cz-1 tabular-nums">{rider.ownRace.map((line, i) => <Line key={i} t={t} line={line} />)}</span>
+                    </div>
+                  </div>
+                )}
                 {rider.ranWithoutHunt && <p className="m-0 pb-2 text-xs text-cz-3">{t("stagePlan.huntOffNote")}</p>}
               </li>
             );
