@@ -214,3 +214,20 @@ test('switching presets can restore the nominated sprinter after GC temporarily 
   assert.ok(sprint);assert.equal(sprint.target?.rider_id,'b');
   assert.ok(sprint.roleChanges.some(change=>change.riderId==='b'&&change.role==='sprint_captain'));
 });
+
+test('#7884: with attack places open, the stage-win attack starts at the foot of the last climb, never at a top',()=>{
+  const place=(key:string,kind:string,trigger:object,foot:number)=>({key,kind,trigger,label:{key:'finale',from_km:foot},facts:{foot_km:foot,climbs_after:0,summit_finish:false},foot_km:foot});
+  const places={fingerprint:'f',places:[place('climb:0','climb',{at:'climb_start',kom_index:0},80.5),place('finale','finale',{at:'finale'},140)]} as unknown as Parameters<typeof buildTeamPlan>[1]['places'];
+  const rowOf=(input:Parameters<typeof buildTeamPlan>[1])=>{const plan=buildTeamPlan('stage',input);assert.ok(plan);return plan.order.riders.find(r=>r.rider_id===plan.target?.rider_id);};
+  const row=rowOf({riders,route,order,places});
+  assert.deepEqual(row?.plan,[{task:'stay_sheltered'},{task:'attack',from:{at:'climb_start',kom_index:0}}]);
+  assert.equal(row?.long_attack_route_7884,'f');
+  const two={...route,summit_finish:false,climbs:[...route.climbs,{index:1,km:130,name:'Last',category:'1'}]};
+  const both={...places,places:[places!.places[0],place('climb:1','climb',{at:'climb_start',kom_index:1},121),places!.places[1]]} as typeof places;
+  assert.deepEqual(rowOf({riders,route:two,order,places:both})?.plan?.[1],{task:'attack',from:{at:'climb_start',kom_index:1}});
+  const flat=rowOf({riders,route:{...route,profile_type:'flat',summit_finish:false,climbs:[]},order,places});
+  assert.deepEqual(flat?.plan,[{task:'stay_sheltered'},{task:'attack',from:{at:'finale'}}]);
+  const closed=rowOf({riders,route,order});
+  assert.deepEqual(closed?.plan?.[1].from,{at:'kom',kom_index:0});
+  assert.equal(closed&&'long_attack_route_7884' in closed,false);
+});

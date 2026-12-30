@@ -127,7 +127,7 @@ function OrdersLine({ row, columns, ownLabels }: { row: TacticsRiderRow; columns
         </span>
       ))}
     </div>
-    {row.ownRace && <p data-own-race-order className="m-0 pb-2 text-xs text-cz-2">{row.ownRace}</p>}
+    {row.orderNotes?.map((note) => <p key={note} data-order-note className="m-0 pb-2 text-xs text-cz-2">{note}</p>)}
     </>
   );
 }
@@ -196,6 +196,9 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
             <span className="text-xs text-cz-2">{row.ifCaptain.label}</span>
             <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ms-auto">{row.ifCaptain.control}</div>
           </div>
+        )}
+        {row.attack && ( // #7884. Nøglen: en åben liste følger ikke med til næste rytter.
+          <div key={`${row.id}:attack`} className="[&_[data-when-label]]:text-xs [&_[data-when-label]]:text-cz-2 [&_[data-when-toggle]]:min-h-11 [&_[data-when-toggle]]:text-xs">{row.attack.field}</div>
         )}
         {row.steps && <div className="flex flex-col gap-1">{label("orders.steps")}{row.steps}</div>}
         {row.extra && <div className="flex flex-col gap-1.5">{label("orders.extra")}<div className="flex flex-wrap gap-1.5">{row.extra}</div></div>}

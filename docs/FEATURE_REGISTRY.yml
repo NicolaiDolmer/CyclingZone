@@ -258,6 +258,20 @@ features:
     verified: 2026-12-29
     note: "On for alle 29/12 kl. 14.14 (ejer-ja). Gælder løb, der starter bagefter."
 
+  - id: race-own-late-attack-7884
+    area: race-engine
+    title_en: Riders can attack late on their own
+    title_da: Ryttere kan selv angribe sent
+    state: building
+    flag: own_late_attack_7884
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 7884
+    verified: 2026-12-29
+    # Fuld note: Slukket og låst i koden. Siden er bygget; motorens del, filmen og Hjælp mangler.
+    note: "Slukket."
+    decision: goer-faerdigt
+    decide_by: 2027-01-05
+
   - id: race-time-limit-fatigue-7715
     area: race-engine
     title_en: Tired riders can miss the time limit, with a warning

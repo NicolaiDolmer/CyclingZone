@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyQuickEffort } from "./quickEffort8356.ts";
-import { memoryHolds, rememberEffort, stageListText, teamPlanBehindEfforts, withoutEffort, type UndoRider } from "./tacticsUndo8419.ts";
+import { canPressAgain, litWithAttack7884, memoryHolds, rememberEffort, stageListText, teamPlanBehindEfforts, withoutEffort, type UndoRider } from "./tacticsUndo8419.ts";
 import { planWithAttack7884, stagePlaces7884 } from "./longAttack7884Model.ts";
 import type { StagePlanLeg, StagePlanRole, StagePlanRoute } from "../race/StagePlanModel.ts";
 
@@ -47,6 +47,7 @@ test("eget løb (#5574) er valgt for sig: tryk igen lader det stå, som det er n
     const { if_captain_dropped: _off, ...without } = two.after as UndoRider;
     assert.deepEqual(undo(two.memory, without as UndoRider).row, rider(plan), "slået fra efter trykket");
     assert.deepEqual(undo(two.memory, { ...without, own_race_off: true } as UndoRider).row, rider(plan, { own_race_off: true }), "reglen er lukket imens");
+    assert.equal(undo(two.memory, { ...without, stay_in_bunch_7884: true } as UndoRider).row.stay_in_bunch_7884, true, "Bliv i feltet, valgt efter trykket, bliver");
   }
   const saved = { ...press(null, rider(own), "easy", null).after, ...chosen };
   assert.equal(undo(null, saved, { hasTeamPlan: false }).row.if_captain_dropped, "own_race", "efter Gem");
@@ -189,4 +190,81 @@ test("samme ord betyder det samme på hele planlægningssiden", () => {
     for (const text of [plan.race.discard, plan.race.discardSquad, undo.discardTactics]) assert.match(text, word, lang);
     assert.doesNotMatch([plan.race.discardSquad, undo.discardTactics].join(" "), /modifs/, lang);
   }
+});
+
+test("#7884: et tryk, der gav et angreb og slettede \"Bliv i feltet\", giver valget igen, når det fjernes", () => {
+  const before = rider(own, { stay_in_bunch_7884: true });
+  const hard = applyQuickEffort(team, "captain", "hard", route).legs!;
+  const attack = [{ ...hard[0], task: "attack" }, ...hard.slice(1)];
+  const memory = rememberEffort({ memory: null, before, after: rider(attack), shown: null, team, role: "captain", route, wanted: null, pick: "hard" });
+  assert.equal(withoutEffort({ memory, row: rider(attack), team, hasTeamPlan: true, role: "captain", route, places: null, roleDefault: null }).row.stay_in_bunch_7884, true);
+  // Uden et angreb er valget, som det er nu, ikke som før trykket.
+  const calm = rememberEffort({ memory: null, before, after: rider(hard.filter((l) => l.task !== "attack")), shown: null, team, role: "captain", route, wanted: null, pick: "easy" });
+  assert.equal("stay_in_bunch_7884" in withoutEffort({ memory: calm, row: rider(hard.filter((l) => l.task !== "attack")), team, hasTeamPlan: true, role: "captain", route, places: null, roleDefault: null }).row, false);
+});
+
+test("#7884: holdplanens eget angrebssted gør ikke et af de tre valg til spillerens egne ordrer", () => {
+  const places = stagePlaces7884({ 1: { fingerprint: "f", places: [{ key: "finale", kind: "finale", trigger: { at: "finale" }, label: { key: "finale" }, facts: { foot_km: 140, climbs_after: 0, summit_finish: false } }] } }, 1);
+  const planned = planWithAttack7884(legs({ task: "stay_sheltered" }), places!.places[0], route) as StagePlanLeg[];
+  const easy = applyQuickEffort(legs({ task: "stay_sheltered" }), "captain", "easy", route).legs;
+  assert.ok(canPressAgain({ memory: null, row: rider(easy), team: planned, role: "captain", route, level: "easy" }));
+  const memory = rememberEffort({ memory: null, before: rider(planned), after: rider(easy), shown: null, team: planned, role: "captain", route, wanted: null, pick: "easy" });
+  assert.equal(memory?.own, false);
+});
+
+const TWO = stagePlaces7884({ 1: { fingerprint: "f", places: [0, 1].map((i) => ({ key: `climb:${i}`, kind: "climb", trigger: { at: "climb_start", kom_index: i }, label: { key: "climb", name: `C${i}`, summit_finish: false }, facts: { foot_km: 50 + i * 40, climbs_after: 1 - i, summit_finish: false } })) } }, 1)!;
+const at = (base: StagePlanLeg[], i: number) => planWithAttack7884(base, TWO.places[i], route) as StagePlanLeg[];
+
+test("#7884: med et valgt angreb lyser knappen først, når spilleren har trykket på den, og et nyt tryk giver planen igen", () => {
+  const base = legs({ task: "stay_sheltered" }), before = rider(at(base, 0), { long_attack_route_7884: "f" });
+  const over = { team: at(base, 0), role: "free_role" as const, places: TWO };
+  assert.equal(litWithAttack7884(null, before), null);
+  const normal = { ...before, plan: at(legs({ task: "ride_for_result" }), 0) };
+  const memory = rememberEffort({ memory: null, before, after: normal, shown: null, team: over.team, role: "free_role", route, wanted: null, pick: "normal" });
+  assert.equal(litWithAttack7884(memory, normal), "normal");
+  assert.deepEqual(undo(memory, normal, over).row, before);
+  // Også når planen var det samme i forvejen: trykket skal kunne ses.
+  assert.equal(litWithAttack7884(rememberEffort({ memory: null, before, after: before, shown: null, team: over.team, role: "free_role", route, wanted: null, pick: "easy" }), before), "easy");
+  // Er stedet valgt efter trykket, eller skiftet siden, lyser intet.
+  const plain = rider(legs({ task: "stay_sheltered" }));
+  const early = rememberEffort({ memory: null, before: rider(own), after: plain, shown: null, team, role: "free_role", route, wanted: null, pick: "easy" });
+  assert.equal(litWithAttack7884(early, plain), null, "uden et angreb gælder den almindelige regel");
+  assert.equal(litWithAttack7884(early, { ...plain, plan: at(base, 0) }), null);
+  assert.equal(litWithAttack7884(memory, { ...normal, plan: at(legs({ task: "ride_for_result" }), 1) }), null);
+});
+
+test("#7884: fortryd giver aldrig to angreb, når et gammelt angreb er afløst af et nyt sted", () => {
+  const attacks = (row: UndoRider) => (row.plan as StagePlanLeg[]).filter((leg) => leg.task === "attack").length;
+  const role = "free_role" as const, base = legs({ task: "stay_sheltered" });
+  // Fra toppen (vist ved foden) og på de sidste 10 km.
+  const top = rider(legs({ task: "stay_sheltered" }, { task: "attack", from: { at: "kom", kom_index: 0 } }));
+  const shownRow = rider(at(base, 0), { long_attack_route_7884: "f" });
+  const after = rider(at(legs({ task: "ride_for_result" }), 0), { long_attack_route_7884: "f" });
+  const memory = rememberEffort({ memory: null, before: shownRow, draft: top, after, shown: null, team, role, route, wanted: null, pick: "normal" });
+  const moved = undo(memory, { ...after, plan: at(legs({ task: "ride_for_result" }), 1) }, { role, places: TWO }).row;
+  assert.deepEqual(moved.plan, at(base, 1));
+  const { long_attack_route_7884: _route, ...bareRow } = after;
+  assert.equal(attacks(undo(memory, { ...bareRow, plan: legs({ task: "ride_for_result" }) } as UndoRider, { role, places: TWO }).row), 0, "fjernet efter trykket");
+  const last = rider(legs({ task: "stay_sheltered" }, { task: "attack", from: { at: "final_km" } }));
+  const one = rider(legs({ task: "ride_for_result" }));
+  const held = rememberEffort({ memory: null, before: last, after: one, shown: null, team, role, route, wanted: null, pick: "normal" });
+  assert.deepEqual(undo(held, { ...one, plan: at(legs({ task: "ride_for_result" }), 1) }, { role, places: TWO }).row.plan, at(base, 1));
+});
+
+test("#7884: lyste et af de tre valg allerede, kommer Bliv i feltet stadig igen", () => {
+  const before = rider(legs({ task: "ride_for_result" }), { stay_in_bunch_7884: true });
+  const after = rider(legs({ task: "attack" }));
+  const memory = rememberEffort({ memory: null, before, after, shown: "normal", team, role: "free_role", route, wanted: null, pick: "hard" });
+  assert.deepEqual(undo(memory, after, { role: "free_role" }).row, before);
+});
+
+test("#7884: har spilleren fjernet holdplanens angreb, henter et fortrudt tryk det ikke igen", () => {
+  const calm = legs({ task: "stay_sheltered" }), role = "free_role" as const, over = { team: at(calm, 0), role, places: TWO };
+  const before = rider(calm, { stay_in_bunch_7884: true }), after = { ...before, plan: legs({ task: "ride_for_result" }) };
+  const memory = rememberEffort({ memory: null, before, after, shown: "easy", team: over.team, role, route, wanted: null, pick: "normal" });
+  const back = undo(memory, after, over);
+  assert.deepEqual(back.row, before);
+  assert.equal(back.back, "own", "det er hans egen ordre, ikke holdets");
+  // "Let" lyser, fordi han kører i læ. Et tryk på den må heller ikke hente angrebet.
+  assert.equal(canPressAgain({ memory: null, row: before, team: over.team, role, route, level: "easy" }), false);
 });

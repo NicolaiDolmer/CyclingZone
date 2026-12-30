@@ -346,6 +346,8 @@ import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #78
 import { breakawayHold6912OpenForRace } from "../lib/breakawayHold6912Flag.js"; // #6912
 import { helperIfCaptainDropped5574Rule } from "../lib/helperIfCaptainDropped5574Flag.js"; // #5574
 import { anyOwnRace5574, ifCaptainDropped5574Open, takeIfCaptainDropped5574 } from "../lib/ifCaptainDropped5574Api.js"; // #5574
+import { ownLateAttack7884OpenForRace } from "../lib/ownLateAttack7884Flag.js"; // #7884
+import { anyStayInBunch7884, loadOwnLateAttackStages7884, stayInBunch7884Open, takeStayInBunch7884 } from "../lib/stayInBunch7884Api.js"; // #7884
 import { captainBunchSprint9895Rule } from "../lib/captainBunchSprint9895Flag.js"; // #9895
 import { isRaceLineupLocked, isRaceLineupLockedNow, firstStageStartsFromSchedule, loadLockedRaceIds } from "../lib/raceStartLock.js";
 import { loadTeamBindingContext, findRiderBindingConflicts, mapRiderBindingDetails, resolveBindingConflictDetails, teamInRacePool, teamInRaceSquadPool, raceTimeWindow, raceBindingWindow, raceGameDaySpan, isRiderDayInvariantViolation } from "../lib/raceBinding.js";
@@ -6898,7 +6900,7 @@ router.put("/races/:raceId/stage-roles", requireAuth, marketWriteLimiter, async 
     const now = new Date();
     const { data: race, error } = await supabase
       .from("races")
-      .select("id, status, stages, stages_completed, engine_rules_revision, season_id")
+      .select("id, status, stages, stages_completed, engine_rules_revision, season_id, race_type")
       .eq("id", req.params.raceId)
       .maybeSingle();
     if (error) throw error;
@@ -6953,7 +6955,7 @@ router.put("/races/:raceId/stage-roles", requireAuth, marketWriteLimiter, async 
     }));
     if (capability.available && prepared?.plans.length) {
       const saved = await writeTacticsPlan9993({ supabase, teamId: req.team.id, raceId: race.id, rolePlans, orderPlans: prepared.plans, now: null });
-      if (saved) return res.json({ ok: true, orders_saved: saved.orders, ...(prepared.omittedIfCaptainDropped ? { omitted_if_captain_dropped: prepared.omittedIfCaptainDropped } : {}) }); // #5574
+      if (saved) return res.json({ ok: true, orders_saved: saved.orders, ...(prepared.omittedIfCaptainDropped ? { omitted_if_captain_dropped: prepared.omittedIfCaptainDropped } : {}), ...(prepared.omittedStayInBunch ? { omitted_stay_in_bunch: prepared.omittedStayInBunch } : {}) }); // #5574, #7884
     }
     if (capability.available && scope.stages.length) {
       await writeTacticsStages7864({ supabase, teamId: req.team.id, raceId: race.id, mode: "roles", now: null, plans: rolePlans });
@@ -7038,6 +7040,8 @@ router.get("/races/:raceId/team-orders", requireAuth, async (req, res) => {
       // Har holdet valget gemt, kaster en opslagsfejl: ellers ville siden slette det ved naeste gem.
       helper_if_captain_dropped_5574: stagePlanRevisionOk(race) && await helperIfCaptainDropped5574Rule.openForRace({ supabase, race, strict: anyOwnRace5574(ctx.orders) }),
       captain_bunch_sprint_9895: stagePlanRevisionOk(race) && await captainBunchSprint9895Rule.openForRace({ supabase, race }),
+      // #7884: etaperne, hvor en rytter kan angribe selv, naar loebet koerer med reglen. Ellers false. Kun etapenumre.
+      own_late_attack_7884: await ownLateAttack7884OpenForRace({ supabase, race, strict: anyStayInBunch7884(ctx.orders) }) ? await loadOwnLateAttackStages7884({ supabase, raceId: race.id }) : false,
     });
   } catch (err) {
     captureException(err);
@@ -7053,7 +7057,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     const stageNumber = Number(req.params.stageNumber);
     const { data: race, error } = await supabase
       .from("races")
-      .select("id, status, stages, stages_completed, engine_rules_revision")
+      .select("id, status, stages, stages_completed, engine_rules_revision, race_type")
       .eq("id", req.params.raceId)
       .maybeSingle();
     if (error) throw error;
@@ -7070,7 +7074,9 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
       : null;
     const roleByRider = await loadStageRoleByRider({ supabase, raceId: race.id, stageNumber, baseRoleByRider: ctx.baseRoleByRider, overrideRows }); // #7003
     // #5574: koerer loebet ikke med "Hvis kaptajnen er sat", gemmes resten, og svaret naevner hvem valget mangler for.
-    const { order, omitted } = takeIfCaptainDropped5574(req.body || {}, await ifCaptainDropped5574Open({ supabase, race, orders: [req.body] }));
+    const { order: ownRaceOrder, omitted } = takeIfCaptainDropped5574(req.body || {}, await ifCaptainDropped5574Open({ supabase, race, orders: [req.body] }));
+    // #7884: det samme for "Bliv i feltet".
+    const { order, omitted: omittedStay } = takeStayInBunch7884(ownRaceOrder, await stayInBunch7884Open({ supabase, race, orders: [req.body] }), roleByRider);
     const result = validateTeamOrder({
       order,
       stagePlan,
@@ -7101,7 +7107,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     } else {
       saved = await saveTeamOrder({ supabase, teamId: req.team.id, raceId: race.id, stageNumber, order, now });
     }
-    res.json({ ok: true, order: saved, ...(omitted.length ? { omitted_if_captain_dropped: omitted } : {}) });
+    res.json({ ok: true, order: saved, ...(omitted.length ? { omitted_if_captain_dropped: omitted } : {}), ...(omittedStay.length ? { omitted_stay_in_bunch: omittedStay } : {}) });
   } catch (err) {
     const failure = tacticsSaveFailure7864(err, captureException);
     res.status(failure.status).json(failure.body);
@@ -7114,7 +7120,7 @@ router.post("/races/:raceId/tactics-fill", requireAuth, marketWriteLimiter, asyn
   try {
     const now = new Date();
     const { data: race, error } = await supabase.from("races")
-      .select("id, status, stages, stages_completed, engine_rules_revision, season_id").eq("id", req.params.raceId).maybeSingle();
+      .select("id, status, stages, stages_completed, engine_rules_revision, season_id, race_type").eq("id", req.params.raceId).maybeSingle();
     if (error) throw error;
     if (!race) return res.status(404).json({ error: "race_not_found" });
     const receipt = await fillRaceTactics7864({ supabase, race, teamId: req.team.id, body: req.body,

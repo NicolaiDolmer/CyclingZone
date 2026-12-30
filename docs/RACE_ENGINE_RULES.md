@@ -540,6 +540,10 @@ Samme fem står i `race_entries.race_role` og `race_stage_roles.race_role`, skre
 
 Tidslinjen får hændelsen `helper_own_race` (trådt i kraft, ophørt eller ikke i kraft, med årsagen). Kun rytterens egen manager får hændelsen fra serveren (`lib/dayFormVisibility7725.js`). Løbsfilmen skriver aldrig, at det var en ordre. Computerhold får ikke ordren i første udgave. Kontakten følger `raceStampedRule.js`: kun løb, der ikke er startet, og `stop` er nødstoppet.
 
+**Bliv i feltet ([#7884](https://github.com/NicolaiDolmer/CyclingZone/issues/7884), ejer 28/12 og 29/12, bag `own_late_attack_7884`, slukket og låst, til motorens del er bygget).** En rytter kan selv angribe sent på en etape, når kræfterne og chancen er der. Manageren kan slå det fra for hver rytter med "Bliv i feltet". Valget gemmes på rytterens række i `race_team_orders.riders` (`stay_in_bunch_7884: true`), gælder også uden en etapeplan og kun i etapeløb. Et angreb i planen er spillerens eget valg og vinder: de to gemmes aldrig sammen. Siden viser kun valget på etaper, hvor en rytter kan finde på at angribe selv. Rytteren i førertrøjen starter ikke selv et angreb. Kontakten følger `raceStampedRule.js`.
+
+**"Fra start" i angrebslisten (ejer 30/12, bag `long_attack_7884`, slukket).** Øverst blandt stederne, for de roller, der må få opgaven "Angrib" (kaptajnerne, udbrudsjæger og fri rolle, ikke hjælpere). Det er ingen ny ordre: den gemte plan er præcis den, opgaven "Angrib" på første del af ruten giver (`frontend/src/components/tactics/attackFromStart7884.ts`). Rytteren kører alt ud fra km 0, men prøver ikke at komme med i morgenens udbrud. Der er stadig kun ét angreb ad gangen. Let, Normal og Hård ændrer resten af dagen og lader angrebet stå. Angriber rytteren hele dagen, eller vælges udbrud fra start, afløser valget angrebet.
+
 **Enhver flade der viser eller sætter en rolle bruger disse syv** (`co_captain` og `luxury_helper` kun i løb på `s5_profiles_v3`). Opfind aldrig et sjette ord, og oversæt aldrig til et andet sæt i en ny flade. `race_stage_roles` udfases efter v4-flippet; `race_entries.race_role` består.
 
 ---

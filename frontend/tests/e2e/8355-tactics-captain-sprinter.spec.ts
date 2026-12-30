@@ -296,7 +296,7 @@ for (const lang of ["es", "fr", "nl"]) test(`rytterlisten har plads til navnene 
   await card(page, "sprint").click();
   const riders = page.getByTestId("team-plan-riders").locator("visible=true");
   expect(await riders.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  for (const name of await riders.locator("button > span:first-child").all()) expect((await name.boundingBox())!.width).toBeGreaterThanOrEqual(96);
+  for (const name of await riders.locator("button > span:first-child").all()) expect(await name.evaluate((el) => (el as HTMLElement).offsetWidth)).toBeGreaterThanOrEqual(96); // uden listens korte bevægelse, når den åbner
   await shot(page, `liste-${lang}`, [riders]);
 });
 
