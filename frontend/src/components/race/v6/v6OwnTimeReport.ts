@@ -107,7 +107,7 @@ const SAME_LINE_KM = 0.5;
 const FRONT_KINDS = new Set(["formed", "climb", "gcLead", "finish", "splitTime"]);
 /** Det, der sker ét sted på vejen, og som kan ske længere tilbage end de forreste. Resten er målt mellem grupper. */
 const PLACED_KINDS = new Set(["formed", "attack", "split", "dropped", "caught", "joined", "crack", "incident", "climbAttack"]);
-const PLACED_PHASES = new Set(["started", "dropped", "caught", "cracked", "partly"]);
+const PLACED_PHASES = new Set(["started", "failed", "dropped", "caught", "cracked", "partly"]);
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const placeOf = (line: ReportLine) => line.kmTo ?? line.km;
