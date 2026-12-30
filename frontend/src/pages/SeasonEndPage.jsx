@@ -16,6 +16,7 @@ import LeaderBadge from "../components/LeaderBadge";
 import SeasonHonours from "../components/SeasonHonours";
 import { RULES_NUMBERS } from "../lib/rulesNumbers";
 import { fetchAllRows } from "../lib/supabasePagination";
+import { useNextSeasonDivisions } from "../data/useNextSeasonDivisions.ts";
 import { divColor } from "../lib/divisionColors.js";
 import { normalizeHonours, isMissingFunctionError } from "../lib/seasonHonours";
 import { pickDefaultSeason } from "../lib/seasonEndDefault.js";
@@ -144,7 +145,7 @@ export default function SeasonEndPage() {
   const [seasons, setSeasons] = useState([]);
   const [selectedSeason, setSelectedSeason] = useState(null);
   const [standings, setStandings] = useState({ status: "loading", rows: [] });
-  const [nextSeasonDivisions, setNextSeasonDivisions] = useState(null);
+  const nextSeasonDivisions = useNextSeasonDivisions(selectedSeason, seasons);
   const [races, setRaces] = useState([]);
   // #9447: "Kræver 2 løb" må kun stå, når kalenderen faktisk er hentet.
   const [racesLoaded, setRacesLoaded] = useState(false);
@@ -567,30 +568,6 @@ export default function SeasonEndPage() {
     if (target && target.id !== selectedSeason?.id) loadSeason(target);
   }, [urlSeasonId, seasons]); // eslint-disable-line react-hooks/exhaustive-deps -- selectedSeason?.id er bevidst udeladt: den sættes AF loadSeason, så en dependency ville give en løkke
 
-  useEffect(() => {
-    if (selectedSeason?.status !== "completed") return undefined;
-    const nextSeason = seasons.find(season => season.number === selectedSeason.number + 1);
-    if (!nextSeason) return undefined;
-
-    let active = true;
-    fetchAllRows(() => supabase.from("season_standings")
-      .select("team_id, division")
-      .eq("season_id", nextSeason.id)
-      .order("team_id"))
-      .then(rows => {
-        if (!active) return;
-        const byTeam = new Map(rows.map(row => [row.team_id, row.division]));
-        setNextSeasonDivisions({ seasonId: selectedSeason.id, byTeam });
-      })
-      .catch(error => {
-        if (!active) return;
-        setNextSeasonDivisions(null);
-        console.warn("SeasonEndPage: failed to load next-season standings", error);
-      });
-
-    return () => { active = false; };
-  }, [selectedSeason, seasons]);
-
   // #2849 bølge 3 — canonisk retry: kører PRÆCIS den samme fetch der fejlede
   // (loadInit for sæson-listen, loadSeason(season) for den valgte sæsons data).
   const retryLoad = () => {
@@ -951,11 +928,12 @@ export default function SeasonEndPage() {
                       const rank = hasStoredRanks ? s.rank_in_division : index + 1;
                       const isLeader = rank === 1;
                       const prog = (pointsByTeam?.[s.team_id] || []).map(p => p.total);
-                      const groupNextDivision = selectedSeason?.status === "completed" &&
-                        s.season_id === selectedSeason.id && nextSeasonDivisions?.seasonId === selectedSeason.id
-                        ? nextSeasonDivisions.byTeam.get(s.team_id)
+                      const ownNextDivision = isMe && teamRecap?.standingsRow.season_id === selectedSeason.id
+                        ? teamRecap.nextSeasonStandingDivision
                         : undefined;
-                      const nextDivision = (isMe ? teamRecap?.nextSeasonStandingDivision : null) ?? groupNextDivision;
+                      const nextDivision = selectedSeason.status === "completed" && s.season_id === selectedSeason.id
+                        ? ownNextDivision ?? nextSeasonDivisions?.get(s.team_id)
+                        : undefined;
                       const movement = computeSeasonMovement(s.division, nextDivision);
                       const isPromotion = movement === "promoted";
                       const isRelegation = movement === "relegated";
