@@ -49,6 +49,7 @@ export const EXPECTED = `SELECT DISTINCT l.rider_id, l.game_day, t.id AS team_id
     AND NOT EXISTS (SELECT 1 FROM training_rider_ticks k WHERE k.rider_id = l.rider_id AND k.season_id = l.season_id AND k.game_day = l.game_day)`;
 
 const RECEIPT = `md5(jsonb_build_object('team', k.team_id, 'race', k.report -> 'race_session_7982', 'score', k.report -> 'score', 'gains', k.report -> 'gains')::text)`;
+const RECEIPTS = `SELECT k.rider_id, k.game_day, k.team_id, ${RECEIPT} AS print FROM training_rider_ticks k WHERE ${ON_DATE('k')} AND (k.report ->> 'race_session_7982')::boolean`;
 const ASIDE = `${ON_DATE('w')} AND (w.status = 'needs_reconciliation' OR jsonb_array_length(COALESCE(w.quarantine_evidence, '[]')) > 0)`;
 const SET_ASIDE = `SELECT count(*) FROM training_date_work w WHERE ${ASIDE}`;
 const TOUCHED = `SELECT md5(string_agg(x, '|' ORDER BY x)) AS print FROM (SELECT (to_jsonb(c) - 'updated_at')::text AS x FROM rider_condition c
@@ -89,6 +90,8 @@ export async function settle(db, supabase, step = runStep, report = result) {
   // Managers who have already pressed today on the real day: they are in the copy as they are, and never one of the nine who press in G8.
   await db.query(`CREATE TABLE rehearsal.pressed_today AS SELECT DISTINCT team_id FROM training_train_now_locks WHERE tick_date = DATE '${DAY}' AND team_id IS NOT NULL`);
   await db.query(`CREATE TABLE rehearsal.raced_today AS ${EXPECTED}`);
+  // Receipts the copy already had: they are not from the step, and it may not change them.
+  await db.query(`CREATE TABLE rehearsal.receipts_before AS ${RECEIPTS}`);
   const asideBefore = await db.count(SET_ASIDE);
   await db.query(`CREATE TABLE rehearsal.aside_today AS SELECT w.team_id FROM training_date_work w WHERE ${ASIDE}`);
   const expected = await db.count('SELECT count(*) FROM rehearsal.raced_today');
@@ -96,10 +99,11 @@ export async function settle(db, supabase, step = runStep, report = result) {
   report('T14', 0, seconds);
   // It ran, for somebody, and for every team it found. Nothing found is red.
   report('K20', answer.ran && answer.settled > 0 && expected > 0 ? answer.failed : 1);
-  await db.query(`CREATE TABLE rehearsal.early_receipts AS SELECT k.rider_id, k.game_day, k.team_id, ${RECEIPT} AS print FROM training_rider_ticks k WHERE ${ON_DATE('k')} AND (k.report ->> 'race_session_7982')::boolean`);
-  // Exactly the expected riders and race days have a receipt from it: none missing, and for a manager's rider none beyond.
+  await db.query(`CREATE TABLE rehearsal.early_receipts AS ${RECEIPTS}`);
+  // Exactly the expected riders and race days have a receipt from it: none missing, and for a manager's rider none beyond those the copy already had.
   report('K21', await db.count(`SELECT (SELECT count(*) FROM rehearsal.raced_today x WHERE NOT EXISTS (SELECT 1 FROM rehearsal.early_receipts e WHERE e.rider_id = x.rider_id AND e.game_day = x.game_day AND e.team_id = x.team_id))
-    + (SELECT count(*) FROM rehearsal.early_receipts e JOIN teams t ON t.id = e.team_id WHERE NOT t.is_ai AND NOT EXISTS (SELECT 1 FROM rehearsal.raced_today x WHERE x.rider_id = e.rider_id AND x.game_day = e.game_day))`));
+    + (SELECT count(*) FROM rehearsal.early_receipts e JOIN teams t ON t.id = e.team_id WHERE NOT t.is_ai AND NOT EXISTS (SELECT 1 FROM rehearsal.raced_today x WHERE x.rider_id = e.rider_id AND x.game_day = e.game_day)
+      AND NOT EXISTS (SELECT 1 FROM rehearsal.receipts_before b WHERE b.rider_id = e.rider_id AND b.game_day = e.game_day AND b.team_id = e.team_id AND b.print = e.print))`));
   report('K22', Math.max(0, await db.count(SET_ASIDE) - asideBefore));
   // Asked again it finds nothing and changes nothing: it can be stopped and run once more.
   const [{ print }] = await db.query(TOUCHED);

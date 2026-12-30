@@ -42,7 +42,7 @@ const step = (db, fault) => async () => {
   for (const n of [1, 2, 3]) {
     if ((await db.query('SELECT 1 AS x FROM training_date_work WHERE team_id = $1', [id(n)])).length && fault !== 'twice') continue;
     await db.query(`INSERT INTO training_date_work (team_id, season_id, tick_date, game_days, expected_rider_ids, status) VALUES ($1, '${S6}', '2026-12-26', '{135,136,137,138,139}', $2, $3)`, [id(n), [1, 2, 3].map((m) => id(n * 10 + m)), fault === 'aside' ? 'needs_reconciliation' : 'partial']);
-    for (const m of [1, 2]) if (!(fault === 'missing' && n === 2 && m === 1)) await receipt(db, id(n * 10 + m), id(n), 137, true);
+    for (const m of [1, 2]) if (!(fault === 'missing' && n === 2 && m === 1) && !(fault === 'settled before' && n === 1 && m === 1)) await receipt(db, id(n * 10 + m), id(n), 137, true);
     settled += 1;
   }
   return { answer: { ran: true, settled: fault === 'nobody' ? 0 : settled, failed: fault === 'failed' ? 1 : 0 }, seconds: 3 };
@@ -78,6 +78,20 @@ test('the step: green when every expected race day has its receipt, red for each
   assert.equal((await run('failed')).said.K20, 1);
   assert.ok((await run('aside')).said.K22 > 0);
   assert.equal((await run('twice')).said.K24, 1);
+});
+
+test('a receipt that was in the copy before the step is not unexpected, unless the step changes it', async () => {
+  const run = async (change) => {
+    const db = await database();
+    await receipt(db, id(11), id(1), 137, true);
+    const game = step(db, 'settled before');
+    return reported((report) => settle(db, null, async () => { const answer = await game(); if (change) await db.query(change); return answer; }, report));
+  };
+  assert.deepEqual(await run(), { T14: 0, K20: 0, K21: 0, K22: 0, K24: 0 });
+  assert.equal((await run(`UPDATE training_rider_ticks SET report = report || '{"score": 9}' WHERE rider_id = '${id(11)}'`)).K21, 1);
+  // A receipt the step gives a manager's rider who did not race is still one too many.
+  assert.equal((await run(`INSERT INTO training_rider_ticks SELECT '${id(13)}', '${S6}', 137, '2026-12-26', '${id(1)}', '{"race_session_7982": true}'
+    WHERE NOT EXISTS (SELECT 1 FROM training_rider_ticks WHERE rider_id = '${id(13)}')`)).K21, 1);
 });
 
 test('a failed session does not hide its reason: its kind and place are numbers, and any other stop still stops', async () => {
