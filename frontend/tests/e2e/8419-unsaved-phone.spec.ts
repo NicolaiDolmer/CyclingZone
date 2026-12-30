@@ -242,14 +242,14 @@ test("er taktikken ændret et andet sted, bliver spilleren på sin etape", async
   await bar(page).getByRole("button", { name: "Gem og luk" }).click();
   await expect(bar(page).getByRole("button", { name: "Behold mine" })).toBeVisible();
   await expect(bar(page).getByRole("button", { name: "Gem og luk" })).toBeEnabled();
-  const answered = page.waitForResponse((r) => r.request().method() === "PUT").then(() => Date.now());
-  const pressed = Date.now();
+  const answered = page.waitForResponse((r) => r.request().method() === "PUT").then(() => performance.now());
+  const pressed = performance.now();
   await bar(page).getByRole("button", { name: "Gem og luk" }).click(); // igen, mens konflikten står
   await expect(bar(page).getByRole("button", { name: "Gem og luk" })).toBeEnabled({ timeout: 15_000 });
   // Serveren svarer straks. Før ventede siden mindst et sekund, før den sendte, og et til, før knappen kom igen.
   const sent = await answered;
   expect(sent - pressed, "ventetid, før der sendes").toBeLessThan(900);
-  expect(Date.now() - sent, "ventetid efter svaret").toBeLessThan(900);
+  expect(performance.now() - sent, "ventetid efter svaret").toBeLessThan(900);
   expect(await line.innerText()).toBe(there);
 });
 
