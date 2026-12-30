@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "The annual meeting shows the right deadline for new and returning teams",
+        "body": "If your board plan was proposed in the middle of a season, the annual meeting could show 5 days while the message said 10. Both now show the same deadline, and the board never signs before it."
+      },
+      "da": {
+        "title": "Årsmødet viser den rigtige frist for nye og tilbagevendte hold",
+        "body": "Fik du forslaget til din bestyrelsesplan midt i en sæson, kunne årsmødet vise 5 dage, mens beskeden sagde 10. Nu viser begge samme frist, og bestyrelsen skriver aldrig under før den."
+      },
+      "refs": [
+        9954
+      ]
+    }
+  ]
+}
