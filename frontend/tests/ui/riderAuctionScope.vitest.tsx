@@ -2,9 +2,11 @@ import { act, renderHook, screen, waitFor } from "@testing-library/react";
 import { onlineManager } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { Link, Route, Routes } from "react-router";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import RiderStatsPage from "../../src/pages/RiderStatsPage.jsx";
-import { useAuctionData } from "../../src/data/auctionData.ts";
+import { useAuctionData, useAuctionEvents } from "../../src/data/auctionData.ts";
+import { useMarketBalance } from "../../src/data/marketBalance.ts";
+import { appRuntime } from "../../src/data/useDataScope.ts";
 import { subscribeAuthedChannel } from "../../src/lib/realtimeChannel.js";
 import { renderUi } from "./support/render.tsx";
 import { API, DB, server } from "./support/server.ts";
@@ -24,6 +26,193 @@ vi.mock("../../src/lib/supabase.ts", async original => {
     error: null,
   });
   return client;
+});
+
+beforeEach(() => {
+  appRuntime().client.clear();
+  vi.mocked(subscribeAuthedChannel).mockReset().mockReturnValue(() => {});
+  vi.setSystemTime(new Date("2026-11-12T12:00:00Z"));
+});
+
+async function advance(action: () => void, delay: number) {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await act(async () => { action(); await vi.advanceTimersByTimeAsync(delay); });
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+it("all balance surfaces wait for a fresh reservation after a missed purchase", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const release = Promise.withResolvers<void>();
+  const reservationStarted = Promise.withResolvers<void>();
+  let purchased = false;
+  server.use(http.get(`${DB}/rest/v1/:table`, async ({ params, request }) => {
+    const filters = new URL(request.url).searchParams;
+    if (params.table === "teams") return HttpResponse.json({ id: "mine", balance: purchased ? 750 : 1000 });
+    if (params.table === "auctions" && filters.has("current_bidder_id")) {
+      if (purchased) { reservationStarted.resolve(); await release.promise; }
+      return HttpResponse.json(purchased ? [{ id: "other", current_price: 50 }] : [{ id: "won", current_price: 250 }, { id: "other", current_price: 50 }]);
+    }
+    if (params.table === "auctions") return HttpResponse.json(purchased ? [] : [{ id: "won", status: "active", current_price: 250 }]);
+    return HttpResponse.json([]);
+  }));
+  const { result } = renderHook(() => {
+    const data = useAuctionData();
+    useAuctionEvents(data.realtime, () => {}, () => {});
+    return { data, sidebar: useMarketBalance(1000), dashboard: useMarketBalance(), list: useMarketBalance() };
+  });
+  try {
+    await waitFor(() => {
+      expect(result.current.list).toEqual({ mode: "available", value: 700, locked: 300 });
+      expect(result.current.data.auctions).toHaveLength(1);
+    });
+    const channel = vi.mocked(subscribeAuthedChannel).mock.calls.find(([name]) => name === "auctions-live");
+    purchased = true;
+    await advance(() => { channel?.[3]?.("CHANNEL_ERROR"); channel?.[2]?.(); }, 500);
+    await waitFor(() => {
+      expect(result.current.data.auctions).toHaveLength(0);
+      for (const balance of [result.current.list, result.current.sidebar, result.current.dashboard]) {
+        expect(balance).toEqual({ mode: "pending", value: null, locked: 0 });
+      }
+    });
+    await reservationStarted.promise;
+    await act(async () => { release.resolve(); });
+    await waitFor(() => {
+      for (const balance of [result.current.list, result.current.sidebar, result.current.dashboard]) {
+        expect(balance).toEqual({ mode: "available", value: 700, locked: 50 });
+      }
+    });
+  } finally {
+    release.resolve();
+  }
+});
+
+function renderRiderAuction({
+  row, timeline,
+}: {
+  row: (request: Request) => Response | Promise<Response>;
+  timeline: () => Response | Promise<Response>;
+}) {
+  server.use(
+    http.get(`${DB}/rest/v1/:table`, ({ params, request }) => {
+      const filters = new URL(request.url).searchParams;
+      if (params.table === "teams") return HttpResponse.json({ id: "mine", balance: 1000 });
+      if (params.table === "riders" && filters.get("id") === "eq.rider-live") {
+        return HttpResponse.json({ id: "rider-live", firstname: "Ada", lastname: "Rider", birthdate: "2002-01-01" });
+      }
+      if (params.table === "auctions" && filters.has("rider_id")) return row(request);
+      return HttpResponse.json([]);
+    }),
+    http.get(`${API}/api/riders/rider-live/bid-timeline`, timeline),
+    http.all(`${API}/*`, () => HttpResponse.json(null)),
+  );
+  const channel = new Map<string, (payload: object) => void>();
+  const detach = vi.fn();
+  vi.mocked(subscribeAuthedChannel).mockImplementation((name, configure) => {
+    if (name === "rider-bids-auction-live") {
+      const socket = { on: (_kind: string, { event }: { event: string }, callback: (payload: object) => void) => {
+        channel.set(event, callback);
+        return socket;
+      } };
+      configure(socket);
+      return detach;
+    }
+    return () => {};
+  });
+  renderUi(<Routes><Route path="/riders/:id" element={<RiderStatsPage />} /></Routes>, { route: "/riders/rider-live?tab=history" });
+  const callbacks = () => vi.mocked(subscribeAuthedChannel).mock.calls.find(([name]) => name === "rider-bids-auction-live");
+  return { channel, callbacks, detach };
+}
+
+const activeRow = { id: "auction-live", status: "active", current_price: 100,
+  min_increment: 10, calculated_end: "2026-11-12T13:00:00Z", current_bidder_id: "rival", seller_team_id: "rival" };
+const timelineResponse = (status = "active", amount = 100) => HttpResponse.json({
+  auction_id: activeRow.id, status,
+  bid_timeline: [{ amount, bid_time: "2026-11-12T12:00:00Z", team_id: "rival", team_name: "Rival" }],
+});
+
+it("opens from the active row and retries a failed first timeline without a channel reply", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  let reads = 0;
+  const { callbacks } = renderRiderAuction({
+    row: () => HttpResponse.json([activeRow]),
+    timeline: () => ++reads === 1 ? new HttpResponse(null, { status: 503 }) : timelineResponse("active", 135),
+  });
+  await waitFor(() => expect(callbacks()).toBeDefined());
+  expect(reads).toBe(1);
+  await advance(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  }, 5000);
+  await waitFor(() => expect(screen.getAllByText("135 CZ$", { exact: true }).length).toBeGreaterThan(0));
+  expect(reads).toBe(2);
+});
+
+it("a completed timeline closes the channel without cancelling the row that removes the panel", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const release = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<AbortSignal>();
+  let completed = false;
+  const { callbacks, detach } = renderRiderAuction({
+    row: async request => {
+      if (!completed) return HttpResponse.json([activeRow]);
+      started.resolve(request.signal);
+      await release.promise;
+      return HttpResponse.json([]);
+    },
+    timeline: async () => {
+      if (!completed) return timelineResponse();
+      await started.promise;
+      return timelineResponse("completed", 135);
+    },
+  });
+  try {
+    await waitFor(() => {
+      expect(callbacks()).toBeDefined();
+      expect(screen.getByRole("textbox", { name: /your bid/i })).toBeVisible();
+    });
+    completed = true;
+    await advance(() => callbacks()?.[2]?.(), 500);
+    await waitFor(() => expect(detach).toHaveBeenCalled());
+    expect((await started.promise).aborted).toBe(false);
+    await act(async () => { release.resolve(); });
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: /your bid/i })).not.toBeInTheDocument());
+  } finally {
+    release.resolve();
+  }
+});
+
+it("a live UPDATE shares the auction row already being read by the recovery timer", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const release = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  let recovering = false;
+  let reads = 0;
+  const updated = { ...activeRow, current_price: 135 };
+  const { channel, callbacks } = renderRiderAuction({
+    row: async () => {
+      if (!recovering) return HttpResponse.json([activeRow]);
+      reads += 1;
+      started.resolve();
+      await release.promise;
+      return HttpResponse.json([updated]);
+    },
+    timeline: () => timelineResponse(),
+  });
+  try {
+    await waitFor(() => expect(callbacks()).toBeDefined());
+    recovering = true;
+    await advance(() => callbacks()?.[2]?.(), 500);
+    await started.promise;
+    await act(async () => { channel.get("UPDATE")?.({ new: updated }); });
+    await act(async () => { release.resolve(); });
+    await waitFor(() => expect(screen.getAllByText("135 CZ$", { exact: true }).length).toBeGreaterThan(0));
+    expect(reads).toBe(1);
+  } finally {
+    release.resolve();
+  }
 });
 
 it("switching riders aborts the old auction row before it can load private bids", async () => {

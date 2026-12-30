@@ -12,6 +12,7 @@ import { privateKey } from "./queryRuntime.ts";
 import { type DataRecord } from "./apiQuery.ts";
 import { useDataScope, scopedHeaders, invalidateScope } from "./useDataScope.ts";
 import { serverReply, type MarketPath, type ServerReplyResult } from "./marketData.ts";
+import { readFreshReservation, useAuctionRecoveryPending } from "./marketBalance.ts";
 
 type AuctionRow = Database["public"]["Tables"]["auctions"]["Row"];
 type TeamName = Pick<Database["public"]["Tables"]["teams"]["Row"], "id" | "name">;
@@ -42,7 +43,8 @@ export function useAuctionData(options?: AuctionOptions) {
   const context = useDataScope(options);
   const { runtime, scope, team, ready } = context;
   const key = privateKey(scope, "auctions");
-  const realtime = useMemo(() => createAuctionRealtime({ runtime, scope, resolveTeam: async (id, signal) => {
+  const recovering = useAuctionRecoveryPending(runtime, scope);
+  const realtime = useMemo(() => createAuctionRealtime({ runtime, scope, readReservation: () => readFreshReservation(runtime, scope), resolveTeam: async (id, signal) => {
     runtime.assertCurrent(scope);
     const { data, error } = await supabase.from("teams").select("id, name").eq("id", id).abortSignal(signal).maybeSingle();
     runtime.assertCurrent(scope);
@@ -99,7 +101,7 @@ export function useAuctionData(options?: AuctionOptions) {
         watchlist: new Set((watchlist.data ?? []).map(row => row.rider_id)),
         currentRiderCount,
         academySquadCounts,
-        recentBids, teamNamesById: {} as Record<string, string>, moneyPending: false, _moneyNeedsTeam: false, _serverRead: 0,
+        recentBids, teamNamesById: {} as Record<string, string>, moneyPending: false as boolean, _moneyNeedsTeam: false, _serverRead: 0,
       }, ticket, signal);
       } finally { realtime.settledRead(ticket); }
     },
@@ -145,7 +147,7 @@ export function useAuctionData(options?: AuctionOptions) {
     currentRiderCount: query.data?.currentRiderCount ?? null,
     academySquadCounts: query.data?.academySquadCounts ?? EMPTY_SQUAD_COUNTS,
     recentBids: query.data?.recentBids ?? EMPTY_BIDS,
-    teamNamesById: query.data?.teamNamesById ?? {}, moneyPending: query.data?.moneyPending ?? false, realtime,
+    teamNamesById: query.data?.teamNamesById ?? {}, moneyPending: recovering || query.data?.moneyPending === true, recovering, realtime,
     myTeamId: team?.id ?? null, myBalance: team?.balance ?? 0, userId: scope.viewerId,
     loading: context.bootstrapLoading || (ready && !!team && query.isPending)
       || (!!options?.freshOnMount && query.isFetching && !query.isFetchedAfterMount),

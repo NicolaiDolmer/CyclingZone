@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createDataRuntime, privateKey } from "./queryRuntime.ts";
 import { createAuctionRealtime } from "./auctionRealtime.ts";
+import { queryKeys } from "./queryKeys.ts";
 import { subscribeAuthedChannelWith } from "../lib/realtimeChannelCore.js";
 
 const NOW = Date.parse("2026-11-12T12:00:00Z");
@@ -25,7 +26,7 @@ function setup(t: test.TestContext, seed = true) {
   let load = async (_signal: AbortSignal) => snapshot();
   let protectedSnapshot = false;
   let nameLoad = async (id: string, _signal: AbortSignal): Promise<{id: string; name: string} | null> => ({ id, name: `Name ${id}` });
-  const makeOwner = () => createAuctionRealtime({ runtime, scope, resolveTeam: (id, signal) => { names += 1; return nameLoad(id, signal); } });
+  const makeOwner = () => createAuctionRealtime({ runtime, scope, readReservation: async () => {}, resolveTeam: (id, signal) => { names += 1; return nameLoad(id, signal); } });
   let owner = makeOwner();
   runtime.client.setQueryDefaults(key, { queryFn: async ({ signal }) => {
     reads += 1; const ticket = owner.beginRead(signal, protectedSnapshot);
@@ -80,6 +81,30 @@ test("a failed confirmed read stays pending with growing, capped retry delays", 
   assert.equal(s.owner.catchUpPending(), false);
 });
 
+test("writes do not wait for a reconnect read, even when it fails", async t => {
+  t.mock.method(Math, "random", () => 0);
+  const s = setup(t);
+  const channel = await auctionChannel(t, s.owner);
+  channel("SUBSCRIBED");
+  await s.runtime.client.fetchQuery({ queryKey: s.key, staleTime: 0 });
+  const recovery = Promise.withResolvers<ReturnType<typeof snapshot>>();
+  s.load(() => recovery.promise);
+  channel("CHANNEL_ERROR");
+  channel("SUBSCRIBED");
+  t.mock.timers.tick(500);
+  await flush();
+  const ready = t.mock.fn();
+  const failed = t.mock.fn();
+  const write = s.owner.moneyReady().then(ready, failed);
+  await flush();
+  const readyWhileReading = ready.mock.callCount();
+  recovery.reject(new Error("recovery failed"));
+  await write;
+  assert.equal(readyWhileReading, 1);
+  assert.equal(failed.mock.callCount(), 0);
+  assert.equal(s.owner.catchUpPending(), true);
+});
+
 for (const previousLeader of ["mine", "rival"]) {
   test(`a rejoin confirms the balance after a missed settlement (previous leader: ${previousLeader})`, async t => {
     t.mock.method(Math, "random", () => 0);
@@ -99,15 +124,31 @@ for (const previousLeader of ["mine", "rival"]) {
     t.mock.timers.tick(500);
     await flush();
     assert.equal(s.data()?.auctions.length, 0);
-    assert.equal(s.data()?.moneyPending, true);
+    assert.equal(s.runtime.client.getQueryData(queryKeys.market.auctionRecovery(s.scope)), true);
     assert.equal(s.teamReads(), 1);
     cash.resolve({ id: "mine", balance: 865 });
     await flush();
     assert.deepEqual(s.runtime.client.getQueryData(s.teamKey), { id: "mine", balance: 865 });
-    assert.equal(s.data()?.moneyPending, false);
+    assert.equal(s.runtime.client.getQueryData(queryKeys.market.auctionRecovery(s.scope)), false);
     assert.equal(s.counts().reads, 2);
   });
 }
+
+test("leaving the page mid-recovery releases the balance and reads it again for the other pages", async t => {
+  t.mock.method(Math, "random", () => 0);
+  const s = setup(t);
+  const recovery = queryKeys.market.auctionRecovery(s.scope);
+  s.teamLoad(async () => ({ id: "mine", balance: 865 }));
+  t.after(new QueryObserver(s.runtime.client, { queryKey: s.teamKey, staleTime: Infinity }).subscribe(() => {}));
+  const channel = await auctionChannel(t, s.owner);
+  channel("CHANNEL_ERROR");
+  assert.equal(s.runtime.client.getQueryData(recovery), true);
+  s.owner.dispose();
+  await flush();
+  assert.equal(s.runtime.client.getQueryData(recovery), false);
+  assert.deepEqual(s.runtime.client.getQueryData(s.teamKey), { id: "mine", balance: 865 });
+  assert.equal(s.runtime.client.getQueryState(s.key)?.isInvalidated, true);
+});
 
 test("a late confirmation needs a second read if REST fallback has already completed", async t => {
   t.mock.method(Math, "random", () => 0);
@@ -637,7 +678,7 @@ test("uncertainty control unsubscribes and cannot cross a viewer/team reset", as
   s.owner.auction({ new: { id: "a", status: "completed" } });
   s.runtime.setViewer("different-viewer"); s.runtime.setTeam("different-team");
   assert.equal(cleaned, 1);
-  const next = createAuctionRealtime({ runtime: s.runtime, scope: s.runtime.scope(), resolveTeam: async () => null });
+  const next = createAuctionRealtime({ runtime: s.runtime, scope: s.runtime.scope(), readReservation: async () => {}, resolveTeam: async () => null });
   await next.moneyReady(); next.dispose();
   assert.equal(s.runtime.client.getQueryCache().getAll().length, 0);
 });

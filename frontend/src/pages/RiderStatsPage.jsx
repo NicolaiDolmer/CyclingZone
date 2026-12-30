@@ -1159,7 +1159,8 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   const [ddActive, setDdActive]             = useState(false);
   // #195: live bud-timeline for seneste auktion (aktiv eller completed).
   // Privacy-låst: backend lækker aldrig proxy_max — frontend respekterer samme kontrakt.
-  const [bidTimeline, setBidTimeline]       = useState(null);
+  /** @typedef {{ auction_id: string | null, status: string | null }} RiderAuctionTimeline */
+  const [bidTimeline, setBidTimeline]       = useState(/** @type {RiderAuctionTimeline | null} */ (null));
   // #254: bid-confirm + race-confirm + confetti + overbid-toast + price-flash
   // mirror'er AuctionsPage så ryttersiden har samme UX som auktion-listen.
   const [bidConfirm, setBidConfirm]         = useState(null);
@@ -1182,6 +1183,12 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   const auctionGateRef = useRef(createLatestLoadGate());
   const bidTimelineGateRef = useRef(createLatestLoadGate());
   const auctionScopeRef = useRef(new AbortController());
+  const riderRef = useRef(/** @type {{ id: string, team_id?: string | null } | null} */ (null));
+  const marketRecoveryRef = useRef(/** @type {{
+    catchUp: ReturnType<typeof createAuctionCatchUp>,
+    refreshMarket: () => Promise<boolean>,
+    refreshOnUpdate: (updated: Record<string, unknown>) => void,
+  } | null} */ (null));
   // #9213: det samme for holdets svar (åbning, efter et bud, efter autobud).
   const teamGateRef = useRef(createLatestLoadGate());
   // #9213: holdets id, når det først kom efter loftet (TEAM_WAIT_MS). Så er
@@ -1412,7 +1419,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       if (!h) return null;
       const res = await apiFetch(`${API}/api/riders/${id}/bid-timeline`, { headers: h, signal });
       signal.throwIfAborted();
-      return res.ok ? res.data : null;
+      return res.ok ? /** @type {RiderAuctionTimeline | null} */ (res.data) : null;
     } catch {
       return null;
     }
@@ -1614,7 +1621,12 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   const loadActiveAuctionFull = useCallback(/** @param {any} riderObj @param {any} [prefetched] @param {number} [seqIn] */ (riderObj, prefetched, seqIn, signal = auctionScopeRef.current.signal) =>
     auctionGateRef.current.run(seqIn, () => loadAuctionData(riderObj, prefetched, signal), data => {
       if (!signal.aborted) setActiveAuction(data);
-    }).catch(error => { if (!signal.aborted) console.error("rider auction read failed:", error); }),
+    }).catch(error => {
+      if (signal.aborted) return;
+      console.error("rider auction read failed:", error);
+      const catchUp = marketRecoveryRef.current?.catchUp;
+      if (catchUp && !catchUp.isPending()) catchUp.channelLost();
+    }),
   [loadAuctionData]);
 
   // #3490: rytterens EGEN åbne transferlisting, uanset ejerskab — samme
@@ -1665,7 +1677,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     // #9213: nummeret tages, når rækken hentes, ikke når den vises, så et
     // realtime-kald, der starter imens, vinder med den nyere række.
     const marketSeq = auctionGateRef.current.take();
-    const marketPrefetch = Promise.all([safe(fetchActiveAuctionRow(signal)), loadTransferListing()]);
+    const marketPrefetch = Promise.all([Promise.resolve(fetchActiveAuctionRow(signal)).catch(error => ({ data: null, error })), loadTransferListing()]);
     const [riderRes, physRes, abilRes, progressRes, reputationEventsRes] = await Promise.all([
       // #1162: eksplicit kolonneliste — `select=*` på riders afvises efter
       // column-privilege-migrationen (potentiale er server-skjult; klienter får
@@ -1709,7 +1721,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       new Promise((resolve) => setTimeout(() => resolve(false), PROFILE_WAIT_MS)),
     ]);
     if (signal.aborted || riderFetchIdRef.current !== fetchId) return;
-    setRider(riderRes.data
+    const loadedRider = riderRes.data
       ? {
           ...riderRes.data,
           physiology: physRes.data || null,
@@ -1718,7 +1730,10 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
           // null → tomme/neutrale progress-bjælker (StatRow håndterer null).
           abilityProgress: progressRes.data?.ability_progress || null,
         }
-      : riderRes.data);
+      : riderRes.data;
+    riderRef.current = loadedRider;
+    marketRecoveryRef.current?.catchUp.settledRead();
+    setRider(loadedRider);
     setReputationEvents(reputationOn ? (reputationEventsRes.data || []) : []);
     setLoading(false);
 
@@ -1778,12 +1793,84 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // kausaliteten er bevist. Backoff/Retry-After (#5089 punkt 2b/3/4) mangler
   // stadig, saa issuet lukkes ikke paa denne aendring.
   //
-  // bid-timeline BLIVER her: den er ikke kun Historik-fanens tabel, den er
-  // ogsaa noeglen realtime-kanalen abonnerer paa (auction_id + status), og uden
-  // den holder hero'ens live-pris op med at opdatere under en auktion.
+  // The route owns the reads and reconnect listeners even without a live auction.
   useEffect(() => {
     const auctionScope = new AbortController();
     auctionScopeRef.current = auctionScope;
+    const { signal } = auctionScope;
+    let marketReads = 0;
+    /** @type {{ updated?: Record<string, unknown> } | null} */
+    let recoveryRead = null;
+    const catchUp = createAuctionCatchUp({
+      current: () => !signal.aborted,
+      busy: () => !riderRef.current || marketReads > 0,
+      read: () => refreshMarket(true),
+    });
+    const readRow = () => loadActiveAuctionFull(riderRef.current, undefined, undefined, signal);
+
+    async function refreshMarket(recovery = false) {
+      if (signal.aborted) return false;
+      const join = catchUp.beginRead();
+      const shared = recovery ? { updated: /** @type {Record<string, unknown> | undefined} */ (undefined) } : null;
+      if (shared) recoveryRead = shared;
+      marketReads += 1;
+      try {
+        const [auction, timeline] = await Promise.all([readRow(), loadBidTimeline(signal)]);
+        if (signal.aborted) return false;
+        if (auction === undefined || timeline == null) {
+          if (!catchUp.isPending()) catchUp.channelLost();
+          return false;
+        }
+        // A live update can arrive after the server took the shared snapshot.
+        const updated = shared?.updated;
+        const row = /** @type {Record<string, unknown> | null} */ (auction);
+        if (updated && row && row.id === updated.id
+          && Object.entries(updated).some(([field, value]) => field in row && row[field] !== value)) {
+          recoveryRead = null;
+          await readRow();
+        }
+        catchUp.completeRead(join);
+        return true;
+      } finally {
+        if (recoveryRead === shared) recoveryRead = null;
+        marketReads -= 1;
+        catchUp.settledRead();
+      }
+    }
+
+    marketRecoveryRef.current = {
+      catchUp,
+      refreshMarket,
+      refreshOnUpdate(updated) {
+        if (recoveryRead) recoveryRead.updated = updated;
+        else if (catchUp.isPending()) void refreshMarket(true);
+        else void readRow();
+      },
+    };
+    const offline = () => catchUp.channelLost(true);
+    const online = () => {
+      if (catchUp.isPending()) catchUp.settledRead();
+      else offline();
+    };
+    const stop = () => {
+      auctionScope.abort();
+      catchUp.dispose();
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", online);
+    };
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
+    if (!navigator.onLine) offline();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(event => {
+      if (event === "SIGNED_OUT") stop();
+    });
+    void loadBidTimeline(signal).then(timeline => {
+      if (timeline == null && !catchUp.isPending()) catchUp.channelLost();
+    });
+    return () => { stop(); subscription.unsubscribe(); };
+  }, [loadActiveAuctionFull, loadBidTimeline]);
+
+  useEffect(() => {
     /** @type {(teamId: string | null) => void} */
     let giveTeamId = () => {};
     const teamIdKnown = new Promise((resolve) => { giveTeamId = resolve; });
@@ -1807,12 +1894,12 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     teamLoadRef.current = teamKnownAtMountRef.current ? null : teamLoad;
     teamIdPromiseRef.current = teamKnownAtMountRef.current ? Promise.resolve(initialTeamIdRef.current) : teamIdKnown;
     loadRider(); loadWatchlistStatus();
-    loadDdStatus(); loadBidTimeline();
+    loadDdStatus();
     loadRetirementStatus();
-    return () => { auctionScope.abort(); clearTimeout(teamCap); };
+    return () => clearTimeout(teamCap);
   }, [
     loadRider, loadMyTeam, loadWatchlistStatus,
-    loadDdStatus, loadBidTimeline, loadRetirementStatus,
+    loadDdStatus, loadRetirementStatus,
   ]);
 
   // #5089: fane-gatede datastroemme. Hver fane har allerede sin egen
@@ -1862,50 +1949,15 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     setToasts(prev => prev.filter(t => t.id !== id));
   }
 
-  const liveAuctionId = bidTimeline?.status === "active" || bidTimeline?.status === "extended"
-    ? bidTimeline.auction_id : null;
+  const timelineLive = bidTimeline?.status === "active" || bidTimeline?.status === "extended";
+  const rowAuctionId = /** @type {{ id: string } | null} */ (activeAuction)?.id;
+  const liveAuctionId = rowAuctionId && (rowAuctionId !== bidTimeline?.auction_id || timelineLive)
+    ? rowAuctionId : timelineLive ? bidTimeline.auction_id : null;
   useEffect(() => {
-    if (!liveAuctionId || !rider) return;
-    const lifetime = new AbortController();
-    const { signal } = lifetime;
-    let marketReads = 0;
-    const catchUp = createAuctionCatchUp({
-      current: () => !signal.aborted,
-      busy: () => marketReads > 0,
-      read: refreshMarket,
-    });
-
-    async function refreshMarket() {
-      if (signal.aborted) return false;
-      const join = catchUp.beginRead();
-      marketReads += 1;
-      try {
-        const [auction, timeline] = await Promise.all([
-          loadActiveAuctionFull(rider, undefined, undefined, signal), loadBidTimeline(signal),
-        ]);
-        if (signal.aborted || auction === undefined || timeline == null) return false;
-        catchUp.completeRead(join);
-        return true;
-      } finally {
-        marketReads -= 1;
-        catchUp.settledRead();
-      }
-    }
-
-    const offline = () => catchUp.channelLost(true);
-    const online = () => {
-      if (catchUp.isPending()) catchUp.settledRead();
-      else catchUp.channelLost(true);
-    };
-    const stop = () => {
-      lifetime.abort();
-      catchUp.dispose();
-      window.removeEventListener("offline", offline);
-      window.removeEventListener("online", online);
-    };
-    window.addEventListener("offline", offline);
-    window.addEventListener("online", online);
-    if (!navigator.onLine) offline();
+    const market = marketRecoveryRef.current;
+    const { signal } = auctionScopeRef.current;
+    if (!liveAuctionId || !rider || !market || signal.aborted) return;
+    const { catchUp, refreshMarket, refreshOnUpdate } = market;
 
     const unsubscribe = subscribeAuthedChannel(`rider-bids-${liveAuctionId}`, channel => channel
       .on("postgres_changes", {
@@ -1937,7 +1989,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
             });
           }
         }
-        if (updated.status === "completed") {
+        if (updated?.status === "completed") {
           // Confetti hvis manager vandt
           const mergedForLeader = { ...(prev || {}), ...updated, rider: prev?.rider };
           if (myTeam && getAuctionLeaderId(mergedForLeader) === myTeam) {
@@ -1948,20 +2000,14 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
             });
           }
           void refreshMarket();
-        } else {
-          loadActiveAuctionFull(rider, undefined, undefined, signal);
+        } else if (updated) {
+          refreshOnUpdate(updated);
         }
       }), catchUp.channelReady, status => {
-      if (status === "SIGNED_OUT") {
-        auctionScopeRef.current.abort();
-        stop();
-      } else catchUp.channelLost();
+      if (status !== "SIGNED_OUT") catchUp.channelLost();
     });
-    return () => {
-      stop();
-      unsubscribe();
-    };
-  }, [liveAuctionId, rider, loadActiveAuctionFull, loadBidTimeline]);
+    return unsubscribe;
+  }, [liveAuctionId, rider]);
 
   // #254: bid-handlers — POST /bid, PATCH /proxy, DELETE /proxy.
   // Re-bruger samme endpoints som AuctionsPage; #194 race-confirm modtages

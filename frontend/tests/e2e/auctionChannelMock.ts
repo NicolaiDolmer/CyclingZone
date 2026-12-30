@@ -81,6 +81,9 @@ export async function mockAuctionChannel(page: Page, now: Date, { holdJoin = fal
       current = undefined;
       await socket.close({ code: 1012, reason: "service restart" });
     },
+    async waitForLeave() {
+      await expect.poll(() => current === undefined).toBe(true);
+    },
     async send(type: "INSERT" | "UPDATE", record: Record<string, unknown>, table = "auctions") {
       const { socket, joinRef, bindings } = await confirmedJoin();
       const binding = bindings.find(change => change.table === table);

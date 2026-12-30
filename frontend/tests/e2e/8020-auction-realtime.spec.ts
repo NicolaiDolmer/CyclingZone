@@ -65,10 +65,11 @@ for (const ownBid of [false, true]) {
     rows[20] = { ...rows[20]!, current_price: 135000 };
     await live.confirm();
     await expect(sheet).toContainText("135.000");
+    await expect(page.locator("main header .cz-skeleton-static")).toHaveCount(0);
     await expect(bid).toHaveValue(draft);
     expect(await rowOrder()).toEqual(before);
     expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
-    const expected = ["auction_bids", "auction_proxy_bids", "auctions", "rider_watchlist", "riders"];
+    const expected = ["auction_bids", "auction_proxy_bids", "auction_proxy_bids", "auctions", "auctions", "rider_watchlist", "riders"];
     if (ownBid) expected.unshift("auction_bids");
     expect(reads.sort()).toEqual(expected);
 
@@ -81,6 +82,77 @@ for (const ownBid of [false, true]) {
     expect(request.postDataJSON()).toMatchObject({ amount: 175000 });
   });
 }
+
+test("#10064 a reconnect leaves bids open and waits for a new reservation before showing cash", async ({ page }) => {
+  await page.clock.install({ time: new Date(NOW) });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installNetworkMocks(page);
+  await stabilizePage(page);
+  const live = await mockAuctionChannel(page, new Date(NOW), { holdJoin: true });
+  const base = { ...AUCTIONS[0], status: "active", calculated_end: "2026-11-12T13:00:00Z",
+    seller_team_id: RIVAL_TEAM.id, seller: RIVAL_TEAM, rider: { ...AUCTIONS[0].rider, team_id: RIVAL_TEAM.id } };
+  const won = { ...base, id: "missed-win", rider_id: "won-rider", current_price: 150000,
+    current_bidder_id: TEST_TEAM.id, current_bidder: TEST_TEAM, rider: { ...base.rider, id: "won-rider" } };
+  const remaining = { ...won, id: "other-reservation", rider_id: "remaining-rider", current_price: 50000,
+    rider: { ...base.rider, id: "remaining-rider" } };
+  const target = { ...base, id: "new-bid", rider_id: "target-rider", current_price: 100000,
+    current_bidder_id: RIVAL_TEAM.id, current_bidder: RIVAL_TEAM, rider: { ...base.rider, id: "target-rider" } };
+  const releaseList = Promise.withResolvers<void>();
+  const releaseReservation = Promise.withResolvers<void>();
+  let purchased = false;
+  let listHeld = false;
+  let reservationHeld = false;
+  await page.route("**/rest/v1/auctions?**", async route => {
+    const reservation = new URL(route.request().url()).searchParams.has("current_bidder_id");
+    if (purchased) {
+      if (reservation) { reservationHeld = true; await releaseReservation.promise; }
+      else { listHeld = true; await releaseList.promise; }
+    }
+    const leads = purchased ? [remaining] : [won, remaining];
+    return json(route, reservation ? leads : [...leads, target]);
+  });
+  await page.route("**/rest/v1/auction_proxy_bids?**", route => json(route, purchased ? [] : [
+    { auction_id: won.id, max_amount: 300000, auction: { status: "active" } },
+  ]));
+  await page.route(url => url.pathname === "/rest/v1/teams" && url.searchParams.has("user_id"),
+    route => json(route, { ...TEST_TEAM, balance: purchased ? 350000 : 500000 }));
+  await page.route("**/api/auctions/new-bid/bid", route => json(route, { error: "insufficient_balance" }, 400));
+  const balance = page.locator("main header");
+  const sidebar = page.locator("aside").filter({ visible: true });
+
+  await page.goto("/auctions?tab=all");
+  await expect(page.locator('[data-auction-row="new-bid"]:visible')).toBeVisible();
+  await finishFirstJoin(page, live);
+  await expect(balance).toContainText("150.000 CZ$ til rådighed");
+  await expect(sidebar).toContainText("150.000 CZ$ til rådighed");
+  try {
+    await live.disconnect();
+    await live.confirm(() => { purchased = true; });
+    await page.clock.runFor(13_000);
+    await expect.poll(() => listHeld).toBe(true);
+    await expect(balance.locator(".cz-skeleton-static")).toBeVisible();
+    const sheet = await openAuctionSheet(page, target.id);
+    const bid = sheet.getByTestId("auction-sheet-bid-input");
+    await bid.fill("200000");
+    await bid.blur();
+    await sheet.getByRole("button", { name: "Byd", exact: true }).click();
+    const confirm = page.getByRole("dialog", { name: "Bekræft bud" });
+    const sent = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith("/api/auctions/new-bid/bid"));
+    await confirm.getByRole("button", { name: "Byd", exact: true }).click();
+    expect((await sent).postDataJSON()).toMatchObject({ amount: 200000 });
+
+    releaseList.resolve();
+    await expect.poll(() => reservationHeld).toBe(true);
+    await expect(balance.locator(".cz-skeleton-static")).toBeVisible();
+    await expect(sidebar.getByText(/CZ\$ til rådighed/)).toHaveCount(0);
+    releaseReservation.resolve();
+    await expect(balance).toContainText("300.000 CZ$ til rådighed");
+    await expect(sidebar).toContainText("300.000 CZ$ til rådighed");
+  } finally {
+    releaseList.resolve();
+    releaseReservation.resolve();
+  }
+});
 
 for (const width of [375, 1440]) {
   test(`#8020 committed closing-seconds delta reaches price and countdown before 400ms at ${width}px`, async ({ page }) => {
