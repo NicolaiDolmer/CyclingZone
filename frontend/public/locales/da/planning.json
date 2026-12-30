@@ -205,7 +205,8 @@
     "stay": "Bliv her",
     "discard": "Kassér",
     "saveAndOpen": "Gem og åbn",
-    "saveAndClose": "Gem og luk"
+    "saveAndClose": "Gem og luk",
+    "tooMany": "{picked} valgt, plads til {max}. {count, plural, one {Fjern # rytter} other {Fjern # ryttere}}, så kan du gemme."
   },
   "bulk": {
     "menu": "Handlinger",

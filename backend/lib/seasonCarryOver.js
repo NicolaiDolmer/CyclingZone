@@ -148,6 +148,12 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     why: "#7880: pladserne i startopstillingen. En rytter, der ikke længere kan køre for truppen, bliver stående og vises med årsag, til spilleren vælger en ny.",
   },
 
+  {
+    table: "team_never_pick",
+    disposition: CARRY_OVER_DISPOSITION.PERSISTS,
+    why: "#3374: rytterne, assistenten aldrig vælger, er hold+rytter-scoped uden season_id og fortsætter uændret over skiftet.",
+  },
+
   // ── Motor-output / ledgere (ingen manager-opsætning) ──────────────────────
   {
     table: "ranking_race_contrib",

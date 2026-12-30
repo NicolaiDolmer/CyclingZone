@@ -9,13 +9,14 @@ import { SELECTION_SIZE } from "../lib/raceAutopick.js";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const rider = (n: number, extra = {}) => ({ id: id(n), firstname: "A", lastname: `R${n}`, team_id: "team-a", pending_team_id: null, is_retired: null, is_academy: false, squad: "senior", ...extra });
-type State = { open?: boolean; row?: unknown; readError?: unknown; rpc?: { data?: unknown; error?: unknown } };
+type State = { open?: boolean; never?: unknown[]; row?: unknown; readError?: unknown; rpc?: { data?: unknown; error?: unknown } };
 
 async function fixture(t: TestContext, state: State, team: { id: string } | null = { id: "team-a" }) {
   const seen = { rpc: [] as Array<Record<string, unknown>>, filters: [] as unknown[][], errors: [] as unknown[] };
   const query = {
     select: () => query, eq: (...f: unknown[]) => { seen.filters.push(f); return query; },
-    limit: async () => ({ data: state.row ? [state.row] : [], error: state.readError ?? null }),
+    order: () => query, gt: () => query,
+    limit: async () => ({ data: state.never ?? (state.row ? [state.row] : []), error: state.readError ?? null }),
   };
   const app = express();
   app.use(express.json());
@@ -93,4 +94,36 @@ test("#7880: ugyldige kald når aldrig databasen", async (t) => {
 
 test("#7880: pladserne rækker til det største løb", () => {
   assert.equal(MAX_LINEUP_SLOTS_7880, Math.max(...Object.values(SELECTION_SIZE).map((s) => s.max)));
+});
+
+test("#3374: udtag aldrig hentes og sættes for holdet fra login", async (t) => {
+  const { call, seen } = await fixture(t, { never: [{ rider_id: id(1) }], rpc: { data: true } });
+  assert.deepEqual((await call("GET", "/never-pick")).body, { available: true, riderIds: [id(1)] });
+  assert.deepEqual(seen.filters, [["team_id", "team-a"]], "kun eget hold");
+  assert.deepEqual(await call("PUT", `/never-pick/${id(2)}`, { never: true, team_id: "team-b" }), { status: 200, body: { never: true } });
+  assert.deepEqual(seen.rpc, [{ p_team_id: "team-a", p_rider_id: id(2), p_never: true }]);
+});
+
+test("#3374: slukket, ugyldigt eller afvist: intet gemmes, og svaret siger hvorfor", async (t) => {
+  const off = await fixture(t, { open: false });
+  assert.deepEqual((await off.call("GET", "/never-pick")).body, { available: false });
+  assert.deepEqual(await off.call("PUT", `/never-pick/${id(1)}`, { never: true }), { status: 409, body: { error: "saved_lineup_closed" } });
+  assert.deepEqual([off.seen.rpc, off.seen.filters], [[], []]);
+  const { call, seen } = await fixture(t, {});
+  for (const [path, sent] of [["x", { never: true }], [id(1), {}], [id(1), { never: "true" }]] as const) {
+    assert.deepEqual(await call("PUT", `/never-pick/${path}`, sent), { status: 400, body: { error: "never_pick_invalid" } });
+  }
+  assert.equal(seen.rpc.length, 0);
+  for (const message of ["never_pick_rider_fixed", "never_pick_rider_unavailable"]) {
+    const refused = await fixture(t, { rpc: { error: { code: "P0001", message } } });
+    assert.deepEqual(await refused.call("PUT", `/never-pick/${id(1)}`, { never: true }), { status: 409, body: { error: message } });
+    assert.equal(refused.seen.errors.length, 0);
+  }
+  const fixed = await fixture(t, { rpc: { error: { code: "P0001", message: "lineup_rider_never_picked" } } });
+  assert.deepEqual(await fixed.call("PUT", "/senior", body), { status: 409, body: { error: "lineup_rider_never_picked" } });
+  const unread = await fixture(t, { readError: { message: "down" } });
+  assert.deepEqual(await unread.call("GET", "/never-pick"), { status: 500, body: { error: "never_pick_load_failed" } });
+  const broken = await fixture(t, { rpc: { error: { code: "57014", message: "timeout" } } });
+  assert.deepEqual(await broken.call("PUT", `/never-pick/${id(1)}`, { never: true }), { status: 500, body: { error: "never_pick_save_failed" } });
+  assert.equal(broken.seen.errors.length, 1);
 });

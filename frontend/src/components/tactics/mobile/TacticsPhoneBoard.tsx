@@ -51,6 +51,8 @@ export interface TacticsPhoneBoardProps {
   allOrders: boolean;
   /** #8419: "sæt alle tilbage" og dens Fortryd, på linjen med sorteringen. */
   reset?: UndoState | null;
+  /** Et ubesvaret spørgsmål om kaptajnen, der blev skjult i tabellen: rytterens ark åbner med det. */
+  question?: { riderId: string } | null;
 }
 
 const SORT_LABEL: Readonly<Record<PhoneSortKey, string>> = Object.freeze({
@@ -208,11 +210,16 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
   );
 }
 
-export default function TacticsPhoneBoard({ rows, partLabels, allOrders, reset = null }: TacticsPhoneBoardProps) {
+export default function TacticsPhoneBoard({ rows, partLabels, allOrders, reset = null, question = null }: TacticsPhoneBoardProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   // Standard er rolle, hver gang siden åbnes (ejer 17/11); et andet valg gælder kun visningen.
   const [sort, setSort] = useState<PhoneSortKey>(DEFAULT_PHONE_SORT);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [shownQuestion, setShownQuestion] = useState(question);
+  if (shownQuestion !== question) {
+    setShownQuestion(question);
+    if (question) setOpenId(question.riderId);
+  }
   const sorted = useMemo(
     () => sortPhoneRiders(rows.map((r) => ({ ...r, id: r.row.id, name: r.row.name, routeMatch: r.row.routeMatch, rating: r.row.rating, form: r.row.form, fatigue: r.row.fatigue })), sort),
     [rows, sort],

@@ -239,9 +239,6 @@
     "TS2339": 10,
     "TS8024": 5
   },
-  "../backend/lib/raceAutopick.js": {
-    "TS2339": 1
-  },
   "../backend/lib/raceBinding.js": {
     "TS18046": 2,
     "TS2322": 1,
@@ -2200,8 +2197,8 @@
   },
   "src/pages/RidersPage.jsx": {
     "TS18046": 1,
-    "TS2339": 3,
-    "TS2345": 8,
+    "TS2339": 1,
+    "TS2345": 7,
     "TS2741": 1
   },
   "src/pages/RoadmapPage.jsx": {

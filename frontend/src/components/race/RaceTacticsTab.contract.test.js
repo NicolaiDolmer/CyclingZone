@@ -130,15 +130,16 @@ test("#8355: uden ændringer er Gem kun åben, når et svar om kaptajnen mangler
   // Samme regel på begge gem-knapper (klassisk kort og fælles panel).
   assert.equal(source.split('!(dirty || roleQuestionOpen) || saving || status === "conflict"').length - 1, 2);
   // Kun rollevælgeren kan åbne knappen, og kun mens dens spørgsmål er ubesvaret.
-  assert.match(source, /const \[roleQuestionOpen, setRoleQuestionOpen\] = useState\(false\);/);
+  assert.match(source, /const setRoleQuestionOpen = useCallback\(.* => setQuestionsOpen\(\(n\) => n \+ \(on \? 1 : -1\)\), \[\]\);/);
+  assert.match(source, /const roleQuestionOpen = questionsOpen > 0;/);
   assert.equal(source.split("setRoleQuestionOpen").length - 1, 1 + source.split("onAsking={setRoleQuestionOpen}").length - 1);
   assert.match(source, /const unanswered = askRole != null && losingFor\(askRole\) != null;/);
   assert.match(source, /if \(!unanswered\) return undefined;\s*onAsking\?\.\(true\);\s*return \(\) => onAsking\?\.\(false\);/);
   // save(): først spørgsmålet, så låst eller uændret, og først derefter noget til serveren.
-  const save = source.slice(source.indexOf("async function save()"));
+  const save = source.slice(source.indexOf("async function save("));
   const at = ["if (question) {", "if (stageLocked || !dirty) return;", "await authHeaders()"].map((part) => save.indexOf(part));
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "rækkefølgen i save()");
-  assert.match(save.slice(at[0], at[1]), /\.focus\(\); return; \}/);
+  assert.match(save.slice(at[0], at[1]), /\.focus\(\); return "kept"; \}/);
 });
 
 // ── #4992: rute-match pr. etape ──────────────────────────────────────────────
