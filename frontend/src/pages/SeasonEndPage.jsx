@@ -960,7 +960,7 @@ export default function SeasonEndPage() {
                     {rows.map((s, index) => {
                       const isMe = s.team_id === myTeamId;
                       const rank = hasStoredRanks ? s.rank_in_division : index + 1;
-                      const isLeader = rank === 1;
+                      const isLeader = pool != null && rank === 1; // #9978: hold uden gruppe kørte ikke om en førsteplads
                       const prog = (pointsByTeam?.[s.team_id] || []).map(p => p.total);
                       const ownNextDivision = isMe && teamRecap && teamRecap.standingsRow.season_id === selectedSeason?.id
                         ? teamRecap.nextSeasonStandingDivision

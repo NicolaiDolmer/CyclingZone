@@ -226,6 +226,15 @@ it("keeps a team without a group apart from the named group", async () => {
   expect(within(row).getAllByRole("cell")[0]).toHaveTextContent(/^#2$/);
 });
 
+it("marks the leader of a group, never of the teams that had no group", async () => {
+  await loadPage([standing("own", 1, 12), standing("no group", 1, null)]);
+  const leader = within(teamRow("own", screen.getByRole("table", { name: "Division 2 B" })));
+  expect(leader.getByTitle(en.common.leaderBadge)).toBeInTheDocument();
+  const row = teamRow("no group", screen.getByRole("table", { name: "Division 2" }));
+  expect(within(row).queryByTitle(en.common.leaderBadge)).toBeNull();
+  expect(row).not.toHaveClass("bg-cz-accent/8");
+});
+
 it("numbers an unranked group by points and keeps unknown ranks blank in ranked groups", async () => {
   await loadPage([
     { ...standing("follower", null, 12), total_points: 10 },
