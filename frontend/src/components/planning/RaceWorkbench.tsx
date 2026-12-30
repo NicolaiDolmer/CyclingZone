@@ -765,14 +765,19 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     if (hasTacticsDraft()) {
       if (tacticsRef.current?.questionHidden()) onView?.("tactics");
       // Kun fra en etape, der er koert: er gem slukket af en anden grund (en konflikt), bliver spilleren paa sin etape.
-      if (!tacticsDraftRef.current && tacticsStage < openTacticsStage) {
+      const picks = !tacticsDraftRef.current && tacticsStage < openTacticsStage;
+      if (picks) {
         pickStage(openTacticsStage);
       }
-      let started = false;
+      let started = false, kept = false;
       await gate.run("save", async () => {
-        await settled(() => tacticsDraftRef.current && !tacticsRef.current?.questionHidden());
-        started = (await tacticsRef.current?.saveDraft()) === "stage_started";
-        await settled(() => !hasTacticsDraft());
+        // Vent kun paa noget, der er paa vej: fanen kommer frem, etapen skifter, eller fanen er selv ved at gemme.
+        // Staar der en konflikt, er dens gem slukket, til den er loest, og saa kom ventetiden oven i hvert tryk.
+        await settled(() => !tacticsRef.current?.questionHidden() && (tacticsDraftRef.current || !(picks || tacticsRef.current?.saving())));
+        const result = await tacticsRef.current?.saveDraft();
+        started = result === "stage_started";
+        kept = result === "kept"; // kladden forsvinder ikke: der er intet at vente paa
+        if (!kept) await settled(() => !hasTacticsDraft());
       });
       if (started) {
         // Etapen gik i gang imens og er laast: den naeste aabne kommer frem, saa grunden kan staa i spoergsmaalet,
@@ -780,7 +785,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         setTacticsSaves((n) => n + 1);
         setStagePicked(false);
       }
-      if (started || hasTacticsDraft()) {
+      if (started || kept || hasTacticsDraft()) {
         setTacticsFailed(true);
         return false;
       }

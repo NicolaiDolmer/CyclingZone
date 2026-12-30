@@ -412,14 +412,14 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
 /** Ved et etapeskift: Kassér gælder alle etaper og kan stadig fortrydes; "sæt alle tilbage" gælder kun etapen. */
 const discardOnly = (note) => (note?.action === "discard" ? note : null);
 
-/** #8419: planlægningssidens "Gem og luk" bruger fanens eget gem, altid den nyeste udgave. @param {{ save: (from?: unknown) => Promise<"stage_started" | undefined> }} props */
-function HostSave({ save }) {
+/** #8419: planlægningssidens "Gem og luk" bruger fanens eget gem, altid den nyeste udgave. @param {{ save: (from?: unknown) => Promise<import("../tactics/tacticsLayout.ts").TacticsHostSaveResult>, saving: boolean }} props */
+function HostSave({ save, saving }) {
   const hostRef = useContext(TacticsSaveRefContext);
   useEffect(() => {
     if (!hostRef) return undefined;
-    hostRef.current = () => save("host");
+    hostRef.current = { save: () => save("host"), saving };
     return () => { hostRef.current = null; };
-  }, [hostRef, save]);
+  }, [hostRef, save, saving]);
   return null;
 }
 
@@ -932,12 +932,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     // Et ubesvaret spørgsmål om kaptajnen må ikke forsvinde i et gem: spilleren svarer først.
     const asked = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[data-testid="captain-how-long"]')]);
     const question = asked.find((el) => el.getClientRects().length > 0); // tabel og telefon har hver sin vælger
-    if (question) { question.scrollIntoView({ block: "center" }); /** @type {HTMLElement | null} */ (question.querySelector("button"))?.focus(); return; }
+    if (question) { question.scrollIntoView({ block: "center" }); /** @type {HTMLElement | null} */ (question.querySelector("button"))?.focus(); return "kept"; }
     // Spørgsmålet findes, men i den vælger, der ikke ses nu: vis det dér, hvor spilleren er. Intet gemmes imens.
-    if (roleQuestionOpen && openRoleRiderId && asked[0]?.dataset.role) { setMovedQuestion({ riderId: openRoleRiderId, role: asked[0].dataset.role }); return; }
+    if (roleQuestionOpen && openRoleRiderId && asked[0]?.dataset.role) { setMovedQuestion({ riderId: openRoleRiderId, role: asked[0].dataset.role }); return "kept"; }
     if (stageLocked || !dirty) return;
     const headers = await authHeaders();
-    if (!headers) return;
+    if (!headers) return "kept";
     setStatus("saving");
     setReloadFailed(false);
     setErrorKey(null);
@@ -1032,7 +1032,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       setErrorKey(started ? "stage_roles_stage_locked" : outcome.errorKey);
       setStatus(outcome.status === "failed" || (startedInAsk && !savedNow.length) ? "error" : outcome.status);
       if (outcome.status === "saved") { setOpenRiderId(null); setOpenRoleRiderId(null); }
-      return started ? "stage_started" : undefined; // etapens kladde er vaek, men ikke gemt: vaerten maa ikke tro, alt gik godt
+      return started ? "stage_started" : outcome.status === "saved" ? undefined : "kept"; // etapens kladde er vaek, men ikke gemt: vaerten maa ikke tro, alt gik godt
     }
     // Each same-type group is one atomic fill. A failed/foreign destination
     // remains a draft; it is never promoted to an ordinary overwrite on retry.
@@ -1086,6 +1086,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setErrorKey(pending ? bulkError ?? "generic" : null);
     setStatus(combined === "failed" ? "error" : combined);
     if (!pending) { setOpenRiderId(null); setOpenRoleRiderId(null); }
+    return pending ? "kept" : undefined;
   }
 
   /** #9993: de etaper, der er startet siden sidste hentning, låses; deres kladde bliver det, holdet kører med. Resten af kladden står. */
@@ -2062,7 +2063,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     return (
       <I18nReadyGate ns="tactics" fallback={<Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>}>
       <Suspense fallback={<Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>}>
-      <HostSave save={save} />
+      <HostSave save={save} saving={saving} />
       <TacticsPanel
         route={routeCard}
         teamPlan={ready7864 && stagePlanOn ? {
@@ -2190,7 +2191,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     <>
       {routeCard}
     <section data-testid="race-tactics-tab" className="bg-cz-card border border-cz-border rounded-cz overflow-hidden">
-      <HostSave save={save} />
+      <HostSave save={save} saving={saving} />
       <div className="px-4 py-3 border-b border-cz-border flex flex-wrap items-baseline justify-between gap-2">
         <div className="min-w-0">
           <h2 className="font-semibold text-cz-1 text-sm">{t("racePage.tactics.title")}</h2>

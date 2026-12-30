@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import { RaceTacticsTab, Button } from "./primitives.ts";
 import { V6TacticsSavedContext, V6TacticsSummaryContext } from "../race/v6/v6TacticsSaved.ts";
 import { V6TacticsResultsHiddenContext } from "../race/v6/v6TacticsSpoiler.ts";
-import { TacticsAskOpenContext, TacticsLayoutContext, TacticsStatusSlotContext, TacticsUndoHostContext, TacticsSaveRefContext, type TacticsUndoHost } from "../tactics/tacticsLayout.ts";
+import { TacticsAskOpenContext, TacticsLayoutContext, TacticsStatusSlotContext, TacticsUndoHostContext, TacticsSaveRefContext, type TacticsHostSave, type TacticsHostSaveResult, type TacticsUndoHost } from "../tactics/tacticsLayout.ts";
 import type { StageProfileRow } from "../../lib/planningWorkbenchData.ts";
 
 type SummaryReport = (summary: { stage: number; assistant: number } | null) => void;
@@ -42,8 +42,10 @@ export interface TacticsExtras {
 export interface TacticsViewHandle {
   /** Tryk fanens eget gem (samme kald og validering som paa loebssiden). False = intet at gemme. */
   save: () => boolean;
-  /** Gem fanens kladde uden dens knap og vent på svaret (#8419). Om alt blev gemt, ses på, om kladden er væk. */
-  saveDraft: () => Promise<"stage_started" | undefined>;
+  /** Gem fanens kladde uden dens knap og vent på svaret (#8419). "kept" = noget er stadig ugemt. */
+  saveDraft: () => Promise<TacticsHostSaveResult>;
+  /** Er fanen selv i gang med et gem? */
+  saving: () => boolean;
   /** Venter fanen på svar om kaptajnen, mens den er skjult? Så skal den vises, før der gemmes. */
   questionHidden: () => boolean;
 }
@@ -85,7 +87,7 @@ const TacticsView = forwardRef<TacticsViewHandle, {
   extras,
 }, ref) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const saveRef = useRef<(() => Promise<"stage_started" | undefined>) | null>(null);
+  const saveRef = useRef<TacticsHostSave | null>(null);
   useImperativeHandle(ref, () => ({
     save: () => {
       const button = boxRef.current?.querySelector<HTMLButtonElement>(TAB_SAVE);
@@ -93,7 +95,8 @@ const TacticsView = forwardRef<TacticsViewHandle, {
       button.click();
       return true;
     },
-    saveDraft: async () => saveRef.current?.(),
+    saveDraft: async () => saveRef.current?.save(),
+    saving: () => saveRef.current?.saving === true,
     questionHidden: () => {
       const found = [...(boxRef.current?.querySelectorAll('[data-testid="captain-how-long"]') ?? [])];
       // Er fanen fremme, viser den selv spørgsmålet, også når det står i den vælger, der ikke ses (tabel eller telefon).

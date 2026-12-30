@@ -55,4 +55,8 @@ export const TacticsStatusQuietContext = createContext(false);
 
 // #8419: værten kan gemme fanens kladde uden panelets egen knap ("Gem og luk" på telefonen) og vente på svaret.
 // Fanen lægger sit gem her; om alt blev gemt, ses på, om kladden er væk, og om en etape var gået i gang.
-export const TacticsSaveRefContext = createContext<RefObject<(() => Promise<"stage_started" | undefined>) | null> | null>(null);
+export const TacticsSaveRefContext = createContext<RefObject<TacticsHostSave | null> | null>(null);
+/** "kept" = noget er stadig ugemt, "stage_started" = en etape gik i gang imens, ellers er alt gemt. */
+export type TacticsHostSaveResult = "stage_started" | "kept" | undefined;
+/** Fanens gem, som siden kalder det. `saving` = fanen er selv i gang med et gem. */
+export type TacticsHostSave = { save: () => Promise<TacticsHostSaveResult>; saving: boolean };

@@ -139,7 +139,7 @@ test("#8355: uden ændringer er Gem kun åben, når et svar om kaptajnen mangler
   const save = source.slice(source.indexOf("async function save("));
   const at = ["if (question) {", "if (stageLocked || !dirty) return;", "await authHeaders()"].map((part) => save.indexOf(part));
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "rækkefølgen i save()");
-  assert.match(save.slice(at[0], at[1]), /\.focus\(\); return; \}/);
+  assert.match(save.slice(at[0], at[1]), /\.focus\(\); return "kept"; \}/);
 });
 
 // ── #4992: rute-match pr. etape ──────────────────────────────────────────────

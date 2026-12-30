@@ -7,3 +7,10 @@
 - **Forebyggelse:** Tre browserprøver i `8419-unsaved-phone.spec.ts`, der fejler uden rettelsen.
 - **Lære:** "Findes der noget ubesvaret?" må aldrig afgøres af, om det kan ses. Og en grænse, der kun er læst i koden, skal måles, før den skrives som et tal.
 - **Fundet ved uafhængig læsning:** Om der spørges, var et ja/nej, som to vælgere delte. Lukkede den ene, meldte den også den andens spørgsmål væk. Nu tælles de. Samme læsning fandt, at grunden manglede, når den sidste åbne etape startede under gemmet.
+
+## Samme dag: ventetid efter et gem, der fejler
+
+- **Symptom:** "Gem og luk" var grå i op til 2 sekunder efter et fejlet gem (Chromium), 7,7 sekunder i WebKit på Windows. Fire WebKit-prøver fejlede; Chromium-prøverne gjorde ikke.
+- **Årsag:** siden ventede 50 runder på, at kladden forsvandt. Går gemmet galt, forsvinder den aldrig. Står der en konflikt, ventede den også før gemmet.
+- **Rettelse:** fanens gem svarer selv, om noget er tilbage, og siden venter kun på noget, der er på vej. Krydset giver sig selv fokus, for det gør Safari ikke.
+- **Forebyggelse:** prøven måler ventetiden (under 0,9 sekund) i begge browsere. En vent med fast loft skal have en vej ud, når svaret er nej.
