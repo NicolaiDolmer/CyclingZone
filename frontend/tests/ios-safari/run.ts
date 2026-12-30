@@ -36,7 +36,7 @@ if (!pages.length) throw new Error(`Ingen side hedder "${only}"`);
 const phone = pickPhone(JSON.parse(execFileSync("xcrun", ["simctl", "list", "devices", "available", "-j"], { encoding: "utf8" })));
 const device = `${phone.name}, iOS ${phone.version}`;
 console.log(`Starter ${device}`);
-execFileSync("xcrun", ["simctl", "bootstatus", phone.udid, "-b"], { stdio: "inherit", timeout: 10 * 60_000 });
+execFileSync("xcrun", ["simctl", "bootstatus", phone.udid, "-b"], { stdio: "ignore", timeout: 10 * 60_000 });
 
 const server = await startServer({ port: PORT, fault: parseFault(arg("--fault")) });
 const appium = spawn(process.execPath, [path.join(HERE, "node_modules/appium/index.js"), "--address", "127.0.0.1", "--log-no-colors"], { cwd: HERE, env: { ...process.env, APPIUM_HOME: HERE } });

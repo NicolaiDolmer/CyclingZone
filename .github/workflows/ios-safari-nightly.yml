@@ -76,11 +76,19 @@ jobs:
       - name: Check the pages in Safari
         env:
           FAULT: ${{ inputs.fault || 'none' }}
-        run: node tests/ios-safari/run.ts --fault "$FAULT" --only Forside
+        run: node tests/ios-safari/run.ts --fault "$FAULT"
 
       - name: Show the result
         if: always()
         run: cat test-results/ios-safari/resultat.md >> "$GITHUB_STEP_SUMMARY"
+
+      # MIDLERTIDIGT: billeder og tider i loggen, mens prøven bygges.
+      - name: Debug output
+        if: always()
+        run: |
+          cd test-results/ios-safari
+          grep -E '(<-- [A-Z]+ .* [0-9]{4,} ms)|xcodebuild|WebDriverAgent (has|succ|version)|Building|calibrat' appium.log | cut -c1-260 | head -150
+          for f in *.png; do sips -Z 640 -s format jpeg -s formatOptions 45 "$f" --out "/tmp/$f.jpg" > /dev/null; echo "IMG $f $(base64 -i "/tmp/$f.jpg" | tr -d '\n')"; done
 
       - name: Upload screenshots and log
         if: always()
