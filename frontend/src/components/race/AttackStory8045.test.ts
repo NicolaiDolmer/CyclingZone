@@ -20,6 +20,7 @@ import { I18nextProvider } from "react-i18next";
 
 const STUB_PREFIX = "cz-stub:";
 const STUBS: Array<{ name: string; match: RegExp; source: string }> = [
+  { name: "v2ui", match: /\/stagePageV2\/ui\.ts$/, source: "export const SkeletonLines = () => null;" },
   { name: "flags", match: /\/playerFeatureFlags(\.[jt]s)?$/, source: "export const fetchPlayerFeatureFlags = () => new Promise(() => {});" },
 ];
 const loader = registerHooks({
@@ -40,6 +41,7 @@ const loader = registerHooks({
   },
 });
 const mod = await import("./AttackStory8045.tsx");
+const { RiderWhyLine } = await import("./RiderWhy.tsx");
 loader.deregister();
 const { default: AttackStoryReportLine, attackStoryCopyKey, attackStoryFilmLines, attackStoryText, gapWords, riderNames, reportLinesWithAttackStory } = mod;
 
@@ -56,7 +58,7 @@ async function i18nFor(lng: string) {
 }
 
 const PHASES: Array<Record<string, unknown>> = [
-  { phase: "started" }, { phase: "away" }, { phase: "bridged" }, { phase: "caught" }, { phase: "caught", at: "finish" },
+  { phase: "started" }, { phase: "failed", climb_name: "Côte" }, { phase: "failed" }, { phase: "partly" }, { phase: "partly", climb_name: "Côte" }, { phase: "cracked" }, { phase: "cracked", cause: "dropped" }, { phase: "gained" }, { phase: "away" }, { phase: "bridged" }, { phase: "caught" }, { phase: "caught", at: "finish" },
   ...["first", "growing", "shrinking", "steady"].map((trend) => ({ phase: "checkpoint", trend: trend === "first" ? null : trend })),
   ...["cracked", "out_of_strength", "outpaced"].map((cause) => ({ phase: "dropped", cause })),
   ...["top", "finish"].flatMap((at) => [{ phase: "held", at }, { phase: "level", at }]),
@@ -68,7 +70,7 @@ test("#8045: hver tekstnøgle findes i alle fem sprog, for én og for flere rytt
     const i18n = await i18nFor(lng);
     for (const p of PHASES) {
       for (const ids of [["a"], ["a", "b"]]) {
-        const key = attackStoryCopyKey({ phase: p.phase, cause: p.cause ?? null, at: p.at ?? null, trend: p.trend ?? null, rider_ids: ids } as never);
+        const key = attackStoryCopyKey({ phase: p.phase, cause: p.cause ?? null, at: p.at ?? null, trend: p.trend ?? null, climb_name: p.climb_name ?? null, rider_ids: ids } as never);
         assert.ok(i18n.exists(key), `${lng}: ${key}`);
         const text = i18n.t(key, { rider: "Lozano", riders: "Lozano og Brivio", climb: "Côte", group: "X", gap: "45" });
         assert.doesNotMatch(text, /\{|\}/, `${lng}: ${key} er udfyldt`);
@@ -136,6 +138,32 @@ test("#8045: gruppens navn passer ind i hver sætning på fransk, spansk og nede
     for (const p of PHASES) for (const group of GROUPS) for (const rider_ids of [["a"], ["a", "b"]]) {
       const line = { cause: null, at: null, trend: null, climb_name: null, gap_seconds: 45, mineIds: [], ...p, group, rider_ids };
       assert.doesNotMatch(attackStoryText(line as never, cast, t), pattern);
+    }
+  }
+});
+
+test("#8045: jager en gruppe uden eget navn, siger linjen, hvem der sidder i den", async () => {
+  const line = (group_rider_ids: string[] | null, group_size: number | null, over: Record<string, unknown> = {}) => ({ phase: "caught", rider_ids: ["a"],
+    climb_name: null, group: "group", group_rider_ids, group_size, cause: null, at: null, trend: null, gap_seconds: null, outnumbered: null, ...over }) as never as AttackStoryLine;
+  const da = (await i18nFor("da")).getFixedT("da");
+  const en = (await i18nFor("en")).getFixedT("en");
+  // De to bedst placerede, som i filmens gruppeliste, uanset loggens rækkefølge.
+  assert.equal(attackStoryText(line(["e", "c", "b"], 3), cast, da), "Whitfield er hentet af gruppen omkring Ramírez og Pereira.");
+  assert.equal(attackStoryText(line(["e", "c", "b"], 3), cast, en), "Whitfield has been caught by the Ramírez and Pereira group.");
+  assert.equal(attackStoryText(line(["b", "c"], 2, { phase: "checkpoint", gap_seconds: 48, trend: "growing" }), cast, da),
+    "Whitfield er nu 48 sekunder foran gruppen omkring Ramírez og Pereira og vinder stadig tid.");
+  // Én rytter alene er ingen gruppe. Kender loggen kun ét navn ud af flere, er det stadig en gruppe.
+  assert.equal(attackStoryText(line(["b"], 1), cast, da), "Whitfield er hentet af Ramírez.");
+  assert.equal(attackStoryText(line(["b"], 7), cast, da), "Whitfield er hentet af gruppen omkring Ramírez.");
+  assert.equal(attackStoryText(line(["b"], 1, { phase: "dropped", cause: "outpaced" }), cast, da), "Whitfield kan ikke følge tempoet i gruppen omkring Ramírez.");
+  // Uden navne, eller når det kun er ham selv, er teksten som før.
+  for (const ids of [null, [], ["a"], ["ukendt"]]) assert.equal(attackStoryText(line(ids, 7), cast, da), "Whitfield er hentet af sin gruppe.");
+  for (const lng of LANGS) {
+    const t = (await i18nFor(lng)).getFixedT(lng);
+    for (const p of PHASES) {
+      const text = attackStoryText(line(["b", "c"], 2, { gap_seconds: 45, climb_name: "X", ...p }), cast, t);
+      assert.doesNotMatch(text, /attackStory|\{|\}/, `${lng}: ${text}`);
+      if (!["started", "failed", "partly", "cracked", "gained"].includes(p.phase as string)) assert.match(text, /Ramírez \S+ Pereira/, `${lng}: ${text}`);
     }
   }
 });
@@ -617,7 +645,8 @@ test("#8846: den fulde kilde fra #8812 har ikke et offentligt startstempel på s
   const events = ATTACK_STORY_8045_EVENTS;
   assert.ok(events.some((e) => e.type === "finale_attack" && e.params.kind === "stage_decided"));
   const lines = attackStoryFilmLines(events, { timelineVersion: 2, climbs: ATTACK_STORY_8045_PROFILE.climbs, distanceKm: ATTACK_STORY_8045_PROFILE.distance_km });
-  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), [["dropped", "out_of_strength"]]);
+  // Ingen kom helt fri. De to, der delvist lykkedes, har starten fra opgaven og ingen tid; de andre står som mislykkede forsøg dér, hvor det blev afgjort.
+  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), ["started", "started", "failed", "dropped", "failed", "failed", "partly", "partly"].map((phase) => [phase, phase === "dropped" ? "out_of_strength" : null]));
 });
 
 test("#8846: det samme dokumenterede split står kun én gang uden at skjule et andet", () => {
@@ -638,4 +667,124 @@ test("#8045: kom angriberen i mål før gruppen, siger filmen heller ikke, at de
   assert.equal(kept(joined(["a"], 120), []), 1, "uden et angreb er linjen som i dag");
   assert.equal(kept(joined(["a", "b"], 120), [start]), 1, "b har ingen egen linje");
   assert.equal(kept(joined(["a"], 100), [start]), 1, "på vejen er samlingen sand");
+});
+
+test("#8045: afstanden undervejs følger kun de tidlige angreb, som filmen selv viser", () => {
+  const at = (type: string, km: number, params: Record<string, unknown>) => ({ type, km, params: { ...params, exact_km: km, exact_time: km * 100 } });
+  const attack = (km: number, rider: string, group: string) => at("finale_attack", km, { direction: "descent", rider_ids: [rider], group_id: group, gained_seconds: 8 });
+  const gaps = (km: number, rows: Record<string, number>) => Object.entries(rows).map(([group_id, gap_seconds]) => ({ type: "gap_update", km, params: { group_id, gap_seconds, exact_km: km, exact_time: km * 100 + gap_seconds } }));
+  const events = [at("stage_start", 0, { distance_km: 100, field_count: 20 }), attack(30, "a", "attack-1"), attack(31, "b", "attack-2"),
+    ...gaps(40, { "attack-1": 0, "attack-2": 5, "peloton-0": 20 }),
+    at("group_merged", 60, { group_id: "attack-1", into_group_id: "peloton-0", rider_ids: ["a"] })];
+  const shown = (km: number, id: string, kind = "attack", kmTo: number | null = null) => ({ kind, km, kmTo, riderIds: [id] });
+  const opts = { timelineVersion: 2, distanceKm: 100, mine: new Set(["a"]) };
+  const lines = mod.earlyAttackFilmLines(events, [shown(30, "a")] as never, opts);
+  assert.deepEqual(lines.map((l) => [l.phase, l.km, l.gap_seconds, l.rider_ids.join(), l.mineIds.join()]), [["checkpoint", 40, 20, "a", "a"], ["caught", 60, null, "a", "a"]]);
+  assert.deepEqual(mod.earlyAttackFilmLines(events, [], opts), [], "uden linjen om angrebet er der intet at følge");
+  assert.deepEqual(mod.earlyAttackFilmLines(events, [shown(30, "a"), shown(59, "a", "caught", 61)] as never, opts).map((l) => l.phase), ["checkpoint"], "indhentningen står der allerede");
+  // Står den der kun for en af dem, nævner linjen de andre.
+  const both = events.map((e) => ((e.params as { rider_ids?: string[] }).rider_ids?.includes("a") ? { ...e, params: { ...e.params, rider_ids: ["a", "c"] } } : e));
+  const pair = { ...shown(30, "a"), riderIds: ["a", "c"] };
+  const caught = mod.earlyAttackFilmLines(both, [pair, shown(59, "a", "caught", 61)] as never, opts).filter((l) => l.phase === "caught");
+  assert.deepEqual(caught.map((l) => [l.rider_ids.join(), l.mineIds.join()]), [["c", ""]]);
+});
+
+test("#8045: er der kun én rytter mere, står der ikke 'og 1 andre'", async () => {
+  const more: Record<string, [string, string]> = { en: ["A and 1 other", "A and 2 others"], da: ["A og 1 anden", "A og 2 andre"], es: ["A y 1 más", "A y 2 más"], fr: ["A et 1 autre", "A et 2 autres"], nl: ["A en 1 ander", "A en 2 anderen"] };
+  for (const [lng, want] of Object.entries(more)) {
+    const t = (await i18nFor(lng)).getFixedT(lng);
+    assert.deepEqual([1, 2].map((count) => t("raceFilm:attackStory.names.more", { list: "A", count })), want, lng);
+  }
+});
+
+test("#8045: et forsøg uden hul står i referatet som mislykket, på alle sprog og aldrig som en ordre", async () => {
+  const climbs = [{ name: "Col Test", crest_km: 90, length_km: 10 }];
+  const events = [{ type: "stage_start", km: 0, params: { distance_km: 90, field_count: 12 } },
+    ...["a", "m"].flatMap((id) => [{ type: "stage_plan_leg", km: 50, params: { rider_id: id, leg: 1, task: "attack", exact_km: 50 } },
+      { type: "all_out_gain", km: 90, params: { rider_id: id, exact_km: 90, exact_time: 9000 } }])];
+  const lines = attackStoryFilmLines(events, { timelineVersion: 2, climbs, distanceKm: 90, mine: cast.mine });
+  assert.deepEqual(lines.map((l) => [l.phase, l.km, l.time, l.rider_ids, l.mineIds]), [["failed", 90, 9000, ["a", "m"], ["m"]]]);
+  const da = (await i18nFor("da")).getFixedT("da", "races");
+  const one = { ...lines[0], rider_ids: ["a"], mineIds: [] };
+  assert.equal(attackStoryText(lines[0], cast, da), "2 ryttere prøver at angribe på Col Test, men kommer ikke fri.");
+  assert.equal(attackStoryText(one, cast, da), "Whitfield prøver at angribe på Col Test, men kommer ikke fri.");
+  assert.equal(attackStoryText({ ...one, climb_name: null }, cast, da), "Whitfield prøver at angribe, men kommer ikke fri.");
+  assert.equal(attackStoryText(one, cast, (await i18nFor("en")).getFixedT("en", "races")), "Whitfield tries to attack on Col Test, but cannot get clear.");
+});
+
+test("#8045: et angreb, der kun delvist lykkedes, et knæk og gevinsten på en nedkørsel står i filmen", async () => {
+  const da = (await i18nFor("da")).getFixedT("da", "races");
+  const at = (type: string, km: number, params: Record<string, unknown>) => ({ type, km, params: { exact_km: km, exact_time: km * 100, ...params } });
+  const start = at("stage_start", 0, { distance_km: 100, field_count: 12 });
+  const split = (km: number, ids: string[], gap: number) => at("peloton_splits", km, { source_group_id: "peloton-0", group_id: `g-${ids[0]}`, rider_ids: ids, cause: "climb_deficit", gap_seconds: gap });
+  const opts = { timelineVersion: 2, climbs: [{ name: "Col Test", crest_km: 90, length_km: 10 }], distanceKm: 100, mine: cast.mine };
+  const told = (...log: unknown[]) => attackStoryFilmLines([start, ...log], opts).filter((l) => l.rider_ids.includes("a")).map((l) => [l.km, attackStoryText(l, cast, da)]);
+  const ride = at("stage_plan_leg", 50, { rider_id: "a", leg: 1, task: "attack" });
+  assert.deepEqual(told(ride, split(83, ["b", "c"], 20), split(87, ["d"], -15), at("all_out_gain", 90, { rider_id: "a" })),
+    [[80, "Whitfield angriber på Col Test!"], [90, "Whitfield kører fra de fleste i gruppen på Col Test, men ikke fra alle."]]);
+  assert.deepEqual(told(ride, split(83, ["b", "c"], 20), at("all_out_gain", 90, { rider_id: "a" })), [[80, "Whitfield angriber på Col Test!"]], "gevinsten har filmens egen linje ved toppen");
+  assert.deepEqual(told(ride, at("all_out_gain", 90, { rider_id: "a" })).length, 1, "et mislykket forsøg står kun som et forsøg");
+  assert.deepEqual(told(at("all_out_cracked", 86, { rider_id: "a" }), split(88, ["a"], 20)), [[86, "Whitfield knækker på Col Test og bliver sat."]]);
+
+  const descent = at("finale_attack", 40, { direction: "descent", rider_ids: ["a"], group_id: "g-1", gained_seconds: 12, exact_km: 38, exact_time: 3800 });
+  const shown = [{ kind: "attack", km: 38, kmTo: null, riderIds: ["a"] }];
+  const early = (...log: unknown[]) => mod.earlyAttackFilmLines([start, descent, ...log], shown as never, opts).map((l) => [l.km, l.mineIds.length, attackStoryText(l, cast, da)]);
+  assert.deepEqual(early(), [[40, 0, "Whitfield har taget 12 sekunder på nedkørslen."]]);
+  assert.deepEqual(mod.earlyAttackFilmLines([start, descent], [], opts), [], "uden linjen om angrebet er der intet at følge");
+  const pair = { ...descent, params: { ...descent.params, rider_ids: ["a", "b"] } };
+  assert.deepEqual(mod.earlyAttackFilmLines([start, pair], shown as never, opts).map((l) => l.rider_ids), [["a"]], "b er udgået og nævnes ikke i linjen om angrebet");
+  const measured = [at("gap_update", 60, { group_id: "g-1", gap_seconds: 0 }), at("gap_update", 60, { group_id: "peloton-0", gap_seconds: 30, exact_time: 6030 })];
+  assert.deepEqual(early(...measured).map(([km]) => km), [60], "den målte afstand siger det allerede");
+});
+
+test("#8045: gevinsten på en stigning bliver stående, når rytteren også angriber et andet sted", () => {
+  const at = (type: string, km: number, params: Record<string, unknown>) => ({ type, km, params: { exact_km: km, exact_time: km * 100, ...params } });
+  const events = [at("stage_start", 0, { distance_km: 100, field_count: 12 }), at("peloton_splits", 45, { source_group_id: "peloton-0", group_id: "g-b", rider_ids: ["b"], gap_seconds: 20 }), at("all_out_gain", 50, { rider_id: "a" })];
+  const line = (km: number) => ({ phase: "outcome", held: true, riderIds: ["a"], km });
+  const kept = (...story: Array<{ phase: string; km: number }>) => mod.provenGainLines([line(50), line(90)], events, { timelineVersion: 2, distanceKm: 100,
+    climbs: [{ name: "Col A", crest_km: 50, length_km: 10 }, { name: "Col B", crest_km: 90, length_km: 10 }], story: story.map((s) => ({ ...s, rider_ids: ["a"] })) as never }).map((l) => l.km);
+  assert.deepEqual(kept(), [50], "loggen viser kun gevinsten på den første");
+  assert.deepEqual(kept({ phase: "held", km: 95 }), [50], "et senere angreb");
+  assert.deepEqual(kept({ phase: "started", km: 42 }), [50], "starten er ikke udfaldet");
+  assert.deepEqual(kept({ phase: "held", km: 50 }), [], "angrebets forløb siger det allerede");
+});
+
+test("#8045: mærket Dig står lige efter sætningen og kun én gang, også når flere angriber", async () => {
+  const i18n = await i18nFor("da");
+  const line = { id: "x", kind: "attackStory", phase: "caught", km: 60, kmTo: null, span: false, time: 6000, rider_ids: ["b", "m", "a"], mineIds: ["m"], climb_name: null, group: "peloton", cause: null, at: null, gap_seconds: null, trend: null, outnumbered: null };
+  const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(AttackStoryReportLine, { line: line as never, current: false, cast, kmLabel: "km 60", onJump() {} })));
+  assert.match(html, /3 ryttere er hentet af feltet\. <span[^>]*>Dig<\/span><span/);
+  assert.equal(html.match(/>Dig</g)?.length, 1);
+  assert.match(html, /<span class="font-semibold">Maes<\/span>/);
+});
+
+test("#8045 · the new Tactics and Why? sentences live with the film's texts, never in the first download", () => {
+  const TACTICS = ["attackOn", "attackOnNamed", "attackPartly", "attackCrackedOnly", "attackFailed", "attackFailedNamed", "attackCaught"];
+  for (const lang of ["en", "da", "fr", "es", "nl"]) {
+    const read = (ns: string) => JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/${ns}.json`, import.meta.url), "utf8"));
+    const film = read("raceFilm"), races = read("races");
+    for (const key of TACTICS) {
+      assert.ok(film.tactics?.[key], `${lang}: raceFilm:tactics.${key}`);
+      assert.equal(races.racePageV6.tacticsAfter.line[key], undefined, `${lang}: ${key} must not be in races`);
+    }
+    for (const key of ["attackFailed", "attackPartly"]) {
+      assert.match(film.why?.[key] ?? "", /\{where\}/, `${lang}: raceFilm:why.${key}`);
+      assert.equal(races.stagePageV2.why.main[key], undefined, `${lang}: ${key} must not be in races`);
+    }
+  }
+});
+
+test("#8045 · Why? shows the two film answers as sentences in every language, never as a raw key", async () => {
+  for (const lng of ["en", "da", "fr", "es", "nl"]) {
+    const i18n = await i18nFor(lng);
+    for (const main of ["attackFailed", "attackPartly"] as const) {
+      const why = { main, where: { kind: "none" }, lead: null, leadWhere: { kind: "none" }, companions: null } as unknown as Parameters<typeof RiderWhyLine>[0]["why"];
+      const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(RiderWhyLine, { id: "w", why })));
+      // React skriver kun apostroffen om. Sætningen sammenlignes med siden, som den er, så ingen kode skal fjerne tags.
+      const text = html.replaceAll("&#x27;", "'");
+      const said = locale(lng, "raceFilm").why[main].replace("{where}", "");
+      assert.ok(text.includes(said), `${lng} ${main}: ${text}`);
+      assert.doesNotMatch(text, /raceFilm|stagePageV2|why\./);
+    }
+  }
 });

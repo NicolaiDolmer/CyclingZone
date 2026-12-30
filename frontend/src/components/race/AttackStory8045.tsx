@@ -3,18 +3,18 @@
 // holder. Hver linje står på det sted (og med den løbstid), hvor motoren skrev den.
 // Kilde: backend/lib/raceAttackStory8045.js (ren læser af løbsloggen, intet opfundet).
 // Bag kontakten attack_story_8045 (seedet off): slukket viser filmen dagens angrebslinjer.
+import { useEffect, useMemo, useState } from "react";
 import { FilmPlace, FilmStamp } from "./v6/V6FilmStamp.tsx"; // #6350
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, climbAttackFacts8045, climbAttackOutcomes8045, climbAttackStarts8045, descentGains8045, earlyAttackLines8045, failedClimbAttacks8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
-import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
+import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, knownByRank, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
 
 export const ATTACK_STORY_8045_FLAG_KEY = "attack_story_8045";
 
-export type AttackStoryPhase = "started" | "away" | "checkpoint" | "bridged" | "caught" | "dropped" | "held" | "level";
+export type AttackStoryPhase = "started" | "away" | "checkpoint" | "bridged" | "caught" | "dropped" | "held" | "level" | "failed" | "partly" | "cracked" | "gained";
 export type AttackStoryGroup = "peloton" | "breakaway" | "group" | "chasers";
 
 export interface AttackStoryLine {
@@ -32,7 +32,10 @@ export interface AttackStoryLine {
   mineIds: string[];
   climb_name: string | null;
   group: AttackStoryGroup | null;
-  cause: "cracked" | "out_of_strength" | "outpaced" | null;
+  /** Hvem loggen ved sidder i gruppen, når den ikke har et eget navn som feltet eller udbruddet. */
+  group_rider_ids?: string[] | null;
+  group_size?: number | null;
+  cause: "cracked" | "out_of_strength" | "outpaced" | "dropped" | null;
   at: "top" | "finish" | null;
   gap_seconds: number | null;
   trend: "growing" | "shrinking" | "steady" | null;
@@ -60,6 +63,26 @@ export function useAttackStory8045Enabled(): boolean {
     return () => { alive = false; };
   }, []);
   return enabled;
+}
+
+/** Hvordan et angreb på en stigning endte (climbAttackFacts8045). `top_km` er motorens eget sted, `log_km` vejstykkets ende. */
+export interface AttackFact {
+  rider_id: string; km: number; top_km: number; log_km?: number; start_km: number | null; tried: boolean; climb_name: string | null;
+  result: "held" | "partly" | "failed" | "caught" | "dropped" | "cracked" | "unknown";
+}
+const NONE: readonly AttackFact[] = [];
+
+/** Filmens udfald på stigningerne, til taktikfanen og Hvorfor?, så siden aldrig siger to ting. Slukket = ingen. */
+export function useAttackFacts8045(timeline: unknown, profile: { climbs?: unknown; distance_km?: number | null } | null | undefined): readonly AttackFact[] {
+  const on = useAttackStory8045Enabled();
+  // Svarene bruger filmens tekster, så de gives først, når teksterne er hentet. Slukket hentes intet.
+  const { i18n, ready } = useTranslation(on ? "raceFilm" : "races");
+  const texts = ready && i18n.exists("raceFilm:why.attackFailed"); // `ready` er også sand, når hentningen fejlede: så bliver dagens svar stående
+  return useMemo(() => {
+    const log = timeline as { events?: unknown[] | null; timeline_version?: number | null } | null | undefined;
+    if (!on || !texts || !log?.events) return NONE;
+    return climbAttackFacts8045(log.events, { timelineVersion: log.timeline_version ?? null, climbs: Array.isArray(profile?.climbs) ? profile.climbs : null, distanceKm: profile?.distance_km ?? null }) as AttackFact[];
+  }, [on, texts, timeline, profile]);
 }
 
 interface ClimbLike { name?: string | null; crest_km?: number | string | null; length_km?: number | string | null }
@@ -109,30 +132,62 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
   mine?: ReadonlySet<string>;
   onGroups?: (frame: AttackGroupFrame) => void;
 } = {}): AttackStoryLine[] {
-  const entries = attackStory8045(events as unknown[] ?? [], {
-    timelineVersion: opts.timelineVersion ?? null,
-    climbs: (opts.climbs ?? null) as unknown[] | null,
-    distanceKm: opts.distanceKm ?? null,
-    onGroups: opts.onGroups,
-  });
+  const read = { timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null };
+  const entries = [...attackStory8045(events as unknown[] ?? [], { ...read, onGroups: opts.onGroups }), ...failedClimbAttacks8045(events as unknown[] ?? [], read),
+    ...climbAttackStarts8045(events as unknown[] ?? [], read), ...climbAttackOutcomes8045(events as unknown[] ?? [], read)];
   return (attackStoryLines8045(entries) as Omit<AttackStoryLine, "mineIds">[]).map((line) => ({
     ...line,
     mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)),
   }));
 }
 
-/** Linjerne om vundet tid på stigningen, som loggen viser. En ordre alene er hverken et angreb eller vundet tid. */
-export function provenGainLines<T extends { phase: string; held: boolean; riderIds: readonly string[] }>(lines: readonly T[], events: readonly unknown[] | null | undefined, opts: {
+/** Afstanden undervejs og udfaldet for de tidlige angreb, som filmen allerede har en linje om. Den siger, hvem der angreb,
+ * så uden den er der intet at følge. Er afstanden aldrig målt, står det, angrebet på nedkørslen gav, for enden af den. Står indhentningen der også allerede, nævner linjen kun dem, den mangler. */
+export function earlyAttackFilmLines(events: readonly unknown[] | null | undefined, shown: readonly StoryLine[], opts: {
   timelineVersion?: number | null;
   climbs?: readonly ClimbLike[] | null;
   distanceKm?: number | null;
+  mine?: ReadonlySet<string>;
+} = {}): AttackStoryLine[] {
+  const attacks = shown.filter((l) => l.kind === "attack");
+  if (!attacks.length) return [];
+  const entries = attackStory8045(events as unknown[] ?? [], {
+    timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null, early: true,
+  });
+  type EarlyLine = Omit<AttackStoryLine, "mineIds"> & { start_km: number };
+  const named = (line: EarlyLine) => line.rider_ids.filter((id) => attacks.some((a) => Math.abs(a.km - line.start_km) < 0.051 && a.riderIds.includes(id)));
+  const early = (earlyAttackLines8045(entries) as EarlyLine[]).filter((line) => attacks.some((a) => Math.abs(a.km - line.start_km) < 0.051 && line.rider_ids.every((id) => a.riderIds.includes(id))));
+  const gains = (descentGains8045(events as unknown[] ?? [], { timelineVersion: opts.timelineVersion ?? null }) as EarlyLine[])
+    // Linjen om angrebet nævner ikke ryttere, der er udgået. Så gør denne det heller ikke.
+    .map((gain) => ({ ...gain, rider_ids: named(gain) }))
+    .filter((gain) => gain.rider_ids.length > 0 && !early.some((line) => line.gap_seconds != null && Math.abs(line.start_km - gain.start_km) < 0.051 && line.rider_ids.some((id) => gain.rider_ids.includes(id))));
+  return [...early, ...gains]
+    .map((line) => {
+      if (line.phase !== "caught") return line;
+      const told = shown.filter((l) => (l.kind === "caught" || l.kind === "joined") && line.km >= l.km - 0.051 && line.km <= (l.kmTo ?? l.km) + 0.051);
+      return { ...line, rider_ids: line.rider_ids.filter((id) => !told.some((l) => l.riderIds.includes(id))) };
+    })
+    .filter((line) => line.rider_ids.length)
+    .map((line) => ({ ...line, mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)) }));
+}
+
+/** Linjerne om vundet tid på stigningen, som loggen viser. En ordre alene er hverken et angreb eller vundet tid.
+ * Fortæller angrebets forløb (`story`) allerede, hvordan det gik på den stigning, står linjen der ikke. */
+export function provenGainLines<T extends { phase: string; held: boolean; riderIds: readonly string[]; km: number }>(lines: readonly T[], events: readonly unknown[] | null | undefined, opts: {
+  timelineVersion?: number | null;
+  climbs?: readonly ClimbLike[] | null;
+  distanceKm?: number | null;
+  story?: ReadonlyArray<Pick<AttackStoryLine, "phase" | "km" | "rider_ids">>;
 } = {}): T[] {
   const gains = lines.filter((line) => line.phase === "outcome" && line.held);
   if (!gains.length) return [];
-  const proven = new Set(provenClimbGains8045(events as unknown[] ?? [], {
+  const proven = provenClimbGains8045(events as unknown[] ?? [], {
     timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null,
-  }));
-  return gains.filter((line) => line.riderIds.every((id) => proven.has(id)));
+  });
+  return gains.filter((line) => line.riderIds.every((id) => proven.some((gain) => {
+    const onClimb = (km: number) => km >= gain.foot_km - 0.051 && km <= gain.crest_km + 0.051;
+    return gain.rider_id === id && onClimb(line.km) && !opts.story?.some((told) => told.phase !== "started" && told.rider_ids.includes(id) && onClimb(told.km));
+  })));
 }
 
 export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: AttackGroupFrame[],
@@ -313,7 +368,7 @@ export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T
 /** Mærket ved dine ryttere, ens på alle linjer i referatet med angrebets forløb (TASTE: ingen små versaler). */
 export const OWN_MARK_8045 = "rounded-cz bg-cz-1 px-1.5 py-0.5 text-xs font-semibold text-cz-body";
 
-type StoryCast = Pick<Cast, "nameOf" | "mine"> & { teamOf?: (id: string) => string | null };
+type StoryCast = Pick<Cast, "nameOf" | "mine"> & Partial<Pick<Cast, "rankOf">> & { teamOf?: (id: string) => string | null };
 
 type FilmResult = ResultRow & { team?: { id?: string; name?: string | null } | null };
 
@@ -358,17 +413,32 @@ export function gapWords(seconds: number, t: TFunction): string {
 }
 
 /** Den fulde tekstnøgle for linjen (én eller flere ryttere). */
-export function attackStoryCopyKey(line: Pick<AttackStoryLine, "phase" | "cause" | "at" | "trend" | "rider_ids">): string {
+export function attackStoryCopyKey(line: Pick<AttackStoryLine, "phase" | "cause" | "at" | "trend" | "climb_name" | "rider_ids">): string {
   const n = line.rider_ids.length > 1 ? "many" : "one";
   const base = "raceFilm:attackStory";
   switch (line.phase) {
     case "checkpoint": return `${base}.checkpoint.${line.trend ?? "first"}.${n}`;
     case "dropped": return `${base}.dropped.${line.cause ?? "outpaced"}.${n}`;
     case "held": return `${base}.held.${line.at ?? "finish"}.${n}`;
+    case "failed": return `${base}.failed.${line.climb_name ? "climb" : "road"}.${n}`;
+    case "cracked": return `${base}.cracked.${line.cause === "dropped" ? "dropped" : "only"}.${n}`;
     case "level": return `${base}.level.${line.at ?? "finish"}.${n}`;
     case "caught": return `${base}.${line.at === "finish" ? "caughtFinish" : "caught"}.${n}`;
     default: return `${base}.${line.phase}.${n}`;
   }
+}
+
+/** "gruppen omkring Costa og Ruiz": de samme to navne som i filmens gruppeliste, så spilleren kan finde gruppen dér. */
+function groupText(line: AttackStoryLine, cast: StoryCast, t: TFunction): string {
+  if (!line.group) return "";
+  const ids = line.group === "group" ? (line.group_rider_ids ?? []).filter((id) => !line.rider_ids.includes(id)) : [];
+  const names = knownByRank(ids, cast).slice(0, 2).map((id) => cast.nameOf(id) as string);
+  if (!names.length) return t(`raceFilm:attackStory.group.${line.group}.${line.rider_ids.length > 1 ? "many" : "one"}`);
+  // Sætningerne om at blive sat og at køre væk handler om en gruppe, også når den kun er på én.
+  if (ids.length === 1 && line.group_size === line.group_rider_ids?.length && line.phase !== "dropped" && line.phase !== "away") return names[0];
+  return t("raceFilm:attackStory.group.named", {
+    names: names.length > 1 ? t("raceFilm:attackStory.names.list", { list: names[0], last: names[1] }) : names[0],
+  });
 }
 
 export function attackStoryText(line: AttackStoryLine, cast: StoryCast, t: TFunction): string {
@@ -378,11 +448,11 @@ export function attackStoryText(line: AttackStoryLine, cast: StoryCast, t: TFunc
     const names = many ? t("stagePageV2.story.group.riders", { count }) : riderNames(line.rider_ids, cast, t);
     return t("stagePageV2.story.line.attack", { names, count });
   }
-  const group = line.group ? t(`raceFilm:attackStory.group.${line.group}.${many ? "many" : "one"}`) : "";
+  const group = groupText(line, cast, t);
   const text = t(attackStoryCopyKey(line), {
     rider: many ? "" : riderNames(line.rider_ids, cast, t),
     riders: t("stagePageV2.story.group.riders", { count: line.rider_ids.length }),
-    climb: line.climb_name ?? "",
+    climb: line.climb_name ?? t("raceFilm:attackStory.climb"),
     group,
     gap: line.gap_seconds != null ? gapWords(line.gap_seconds, t) : "",
   });
@@ -401,14 +471,12 @@ export default function AttackStoryReportLine({ line, current, cast, kmLabel, on
   const { t } = useTranslation(["races", "raceFilm"]);
   const { shown, rest } = participants(line.rider_ids, cast.mine);
   const many = line.rider_ids.length > 1;
+  // Mærket "Dig" står lige efter sætningen, som på filmens andre linjer. I navnelisten er dine egne fremhævet med skriften.
   const rider = (id: string) => {
     const team = cast.teamOf?.(id);
     return (
       <span key={id} className="flex flex-wrap items-baseline gap-x-1.5">
-        {many && <span>{cast.nameOf(id) || t("raceFilm:attackStory.aRider")}</span>}
-        {cast.mine.has(id) && (
-          <span className={OWN_MARK_8045}>{t("stagePageV2.story.you")}</span>
-        )}
+        {many && <span className={cast.mine.has(id) ? "font-semibold" : undefined}>{cast.nameOf(id) || t("raceFilm:attackStory.aRider")}</span>}
         {team && <span className="text-xs text-cz-2">{team}</span>}
       </span>
     );
@@ -425,6 +493,7 @@ export default function AttackStoryReportLine({ line, current, cast, kmLabel, on
         <FilmStamp line={line} label={kmLabel} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1 [overflow-wrap:anywhere]">
           {attackStoryText(line, cast, t)}
+          {line.mineIds.length > 0 && <>{" "}<span className={OWN_MARK_8045}>{t("stagePageV2.story.you")}</span></>}
           <FilmPlace line={line} />
           {shown.map(rider)}
         </span>

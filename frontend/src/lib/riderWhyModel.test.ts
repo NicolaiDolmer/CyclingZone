@@ -125,6 +125,16 @@ test("en rytter der vandt tid paa stigningen, forklares ikke med dagens form ale
   assert.equal(why.lead, "badDayFatigue");
 });
 
+test("#8045: begrundelsen siger det samme om angrebet som filmen", () => {
+  const finish = finishAt(100, [["breakaway-0", ["w"], 0, false], ["solo-1", ["a"], 300, false], ["peloton-0", ["c"], 400, true, 15]]);
+  const story = storyOf([moment("all_out_gain", 80, { rider_id: "a" })], finish);
+  const why = (result: string, over = {}) => riderWhy(input("a", 3, [], story, { attackFacts: [{ rider_id: "a", top_km: 80, result, ...over }] }));
+  assert.deepEqual(["held", "failed", "partly", "caught"].map((r) => why(r).main), ["allOutGain", "attackFailed", "attackPartly", "attackBehind"]);
+  for (const r of ["failed", "partly", "caught"]) assert.deepEqual(why(r).where, { kind: "climb", name: "Col Test" }, r);
+  assert.ok(!/allOut|attack/.test(String(why("unknown").main)), "viser loggen ingen gevinst, påstår svaret den ikke");
+  for (const over of [{ rider_id: "c" }, { top_km: 40 }]) assert.equal(why("failed", over).main, "allOutGain", "kun hans eget angreb på den stigning");
+});
+
 test("udbruddet der holdt hjem, og feltet bag det", () => {
   const finish = finishAt(100, [["breakaway-0", ["a"], 0, false], ["peloton-0", ["c"], 200, true, 15]]);
   const breakaway = { morning_rider_ids: ["a"], outcomes: { a: "survived" as const } };
@@ -251,9 +261,11 @@ test("teksten baerer aldrig tal, og hvert udfald har en saetning paa alle sprog"
   assert.ok(mains.length > 20 && leads.length > 5);
   for (const lang of ["en", "da", "fr", "es", "nl"]) {
     const why = locale(lang);
-    assert.deepEqual(Object.keys(why.main).sort(), [...mains].sort(), lang);
+    // #8045: de to svar fra filmens udfald ligger i filmens namespace, så de ikke fylder i første indlæsning.
+    const film = JSON.parse(readFileSync(new URL(`../../public/locales/${lang}/raceFilm.json`, import.meta.url), "utf8")).why;
+    assert.deepEqual([...Object.keys(why.main), ...Object.keys(film)].sort(), [...mains].sort(), lang);
     assert.deepEqual(Object.keys(why.lead).sort(), [...leads].sort(), lang);
-    for (const text of [...Object.values(why.main), ...Object.values(why.lead), ...Object.values(why.where), why.attackedWith, why.attackedWithMore] as string[]) {
+    for (const text of [...Object.values(why.main), ...Object.values(film), ...Object.values(why.lead), ...Object.values(why.where), why.attackedWith, why.attackedWithMore] as string[]) {
       assert.doesNotMatch(text, /\d|\{\{/, `${lang}: ${text}`);
       assert.doesNotMatch(text, /\{(km|gap|time|seconds|rank)\b/, `${lang}: ${text}`);
     }

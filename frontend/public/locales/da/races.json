@@ -1501,46 +1501,6 @@
       "jerseyShortcutAction": "Gør til kaptajn",
       "jerseyShortcutSaving": "Gemmer…",
       "jerseyShortcutError": "Kunne ikke gemme. Prøv igen."
-    },
-    "overview": {
-      "gap": "Tid",
-      "latest": "Seneste fra vejen",
-      "whereYouStand": "Sådan står du",
-      "whereYouStandHelp": "Samlet stilling efter etape {done}. Etape {running} kører stadig.",
-      "whereYouStandHelpOneDay": "Løbet kører.",
-      "noStandingsYet": "Ingen stilling endnu. Den dukker op, når første etape er kørt.",
-      "topOf": "Top 6 af {count}",
-      "today": "I dag · etape {number}",
-      "howItEnded": "Sådan endte det",
-      "howItEndedHelp": "Endeligt samlet klassement.",
-      "otherClassifications": "Point-, bjerg- og holdklassement ligger under Resultater.",
-      "openResults": "Åbn resultater",
-      "latestStageResultHint": "Se hvem der vandt etape {number}, og hvordan den forløb.",
-      "latestStageResultCta": "Resultat af etape {number}",
-      "raceIsDone": "Der er ikke mere at sætte. Løbet er kørt.",
-      "beforeFlag": "Før flaget",
-      "beforeFlagHelp": "Hvad der stadig står åbent i det her løb.",
-      "nextDecision": "Dit næste valg",
-      "nextDecisionHelp": "De etaper, du stadig kan sætte taktik på.",
-      "stageTactics": "Taktik til etape {number}",
-      "raceDayTactics": "Taktik til løbsdagen",
-      "somethingSet": "Sat",
-      "nothingSet": "Intet valgt",
-      "nothingLeft": "Der er ikke mere at sætte i det her løb.",
-      "nothingSetNote": "Intet valgt betyder, at de kører deres roller.",
-      "setStageTactics": "Sæt taktik til etape {number}",
-      "setRaceDayTactics": "Sæt taktik til løbsdagen",
-      "check": {
-        "teamPicked": "Hold udtaget",
-        "rolesSet": "Roller sat for løbet",
-        "firstStage": "Taktik til etape 1",
-        "laterStages": "Etape {from}–{to}"
-      },
-      "checkValue": {
-        "picked": "{count, plural, one {# rytter} other {# ryttere}}",
-        "rolesDone": "Kaptajn sat",
-        "laterStages": "Åbne indtil hver etape låser"
-      }
     }
   },
   "strategy": {

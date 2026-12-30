@@ -52,9 +52,10 @@
   "attackStory": {
     "aRider": "A rider",
     "lastClimb": "the final climb",
+    "climb": "the climb",
     "names": {
       "list": "{list} and {last}",
-      "more": "{list} and {count} others"
+      "more": "{list} and {count, plural, one {# other} other {# others}}"
     },
     "gap": {
       "second": "1 second",
@@ -79,11 +80,40 @@
       "chasers": {
         "one": "the nearest chasers",
         "many": "the nearest chasers"
-      }
+      },
+      "named": "the {names} group"
     },
     "started": {
       "one": "{rider} attacks on {climb}!",
       "many": "{riders} attack on {climb}!"
+    },
+    "failed": {
+      "climb": {
+        "one": "{rider} tries to attack on {climb}, but cannot get clear.",
+        "many": "{riders} try to attack on {climb}, but cannot get clear."
+      },
+      "road": {
+        "one": "{rider} tries to attack, but cannot get clear.",
+        "many": "{riders} try to attack, but cannot get clear."
+      }
+    },
+    "partly": {
+      "one": "{rider} rides away from most of the group on {climb}, but not everyone.",
+      "many": "{riders} ride away from most of the group on {climb}, but not everyone."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} cracks on {climb} and is dropped.",
+        "many": "{riders} crack on {climb} and are dropped."
+      },
+      "only": {
+        "one": "{rider} cracks on {climb}.",
+        "many": "{riders} crack on {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} has gained {gap} on the descent.",
+      "many": "{riders} have gained {gap} on the descent."
     },
     "away": {
       "one": "{rider} has gone clear of {group}.",
@@ -157,6 +187,19 @@
         "many": "{riders} cannot get away and reach the top with {group}."
       }
     }
+  },
+  "tactics": {
+    "attackOn": "Attacks on the climb",
+    "attackOnNamed": "Attacks on {climb}",
+    "attackPartly": "Rides away from most of the group, but not everyone",
+    "attackCrackedOnly": "Runs empty after the attack",
+    "attackFailed": "Tries to attack, but cannot get clear",
+    "attackFailedNamed": "Tries to attack on {climb}, but cannot get clear",
+    "attackCaught": "The attack is caught"
+  },
+  "why": {
+    "attackFailed": "He tried to attack{where} but could not get clear",
+    "attackPartly": "He attacked{where} and rode away from most of the group, but not everyone"
   },
   "none": "This stage has no race film. The full result is in Results.",
   "error": "The race film could not be loaded. The full result is in Results."

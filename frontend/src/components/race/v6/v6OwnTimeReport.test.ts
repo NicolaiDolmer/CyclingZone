@@ -768,9 +768,9 @@ test("sted og tid på en linje er løbets: de forreste er længere fremme, når 
 test("en afstand mellem to grupper siger, hvor den er målt. Kender loggen ikke hullet, siger den ikke, at den er bag de forreste", () => {
   const { clock } = reportOf(twoPlaces());
   const at = (phase: AttackStoryLine["phase"]) => ({ id: phase, kind: "attackStory", phase, km: 50, kmTo: null, time: 5222, rider_ids: ["p5"], mineIds: [] }) as unknown as AttackStoryLine;
-  const lines = v6OwnTimeReport([at("started"), at("caught"), at("held"), at("checkpoint")], clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);
+  const lines = v6OwnTimeReport([at("started"), at("failed"), at("caught"), at("held"), at("checkpoint")], clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);
   const race = new Map(lines.map((l) => [(l as unknown as AttackStoryLine).phase, l.race]));
-  for (const phase of ["started", "caught"] as const) assert.deepEqual([race.get(phase)?.atKm, race.get(phase)?.behindKm, race.get(phase)?.measured], [50, 8, false]);
+  for (const phase of ["started", "failed", "caught"] as const) assert.deepEqual([race.get(phase)?.atKm, race.get(phase)?.behindKm, race.get(phase)?.measured], [50, 8, false]);
   for (const phase of ["held", "checkpoint"] as const) assert.deepEqual([race.get(phase)?.atKm, race.get(phase)?.behindKm, race.get(phase)?.measured], [50, null, true]);
   // Hos de forreste er linjens kilometer stedet, og der står intet ekstra.
   const [formed] = only(reportOf(twoPlaces()).report.at(100, Infinity), "formed");

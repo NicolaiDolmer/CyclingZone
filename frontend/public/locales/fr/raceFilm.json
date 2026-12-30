@@ -52,9 +52,10 @@
   "attackStory": {
     "aRider": "Un coureur",
     "lastClimb": "la dernière montée",
+    "climb": "l'ascension",
     "names": {
       "list": "{list} et {last}",
-      "more": "{list} et {count} autres"
+      "more": "{list} et {count, plural, one {# autre} other {# autres}}"
     },
     "gap": {
       "second": "1 seconde",
@@ -79,11 +80,40 @@
       "chasers": {
         "one": "les premiers poursuivants",
         "many": "les premiers poursuivants"
-      }
+      },
+      "named": "le groupe {names}"
     },
     "started": {
       "one": "{rider} attaque dans {climb} !",
       "many": "{riders} attaquent dans {climb} !"
+    },
+    "failed": {
+      "climb": {
+        "one": "{rider} tente d'attaquer dans {climb}, mais ne parvient pas à se détacher.",
+        "many": "{riders} tentent d'attaquer dans {climb}, mais ne parviennent pas à se détacher."
+      },
+      "road": {
+        "one": "{rider} tente d'attaquer, mais ne parvient pas à se détacher.",
+        "many": "{riders} tentent d'attaquer, mais ne parviennent pas à se détacher."
+      }
+    },
+    "partly": {
+      "one": "{rider} distance la plupart du groupe dans {climb}, mais pas tout le monde.",
+      "many": "{riders} distancent la plupart du groupe dans {climb}, mais pas tout le monde."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} craque dans {climb} et est lâché.",
+        "many": "{riders} craquent dans {climb} et sont lâchés."
+      },
+      "only": {
+        "one": "{rider} craque dans {climb}.",
+        "many": "{riders} craquent dans {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} a gagné {gap} dans la descente.",
+      "many": "{riders} ont gagné {gap} dans la descente."
     },
     "away": {
       "one": "{rider} a lâché {group}.",
@@ -157,6 +187,19 @@
         "many": "{riders} ne parviennent pas à sortir et passent le sommet avec {group}."
       }
     }
+  },
+  "tactics": {
+    "attackOn": "Attaque dans la montée",
+    "attackOnNamed": "Attaque dans {climb}",
+    "attackPartly": "Distance la plupart du groupe, mais pas tout le monde",
+    "attackCrackedOnly": "Se vide après l'attaque",
+    "attackFailed": "Tente d'attaquer, mais ne parvient pas à se détacher",
+    "attackFailedNamed": "Tente d'attaquer dans {climb}, mais ne parvient pas à se détacher",
+    "attackCaught": "Est repris après l'attaque"
+  },
+  "why": {
+    "attackFailed": "Il a tenté d'attaquer{where} mais n'est pas parvenu à se détacher",
+    "attackPartly": "Il a attaqué{where} et a distancé la plupart du groupe, mais pas tout le monde"
   },
   "none": "Cette étape n'a pas de film de la course. Le résultat complet est dans Résultats.",
   "error": "Le film de la course n'a pas pu être chargé. Le résultat complet est dans Résultats."
