@@ -1,4 +1,6 @@
 {
+  "version": "7.780",
+  "date": "2026-12-30",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Slutstillingen vises pr. gruppe",
         "body": "Når en sæson er slut, viser sæsonsiden nu en tabel for hver gruppe med din egen først. Placeringer, oprykninger og nedrykninger passer med gruppen."
       },
-      "refs": [9978]
+      "refs": [
+        9978
+      ]
     }
   ]
 }
