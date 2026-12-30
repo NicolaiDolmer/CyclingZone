@@ -630,7 +630,8 @@ Reglen gælder kun gem fra taktikfanen. Motoren og allerede gemte planer er uæn
 - *Urørt er som i dag.* Uden et valg viser og gemmer siden samme plan som med kontakten slukket.
 - *Stedet hører til rytteren.* Hver rytter viser sin egen plans skift, også når alle ordrer er åbne på telefon.
 - *Stedet huskes, til opgaverne er forskellige.* Er opgaven ens før og efter, findes der intet skift at gemme. Siden husker stedet, så længe den er åben.
-- *Opgaverne følger felterne.* Flyttes det første skift til eller forbi det andet, rykker det andet til de sidste 10 km. Ville det slette en opgave imellem, kan stedet ikke vælges, og grunden står under det.
+- *Opgaverne følger felterne.* Flyttes det første skift til det andet, rykker det andet til de sidste 10 km. Ville det slette en opgave imellem, kan stedet ikke vælges, og grunden står under det.
+- *Et gemt skift flytter aldrig med.* Forbi det andet skift kan det første kun flyttes, når opgaven er den samme før og efter det andet. Ellers vises stedet ikke i det første felt; det vælges i det næste felt, som skiftet hører til.
 - *Samme kilometer er ét sted.* En top præcis 10 km før mål er de sidste 10 km.
 - *Ingen steder at vælge.* Uden ruteprofil, eller på højst 10 km, bruges de almindelige felter. Er `long_attack_7884` med på etapen, gælder "Vælg hvornår" ikke dér.
 
