@@ -70,6 +70,22 @@ test("der er kun ét angreb: et senere stykke, der stadig var angreb, får opgav
   assert.deepEqual(onlyStartAttack7884(one), one);
 });
 
+test("angriber han hele dagen, kan midten få en opgave, også når han har en ordre for, hvis han bliver sat", () => {
+  const legs: StagePlanLeg[] = [{ task: "attack" }, { task: "ride_in", from: { at: "dropped" } }];
+  const parts = partsOfRider(legs, MOUNTAIN, null), tasks = partChoices(legs, MOUNTAIN, parts)!.map((c) => c.task);
+  const middle = parts[1].from ?? undefined;
+  assert.deepEqual(tasks, ["attack", "attack", "attack"]);
+  const pick = (index: number, task: string) => partTaskChoices(tasks, index, parts, "hunter", MOUNTAIN, legs, { oneAttack: true }).find((o) => o.choice.task === task);
+  assert.deepEqual(pick(1, "ride_for_result")?.legs, [legs[0], { task: "ride_for_result", from: middle }, legs[1]]);
+  assert.equal(pick(1, "ride_for_result")?.error, null);
+  assert.deepEqual(pick(2, "ride_for_result")?.legs, [legs[0], { task: "ride_for_result", from: { at: "final_km" } }, legs[1]]);
+  assert.deepEqual(pick(0, "ride_for_result")?.legs, [{ task: "ride_for_result" }, legs[1]], "vælges angrebet fra på første del, er det væk");
+  // En gammel plan med to angreb: et nyt valg på midten giver ét.
+  const two: StagePlanLeg[] = [legs[0], { task: "follow_moves", from: middle }, { task: "attack", from: { at: "final_km" } }];
+  const chosen = partTaskChoices(["attack", "follow_moves", "attack"], 1, partsOfRider(two, MOUNTAIN, null), "hunter", MOUNTAIN, two, { oneAttack: true }).find((o) => o.choice.task === "ride_for_result");
+  assert.deepEqual(chosen?.legs, [legs[0], { task: "ride_for_result", from: middle }]);
+});
+
 test("en hjælper får ingen plan, og et angreb på de sidste 10 km er ikke et angreb fra start", () => {
   assert.equal(fromStart([{ task: "stay_sheltered" }], "helper", MOUNTAIN), null);
   assert.equal(startsWithAttack7884([{ task: "stay_sheltered" }, { task: "attack", from: { at: "final_km" } }]), false);

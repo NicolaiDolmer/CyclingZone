@@ -173,7 +173,8 @@ export function partTaskChoices(
   tasks: readonly StagePlanTask[], index: number, parts: readonly RoutePart[], role: StagePlanRole,
   route: StagePlanRoute, original: readonly StagePlanLeg[] | null = null,
   /** #9352: vis ogsaa de opgaver, der ikke passer i planen, med grunden. Udeladt = de er vaek som i dag. */
-  { explain = false }: { explain?: boolean } = {},
+  /** #7884: kun ét angreb. Et senere stykke, der også er angreb, får den valgte opgave, før planen prøves. */
+  { explain = false, oneAttack = false }: { explain?: boolean; oneAttack?: boolean } = {},
 ): PartTaskChoice[] {
   const current = partChoices(original, route, parts)?.[index] ?? { task: tasks[index] };
   const key = taskChoiceKey(current);
@@ -196,9 +197,10 @@ export function partTaskChoices(
     const isHunt = hunt || task === "hunt_points";
     if (!isHunt && !TASK_ROLES[task].includes(role)) return [];
     // A displayed breakaway on a later part can only be inherited from the opening leg.
-    const next = keepExact && index === 0 && current.task === "breakaway"
+    const chosen = keepExact && index === 0 && current.task === "breakaway"
       ? setPartTask(tasks, index, task).map((previousTask) => previousTask === "breakaway" ? task : previousTask)
       : setPartTask(tasks, index, task);
+    const next = oneAttack ? chosen.map((later, i) => (i > index && later === "attack" ? task : later)) : chosen;
     const legs = keepExact
       ? buildPartLegs(next, parts, route, original)
       : legsFromParts(next, parts, role, route, dropped, original);
@@ -215,7 +217,7 @@ export function partTaskChoices(
         const km = i === 0 ? 0 : triggerKm(leg.from, route);
         return km !== null && km >= part.km && km < end;
       });
-      if (original?.some((leg, i) => i !== changed && !legs.includes(leg))) error = "stage_plan_invalid_leg";
+      if (original?.some((leg, i) => i !== changed && !(oneAttack && i > 0 && leg.task === "attack") && !legs.includes(leg))) error = "stage_plan_invalid_leg";
     }
     if (!error && !keepsEveryPart(legs, next, route, parts)) error = "stage_plan_invalid_leg";
     if (!error && isHunt) {

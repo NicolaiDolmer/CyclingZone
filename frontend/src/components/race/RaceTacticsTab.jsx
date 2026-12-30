@@ -477,6 +477,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // gemt eller hentet igen: `base` er de gemte ordrer, som hukommelsen hører til.
   const [effortMemory, setEffortMemory] = useState(/** @type {Record<string, import("../tactics/tacticsUndo8419.ts").EffortMemory | null>} */ ({}));
   const [attackMemory, setAttackMemory] = useState(/** @type {Record<string, import("../tactics/attackMemory7884.ts").AttackMemory7884[]>} */ ({})); // #7884
+  const [savedAttackMemory, setSavedAttackMemory] = useState(/** @type {typeof attackMemory} */ ({})); // som den var ved sidste gem: den, Kassér går tilbage til
   // #8419: det sidste "sæt alle tilbage" eller Kassér. Vises, til kladden ændres igen (samme objekter).
   /** Et gem uden sikkert svar: gælder, til det gemte er hentet, også når spilleren ændrer noget imens. */
   const unsureSave = useRef(false);
@@ -564,6 +565,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setInitialOrdersByStage(seededOrders);
     setEffortMemory({}); // #8419: serverens svar er nu grundlaget
     setAttackMemory({});
+    setSavedAttackMemory({});
     unsureSave.current = false;
     setActiveStage((current) => {
       // #8800: en etape styret udefra (v6-striben) vinder altid over fanens egen startregel.
@@ -778,6 +780,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // #8419: fortryd (ejer 28/12). Kladden, som den er nu, så "sæt alle tilbage" og Kassér kan tages tilbage.
   // Rytternes egne ordrer huskes, til etapen er gemt med kvittering; et mislykket gem glemmer intet.
   const forgetEfforts = (stages) => setEffortMemory((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !stages.includes(Number(id.split(":")[0])))));
+  /** @template T @param {Record<string, T>} all @param {(stage: number) => boolean} keep */
+  const stagesOf = (all, keep) => Object.fromEntries(Object.entries(all).filter(([id]) => keep(Number(id.split(":")[0]))));
+  const rememberSavedAttacks = (stages) => setSavedAttackMemory((all) => ({ ...stagesOf(all, (sn) => !stages.includes(sn)), ...stagesOf(attackMemory, (sn) => stages.includes(sn)) })); // #7884
   /** @param {"reset" | "discard"} which */
   const moved = (which) => setUndoMoves((n) => ({ ...n, [which]: n[which] + 1 }));
   const undoSnapshot = () => ({ draftMatrix, ownOrders, wantedWhen, effortMemory, attackMemory, readyChoice, bulkDrafts });
@@ -870,8 +875,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       setBulkDrafts({});
       setReadyChoice(null);
       setEffortMemory({});
-      setAttackMemory({});
     }
+    // #7884: et gemt angreb husker stadig opgaven, det dækker. Kun de kasserede etapers egne valg er glemt.
+    const attacksNow = { ...stagesOf(attackMemory, (sn) => !stages.includes(sn)), ...stagesOf(savedAttackMemory, (sn) => stages.includes(sn)) };
+    setAttackMemory(attacksNow);
+    setSavedAttackMemory(attacksNow);
     setWantedWhen({});
     setOpenRiderId(null);
     setOpenRoleRiderId(null);
@@ -999,7 +1007,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       ...outcome.ordersSaved.map((sn) => [sn, orderSnapshotOf(sn)]),
     ];
     if (settled.length) setOrdersByStage((cur) => ({ ...cur, ...Object.fromEntries(settled) }));
-    if (outcome.ordersSaved.length) forgetEfforts(outcome.ordersSaved);
+    if (outcome.ordersSaved.length) { forgetEfforts(outcome.ordersSaved); rememberSavedAttacks(outcome.ordersSaved); }
     const dropClosed = () => {
       if (!ownRaceClosed && !stayClosed) return;
       const strip = (o) => { const kept = ownRaceClosed ? orderWithoutOwnRace5574(o) : o; return stayClosed ? orderWithoutStay7884(kept) : kept; };
@@ -1064,6 +1072,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setInitialMatrix(prev => advanceBaseline(prev, draftSnapshot, confirmedBulk));
     setInitialOrdersByStage(prev => ({ ...prev, ...Object.fromEntries(confirmedBulk.map(sn => [sn, ordersSnapshot[sn]])) }));
     forgetEfforts(confirmedBulk);
+    rememberSavedAttacks(confirmedBulk);
     dropClosed(); // efter linjen over, som ellers lægger valget tilbage
     setBulkDrafts(prev => Object.fromEntries(Object.entries(prev).filter(([sn]) => !confirmedBulk.includes(Number(sn)))));
     const pending = Object.keys(bulkSnapshot).length - confirmedBulk.length;
@@ -1774,7 +1783,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           choice,
           editable,
           // #7884: angrebet vælges i sit eget felt, når løbet tager imod steder. Et gammelt angreb i planen står, til det skiftes.
-          options: editable ? partTaskChoices(lastAttack && index === lastPart ? tasks : under, index, parts, role, planRoute, lastAttack && index === lastPart ? lastAttack : shown, { explain: whenOn }).filter((option) => !places7884 || option.choice.task !== "attack" || choice.task === "attack").map((option) => {
+          options: editable ? partTaskChoices(lastAttack && index === lastPart ? tasks : under, index, parts, role, planRoute, lastAttack && index === lastPart ? lastAttack : shown, { explain: whenOn, oneAttack: startAttack }).filter((option) => !places7884 || option.choice.task !== "attack" || choice.task === "attack").map((option) => {
             if (option.error || !attackPlace || (lastAttack && index === lastPart) || taskChoiceKey(option.choice) === taskChoiceKey(choice)) return { ...option, ...(startAttack && !option.error ? { legs: onlyStartAttack7884(option.legs) } : {}), attackLegs: null };
             const attackLegs = planWithAttack7884(option.legs, attackPlace, planRoute);
             return { ...option, attackLegs, error: attackLegs ? null : "stage_plan_invalid_leg" };

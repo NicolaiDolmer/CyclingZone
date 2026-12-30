@@ -300,6 +300,41 @@ test("#7884: Kassér glemmer også opgaven, som et kasseret angreb dækkede", as
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan?.[0]).toEqual({ task: "stay_sheltered" });
 });
 
+test("#7884: angriber han fra start, kan midten få en opgave, også når han har en ordre for, hvis han bliver sat", async ({ page }) => {
+  const dropped: Leg = { task: "ride_in", from: { at: "dropped" } };
+  const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [...PLAN.riders.slice(0, 2), { rider_id: "r3", plan: [{ task: "breakaway" }, dropped] }] } });
+  const orders = await openRider(page, panel, phone, "r3");
+  await opener(orders, phone).click();
+  await choice(orders, "start").click();
+  await orders.getByRole("button", { name: /^Til de sidste 10 km/i }).filter({ hasText: /Angrib/ }).first().click();
+  await orders.locator('[data-task-choice="ride_for_result"]').click();
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r3")?.plan).toEqual([{ task: "attack" }, { task: "ride_for_result", from: { at: "kom", kom_index: 0 } }, dropped]);
+});
+
+test("#7884: er angrebet gemt, husker Kassér stadig opgaven, det dækker", async ({ page }) => {
+  const plan: Leg[] = [{ task: "follow_moves" }, { task: "ride_for_result", from: { at: "final_km" } }];
+  const { panel, phone, saved } = await openTactics(page, { plan: { ...PLAN, riders: [{ rider_id: "r1", plan }, ...PLAN.riders.slice(1)] } });
+  let orders = await openRider(page, panel, phone, "r1");
+  await opener(orders, phone).click();
+  await choice(orders, "start").click();
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBe(1);
+  if (phone && await orders.isVisible()) await page.keyboard.press("Escape");
+  // En ændring hos en anden rytter kasseres.
+  const other = await openRider(page, panel, phone, "r2");
+  await today(panel, other, phone, "r2").getByRole("button", { name: /^Let/ }).click();
+  if (phone) await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^Kassér/ }).filter({ visible: true }).first().click();
+  if (phone || !(await panel.locator("[data-tactics-orders=r1]").filter({ visible: true }).count())) orders = await openRider(page, panel, phone, "r1");
+  if (phone) await orders.getByRole("button", { name: /^Fjern: / }).click();
+  else { await opener(orders, phone).click(); await choice(orders, "self").click(); }
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.length).toBe(2);
+  expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan).toEqual(plan);
+});
+
 test("#7884: har han allerede tre opgaver, kan han ikke angribe fra start, og siden siger hvorfor", async ({ page }) => {
   const plan: Leg[] = [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }, { task: "ride_in", from: { at: "dropped" } }];
   const { panel, phone } = await openTactics(page, { plan: { ...PLAN, riders: [...PLAN.riders.slice(0, 2), { rider_id: "r3", plan }] } });
