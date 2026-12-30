@@ -645,8 +645,8 @@ test("#8846: den fulde kilde fra #8812 har ikke et offentligt startstempel på s
   const events = ATTACK_STORY_8045_EVENTS;
   assert.ok(events.some((e) => e.type === "finale_attack" && e.params.kind === "stage_decided"));
   const lines = attackStoryFilmLines(events, { timelineVersion: 2, climbs: ATTACK_STORY_8045_PROFILE.climbs, distanceKm: ATTACK_STORY_8045_PROFILE.distance_km });
-  // Ingen kom helt fri. De to, der delvist lykkedes, har starten fra opgaven og ingen tid; de andre står som mislykkede forsøg.
-  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), ["failed", "started", "failed", "started", "dropped", "partly", "partly"].map((phase) => [phase, phase === "dropped" ? "out_of_strength" : null]));
+  // Ingen kom helt fri. De to, der delvist lykkedes, har starten fra opgaven og ingen tid; de andre står som mislykkede forsøg dér, hvor det blev afgjort.
+  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), ["started", "started", "failed", "dropped", "failed", "failed", "partly", "partly"].map((phase) => [phase, phase === "dropped" ? "out_of_strength" : null]));
 });
 
 test("#8846: det samme dokumenterede split står kun én gang uden at skjule et andet", () => {
@@ -703,7 +703,7 @@ test("#8045: et forsøg uden hul står i referatet som mislykket, på alle sprog
     ...["a", "m"].flatMap((id) => [{ type: "stage_plan_leg", km: 50, params: { rider_id: id, leg: 1, task: "attack", exact_km: 50 } },
       { type: "all_out_gain", km: 90, params: { rider_id: id, exact_km: 90, exact_time: 9000 } }])];
   const lines = attackStoryFilmLines(events, { timelineVersion: 2, climbs, distanceKm: 90, mine: cast.mine });
-  assert.deepEqual(lines.map((l) => [l.phase, l.km, l.time, l.rider_ids, l.mineIds]), [["failed", 80, null, ["a", "m"], ["m"]]]);
+  assert.deepEqual(lines.map((l) => [l.phase, l.km, l.time, l.rider_ids, l.mineIds]), [["failed", 90, 9000, ["a", "m"], ["m"]]]);
   const da = (await i18nFor("da")).getFixedT("da", "races");
   const one = { ...lines[0], rider_ids: ["a"], mineIds: [] };
   assert.equal(attackStoryText(lines[0], cast, da), "2 ryttere prøver at angribe på Col Test, men kommer ikke fri.");
