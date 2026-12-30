@@ -2,13 +2,16 @@
 // efter (frontWork6912.ts). Syntetiske felter, ingen balance-tal: maalingerne staar privat.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeFrontWork6912, noteFrontWork6912, pulledKm6912, type FrontWork6912 } from "./frontWork6912.ts";
+import { bookJagKm6912, kmLeft6912, mergeFrontWork6912, noteFrontWork6912, pulledKm6912, type FrontWork6912 } from "./frontWork6912.ts";
 import { closeHold6912, type HoldState6912 } from "./breakawayHold6912.ts";
 import { finalClimbStartIndex } from "./mountainSelection.ts";
 import { stretch6912 } from "../testUtils/holdStretch6912.ts";
-import { NO_FRONT_CHASE_6912, TEAMS_6912, holdEvents6912, holdStageInput6912, runHoldStage6912, type HoldRunOptions } from "../testUtils/holdField6912.ts";
+import { LATE_TEST_6912, NO_FRONT_CHASE_6912, TEAMS_6912, holdEvents6912, holdStageInput6912, runHoldStage6912, type HoldRunOptions } from "../testUtils/holdField6912.ts";
 import { simulateStageV4 } from "../index.ts";
-import type { StageOutput, TimelineEvent } from "../types.ts";
+import { legacyOrderFromPlan, type StagePlanLeg } from "../../../stagePlan.ts";
+import { frozenStages } from "../testUtils/oldRevisionDigests6199.ts";
+import { routeFromStageProfileRow } from "../adapters/routeAdapter.ts";
+import type { StageInput, StageOutput, TimelineEvent } from "../types.ts";
 import { stageWorkExposure as stageWorkExposureJs, workExposureMultiplier as workExposureMultiplierJs } from "../../../raceFatigue.js";
 import { workMultiplierV2 as workMultiplierV2Js } from "../../../conditionModelV2.js";
 import { effortFatigueMultiplier as effortFatigueMultiplierJs } from "../../../raceRoles.js";
@@ -209,4 +212,101 @@ test("#6912 dagen efter: jo laengere en hjaelper koerer forrest, jo mere traet e
     assert.ok(load({ front: 0, shelter: 0.3, pull6912: 0.6 }, options) < at(0.6), "slutter han i grupettoen, faar han stadig rabatten");
     assert.equal(load({ front: 0, shelter: 0, pull6912: 1 }, { profileType: "itt" }), 1);
   }
+});
+
+// ── Dagen efter paa de andre etaper (ejer 30/12: "Ja, på alle etaper") ───────
+
+const OTHER_STAGES = ["flat", "hilly"] as const;
+const lateRun = (profileType: HoldRunOptions["profileType"], options: Partial<HoldRunOptions> = {}): HoldRunOptions => ({ seed: "s0", profileType, late: LATE_TEST_6912, ...options });
+
+test("#6912 dagen efter: ogsaa paa flade og kuperede etaper er et holds hjaelpere paa Jag mere traette, og kun de hjaelpere", () => {
+  for (const profileType of OTHER_STAGES) for (const seed of SEEDS) {
+    const { team, teamOf, output, without } = chased(lateRun(profileType, { seed }));
+    const roles = new Map(holdStageInput6912(lateRun(profileType, { seed })).startlist.map((r) => [r.rider_id, r.role]));
+    const pulled = [...exposureOf(output, profileType)].filter(([, e]) => (e.pull6912 ?? 0) > 0);
+    assert.ok(pulled.length > 0, `${profileType} ${seed}: hjaelperne koerte forrest uden at blive traette af det`);
+    for (const [id, e] of pulled) {
+      assert.equal(teamOf.get(id), team, `${profileType} ${seed}: ${id} har ingen ordre om Jag`);
+      assert.ok(!["captain", "sprint_captain", "co_captain", "free_role"].includes(roles.get(id)!), `${profileType} ${seed}: ${id} koerer aldrig forrest`);
+      assert.ok(e.pull6912! < 1, `${profileType} ${seed}: foer udbruddet er dannet, jager ingen`);
+    }
+    assert.ok([...exposureOf(without, profileType).values()].every((e) => !("pull6912" in e)), `${profileType} ${seed}: ingen hold har valgt Jag`);
+  }
+});
+
+test("#6912 dagen efter: hele vejen taeller, baade mens holdet holder udbruddet kort, og mens det henter det", () => {
+  for (const seed of SEEDS) {
+    const { output } = chased(lateRun("flat", { seed }));
+    const formed = output.timeline.events.find((e) => e.type === "breakaway_formed")!.km, caught = output.timeline.events.find((e) => e.type === "breakaway_caught")!.km;
+    assert.ok(Math.abs(Math.max(...Object.values(output.jag_front_km_6912!)) - (caught - formed)) < 0.01, `${seed}: fra udbruddet dannes ved ${formed}, til det hentes ved ${caught}`);
+  }
+});
+
+test("#6912 dagen efter: loebets log siger ikke paa de andre etaper, hvem der havde ordren", () => {
+  for (const profileType of OTHER_STAGES) {
+    const { output } = chased(lateRun(profileType));
+    assert.deepEqual(output.timeline.events.filter((e) => JSON.stringify(e).includes("front_km") || e.type === "front_chase_6912"), []);
+  }
+});
+
+test("#6912 dagen efter: slukket er der intet nyt felt, og paa bjerg staar kilometrene kun i haendelserne", () => {
+  for (const profileType of OTHER_STAGES) assert.ok(!("jag_front_km_6912" in chased({ seed: "s0", profileType, hold: false }).output));
+  assert.ok(!("jag_front_km_6912" in chased(lateRun("mountain")).output));
+});
+
+test("#6912 dagen efter: et hold med egen rytter i udbruddet staar stille og betaler intet", () => {
+  for (const profileType of OTHER_STAGES) {
+    const options = lateRun(profileType), without = runHoldStage6912(options), teamOf = new Map(holdStageInput6912(options).startlist.map((r) => [r.rider_id, r.team_id as string]));
+    const formed = without.timeline.events.find((e) => e.type === "breakaway_formed")!, own = teamOf.get((formed.params!.rider_ids as string[])[0])!;
+    const caught = without.timeline.events.some((e) => e.type === "breakaway_caught");
+    const output = runHoldStage6912({ ...options, rows: jag(own) }), all = runHoldStage6912({ ...options, rows: jag(...TEAMS_6912) });
+    const kmOf = (o: StageOutput) => [...exposureOf(o, profileType)].filter(([id, e]) => teamOf.get(id) === own && "pull6912" in e).length;
+    assert.ok(caught || kmOf(output) === 0, `${profileType}: ${own} jager sin egen`);
+    assert.ok([...exposureOf(all, profileType)].some(([, e]) => "pull6912" in e), "ellers proever testen intet");
+  }
+});
+
+test("#6912 pris: kilometrene i et stykke lagt sammen, aldrig flere end stykket er langt", () => {
+  const book = (state: Parameters<typeof bookJagKm6912>[0]["km"], parts: Array<Array<[string, number]>>, max: number) => bookJagKm6912({ km: state, parts: parts.map((p) => new Map(p)), maxKm: max, onJag: (id) => id.startsWith("A") });
+  assert.equal(book(undefined, [], 10), undefined);
+  assert.equal(book(undefined, [[["B1", 5]]], 10), undefined, "kun hold paa Jag");
+  assert.deepEqual(book(undefined, [[["A1", 6]], [["A1", 4], ["A2", 4]]], 10), { A1: 10, A2: 4 }, "foerst holder de kort, saa jager de");
+  assert.deepEqual(book({ A1: 10 }, [[["A1", 8]], [["A1", 8]]], 10), { A1: 20 }, "to maal i samme stykke koster én gang");
+});
+
+/** Etape 20 (hoeje bjerge) med delte stigninger: kaptajnen paa det foerste hold angriber fra den foerste, og et andet hold er paa Jag. */
+function attacked(order: "chase" | "neutral") {
+  const row = frozenStages().find((r) => r.stage_number === 20)!, [mine] = TEAMS_6912, chaser = TEAMS_6912[5];
+  const segments = (row.segments as StageInput["route"]["segments"]).flatMap((s) => {
+    if (s.kind !== "climb" || s.to_km - s.from_km < 5) return [s];
+    const at = (share: number) => Math.round((s.from_km + (s.to_km - s.from_km) * share) * 10) / 10;
+    return [{ ...s, to_km: at(0.4) }, { ...s, from_km: at(0.4), to_km: at(0.7) }, { ...s, from_km: at(0.7) }];
+  });
+  const off: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }];
+  const plan = [off[0], { task: "attack", from: { at: "climb_start", kom_index: 0 } }, off[1]] as StagePlanLeg[];
+  const attacker = holdStageInput6912({ seed: "s0" }).startlist.find((r) => r.team_id === mine && r.role === "captain")!.rider_id;
+  const riders = [{ rider_id: attacker, ...legacyOrderFromPlan(off), plan, plan_no_long_attack: off, long_attack_route_7884: "fp" }] as unknown as NonNullable<HoldRunOptions["rows"]>[number]["riders"];
+  const input = holdStageInput6912({ seed: "s0", profileType: "high_mountain", late: LATE_TEST_6912, rows: [{ team_id: mine, breakaway_stance: "neutral", riders }, { team_id: chaser, breakaway_stance: order, riders: [] }] });
+  const route = routeFromStageProfileRow({ ...row, segments } as Parameters<typeof routeFromStageProfileRow>[0]);
+  return { chaser, teamOf: new Map(input.startlist.map((r) => [r.rider_id, r.team_id as string])), output: simulateStageV4({ ...input, route, long_attack_7884: true, attack_energy_7884: { gain: 0.05, cap: 0.2, drain: 1 } }) };
+}
+
+test("#6912 dagen efter: jager et hold paa Jag et angreb paa bjerg, taeller de km ogsaa, men kun hos den, der ikke allerede koerte forrest dér", () => {
+  const { chaser, teamOf, output } = attacked("chase"), extra = Object.entries(output.jag_front_km_6912 ?? {}), events = pulledKm6912(output.timeline.events);
+  assert.equal(extra.length, 1, "én hjaelper kom til");
+  assert.ok(teamOf.get(extra[0][0]) === chaser && extra[0][1] > 0);
+  const already = [...events.keys()].filter((id) => teamOf.get(id) === chaser && id !== extra[0][0]);
+  assert.ok(already.length > 0, "ellers proever testen ikke, at hver km kun taeller én gang");
+  assert.ok(Math.abs(exposureOf(output, "high_mountain").get(extra[0][0])!.pull6912! - (extra[0][1] + (events.get(extra[0][0]) ?? 0)) / output.groupSnapshots.at(-1)!.km) < 0.002, "begge regnskaber laegges sammen");
+  assert.equal(attacked("neutral").output.jag_front_km_6912, undefined, "uden ordren er regnskabet tomt");
+});
+
+test("#6912 pris: jager holdet et angreb samtidig med udbruddet, taeller kun de km, rytteren ikke allerede koerte forrest", () => {
+  const chase = (front_km: Record<string, number>) => ({ span: null, front_chases: { A: { group_id: "b", from_km: 0, gap_before: 0, last_km: 0, last_gap: 0, front_km } } });
+  const left = (before: Parameters<typeof kmLeft6912>[0]["before"], after: Parameters<typeof kmLeft6912>[0]["after"], events: Parameters<typeof kmLeft6912>[0]["events"] = []) =>
+    Object.fromEntries(kmLeft6912({ riderIds: ["A1", "A2"], km: 10, before, after, events }));
+  assert.deepEqual(left({}, {}), { A1: 10, A2: 10 });
+  assert.deepEqual(left({ jag_front_km_6912: { A1: 20 } }, { jag_front_km_6912: { A1: 24 } }), { A1: 6, A2: 10 }, "regnskabet uden for loggen");
+  assert.deepEqual(left({ breakaway_hold_6912: chase({ A1: 20 }) }, { breakaway_hold_6912: chase({ A1: 30, A2: 3 }) }), { A1: 0, A2: 7 }, "en jagt, der endnu er i gang");
+  assert.deepEqual(left({ breakaway_hold_6912: chase({ A1: 20 }) }, { breakaway_hold_6912: { span: null, front_chases: {} } }, [{ type: "front_chase_6912", params: { front_km: { A1: 28 } } }]), { A1: 2, A2: 10 }, "en jagt, der sluttede i stykket");
 });

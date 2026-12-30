@@ -1,7 +1,7 @@
 // #6912: syntetiske hook-scenarier, ingen kalibrerede balancevaerdier.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { breakawayHook } from "./breakaway.ts";
+import { breakawayHook, crewForce6912 } from "./breakaway.ts";
 import { makeHookCtx } from "../testUtils/makeHookCtx.ts";
 import { BREAKAWAY_EXTRA_TUNING, RACE_V4_TUNING } from "../tuning.ts";
 import { s5V3RealisticLeadCeilingSeconds } from "./breakawayV3_6804.ts";
@@ -361,4 +361,76 @@ test("#6912 + #7884: en egen rytter, der selv har angrebet, er ikke sat af; Jag 
     assert.equal(paid(true, front), false, `angriber selv (${front})`);
     assert.equal(paid(false, front), true, `sat af og naesten hentet (${front})`);
   }
+});
+
+/** Paa en stigning paa bjerg: et udbrud, en gruppe imellem og favoritternes felt langt bagefter. Kun ét hold vil vinde her. */
+function mountainFixture(betweenTeam: string) {
+  const groups: RaceGroup[] = [
+    { id: "escape", kind: "breakaway", origin: "breakaway", rider_ids: ["e1", "e2"], gap_seconds: 0, cohesion: 1 },
+    { id: "between", kind: "solo", rider_ids: ["m1"], gap_seconds: 500, cohesion: 1 },
+    { id: "field", kind: "peloton", rider_ids: ["star", "h1", "h2", "h3", "h4"], gap_seconds: 2400, cohesion: 1 },
+  ];
+  const entrants: Record<string, Entrant> = {}, riders: Record<string, RiderState> = {};
+  for (const g of groups) for (const id of g.rider_ids) {
+    const climbing = id === "star" ? 95 : id.startsWith("h") ? 70 : 20;
+    entrants[id] = { rider_id: id, team_id: id === "star" || id.startsWith("h") ? "climb-team" : id === "m1" ? betweenTeam : g.id, role: id === "star" ? "captain" : "helper", effort: "normal", condition: 1,
+      abilities: { sprint: 10, flat: 50, tempo: 50, endurance: 60, climbing, punch: climbing, time_trial: 20 } } as Entrant;
+    riders[id] = { rider_id: id, group_id: g.id, cp: .5, wprimeMax: .4, wprime: .4, dayform: 0, seconds_over_cp: 0, work_norm: 0, incidents: 0, status: "racing", time_seconds: 0 };
+  }
+  const route: RouteV2 = { distance_km: 180, profile_type: "mountain", finale_type: "long_climb", weather: { kind: "sun", wind_exposure: 0 }, waypoints: [],
+    segments: [{ kind: "flat", from_km: 0, to_km: 100 }, { kind: "climb", from_km: 100, to_km: 112, avg_gradient: 7 }, { kind: "flat", from_km: 112, to_km: 180 }] as RouteV2["segments"] };
+  const base = fixture("mountain").ctx, tight = { ...LATE_TEST_6912, capSeconds: 3000, startSeconds: 3000 };
+  const ctx = { ...base, ...makeHookCtx({ segment: route.segments[1], segmentIndex: 1, route, entrants, tuning: RACE_V4_TUNING }), lateCatch6912: tight, sharedGroupTime: { entryGroups: groups, timeModelGeneration: 3 as const } } as Parameters<typeof breakawayHook>[1];
+  return { state: { km: 100, groups, riders, virtual_gc: {} } as EngineState, ctx };
+}
+
+test("#6912 bjerg: har holdet en rytter i en gruppe mellem udbruddet og feltet, jager det ikke fra feltet (ejer 23/12: nej, aldrig)", () => {
+  const fieldAfter = (team: string) => {
+    const { state, ctx } = mountainFixture(team), out = breakawayHook(state, ctx).state, at = (id: string) => out.groups.find((g) => g.id === id)!.gap_seconds;
+    return { gap: at("field") - at("escape"), helper: out.riders["h1"], fresh: state.riders["h1"] };
+  };
+  const other = fieldAfter("another-team"), own = fieldAfter("climb-team");
+  assert.ok(other.gap < own.gap - 60, `en andens rytter imellem: ${other.gap}, egen rytter imellem: ${own.gap}`);
+  assert.notDeepEqual(other.helper, other.fresh, "naar de jager, koster det");
+  assert.deepEqual(own.helper, own.fresh, "naar de ikke jager, koster det intet");
+});
+
+test("#6912: kraften i en jagt foelger, hvor mange hjaelpere der koerer, hvor friske og hvor staerke de er (ejer 28/12)", () => {
+  const force = (n: number, fresh = 1, engine = 50) => {
+    const ids = Array.from({ length: n }, (_, i) => `h${i}`), riders = Object.fromEntries(ids.map((id) => [id, { team_cp_factor: fresh }])) as unknown as EngineState["riders"];
+    return crewForce6912({ crews: new Map([["a", ids], ["uden-hjaelpere", []]]), workOf: () => 1, riders, power: { engineOf: () => engine, fieldEngine: 50 }, tuning: LATE_TEST_6912 });
+  };
+  assert.ok(force(1) < force(2) && force(2) < force(4), "flere hjaelpere");
+  assert.ok(force(2, 0.5) < force(2), "traette hjaelpere");
+  assert.ok(force(2, 1, 40) < force(2) && force(2) < force(2, 1, 60), "svage og staerke hjaelpere");
+  assert.equal(force(0), 0);
+});
+
+/** Foer jagten begynder, paa et fladt stykke af en bjergetape: en farlig rytter er foran, og kun foererens hold lukker ned. */
+function dangerFixture(helpers: { count: number; flat: number; fresh: number }) {
+  const ids = Array.from({ length: helpers.count }, (_, i) => `h${i + 1}`), { ctx: base } = mountainFixture("another-team");
+  const groups: RaceGroup[] = [
+    { id: "escape", kind: "breakaway", origin: "breakaway", rider_ids: ["e1", "e2"], gap_seconds: 0, cohesion: 1 },
+    { id: "field", kind: "peloton", rider_ids: ["leader", ...ids], gap_seconds: 700, cohesion: 1 },
+  ];
+  const entrants: Record<string, Entrant> = {}, riders: Record<string, RiderState> = {};
+  for (const g of groups) for (const id of g.rider_ids) {
+    const helper = ids.includes(id), flat = helper ? helpers.flat : 50;
+    entrants[id] = { rider_id: id, team_id: g.id, role: id === "leader" ? "captain" : "helper", effort: "normal", condition: 1, abilities: { sprint: 10, flat, tempo: flat, endurance: flat, climbing: 50, punch: 10, time_trial: flat } } as Entrant;
+    riders[id] = { rider_id: id, group_id: g.id, cp: .5, wprimeMax: .4, wprime: .4, dayform: 0, seconds_over_cp: 0, work_norm: 0, incidents: 0, status: "racing", time_seconds: 0, ...(helper ? { team_cp_factor: helpers.fresh } : {}) } as RiderState;
+  }
+  const segment = { kind: "flat", from_km: 40, to_km: 50 } as const, route = { ...base.route, segments: [{ kind: "flat", from_km: 0, to_km: 40 }, segment, { kind: "climb", from_km: 50, to_km: 60, avg_gradient: 6 }, { kind: "flat", from_km: 60, to_km: 180 }] } as RouteV2;
+  const standings = ["leader", "e1", "e2", ...ids].map((rider_id, i) => ({ rider_id, rank: i + 1, gap_seconds: i === 1 ? 60 : i * 900 }));
+  const ctx = { ...base, ...makeHookCtx({ segment, segmentIndex: 1, route, entrants, tuning: RACE_V4_TUNING }), lateCatch6912: { ...LATE_TEST_6912, controlPerKm: 20 },
+    gcContext: { status: "standings", stage_number: 5, leader_id: "leader", threat_model: "s5", stages_remaining: 8, standings, race_gc_stages: Array.from({ length: 12 }, (_, i) => ({ stage_number: i + 1, profile_type: "mountain", demand: { climbing: 1 } })) }, sharedGroupTime: { entryGroups: groups, timeModelGeneration: 3 as const } } as unknown as Parameters<typeof breakawayHook>[1];
+  const out = breakawayHook({ km: 40, groups, riders, virtual_gc: {} } as EngineState, ctx).state, at = (id: string) => out.groups.find((g) => g.id === id)!.gap_seconds;
+  return at("field") - at("escape");
+}
+
+test("#6912: favoritholdenes jagt foer den sene jagt foelger hjaelpernes kraefter, ikke kun hvor mange hold der koerer", () => {
+  const average = dangerFixture({ count: 3, flat: 50, fresh: 1 });
+  const tired = dangerFixture({ count: 3, flat: 50, fresh: 0.3 }), strong = dangerFixture({ count: 3, flat: 70, fresh: 1 }), alone = dangerFixture({ count: 1, flat: 50, fresh: 1 });
+  assert.ok(tired > average + 1, `traette hjaelpere: ${tired}, friske: ${average}`);
+  assert.ok(strong < average - 1, `staerke hjaelpere: ${strong}, almindelige: ${average}`);
+  assert.ok(alone > average + 1, `en hjaelper: ${alone}, tre: ${average}`);
 });
