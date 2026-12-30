@@ -93,7 +93,7 @@ export function samePlan(a: readonly StagePlanLeg[], b: readonly StagePlanLeg[])
   return a.length === b.length && a.every((leg, i) => leg.task === b[i].task && leg.hunt === b[i].hunt && place(leg) === place(b[i]));
 }
 
-/** Lad felt nummer `boundary` slutte et andet sted. Opgaverne følger felterne. null = stedet ligger før feltets begyndelse. */
+/** Lad felt nummer `boundary` slutte et andet sted. Opgaverne følger felterne. null = stedet ligger før feltets begyndelse eller efter det næste gemte skift. */
 export function changeWhen(legs: readonly StagePlanLeg[], boundary: number, key: string, role: StagePlanRole, route: StagePlanRoute, wanted: WantedWhen | null = null): WhenChange | null {
   const options = whenOptions(route), now = boundariesOf(legs, route, wanted), to = options.find((o) => o.key === key);
   if (!to || !now[boundary] || (boundary > 0 && to.km <= now[boundary - 1].km)) return null;
@@ -105,6 +105,8 @@ export function changeWhen(legs: readonly StagePlanLeg[], boundary: number, key:
     // Det andet skift er kørt forbi, så der er kun plads til den første og den sidste opgave.
     const [first, middle, last] = choices;
     if (middle.task !== first.task && middle.task !== last.task) return { legs: [...legs], wanted: now.map((o) => o.key), error: NO_ROOM };
+    // Næste skift har sin egen opgave: den ville flytte med uden varsel. Stedet hører til det næste felt.
+    if (next[1].km < to.km && middle.task !== last.task) return null;
     if (final && final.km > to.km) { next = [to, final]; tasks = [first, last, last]; }
     else { next = [to]; tasks = [first, last]; }
   } else if (now.length === 1 && final && to.km < final.km) {
