@@ -399,6 +399,7 @@ export function simulateStageV4WithTrace(rawInput: StageInput): { output: StageO
     // reddet grupetto) mister sine point i point- og bjergkonkurrencen.
     passage_totals: applyReinstatementPointPenalty(passageTotals(passages), reinstatedRiderIdsOf(timeLimit)),
     ...(state.stage_plan_load_efforts ? { stage_plan_load_efforts: state.stage_plan_load_efforts } : {}), // #7003
+    ...(state.jag_front_km_6912 ? { jag_front_km_6912: { ...state.jag_front_km_6912 } } : {}), // #6912
   };
   return { output, trace: { breakaway_win: breakawayWin, snapshot_front_seconds: snapshotFrontSeconds } };
 }

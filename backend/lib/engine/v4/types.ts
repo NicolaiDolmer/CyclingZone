@@ -583,6 +583,9 @@ export type StageOutput = {
   // #7003 (ADDITIVT, valgfrit, KUN s5_profiles_v3 med en etapeplan): indsatsen etapens
   // traethed bagefter regnes paa for ryttere med en plan. Udeladt uden plan.
   stage_plan_load_efforts?: Record<string, EffortLevel>;
+  // #6912 (ADDITIVT, valgfrit, KUN kontakten): km forrest for hold paa Jag, som haendelserne ikke skriver. Kun til
+  // traetheden dagen efter (raceFatigue.js); maa aldrig i loggen eller et svar, for den viser, hvem der havde ordren.
+  jag_front_km_6912?: Record<string, number>;
 };
 
 // ── EngineTuning (§4-5, default+konstanter i tuning.ts) ───────────────────────
@@ -748,6 +751,8 @@ export type RiderState = {
 export type EngineState = {
   /** #6912 (KUN kontakten breakaway_hold_6912): hvem der holder afstanden, og hvem der er brugt. Udeladt = som foer. */
   breakaway_hold_6912?: import("./mechanics/breakawayHold6912.ts").HoldState6912;
+  /** #6912 (KUN kontakten): km forrest for et hold paa Jag, hvor haendelserne ikke skriver dem (mechanics/frontWork6912.ts). Udeladt = ingen. */
+  jag_front_km_6912?: Readonly<Record<string, number>>;
   /** #7236 (KUN kontakten queen_stage_gap_7236): topgabets loft greb paa denne etape. Udeladt = som foer. */
   queen_cap_7236?: true;
   /** #7645 (KUN kontakten hilly_selection_8799): km hver hjaelper har foert jagt eller forsvar i dalen. Udeladt = som foer. */
