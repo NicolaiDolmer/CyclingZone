@@ -24,8 +24,7 @@ export function createTeamIdentityRouter({ supabase, requireAuth, isViewerBetaTe
   const router = Router();
   const enabledFor = async (req: Request) => isTeamIdentityEnabled(supabase, { isBetaTester: await isViewerBetaTester(req) });
 
-  function failed(res: Response, error: unknown, route: string, message: string, errorCode: string) {
-    reportError(error, { tags: { route } });
+  function failed(res: Response, message: string, errorCode: string) {
     return res.status(500).json({ error: message, errorCode });
   }
   const unavailable = (res: Response) => res.status(403).json({ error: "Team looks are not available", errorCode: "team_identity_unavailable" });
@@ -36,7 +35,8 @@ export function createTeamIdentityRouter({ supabase, requireAuth, isViewerBetaTe
       if (!(await enabledFor(req))) return res.json({ enabled: false, teams: [] });
       return res.json({ enabled: true, teams: await listTeamIdentities(supabase) });
     } catch (error) {
-      return failed(res, error, "GET /teams/identities", "Could not load team looks", "team_identity_load_failed");
+      reportError(error, { tags: { route: "GET /teams/identities" } });
+      return failed(res, "Could not load team looks", "team_identity_load_failed");
     }
   });
 
@@ -47,7 +47,8 @@ export function createTeamIdentityRouter({ supabase, requireAuth, isViewerBetaTe
       if (!identity) return noTeam(res);
       return res.json({ identity, sponsors: await readKitSponsors(supabase, identity.team_id) });
     } catch (error) {
-      return failed(res, error, "GET /teams/my/identity", "Could not load team looks", "team_identity_load_failed");
+      reportError(error, { tags: { route: "GET /teams/my/identity" } });
+      return failed(res, "Could not load team looks", "team_identity_load_failed");
     }
   });
 
@@ -66,7 +67,8 @@ export function createTeamIdentityRouter({ supabase, requireAuth, isViewerBetaTe
       }
       return res.status(400).json({ error: "Invalid choice", errorCode: "team_identity_invalid", field: result.field });
     } catch (error) {
-      return failed(res, error, "PUT /teams/my/identity", "Could not save the team look", "team_identity_save_failed");
+      reportError(error, { tags: { route: "PUT /teams/my/identity" } });
+      return failed(res, "Could not save the team look", "team_identity_save_failed");
     }
   });
 
