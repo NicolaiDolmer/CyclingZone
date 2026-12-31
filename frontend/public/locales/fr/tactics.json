@@ -197,7 +197,7 @@
     "ground": { "cobbles": "Pavés", "cobblesHard": "Pavés difficiles", "gravel": "Gravier", "gravelHard": "Gravier difficile" },
     "sector": "{ground}, {km} km",
     "sectorUphill": "{ground} en montée, {km} km",
-    "sectorClimb": "{ground} et la côte {climb}, {km} km",
+    "sectorClimb": "{ground} et {climb}, {km} km",
     "hill": "{surface, select, cobbles {Côte pavée} gravel {Côte en gravier} other {Côte courte}}, {km} km",
     "hillSteep": "{surface, select, cobbles {Côte raide pavée} gravel {Côte raide en gravier} other {Côte raide}}, {km} km",
     "climb": "{surface, select, cobbles {Montée pavée} gravel {Montée en gravier} other {Montée}}, {km} km",

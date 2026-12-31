@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { placeChosen7884, placeSub7884, placeTitle7884 } from "./attackPlaceText7884.ts";
 import type { AttackPlace7884 } from "./longAttack7884Model.ts";
 
@@ -30,4 +31,25 @@ test("den sidste del siger 10 km, når den er 10 km, og ellers hvor og hvor lang
   const finale = (l: object) => place("finale", { key: "finale", from_km: 90, ...l });
   assert.deepEqual([{}, { to_go_km: 10 }, { to_go_km: 9 }, { to_go_km: 19, name: "Portet" }].map((l) => placeChosen7884(t, finale(l))), ["orders.lastTen", "orders.lastTen", "lastKm|9", "top|Portet, toGo|19"]);
   assert.equal(placeChosen7884(t, climb({ length_km: 9 })), "from|Muur|90");
+});
+
+const words = (lang: string, file: string) => JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/${file}.json`, import.meta.url), "utf8"));
+const legendGravel = (node: unknown): string | null => {
+  if (!node || typeof node !== "object") return null;
+  const { legend } = node as { legend?: { gravel?: string; cobbles?: string } };
+  if (legend?.gravel && legend.cobbles) return legend.gravel;
+  for (const child of Object.values(node)) { const hit = legendGravel(child); if (hit) return hit; }
+  return null;
+};
+
+test("grus hedder det samme i listen og i rutens farveforklaring lige over den, på alle sprog", () => {
+  for (const lang of ["en", "da", "es", "fr", "nl"]) {
+    const { ground, hill, hillSteep, climb: long, climbSteep } = words(lang, "tactics").attack7884, word = legendGravel(words(lang, "races"));
+    assert.ok(word, lang);
+    for (const text of [ground.gravel, ground.gravelHard, ...[hill, hillSteep, long, climbSteep].map((s: string) => /gravel \{([^}]+)\}/.exec(s)![1])]) assert.ok(text.toLowerCase().includes(word), `${lang}: "${text}" siger ikke "${word}"`);
+  }
+});
+
+test("fransk skriver ikke Côte to gange, når bakken selv hedder Côte", () => {
+  assert.doesNotMatch(words("fr", "tactics").attack7884.sectorClimb, /côte \{climb\}/i);
 });
