@@ -919,15 +919,19 @@ function Workbench() {
     },
     [dates, setSearchParams, t],
   );
+  const fromRace = searchParams.get("returnView") === "race";
   // Knappen staar nede ved loebet: dagen aabner oeverst, og Tilbage lander, hvor spilleren stod.
   useEffect(() => {
     if (raceScroll.current === null) return;
-    if (distributing) window.scrollTo(0, 0);
-    else {
+    if (distributing) {
+      // Kun turen fra loebets egen knap har en plads at vende tilbage til.
+      if (fromRace) window.scrollTo(0, 0);
+      else raceScroll.current = null;
+    } else {
       if (weekShown) window.scrollTo(0, raceScroll.current);
       raceScroll.current = null;
     }
-  }, [distributing, weekShown]);
+  }, [distributing, fromRace, weekShown]);
   const sharedDate = selected ? firstSharedDate(selected, allRaces, dates, shownWithdrawn, today) : null;
   // #9504: alle veje vaek fra siden (links, menuen, knapper, browserens tilbage) spoerger foerst, naar noget er
   // ugemt: loebets trup eller taktik, en kladde fra Handlinger, Saeson-planen eller dags-tavlen.
