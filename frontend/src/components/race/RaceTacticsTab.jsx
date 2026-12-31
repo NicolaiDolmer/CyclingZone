@@ -1048,7 +1048,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     if (outcome.status !== "saved" || !Object.keys(bulkSnapshot).length) {
       // I telefonens spørgsmål: valgene på den startede etape er væk, og blev intet gemt, siger beskeden heller ikke, at en del blev det.
       const startedInAsk = started && from === "host";
-      setSaveOutcome({ ...outcome, startedInAsk });
+      setSaveOutcome({ ...outcome, choicesKept: !started && !ownRaceClosed });
       setErrorKey(started ? "stage_roles_stage_locked" : outcome.errorKey);
       setStatus(outcome.status === "failed" || (startedInAsk && !savedNow.length) ? "error" : outcome.status);
       if (outcome.status === "saved") { setOpenRiderId(null); setOpenRoleRiderId(null); }
@@ -1106,7 +1106,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const combined = pending ? (someSaved ? "partial" : "failed") : "saved";
     // #8013 b: delstatus viser de faktiske kvitteringer. Gemte roller/ordrer staar som
     // gemt; de manglende kopier staar allerede som "ikke gemt" i kopi-linjen.
-    setSaveOutcome({ ...outcome, status: combined });
+    setSaveOutcome({ ...outcome, status: combined, choicesKept: !ownRaceClosed });
     setErrorKey(pending ? bulkError ?? "generic" : null);
     setStatus(combined === "failed" ? "error" : combined);
     if (!pending) { setOpenRiderId(null); setOpenRoleRiderId(null); }
@@ -1157,11 +1157,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // Grunden i status-boksen: genindlæsningen fejlede, eller serverens egen fejlkode efter et delvist gem.
   // #9993: de fem ordrefejl er korte grunde til opgavemenuen ("Ikke til denne rolle."). Ved Gem står den hele sætning.
   const menuReason = /^stage_plan_(task_not_for_role|train_after_breakaway|breakaway_not_first|too_many_legs|terminal_not_last)$/.test(errorKey ?? "");
-  const saveErrorText = (key) => t(menuReason ? "intention.errors.generic" : [`intention.errors.${key}`, "intention.errors.generic"]);
+  const choicesKept = saveOutcome?.choicesKept !== false;
+  const genericError = errorKey === "generic" || errorKey === "stage_roles_invalid_body";
+  const fallbackErrorKey = choicesKept ? "intention.errors.generic" : "tacticsOrders.saveError";
+  const saveErrorText = () => t(menuReason || (!choicesKept && genericError) ? fallbackErrorKey : [`intention.errors.${errorKey}`, fallbackErrorKey]);
   const saveReason = reloadFailed ? t("racePage.tactics.loadError")
-    : status === "partial" && errorKey && !menuReason && i18n.exists(`races:intention.errors.${errorKey}`) ? t(`intention.errors.${errorKey}`) : null;
+    : status === "partial" && errorKey && !menuReason && i18n.exists(`races:intention.errors.${errorKey}`) ? t(genericError ? "tacticsOrders.saveError" : `intention.errors.${errorKey}`) : null;
   /** På en låst etape er statuslinjen væk: grunden til, at gemmet ikke lykkedes, står ved låsen. */
-  const lockedReason = status === "error" && errorKey ? (reloadFailed ? t("racePage.tactics.loadError") : saveErrorText(errorKey)) : saveReason;
+  const lockedReason = status === "error" && errorKey ? (reloadFailed ? t("racePage.tactics.loadError") : saveErrorText()) : saveReason;
 
   const scopeLabel = isOneDay
     ? t("intention.raceDayLower")
@@ -2122,11 +2125,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const statusLine = (
       <div className="space-y-0.5">
         {status === "error" && errorKey && (
-          <p className="m-0 text-xs text-cz-danger">{reloadFailed ? t("racePage.tactics.loadError") : saveErrorText(errorKey)}</p>
+          <p className="m-0 text-xs text-cz-danger">{reloadFailed ? t("racePage.tactics.loadError") : saveErrorText()}</p>
         )}
         {(status === "partial" || status === "conflict") && saveOutcome && (
           <TacticsSaveStatus t={t} parts={saveOutcome.parts} conflict={status === "conflict"} busy={saving} onLoadNew={loadNewAfterConflict} onKeepMine={keepMine}
-            reason={saveReason} choicesKept={!saveOutcome.startedInAsk} />
+            reason={saveReason} choicesKept={choicesKept} />
         )}
         {status === "idle" && reloadFailed && <p className="m-0 text-xs text-cz-danger">{t("racePage.tactics.loadError")}</p>}
         {status !== "error" && status !== "partial" && status !== "conflict" && <p className="m-0 text-xs text-cz-2">{tt(`footer.${footerLine}`)}</p>}
@@ -2578,12 +2581,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             </p>}
             {status === "error" && errorKey && (
               <p className="text-xs text-cz-danger">
-                {reloadFailed ? t("racePage.tactics.loadError") : saveErrorText(errorKey)}
+                {reloadFailed ? t("racePage.tactics.loadError") : saveErrorText()}
               </p>
             )}
             {(status === "partial" || status === "conflict") && saveOutcome && (
               <TacticsSaveStatus t={t} parts={saveOutcome.parts} conflict={status === "conflict"} busy={saving} onLoadNew={loadNewAfterConflict} onKeepMine={keepMine}
-                reason={saveReason} />
+                reason={saveReason} choicesKept={choicesKept} />
             )}
             {status === "idle" && reloadFailed && <p className="text-xs text-cz-danger">{t("racePage.tactics.loadError")}</p>}
             {status === "saved" && <p className="text-xs text-cz-success">{t("intention.saved")}</p>}

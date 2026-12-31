@@ -281,7 +281,7 @@ test("#7332 enkeltstart: tre trin, gamle valg vises som save, kopi og gem skrive
 
 test("#8013 b: delstatus efter fill beholder de faktiske kvitteringer for roller og ordrer", () => {
   assert.doesNotMatch(source, /roles: "failed", orders: "failed"/);
-  assert.match(source, /setSaveOutcome\(\{ \.\.\.outcome, status: combined \}\);/);
+  assert.match(source, /setSaveOutcome\(\{ \.\.\.outcome, status: combined, choicesKept: !ownRaceClosed \}\);/);
   // Kun "saved", naar intet mangler; ellers delvist eller fejlet.
   assert.match(source, /const combined = pending \? \(someSaved \? "partial" : "failed"\) : "saved";/);
 });

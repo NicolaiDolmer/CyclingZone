@@ -208,7 +208,7 @@ test("taktikken kan ikke gemmes: arket bliver, og grunden står i spørgsmålet"
   await setHard(page);
   await close(page).click();
   await bar(page).getByRole("button", { name: "Gem og luk" }).click();
-  await expect(bar(page)).toContainText(/kunne ikke|ikke gemt/i);
+  await expect(bar(page).getByText("Din taktik blev ikke gemt. Dine valg er her stadig, så prøv igen.", { exact: true })).toBeVisible();
   await expect(bar(page).getByRole("button", { name: "Gem og luk" })).toBeEnabled();
   await inView(page);
   state.tacticsError = false;

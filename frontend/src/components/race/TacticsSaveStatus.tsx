@@ -32,7 +32,7 @@ export default function TacticsSaveStatus({
   parts: { roles: PartState; orders: PartState };
   conflict?: boolean;
   reason?: string | null;
-  /** False, når en etape gik i gang imens: valgene dér er væk, så "Dine valg er her stadig" passer ikke. */
+  /** False, når et valg gik tabt under gem, fx fordi en etape startede. */
   choicesKept?: boolean;
   busy?: boolean;
   onLoadNew?: () => void;
