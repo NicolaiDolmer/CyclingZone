@@ -38,8 +38,8 @@ export class AppiumSafari implements Browser {
   private readonly base: string;
   private constructor(base: string) { this.base = base; }
 
-  static async start(server: string, capabilities: Record<string, unknown>): Promise<AppiumSafari> {
-    const session = await call("POST", `${server}/session`, { capabilities: { alwaysMatch: capabilities, firstMatch: [{}] } }, 15 * 60_000) as { sessionId: string };
+  static async start(server: string, capabilities: Record<string, unknown>, timeoutMs = 15 * 60_000): Promise<AppiumSafari> {
+    const session = await call("POST", `${server}/session`, { capabilities: { alwaysMatch: capabilities, firstMatch: [{}] } }, timeoutMs) as { sessionId: string };
     return new AppiumSafari(`${server}/session/${session.sessionId}`);
   }
 

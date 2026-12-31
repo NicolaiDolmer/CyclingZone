@@ -3,8 +3,10 @@
 
 export const FAULT_KINDS = ["js-error", "overflow", "behind-nav", "dead-button"] as const;
 export type FaultKind = (typeof FAULT_KINDS)[number];
+/** Fejl i selve prøven: Safari kommer ikke i gang (første gang eller aldrig), eller tiden slipper op. */
+export const RUN_FAULTS = ["no-safari-once", "no-safari", "out-of-time"] as const;
 /** "all" lægger én slags fejl på hver sin side. */
-export type Fault = "none" | "all" | FaultKind;
+export type Fault = "none" | "all" | FaultKind | (typeof RUN_FAULTS)[number];
 
 const PAGE_FOR: Record<FaultKind, string> = {
   "js-error": "/",
@@ -15,9 +17,12 @@ const PAGE_FOR: Record<FaultKind, string> = {
 
 export function parseFault(value: string | undefined): Fault {
   if (!value || value === "none") return "none";
-  if (value === "all" || (FAULT_KINDS as readonly string[]).includes(value)) return value as Fault;
+  if (value === "all" || ([...FAULT_KINDS, ...RUN_FAULTS] as readonly string[]).includes(value)) return value as Fault;
   throw new Error(`Ukendt fejl: ${value}`);
 }
+
+/** Skal Safari hindres i at komme i gang i dette forsøg? */
+export const blocksStart = (fault: Fault, attempt: number) => fault === "no-safari" || (fault === "no-safari-once" && attempt === 1);
 
 export function faultFor(fault: Fault, pathname: string): FaultKind | null {
   return FAULT_KINDS.find((kind) => (fault === "all" || fault === kind) && PAGE_FOR[kind] === pathname) ?? null;

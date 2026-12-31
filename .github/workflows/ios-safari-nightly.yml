@@ -8,6 +8,8 @@ name: iOS Safari nightly
 # - Kun prøvedata: spillet bygges med adresser på maskinen selv, og ingen hemmeligheder bruges.
 # - Højst én Mac ad gangen (concurrency).
 # - En rød nat skriver en kommentar på #10064. Der oprettes ikke nye sager.
+# - Kommer Safari ikke i gang, prøves der én gang til med en ny telefon. Lykkes det heller ikke,
+#   er natten rød, og både kommentaren og jobbet "Resultat" siger, at ingen sider er tjekket.
 #
 # Se prøven blive rød: kør den i hånden, og vælg en fejl under "fault".
 
@@ -20,7 +22,7 @@ on:
         description: Læg en fejl ind med vilje, så prøven skal blive rød
         type: choice
         default: none
-        options: [none, all, js-error, overflow, behind-nav, dead-button]
+        options: [none, all, js-error, overflow, behind-nav, dead-button, no-safari-once, no-safari, out-of-time]
 
 permissions:
   contents: read
@@ -34,6 +36,8 @@ jobs:
     name: Safari på simuleret iPhone
     runs-on: macos-26
     timeout-minutes: 45
+    outputs:
+      result: ${{ steps.result.outputs.result }}
     defaults:
       run:
         working-directory: frontend
@@ -70,14 +74,19 @@ jobs:
           VITE_SUPABASE_ANON_KEY: e2e-anon-key
           VITE_PUBLIC_APP_URL: http://127.0.0.1:4173
 
+      # Grænsen her er lavere end jobbets, så resultatet altid når at blive gemt.
       - name: Check the pages in Safari
+        timeout-minutes: 40
         env:
           FAULT: ${{ inputs.fault || 'none' }}
         run: node tests/ios-safari/run.ts --fault "$FAULT"
 
       - name: Show the result
+        id: result
         if: always()
-        run: cat test-results/ios-safari/resultat.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          cat test-results/ios-safari/resultat.md >> "$GITHUB_STEP_SUMMARY"
+          echo "result=$(head -n 1 test-results/ios-safari/status.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Upload screenshots and log
         if: always()
@@ -88,16 +97,18 @@ jobs:
           retention-days: 7
 
   # Eget job, så Mac-jobbet, der kører tredjepartskode, aldrig kan skrive på GitHub.
-  comment-on-issue:
-    name: Skriv på sagen efter en rød nat
+  # Navnet er resultatet, så det kan læses på kørslen uden at åbne den.
+  result:
+    name: "Resultat: ${{ needs.safari.outputs.result || 'prøven stoppede, før der var et resultat' }}"
     needs: safari
-    if: always() && github.event_name == 'schedule' && needs.safari.result != 'success'
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       issues: write
     steps:
       - name: Download result
+        if: github.event_name == 'schedule' && needs.safari.result != 'success'
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -105,6 +116,7 @@ jobs:
           path: ios-safari
 
       - name: Comment on the tracking issue
+        if: github.event_name == 'schedule' && needs.safari.result != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -115,3 +127,7 @@ jobs:
             cat ios-safari/resultat.md 2>/dev/null || echo "Kørslen stoppede, før der var et resultat."
           } > comment.md
           gh api "repos/$GITHUB_REPOSITORY/issues/10064/comments" -F body=@comment.md --silent
+
+      - name: Red when Safari was red
+        if: always() && needs.safari.result != 'success'
+        run: exit 1
