@@ -73,6 +73,8 @@ export async function loadEstimateDevelopmentXp(supabase, { now = new Date(), lo
   try {
     return await readEstimateDevelopmentXp(supabase, now);
   } catch {
+    // best-effort: en visning falder tilbage til prognosen uden XP. Skriveren bruger
+    // loadEstimateWriteConfig, som alarmerer og lader det gemte skøn stå.
     log?.warn?.(`[potential-estimate] Cannot resolve ${DEVELOPMENT_XP_FLAG_KEY} or ${DEVELOPMENT_XP_PARAMS_KEY}`);
     return null;
   }

@@ -57,7 +57,8 @@ export default function AbilityReceiptRow({ row, inFocus = false, season = true 
   // only then, so without XP the row below is exactly today's.
   const xpMode = Object.hasOwn(row, "xpLine");
   const showSeason = !xpMode || season;
-  const xpValues = row.xpLine && { xp: formatNumber(row.xpLine.xp), price: formatNumber(row.xpLine.price) };
+  const xpText = row.xpLine ? formatNumber(row.xpLine.xp) : "";
+  const priceText = row.xpLine ? formatNumber(row.xpLine.price) : "";
   const label = tRider(`racePreview.derived.${ability}`);
   const yesterdayGainPct = abilityReceiptGainPct(row);
   const { gainKey, contributionKey } = receiptGainKeys(gainDay);
@@ -120,15 +121,15 @@ export default function AbilityReceiptRow({ row, inFocus = false, season = true 
         row.xpLine ? (
           <span
             className={`${XP_COL.progress} flex items-center gap-1.5`}
-            title={t("receipt.xpTitle", xpValues)}
+            title={t("receipt.xpTitle", { xp: xpText, price: priceText })}
             data-testid="ability-receipt-xp"
           >
             <span className="block min-w-[16px] flex-1">
               <XpBar training={row.xpLine.pct / 100} race={0} height={4}
-                label={t("receipt.xpTitle", xpValues)} />
+                label={t("receipt.xpTitle", { xp: xpText, price: priceText })} />
             </span>
             <span className="min-w-0 [overflow-wrap:anywhere] text-right font-data tabular-nums text-2xs text-cz-2">
-              {t("receipt.xpLine", xpValues)}
+              {t("receipt.xpLine", { xp: xpText, price: priceText })}
             </span>
           </span>
         ) : (
