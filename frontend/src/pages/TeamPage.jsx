@@ -60,7 +60,7 @@ import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
 import { fetchLeadingSeats } from "../data/leadingSeats.ts"; // #9492
 import { activeSquadAction, averageAge, clubRiderCount, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
-import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
+import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, JerseyIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
 import { EngineDataTable, useTableEngine, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import TableTitleBar from "../components/ui/TableTitleBar.tsx"; // #9329
@@ -1502,10 +1502,14 @@ export function TeamPage() {
         ].filter(Boolean).join(" · ") || undefined}
         // #5115: only while the page behind it is open for this player. The taller title row takes its 14 px
         // from the space around it, so the squad stands where it did, also if the button arrives late.
+        // On a phone the button is a jersey alone, so a long team name keeps its one line.
         actionsInTitleRow={teamLookEnabled}
         className={teamLookEnabled ? "-mt-[7px] !mb-[17px]" : ""}
         actions={team?.id && teamLookEnabled && (
-          <Link to="/team/look" className={`${buttonClass({ variant: "secondary", size: "sm" })} no-underline`}>{t("page.look")}</Link>
+          <Link to="/team/look" aria-label={t("page.look")} className={`${buttonClass({ variant: "secondary", size: "sm" })} no-underline max-sm:w-11 max-sm:!px-0`}>
+            <JerseyIcon size={20} aria-hidden="true" className="sm:hidden" />
+            <span className="max-sm:hidden">{t("page.look")}</span>
+          </Link>
         )}
       />
       {/* #2183: egne ryttere på auktion skal stadig kunne ses uden at gå til

@@ -267,13 +267,15 @@ export default function TeamLookPage() {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
   const [announce, setAnnounce] = useState("");
+  const [retrying, setRetrying] = useState(false);
 
   const identity = data.answer?.identity;
   const saved = identity && savedLook(identity);
   const draft = saved && { ...saved, ...edits };
   const change = saved && draft && changes(saved, draft);
-  // The look a team has from the start is worked out, not stored; the player can keep it as it is.
-  const toSave = change || (identity && draft && !identity.livery ? { livery: draft.livery } : null);
+  // The look a team has from the start is worked out, not stored; the first save keeps what is shown,
+  // also when only a country was chosen.
+  const toSave = identity && draft && !identity.livery ? { ...change, livery: draft.livery } : change;
   useLeaveGuard(() => !change || window.confirm(t("leave")), () => true);
   // Closing or reloading is the browser's own question.
   const unsaved = Boolean(change);
@@ -282,12 +284,17 @@ export default function TeamLookPage() {
   if (loading) return <PageLoader />;
   if (!enabled && !failed) return <Navigate to="/profile" replace />;
   if (failed || (data.error && !data.answer)) {
+    const retry = async () => {
+      setRetrying(true);
+      await refreshTeamIdentities();
+      setRetrying(false);
+    };
     return (
       <ErrorState
         title={t("loadFailed")} description={t("loadFailedText")}
         action={(
           <>
-            <Button variant="secondary" size="sm" onClick={failed ? () => { void refreshTeamIdentities(); } : data.reload}>{t("tryAgain")}</Button>
+            <Button variant="secondary" size="sm" loading={retrying} onClick={failed ? retry : data.reload}>{t("tryAgain")}</Button>
             <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>{t("goBack")}</Button>
           </>
         )}
@@ -343,9 +350,13 @@ export default function TeamLookPage() {
         <PageHeader
           ownTitle title={t("title")} className="!mb-0 flex-nowrap"
           subtitle={<Link to="/team" className="inline-flex min-h-11 items-center -my-3 text-cz-2 hover:text-cz-1 [overflow-wrap:anywhere]">{name}</Link>}
-          actions={<div className="flex items-center gap-2 max-lg:hidden">{saveButtons("sm")}</div>}
+          actions={(
+            <div className="flex items-center gap-2 max-lg:hidden">
+              {problem && <p role="alert" className="max-w-md text-[13px] leading-tight text-cz-danger">{problem}</p>}
+              {saveButtons("sm")}
+            </div>
+          )}
         />
-        {problem && <p role="alert" className="mt-2 text-[13px] text-cz-danger max-lg:hidden">{problem}</p>}
       </div>
       <p role="status" className="sr-only">{announce}</p>
 
@@ -407,8 +418,8 @@ export default function TeamLookPage() {
         <div className="lg:hidden">{standings}</div>
       </div>
       {/* On a phone and a tablet Save stays in view just above the menu, with what went wrong next to it (owner 23/12). */}
-      <div data-testid="look-save-bar" className="sticky bottom-[var(--cz-mobile-nav-offset,0px)] z-sticky -mx-4 mt-3 flex items-center justify-end gap-3 border-t border-cz-border bg-cz-card px-4 py-2 md:-mx-8 md:px-8 lg:hidden">
-        {problem && <p role="alert" className="min-w-0 flex-1 text-[13px] text-cz-danger">{problem}</p>}
+      <div data-testid="look-save-bar" className="sticky bottom-[var(--cz-mobile-nav-offset,0px)] z-sticky -mx-4 mt-3 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-t border-cz-border bg-cz-card px-4 py-2 md:-mx-8 md:px-8 lg:hidden">
+        {problem && <p role="alert" className="basis-full text-[13px] text-cz-danger">{problem}</p>}
         {saveButtons("md")}
       </div>
     </div>

@@ -146,6 +146,16 @@ test("undo takes every choice back, and a look never stored can be kept as it is
   expect(Object.keys(puts[0]).sort()).toEqual(["livery", "version"]);
 });
 
+test("only a country, before any look was stored: everything is saved in one go", async ({ page }) => {
+  const { puts } = await open(page, { identity: { livery: null } });
+  await page.getByRole("tab", { name: "Land" }).click();
+  await chooseCountry(page, "Dit eget land", "nor", "Norge");
+  await page.getByRole("button", { name: "Gem", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Gemt" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Gem", exact: true })).toBeDisabled();
+  expect(Object.keys(puts[0]).sort()).toEqual(["livery", "manager_country", "version"]);
+});
+
 test("what cannot be loaded says so and can be tried again", async ({ page }) => {
   await open(page);
   let down = true;
@@ -164,10 +174,12 @@ test("what cannot be loaded says so and can be tried again", async ({ page }) =>
   await chooseCountry(page, "Holdets land", "nor", "Norge");
 });
 
-test("the button on My team leaves the squad where it was", async ({ page }) => {
+test("the button on My team leaves the squad where it was, also with a long name", async ({ page }) => {
   const top = async () => {
     await page.goto("/team");
     await expect(page.getByRole("tablist").first()).toBeVisible();
+    // A long but common name: on one line today, and it must stay so.
+    await page.getByRole("heading", { level: 1 }).getByRole("link").evaluate((el) => { el.textContent = "Team Nordic Racing Pro"; });
     await page.waitForTimeout(500);
     return (await page.getByRole("tablist").first().boundingBox())!.y;
   };
