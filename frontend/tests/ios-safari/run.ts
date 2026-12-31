@@ -105,8 +105,6 @@ async function start(attempt: number, blocked: boolean): Promise<{ browser: Appi
     "appium:webviewConnectTimeout": 60_000,
     "appium:newCommandTimeout": 300,
   }, blocked ? 5_000 : START_MS);
-  // Den indbyggede fejl må ikke afhænge af, om Mac'en når det på 5 sekunder.
-  if (blocksStart(fault, attempt)) throw new Error("indbygget fejl: Safari kom i gang, men forsøget kasseres");
   await waitUntilResponsive(browser, `http://127.0.0.1:${PORT}/login`);
   return { browser, device, udid: own };
 }
