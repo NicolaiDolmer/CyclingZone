@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeBestRoleCacheForRiders } from "../../lib/riderBestRoleCache.js";
-import { fetchAllRows } from "../../lib/supabasePagination.js";
+import { readAllIn } from "../../lib/readAll.ts";
 import { planBestRoleBackfill } from "./bestRoleBackfill5443.mjs";
 
 // Id'erne sendes i adressen på opslaget, så de deles op.
@@ -25,9 +25,7 @@ export async function refreshBestRoles(supabase, { apply = false, saveBackup = n
   const ids = plan.updates.filter((row) => row.best_role !== null).map((row) => row.id);
   if (!apply || ids.length === 0) return summary;
 
-  const wanted = new Set(ids);
-  const stored = await fetchAllRows(() => supabase.from("riders").select("id, best_role, best_role_rating").order("id"));
-  saveBackup(stored.filter((row) => wanted.has(row.id)));
+  saveBackup(await readAllIn(ids, "id", () => supabase.from("riders").select("id, best_role, best_role_rating")));
   for (let i = 0; i < ids.length; i += IDS_PER_CALL) {
     summary.written += await writeBestRoleCacheForRiders(supabase, ids.slice(i, i + IDS_PER_CALL));
   }
