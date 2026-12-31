@@ -293,6 +293,7 @@ export function validateBudget(budget) {
     seen.add(page?.id);
     if (typeof page?.path !== "string" || !page.path.startsWith("/")) errors.push(`${where}: path skal starte med /`);
     if (typeof page?.ready !== "string" || !page.ready) errors.push(`${where}: ready-selector mangler`);
+    if (page?.riders !== undefined && (!Number.isInteger(page.riders) || page.riders < 1)) errors.push(`${where}: riders skal være et helt tal >= 1`);
     if (!Array.isArray(page?.interactions) || page.interactions.length === 0) {
       errors.push(`${where}: mindst ét tryk kræves, ellers kan INP ikke måles`);
     } else {
@@ -602,6 +603,36 @@ function resolveChrome(env) {
   return candidates.find((path) => path && existsSync(path)) ?? null;
 }
 
+/**
+ * Svarene fra spillets rytterliste til en fuld side (`riders` i perf-budget.json).
+ * E2e-mockens liste er tom, og en tom liste er ikke den side, spillerne ser: pladsen
+ * til 50 ryttere faldt sammen, og en forbedring lignede en forringelse (#9156).
+ * Alle ryttere er danske: flag er billeder, og deres vægt hører ikke til sidens loft.
+ */
+export function riderListReply(list, requestUrl) {
+  const params = new URL(requestUrl).searchParams;
+  const ids = params.get("id")?.match(/^in\.\((.*)\)$/)?.[1].split(",").map((id) => id.replaceAll('"', ""));
+  if (ids) {
+    const rows = list.filter((rider) => ids.includes(rider.id));
+    return { rows, range: rows.length ? `0-${rows.length - 1}/${rows.length}` : "*/0" };
+  }
+  const offset = Number(params.get("offset") ?? 0);
+  const rows = list.slice(offset, offset + Number(params.get("limit") ?? list.length));
+  return { rows, range: rows.length ? `${offset}-${offset + rows.length - 1}/${list.length}` : `*/${list.length}` };
+}
+
+async function installRiderList(tab, fixtures, count) {
+  const { testRiders } = await import(pathToFileURL(join(FRONTEND, "tests", "e2e", "lib", "riders-standard-table.ts")).href);
+  const list = testRiders(count).map((rider) => ({ ...rider, nationality_code: "dk" }));
+  await tab.route(/\/rest\/v1\/rider_database\w*\?/, (route) => {
+    const request = route.request();
+    const headers = fixtures.corsHeaders(request);
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const { rows, range } = riderListReply(list, request.url());
+    return route.fulfill({ status: 200, headers: { ...headers, "content-range": range }, json: rows });
+  });
+}
+
 async function measureAll(budget, { only, runs, log, traceDir = null }) {
   const started = Date.now();
   const frontendRequire = createRequire(join(FRONTEND, "package.json"));
@@ -723,6 +754,7 @@ async function measureOnce({ browser, contextOptions, storageState, sealContext,
     await context.addInitScript({ content: `${vitalsSource}\n(${collectVitals.toString()})(typeof webVitals === "undefined" ? undefined : webVitals);` });
     const tab = await context.newPage();
     await fixtures.installNetworkMocks(tab);
+    if (page.riders) await installRiderList(tab, fixtures, page.riders);
     // Mock-svar går uden om net-bremsen. Uden en ventetid her ville data stå
     // klar på 0 ms, hvilket ingen telefon oplever: giv hvert kald én rundtur.
     const mockLatency = profile.network.latency_ms;
@@ -772,6 +804,10 @@ async function measureOnce({ browser, contextOptions, storageState, sealContext,
 
     const problems = [];
     if (new URL(tab.url()).pathname !== page.path) problems.push(`siden endte på ${new URL(tab.url()).pathname} i stedet for ${page.path}`);
+    if (page.riders) {
+      const shown = await tab.locator("main tbody tr").count();
+      if (shown !== page.riders) problems.push(`listen viste ${shown} ryttere i stedet for ${page.riders}`);
+    }
     const atLoad = await tab.evaluate(() => window.__czPerf);
     const transferKb = transferBytes / 1024;
     const loadRequests = requestCount;
