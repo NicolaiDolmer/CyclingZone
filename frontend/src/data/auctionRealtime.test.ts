@@ -134,6 +134,46 @@ for (const previousLeader of ["mine", "rival"]) {
   });
 }
 
+test("the list is read at once when the network returns, and again when the channel is back", async t => {
+  t.mock.method(Math, "random", () => 1);
+  const s = setup(t);
+  const lease = s.owner.start();
+  s.load(async () => priced(135));
+  s.owner.channelLost(lease, true);
+  t.mock.timers.tick(1000);
+  await flush();
+  assert.equal(s.counts().reads, 0);
+  s.owner.networkResumed();
+  t.mock.timers.tick(0);
+  await flush();
+  assert.equal(s.data()?.auctions[0]?.current_price, 135);
+  assert.equal(s.owner.catchUpPending(), false);
+  // A bid can land between that read and the confirmed channel.
+  s.load(async () => priced(145));
+  s.owner.channelReady(lease);
+  t.mock.timers.tick(13_000);
+  await flush();
+  assert.equal(s.data()?.auctions[0]?.current_price, 145);
+  assert.equal(s.counts().reads, 2);
+});
+
+test("a returning network does not wait for the delay after failed reads", async t => {
+  t.mock.method(Math, "random", () => 0);
+  const s = setup(t);
+  const lease = s.owner.start();
+  s.load(async () => { throw new Error("offline"); });
+  s.owner.channelLost(lease, true);
+  t.mock.timers.tick(5000);
+  await flush();
+  assert.equal(s.counts().reads, 1);
+  s.load(async () => priced(135));
+  s.owner.networkResumed();
+  t.mock.timers.tick(0);
+  await flush();
+  assert.equal(s.counts().reads, 2);
+  assert.equal(s.data()?.auctions[0]?.current_price, 135);
+});
+
 test("a failed list neither keeps an old balance nor ends the recovery", async t => {
   t.mock.method(Math, "random", () => 0);
   const s = setup(t);

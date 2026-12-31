@@ -1625,7 +1625,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       if (signal.aborted) return;
       console.error("rider auction read failed:", error);
       const catchUp = marketRecoveryRef.current?.catchUp;
-      if (catchUp && !catchUp.isPending()) catchUp.channelLost();
+      catchUp?.readFailed();
     }),
   [loadAuctionData]);
 
@@ -1818,7 +1818,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
         const [auction, timeline] = await Promise.all([readRow(), loadBidTimeline(signal)]);
         if (signal.aborted) return false;
         if (auction === undefined || timeline == null) {
-          if (!catchUp.isPending()) catchUp.channelLost();
+          catchUp.readFailed();
           return false;
         }
         // A live update can arrive after the server took the shared snapshot.
@@ -1849,8 +1849,8 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     };
     const offline = () => catchUp.channelLost(true);
     const online = () => {
-      if (catchUp.isPending()) catchUp.settledRead();
-      else offline();
+      if (!catchUp.isPending()) offline();
+      catchUp.networkResumed();
     };
     const stop = () => {
       auctionScope.abort();
@@ -1865,7 +1865,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       if (event === "SIGNED_OUT") stop();
     });
     void loadBidTimeline(signal).then(timeline => {
-      if (timeline == null && !catchUp.isPending()) catchUp.channelLost();
+      if (timeline == null) catchUp.readFailed();
     });
     return () => { stop(); subscription.unsubscribe(); };
   }, [loadActiveAuctionFull, loadBidTimeline]);

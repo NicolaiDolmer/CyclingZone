@@ -5,6 +5,9 @@ import { mockAuctionChannel } from "./auctionChannelMock.ts";
 import type { Page } from "@playwright/test";
 
 const NOW = "2026-11-12T12:00:00Z";
+// The join read is spread over 0.5-3.5 s, and Playwright's WebKit can align page timers to whole seconds,
+// both for the read and for the render after it. Measured: up to 4.9 s, so the default 5 s is too tight.
+const RECOVERY = { timeout: 10_000 };
 async function finishFirstJoin(page: Page, live: Awaited<ReturnType<typeof mockAuctionChannel>>) {
   // The initial join read is independent of the delta whose request budget is measured below.
   const [response, team] = await Promise.all([page.waitForResponse(reply => {
@@ -64,7 +67,7 @@ for (const ownBid of [false, true]) {
     });
     rows[20] = { ...rows[20]!, current_price: 135000 };
     await live.confirm();
-    await expect(sheet).toContainText("135.000");
+    await expect(sheet).toContainText("135.000", RECOVERY);
     await expect(page.locator("main header .cz-skeleton-static")).toHaveCount(0);
     await expect(bid).toHaveValue(draft);
     expect(await rowOrder()).toEqual(before);

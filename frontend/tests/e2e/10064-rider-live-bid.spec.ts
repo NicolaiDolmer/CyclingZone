@@ -5,6 +5,9 @@ import { mockAuctionChannel } from "./auctionChannelMock.ts";
 const NOW = "2026-11-12T12:00:00Z";
 const RIDER = "rider-2";
 const AUCTION = "profile-catch-up";
+// The join read is spread over 0.5-3.5 s, and Playwright's WebKit can align page timers to whole seconds,
+// both for the read and for the render after it. Measured: up to 4.9 s, so the default 5 s is too tight.
+const RECOVERY = { timeout: 10_000 };
 
 test("#10064 rider recovery works after a failed first timeline and survives channel cleanup", async ({ page }) => {
   await page.clock.setFixedTime(new Date(NOW));
@@ -37,7 +40,7 @@ test("#10064 rider recovery works after a failed first timeline and survives cha
     await expect(bid).toBeVisible();
     expect(timelineReads).toBe(1);
     await live.confirm(() => { recovering = true; });
-    await expect.poll(() => rowReads).toBe(1);
+    await expect.poll(() => rowReads, RECOVERY).toBe(1);
     await live.send("UPDATE", { id: AUCTION, current_price: 145000, status: "active" });
     releaseTimeline.resolve();
     await live.waitForLeave();
@@ -78,7 +81,7 @@ test("#10064 rider recovery tries again when the corrective read fails", async (
     await page.goto(`/riders/${RIDER}`);
     await expect(page.getByText("100.000 CZ$", { exact: true }).first()).toBeVisible();
     await live.confirm(() => { recovering = true; });
-    await expect.poll(() => rowReads).toBe(1);
+    await expect.poll(() => rowReads, RECOVERY).toBe(1);
     await live.send("UPDATE", { id: AUCTION, current_price: 145000, status: "active" });
     releaseOlder.resolve();
     await expect.poll(() => rowReads).toBe(2);
@@ -87,6 +90,26 @@ test("#10064 rider recovery tries again when the corrective read fails", async (
   } finally {
     releaseOlder.resolve();
   }
+});
+
+test("#10064 the rider page reads the bid at once when the network returns", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(NOW));
+  await installNetworkMocks(page);
+  await stabilizePage(page);
+  await mockAuctionChannel(page, new Date(NOW), { channel: `rider-bids-${AUCTION}`, holdJoin: true });
+  let price = 100000;
+  await page.route(url => url.pathname === "/rest/v1/auctions" && url.searchParams.get("rider_id") === `eq.${RIDER}`,
+    route => json(route, [{ ...AUCTIONS[0], id: AUCTION, rider_id: RIDER, current_price: price,
+      calculated_end: "2026-11-12T13:00:00Z", status: "active", is_youth: false,
+      seller_team_id: RIVAL_TEAM.id, seller: RIVAL_TEAM, current_bidder_id: RIVAL_TEAM.id, current_bidder: RIVAL_TEAM }]));
+  await page.route(`**/api/riders/${RIDER}/bid-timeline`, route => json(route, { auction_id: AUCTION, status: "active", bid_timeline: [] }));
+  await page.goto(`/riders/${RIDER}`);
+  await expect(page.getByText("100.000 CZ$", { exact: true }).first()).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  price = 135000;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  // Without the channel, the fallback would wait 5 to 8 seconds.
+  await expect(page.getByText("135.000 CZ$", { exact: true }).first()).toBeVisible({ timeout: 4500 });
 });
 
 test("#10064 rider catch-up keeps the bid panel, draft, history tab and scroll", async ({ page }) => {
@@ -147,7 +170,7 @@ test("#10064 rider catch-up keeps the bid panel, draft, history tab and scroll",
   });
   price = 135000;
   await live.confirm();
-  await expect(priceLabel("135.000")).toBeVisible();
+  await expect(priceLabel("135.000")).toBeVisible(RECOVERY);
   await expect(historyBid).toContainText("135.000 CZ$");
   await expect(bid).toHaveValue(draft);
   await expect(history).toHaveAttribute("aria-selected", "true");

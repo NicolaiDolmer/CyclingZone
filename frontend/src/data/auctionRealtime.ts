@@ -262,7 +262,7 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam, readReserva
       if (lease === epoch && catchUp.channelLost(offline)) holdCatchUpMoney();
     },
     catchUpPending: catchUp.isPending,
-    networkResumed: catchUp.settledRead,
+    networkResumed: catchUp.networkResumed,
     async moneyReady() { syncPending(); while (moneyPending || data()?.moneyPending) { moneyPending = true; needsTeam ||= !!data()?._moneyNeedsTeam; rememberPending(); await settleMoney(); syncPending(); } },
     beginRead(signal?: AbortSignal, protectedSnapshot = false): Ticket {
       const ticket: Ticket = { revision, epoch, join: catchUp.beginRead(), signal, protected: protectedSnapshot || runtime.client.getQueryState(key)?.isInvalidated === true, abort: () => {
