@@ -6,6 +6,10 @@
   },
   "loadError": "Couldn't load the board. Please try again.",
   "retry": "Try again",
+  "teamPaused": {
+    "title": "Your team is paused.",
+    "body": "The board is closed while I review the team's transfers."
+  },
   "tour": {
     "plans": {
       "title": "Three plans run in parallel",
