@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
 const dashboard = read("./DashboardPage.jsx");
-const sidebar = read("../components/Layout.jsx");
+// #9181: saldoens linjer står i SidebarBalance; Layout henter saldoen og sender den ind.
+const sidebar = read("../components/Layout.jsx") + read("../components/navigation/SidebarBalance.tsx");
 const auctions = read("./AuctionsPage.jsx");
 const balance = read("../data/marketBalance.ts");
 const riderProfile = read("./RiderStatsPage.jsx");
@@ -92,7 +93,8 @@ test("#9447 the phone balance always keeps three lines, so the cards never move"
 test("#8357 one source: the sidebar shows the shared team balance, not its own copy", () => {
   assert.match(balance, /const balance = team\?\.balance \?\? fallbackBalance \?\? null;/);
   assert.match(sidebar, /const marketBalance = useMarketBalance\(balance\);/);
-  assert.match(sidebar, /\{marketBalance && \(\s*<div className="px-4 py-3 border-b border-cz-sidebar-border">/);
+  assert.match(sidebar, /<SidebarBalance header=\{header\} marketBalance=\{marketBalance\}/);
+  assert.match(sidebar, /if \(!marketBalance && !header\.reservedBalance\) return null;/);
   assert.doesNotMatch(sidebar, /\{formatNumber\(balance\)\} CZ\$/);
 });
 
