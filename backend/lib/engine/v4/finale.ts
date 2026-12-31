@@ -492,7 +492,7 @@ export const finaleHook: FinaleHook = (state: EngineState, ctx: SegmentHookConte
   // foran den netop havde hentet udbruddet. Kun paa massefinale-ruter (samme
   // gate som antals-vinduet), saa selektive finaler er uroerte.
   let caughtBunchShiftSeconds = 0;
-  let firstChase = 0, firstCatch = 0; // #6912: kraften hos den foerste bag udbruddet, og hos den foerste, der naar fronten
+  const closedBy6912 = new Map<string, number>(); // #6912: det, hver gruppe bag fronten henter i afslutningen
   const caughtGroups: RaceGroup[] = [];
   const entryGapByRider = ctx.sharedGroupTime
     ? new Map(ctx.sharedGroupTime.entryGroups.flatMap(group => group.rider_ids.map(id => [id,group.gap_seconds] as const)))
@@ -582,9 +582,8 @@ export const finaleHook: FinaleHook = (state: EngineState, ctx: SegmentHookConte
       extra.bunchCatchMinRiders,
     );
 
-    if (firstChase === 0 && group.origin !== "breakaway") firstChase = closingSeconds;
+    closedBy6912.set(group.id, closingSeconds);
     if (caught) {
-      if (firstCatch === 0 && group.origin !== "breakaway") firstCatch = closingSeconds;
       caughtGroups.push(group);
       contenderIds = [...contenderIds, ...group.rider_ids];
       defenderIds = [...defenderIds, ...group.rider_ids];
@@ -603,7 +602,7 @@ export const finaleHook: FinaleHook = (state: EngineState, ctx: SegmentHookConte
 
   // #6912 (KUN kontakten): hvor feltet naaede udbruddet. Jagten og afslutningen henter paa de samme kilometer.
   // Alle dele af udbruddet faar et sted; det bruges kun for dem, der blev hentet (groups.settleBreakawaySurvivedEvents).
-  const catchPlaces = finishCatchPlaces6912(state.finish_catch_6912, state.groups, firstCatch || firstChase, ctx.lateCatch6912);
+  const catchPlaces = finishCatchPlaces6912(state.finish_catch_6912, state.groups, closedBy6912, ctx.lateCatch6912);
 
   // #6199 (KUN official_times_v1): fysisk kontakt afklares FOER klassifikations-
   // puljen og finish_order. En gruppe der i finalen naar en gruppe foran sig,

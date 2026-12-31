@@ -22,6 +22,7 @@
 import { resolveBoardIdentityRiderSelect } from "./boardProfileAbilities9545.js";
 import { BOARD_NEGOTIATION_STATES } from "./boardConstants.js";
 import { computeSeasonOneIdentity } from "./boardIdentity.js";
+import { readRidersOnTeams } from "./readRidersOnTeams.ts";
 
 function throwIfSupabaseError(error, message) {
   if (!error) return;
@@ -41,7 +42,7 @@ function throwIfSupabaseError(error, message) {
  * Skalerer for variabelt manager-antal (CLAUDE.md skalerings-præmis):
  *  - Operationen er constant time uanset antal hold (én DELETE + én UPDATE).
  *
- * @param {{ supabase: object, completedSeasonId?: string|null }} args
+ * @param {{ supabase: any, completedSeasonId?: string|null }} args
  * @returns {Promise<{ baseline_rows_deleted: number, window_state: string|null }>}
  */
 export async function startSequentialNegotiation({ supabase, completedSeasonId = null } = {}) {
@@ -74,11 +75,15 @@ export async function startSequentialNegotiation({ supabase, completedSeasonId =
     });
 
     if (teamsNeedingBasis.length > 0) {
-      const { data: ridersByTeam, error: ridersError } = await supabase
-        .from("riders")
-        .select(await resolveBoardIdentityRiderSelect(supabase, { prefix: "team_id" }))
-        .in("team_id", teamsNeedingBasis.map((row) => row.id));
-      throwIfSupabaseError(ridersError, "Could not load riders for identity basis");
+      const riderSelect = await resolveBoardIdentityRiderSelect(supabase, { prefix: "team_id" });
+      // #10080: ét .in() med alle hold fejler ved ca. 400 og gav højst 1000 ryttere.
+      let ridersByTeam;
+      try {
+        ridersByTeam = await readRidersOnTeams(supabase, teamsNeedingBasis.map((row) => row.id), riderSelect);
+      } catch (ridersError) {
+        const reason = ridersError instanceof Error ? ridersError.message : String(ridersError);
+        throw new Error(`Could not load riders for identity basis: ${reason}`, { cause: ridersError });
+      }
 
       const riderMap = new Map();
       (ridersByTeam || []).forEach((rider) => {
@@ -106,14 +111,17 @@ export async function startSequentialNegotiation({ supabase, completedSeasonId =
 
     // Board-medlems-tildeling sker senere i dna-choose/auto-accept, så første
     // board kan vægtes af både season_1_identity_basis og valgt team_dna_key.
-    const { data: deletedRows, error: deleteError } = await supabase
-      .from("board_profiles")
-      .delete()
-      .eq("plan_type", "baseline")
-      .in("team_id", teamIds)
-      .select("id");
-    throwIfSupabaseError(deleteError, "Could not delete baseline board profiles");
-    baselineRowsDeleted = (deletedRows || []).length;
+    // #10080: bidder på 100, så adressen ikke bliver for lang. Sikkert at køre igen.
+    for (let i = 0; i < teamIds.length; i += 100) {
+      const { data: deletedRows, error: deleteError } = await supabase
+        .from("board_profiles")
+        .delete()
+        .eq("plan_type", "baseline")
+        .in("team_id", teamIds.slice(i, i + 100))
+        .select("id");
+      throwIfSupabaseError(deleteError, "Could not delete baseline board profiles");
+      baselineRowsDeleted += (deletedRows || []).length;
+    }
   }
 
   // 2. Sæt nyeste transfer_window.board_negotiation_state = 'pending_5yr'.
