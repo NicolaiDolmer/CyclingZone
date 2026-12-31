@@ -25,6 +25,7 @@ import { sharedRequestCache } from "./lib/sharedRequestCache.js";
 import { safeNextPath } from "./lib/safeNextPath.js";
 import AuthLoading from "./components/ui/AuthLoading.tsx";
 import UnknownRoute from "./components/routing/UnknownRoute.tsx"; // #9081
+import WebVitalsRouteTracker from "./components/routing/WebVitalsRouteTracker.tsx";
 import { installRouteCodePreload } from "./lib/routeCodePreload.ts"; // #8009
 
 // Layout + analytics integrations lazy-loaded for #479: public routes
@@ -571,6 +572,12 @@ export default function App({ initialSession = undefined }) {
             EN-prerendrede landing til dansk. Se lib/prerenderHydration.ts. */}
         <PrerenderHydrationMarker />
       </Suspense>
+      {/* Følg rutens commit fra første render, også før de lazy analytics-komponenter og samtykke. */}
+      {((import.meta.env.PROD && import.meta.env.VITE_POSTHOG_KEY) || import.meta.env.VITE_E2E === "1") && (
+        <AnalyticsBoundary>
+          <WebVitalsRouteTracker />
+        </AnalyticsBoundary>
+      )}
       {mounted && <DeferredCookieBanner />}
       {/* #5159 (review-fund 5): de to stacking-gates — cookie-banneret og "anonym
           paa forsiden" — ligger inde i banneret selv, ikke her. App er roden, og

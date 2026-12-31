@@ -65,7 +65,8 @@ vi.mock("../../src/lib/supabase", () => ({
   },
 }));
 
-type Report = (metric: { name: string; value: number; rating?: string }) => void;
+type ShiftEntry = { value: number; startTime: number };
+type Report = (metric: { name: string; value: number; rating?: string; entries?: ShiftEntry[] }) => void;
 const callbacks: Record<string, Report[]> = {};
 const register = (name: string) => (cb: Report) => {
   (callbacks[name] ||= []).push(cb);
@@ -78,8 +79,8 @@ vi.mock("web-vitals", () => ({
   onTTFB: register("TTFB"),
 }));
 
-const fire = (name: string, value: number) => {
-  for (const cb of callbacks[name] ?? []) cb({ name, value, rating: "good" });
+const fire = (name: string, value: number, entries?: ShiftEntry[]) => {
+  for (const cb of callbacks[name] ?? []) cb({ name, value, rating: "good", entries });
 };
 
 // Hver prøve genindlæser consent.jsx, og hver indlæsning åbner sin egen kanal.
@@ -107,13 +108,27 @@ type ConsentModule = {
 
 // Samtykket læses ved modulindlæsning, så localStorage sættes før importen.
 // stored = null: brug det, der allerede står (en genindlæsning af fanen).
-async function loadApp(stored: Record<string, unknown> | null) {
+async function loadApp(stored: Record<string, unknown> | null, initialPath = "/") {
   if (stored) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
   vi.resetModules();
   vi.stubEnv("PROD", true);
   vi.stubEnv("VITE_POSTHOG_KEY", "phc_test");
   const consent = (await import("../../src/lib/consent.jsx")) as unknown as ConsentModule;
   const WebVitalsIntegration = (await import("../../src/lib/webVitalsIntegration.jsx")).default as ComponentType;
+  const { Link, MemoryRouter, useNavigate } = await import("react-router");
+  const { default: WebVitalsRouteTracker } = await import("../../src/components/routing/WebVitalsRouteTracker.tsx");
+  function NavigateAndConsent() {
+    const navigate = useNavigate();
+    const { saveConsent } = consent.useConsent();
+    return (
+      <>
+        <Link to="/planning?view=week#top">planning tab</Link>
+        <Link to="/planning/workbench">workbench</Link>
+        <button type="button" onClick={() => void navigate(-1)}>back</button>
+        <button type="button" onClick={() => void saveConsent({ analytics: true })}>accept</button>
+      </>
+    );
+  }
   function WithdrawAndMeasure() {
     const { rejectAll, saveConsent } = consent.useConsent();
     return (
@@ -135,10 +150,14 @@ async function loadApp(stored: Record<string, unknown> | null) {
     );
   }
   return render(
-    <consent.ConsentProvider>
-      <WebVitalsIntegration />
-      <WithdrawAndMeasure />
-    </consent.ConsentProvider>,
+    <MemoryRouter initialEntries={[initialPath]}>
+      <consent.ConsentProvider>
+        <WebVitalsRouteTracker />
+        <WebVitalsIntegration />
+        <WithdrawAndMeasure />
+        <NavigateAndConsent />
+      </consent.ConsentProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -162,6 +181,31 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
   afterEach(() => {
     vi.useRealTimers();
     for (const channel of openChannels.splice(0)) channel.close();
+  });
+
+  it("husker routerens sideskift før samtykke, også efter tilbage", async () => {
+    const fetchSpy = vi.fn((_url: string, _init: RequestInit) => Promise.resolve(new Response("{}")));
+    vi.stubGlobal("fetch", fetchSpy);
+    const clock = vi.spyOn(performance, "now").mockReturnValue(10);
+    await loadApp({ version: 1, analytics: false }, "/planning");
+
+    clock.mockReturnValue(20);
+    await act(async () => { fireEvent.click(screen.getByRole("link", { name: "planning tab" })); });
+    clock.mockReturnValue(30);
+    await act(async () => { fireEvent.click(screen.getByRole("link", { name: "workbench" })); });
+    clock.mockReturnValue(50);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "back" })); });
+    expect(Object.keys(callbacks)).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    clock.mockReturnValue(60);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "accept" })); });
+    expect(callbacks.CLS).toHaveLength(1);
+    fire("CLS", 0.22, [{ value: 0.2, startTime: 35 }, { value: 0.02, startTime: 55 }]);
+    fire("CLS", 0.1, [{ value: 0.1, startTime: 55 }]);
+    fire("CLS", 0.1, [{ value: 0.1, startTime: 25 }]);
+    expect(fetchSpy.mock.calls.map(([, init]) => JSON.parse(String(init.body)).properties.shift_route))
+      .toEqual(["/planning/workbench", "/planning", "/planning"]);
   });
 
   it("sender med samtykke og intet efter tilbagetrækning, heller ikke i samme handler eller med et ja i localStorage", async () => {
