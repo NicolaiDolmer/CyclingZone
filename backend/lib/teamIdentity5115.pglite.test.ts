@@ -224,7 +224,7 @@ test("routes: closed while team_identity_5115 is 'off', only testers on 'beta', 
   await flip("beta");
   assert.equal((await call("PUT", "/my/identity", { livery: LOOK })).status, 403);
   beta = true;
-  assert.equal((await call("PUT", "/my/identity", { livery: LOOK, team_country: "DK" })).status, 200);
+  assert.equal((await call("PUT", "/my/identity", { version: 0, livery: LOOK, team_country: "DK" })).status, 200);
   beta = false;
   await flip("on");
   assert.deepEqual((await call("GET", "/identities")).json, { enabled: true, teams: [{ team_id: MY_TEAM, livery: LOOK, country: "DK" }] });
@@ -233,12 +233,16 @@ test("routes: closed while team_identity_5115 is 'off', only testers on 'beta', 
   await db.exec(`INSERT INTO sponsor_contracts VALUES (1, '${MY_TEAM}', 'Old Sponsor', 'expired'), (2, '${MY_TEAM}', 'Alta Cycles', 'active'),
     (3, '${MY_TEAM}', 'Next Sponsor', 'pending'), (4, '${OTHER_TEAM}', 'Meridian Bank', 'active')`);
   assert.deepEqual((await call("GET", "/my/identity")).json.sponsors, { chest: "Alta Cycles", sleeve: "Alta Cycles" });
-  const bad = await call("PUT", "/my/identity", { livery: { ...LOOK, mark: "shield" } });
+  const bad = await call("PUT", "/my/identity", { version: 1, livery: { ...LOOK, mark: "shield" } });
   assert.deepEqual([bad.status, bad.code, bad.json.field], [400, "team_identity_invalid", "livery.mark"]);
+  for (const version of [undefined, null, "1"]) {
+    const old = await call("PUT", "/my/identity", { version, livery: LOOK });
+    assert.deepEqual([old.status, old.code, old.json.field], [400, "team_identity_invalid", "version"]);
+  }
   user = AI;
-  assert.deepEqual([(await call("PUT", "/my/identity", { livery: LOOK })).status, (await call("GET", "/my/identity")).status], [404, 404]);
+  assert.deepEqual([(await call("PUT", "/my/identity", { version: 0, livery: LOOK })).status, (await call("GET", "/my/identity")).status], [404, 404]);
   assert.deepEqual(errors, []);
   await db.exec("ALTER TABLE teams RENAME TO teams_gone");
-  assert.equal((await call("PUT", "/my/identity", { livery: LOOK })).code, "team_identity_save_failed");
+  assert.equal((await call("PUT", "/my/identity", { version: 1, livery: LOOK })).code, "team_identity_save_failed");
   assert.equal(errors.length, 1);
 });

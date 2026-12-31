@@ -54,6 +54,10 @@ export function createTeamIdentityRouter({ supabase, requireAuth, isViewerBetaTe
   router.put("/my/identity", requireAuth, writeLimiter, async (req, res) => {
     try {
       if (!(await enabledFor(req))) return unavailable(res);
+      // Without the version the player was looking at, an old tab could write over a newer choice.
+      if (!Number.isInteger(req.body?.version)) {
+        return res.status(400).json({ error: "Invalid choice", errorCode: "team_identity_invalid", field: "version" });
+      }
       const result = await saveOwnTeamIdentity(supabase, { userId: (req as AuthedRequest).user.id, input: req.body });
       if (result.ok) return res.json({ identity: result.identity });
       if (result.reason === "no_team") return noTeam(res);
