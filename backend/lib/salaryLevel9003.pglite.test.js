@@ -284,3 +284,22 @@ test("#9003: missing or invalid level1 leaves wages intact, alarms and still pub
     assert.equal(after.salary, 417);
   }
 });
+
+test("#9003: a failed read of the wage key releases the day, and the next hour writes the wage basis", async (t) => {
+  const db = await setup(t);
+  const original = pgSupabase(db);
+  const failing = { ...original, from(table) {
+    const query = original.from(table);
+    if (table !== "app_config") return query;
+    return { ...query, select: (...columns) => ({ eq: (column, key) => key === "rider_production_value_model"
+      ? { maybeSingle: async () => ({ data: null, error: { message: "timeout" } }) }
+      : original.from(table).select(...columns).eq(column, key) }) };
+  } };
+  const first = await swept(db, SUNDAY, { supabase: failing, log() {}, captureExceptionFn() {} });
+  assert.deepEqual([first.ran, first.skipped, first.claimReleased], [false, "value_refresh_failed", true]);
+  const read = () => one(db, "SELECT base_value, current_production_value FROM riders WHERE id = $1", [FIRST]);
+  assert.equal((await read()).current_production_value, 1);
+  const second = await swept(db, "2026-06-21T19:00:00Z");
+  assert.equal(second.ran, true);
+  assert.ok((await read()).current_production_value > 1);
+});

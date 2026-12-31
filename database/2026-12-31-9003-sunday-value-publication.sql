@@ -54,6 +54,11 @@ BEGIN
     RETURN NULL;
   END IF;
 
+  -- Same lock order as the other multi-rider writers, so a trade can't deadlock with this.
+  PERFORM 1 FROM public.riders
+    WHERE id IN (SELECT (entry ->> 'id')::uuid FROM jsonb_array_elements(p_updates) AS updates(entry))
+    ORDER BY id FOR UPDATE;
+
   MERGE INTO public.riders AS rider
   USING (
     SELECT patch.id, patch.primary_type, patch.secondary_type, patch.base_value,
@@ -80,7 +85,7 @@ BEGIN
   END IF;
 
   UPDATE public.rider_value_sunday_log
-    SET completed_at = p_now, scanned = p_scanned, changed = jsonb_array_length(p_updates),
+    SET completed_at = clock_timestamp(), scanned = p_scanned, changed = jsonb_array_length(p_updates),
         written = written_count, price_model = p_price_model, wage_model = p_wage_model
     WHERE run_date = p_run_date;
   RETURN written_count;

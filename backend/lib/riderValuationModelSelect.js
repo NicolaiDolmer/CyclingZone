@@ -357,11 +357,12 @@ async function readModelIdStrict(supabase, key, allowed) {
   const { data, error } = await supabase
     .from("app_config").select("value").eq("key", key).maybeSingle();
   if (error) {
-    throw new Error(
+    // retryable: søndagskørslen må ikke lukke dagen uden løngrundlag efter en kort læsefejl.
+    throw Object.assign(new Error(
       `valuation-model: kunne ikke laese app_config.${key} (${error.message}). `
       + "Koerslen stoppes: at skrive hele populationen med en gaettet model er "
       + "farligere end at vente til naeste forsoeg."
-    );
+    ), { retryable: true });
   }
   return data == null ? DEFAULT_VALUATION_MODEL_ID : requireModelId(data.value, allowed, key);
 }

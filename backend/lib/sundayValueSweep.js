@@ -280,7 +280,10 @@ export async function runSundayValueSweep({
     return { ran: false, skipped: "value_refresh_failed", runDate, claimReleased };
   }
 
-  if (written === null) return { ran: false, skipped: "claim_lost", runDate };
+  if (written === null) {
+    log(`sunday-value-sweep skrev intet (${runDate}): en anden kørsel har overtaget`);
+    return { ran: false, skipped: "claim_lost", runDate };
+  }
   const { updates: _updates, before: _before, dryRun: _dryRun, ...result } = prepared;
   const valueRefresh = { ...result, written };
   const phase = { step: prepared.typefree ? phaseStep : null, advanced: prepared.typefree === true };

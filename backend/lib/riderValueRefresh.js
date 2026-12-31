@@ -215,7 +215,8 @@ export async function refreshChangedRiderValues(supabase, { baseline, youthBasel
     try {
       pm = await loadProductionValueModelStrict(supabase);
     } catch (error) {
-      if (!onProductionModelError) throw error;
+      // En læsefejl går over: hele kørslen prøves igen næste time, som før #9003.
+      if (!onProductionModelError || error?.retryable) throw error;
       onProductionModelError(error);
       freezeProductionValue = true;
       productionSkipped = true;
