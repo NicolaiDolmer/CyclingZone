@@ -7,11 +7,17 @@
 import { routeFromStageProfileRow } from "./engine/v4/adapters/routeAdapter.ts";
 import { splitAtFinalKm7383 } from "./engine/v4/adapters/finalKmBoundary7383.ts";
 import type { RouteV2 } from "./engine/v4/types.ts";
+import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
 import { applyRouteProfileHills } from "./routeProfileHillsFlag.js";
 import { STAGE_PLAN_FINAL_KM, isTimeTrialProfile } from "./stagePlan.ts";
 import { stagePlanRouteFromV4 } from "./stagePlanEngine.ts";
 
 export const CHOOSE_WHEN_7417_FLAG_KEY = "choose_when_7417";
+
+/** Er kontakten taendt for seeren? Staar her ved noeglen, saa katalog-proeven (#5259) kan foelge den. */
+export async function chooseWhen7417Open({ supabase, isBetaTester }: { supabase: unknown; isBetaTester: () => Promise<boolean> }): Promise<boolean> {
+  return evaluateFlagStage(await readFlagStage(supabase, CHOOSE_WHEN_7417_FLAG_KEY), { isBetaTester: await isBetaTester() });
+}
 
 /**
  * Et sted i planen og den kilometer, motoren skifter ved. `in_finale`: opgaverne skifter foerst i finalen, men

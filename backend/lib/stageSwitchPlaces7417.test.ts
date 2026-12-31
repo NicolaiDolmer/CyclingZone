@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { advanceStagePlan, createStagePlanRuntime, STAGE_PLAN_ORDER_KIND } from "./stagePlanEngine.ts";
-import { loadSwitchPlaces7417, switchPlaces7417, type SwitchPlace7417 } from "./stageSwitchPlaces7417.ts";
+import { chooseWhen7417Open, loadSwitchPlaces7417, switchPlaces7417, type SwitchPlace7417 } from "./stageSwitchPlaces7417.ts";
 import { splitAtFinalKm7383 } from "./engine/v4/adapters/finalKmBoundary7383.ts";
 import type { EngineState, Entrant, RouteV2, Segment } from "./engine/v4/types.ts";
 
@@ -86,4 +86,14 @@ test("#7417: ruten er den, loebet koeres paa: bakkerne fra hoejdeprofilen saette
   const places = await loadSwitchPlaces7417({ supabase: db as never, race: { id: "r9" }, rulesRevision: "s5_profiles_v3", open: async () => true, hills: hills as never });
   assert.deepEqual(seen, ["r9", "s5_profiles_v3"]);
   assert.deepEqual(places, { 1: [{ at: "kom", kom_index: 0, km: 66 }, { at: "final_km", km: 160 }] });
+});
+
+test("#7417: kontakten er slukket uden vaerdi, aaben for testere i beta og for alle som taendt", async () => {
+  const open = (value: unknown, tester: boolean) => {
+    const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: value === undefined ? null : { value }, error: null }) };
+    return chooseWhen7417Open({ supabase: { from: () => chain }, isBetaTester: async () => tester });
+  };
+  assert.deepEqual([await open(undefined, true), await open("off", true)], [false, false]);
+  assert.deepEqual([await open("beta", false), await open("beta", true)], [false, true]);
+  assert.equal(await open("on", false), true);
 });
