@@ -583,6 +583,37 @@ const CAUSE_TIMELINE = [
 ];
 const TEAMS = new Map([["team-a", "Hold A"], ["team-b", "Hold B"]]);
 
+test("#6912: the film and stage story explain who kept the gap under control", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { IntlMessageFormat } = await import("intl-messageformat");
+  const held = (km, params) => ({ km, type: "breakaway_hold_6912", params: { group_id: "breakaway-0", ...params } });
+  const outcome = CAUSE_TIMELINE[5];
+  const options = { riderNameById: riderNameByIdFixture(), teamNameById: TEAMS };
+  const film = (events) => buildFilmTimeline({ events, distanceKm: 160 }).feedEvents;
+  const prior = CAUSE_TIMELINE.slice(0, 5);
+  const explanations = (events) => events.filter((event) => event.type === "breakaway_cause").map((event) => describeEvent(event, options));
+  const expected = {
+    en: ["Hold A keeps the gap to the break under control.", "Hold A and Hold B keep the gap to the break under control.", "No team has riders left to control the break."],
+    da: ["Hold A holder styr på afstanden til udbruddet.", "Hold A og Hold B holder styr på afstanden til udbruddet.", "Intet hold har ryttere tilbage til at holde styr på udbruddet."],
+  };
+  for (const { history, index } of [
+    { history: [held(80, { team_id: "team-a" }), held(90, { reason: "no_team" })], index: 0 },
+    { history: [held(80, { team_id: "team-a" }), held(90, { team_id: "team-b" }), held(95, { reason: "no_team" })], index: 1 },
+  ]) {
+    const events = [...prior, ...history, ...CAUSE_TIMELINE.slice(5)];
+    const lines = explanations(film(events));
+    assert.deepEqual(explanations(storyEventsWithCauses([outcome], events)), lines);
+    for (const [lang, words] of Object.entries(expected)) {
+      const { detail: { film: { event: { cause } } } } = JSON.parse(readFileSync(new URL(`../../public/locales/${lang}/races.json`, import.meta.url), "utf8"));
+      const told = lines.flatMap((line) => line?.key.startsWith("cause.distance_")
+        ? [new IntlMessageFormat(cause[line.key.split(".")[1]], lang).format(line.params)]
+        : []);
+      assert.deepEqual(told, [words[index], words[2]]);
+    }
+  }
+  assert.deepEqual(explanations(film(CAUSE_TIMELINE)).map((line) => line?.key), ["cause.unchased", "cause.own_riders_ahead"]);
+});
+
 test("#7730: filmen siger hvorfor jagten ikke naaede det, og motorens melding staar aldrig som sin egen linje", () => {
   const events = CAUSE_TIMELINE.filter((e) => e.type !== "breakaway_unchased" && e.type !== "own_riders_ahead");
   const at = events.findIndex((e) => e.type === "breakaway_survived");

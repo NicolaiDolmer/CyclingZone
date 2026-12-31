@@ -18,7 +18,8 @@
     "reacts": "Reagerer, hvis udbruddet truer {name}s klassement.",
     "reactsNoLeader": "Reagerer, hvis udbruddet truer dit klassement.",
     "reactsOneDay": "Holdet vurderer selv, hvornår det skal jage efter sejren.",
-    "mountainChase": "Dine hjælpere kører forrest og henter ind på udbruddet. Det koster dem kræfter, også i morgen.",
+    "mountainChase": "Dine hjælpere kører forrest og holder hullet lille. Udbruddet bliver hentet sent, hvis kræfterne rækker. Det koster dem kræfter, også i morgen.",
+    "mountainChaseOneDay": "Dine hjælpere kører forrest og henter ind på udbruddet. Det koster dem kræfter, også i morgen.",
     "mountainNeutral": "Holdet vurderer selv, hvornår det skal jage for {name}s klassement og for etapen.",
     "mountainNeutralNoLeader": "Holdet vurderer selv, hvornår det skal jage for dit klassement og for etapen.",
     "mountainLetGo": "Holdet jager aldrig. Dine hjælpere gemmer kræfterne til {name}."

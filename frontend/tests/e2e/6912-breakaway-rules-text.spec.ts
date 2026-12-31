@@ -1,5 +1,4 @@
-// #6912 (ejer 23/12, forslag B): under "Jagter vi udbruddet?" siger hvert valg på en bjergetape, hvad det
-// gør og koster, men kun når serveren siger, at løbet kører med udbrudsreglerne. Ellers står dagens linjer.
+// #6912: the three road-stage notes follow the server's race rules.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, raceResultsRoute, stabilizePage } from "./fixtures.js";
@@ -10,7 +9,7 @@ const RIDERS = [
   { rider_id: "r2", name: "Rytter To", race_role: "helper", abandoned: false },
 ];
 const TODAY = { Jag: "Ada Pedersen er kaptajn. Holdet kører for at hente udbruddet ind.", "Vurder undervejs": "Reagerer, hvis udbruddet truer Pedersens klassement.", "Overlad det til andre": "Ada Pedersen er kaptajn. Holdet lader det tidlige udbrud gå." };
-const RULES = { Jag: "Dine hjælpere kører forrest og henter ind på udbruddet. Det koster dem kræfter, også i morgen.", "Vurder undervejs": "Holdet vurderer selv, hvornår det skal jage for Pedersens klassement og for etapen.", "Overlad det til andre": "Holdet jager aldrig. Dine hjælpere gemmer kræfterne til Pedersen." };
+const RULES = { Jag: "Dine hjælpere kører forrest og holder hullet lille. Udbruddet bliver hentet sent, hvis kræfterne rækker. Det koster dem kræfter, også i morgen.", "Vurder undervejs": "Holdet vurderer selv, hvornår det skal jage for Pedersens klassement og for etapen.", "Overlad det til andre": "Holdet jager aldrig. Dine hjælpere gemmer kræfterne til Pedersen." };
 
 async function expectLines(page: Page, stage: number, mobile: boolean, lines: Record<string, string>) {
   await page.goto(`/races/${RACE}?stage=${stage}&tab=tactics`);
@@ -42,7 +41,7 @@ async function expectStill(page: Page) {
   }
 }
 
-test("holdets tre valg forklarer reglerne på bjerg, og kun i et løb der kører med dem", async ({ page }, testInfo) => {
+test("holdets tre valg forklarer reglerne på linjeetaper i et løb der kører med dem", async ({ page }, testInfo) => {
   const mobile = testInfo.project.use.hasTouch === true;
   let rules = true;
   let riders = RIDERS;
@@ -72,8 +71,9 @@ test("holdets tre valg forklarer reglerne på bjerg, og kun i et løb der kører
 
   await expectLines(page, 2, mobile, RULES);
   if (!mobile) await expectStill(page);
-  await expectLines(page, 1, mobile, TODAY);
+  await expectLines(page, 1, mobile, RULES);
   rules = false;
+  await expectLines(page, 1, mobile, TODAY);
   await expectLines(page, 2, mobile, TODAY);
 
   // Uden en kaptajn siger siden det stadig under Jag og Overlad.
