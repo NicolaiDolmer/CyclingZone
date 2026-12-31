@@ -342,7 +342,7 @@ import { loadTacticsStageCapability7864, writeTacticsStages7864, roleSnapshot786
 import { fillRaceTactics7864 } from "../lib/raceTacticsBulk7864.js";
 import { prepareOrdersWithRoles9993, writeTacticsPlan9993 } from "../lib/tacticsPlanSave9993.ts";
 import { isStagePlanEnabled, loadLongAttack7884Places, loadStagePlanContext, longAttack7884OpenForRaceApi, orderHasStagePlan, stagePlanRevisionOk } from "../lib/stagePlanApi.js"; // #7003, #8828
-import { CHOOSE_WHEN_7417_FLAG_KEY, loadSwitchPlaces7417 } from "../lib/stageSwitchPlaces7417.ts"; // #7417
+import { loadSwitchPlaces7417 } from "../lib/stageSwitchPlaces7417.ts"; // #7417
 import { surfaceRulesRevision } from "../lib/raceEngineRulesRevision.ts"; // #7417
 import { loadAbandonedRiderIds } from "../lib/raceIncidents.js"; // #9993
 import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #7855
@@ -7079,7 +7079,7 @@ router.get("/races/:raceId/team-orders", requireAuth, async (req, res) => {
       // #7417: "Vaelg hvornaar": stederne, hvor motoren skifter opgave, pr. etape. Slukket, eller kan de ikke hentes: false.
       choose_when_7417: stagePlanRevisionOk(race) && await loadSwitchPlaces7417({
         supabase, race, rulesRevision: surfaceRulesRevision({ race, storedRevision: race.engine_rules_revision }), onError: captureException,
-        open: async () => evaluateFlagStage(await readFlagStage(supabase, CHOOSE_WHEN_7417_FLAG_KEY), { isBetaTester: (await isViewerBetaTester(req)) === true }),
+        open: async () => evaluateFlagStage(await readFlagStage(supabase, "choose_when_7417"), { isBetaTester: (await isViewerBetaTester(req)) === true }),
       }),
       // #6912: loebet koerer med udbrudsreglerne, saa fladen forklarer holdets tre valg paa bjerg. Kun en boolean.
       breakaway_hold_6912: stagePlanRevisionOk(race) && await breakawayHold6912OpenForRace({ supabase, race }),

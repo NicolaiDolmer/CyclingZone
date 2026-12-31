@@ -11,8 +11,6 @@ import { applyRouteProfileHills } from "./routeProfileHillsFlag.js";
 import { STAGE_PLAN_FINAL_KM, isTimeTrialProfile } from "./stagePlan.ts";
 import { stagePlanRouteFromV4 } from "./stagePlanEngine.ts";
 
-export const CHOOSE_WHEN_7417_FLAG_KEY = "choose_when_7417";
-
 /**
  * Et sted i planen og den kilometer, motoren skifter ved. `in_finale`: opgaverne skifter foerst i finalen, men
  * holdarbejde (tempo, hold lederen fremme) allerede ved `work_km`, hvor det sidste stykke begynder.

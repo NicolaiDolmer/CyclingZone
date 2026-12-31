@@ -24,7 +24,7 @@ function fixture({stage='on',flagError=null,raceError=null,markerError=null,mark
  const race={id:'race',status:'scheduled',stages:1,stages_completed:0};
  const supabase={from(table:string){reads.push(table);return chain(table==='races'?{data:race,error:raceError}:table==='app_config'?{data:stage===undefined?null:{value:stage},error:flagError}:{data:markerData,error:markerError},table==='app_config'&&throwFlag);},async rpc(){writes.push('rpc');return {data:{applied:[1],preserved:[],locked:[]},error:null};}};
  const ctx={rawRoleByRider:new Map([['rider','captain']]),rawOverrides:[],stage_count:1,stages_completed:0,race_completed:false,teamRiderIds:new Set(['rider']),baseRoleByRider:new Map([['rider','captain']]),abandonedRiderIds:new Set(),overrides:[],timeLockedStages:new Set(),stage_versions:{1:'empty'},scheduleByStage:new Map(),profileTypeByStage:new Map(),orders:[{stage_number:1,breakaway_stance:'neutral',riders:[]}],default_order:{breakaway_stance:'neutral',riders:[]}};
- const deps={...transport,takeIfCaptainDropped5574,anyOwnRace5574,ifCaptainDropped5574Open:async()=>false,helperIfCaptainDropped5574Rule:{openForRace:async()=>false},captainBunchSprint9895Rule:{openForRace:async()=>false},takeStayInBunch7884,anyStayInBunch7884,stayInBunch7884Open:async()=>false,ownLateAttack7884OpenForRace:async()=>false,loadOwnLateAttackStages7884:async()=>[],supabase,Date:FixedDate,captureException:(e:unknown)=>captured.push(e),getStageRolesContext:async()=>ctx,getTeamOrdersContext:async()=>ctx,
+ const deps={...transport,takeIfCaptainDropped5574,anyOwnRace5574,ifCaptainDropped5574Open:async()=>false,helperIfCaptainDropped5574Rule:{openForRace:async()=>false},captainBunchSprint9895Rule:{openForRace:async()=>false},loadSwitchPlaces7417:async()=>false,surfaceRulesRevision:()=>'s5_profiles_v3',takeStayInBunch7884,anyStayInBunch7884,stayInBunch7884Open:async()=>false,ownLateAttack7884OpenForRace:async()=>false,loadOwnLateAttackStages7884:async()=>[],supabase,Date:FixedDate,captureException:(e:unknown)=>captured.push(e),getStageRolesContext:async()=>ctx,getTeamOrdersContext:async()=>ctx,
   resolveWriteScope:()=>({ok:true,stages:[1],overrides:[]}),validateStageRoleOverrides:()=>({ok:true}),raceAllowsCoCaptain:()=>false,
   saveStageRoleOverrides:async()=>{writes.push('legacy-roles');},saveTeamOrder:async()=>{writes.push('legacy-orders');return ctx.default_order;},
   loadStageRoleRows:async()=>[],loadAbandonedRiderIds:async()=>new Set(['out']),loadStageRoleByRider:async()=>ctx.baseRoleByRider,orderHasStagePlan:()=>false,stagePlanRevisionOk:()=>false,validateTeamOrder:(args:any)=>{validated.push(args);return {ok:true};},normalizeTeamOrder:()=>ctx.default_order,
@@ -92,6 +92,14 @@ test('#6912 GET team-orders siger, om loebet koerer med udbrudsreglerne, og spoe
   breakawayHold6912OpenForRace:async({race}:{race:{id:string}})=>{asked.push(race.id);return open;}})).body.breakaway_hold_6912;
  assert.equal(await get(true,true),true);assert.equal(await get(true,false),false);assert.deepEqual(asked,['race','race']);
  assert.equal(await get(false,true),false);assert.equal(asked.length,2,'en aeldre revision koerer aldrig med reglerne');
+});
+
+test('#7417 GET team-orders sender stederne til Vælg hvornår, og spoerger kun under s5_profiles_v3',async()=>{
+ const asked:string[]=[],places={1:[{at:'final_km',km:150}]};
+ const get=async(revisionOk:boolean)=>(await fixture().invoke('get','/races/:raceId/team-orders',{
+  stagePlanRevisionOk:()=>revisionOk,isStagePlanEnabled:async()=>true,jerseyHunt7855OpenForRace:async()=>false,longAttack7884OpenForRaceApi:async()=>false,breakawayHold6912OpenForRace:async()=>false,
+  loadSwitchPlaces7417:async({race}:{race:{id:string}})=>{asked.push(race.id);return places;}})).body.choose_when_7417;
+ assert.deepEqual(await get(true),places);assert.equal(await get(false),false);assert.deepEqual(asked,['race'],'en aeldre revision faar ingen steder');
 });
 
 test('#5574 #9895 GET team-orders siger, om loebet koerer med de to regler, hver for sig og kun under s5_profiles_v3',async()=>{

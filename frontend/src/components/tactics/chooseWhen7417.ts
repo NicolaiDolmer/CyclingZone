@@ -3,7 +3,7 @@
 // slutte ved en hvilken som helst stigning. Planen gemmes som før (etapeplanens led), så motoren og serverens
 // kontrol er uændrede. Rører man ikke knappen, er planen præcis den samme.
 import {
-  SEGMENT_WORK_TASKS, TERMINAL_TASKS, triggerKm, validateStagePlanLegs,
+  SEGMENT_WORK_TASKS, TERMINAL_TASKS, legHuntTask, triggerKm, validateStagePlanLegs,
   type StagePlanLeg, type StagePlanRole, type StagePlanRoute, type StagePlanTask, type StagePlanTrigger,
 } from "../race/StagePlanModel.ts";
 import { droppedLeg, partChoices, routeParts, type RoutePart, type RoutePartLabel } from "./tacticsV6cModel.ts";
@@ -153,6 +153,10 @@ export function samePlan(a: readonly StagePlanLeg[], b: readonly StagePlanLeg[])
   return a.length === b.length && a.every((leg, i) => leg.task === b[i].task && leg.hunt === b[i].hunt && place(leg) === place(b[i]));
 }
 
+/** En jagt på point bliver kørt, også når den deler skift med den næste opgave og ikke står i felterne. Den må ikke forsvinde i stilhed. */
+const losesHunt = (next: readonly StagePlanLeg[], before: readonly StagePlanLeg[]): boolean =>
+  before.some((leg) => legHuntTask(leg) !== null && !next.some((n) => legHuntTask(n) === legHuntTask(leg)));
+
 /** Lad felt nummer `boundary` slutte et andet sted. Opgaverne følger felterne. null = stedet ligger før feltets begyndelse eller efter det næste gemte skift. */
 export function changeWhen(legs: readonly StagePlanLeg[], boundary: number, key: string, role: StagePlanRole, route: WhenRoute, wanted: WantedWhen | null = null): WhenChange | null {
   const options = knownPlaces(route), now = boundariesOf(legs, route, wanted), to = options.find((o) => o.key === key && o.sure);
@@ -180,5 +184,5 @@ export function changeWhen(legs: readonly StagePlanLeg[], boundary: number, key:
   });
   const dropped = droppedLeg(legs);
   if (dropped) out.push(dropped);
-  return { legs: out, wanted: next.map((o) => o.key), error: validateStagePlanLegs(out, role, route) ?? (skipsMore7417(out, legs, route) ? NO_ROOM : null) };
+  return { legs: out, wanted: next.map((o) => o.key), error: validateStagePlanLegs(out, role, route) ?? (skipsMore7417(out, legs, route) || losesHunt(out, legs) ? NO_ROOM : null) };
 }

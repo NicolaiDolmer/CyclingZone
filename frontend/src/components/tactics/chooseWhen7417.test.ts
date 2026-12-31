@@ -350,3 +350,14 @@ test("#7417: siden kender de gemte opgaver, motoren aldrig når til, og skift, d
   assert.equal(switchesInFinale7417([{ task: "stay_sheltered" }, { task: "attack", from: FINAL }], late), true);
   assert.equal(switchesInFinale7417([{ task: "stay_sheltered" }, { task: "tempo", from: FINAL }], late), false);
 });
+
+// Codex P1 på #10101: to toppe i samme grusstykke er ét sted, men en jagt på point mellem dem bliver kørt.
+test("#7417: et nyt skift sletter aldrig en jagt på point, der deler skift med den næste opgave", () => {
+  const route = withSwitchPlaces7417({ distance_km: 184, profile_type: "gravel", jersey_hunt_7855: true, sprints: [{ index: 0, km: 91, name: null }], climbs: [{ index: 0, km: 60, name: "Nul", category: "4" }, { index: 1, km: 90, name: "Første", category: "4" }, { index: 2, km: 92, name: "Anden", category: "3" }] } as StagePlanRoute,
+    { 1: [{ at: "kom", kom_index: 0, km: 60 }, { at: "kom", kom_index: 1, km: 93.9 }, { at: "kom", kom_index: 2, km: 93.9 }, { at: "final_km", km: 174 }] }, 1);
+  const saved: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "hunt_points", from: kom(1) }, { task: "tempo", from: kom(2) }];
+  for (const key of ["kom:0", "final_km"]) assert.equal(changeWhen(saved, 0, key, "helper", route)!.error, NO_ROOM, key);
+  const own: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "hunt_points", from: kom(0) }, { task: "tempo", from: FINAL }];
+  assert.deepEqual(changeWhen(own, 1, "kom:2", "helper", route)!.legs.map((l) => l.task), ["stay_sheltered", "hunt_points", "tempo"], "en jagt i sit eget felt følger med som før");
+  assert.notEqual(changeWhen(own, 1, "kom:2", "helper", route)!.error, NO_ROOM);
+});
