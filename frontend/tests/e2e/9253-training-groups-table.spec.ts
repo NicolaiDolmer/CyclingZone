@@ -37,7 +37,7 @@ export const GROUPS = (): Group[] => [
   { id: "g-empty", name: "Unge", programKey: null, days: week("rest"), members: [] },
 ];
 
-export async function openGroups(page: Page, { groups: seed = [] as Group[], lang = "en", dark = false, on = true } = {}) {
+export async function openGroups(page: Page, { groups: seed = [] as Group[], lang = "en", dark = false, on = true, known = on } = {}) {
   let groups = seed;
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = [];
   await stabilizePage(page);
@@ -66,12 +66,14 @@ export async function openGroups(page: Page, { groups: seed = [] as Group[], lan
     return json(route, { ok: true, groups });
   });
   await login(page);
+  // Enheden husker, at kontakten er tændt, som ved andet besøg.
+  if (known) await page.addInitScript(() => localStorage.setItem("cz-table-standard:training_groups", "1"));
   await page.addInitScript(([l, d]) => {
     window.localStorage.setItem("cz_lang", l);
     if (d) window.localStorage.setItem("cz-theme", "dark");
   }, [lang, dark ? "1" : ""]);
   await page.goto("/training?tab=groups");
-  if (!on) { await expect(page.getByTestId("groups-v2")).toBeVisible(); return writes; }
+  if (!on || !known) { await expect(page.getByTestId("groups-v2")).toBeVisible(); return writes; }
   await expect(page.locator('[data-table-engine="standard"]')).toBeVisible();
   await expect(page.getByTestId("groups-v2-rider")).toHaveCount(squad.length);
   return writes;
@@ -118,6 +120,30 @@ test("slukket kontakt: den gamle visning, uden tabellen", async ({ page }) => {
   await openGroups(page, { on: false });
   await expect(page.locator('[data-table-engine="standard"]')).toHaveCount(0);
   await expect(page.getByText("Make your first group")).toBeVisible();
+});
+
+test("første besøg efter tænding: listen skifter ikke, mens den kan ses; næste gang er det tabellen", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/StandardDataTable[^/]*\.js/, async (route) => { await held; await route.continue(); });
+  await openGroups(page, { known: false });
+  await expect(page.getByText("Make your first group")).toBeVisible();
+  const loaded = page.waitForResponse(/StandardDataTable[^/]*\.js/);
+  release();
+  await loaded;
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-table-engine="standard"]')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('[data-table-engine="standard"]')).toBeVisible();
+});
+
+test("computer: kolonnerne kan skjules og sættes tilbage fra titellinjen", async ({ page }, info) => {
+  test.skip(isPhone(info), "på telefonen kan kolonnerne ikke trækkes");
+  await openGroups(page);
+  await page.getByTestId("table-columns-open").click();
+  await expect(page.getByRole("dialog")).toContainText("Reset to standard");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("navnet åbner profilen, og programmet åbner ugen", async ({ page }) => {
@@ -236,14 +262,14 @@ test("billeder", async ({ page }, info) => {
   test.setTimeout(120_000);
   await page.setViewportSize(isPhone(info) ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   await openGroups(page, { lang: "da", dark: true });
-  await expect(page.getByRole("columnheader")).toHaveText(["Nation", "Rytter", "Type", "Program", "Gruppe"]);
+  await expect(page.getByRole("columnheader")).toHaveText([/^Nation/, /^Rytter/, /^Type/, /^Program/, /^Gruppe/]);
   await shot(page, info, "uden-grupper");
 });
 test("billeder med grupper", async ({ page }, info) => {
   await page.setViewportSize(isPhone(info) ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   await openGroups(page, { lang: "da", dark: true, groups: GROUPS() });
   // Som på tegningen: alle fire kolonner ved 390 px, også med holdets længste navne og typer.
-  await expect.soft(page.getByRole("columnheader")).toHaveText(["Nation", "Rytter", "Type", "Program", "Gruppe"]);
+  await expect.soft(page.getByRole("columnheader")).toHaveText([/^Nation/, /^Rytter/, /^Type/, /^Program/, /^Gruppe/]);
   await shot(page, info, "med-grupper");
   await page.setViewportSize(isPhone(info) ? { width: 320, height: 640 } : { width: 1024, height: 768 });
   await page.reload();

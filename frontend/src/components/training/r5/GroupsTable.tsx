@@ -9,6 +9,8 @@ import { useTranslation } from "react-i18next";
 import Button from "../../ui/Button.jsx";
 import { MoreIcon, PlusIcon } from "../../ui/icons/index.jsx";
 import { Menu, MenuItem, MenuTrigger, OverlayButton } from "../../ui/overlay/index.ts";
+import TableTitleBar from "../../ui/TableTitleBar.tsx";
+import type { TitleBarColumns } from "../../ui/tableTitleBar.ts";
 import { EngineDataTable, type StandardTableEngine } from "../../ui/dataTable/EngineDataTable.tsx";
 import type { StandardColumn, StandardSection } from "../../ui/dataTable/StandardDataTable.tsx";
 import type { TableForm } from "../../ui/dataTable/standardStyles.ts";
@@ -87,7 +89,7 @@ export default function GroupsTable({
         // Telefonen: hele feltet er trykfladen, ikke kun bogstaverne.
         return phone ? (
           <span className="relative flex min-h-[43px] flex-col justify-center">
-            <span>{link}</span>
+            <span data-name-line="">{link}</span>
             {/* Er der ikke plads til kolonnen Type, står typen her, så den aldrig mangler. */}
             {fit >= 2 && <span className="text-xs text-cz-2">{typeText(r)}</span>}
           </span>
@@ -209,18 +211,22 @@ export default function GroupsTable({
         tableId: "training_groups",
         frameMin: TABLE_MIN_PX,
         sections,
-        titleBar: () => (
-          <div className="flex items-center justify-between gap-3 px-4 py-2 max-sm:py-3">
+        titleBar: (columnsControl: TitleBarColumns) => (
+          <div className="flex items-center justify-between gap-3 px-4 py-1.5 max-sm:py-3">
             {hasGroups ? <p className="text-xs text-cz-2">{tR5("programR5.ownWins")}</p> : (
               <p className="text-xs text-cz-2">
                 <span className="me-2.5 text-sm font-semibold text-cz-1 max-sm:block">{tR5("programW1.groups.emptyTitle")}</span>
                 {tR5("programW1.groups.emptyBody")}
               </p>
             )}
-            <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap sm:h-8 pointer-coarse:h-auto" disabled={busy} onClick={onNewGroup}
-              iconLeft={<PlusIcon size={13} aria-hidden="true" />} data-testid="groups-v2-new">
-              {tR5("programR5.manage.newGroup")}
-            </Button>
+            <div className="flex shrink-0 items-center gap-2">
+              {/* Kolonner kan trækkes på computeren, så de skal også kunne sættes tilbage (TABLE_STANDARD §7). */}
+              <TableTitleBar page="training_groups" columns={columnsControl} className="min-h-0! border-b-0! p-0! max-sm:hidden" />
+              <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap sm:h-8 pointer-coarse:h-auto" disabled={busy} onClick={onNewGroup}
+                iconLeft={<PlusIcon size={13} aria-hidden="true" />} data-testid="groups-v2-new">
+                {tR5("programR5.manage.newGroup")}
+              </Button>
+            </div>
           </div>
         ),
       }}

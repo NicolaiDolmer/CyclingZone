@@ -352,7 +352,7 @@ function usePhoneFit(frameRef: RefObject<HTMLElement | null>, active: boolean, r
   useLayoutEffect(() => {
     const el = frameRef.current;
     if (!active || !el || step >= PHONE_STEPS.length - 1) return;
-    const broken = () => Array.from(el.querySelectorAll<HTMLElement>("[data-name-stack]")).some((name) => name.offsetHeight > 24);
+    const broken = () => Array.from(el.querySelectorAll<HTMLElement>("[data-name-stack]")).some((name) => (name.querySelector<HTMLElement>("[data-name-line]") ?? name).offsetHeight > 24);
     if (el.scrollWidth > el.clientWidth + 1 || (step === 0 && broken())) setFit({ resetKey, step: step + 1 });
   });
   return PHONE_STEPS[step];
