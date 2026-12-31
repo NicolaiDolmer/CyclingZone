@@ -1,5 +1,5 @@
 {
-  "_note": "Fartloft for kernesiderne (#9021, #9079, #9073 punkt 6). Gate: scripts/perf-budget.mjs (jobbet speed-limits i lighthouse-ci.yml, ved siden af perf-gate). baseline = dag et, ceiling = dagens loft, goal = tallene fra 17/12-2026, som siderne mindst skal tilbage til. Et loft maa kun saenkes (--update; nyt loft = maalt + stoej, vaegten med 0,5 KB); validateBudget afviser et loft over baseline. Profil = Lighthouse' mobilprofil (Moto G Power, Slow 4G, 4x CPU); CPU-bremsen kalibreres mod reference_score, saa forskellige maskiner maaler samme telefon. Data er e2e-mocks; intet kald forlader den lokale server. Dag et er sat forfra 30/12-2026 med ejerens ja (#9021): medianen af tre maalinger af main c14340c813 i CI (runs 52743154866, 52743165365, 52743175966).",
+  "_note": "Fartloft for kernesiderne (#9021, #9079, #9073 punkt 6). Gate: scripts/perf-budget.mjs (jobbet speed-limits i lighthouse-ci.yml, ved siden af perf-gate). baseline = dag et, ceiling = dagens loft, goal = tallene fra 17/12-2026, som siderne mindst skal tilbage til. Et loft maa kun saenkes (--update; nyt loft = maalt + stoej, vaegten med 0,5 KB); validateBudget afviser et loft over baseline. Profil = Lighthouse' mobilprofil (Moto G Power, Slow 4G, 4x CPU); CPU-bremsen kalibreres mod reference_score, saa forskellige maskiner maaler samme telefon. Data er e2e-mocks; intet kald forlader den lokale server. Dag et er sat forfra 30/12-2026 med ejerens ja (#9021): medianen af tre maalinger af main c14340c813 i CI (runs 52743154866, 52743165365, 52743175966). Ryttere: tryk og hop er sat igen 31/12-2026 med ejerens ja, maalt med en fuld side paa 50 ryttere mod en tom liste foer: medianen af tre maalinger af main dead23b1d6 i CI (runs 52950068572, 52950071838, 52950075491).",
   "baseline_measured_at": "2026-12-30",
   "runs": 3,
   "targets": {
@@ -194,14 +194,14 @@
       ],
       "baseline": {
         "lcp_ms": 7980,
-        "inp_ms": 56,
-        "cls": 0.03,
+        "inp_ms": 96,
+        "cls": 0.001,
         "transfer_kb": 800.4
       },
       "ceiling": {
         "lcp_ms": 7980,
-        "inp_ms": 56,
-        "cls": 0.03,
+        "inp_ms": 96,
+        "cls": 0.001,
         "transfer_kb": 800.4
       },
       "goal": {
