@@ -1,0 +1,117 @@
+name: iOS Safari nightly
+
+# Prøver spillet i den rigtige Safari på en simuleret iPhone, hver nat (#10064, ejer-ja 30/12).
+# Playwrights WebKit er ikke Safari, og vores kører på Linux. Denne kan se fejl, kun iPhone har.
+#
+# - Kører ALDRIG på PR'er og er aldrig et krav for at lægge noget ind
+#   (frontend/tests/ios-safari/ios-safari.test.ts holder øje med det).
+# - Kun prøvedata: spillet bygges med adresser på maskinen selv, og ingen hemmeligheder bruges.
+# - Højst én Mac ad gangen (concurrency).
+# - En rød nat skriver en kommentar på #10064. Der oprettes ikke nye sager.
+#
+# Se prøven blive rød: kør den i hånden, og vælg en fejl under "fault".
+
+on:
+  schedule:
+    - cron: '20 2 * * *' # dagligt 02:20 UTC, før de andre natlige tjek
+  workflow_dispatch:
+    inputs:
+      fault:
+        description: Læg en fejl ind med vilje, så prøven skal blive rød
+        type: choice
+        default: none
+        options: [none, all, js-error, overflow, behind-nav, dead-button]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-safari-nightly
+  cancel-in-progress: false
+
+jobs:
+  safari:
+    name: Safari på simuleret iPhone
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            frontend/tests/ios-safari/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install Appium
+        run: npm ci
+        working-directory: frontend/tests/ios-safari
+
+      # Alle adresser peger på prøveserveren på samme maskine.
+      - name: Build frontend with test data addresses
+        run: npm run build
+        env:
+          VITE_E2E: '1'
+          CZ_RELEASE_ASSETS_DISABLE: '1'
+          VITE_API_URL: http://127.0.0.1:4173
+          VITE_SUPABASE_URL: http://127.0.0.1:4173
+          VITE_SUPABASE_ANON_KEY: e2e-anon-key
+          VITE_PUBLIC_APP_URL: http://127.0.0.1:4173
+
+      - name: Check the pages in Safari
+        env:
+          FAULT: ${{ inputs.fault || 'none' }}
+        run: node tests/ios-safari/run.ts --fault "$FAULT"
+
+      - name: Show the result
+        if: always()
+        run: cat test-results/ios-safari/resultat.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload screenshots and log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-safari
+          path: frontend/test-results/ios-safari/
+          retention-days: 7
+
+  # Eget job, så Mac-jobbet, der kører tredjepartskode, aldrig kan skrive på GitHub.
+  comment-on-issue:
+    name: Skriv på sagen efter en rød nat
+    needs: safari
+    if: always() && github.event_name == 'schedule' && needs.safari.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Download result
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ios-safari
+          path: ios-safari
+
+      - name: Comment on the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "Natprøven i Safari var rød. [Se kørslen, billeder og log]($RUN_URL)."
+            echo
+            cat ios-safari/resultat.md 2>/dev/null || echo "Kørslen stoppede, før der var et resultat."
+          } > comment.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/10064/comments" -F body=@comment.md --silent

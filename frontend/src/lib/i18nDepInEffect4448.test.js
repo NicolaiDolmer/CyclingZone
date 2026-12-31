@@ -24,7 +24,7 @@ const SRC = fileURLToPath(new URL("..", import.meta.url));
 
 // Markører for "effekten laver et sideeffekt-kald der ikke må gentages ved
 // sprogskifte". Bevidst konkrete — ikke et generelt forbud mod t i arrays.
-const SIDE_EFFECT_MARKERS = [/\bfetch\(/, /supabase\.channel\(/, /supabase\.from\(/, /authHeaders\(/];
+const SIDE_EFFECT_MARKERS = [/\b(?:fetch|apiFetch)\(/, /supabase\.channel\(/, /supabase\.from\(/, /authHeaders\(/];
 
 function listSourceFiles(dir) {
   const out = [];

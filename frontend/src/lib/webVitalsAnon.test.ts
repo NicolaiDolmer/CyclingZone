@@ -11,6 +11,7 @@ import {
   sendAnonVital,
   type Fetcher,
 } from "./webVitalsAnon.ts";
+import { createVitalRouteHistory } from "./webVitalsRouteHistory.ts";
 
 const NOW = new Date("2026-12-18T10:00:00.000Z");
 const NOW_FIXED = () => new Date("2026-12-18T10:00:00.000Z");
@@ -45,6 +46,63 @@ test("payload bærer kun de tilladte felter og ingen identitet", () => {
 test("ruten er en skabelon: ingen navne, query eller hash", () => {
   const payload = buildAnonVitalPayload({ name: "CLS", value: 0.05 }, { ...base, landingPath: "/teams/jonas-hold?tab=x#y" });
   assert.equal(payload?.properties.route, "/teams/:text");
+});
+
+test("CLS bruger siden ved det største hop, og route beholder startsiden", () => {
+  const routeHistory = createVitalRouteHistory();
+  routeHistory.record("/dashboard", 10);
+  routeHistory.record("/riders/3f2a1b4c-1111-2222-3333-444455556666", 20);
+  routeHistory.record("/teams/ukendt-hold", 30);
+  const options = { ...base, landingPath: "/dashboard", routeHistory };
+  const payload = buildAnonVitalPayload({
+    name: "CLS",
+    value: 0.26,
+    entries: [
+      { value: 0.04, startTime: 19 },
+      { value: 0.2, startTime: 20 },
+      { value: 0.02, startTime: 32 },
+    ],
+  }, options);
+  assert.deepEqual(payload?.properties, {
+    metric: "CLS",
+    value: 0.26,
+    rating: null,
+    route: "/dashboard",
+    shift_route: "/riders/:id",
+    device: "mobile",
+    load: "first_load",
+    $process_person_profile: false,
+    $geoip_disable: true,
+  });
+
+  for (const [startTime, expected] of [[19, "/dashboard"], [32, "/teams/:text"]] as const) {
+    const sample = buildAnonVitalPayload({ name: "CLS", value: 0.04, entries: [{ value: 0.04, startTime }] }, options);
+    assert.equal(sample?.properties.shift_route, expected);
+  }
+});
+
+test("shift_route udelades uden et positivt CLS med kendt rute ved det største hop", () => {
+  const routeHistory = createVitalRouteHistory();
+  routeHistory.record("/dashboard", 10);
+  for (let i = 0; i < 32; i++) {
+    routeHistory.record(i % 2 ? "/planning" : "/planning/workbench", 20 + i);
+  }
+  const options = { ...base, routeHistory };
+  const knownShift = [{ value: 0.01, startTime: 20 }];
+  const sample = buildAnonVitalPayload({ name: "CLS", value: 0.01, entries: knownShift }, options);
+  assert.equal(sample?.properties.shift_route, "/planning/workbench");
+
+  for (const metric of [
+    { name: "CLS", value: 0.11, entries: [{ value: 0.1, startTime: 10 }, ...knownShift] },
+    { name: "CLS", value: 0.01, entries: [{ value: 0.01, startTime: Number.NaN }] },
+    { name: "CLS", value: 0.01, entries: [] },
+    { name: "CLS", value: 0.01 },
+    { name: "CLS", value: 0, entries: knownShift },
+    { name: "LCP", value: 900, entries: knownShift },
+    { name: "INP", value: 80, entries: knownShift },
+  ]) {
+    assert.equal(Object.hasOwn(buildAnonVitalPayload(metric, options)!.properties, "shift_route"), false);
+  }
 });
 
 test("kun LCP, INP og CLS sendes, og ikke uden projektnøgle", () => {
