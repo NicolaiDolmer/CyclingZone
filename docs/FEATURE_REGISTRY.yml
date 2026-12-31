@@ -231,7 +231,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 6912
     verified: 2026-12-23
-    # Fuld note: Slukket. Hjælpere på managerens Jag bliver trætte dagen efter på alle etaper (ejer 30/12). Mangler: film, hjælp og skjul af rytternavne. Kræver ny måling og ejerens ja til de nye tal. Tændes kun sammen med long_attack_7884.
+    # Fuld note: Slukket. Hjælpere, der jager, bliver trætte dagen efter på alle etaper, med og uden ordre (ejer 30/12 og 31/12). Mangler: film, hjælp og skjul af rytternavne. Kræver ny måling og ejerens ja til de nye tal. Tændes kun sammen med long_attack_7884.
     note: "Slukket."
     decision: goer-faerdigt
     decide_by: 2027-01-05

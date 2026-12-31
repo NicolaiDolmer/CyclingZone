@@ -2980,12 +2980,11 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     const owed = new Map([...byRider].map(([id, w]) => [id, Math.max(0, w - ((booked?.plan.chaserWork.get(id) ?? 0) * (booked?.km ?? 0)) / km)]));
     updatedRiders = applyChaseCost(updatedRiders, owed, ctx.route.distance_km > 0 ? clamp(km / ctx.route.distance_km, 0, 1) : 0) ?? updatedRiders;
   }
-  // #6912 (ejer 30/12: "Ja, på alle etaper"): paa bjerg skriver haendelserne kilometrene. Paa de andre etaper staar de her.
-  // Ja'et gaelder hjaelperne: en rytter i fri rolle koerer for sig selv.
+  // #6912 (ejer 30/12: "Ja, på alle etaper", ejer 31/12: "Ja, samme pris"): paa bjerg skriver haendelserne kilometrene. Paa de
+  // andre etaper staar de her, ogsaa for hold, der jager uden ordre. En rytter i fri rolle koerer for sig selv.
   if (late6912 && !rules6912) {
-    const ordered = orderedChase6912(teamOrders);
     const chasedKm = [...workByChaseGroup.values()].map(({ plan, km }) => new Map([...plan.chaserWork].filter(([, w]) => w > 0).map(([id]) => [id, km])));
-    const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [kmAtFront6912, ...chasedKm], maxKm: Math.max(0, ctx.segment.to_km - Math.max(ctx.segment.from_km, formationKm)), onJag: (id) => ctx.entrants[id]?.role !== "free_role" && ordered.has(teamIdOf(ctx.entrants[id]) ?? "") });
+    const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [kmAtFront6912, ...chasedKm], maxKm: Math.max(0, ctx.segment.to_km - Math.max(ctx.segment.from_km, formationKm)), pays: (id) => ctx.entrants[id]?.role !== "free_role" });
     if (jagKm !== state.jag_front_km_6912) state = { ...state, jag_front_km_6912: jagKm };
   }
   // #5955: bremsen er arbejde — de bremsende betaler for de bremsede lad-gaa-km,
@@ -3093,9 +3092,9 @@ function chaseLongAttack7884(entry: EngineState, result: SegmentHookResult, ctx:
   if (!(closed > 0) || !(most > 0)) return result;
   const work = new Map([...crews.values()].flat().map((id) => [id, workOf(id) * (closed / most) * effort]));
   const riders = applyChaseCost(state.riders, work, ctx.route.distance_km > 0 ? clamp(km / ctx.route.distance_km, 0, 1) : 0) ?? state.riders;
-  // Dagen efter: hold paa Jag betaler ogsaa for de km, men kun for dem, de ikke allerede koerte forrest i stykket.
-  const onJag = new Set(jag), left = kmLeft6912({ riderIds: [...crews.values()].flat(), km, before: entry, after: state, events: result.events });
-  const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [left], maxKm: km, onJag: (id) => onJag.has(teamIdOf(ctx.entrants[id]) ?? "") });
+  // Dagen efter: hjaelperne betaler ogsaa for de km, med og uden ordre, men kun for dem, de ikke allerede koerte forrest i stykket.
+  const left = kmLeft6912({ riderIds: [...crews.values()].flat(), km, before: entry, after: state, events: result.events });
+  const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [left], maxKm: km, pays: () => true });
   return { ...result, state: { ...state, ...(jagKm ? { jag_front_km_6912: jagKm } : {}), riders, groups: state.groups.map((g) => (g.gap_seconds >= field.gap_seconds ? { ...g, gap_seconds: g.gap_seconds - closed } : g)) } };
 }
 
