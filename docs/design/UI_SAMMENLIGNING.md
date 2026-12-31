@@ -10,6 +10,8 @@
 2. **Før ejeren får et billede eller et spørgsmål om at merge:** kør sammenligningen på den færdige kode.
 3. **Efter en rettelse, der ændrer udseende eller brug:** kør den igen på det, der er ændret.
 
+4. **Før noget tændes:** kør den med kontakten tændt. En ændring bag en slukket kontakt er usynlig, når den merges, men ikke når den tændes. PR-teksten skal derfor have linjen, også når UI-beviset er "ingen synlig ændring, før kontakten tændes".
+
 Bygges noget helt nyt, sammenlignes det med de sider i spillet, der ligner mest, og med det sted, hvor spilleren løser opgaven i dag.
 
 ## Hvordan
@@ -33,11 +35,17 @@ På computer (1440 og 1920), ved smalle vinduer (641-1100) og på telefon (390):
 8. **Bevægelse på siden:** hopper bredde eller indhold ved faneskift og indlæsning?
 9. **Sprog:** da, en, es, fr, nl.
 
+10. **Designregler:** [TASTE](TASTE.md) §4 (ja/nej-listen), [mobilstandarden](MOBILE_TASTE.md), [skabelonerne](PAGE_TEMPLATES.md) og for tabeller [tabelstandarden](TABLE_STANDARD.md). Mangler TASTE en regel, foreslås den til ejeren (P24).
+11. **Moderne praksis:** slå brugsmønstret op i Modern Web Guidance, og skriv, hvilke vejledninger der blev brugt. Kunne det ikke slås op, står det der.
+12. **Oplevelsen:** hvad er klart bedre, hvad er kun det samme, og hvad mangler, før det slår de bedste spil i genren?
+
+**Ejer 28/12-2026, ordret:** "Følger dette taste, modern web guidance mv også? Er det bedre end tidligere funktioner på alle punkter eller det samme? Bliver denne dårligere på nogen punkter? KAn du sørge for, at disse tjek altid sker? Er det en 10x bedre oplevlese end tidligere?"
+
 ## Resultatet
 
 - **Dårligere eller mangler:** rettes, før ejeren ser det. Undtagelsen er noget, han selv har sagt ja til, med hans ordlyd.
 - **Fandtes heller ikke før:** samles som idéer. De stoppes ikke for, men nævnes.
-- **Go-kortet** siger kort, hvad der blev bedre, hvad der er anderledes, og at intet er dårligere.
+- **Go-kortet** svarer altid på ejerens fire spørgsmål: Følger det reglerne? Er det bedre eller det samme på alle punkter? Er noget dårligere? Er det klart bedre for spilleren, og hvad mangler? Svaret er ærligt, også når det er "nej, ikke endnu".
 - **PR-teksten** har én linje, som `scripts/check-pr-delivery.mjs` kræver ved synlige UI-ændringer:
 
 ```
