@@ -344,9 +344,8 @@ test("#8343: punktets navn: standardnavne oversættes, rigtige stednavne står s
   assert.deepEqual(v6SplitPointText({ point: "climb", name: null }, "stigning"), { key: "stagePageV2.story.splits.top", params: { name: "stigning" } });
 });
 
-test("#8343: koblingen: referatet flettes og vises i filmen, ikke med skjoldet eller på en enkeltstart", () => {
+test("#8343: koblingen: mellemtider flettes ind og tegnes i referatet", () => {
   const film = read("./V6RaceFilm.tsx");
-  assert.match(film, /timeTrial \|\| spoiler\.active \? \[\] : v6SplitLines\(story, cast\.mine\)/);
   assert.match(film, /v6WithSplitLines\(baseLines, splitLines\)/);
   assert.match(film, /isSplitTimeLine\(l\)\n?\s*\? <SplitTimeReportLine/);
 });

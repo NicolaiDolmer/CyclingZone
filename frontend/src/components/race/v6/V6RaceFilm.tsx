@@ -44,7 +44,7 @@ import {
 } from "./v6RaceFilmModel.ts";
 import { ChevronDownIcon } from "./v6Ui.ts"; // #6350
 import { groupAhead, v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts"; // #6350
-import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts"; // #6350
+import { v6MarkedGroup, v6OwnTimeHighlights, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts"; // #6350
 import { FilmPlace, FilmStamp } from "./V6FilmStamp.tsx"; // #6350
 import V6OwnTimeDetails, { aloneText, useFilmOwnTime6350Enabled } from "./V6OwnTimeDetails.tsx"; // #6350
 
@@ -212,7 +212,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const highlights = useMemo(() => {
     if (timeTrial) return [];
     const source = attackStoryOn ? attackReportSource(story, attackStory, narrative.events) : story;
-    return curateMoments(clock ? v6OwnTimeStory(source) : source, cast, undefined, narrative);
+    return clock ? v6OwnTimeHighlights(source, cast, narrative) : curateMoments(source, cast, undefined, narrative);
   }, [timeTrial, attackStoryOn, clock, story, attackStory, cast, narrative]);
   const earlyAttacks = useMemo(() => (attackStoryOn ? earlyAttackFilmLines(narrative.events, highlights, {
     timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null, mine: cast.mine,
@@ -247,9 +247,10 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   // #7859: med spoiler-skjoldet åbner filmen etapen, når den er spillet (eller trukket) i mål,
   // samme regel som den hidtidige film. Filmen starter altid ved start, så referatet allerede
   // stopper ved positionen; vinderen står først, når filmen er i mål.
-  // #8343: mellemtiderne er linjer i det ene referat. Med skjoldet står de ikke (som før): de følger
-  // filmen, og målet er ikke en af dem, så de åbnes, når filmen er i mål.
-  const splitLines = useMemo(() => (timeTrial || spoiler.active ? [] : v6SplitLines(story, cast.mine)), [timeTrial, spoiler.active, story, cast.mine]);
+  // #6350: mellemtider følger filmens ur også med skjold. Ellers ville de flytte tidligere
+  // linjer, når skjoldet åbner i mål. Den hidtidige film viser dem stadig først efter åbningen.
+  const hideSplitLines = timeTrial || (spoiler.active && !clock);
+  const splitLines = useMemo(() => (hideSplitLines ? [] : v6SplitLines(story, cast.mine)), [hideSplitLines, story, cast.mine]);
   // #8824: hvem der har kørt i spidsen af jagten. Kun løb, hvor loggen har skrevet det; ellers er listen tom og filmen som før.
   const turns = useMemo(() => (timeTrial ? [] : chaseLines(narrative.events, cast, timelineVersion, D)), [timeTrial, narrative.events, cast, timelineVersion, D]);
   const lines = useMemo<FilmReportLine[]>(() => {
