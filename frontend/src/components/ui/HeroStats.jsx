@@ -30,9 +30,27 @@
 //
 // props:
 //   items — [{ label, value, sub?, className? }] (className: feltets plads i gitteret)
+//     help — én kort forklaring; navnet får en prikket streg og viser den ved hover, fokus og tryk (#8281)
 //   flush — uden mt-5/border-t/pt-4 (default false)
 //   dense — mindre luft mellem felterne fra sm, så syv tal kan stå på én række (#8281)
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./sentenceCase.ts";
+import Tooltip from "./Tooltip.jsx";
+
+// Trykfladen går ud over navnet (before), så den kan rammes på telefon uden at flytte rækken.
+function HelpLabel({ label = "", help = "" }) {
+  return (
+    <Tooltip label={help} dismissOnEscape id={undefined}>
+      <button
+        type="button"
+        // Safari fokuserer ikke en knap ved tryk, og fokus er det, der åbner tooltippen.
+        onClick={(event) => event.currentTarget.focus()}
+        className="relative cursor-help rounded-cz text-start [font:inherit] [letter-spacing:inherit] [text-transform:inherit] underline decoration-cz-3 decoration-dotted underline-offset-4 before:absolute before:-inset-x-2 before:-top-3 before:-bottom-4 before:content-[''] focus-visible:outline-2 focus-visible:outline-cz-accent"
+      >
+        {label}
+      </button>
+    </Tooltip>
+  );
+}
 
 export function HeroStats({ items, className = "", flush = false, dense = false }) {
   const frame = flush ? "" : "mt-5 border-t border-cz-border pt-4 ";
@@ -49,7 +67,7 @@ export function HeroStats({ items, className = "", flush = false, dense = false 
           className={`min-w-0 ${dense ? "sm:me-3.5 sm:pe-3.5" : "sm:me-6 sm:pe-6"} sm:shrink-0 sm:border-e sm:border-cz-border sm:last:me-0 sm:last:border-e-0 sm:last:pe-0 ${item.className ?? ""}`.trimEnd()}
         >
           <div className={`mb-1 font-data text-3xs font-semibold uppercase tracking-widest text-cz-3 ${SENTENCE_CASE} ${STAT_LABEL_SENTENCE_SIZE} sentence:text-cz-2`}>
-            {item.label}
+            {item.help ? <HelpLabel label={item.label} help={item.help} /> : item.label}
           </div>
           <div className="font-data text-[20px] font-[650] leading-tight tabular-nums text-cz-1 sm:whitespace-nowrap">
             {item.value}

@@ -420,6 +420,7 @@ export default function RiderProfileHero({
         items={[
           {
             label: t("profile.hero.bestRoleEyebrow"),
+            help: hasRating && bestRoleKey ? t("riderTypes:bestRole.title", { role: t("riderTypes:types." + bestRoleKey) }) : undefined,
             className: phoneSpot("max-sm:order-1 max-sm:col-span-3"),
             /* Farveplade (statColor) + rollenavnet som samme chip som i tabellerne (#5435). */
             value: hasRating ? (
@@ -433,6 +434,7 @@ export default function RiderProfileHero({
           },
           {
             label: potentialEyebrow,
+            help: potentialViewOf(scouting?.estimateFor?.(rider?.id)) ? t("riders:potentialNumber.potentialTitle") : undefined,
             className: phoneSpot("max-sm:order-3 max-sm:col-span-2"),
             value: scouting ? (
               <span className="inline-block max-w-56 whitespace-normal text-[15px] font-semibold">
@@ -449,9 +451,10 @@ export default function RiderProfileHero({
           // Ejer 31/12 (#8281): prognosen har sit eget felt (afløser linjen under potentialet, #8523).
           ...(heroPrognosis ? [{
             label: t(prognosisLabelKey(heroPrognosis)),
+            help: t(prognosisTitleKey(heroPrognosis)),
             className: phoneSpot("max-sm:order-4 max-sm:col-span-2"),
             value: (
-              <span data-testid="rider-hero-prognosis" title={t(prognosisTitleKey(heroPrognosis))}>
+              <span data-testid="rider-hero-prognosis">
                 <PrognosisValue view={heroPrognosis} size="hero" />
               </span>
             ),

@@ -25,3 +25,20 @@ for (const view of [{ name: "telefon", width: 390, height: 844 }, { name: "compu
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(view.width);
   });
 }
+
+test("feltets navn forklarer tallet ved tryk og lukker med Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await login(page);
+  await page.goto("/riders/rider-1");
+  const label = page.getByRole("button", { name: "Bedste rolle nu", exact: true });
+  await label.click();
+  const bubble = page.getByRole("tooltip");
+  await expect(bubble).toBeVisible();
+  await expect(bubble).toContainText("Sprinter");
+  const box = await bubble.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(bubble).toHaveCount(0);
+});
