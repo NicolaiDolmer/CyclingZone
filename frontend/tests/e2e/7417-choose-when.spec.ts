@@ -117,7 +117,7 @@ test("#7417: tændt vælger spilleren stigningen, og netop det bliver gemt", asy
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r3")?.plan, "de andre rytteres planer er urørte").toEqual(PLAN.riders[1].plan);
 });
 
-test("#7417: Let giver ham én opgave, så der er intet skift at flytte", async ({ page }) => {
+test("#7417: Let giver ham én opgave, så der er intet skift at flytte. Et tryk mere giver planen og stedet tilbage", async ({ page }) => {
   const second: Leg[] = [{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "kom", kom_index: 1 } }];
   const { panel, phone } = await openTactics(page, true, "da", { ...PLAN, riders: [{ rider_id: "r1", plan: second }] });
   const orders = await openRider(page, panel, phone, "r1");
@@ -127,6 +127,10 @@ test("#7417: Let giver ham én opgave, så der er intet skift at flytte", async 
   await easy.click();
   await expect(label).toHaveCount(0);
   await expect(when(orders)).toHaveCount(0);
+  await page.waitForTimeout(600); // længere fra hinanden end et dobbelttryk, som er ét valg (#8419)
+  await easy.click();
+  await expect(label).toBeVisible();
+  await expect(when(orders)).toHaveCount(1);
 });
 
 test("#7417: med Alle ordrer står hver rytters egne steder hos ham selv", async ({ page }) => {

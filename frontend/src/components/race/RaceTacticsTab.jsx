@@ -162,7 +162,7 @@ import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quick
 import { canPressAgain, litWithAttack7884, memoryHolds, rememberEffort, stageListText as joinStages, teamPlanBehindEfforts, withoutEffort } from "../tactics/tacticsUndo8419.ts"; // #8419
 import { changeWhen, keysOf, legsAtRealPlace7417, NO_ROOM, partsOfRider, samePlan, spotFor7417, switchesAt7417, whenOptions, withSwitchPlaces7417 } from "../tactics/chooseWhen7417.ts"; // #7417
 import { rememberWhen7417, savedWhen7417 } from "../tactics/whenMemory7417.ts"; // #7417
-import { NOT_IN_FINALE, riddenLegs7417, skippedTasks7417, skipsMore7417 } from "../tactics/switchPlaces7417.ts"; // #7417
+import { NOT_IN_FINALE, riddenLegs7417, skippedTasks7417, placeError7417 } from "../tactics/switchPlaces7417.ts"; // #7417
 import { allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasLeader5574, hasOwnRace5574, orderWithoutOwnRace5574, ownRaceClosedByFill5574, setOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
 import { attackPlaceKey7884, oldAttack7884, planAsLastTask7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, plansWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
 import { afterEdit7884, attackMemoryFor, discardAttacks7884, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884, savedAttacks7884 } from "../tactics/attackMemory7884.ts"; // #7884
@@ -1863,7 +1863,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const tryExtraPlan = (next, instead = false) => {
           const legsNext = legsFromParts(next, parts, role, planRoute, droppedLeg(shown), shown);
           if (!preservesHuntAndDropped(shown, legsNext)) return null;
-          if (skipsMore7417(legsNext, shown, planRoute)) return null; // #7417: motoren ville springe en opgave over
+          if (placeError7417(legsNext, shown, planRoute)) return null; // #7417: motoren kan ikke køre det sådan
           if (startAttack) { const one = onlyStartAttack7884(legsNext); return { legs: one, base: one, withAttack: false }; }
           const withAttack = attackPlace && !instead ? planWithAttack7884(legsNext, attackPlace, planRoute) : null;
           return withAttack ? { legs: withAttack, base: legsNext, withAttack: true } : { legs: legsNext, base: legsNext, withAttack: false };
