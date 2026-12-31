@@ -38,7 +38,7 @@ async function expectPausedView() {
 
 it.each([
   { route: "/board", expectedCalls: ["room"] },
-  { route: "/board/meeting", expectedCalls: ["meeting"] },
+  { route: "/board/meeting", expectedCalls: ["meeting", "room"] },
 ])("shows the pause on $route after the first 403", async ({ route, expectedCalls }) => {
   const calls: string[] = [];
   server.use(...["room", "status", "meeting"].map((path) =>
@@ -51,7 +51,27 @@ it.each([
   renderBoard(route);
 
   await expectPausedView();
-  expect(calls).toEqual(expectedCalls);
+  expect(calls.sort()).toEqual(expectedCalls);
+});
+
+it("reads the meeting and the board room at the same time", async () => {
+  let roomRequested: (() => void) | undefined;
+  const room = new Promise<void>((resolve) => { roomRequested = resolve; });
+  server.use(
+    // The meeting only answers once the room has been requested, so a serial read would hang here.
+    http.get(`${API}/api/board/meeting`, async () => {
+      await room;
+      return paused();
+    }),
+    http.get(`${API}/api/board/room`, () => {
+      roomRequested?.();
+      return paused();
+    }),
+  );
+
+  renderBoard("/board/meeting");
+
+  await expectPausedView();
 });
 
 it("shows the pause when only the legacy status read reports it", async () => {

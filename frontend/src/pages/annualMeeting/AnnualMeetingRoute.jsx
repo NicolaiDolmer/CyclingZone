@@ -20,26 +20,20 @@ export default function AnnualMeetingRoute() {
     let cancelled = false;
 
     async function load() {
-      const meetingData = await fetchBoardMeeting({ includePaused: true });
+      const [meetingData, roomData] = await Promise.all([
+        fetchBoardMeeting({ includePaused: true }),
+        fetchBoardRoom(),
+      ]);
       if (cancelled) return;
-      if (meetingData?.errorCode === TEAM_PAUSED) {
+      if (meetingData?.errorCode === TEAM_PAUSED || roomData?.errorCode === TEAM_PAUSED) {
         setStatus("paused");
-        return;
-      }
-      if (!meetingData?.available || !meetingData.mandate) {
+      } else if (meetingData?.available && meetingData.mandate) {
+        setMeeting(meetingData);
+        setConfidenceValue(roomData?.confidence?.value ?? null);
+        setStatus("ready");
+      } else {
         setStatus("unavailable");
-        return;
       }
-
-      const roomData = await fetchBoardRoom();
-      if (cancelled) return;
-      if (roomData?.errorCode === TEAM_PAUSED) {
-        setStatus("paused");
-        return;
-      }
-      setMeeting(meetingData);
-      setConfidenceValue(roomData?.confidence?.value ?? null);
-      setStatus("ready");
     }
 
     load();
