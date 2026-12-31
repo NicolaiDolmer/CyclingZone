@@ -8,6 +8,8 @@ export type WhenRoute = StagePlanRoute & { switch_places_7417?: readonly SwitchP
 
 /** Et skift, der ville slette opgaven før det. Det kan ikke vælges, og siden siger hvorfor. */
 export const NO_ROOM = "when_7417_no_room";
+/** Holdarbejde (tempo, hold lederen fremme) kan ikke begynde i finalen. */
+export const NOT_IN_FINALE = "when_7417_not_in_finale";
 
 /** Stedet fra serveren for et skift-punkt; undefined = ikke bekræftet. */
 export function placeOf(from: StagePlanTrigger, route: WhenRoute): SwitchPlace | undefined {
@@ -50,9 +52,15 @@ export function riddenLegs7417(legs: readonly StagePlanLeg[], route: WhenRoute):
   return skipped.length ? legs.filter((leg) => !skipped.includes(leg)) : legs;
 }
 
-/** Skifter en af planens opgaver først i finalen? Holdarbejde gør ikke. */
-export function switchesInFinale7417(legs: readonly StagePlanLeg[], route: WhenRoute): boolean {
-  return legs.some(({ task, from }) => { const place = from && placeOf(from, route); return !!place && place.at === "final_km" && place.in_finale === true && !SEGMENT_WORK_TASKS.has(task); });
+/** Hvorfor motoren ikke kan køre ændringen, som den ser ud; null = den kan. Det, der allerede står i planen, spærrer ikke. */
+export function placeError7417(next: readonly StagePlanLeg[], before: readonly StagePlanLeg[] | null, route: WhenRoute): string | null {
+  const workInFinale = (legs: readonly StagePlanLeg[]) => legs.flatMap(({ task, from }) => {
+    const place = from && placeOf(from, route);
+    return place?.at === "final_km" && place.in_finale && SEGMENT_WORK_TASKS.has(task) ? [task] : [];
+  });
+  const known = workInFinale(before ?? []);
+  if (workInFinale(next).some((task) => !known.includes(task))) return NOT_IN_FINALE;
+  return skipsMore7417(next, before, route) ? NO_ROOM : null;
 }
 
 /**

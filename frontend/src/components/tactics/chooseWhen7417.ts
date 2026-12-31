@@ -7,7 +7,7 @@ import {
   type StagePlanLeg, type StagePlanRole, type StagePlanRoute, type StagePlanTask, type StagePlanTaskChoice, type StagePlanTrigger,
 } from "../race/StagePlanModel.ts";
 import { droppedLeg, partChoices, routeParts, type RoutePart, type RoutePartLabel } from "./tacticsV6cModel.ts";
-import { NO_ROOM, placeOf, skipsMore7417, type SwitchPlace, type WhenRoute } from "./switchPlaces7417.ts";
+import { NO_ROOM, placeError7417, placeOf, type SwitchPlace, type WhenRoute } from "./switchPlaces7417.ts";
 
 export { NO_ROOM, type WhenRoute };
 
@@ -29,7 +29,7 @@ export interface WhenOption {
   climb: { name: string | null; category: string } | null;
 }
 
-/** Skift, spilleren har valgt, men som planen ikke viser endnu, fordi opgaven er ens på begge sider. */
+/** Hvilke steder felterne slutter ved. Planen har skiftene, men ikke hvilket felt et enkelt skift står i. */
 export type WantedWhen = readonly string[];
 export interface WhenChange { legs: StagePlanLeg[]; wanted: WantedWhen; error: string | null }
 
@@ -88,12 +88,13 @@ function optionAt(from: StagePlanTrigger | undefined, options: readonly KnownPla
 function boundariesOf(legs: readonly StagePlanLeg[], route: WhenRoute, wanted: WantedWhen | null): WhenOption[] {
   const options = knownPlaces(route), byKey = new Map(options.map((o) => [o.key, o]));
   const own = [...new Set(legs.flatMap((leg) => optionAt(leg.from, options, route) ?? []))];
-  const picked = (wanted ?? []).flatMap((key) => byKey.get(key) ?? []);
-  if (picked.length && picked.length === wanted?.length && picked.every((o, i) => i === 0 || o.km > picked[i - 1].km) && own.every((o) => picked.includes(o))) return picked;
   const final = finalOption(options, route);
   const before = options.filter((o) => o.climb && final && o.km < final.km);
   const first = before.find((o) => o.sure) ?? before[0];
   const fixed = [first, final].flatMap((o) => o ?? []);
+  // Et sted, planen ikke skifter ved, bliver ikke gemt. Så feltet viser dagens faste sted nu, ikke først efter et gem.
+  const picked = (wanted ?? []).flatMap((key, i) => { const o = byKey.get(key); return o ? [own.includes(o) ? o : fixed[i] ?? o] : []; });
+  if (picked.length && picked.length === wanted?.length && picked.every((o, i) => i === 0 || o.km > picked[i - 1].km) && own.every((o) => picked.includes(o))) return picked;
   if (own.length !== 1) return own.length ? own : fixed;
   if (fixed.includes(own[0])) return fixed;
   return [...(final && own[0].km < final.km ? [own[0], final] : [...(fixed.slice(0, 1)), own[0]])];
@@ -126,6 +127,12 @@ export function whenKeyOf(legs: readonly StagePlanLeg[], route: WhenRoute, wante
   return boundariesOf(legs, route, wanted)[boundary]?.key ?? null;
 }
 
+/** Skifter han opgave, hvor felt nummer `boundary` slutter? Har han samme opgave før og efter, er der intet sted at vælge. */
+export function switchesAt7417(legs: readonly StagePlanLeg[], route: WhenRoute, wanted: WantedWhen | null, boundary: number): boolean {
+  const options = knownPlaces(route), key = boundariesOf(legs, route, wanted)[boundary]?.key;
+  return key !== undefined && legs.some((leg) => optionAt(leg.from, options, route)?.key === key);
+}
+
 /** Planen til "I dag": falder de sidste 10 km sammen med en top, står toppen, som i felterne. */
 export function legsAtRealPlace7417(legs: readonly StagePlanLeg[], route: WhenRoute): readonly StagePlanLeg[] {
   const options = knownPlaces(route), final = finalOption(options, route);
@@ -133,13 +140,13 @@ export function legsAtRealPlace7417(legs: readonly StagePlanLeg[], route: WhenRo
 }
 
 /** Stedet, hvor motoren skifter til `task`. Holdarbejde skifter tidligere på en lang nedkørsel mod mål. */
-export function spotFor7417(key: string | undefined, task: StagePlanTask | undefined, places: readonly WhenOption[]): { climb: WhenOption["climb"]; km: number; repeated: boolean } | null {
+export function spotFor7417(key: string | undefined, task: StagePlanTask | undefined, places: readonly WhenOption[]): { climb: WhenOption["climb"]; km: number; repeated: boolean; inFinale?: true } | null {
   const chosen = places.find((o) => o.key === key);
   if (!chosen) return null;
   const work = chosen.workKm !== undefined && task !== undefined && SEGMENT_WORK_TASKS.has(task) ? chosen.workKm : null;
-  const at = work === null ? chosen : places.find((o) => o.km === work) ?? { climb: null, km: work };
+  const at: Pick<WhenOption, "climb" | "km" | "inFinale"> = work === null ? chosen : places.find((o) => o.km === work) ?? { climb: null, km: work };
   const name = at.climb?.name;
-  return { climb: at.climb, km: at.km, repeated: !!name && places.filter((o) => o.climb?.name === name).length > 1 };
+  return { climb: at.climb, km: at.km, repeated: !!name && places.filter((o) => o.climb?.name === name).length > 1, ...(at.inFinale ? { inFinale: true as const } : {}) };
 }
 
 /** Stederne, som felterne viser dem nu. Huskes, når en opgave skifter, så stedet ikke hopper tilbage. */
@@ -159,10 +166,10 @@ const sameTask = (a: StagePlanTaskChoice, b: StagePlanTaskChoice): boolean => a.
 const losesHunt = (next: readonly StagePlanLeg[], before: readonly StagePlanLeg[]): boolean =>
   before.some((leg) => legHuntTask(leg) !== null && !next.some((n) => sameTask(n, leg)));
 
-/** Lad felt nummer `boundary` slutte et andet sted. Opgaverne følger felterne. null = stedet ligger før feltets begyndelse eller efter det næste gemte skift. */
+/** Lad felt nummer `boundary` slutte et andet sted. Opgaverne følger felterne. null = der er intet skift i feltet, eller stedet ligger før feltets begyndelse eller efter det næste gemte skift. */
 export function changeWhen(legs: readonly StagePlanLeg[], boundary: number, key: string, role: StagePlanRole, route: WhenRoute, wanted: WantedWhen | null = null): WhenChange | null {
   const options = knownPlaces(route), now = boundariesOf(legs, route, wanted), to = options.find((o) => o.key === key && o.sure);
-  if (!to || !now[boundary] || (boundary > 0 && to.km <= now[boundary - 1].km)) return null;
+  if (!to || !now[boundary] || !switchesAt7417(legs, route, wanted, boundary) || (boundary > 0 && to.km <= now[boundary - 1].km)) return null;
   const choices = partChoices(legs, route, partsFrom(now, route));
   if (!choices) return null;
   const final = finalOption(options, route);
@@ -189,5 +196,5 @@ export function changeWhen(legs: readonly StagePlanLeg[], boundary: number, key:
   });
   const dropped = droppedLeg(legs);
   if (dropped) out.push(dropped);
-  return { legs: out, wanted: next.map((o) => o.key), error: validateStagePlanLegs(out, role, route) ?? (skipsMore7417(out, legs, route) || losesHunt(out, legs) ? NO_ROOM : null) };
+  return { legs: out, wanted: next.map((o) => o.key), error: validateStagePlanLegs(out, role, route) ?? placeError7417(out, legs, route) ?? (losesHunt(out, legs) ? NO_ROOM : null) };
 }

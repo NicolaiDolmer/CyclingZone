@@ -94,7 +94,7 @@ test("#7417: slukket er der ingen knap, og felterne er dem, holdet deler", async
 test("#7417: tændt vælger spilleren stigningen, og netop det bliver gemt", async ({ page }) => {
   const { panel, phone, saved } = await openTactics(page, true);
   const orders = await openRider(page, panel, phone, "r1");
-  await expect(when(orders)).toHaveCount(2);
+  await expect(when(orders), "han skifter kun opgave ét sted").toHaveCount(1);
   const save = (phone ? orders : panel).getByRole("button", { name: /^Gem etape 2/ }).filter({ visible: true }).first();
   const first = when(orders).first();
   await first.click();
@@ -117,14 +117,19 @@ test("#7417: tændt vælger spilleren stigningen, og netop det bliver gemt", asy
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r3")?.plan, "de andre rytteres planer er urørte").toEqual(PLAN.riders[1].plan);
 });
 
-test("#7417: et gemt sted bliver stående, når spilleren trykker på Let", async ({ page }) => {
+test("#7417: Let giver ham én opgave, så der er intet skift. Et tryk mere giver planen og stedet tilbage", async ({ page }) => {
   const second: Leg[] = [{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "kom", kom_index: 1 } }];
   const { panel, phone } = await openTactics(page, true, "da", { ...PLAN, riders: [{ rider_id: "r1", plan: second }] });
   const orders = await openRider(page, panel, phone, "r1");
   const label = orders.getByText("Til Col du Granier", { exact: true });
   await expect(label).toBeVisible();
-  await (phone ? orders : panel.locator("[data-tactics-rider=r1]")).getByRole("button", { name: /^Let/ }).filter({ visible: true }).first().click();
+  const easy = (phone ? orders : panel.locator("[data-tactics-rider=r1]")).getByRole("button", { name: /^Let/ }).filter({ visible: true }).first();
+  await easy.click();
+  await expect(label).toHaveCount(0);
+  await expect(when(orders)).toHaveCount(0);
+  await easy.click();
   await expect(label).toBeVisible();
+  await expect(when(orders)).toHaveCount(1);
 });
 
 test("#7417: med Alle ordrer står hver rytters egne steder hos ham selv", async ({ page }) => {

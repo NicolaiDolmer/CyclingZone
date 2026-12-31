@@ -160,8 +160,9 @@ import {
 } from "../tactics/tacticsV6cModel.ts";
 import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
 import { canPressAgain, litWithAttack7884, memoryHolds, rememberEffort, stageListText as joinStages, teamPlanBehindEfforts, withoutEffort } from "../tactics/tacticsUndo8419.ts"; // #8419
-import { changeWhen, keysOf, legsAtRealPlace7417, NO_ROOM, partsOfRider, samePlan, spotFor7417, whenOptions, withSwitchPlaces7417 } from "../tactics/chooseWhen7417.ts"; // #7417
-import { riddenLegs7417, skippedTasks7417, skipsMore7417, switchesInFinale7417 } from "../tactics/switchPlaces7417.ts"; // #7417
+import { changeWhen, keysOf, legsAtRealPlace7417, NO_ROOM, partsOfRider, samePlan, spotFor7417, switchesAt7417, whenOptions, withSwitchPlaces7417 } from "../tactics/chooseWhen7417.ts"; // #7417
+import { rememberWhen7417, savedWhen7417 } from "../tactics/whenMemory7417.ts"; // #7417
+import { NOT_IN_FINALE, riddenLegs7417, skippedTasks7417, skipsMore7417 } from "../tactics/switchPlaces7417.ts"; // #7417
 import { allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasLeader5574, hasOwnRace5574, orderWithoutOwnRace5574, ownRaceClosedByFill5574, setOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
 import { attackPlaceKey7884, oldAttack7884, planAsLastTask7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, plansWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
 import { afterEdit7884, attackMemoryFor, discardAttacks7884, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884, savedAttacks7884 } from "../tactics/attackMemory7884.ts"; // #7884
@@ -489,7 +490,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const [roleScopeChoice, setRoleScopeChoice] = useState("rest");
   const [status, setStatus] = useState("idle"); // idle | saving | saved | error | partial | conflict (#7327)
   const [ready7864, setReady7864] = useState(false);
-  // #7417: "Vælg hvornår". Et sted, der er valgt, før opgaven er det, huskes her (nøgle: etape og rytter).
+  // #7417: "Vælg hvornår". Hvilke steder rytterens felter slutter ved (nøgle: etape og rytter).
   const [chooseWhen7417, setChooseWhen7417] = useState(false);
   const [wantedWhen, setWantedWhen] = useState(/** @type {Record<string, readonly string[]>} */ ({}));
   // #8419: rytterne, som de var før Let, Normal eller Hård (nøgle: etape og rytter). Gælder kun, til der er
@@ -582,7 +583,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setInitialMatrix(seeded);
     setOrdersByStage(seededOrders);
     setInitialOrdersByStage(seededOrders);
-    setWantedWhen({});
+    setWantedWhen(savedWhen7417(raceId));
     setEffortMemory({}); // #8419: serverens svar er nu grundlaget
     setAttackMemory({});
     setSavedAttackMemory({});
@@ -801,6 +802,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // Rytternes egne ordrer huskes, til etapen er gemt med kvittering; et mislykket gem glemmer intet.
   const forgetEfforts = (stages) => setEffortMemory((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !stages.includes(Number(id.split(":")[0])))));
   const rememberSavedAttacks = (stages) => setSavedAttackMemory((all) => savedAttacks7884(all, attackMemory, stages)); // #7884
+  const rememberSavedWhen = (stages) => { if (chooseWhen7417) rememberWhen7417(raceId, stages, wantedWhen); }; // #7417
   /** @param {"reset" | "discard"} which */
   const moved = (which) => setUndoMoves((n) => ({ ...n, [which]: n[which] + 1 }));
   const undoSnapshot = () => ({ draftMatrix, ownOrders, wantedWhen, effortMemory, attackMemory, readyChoice, bulkDrafts });
@@ -901,7 +903,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const attacks = discardAttacks7884(attackMemory, savedAttacks7884(savedAttackMemory, attackMemory, discardStages.filter((sn) => !stages.includes(sn))), stages);
     setAttackMemory(attacks.now);
     setSavedAttackMemory(attacks.saved);
-    setWantedWhen({});
+    setWantedWhen(savedWhen7417(raceId));
     setOpenRiderId(null);
     setOpenRoleRiderId(null);
     setSaveOutcome(null);
@@ -1036,7 +1038,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       ...outcome.ordersSaved.map((sn) => [sn, orderSnapshotOf(sn)]),
     ];
     if (settled.length) setOrdersByStage((cur) => ({ ...cur, ...Object.fromEntries(settled) }));
-    if (outcome.ordersSaved.length) { forgetEfforts(outcome.ordersSaved); rememberSavedAttacks(outcome.ordersSaved); }
+    if (outcome.ordersSaved.length) { forgetEfforts(outcome.ordersSaved); rememberSavedAttacks(outcome.ordersSaved); rememberSavedWhen(outcome.ordersSaved); }
     const dropClosed = () => {
       if (!ownRaceClosed && !stayClosed) return;
       const strip = (o) => { const kept = ownRaceClosed ? orderWithoutOwnRace5574(o) : o; return stayClosed ? orderWithoutStay7884(kept) : kept; };
@@ -1105,6 +1107,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     if (confirmedBulk.length) setOrdersByStage((cur) => ({ ...cur, ...Object.fromEntries(confirmedBulk.map((sn) => [sn, ordersSnapshot[sn]])) }));
     forgetEfforts(confirmedBulk);
     rememberSavedAttacks(confirmedBulk);
+    rememberSavedWhen(confirmedBulk);
     dropClosed(); // efter linjen over, som ellers lægger valget tilbage
     setBulkDrafts(prev => Object.fromEntries(Object.entries(prev).filter(([sn]) => !confirmedBulk.includes(Number(sn)))));
     const pending = Object.keys(bulkSnapshot).length - confirmedBulk.length;
@@ -1901,15 +1904,13 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           levelText: stageLocked ? (legs ? null : t("intention.roleDefault")) : null,
           parts: orderParts,
           when: whenOn && shown ? {
-            local: !!chosenWhen && keysOf(shown, planRoute, null).join() !== boundaries.join(),
             skipped: skippedTasks7417(shown, planRoute),
-            inFinale: switchesInFinale7417(shown, planRoute),
             distanceKm: planRoute.distance_km,
             fields: parts.map((p, index) => {
               // Navn og afstand kommer fra motorens steder, også på en låst etape. Det sidste felt siger, hvor det begynder.
               const spot = (/** @type {number} */ i) => spotFor7417(boundaries[i], tasks[i + 1], routePlaces);
               const start = index > 0 && index === lastPart ? spot(index - 1) : null;
-              const places = editable && index < lastPart - (lastAttack ? 1 : 0) // et angreb på de sidste 10 km begynder dér
+              const places = editable && index < lastPart - (lastAttack ? 1 : 0) && switchesAt7417(shown, planRoute, wanted, index) // et angreb på de sidste 10 km begynder dér
                 ? routePlaces.flatMap((option) => { const next = changeWhen(shown, index, option.key, role, planRoute, wanted); return next ? [{ option, error: next.error ?? (attackPlace && !planWithAttack7884(next.legs, attackPlace, planRoute) ? "stage_plan_invalid_leg" : null) }] : []; })
                 : [];
               return { label: p.label, start, end: index < lastPart ? spot(index) : null, value: boundaries[index] ?? null, places };
@@ -2269,6 +2270,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                 : error === "stage_plan_too_many_legs" ? tt("orders.tooManyTasks")
                 : error === "stage_plan_terminal_not_last" ? tt("orders.nothingAfter")
                 : error === NO_ROOM ? tt("when7417.noRoom")
+                : error === NOT_IN_FINALE ? tt("when7417.notInFinale")
                   : t(`intention.errors.${error}`, { defaultValue: tt("orders.quickInvalidPlan") })}
             costLabel={(cost) => t(`stagePlanReady.price.${cost}`)}
             onRole={(id) => { setOpenRoleRiderId(openRoleRiderId === id ? null : id); setOpenRiderId(null); setRoleScopeChoice("rest"); }}

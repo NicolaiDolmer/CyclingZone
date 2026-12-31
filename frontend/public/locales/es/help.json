@@ -2499,7 +2499,7 @@
     },
     "chooseWhenFaq": {
       "q": "¿Puede un corredor cambiar de tarea en cualquier subida?",
-      "a": "Sí. Abre las órdenes del corredor en la pestaña Táctica y pulsa Elegir cuándo junto a una parte del recorrido. Luego elige la subida donde cambia de tarea, o los últimos 10 km. Cada punto muestra el kilómetro donde cambia y lo que falta hasta la meta. Si los últimos 10 km empiezan en el descenso de una subida, la cima puede ser el único punto que elegir. Si no lo tocas, su plan sigue igual."
+      "a": "Sí. Abre las órdenes del corredor en la pestaña Táctica y pulsa Elegir cuándo en el punto donde cambia de tarea. Luego elige la subida o los últimos 10 km. Si tiene la misma tarea todo el recorrido, dale primero otra tarea en una parte del recorrido. Cada punto muestra el kilómetro donde cambia y lo que falta hasta la meta. Si los últimos 10 km empiezan en el descenso de una subida, la cima puede ser el único punto que elegir. En un descenso largo pone El final, porque solo cambia allí. Si no lo tocas, su plan sigue igual."
     },
     "ifCaptainDroppedFaq": {
       "q": "¿Qué hace un gregario cuando el jefe de filas se descuelga?",

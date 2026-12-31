@@ -17,7 +17,7 @@ import {
   STAGE_PLAN_TASKS, TASK_ROLES, TERMINAL_TASKS, hardestPlanEffort, legHuntTask, repairLegs, taskChoiceKey, taskChoiceOptions, triggerKm, validateStagePlanLegs,
   type StagePlanEffort, type StagePlanLeg, type StagePlanRole, type StagePlanRoute, type StagePlanTask, type StagePlanTaskChoice, type StagePlanTrigger,
 } from "../race/StagePlanModel.ts";
-import { NO_ROOM, skipsMore7417, withoutSharedSwitch7417 } from "./switchPlaces7417.ts"; // #7417
+import { placeError7417, withoutSharedSwitch7417 } from "./switchPlaces7417.ts"; // #7417
 
 // ── Rutedelene ───────────────────────────────────────────────────────────────
 
@@ -211,7 +211,7 @@ export function partTaskChoices(
       else legs[0] = { task };
     }
     if (keepExact && dropped) legs.push(dropped);
-    let error = validateStagePlanLegs(legs, role, route) ?? (skipsMore7417(legs, original, route) ? NO_ROOM : null);
+    let error = validateStagePlanLegs(legs, role, route) ?? placeError7417(legs, original, route);
     const part = parts[index];
     const end = parts[index + 1]?.km ?? Infinity;
     if (keepExact && !error) {

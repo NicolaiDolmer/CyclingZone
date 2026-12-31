@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-24T09:00:00Z"));
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); localStorage.removeItem("cz-when-7417"); });
 
 const profile = {
   profile_type: "high_mountain", distance_km: 150,
@@ -54,11 +54,11 @@ const node = (selector: string) => {
   return found;
 };
 const orders = (id = "r1") => within(node(`[data-tactics-orders="${id}"]`));
-const toggle = (id = "r1") => orders(id).getAllByRole("button", { name: /^Choose when:/ })[0];
+const toggle = (id = "r2") => orders(id).getAllByRole("button", { name: /^Choose when:/ })[0];
 const save = () => screen.getAllByRole("button", { name: "Save stage 1" })[0];
 const place = (i: number) => node(`[data-when-place="kom:${i}"]`);
 
-async function open(on = true, language = "en", places?: Record<string, unknown>) {
+async function open(on = true, language = "en", places?: Record<string, unknown>, own?: { plan?: unknown[]; profile?: object }) {
   const i18n = createTestI18n();
   const words = { en: tactics, da, es, fr, nl }[language]!;
   i18n.addResourceBundle(language, "tactics", words);
@@ -72,7 +72,7 @@ async function open(on = true, language = "en", places?: Record<string, unknown>
   const common = { riders, stage_count: 3, stages_completed: 0 };
   const team = { ...common, stages, stage_plan_enabled: true, atomic_stage_save: true, ...(places ? { choose_when_7417: places } : {}), orders: [{
     stage_number: 1, breakaway_stance: "let_go", riders: [
-      { rider_id: "r1", plan: [{ task: "stay_sheltered" }] },
+      { rider_id: "r1", plan: own?.plan ?? [{ task: "stay_sheltered" }] },
       { rider_id: "r2", plan: [{ task: "stay_sheltered" }, { task: "tempo", from: { at: "kom", kom_index: 0 } }, { task: "ride_in", from: { at: "final_km" } }] },
       { rider_id: "r3", plan: [{ task: "breakaway" }, { task: "stay_sheltered", from: { at: "kom", kom_index: 3 } }] },
     ],
@@ -83,7 +83,7 @@ async function open(on = true, language = "en", places?: Record<string, unknown>
   });
   render(<I18nextProvider i18n={i18n}><MemoryRouter>
     <TacticsLayoutContext.Provider value="v6c"><TacticsRouteContext.Provider value={null}>
-      <RaceTacticsTab raceId="race" showOrders profileByStage={{ 1: profile, 2: profile, 3: profile }} onDirtyChange={dirty} />
+      <RaceTacticsTab raceId="race" showOrders profileByStage={{ 1: own?.profile ?? profile, 2: profile, 3: profile }} onDirtyChange={dirty} />
     </TacticsRouteContext.Provider></TacticsLayoutContext.Provider>
   </MemoryRouter></I18nextProvider>);
   await user.click(await screen.findByRole("button", { name: words.panel.allOrders }, { timeout: 5000 }));
@@ -93,7 +93,6 @@ async function open(on = true, language = "en", places?: Record<string, unknown>
 it("off keeps shared headings, the old copy controls and a clean draft", async () => {
   const { dirty, user } = await open(false);
   expect(document.querySelector("[data-when-toggle]")).toBeNull();
-  expect(screen.queryByText(tactics.when7417.local)).toBeNull();
   expect(orders().getByText("To Mont A")).toBeVisible();
   expect(orders("r3").getByText("To Mont A")).toBeVisible();
   expect(within(node("[data-tactics-phone]")).getAllByText("To Mont A")).toHaveLength(1);
@@ -112,7 +111,7 @@ it.each([
   ["nl", nl],
 ] as const)("uses local distances and category names in %s", async (language, words) => {
   const { user } = await open(true, language);
-  await user.click(node("[data-tactics-orders=r1] [data-when-toggle]"));
+  await user.click(node("[data-tactics-orders=r2] [data-when-toggle]"));
   expect(place(1)).toHaveTextContent(/km 80,11 · .*69,89\s+km/);
   expect(place(1)).toHaveAccessibleName(/69,89\s+km/);
   expect(place(3)).toHaveTextContent(words.when7417.highest);
@@ -143,7 +142,7 @@ it("opens outside the orders row, keeps blocked reasons and returns keyboard foc
 it("on the phone Escape closes only the place sheet and the rider keeps focus", async () => {
   setViewport(PHONE);
   const { user } = await open();
-  await user.click(screen.getByRole("button", { name: "Open orders for Ada Pedersen" }));
+  await user.click(screen.getByRole("button", { name: "Open orders for Mikkel Hansen" }));
   const rider = screen.getByTestId("tactics-phone-rider-sheet");
   const button = within(rider).getAllByRole("button", { name: /^Choose when:/ })[0];
   await user.click(button);
@@ -201,55 +200,88 @@ it("keeps precise accessible names both in the list and after the choice", async
   expect(toggle()).toHaveAccessibleName(/Col B, 69\.88 km to go/);
 });
 
-async function changeTaskAfterPlace(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(orders().getByRole("button", { name: "To the last 10 km: Ada Pedersen" }));
-  await user.click(screen.getByRole("menuitemradio", { name: /^Follow the moves/ }));
-}
+const task = (field: string, name: RegExp) => async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(orders().getByRole("button", { name: `${field}: Ada Pedersen` }));
+  await user.click(screen.getByRole("menuitemradio", { name }));
+};
+const toggles = (id = "r1") => orders(id).queryAllByRole("button", { name: /^Choose when:/ });
 
-it("keeps an equal-task place local and saves it when the task changes", async () => {
-  const { user, dirty, writes } = await open();
-  expect(save()).toBeDisabled();
-  await user.click(toggle());
+// Owner 31/12: what cannot happen must not be there to choose.
+it("offers a place only where he switches task, and saves the place he picks", async () => {
+  const { user, writes } = await open();
+  expect(toggles()).toHaveLength(0);
+  await task("To the last 10 km", /^Follow the moves/)(user);
+  expect(toggles()).toHaveLength(2);
+  await user.click(toggles()[0]);
   await user.click(place(1));
-  expect(toggle()).toHaveAccessibleName(/69\.89 km to go/);
-  expect(save()).toBeDisabled();
-  expect(dirty).toHaveBeenLastCalledWith(false);
-  expect(orders().getByText(tactics.when7417.local)).toBeVisible();
-  expect(orders("r2").queryByText(tactics.when7417.local)).toBeNull();
-  expect(screen.queryByRole("button", { name: "Discard tactics" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
-  expect(writes).toEqual([]);
-
-  await changeTaskAfterPlace(user);
-  expect(save()).toBeEnabled();
-  expect(dirty).toHaveBeenLastCalledWith(true);
-  expect(orders().queryByText(tactics.when7417.local)).toBeNull();
+  expect(toggles()[0]).toHaveAccessibleName(/69\.89 km to go/);
   await user.click(save());
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes[0]).toMatchObject({ riders: expect.arrayContaining([
-    expect.objectContaining({ rider_id: "r1", plan: expect.arrayContaining([
-      { task: "follow_moves", from: { at: "kom", kom_index: 1 } },
-    ]) }),
+    expect.objectContaining({ rider_id: "r1", plan: expect.arrayContaining([{ task: "follow_moves", from: { at: "kom", kom_index: 1 } }]) }),
   ]) });
-  expect(save()).toBeDisabled();
+  expect(toggles()[0]).toHaveAccessibleName(/69\.89 km to go/);
 });
 
-it("discards the task and its chosen place together", async () => {
+it("a place in the second field is still there when the page loads again", async () => {
+  const plan = [{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "final_km" } }];
+  const { user, writes } = await open(true, "en", undefined, { plan });
+  expect(toggles()).toHaveLength(1);
+  await user.click(toggles()[0]);
+  await user.click(place(3));
+  const labels = () => orders().getAllByRole("button", { name: /: Ada Pedersen$/ }).map((el) => `${el.getAttribute("aria-label")} = ${el.textContent}`);
+  const before = labels();
+  expect(toggles()[0]).toHaveAccessibleName(/highest category, 40 km to go/i);
+  await user.click(save());
+  await waitFor(() => expect(writes).toHaveLength(1));
+  const saved = (writes[0] as { riders: Array<{ rider_id: string; plan: unknown[] }> }).riders.find((r) => r.rider_id === "r1")!.plan;
+  expect(saved).toEqual([plan[0], { task: "follow_moves", from: { at: "kom", kom_index: 3 } }]);
+  cleanup();
+  await open(true, "en", undefined, { plan: saved });
+  expect(labels()).toEqual(before);
+  expect(toggles()).toHaveLength(1);
+});
+
+it("discards the place with the rest, and undo brings it back", async () => {
   const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
   const { user, dirty, writes } = await open();
   await user.click(toggle());
   await user.click(place(1));
-  await changeTaskAfterPlace(user);
   await user.click(screen.getByRole("button", { name: "Discard tactics" }));
   expect(toggle()).toHaveAccessibleName(/Mont A/);
   expect(save()).toBeDisabled();
   expect(dirty).toHaveBeenLastCalledWith(false);
-  expect(orders().queryByText(tactics.when7417.local)).toBeNull();
   expect(writes).toEqual([]);
   clock.mockReturnValue(2000);
   await user.click(within(screen.getByTestId("tactics-discard")).getByRole("button", { name: "Undo" }));
   expect(toggle()).toHaveAccessibleName(/69\.89 km to go/);
   expect(save()).toBeEnabled();
+});
+
+const descent = { profile_type: "mountain", distance_km: 165, climbs: [{ name: "Mont A", crest_km: 60, category: "1" }, { name: "Col B", crest_km: 144, category: "1" }] };
+const descentPlaces = { 1: [{ at: "kom", kom_index: 0, km: 60 }, { at: "kom", kom_index: 1, km: 144 }, { at: "final_km", km: 155, in_finale: true, work_km: 144 }] };
+
+it("calls the place the finale when he only switches there, and team work cannot start in it", async () => {
+  const { user } = await open(true, "en", descentPlaces, { profile: descent, plan: [{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "final_km" } }] });
+  expect(orders().getByText(tactics.when7417.toFinale)).toBeVisible();
+  expect(orders().getByText(tactics.when7417.finale)).toBeVisible();
+  expect(orders().queryByText(/last 10 km/i)).toBeNull();
+  await user.click(toggles()[0]);
+  expect(node("[data-when-place=final_km]")).toHaveTextContent(new RegExp(`^${tactics.when7417.finale}$`));
+  await user.keyboard("{Escape}");
+  await user.click(orders("r2").getByRole("button", { name: `${tactics.when7417.finale}: Mikkel Hansen` }));
+  const blocked = screen.getAllByRole("menuitemradio").filter((el) => el.textContent?.includes(tactics.when7417.notInFinale));
+  expect(blocked.length).toBeGreaterThan(0);
+  for (const el of blocked) expect(el).toHaveAttribute("aria-disabled", "true");
+});
+
+it("an old plan with two tasks at one place shows only the one he rides, and says what is left out", async () => {
+  const places = { 1: [{ at: "kom", kom_index: 0, km: 60 }, { at: "kom", kom_index: 1, km: 144 }, { at: "final_km", km: 144 }] };
+  const plan = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "kom", kom_index: 1 } }, { task: "follow_moves", from: { at: "final_km" } }];
+  await open(true, "en", places, { profile: descent, plan });
+  expect(orders().getByText(/in your old plan will not be ridden/)).toBeVisible();
+  expect(orders("r2").queryByText(/in your old plan will not be ridden/)).toBeNull();
+  expect(orders().getAllByRole("button", { name: /: Ada Pedersen$/ }).filter((b) => /attack/i.test(b.textContent ?? ""))).toHaveLength(0);
 });
 
 it("distinguishes copying without switches from rebuilding the team plan per stage", async () => {
@@ -270,17 +302,15 @@ it("copies the stance but no route plan and names even a single rebuild separate
   expect(screen.getByTestId("team-plan-same-type")).toHaveAccessibleName("Build a team plan for stage 3");
 });
 
-it("returning to the original place clears the note", async () => {
+it("returning to the original place leaves nothing to save", async () => {
   const { user, dirty } = await open();
   await user.click(toggle());
   await user.click(place(2));
-  expect(save()).toBeDisabled();
-  expect(orders().getByText(tactics.when7417.local)).toBeVisible();
+  expect(save()).toBeEnabled();
   await user.click(toggle());
   await user.click(place(0));
   expect(save()).toBeDisabled();
   expect(dirty).toHaveBeenLastCalledWith(false);
-  expect(orders().queryByText(tactics.when7417.local)).toBeNull();
   expect(screen.queryByRole("button", { name: "Discard tactics" })).toBeNull();
 });
 

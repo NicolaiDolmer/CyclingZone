@@ -28,7 +28,7 @@ type TFn = { (key: string): string; (key: string, opts: Record<string, unknown>)
 export type BoardToday = TodayLine | { key: "effort"; effort: string } | { key: "roleDefault" } | { key: "abandoned"; text: string };
 
 /** Et sted med motorens kilometer. `repeated`: ruten har flere steder med samme navn. */
-export interface WhenSpot { climb: WhenOption["climb"]; km: number; repeated: boolean }
+export interface WhenSpot { climb: WhenOption["climb"]; km: number; repeated: boolean; inFinale?: true }
 
 interface WhenField {
   label: RoutePartLabel;
@@ -69,7 +69,7 @@ export interface BoardRider {
    * #7417: rytterens egne rutedele, og stederne hvert felt kan slutte ved. Kun med kontakten.
    * Knappen vises kun, når der er flere steder at vælge mellem.
    */
-  when?: { local: boolean; skipped: StagePlanTask[]; inFinale: boolean; distanceKm: number; fields: WhenField[] } | null;
+  when?: { skipped: StagePlanTask[]; distanceKm: number; fields: WhenField[] } | null;
   dropped: StagePlanTask | null;
   /** "No plan yet. He rides on his role." (allerede oversat), eller null. */
   noPlanNote: string | null;
@@ -169,6 +169,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
     const spot = start ?? end;
     if (!spot) return partLabel(label);
     const left = distance.format(distanceKm - spot.km);
+    if (spot.inFinale) return t(start ? "when7417.finale" : "when7417.toFinale"); // 10 km-grænsen ligger midt i en nedkørsel: han skifter først i finalen
     if (!spot.climb) return lastKm(spot.km, distanceKm, !!start);
     const { name, category } = spot.climb;
     if (!name) return t(start ? "when7417.fromUnnamed" : "when7417.toUnnamed", { category, distance: left });
@@ -275,11 +276,8 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
         />
       ));
     const attack = attackField(r);
-    const whenNotes = r.when ? [
-      ...r.when.skipped.map((task) => t("when7417.skipped", { task: `"${taskLabel(task)}"` })),
-      ...(r.when.inFinale ? [t("when7417.finaleNote")] : []),
-      ...(r.when.local ? [t("when7417.local")] : []),
-    ] : [];
+    // Kun en plan, der er gemt, før stedet kunne vælges, kan have en opgave, han aldrig når til.
+    const whenNotes = r.when?.skipped.map((task) => t("when7417.oldTask", { task: `"${taskLabel(task)}"` })) ?? [];
     const note = r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null);
     return {
       id: r.id,
@@ -321,11 +319,10 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
               value={field.value}
               places={field.places.map(({ option, error }) => ({
                 key: option.key,
-                label: option.climb ? option.climb.name || categoryName(option.climb.category) : lastKm(option.km, distanceKm, true),
+                label: option.climb ? option.climb.name || categoryName(option.climb.category) : option.inFinale ? t("when7417.finale") : lastKm(option.km, distanceKm, true),
                 category: option.climb?.category ?? null,
                 categoryLabel: option.climb ? categoryName(option.climb.category) : null,
-                distance: `${t("when7417.km", { km: kmNumber.format(option.km) })} · ${t("when7417.toGo", { distance: distance.format(distanceKm - option.km) })}`,
-                note: option.inFinale && option.workKm !== undefined ? t("when7417.inFinale", { tempo: taskLabel("tempo"), leader: taskLabel("shelter_leader"), km: kmNumber.format(option.workKm) }) : null,
+                distance: option.inFinale ? null : `${t("when7417.km", { km: kmNumber.format(option.km) })} · ${t("when7417.toGo", { distance: distance.format(distanceKm - option.km) })}`,
                 reason: error ? choiceReason(error) : null,
               }))}
               onPick={(key) => onWhen(r.id, index, key)}

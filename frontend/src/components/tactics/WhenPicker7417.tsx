@@ -15,10 +15,8 @@ export interface WhenPlace {
   label: string;
   category: string | null;
   categoryLabel: string | null;
-  /** Kilometeren på ruten og afstanden til mål. */
-  distance: string;
-  /** Når skiftet ikke sker for alle opgaver på samme kilometer. */
-  note: string | null;
+  /** Kilometeren på ruten og afstanden til mål; null i finalen, der ikke har én bestemt kilometer. */
+  distance: string | null;
   /** Hvorfor stedet ikke kan vælges; null = det kan det. */
   reason: string | null;
 }
@@ -113,7 +111,7 @@ function PlaceList({ places, value, onPick, close }: Pick<PickerProps, "places" 
 
   return (
     <ul ref={list} className="m-0 list-none p-0">
-      {places.map(({ key, category, categoryLabel, label, distance, note, reason }) => {
+      {places.map(({ key, category, categoryLabel, label, distance, reason }) => {
         const on = key === value;
         const hard = category === "HC" || category === "1";
         return (
@@ -138,11 +136,10 @@ function PlaceList({ places, value, onPick, close }: Pick<PickerProps, "places" 
               )}
               <span className="flex min-w-0 flex-1 flex-col wrap-anywhere">
                 <span>{label}</span>
-                <span className="text-xs font-normal tabular-nums text-cz-2">
+                {distance && <span className="text-xs font-normal tabular-nums text-cz-2">
                   {categoryLabel && categoryLabel !== label && <span className={category === "HC" ? "" : "sr-only"}>{categoryLabel} · </span>}
                   {distance}
-                </span>
-                {note && <span className="text-xs font-normal text-cz-2">{note}</span>}
+                </span>}
                 {reason && <span className="text-xs font-normal text-cz-2">{reason}</span>}
               </span>
               {on && <CheckIcon size={14} className="shrink-0" aria-hidden="true" />}
