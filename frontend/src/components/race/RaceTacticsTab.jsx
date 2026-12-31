@@ -160,7 +160,8 @@ import {
 } from "../tactics/tacticsV6cModel.ts";
 import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
 import { canPressAgain, litWithAttack7884, memoryHolds, rememberEffort, stageListText as joinStages, teamPlanBehindEfforts, withoutEffort } from "../tactics/tacticsUndo8419.ts"; // #8419
-import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
+import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions, withSwitchPlaces7417 } from "../tactics/chooseWhen7417.ts"; // #7417
+import { skipsMore7417 } from "../tactics/switchPlaces7417.ts"; // #7417
 import { allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasLeader5574, hasOwnRace5574, orderWithoutOwnRace5574, ownRaceClosedByFill5574, setOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
 import { attackPlaceKey7884, oldAttack7884, planAsLastTask7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, plansWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
 import { afterEdit7884, attackMemoryFor, discardAttacks7884, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884, savedAttacks7884 } from "../tactics/attackMemory7884.ts"; // #7884
@@ -1689,7 +1690,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       return <Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>;
     }
     const timeTrial = isTimeTrialProfile(stageProfileType);
-    const planRoute = withJerseyHunt7855(readyRoute, !isOneDay && orders?.jerseyHunt7855 === true);
+    const huntRoute = withJerseyHunt7855(readyRoute, !isOneDay && orders?.jerseyHunt7855 === true);
+    const planRoute = chooseWhen7417 && orders?.chooseWhen7417 !== undefined ? withSwitchPlaces7417(huntRoute, orders.chooseWhen7417, activeStage) : huntRoute; // #7417: motorens egne steder
     const namedClimbs = waypointsFor(profileByStage[/** @type {number} */ (activeStage)] ?? null)
       .filter((w) => w.kind === "kom")
       .map((w) => ({ km: Number(w.km), name: w.name ?? null, summit: w.summit_finish === true }));
@@ -1847,6 +1849,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const tryExtraPlan = (next, instead = false) => {
           const legsNext = legsFromParts(next, parts, role, planRoute, droppedLeg(shown), shown);
           if (!preservesHuntAndDropped(shown, legsNext)) return null;
+          if (skipsMore7417(legsNext, shown, planRoute)) return null; // #7417: motoren ville springe en opgave over
           if (startAttack) { const one = onlyStartAttack7884(legsNext); return { legs: one, base: one, withAttack: false }; }
           const withAttack = attackPlace && !instead ? planWithAttack7884(legsNext, attackPlace, planRoute) : null;
           return withAttack ? { legs: withAttack, base: legsNext, withAttack: true } : { legs: legsNext, base: legsNext, withAttack: false };
