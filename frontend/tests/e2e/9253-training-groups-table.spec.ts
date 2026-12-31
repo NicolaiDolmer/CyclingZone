@@ -37,7 +37,7 @@ export const GROUPS = (): Group[] => [
   { id: "g-empty", name: "Unge", programKey: null, days: week("rest"), members: [] },
 ];
 
-export async function openGroups(page: Page, { groups: seed = [] as Group[], lang = "en", dark = false, on = true, known = on } = {}) {
+export async function openGroups(page: Page, { groups: seed = [], lang = "en", dark = false, on = true, known = on }: { groups?: Group[]; lang?: string; dark?: boolean; on?: boolean; known?: boolean } = {}) {
   let groups = seed;
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = [];
   await stabilizePage(page);
