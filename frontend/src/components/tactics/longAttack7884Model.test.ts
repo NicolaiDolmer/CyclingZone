@@ -5,6 +5,7 @@ import {
   attackFromFoot7884, attackPlaceKey7884, oldAttack7884, orderWithoutAttack7884, planAsLastTask7884, plansWithoutOldAttack7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884,
   type AttackPlace7884,
 } from "./longAttack7884Model.ts";
+import { todayTasks } from "./tacticsV6cModel.ts";
 import { tacticsOrderPayload7864 } from "../../lib/tacticsOrderPayload7864.ts";
 import type { StagePlanLeg, StagePlanRoute } from "../race/StagePlanModel.ts";
 
@@ -103,6 +104,19 @@ test("en udbrudsjæger med sprinttog får et sted, selv om holdplanen åbner med
   const old: StagePlanLeg[] = [{ task: "attack" }, { task: "sprint_train", from: { at: "final_km" } }];
   assert.deepEqual(plansWithoutOldAttack7884(old, [{ task: "breakaway" }]).map((plan) => plan[0].task), ["breakaway", "stay_sheltered"]);
   assert.deepEqual(plansWithoutOldAttack7884(old, [{ task: "attack" }]).map((plan) => plan[0].task), ["stay_sheltered"]);
+});
+
+test("et stykke med brosten eller grus er et sted som en stigning: nøgle, orden i planen og dagens linje", () => {
+  const from = { at: "sector_start", sector_index: 3 } as const;
+  const pave: AttackPlace7884 = { key: "sector:3", kind: "sector", trigger: from, label: { key: "sector", name: "Pavé", surface: "cobbles" }, facts: { foot_km: 140, climbs_after: 0, summit_finish: false, length_km: 2.1, stars: 4 }, foot_km: 139.6 };
+  const legs = planWithAttack7884(BASE, pave, ROUTE)!;
+  assert.deepEqual(legs, [...BASE.slice(0, 2), { task: "attack", from }, BASE[2]]);
+  assert.equal(attackPlaceKey7884(legs), "sector:3");
+  assert.equal(oldAttack7884(legs), null, "et sted er ikke et gammelt angreb");
+  assert.equal(planAsLastTask7884(BASE, pave, ROUTE), null);
+  assert.deepEqual(planWithoutAttack7884(legs), BASE);
+  assert.deepEqual(withAttackRoute7884({ rider_id: "r", plan: legs }, "fp"), { rider_id: "r", plan: legs, long_attack_route_7884: "fp" });
+  assert.deepEqual(todayTasks(legs as StagePlanLeg[], ROUTE.climbs, null)[2], { key: "attackPlace", place: "sector:3" });
 });
 
 test("et angreb på de sidste 10 km vises som opgaven dér; et angreb fra en stigning gør ikke", () => {

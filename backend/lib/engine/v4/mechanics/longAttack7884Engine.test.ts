@@ -21,6 +21,7 @@ import { attackPlaces7884 } from "../../../tacticAttackTrigger7884.js";
 import { legacyOrderFromPlan, type StagePlanLeg } from "../../../stagePlan.ts";
 import { enginePlaces7884 } from "./longAttack7884.ts";
 import { routeFromStageProfileRow } from "../adapters/routeAdapter.ts";
+import { splitAtFinalKm7383 } from "../adapters/finalKmBoundary7383.ts";
 import { frozenStages } from "../testUtils/oldRevisionDigests6199.ts";
 import { contexts8828, golden8828Digests, humanRows8828, runStage8828 } from "../testUtils/longAttack7884Golden.ts";
 import { frozenField } from "../testUtils/oldRevisionDigests6199.ts";
@@ -64,8 +65,11 @@ test("W1: motorens steder har samme noegler og fod som API'ets paa de samme raa 
   for (const row of frozenStages()) {
     const api = attackPlaces7884(row);
     const engine = enginePlaces7884(routeFromStageProfileRow(row as Parameters<typeof routeFromStageProfileRow>[0]), 10);
-    assert.deepEqual(engine.map((p) => p.key), api.map((p) => p.key), `${row.profile_type}#${row.stage_number}`);
-    engine.forEach((p, i) => assert.ok(Math.abs(p.foot_km - api[i].foot_km) < 0.051, `${p.key}: ${p.foot_km} mod ${api[i].foot_km}`));
+    // Motoren kender ogsaa de bakker og stykker, der vises som ét sted. Alt, hvad API'et viser, findes i motoren samme sted.
+    const shown = engine.filter((p) => p.kind === "finale" || api.some((q) => q.key === p.key));
+    assert.deepEqual(shown.map((p) => p.key), api.map((p) => p.key), `${row.profile_type}#${row.stage_number}`);
+    if (!engine.some((p) => p.kind === "sector")) assert.equal(engine.length, api.length);
+    shown.forEach((p, i) => assert.ok(Math.abs(p.foot_km - api[i].foot_km) < 0.051, `${p.key}: ${p.foot_km} mod ${api[i].foot_km}`));
   }
 });
 
@@ -210,4 +214,69 @@ test("W10: prisen efter fart og kraefter gaelder kun et angreb i et etapeloeb; u
     assert.deepEqual(runStage8828(MOUNTAIN, "w10", ctx, humanRows8828({}), true, energy), runStage8828(MOUNTAIN, "w10", ctx, humanRows8828({}), true));
   }
   assert.ok(stage > 0 && oneDay > 0);
+});
+
+// ── Brosten og grus (ejer 31/12) ───────────────────────────────────────────
+
+const COBBLED: Segment[] = [
+  { kind: "flat", from_km: 0, to_km: 50 },
+  { kind: "cobbles", from_km: 50, to_km: 52, sector_name: "Haaghoek", stars: 4 },
+  { kind: "flat", from_km: 52, to_km: 88 },
+  { kind: "cobbles", from_km: 88, to_km: 91, sector_name: "Leberg", stars: 2 },
+  { kind: "climb", from_km: 91, to_km: 92, category: "4", avg_gradient: 6, top_elevation_m: 90 },
+  { kind: "flat", from_km: 92, to_km: 100 },
+];
+const COBBLED_ROUTE: RouteV2 = {
+  ...ROUTE, profile_type: "cobbles", segments: COBBLED,
+  waypoints: [{ kind: "kom", index: 0, name: "Leberg", km: 92, category: "4" }, { kind: "finish", index: 0, name: "Finish", km: 100 }],
+};
+const SECTOR_ATTACK: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "sector_start", sector_index: 0 } as never }, { task: "ride_for_result", from: { at: "final_km" } }];
+
+test("W11: et stykke er et sted fra dets begyndelse; delt ved de sidste 10 km er det stadig ét, og en bakke i forlaengelse hoerer med", () => {
+  const split = { ...COBBLED_ROUTE, segments: splitAtFinalKm7383(COBBLED, 100, 10) as Segment[] };
+  assert.equal(split.segments.length, COBBLED.length + 1, "stykket er delt");
+  for (const route of [COBBLED_ROUTE, split]) {
+    assert.deepEqual(enginePlaces7884(route, 10).filter((p) => p.kind === "sector").map((p) => [p.key, p.foot_km, p.until_km]), [["sector:0", 50, 52], ["sector:1", 88, 92]]);
+  }
+  // Samme bakke lidt laengere fremme: angrebet holder til toppen af den.
+  const near: Segment[] = [...COBBLED.slice(0, 3), { ...COBBLED[3], to_km: 90.8 } as Segment, { kind: "flat", from_km: 90.8, to_km: 91 }, ...COBBLED.slice(4)];
+  assert.equal(enginePlaces7884({ ...COBBLED_ROUTE, segments: near }, 10).find((p) => p.key === "sector:1")!.until_km, 92);
+  const twice: Segment[] = [COBBLED[0], COBBLED[1], { ...COBBLED[1], from_km: 52, to_km: 54, sector_name: "Paddestraat" } as Segment, { kind: "flat", from_km: 54, to_km: 100 }];
+  assert.deepEqual(enginePlaces7884({ ...COBBLED_ROUTE, segments: twice }, 10).filter((p) => p.kind === "sector").map((p) => p.foot_km), [50, 52], "to stykker lige efter hinanden er to steder");
+  // Bakken i forlaengelse behoever ikke hedde det samme som stykket.
+  const other = { ...COBBLED_ROUTE, waypoints: [{ ...COBBLED_ROUTE.waypoints[0], name: "Berendries" }, COBBLED_ROUTE.waypoints[1]] } as RouteV2;
+  assert.equal(enginePlaces7884(other, 10).find((p) => p.key === "sector:1")!.until_km, 92);
+});
+
+test("W12: angrebet begynder, hvor stykket begynder, og slutter, hvor det slutter", () => {
+  const order = stagePlanOrderFromRow("team-a", { riders: [{ ...ROW.riders[0], plan: SECTOR_ATTACK }] }, "s5_profiles_v3", () => true)!;
+  const rt = createStagePlanRuntime([order], COBBLED_ROUTE, ENTRANTS, { longAttack7884: true })!;
+  const peloton = [group("pel", ["a", "h", "x"], 0)];
+  assert.deepEqual(advanceStagePlan(rt, { state: state(peloton), segment: COBBLED[0], segmentIndex: 0, entrants: ENTRANTS }), []);
+  const events = advanceStagePlan(rt, { state: state(peloton), segment: COBBLED[1], segmentIndex: 1, entrants: ENTRANTS });
+  assert.deepEqual(events, [{ km: 50, type: STAGE_PLAN_LEG_EVENT, params: { rider_id: "a", leg: 1, task: "attack", reason: "long_attack" } }]);
+  const solo = stagePlanLongAttackStart7884(rt, peloton, 1).find((g) => g.rider_ids.includes("a"))!;
+  assert.deepEqual(stagePlanLongAttackers7884(rt), ["a"]);
+  advanceStagePlan(rt, { state: state([group(solo.id, ["a"], 0, "solo"), group("pel", ["h", "x"], 20)]), segment: COBBLED[2], segmentIndex: 2, entrants: ENTRANTS });
+  assert.deepEqual(stagePlanLongAttackers7884(rt), [], "efter stykket er angrebet koert: intet tillaeg mere");
+  // Slukket: planen uden stedet, som en gemt plan med en stigning.
+  assert.equal(createStagePlanRuntime([order], COBBLED_ROUTE, ENTRANTS)!.legs.get("a")!.length, 2);
+});
+
+test("W13: hele motoren: slukket er loebet det samme som uden stedet; taendt angriber han, hvor stykket begynder", () => {
+  const base = frozenStages().find((r) => r.profile_type === "cobbles")!;
+  const segments: Segment[] = [
+    { kind: "flat", from_km: 0, to_km: 100 }, { kind: "cobbles", from_km: 100, to_km: 103, sector_name: "Arenberg", stars: 4 },
+    { kind: "flat", from_km: 103, to_km: 160 },
+  ];
+  const row = { ...base, distance_km: 160, climbs: [], sectors: [{ kind: "cobbles", name: "Arenberg", start_km: 100, length_km: 3 }], segments } as typeof base;
+  const team = String(frozenField().find((r) => r.rider_id === "t0r0")!.team_id);
+  const rows = new Map([[team, [{ rider_id: "t0r0", ...legacyOrderFromPlan(OFF_PLAN), plan: SECTOR_ATTACK, plan_no_long_attack: OFF_PLAN, long_attack_route_7884: "fp" }]]]);
+  const plain = new Map([[team, [{ rider_id: "t0r0", ...legacyOrderFromPlan(OFF_PLAN), plan: OFF_PLAN }]]]);
+  for (const ctx of contexts8828(frozenField().map((r) => r.rider_id).sort())) {
+    assert.deepEqual(runStage8828(row, "w13", ctx, rows, false), runStage8828(row, "w13", ctx, plain, false));
+    const on = runStage8828(row, "w13", ctx, rows, true);
+    const launch = on.timeline.events.find((e) => e.type === STAGE_PLAN_LEG_EVENT && e.params["rider_id"] === "t0r0" && e.params["reason"] === "long_attack");
+    assert.equal(launch?.km, 100);
+  }
 });

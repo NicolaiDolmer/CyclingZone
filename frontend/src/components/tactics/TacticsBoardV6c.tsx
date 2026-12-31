@@ -128,6 +128,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
   const placeTitle = (place: AttackPlace7884): string => {
     const l = place.label;
     if (l.key === "finale") return t("orders.lastTen");
+    if (l.key === "sector") return l.name;
     const base = l.key === "climb" ? l.name : t("attack7884.unnamed", { category: l.category, km: l.km });
     return l.summit_finish ? t("attack7884.summit", { name: base }) : base;
   };

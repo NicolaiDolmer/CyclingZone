@@ -5,14 +5,16 @@
 // neutralt, hvis ruten er ændret siden (fingeraftrykket).
 import { STAGE_PLAN_FINAL_KM, triggerKm, type StagePlanLeg, type StagePlanRoute } from "../race/StagePlanModel.ts";
 
-export type AttackPlaceTrigger7884 = { at: "climb_start"; kom_index: number } | { at: "finale" };
+export type AttackPlaceTrigger7884 = { at: "climb_start"; kom_index: number } | { at: "sector_start"; sector_index: number } | { at: "finale" };
 export type AttackPlaceLabel7884 =
   | { key: "climb"; name: string; summit_finish: boolean }
   | { key: "climbUnnamed"; category: string; km: number; summit_finish: boolean }
+  /** Brosten eller grus. */
+  | { key: "sector"; name: string; surface: "cobbles" | "gravel" }
   | { key: "finale"; from_km: number };
-export type AttackPlaceFacts7884 = { foot_km: number; climbs_after: number; summit_finish: boolean; valley_after_km?: number | null; category?: string | null };
+export type AttackPlaceFacts7884 = { foot_km: number; climbs_after: number; summit_finish: boolean; valley_after_km?: number | null; category?: string | null; length_km?: number; stars?: number | null; climb_name?: string | null; surface?: "cobbles" | "gravel" | null };
 /** `foot_km` er den nøjagtige fod, planen bygges med; `facts.foot_km` er hele kilometer til siden. */
-export type AttackPlace7884 = { key: string; kind: "climb" | "finale"; trigger: AttackPlaceTrigger7884; label: AttackPlaceLabel7884; facts: AttackPlaceFacts7884; foot_km?: number };
+export type AttackPlace7884 = { key: string; kind: "climb" | "sector" | "finale"; trigger: AttackPlaceTrigger7884; label: AttackPlaceLabel7884; facts: AttackPlaceFacts7884; foot_km?: number };
 export type StagePlaces7884 = { fingerprint: string; places: AttackPlace7884[] };
 
 /** Stederne for én etape fra serverens svar, eller null (løbet tager ikke imod dem). */
@@ -28,11 +30,13 @@ export function stagePlaces7884(raw: unknown, stage: number | null): StagePlaces
 type LegWithPlace = { task: StagePlanLeg["task"]; from?: StagePlanLeg["from"] | AttackPlaceTrigger7884; hunt?: StagePlanLeg["hunt"] };
 
 export function isPlaceTrigger7884(from: unknown): from is AttackPlaceTrigger7884 {
-  return !!from && typeof from === "object" && ((from as { at?: unknown }).at === "climb_start" || (from as { at?: unknown }).at === "finale");
+  const at = from && typeof from === "object" ? (from as { at?: unknown }).at : null;
+  return at === "climb_start" || at === "sector_start" || at === "finale";
 }
 
 export function placeKeyOf7884(trigger: AttackPlaceTrigger7884): string {
-  return trigger.at === "finale" ? "finale" : `climb:${trigger.kom_index}`;
+  if (trigger.at === "finale") return "finale";
+  return trigger.at === "sector_start" ? `sector:${trigger.sector_index}` : `climb:${trigger.kom_index}`;
 }
 
 /** Planen uden stederne (samme regel som serveren): leddet fjernes, to ens led i træk bliver til ét. Uden sted: samme array. */
@@ -140,7 +144,7 @@ export function attackFromFoot7884(legs: readonly StagePlanLeg[], places: readon
   return { legs: legs.map((leg, i): LegWithPlace => (i === at ? { ...leg, from: place.trigger } : leg)), place: place.key };
 }
 
-/** Foden i km. Finalen ligger hvor "de sidste km" begynder; en stigning ved sin fod (serverens fakta). */
+/** Foden i km. Finalen ligger hvor "de sidste km" begynder; en stigning ved sin fod og et stykke, hvor det begynder (serverens fakta). */
 export function footKm7884(place: AttackPlace7884, route: StagePlanRoute): number | null {
   if (place.kind === "finale") return Math.max(0, route.distance_km - STAGE_PLAN_FINAL_KM);
   const foot = place.foot_km ?? place.facts?.foot_km;

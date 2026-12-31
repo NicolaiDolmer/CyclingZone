@@ -303,6 +303,30 @@ test("flere rigtige angreb bevarer det første arbejde, men ingen dobbelt gevins
   assert.notDeepEqual(twice.groupSnapshots[2], run(false).groupSnapshots[2]);
 });
 
+test("et stykke brosten er et sted som en stigning: afsæt præcis hvor det begynder, og hjulet gælder til egen ordre", () => {
+  function run(follow: boolean) {
+    const input = closePair();
+    const [flat, climb, ...rest] = input.route.segments;
+    // Begyndelsen ligger ikke på to decimaler.
+    input.route.segments = [
+      { ...flat, to_km: 20.336 }, { kind: "cobbles", from_km: 20.336, to_km: 22, sector_name: "Haaghoek", stars: 3 },
+      { ...flat, from_km: 22, to_km: 30 }, { kind: "cobbles", from_km: 30, to_km: 32.5, sector_name: "Leberg", stars: 2 },
+      { ...flat, from_km: 32.5, to_km: 36 }, climb, ...rest,
+    ];
+    input.orders = [0, 1].map((sector_index) => {
+      const legs = [{ task: "stay_sheltered" }];
+      const plan = [...legs, { task: "attack", from: { at: "sector_start", sector_index } }];
+      return stagePlanOrderFromRow("team-" + sector_index, { riders: [{ rider_id: sector_index ? b : a, plan, plan_no_long_attack: legs }] }, "s5_profiles_v3", () => true)!;
+    });
+    if (follow) input.follow_wheel_8828 = wheel;
+    let task: string | undefined;
+    const loop = runSegmentLoop(input, { ...DEFAULT_MECHANIC_HOOKS, teamPlay(state, ctx) { if (ctx.segmentIndex === 1) task = ctx.stagePlanTasks?.[b]; return { state, events: [] }; } });
+    return { task, starts: starts(loop.timeline).map(e => [e.km, e.params.rider_id]) };
+  }
+  assert.deepEqual(run(false), { task: "stay_sheltered", starts: [[20.34, a], [30, b]] });
+  assert.deepEqual(run(true), { task: "follow_moves", starts: [[20.34, a], [30, b]] });
+});
+
 test("et hjul uden fælles gruppe eller en senere egen stigning er uden virkning", () => {
   function apart(follow: boolean) {
     const input = closePair();
