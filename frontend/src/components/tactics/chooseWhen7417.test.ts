@@ -402,3 +402,23 @@ test("#7417: et felt, der ikke flyttes, beholder sit gemte skift, så en jagt ik
   assert.equal(moved.error, null);
   assert.deepEqual(moved.legs, [saved[0], saved[1], { task: "ride_for_result", from: kom(3) }]);
 });
+
+// Brosten fra km 41,5 til 57 med en top ved km 50 og en spurt ved km 55: jagten begynder ved stykkets start, ikke ved km 57.
+test("#7417: en jagt, der begynder tidligere, må ikke æde opgaven før sig", () => {
+  const route = withSwitchPlaces7417({ distance_km: 120, profile_type: "cobbles", jersey_hunt_7855: true, sprints: [{ index: 0, km: 55, name: null }], climbs: [{ index: 0, km: 20, name: "A", category: "4" }, { index: 1, km: 41.5, name: "B", category: "4" }, { index: 2, km: 50, name: "C", category: "4" }] },
+    { 1: [{ at: "kom", kom_index: 0, km: 20 }, { at: "kom", kom_index: 1, km: 41.5 }, { at: "kom", kom_index: 2, km: 57, hunt_km: 41.5 }, { at: "final_km", km: 110 }] }, 1);
+  const saved: StagePlanLeg[] = [{ task: "tempo" }, { task: "stay_sheltered", from: kom(0) }, { task: "hunt_points", from: kom(2) }];
+  assert.equal(changeWhen(saved, 0, "kom:1", "helper", route)!.error, NO_ROOM);
+  assert.deepEqual(skippedTasks7417([saved[0], { ...saved[1], from: kom(1) }, saved[2]], route), ["stay_sheltered"]);
+  assert.equal(changeWhen([saved[0], saved[1], { task: "ride_in", from: kom(2) }], 0, "kom:1", "helper", route)!.error, null, "andre opgaver begynder efter stykket");
+});
+
+// En plan har højst tre opgaver, så med en jagt uden eget felt er der kun ét skift. Hvert andet sted ville slette den.
+test("#7417: en jagt uden eget felt spærrer med sin grund, og planen til I dag har den stadig med", () => {
+  const route = withSwitchPlaces7417({ distance_km: 184, profile_type: "gravel", jersey_hunt_7855: true, sprints: [{ index: 0, km: 91, name: null }], climbs: [{ index: 0, km: 60, name: "Nul", category: "4" }, { index: 1, km: 90, name: "Første", category: "4" }, { index: 2, km: 92, name: "Anden", category: "4" }] },
+    { 1: [{ at: "kom", kom_index: 0, km: 60 }, { at: "kom", kom_index: 1, km: 93.9 }, { at: "kom", kom_index: 2, km: 93.9 }, { at: "final_km", km: 174 }] }, 1);
+  const saved: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "hunt_points", from: kom(1) }, { task: "ride_for_result", from: kom(2) }];
+  assert.deepEqual([0, 1].map((i) => switchesAt7417(saved, route, null, i)).filter(Boolean).length, 1);
+  for (const key of ["kom:0", "final_km"]) assert.equal(changeWhen(saved, 0, key, "free_role", route)!.error, NO_ROOM, key);
+  assert.deepEqual(riddenLegs7417(saved, route), saved);
+});

@@ -52,6 +52,30 @@ test("#7417: hvert sted er der, hvor motoren skifter, uanset opgaven", () => {
   assert.ok(seen >= 20, String(seen));
 });
 
+// En jagt begynder ved stykkets start, naar dens spurt eller top ligger senere i samme stykke (#7855).
+test("#7417: en jagt paa point begynder dér, hvor motoren begynder den", () => {
+  const base = route([seg("flat", 0, 41.5), seg("cobbles", 41.5, 57), seg("flat", 57, 120)], [50, 54], "cobbles");
+  const r = { ...base, waypoints: [...base.waypoints, { kind: "sprint", index: 0, km: 55, name: "S" }] } as unknown as RouteV2;
+  const engine = (task: "hunt_points" | "attack", trigger: ReturnType<typeof from>) => {
+    const entrants = { r1: { rider_id: "r1", team_id: "t", role: "free_role", effort: "normal", condition: 1 } } as unknown as Record<string, Entrant>;
+    const orders = [{ team_id: "t", kind: STAGE_PLAN_ORDER_KIND, params: { riders: [{ rider_id: "r1", legs: [{ task: "stay_sheltered" }, { task, from: trigger }] }] } }] as never;
+    const segments = splitAtFinalKm7383(r.segments, r.distance_km), rt = createStagePlanRuntime(orders, { ...r, segments } as RouteV2, entrants, { jerseyHunt7855: true })!;
+    const state = { km: 0, groups: [{ id: "g", kind: "peloton", rider_ids: ["r1"], gap_seconds: 0, cohesion: 1 }], riders: { r1: { rider_id: "r1", status: "racing" } }, virtual_gc: {} } as unknown as EngineState;
+    for (const [segmentIndex, segment] of segments.entries()) {
+      const hit = advanceStagePlan(rt, { state, segment, segmentIndex, isLastSegment: segmentIndex === segments.length - 1, entrants });
+      if (hit.length) return hit[0].km;
+    }
+    return null;
+  };
+  const [first, second] = switchPlaces7417(r);
+  assert.deepEqual([first.km, second.km], [57, 57], "andre opgaver skifter efter stykket");
+  assert.deepEqual([first.hunt_km, second.hunt_km], [41.5, 41.5]);
+  assert.equal(engine("hunt_points", from(first)), 41.5);
+  assert.equal(engine("hunt_points", from(second)), 41.5);
+  assert.equal(engine("attack", from(first)), 57);
+  assert.ok(Object.values(ROUTES).flatMap(switchPlaces7417).every((p) => p.hunt_km === undefined), "uden en spurt i stykket er der intet saerligt sted");
+});
+
 test("#7417: stederne paa de svaere ruter", () => {
   const kms = (name: string) => switchPlaces7417(ROUTES[name]).map((p) => [p.at === "kom" ? `kom:${p.kom_index}` : p.at, p.km]);
   assert.deepEqual(kms("10 km-graensen inde i nedkoerslen mod maal"), [["kom:0", 165], ["final_km", 165]], "samme sted: der kan kun skiftes én gang");

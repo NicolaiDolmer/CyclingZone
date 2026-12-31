@@ -1,8 +1,9 @@
 // #7417: stederne, hvor motoren skifter opgave, som serveren sender dem (backend `stageSwitchPlaces7417.ts`).
 import { SEGMENT_WORK_TASKS, legHuntTask, triggerKm, type StagePlanLeg, type StagePlanRoute, type StagePlanTrigger } from "../race/StagePlanModel.ts";
 
-/** Planens skift-punkt og den kilometer, hvor motoren skifter. `in_finale`: først i finalen, men holdarbejde allerede ved `work_km`. */
-export type SwitchPlace = { at: "kom"; kom_index: number; km: number } | { at: "final_km"; km: number; in_finale?: true; work_km?: number };
+/** Planens skift-punkt og den kilometer, hvor motoren skifter. `in_finale`: først i finalen, men holdarbejde allerede ved `work_km`.
+ * `hunt_km`: en jagt på point begynder her i stedet, fordi spurten ligger senere i samme stykke. */
+export type SwitchPlace = ({ at: "kom"; kom_index: number; km: number } | { at: "final_km"; km: number; in_finale?: true; work_km?: number }) & { hunt_km?: number };
 /** Ruten med etapens steder fra serveren. Udeladt = serveren sender dem ikke (ældre svar): rutens egne kilometer. */
 export type WhenRoute = StagePlanRoute & { switch_places_7417?: readonly SwitchPlace[] };
 
@@ -16,10 +17,12 @@ export function placeOf(from: StagePlanTrigger, route: WhenRoute): SwitchPlace |
   return route.switch_places_7417?.find((p) => (p.at === "kom" ? from.at === "kom" && p.kom_index === from.kom_index : from.at === p.at));
 }
 
-/** Hvor motoren skifter til leddet; null = det har intet sted. Holdarbejde har sin egen kilometer på en lang nedkørsel mod mål. */
-function legSwitchKm({ task, from }: StagePlanLeg, route: WhenRoute): number | null {
+/** Hvor motoren skifter til leddet; null = det har intet sted. Holdarbejde og jagt på point kan have deres egen kilometer. */
+function legSwitchKm(leg: StagePlanLeg, route: WhenRoute): number | null {
+  const { task, from } = leg;
   if (!from || from.at === "dropped") return null;
   const place = placeOf(from, route);
+  if (place?.hunt_km !== undefined && task === "hunt_points") return place.hunt_km;
   return place?.at === "final_km" && place.work_km !== undefined && SEGMENT_WORK_TASKS.has(task) ? place.work_km : place?.km ?? triggerKm(from, route);
 }
 

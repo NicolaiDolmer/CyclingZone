@@ -9,7 +9,7 @@ import { splitAtFinalKm7383 } from "./engine/v4/adapters/finalKmBoundary7383.ts"
 import type { RouteV2 } from "./engine/v4/types.ts";
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
 import { applyRouteProfileHills } from "./routeProfileHillsFlag.js";
-import { STAGE_PLAN_FINAL_KM, isTimeTrialProfile } from "./stagePlan.ts";
+import { STAGE_PLAN_FINAL_KM, isTimeTrialProfile, stretchHasHuntPassage } from "./stagePlan.ts";
 import { stagePlanRouteFromV4 } from "./stagePlanEngine.ts";
 
 export const CHOOSE_WHEN_7417_FLAG_KEY = "choose_when_7417";
@@ -21,9 +21,10 @@ export async function chooseWhen7417Open({ supabase, isBetaTester }: { supabase:
 
 /**
  * Et sted i planen og den kilometer, motoren skifter ved. `in_finale`: opgaverne skifter foerst i finalen, men
- * holdarbejde (tempo, hold lederen fremme) allerede ved `work_km`, hvor det sidste stykke begynder.
+ * holdarbejde (tempo, hold lederen fremme) allerede ved `work_km`, hvor det sidste stykke begynder. `hunt_km`: en jagt
+ * paa point begynder her i stedet, fordi spurten ligger senere i samme stykke.
  */
-export type SwitchPlace7417 = { at: "kom"; kom_index: number; km: number } | { at: "final_km"; km: number; in_finale?: true; work_km?: number };
+export type SwitchPlace7417 = ({ at: "kom"; kom_index: number; km: number } | { at: "final_km"; km: number; in_finale?: true; work_km?: number }) & { hunt_km?: number };
 
 const round2 = (km: number): number => Math.round(km * 100) / 100;
 
@@ -41,6 +42,13 @@ export function switchPlaces7417(route: RouteV2): SwitchPlace7417[] {
     }
     return null;
   };
+  // Samme regel som motorens (#7855): en jagt med sin spurt senere i stykket begynder ved stykkets start.
+  const huntRoute = stagePlanRouteFromV4(route, { jerseyHunt7855: true });
+  const withHunt = (place: SwitchPlace7417, pointKm: number): SwitchPlace7417 => {
+    const segment = segments.find((s, i) => i > 0 && pointKm > s.from_km && pointKm < s.to_km);
+    const early = segment && round2(segment.from_km) < place.km && stretchHasHuntPassage(huntRoute, "sprint", pointKm, segment.to_km);
+    return early ? { ...place, hunt_km: round2(segment.from_km) } : place;
+  };
   const wanted: SwitchPlace7417[] = [
     ...stagePlanRouteFromV4(route).climbs.map((c) => ({ at: "kom" as const, kom_index: c.index, km: c.km })),
     { at: "final_km", km: route.distance_km - STAGE_PLAN_FINAL_KM },
@@ -49,8 +57,8 @@ export function switchPlaces7417(route: RouteV2): SwitchPlace7417[] {
     .flatMap((place): SwitchPlace7417[] => {
       if (!(place.km > 0)) return [];
       const km = switchKm(place.km);
-      if (km === null) return place.at === "final_km" ? [{ ...place, km: round2(place.km), in_finale: true, work_km: round2(segments[segments.length - 1].from_km) }] : [];
-      return km > 0 ? [{ ...place, km }] : [];
+      if (km === null) return place.at === "final_km" ? [withHunt({ ...place, km: round2(place.km), in_finale: true, work_km: round2(segments[segments.length - 1].from_km) }, place.km)] : [];
+      return km > 0 ? [withHunt({ ...place, km }, place.km)] : [];
     })
     .sort((a, b) => a.km - b.km);
 }
