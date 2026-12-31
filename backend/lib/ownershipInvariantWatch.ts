@@ -69,7 +69,7 @@
 // invariant uanset findings-antal, aldrig ét issue pr. rytter.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchAllRows } from "./supabasePagination.js";
+import { fetchAllRows, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
 import { findStaleOfferedIntake } from "./academyIntakeReconcile.js";
 import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
 import { TEAM_BOARD_MEMBERS_COUNT } from "./boardMembers.js";
@@ -100,7 +100,8 @@ type WatchOptions = {
   sleepFn?: Sleep;
 };
 
-const CHUNK = 1000;
+// #10080: id-lister i ét .in() fejler ved ca. 400 id'er (adressen bliver for lang).
+const CHUNK = SUPABASE_IN_CHUNK_SIZE;
 const SAMPLE_LIMIT = 50;
 
 // #3330: hvor længe må pending_team_id stå parkeret før det er et invariant-
