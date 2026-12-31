@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "interface",
+      "en": {
+        "title": "Withdraw and Clear selection are easier to reach",
+        "body": "Both buttons now sit right below the riders you have picked for the race, so you no longer scroll past the rest of your team to find them."
+      },
+      "da": {
+        "title": "Afmeld og Ryd udtagelse er nemmere at nå",
+        "body": "Begge knapper står nu lige under de ryttere, du har udtaget til løbet, så du ikke længere skal rulle forbi resten af holdet for at finde dem."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

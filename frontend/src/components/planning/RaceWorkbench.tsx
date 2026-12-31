@@ -940,6 +940,14 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       </div>
     ) : null;
 
+  const clearHintLine = (className: string) => clearHint && (
+    <p id={clearHintId} className={`text-xs text-cz-3 ${className}`} data-testid="planning-clear-hint">
+      {tr("selection.clearHint")}
+    </p>
+  );
+  // Ejervalg 31/12 (#8419): handlingerne staar lige under de udtagne. Er de ikke samlet oeverst, staar de under tabellen.
+  const actionsInTable = raceActions != null && sorted.top > 0;
+
   // Hovedets ENE guld-knap gemmer det, spilleren ser (ejervalg 16/11, punkt 8 B): Trup = "Gem trup";
   // Taktik = "Gem taktik" (fanens eget gem), eller "Gem trup og saet taktik" naar truppen er ugemt (truppen
   // gemmes, og taktikken hentes paa den nye trup); Formtop = "Anvend paa valgte". I mobil-arket staar
@@ -1287,6 +1295,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             <SquadTable
               rows={sorted.rows}
               squadRows={sorted.top}
+              squadActions={actionsInTable ? <>{raceActions}{clearHintLine("min-w-0 px-2")}</> : null}
               selection={sel}
               sort={sort}
               onSort={(key: SquadSortKey) => onSort(nextSort(sort, key))}
@@ -1311,12 +1320,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                 {t("squad.count", { shown: rows.length, selected: sel.riderIds.length - injuredPicked, max: size.max })}
                 {injuredPicked > 0 && ` · ${t("status.injured", { count: injuredPicked })}`}
               </p>
-              {raceActions}
-              {clearHint && (
-                <p id={clearHintId} className="w-full pb-1 text-xs text-cz-3 sm:text-end" data-testid="planning-clear-hint">
-                  {tr("selection.clearHint")}
-                </p>
-              )}
+              {!actionsInTable && raceActions}
+              {!actionsInTable && clearHintLine("w-full pb-1 sm:text-end")}
             </div>
           </>
         )}
