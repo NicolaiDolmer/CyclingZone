@@ -307,7 +307,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 7417
     verified: 2026-12-31
-    # Fuld note: Slukket. Taktiksiden viser de steder, serveren siger, motoren skifter ved. Mangler: ejerens ja efter før/efter-billederne, og patch note ved tænding. Før long_attack_7884 også tændes: et angreb på de sidste 10 km må ikke skjule en opgave fra toppen, når de to skift falder sammen i en nedkørsel.
+    # Fuld note: Slukket. Taktiksiden viser de steder, serveren siger, motoren skifter ved. Ejeren har set før/efter-billederne og sagt ja til at tænde for alle, når prøverne er grønne, og der ikke kører løb (31/12). Mangler: merge og tænding. Før long_attack_7884 også tændes: et angreb på de sidste 10 km må ikke skjule en opgave fra toppen, når de to skift falder sammen i en nedkørsel.
     decision: ejer-beslutning
     decide_by: 2026-12-30
 

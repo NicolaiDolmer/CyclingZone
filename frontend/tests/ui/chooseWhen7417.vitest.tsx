@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter } from "react-router";
@@ -58,7 +58,7 @@ const toggle = (id = "r1") => orders(id).getAllByRole("button", { name: /^Choose
 const save = () => screen.getAllByRole("button", { name: "Save stage 1" })[0];
 const place = (i: number) => node(`[data-when-place="kom:${i}"]`);
 
-async function open(on = true, language = "en") {
+async function open(on = true, language = "en", places?: Record<string, unknown>) {
   const i18n = createTestI18n();
   const words = { en: tactics, da, es, fr, nl }[language]!;
   i18n.addResourceBundle(language, "tactics", words);
@@ -70,7 +70,7 @@ async function open(on = true, language = "en") {
   vi.mocked(fetchPlayerFeatureFlags).mockResolvedValue({ tactics_ready_7864: true, choose_when_7417: on });
   const stages = [1, 2, 3].map(stage_number => ({ stage_number, locked: false }));
   const common = { riders, stage_count: 3, stages_completed: 0 };
-  const team = { ...common, stages, stage_plan_enabled: true, atomic_stage_save: true, orders: [{
+  const team = { ...common, stages, stage_plan_enabled: true, atomic_stage_save: true, ...(places ? { choose_when_7417: places } : {}), orders: [{
     stage_number: 1, breakaway_stance: "let_go", riders: [
       { rider_id: "r1", plan: [{ task: "stay_sheltered" }] },
       { rider_id: "r2", plan: [{ task: "stay_sheltered" }, { task: "tempo", from: { at: "kom", kom_index: 0 } }, { task: "ride_in", from: { at: "final_km" } }] },
@@ -297,4 +297,25 @@ it("sends a real switch at the selected summit, leaving other riders alone", asy
     ] }),
   ]) });
   expect(save()).toBeDisabled();
+});
+
+// Ejerens krav: en rytter uden egne valg får samme plan, om kontakten er slukket eller tændt.
+it("the same edit saves the same plans off and on when nobody chose a place", async () => {
+  const places = { 1: [{ at: "kom", kom_index: 0, km: 35 }, { at: "kom", kom_index: 1, km: 80.11 }, { at: "kom", kom_index: 2, km: 80.12 }, { at: "kom", kom_index: 3, km: 110 }, { at: "final_km", km: 140 }] };
+  const saved: unknown[] = [];
+  for (const on of [false, true]) {
+    const { user, writes } = await open(on, "en", places);
+    expect(save()).toBeDisabled();
+    await user.click(orders("r2").getAllByRole("button", { name: /: Mikkel Hansen$/ }).find((b) => !b.hasAttribute("data-when-toggle"))!);
+    await user.click(screen.getByRole("menuitemradio", { name: /^Keep the leader up front/ }));
+    await user.click(save());
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toMatchObject({ riders: expect.arrayContaining([
+      expect.objectContaining({ rider_id: "r1", plan: [{ task: "stay_sheltered" }] }),
+      expect.objectContaining({ rider_id: "r3", plan: [{ task: "breakaway" }, { task: "stay_sheltered", from: { at: "kom", kom_index: 3 } }] }),
+    ]) });
+    saved.push(writes[0]);
+    cleanup();
+  }
+  expect(saved[1]).toEqual(saved[0]);
 });

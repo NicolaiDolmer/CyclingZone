@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "choose_when_7417",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Choose when a rider changes task",
+        "body": "On Tactics you can now pick the climb where he switches, and see how far it is to the finish."
+      },
+      "da": {
+        "title": "Vælg, hvornår en rytter skifter opgave",
+        "body": "På Taktik kan du nu vælge stigningen, hvor han skifter, og se, hvor langt der er til mål."
+      },
+      "refs": [
+        7417
+      ]
+    }
+  ]
+}
