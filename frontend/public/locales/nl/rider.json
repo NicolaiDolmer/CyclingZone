@@ -60,7 +60,7 @@
     "watchlistAdd": "Aan volglijst toevoegen",
     "watchlistRemove": "Van volglijst halen",
     "watchlistToggleFailed": "Je volglijst kon niet worden bijgewerkt. Probeer het opnieuw.",
-    "compare": "⇄ Vergelijken",
+    "compare": "Vergelijken",
     "compareTitle": "Vergelijken met andere renners",
     "watchlistCount": "{count, plural, one {1 manager volgt deze renner} other {# managers volgen deze renner}}",
     "visitors": "{count, plural, one {1 unieke bezoeker} other {# unieke bezoekers}} (7d)",
@@ -232,7 +232,6 @@
     },
     "reputation": {
       "whyTitle": "Waarom zijn reputatie veranderde",
-      "progressTo": "{value} / {target} tot {band}",
       "weighting": "Overwinningen en grote koersen tellen het meest",
       "help": "Zo werkt reputatie",
       "close": "Sluiten",

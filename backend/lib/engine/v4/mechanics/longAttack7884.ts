@@ -27,7 +27,7 @@ export function longAttackGroupId7884(riderId: string, segmentIndex: number): st
 /** Er gruppen begyndt som et angreb fra et valgt sted? */
 export const isLongAttackGroup7884 = (groupId: string): boolean => groupId.startsWith("long-attack-7884-");
 
-/** Rytteren, der angreb. Gruppen kan have faaet flere med, og feltet kan have arvet navnet, da det hentede ham. Null = intet angreb. */
+/** Rytteren, der angreb. Navnet siger kun, at han HAR angrebet: gruppen kan have faaet flere med, og feltet kan have arvet navnet, da det hentede ham. Null = intet angreb. */
 export const longAttacker7884 = (groupId: string): string | null => /^long-attack-7884-\d+-(.+)$/.exec(groupId)?.[1] ?? null;
 
 /**

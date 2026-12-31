@@ -60,7 +60,7 @@
     "watchlistAdd": "Ajouter à la liste de suivi",
     "watchlistRemove": "Retirer de la liste de suivi",
     "watchlistToggleFailed": "Impossible de mettre à jour ta liste de suivi. Réessaie.",
-    "compare": "⇄ Comparer",
+    "compare": "Comparer",
     "compareTitle": "Comparer avec d'autres coureurs",
     "watchlistCount": "{count, plural, one {# manager suit ce coureur} other {# managers suivent ce coureur}}",
     "visitors": "{count, plural, one {# visiteur unique} other {# visiteurs uniques}} (7 j)",
@@ -232,7 +232,6 @@
     },
     "reputation": {
       "whyTitle": "Pourquoi sa réputation a bougé",
-      "progressTo": "{value} / {target} avant {band}",
       "weighting": "Les victoires et les grandes courses comptent le plus",
       "help": "Comment fonctionne la réputation",
       "close": "Fermer",

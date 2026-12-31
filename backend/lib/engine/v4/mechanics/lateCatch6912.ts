@@ -203,6 +203,7 @@ export type CatchMoves6912 = {
   letGoKm: number; growth: number; // saa laenge faar udbruddet lov at koere, og saa meget vokser hullet imens
   closing: number; // det, jagten har kraft til at hente i resten af stykket
   hold: { km: number; gap: number } | null; // feltet holder afstanden til dette sted
+  chasers?: readonly string[]; // kun til afslutningen: rytterne i feltet, der jager
 };
 
 /**
@@ -220,10 +221,18 @@ export function catchPlaceKm(m: CatchMoves6912, t: Pick<LateCatchTuning, "maxClo
   return perKm > 0 ? round2(clamp(start + Math.max(0, gap) / perKm, m.fromKm, m.toKm)) : m.toKm;
 }
 
-/** Stederne, naar feltet foerst naar udbruddet i afslutningen: `closing` er det, afslutningen henter oven i jagten. Null, naar ingen jager. */
-export function finishCatchPlaces6912(moves: Readonly<Record<string, CatchMoves6912>> | undefined, groups: readonly RaceGroup[], closing: number, t: LateCatchTuning | undefined): Record<string, number> | null {
-  if (!moves || !t || !(closing > 0)) return null;
-  const places = groups.filter((g) => moves[g.id]).map((g) => [g.id, catchPlaceKm({ ...moves[g.id], closing: moves[g.id].closing + closing }, t)] as const);
+/**
+ * Stederne, naar feltet foerst naar udbruddet i afslutningen. `closedBy` er det, hver gruppe henter i afslutningen oven i
+ * jagten. Kun feltets egen fart taeller: en rytter imellem kan naa udbruddet foerst, men flytter ikke feltet. Var feltet
+ * allerede forbi, da stykket begyndte, er stedet dér. Null, naar feltet ikke henter noget.
+ */
+export function finishCatchPlaces6912(moves: Readonly<Record<string, CatchMoves6912>> | undefined, groups: readonly RaceGroup[], closedBy: ReadonlyMap<string, number>, t: LateCatchTuning | undefined): Record<string, number> | null {
+  if (!moves || !t) return null;
+  const places = groups.flatMap((g) => {
+    const m = moves[g.id], closing = m ? closedBy.get(groupOf(groups, m.chasers ?? [])?.id ?? "") ?? 0 : 0;
+    if (m && m.entryGap <= 0) return [[g.id, m.fromKm] as const];
+    return closing > 0 ? [[g.id, catchPlaceKm({ ...m, closing: m.closing + closing }, t)] as const] : [];
+  });
   return places.length > 0 ? Object.fromEntries(places) : null;
 }
 
