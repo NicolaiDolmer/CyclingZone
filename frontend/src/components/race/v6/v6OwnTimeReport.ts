@@ -7,11 +7,12 @@
 //   - En linje kommer, når fronten har passeret stedet, og loggens egen tid er nået.
 //   - Kender loggen ikke tiden, følger linjen kilometeren, og der står ingen tid. Kun det,
 //     fronten selv passerer (en top, et udbrud der bliver til, mål), har frontens tid.
-//   - Holder et angreb hjem, er linjens tid rytterens egen måltid. Den kommer stadig først, når gruppen
-//     bagved er i mål: før det er afstanden ikke målt.
+//   - Holder et angreb hjem, er linjens tid rytterens egen måltid. Linjen kommer og står først, når gruppen
+//     bagved er i mål: før det er afstanden ikke målt. Er noget senere fortalt imens, står linjen uden tid, så
+//     uret aldrig går tilbage.
 //   - Modsiger loggen sin egen tid, står den ikke på linjen. Linjen kommer, når grupperne i filmen skifter.
-//   - En linje samler kun hændelser, som filmen kan fortælle i samme øjeblik på samme sted.
-//     Grupper med dine ryttere står for sig, én linje pr. årsag.
+//   - En samlet linje kommer først, når alle dens hændelser er sket, og så står den fast. Ligger de langt fra
+//     hinanden, bliver de til flere linjer. Grupper med dine ryttere står for sig, én linje pr. årsag.
 //   - Kun en gruppe med dine ryttere bliver forklaret. Andres ordrer er private, og en forklaring, der
 //     mangler, må heller ikke røbe dem: om den mangler, afgøres kun af dine egne ordrer.
 //   - Ingen bliver sat af en gruppe, der endnu ikke har hentet ham. Linjen kommer, når han er hentet, med
@@ -98,6 +99,10 @@ const SAME_PLACE_KM = 0.006;
 const IMPOSSIBLE_S = 5;
 /** Er gruppen længere væk end dette fra hændelsens sted, passer loggens tid og sted ikke sammen. */
 const MARK_KM = 1;
+/** Hændelser af samme slags er én linje, når den sidste sker højst så længe efter den første ... */
+const SAME_LINE_S = 120;
+/** ... og når de skete højst så langt fra hinanden. Linjen siger ét sted, så det skal passe for dem alle. */
+const SAME_LINE_KM = 0.5;
 /** Det fronten selv passerer: linjens tid er frontens. */
 const FRONT_KINDS = new Set(["formed", "climb", "gcLead", "finish", "splitTime"]);
 /** Det, der sker ét sted på vejen, og som kan ske længere tilbage end de forreste. Resten er målt mellem grupper. */
@@ -321,7 +326,7 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     for (const part of parts) {
       const key = `${part.late}-${part.line.kind === "split" && part.line.mineIds.length ? `mine-${part.reason}` : "others"}`;
       let entry = open.get(key);
-      if (!entry || entry.parts.some((p) => p.at !== part.at || Math.abs(p.km - part.km) >= SAME_PLACE_KM
+      if (!entry || part.at - entry.parts[0].at > SAME_LINE_S || entry.parts.some((p) => Math.abs(p.km - part.km) > SAME_LINE_KM + KM_EPS
         || (p.time == null) !== (part.time == null))) {
         entry = { id: count === 0 ? base.id : `${base.id}~${count}`, order, base, parts: [] };
         count += 1;
@@ -356,19 +361,27 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
   const isPlaced = (line: Told) => (line.kind === "attackStory" ? PLACED_PHASES.has(line.phase)
     : line.kind === "chase8824" ? line.role !== "chase" : PLACED_KINDS.has(line.kind));
   /** Vinderen står efter alt det, der er sket, når uret viser hans tid. Det, der sker senere, kommer efter ham: uret går aldrig tilbage. */
-  const orderTime = (line: Told, when: number) => (line.kind === "finish" ? Math.round(line.time ?? when) + 0.4999 : line.time ?? when);
+  const orderTime = (line: Told, when: number) => (line.kind === "finish" ? Math.round(line.time ?? when) + 0.4999 : when);
   /** En målt afstand: gruppen foran var på stedet, da den bageste manglede hullet. Var den da også langt bag de forreste? */
   const bothBehind = (line: Told) => line.kind === "attackStory" && line.time != null && line.gap_seconds != null
     && clock.kmAt(line.time - line.gap_seconds) - placeOf(line) > MARK_KM;
+  let clockAt = -Infinity;
   const rows = entries
     .map((entry) => {
       const line = told(entry), place = filmOf(line).km;
-      return { line, place, shown: tenth(place), when: entry.parts[0].at, late: entry.parts[0].late, order: entry.order,
+      return { line, place, shown: tenth(place), when: entry.parts[entry.parts.length - 1].at, late: entry.parts[0].late, order: entry.order,
         eventKm: Math.max(...entry.parts.map((p) => p.km)) };
     })
     // Løbet går kun fremad: først stedet, som det vises, så tiden.
     .sort((a, b) => a.shown - b.shown || orderTime(a.line, a.when) - orderTime(b.line, b.when)
-      || a.when - b.when || Number(a.late) - Number(b.late) || a.order - b.order)
+      || (a.line.time ?? a.when) - (b.line.time ?? b.when) || Number(a.late) - Number(b.late) || a.order - b.order)
+    .map((row) => {
+      const { time } = row.line;
+      if (time == null) return row;
+      if (Math.round(time) < Math.round(clockAt)) return { ...row, line: { ...row.line, time: null } };
+      clockAt = Math.max(clockAt, time);
+      return row;
+    })
     .map(({ line, place, shown, late, when, eventKm }, i, all) => {
       const before = all[i - 1], joined = before?.shown === shown, placed = isPlaced(line), own = tenth(placeOf(line)), behind = tenth(shown - own);
       // Uden tid er stedet stadig loggens, men afstanden ville være filmens eget skøn. Blev rytterne først hentet, ved loggen ikke, hvor de siden blev sat.
