@@ -7,6 +7,7 @@
     "Ejerens regel, ordret 17/9: spillernes synlige ratings maa ALDRIG falde uden",
     "ejerens vidende. En roed golden-test er derfor ikke stoej der skal opdateres",
     "vaek - den er beskeden om at nogen er ved at flytte et tal paa skaermen.",
+    "#9006, ejer 31/12-2026: kun GC er opdateret (https://github.com/NicolaiDolmer/CyclingZone/issues/9006).",
     "Kilde: https://github.com/NicolaiDolmer/CyclingZone/issues/5321",
     "Ryttere og evne-vaerdier er SYNTETISKE. Ingen rigtige rytternavne, ingen",
     "prod-data. De daekker alle 8 roller plus de tre raekke-former der udloeste",
@@ -154,7 +155,7 @@
         "brostensrytter": 47,
         "rouleur": 59,
         "baroudeur": 42,
-        "gc": 62
+        "gc": 63
       }
     },
     {
@@ -187,7 +188,7 @@
         "brostensrytter": 35,
         "rouleur": 47,
         "baroudeur": 52,
-        "gc": 65
+        "gc": 66
       }
     },
     {
@@ -220,7 +221,7 @@
         "brostensrytter": 30,
         "rouleur": 48,
         "baroudeur": 47,
-        "gc": 45
+        "gc": 48
       }
     },
     {
@@ -286,7 +287,7 @@
         "brostensrytter": 58,
         "rouleur": 68,
         "baroudeur": 51,
-        "gc": 56
+        "gc": 57
       }
     },
     {
@@ -319,7 +320,7 @@
         "brostensrytter": 50,
         "rouleur": 57,
         "baroudeur": 72,
-        "gc": 56
+        "gc": 55
       }
     },
     {
@@ -352,7 +353,7 @@
         "brostensrytter": 47,
         "rouleur": 60,
         "baroudeur": 58,
-        "gc": 75
+        "gc": 76
       }
     }
   ]

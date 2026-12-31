@@ -46,7 +46,7 @@ import { TRAINING_CONFIG } from "./training.js";
 import { youthMultiplier } from "./academyFlag.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { DAILY_TRAINING_CONFIG } from "./dailyTraining.js";
-import { expectedCareer } from "./developmentXpExpectedTop.ts";
+import { expectedCareer, expectedPotentialCareer } from "./developmentXpExpectedTop.ts";
 import { abilityValue } from "./weights/displayRecipes.js";
 
 // Trænings-envelopes (beslutning C). SPREDT: rytteren får fokus ca. hver
@@ -94,8 +94,9 @@ export function prognoseAbilityEndpoint({ current, cap, age, peakAge, roleRate, 
 // `riderId` seeder sæsonskiftet som i motoren. Uden evner eller alder: evnerne nu.
 // Som før viser prognosen aldrig en evne under dens nu: topper rytteren først efter
 // et sæsonfald, står den faldne evne på sit nu.
-function xpPrognoseAbilities({ nowAbilities, age, primaryType, secondaryType, potentiale, riderId }, developmentXp) {
-  const career = expectedCareer({
+function xpPrognoseAbilities({ nowAbilities, age, primaryType, secondaryType, potentiale, riderId, forPotential }, developmentXp) {
+  const projectCareer = forPotential ? expectedPotentialCareer : expectedCareer;
+  const career = projectCareer({
     id: riderId ?? "prognosis", abilities: nowAbilities, age, potentiale, primaryType, secondaryType,
   }, developmentXp);
   const out = {};
@@ -112,9 +113,9 @@ function xpPrognoseAbilities({ nowAbilities, age, primaryType, secondaryType, po
 // caps beregnes med motorens egen buildCapsForRider (fladt tag + taper).
 // Returnerer { <ability>: endpoint } — RÅ tal; maskering er kalderens ansvar.
 // `developmentXp` (valgfri): XP-params, se toppen af filen.
-export function prognoseAbilities({ nowAbilities, age, primaryType, secondaryType, potentiale, envelope, riderId = null, developmentXp = null }) {
+export function prognoseAbilities({ nowAbilities, age, primaryType, secondaryType, potentiale, envelope, riderId = null, developmentXp = null, forPotential = false }) {
   if (developmentXp) {
-    return xpPrognoseAbilities({ nowAbilities, age, primaryType, secondaryType, potentiale, riderId }, developmentXp);
+    return xpPrognoseAbilities({ nowAbilities, age, primaryType, secondaryType, potentiale, riderId, forPotential }, developmentXp);
   }
   const caps = buildCapsForRider(nowAbilities, { potentiale, age }, primaryType, secondaryType);
   const peakAge = peakAgeForType(primaryType);
@@ -148,8 +149,8 @@ export function prognoseAbilities({ nowAbilities, age, primaryType, secondaryTyp
 //   hi = dedikeret træning ved potHi (toppen: hurtigste plausible, dedikeret)
 // Returnerer { <ability>: { lo, hi } }, heltal, lo <= hi.
 // Under XP (`developmentXp`): standardkarrieren ved potLo og ved potHi.
-export function prognoseAbilityBands({ nowAbilities, age, primaryType, secondaryType, potLo, potHi, riderId = null, developmentXp = null }) {
-  const xp = developmentXp ? { riderId, developmentXp } : {};
+export function prognoseAbilityBands({ nowAbilities, age, primaryType, secondaryType, potLo, potHi, riderId = null, developmentXp = null, forPotential = false }) {
+  const xp = developmentXp ? { riderId, developmentXp, forPotential } : {};
   const lo = prognoseAbilities({
     nowAbilities, age, primaryType, secondaryType,
     potentiale: potLo, envelope: PROGNOSIS_ENVELOPES.spredt, ...xp,

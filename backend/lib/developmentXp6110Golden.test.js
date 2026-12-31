@@ -2,7 +2,7 @@
 // dags-tick'et, prognosen og akademiets roster-prognose identiske med
 // merge-base-koden (alle tal afrundet til 12 betydende cifre, saa Windows og Linux
 // giver samme fingeraftryk; en aendring paa en milliardtedel fanges stadig). Fixturen er genereret af en separat checkout af basen (SHA i
-// fixturen) og maa ALDRIG genereres igen med den nye kode for at faa testen groen.
+// fixturen). #9006 opdaterer kun de to visnings-hashes efter en diff pr. rolle.
 
 import test from "node:test";
 import assert from "node:assert/strict";

@@ -13,7 +13,7 @@ import {
   planTeamEstimates, planTeamEstimatesFromDb, raiseEstimatesToLowest, recordScoutLooks, scoutKnowledgeForWrite, writeTeamEstimates,
 } from "./potentialEstimateWriter.js";
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
-import { expectedTopRating } from "./developmentXpExpectedTop.ts";
+import { expectedPotentialTopRating } from "./developmentXpExpectedTop.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { bestRoleForAbilities } from "./riderBestRoleCache.js";
 import { ageForSeason } from "./riderSeasonAge.js";
@@ -461,7 +461,7 @@ const TODAY = "2026-11-08"; // NOW i dansk tid
 const XP_ABILITIES = Object.fromEntries(VISIBLE_ABILITIES.map((a) => [a, 45]));
 const XP_RIDER = { id: "r1", team_id: "t2", talent_ceiling: null, is_retired: false, potentiale: 5, birthdate: "2006-03-01", primary_type: "climber", secondary_type: "puncheur" };
 const XP_SEASON = 1; // sæson-alder 20 for XP_RIDER
-const xpTruth = () => expectedTopRating({
+const xpTruth = () => expectedPotentialTopRating({
   id: "r1", abilities: XP_ABILITIES, age: ageForSeason(XP_RIDER.birthdate, XP_SEASON),
   potentiale: XP_RIDER.potentiale, primaryType: XP_RIDER.primary_type, secondaryType: XP_RIDER.secondary_type,
 }, XP);
@@ -572,7 +572,7 @@ test("XP tændt med delvist NULL: skønnet bygger kun på de rigtige evner", asy
   const sb = xpClient({ rider_derived_abilities: [{ rider_id: "r1", ...present, ...Object.fromEntries(missing.map((a) => [a, null])) }] });
   await recordScoutLooks({ supabase: sb, teamId: "t1", riderIds: ["r1"], now: new Date(NOW) });
   const [row] = sb.state[POTENTIAL_ESTIMATES_TABLE];
-  const expected = expectedTopRating({
+  const expected = expectedPotentialTopRating({
     id: "r1", abilities: present, age: ageForSeason(XP_RIDER.birthdate, XP_SEASON),
     potentiale: XP_RIDER.potentiale, primaryType: XP_RIDER.primary_type, secondaryType: XP_RIDER.secondary_type,
   }, XP);
@@ -888,6 +888,21 @@ test("planTeamEstimatesFromDb planlægger uden at skrive, og writeTeamEstimates 
 
 const estimateRow = (team_id, value, patch = {}) => ({
   rider_id: "r1", team_id, value, certainty: "unsure", uncertainty: 8, knowledge_key: "s1t1", ceiling_at_write: 70, previous_value: null, previous_certainty: null, changed_at: null, ...patch,
+});
+
+test("#9006: skribenten og det daglige løft måler GC-potentiale uden visningens ratinggulv", async () => {
+  const rider = { ...XP_RIDER, birthdate: "1986-03-01", primary_type: "gc", secondary_type: null };
+  const abilities = {
+    ...XP_ABILITIES, rider_id: rider.id, descending: 40,
+    climbing: 80, time_trial: 80, recovery: 80, endurance: 80, tempo: 80, durability: 80,
+  };
+  const sb = xpClient({
+    riders: [rider], rider_derived_abilities: [abilities],
+    [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", 76), estimateRow("t2", 77)],
+  });
+  assert.deepEqual((await loadExpectedTops(sb, [rider.id], XP, { now: new Date(NOW) })).get(rider.id), { top: 77, lowest: 77 });
+  assert.deepEqual(await raiseEstimatesToLowest({ supabase: sb, developmentXp: XP, seasonNumber: XP_SEASON, now: new Date(NOW) }), { checked: 2, raised: 1 });
+  assert.deepEqual(sb.state[POTENTIAL_ESTIMATES_TABLE].map(({ value }) => value), [77, 77]);
 });
 
 test("bunden: det daglige løft retter kun skøn under rytterens lavest mulige top, og kun tallet", async () => {

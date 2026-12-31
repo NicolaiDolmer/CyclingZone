@@ -56,6 +56,29 @@ test("orders the filtered roster globally by the viewer's displayed estimate", a
   assert.deepEqual(await page(true, 4), { ids: [], count: 4 });
 });
 
+test("#9006 the sort uses the same floor as the card: the current GC rating without descending", async () => {
+  const gc = { climbing: 70, time_trial: 70, recovery: 70, endurance: 70, tempo: 70, durability: 70, descending: 1 };
+  const tables = {
+    riders: [{ id: "gc", best_role_rating: 60 }, { id: "other", best_role_rating: 50 }],
+    rider_derived_abilities: [{ rider_id: "gc", ...gc }],
+    rider_potential_estimates: [
+      { rider_id: "gc", team_id: "mine", value: 60, certainty: "fair" },
+      { rider_id: "other", team_id: "mine", value: 69, certainty: "fair" },
+    ],
+  };
+  const supabase = {
+    async rpc(_name, { p_ids }) { return { data: p_ids, error: null }; },
+    from(table) {
+      const q = { select: () => q, eq: () => q, in: () => q, order: () => q,
+        async range(from, to) { return { data: tables[table].slice(from, to + 1), error: null }; } };
+      return q;
+    },
+  };
+  const sorted = (ascending) => sortScoutedRiderPage(supabase, { teamId: "mine", riderIds: ["other", "gc"], pageSize: 2, page: 1, ascending });
+  assert.deepEqual((await sorted(false)).ids, ["gc", "other"], "70 now beats an estimate of 69");
+  assert.deepEqual((await sorted(true)).ids, ["other", "gc"]);
+});
+
 test("rejects a missing visibility RPC instead of returning an empty sort result", async () => {
   const error = Object.assign(new Error("rider_database_visible_ids is missing from the schema cache"), { code: "PGRST202" });
   const supabase = { async rpc() { return { data: null, error }; } };

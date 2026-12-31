@@ -92,8 +92,7 @@ export const DISPLAY_RECIPES = Object.freeze([
       "recovery": 2,
       "endurance": 2,
       "tempo": 2,
-      "durability": 1,
-      "descending": 1
+      "durability": 1
     }
   }
 ]);

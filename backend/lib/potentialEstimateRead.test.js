@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
+import { buildTypePrognosisBands } from "./scoutingReport.js";
 import {
   buildAcademyFromViews,
   buildEstimatesFromViews,
@@ -207,6 +208,19 @@ test("loadPotentialViews: gulvet følger evnerne nu, ikke den cachede rating", a
   assert.equal(views.get("scouted").value, 80);
 });
 
+test("#9006: et tidligere vist potentiale falder ikke, når den aktuelle GC-rating bliver lavere", async () => {
+  const abilities = {
+    ...abilitiesAt(20), rider_id: "scouted", descending: 98,
+    climbing: 60, time_trial: 60, recovery: 60, endurance: 60, tempo: 60, durability: 60,
+  };
+  const supabase = world({
+    rider_derived_abilities: [abilities],
+    rider_potential_estimates: [estimateRow({ value: 59 })],
+  });
+  const views = await loadPotentialViews(supabase, { teamId: TEAM, riderIds: ["scouted"], clock: FIXED_CLOCK });
+  assert.equal(views.get("scouted").value, 63);
+});
+
 test("loadPotentialViews: uden evner falder gulvet tilbage til den cachede rating", async () => {
   const supabase = world({ rider_derived_abilities: [] });
   const views = await loadPotentialViews(supabase, { teamId: TEAM, riderIds: ["scouted"] , clock: FIXED_CLOCK });
@@ -296,6 +310,32 @@ test("#9106: a scouted free agent from a parked team gets potential per type, no
   assert.equal(Math.max(...report.types.map((row) => row.prog)), 74);
   const untouched = new Set(["rider_derived_ability_history", "rider_ability_race_day_history", "rider_ownership_events", "teams"]);
   assert.ok(!supabase.reads.some(({ table }) => untouched.has(table)));
+});
+
+test("#9006: en fri rytters potentiale pr. type måles på den gamle skala med ny aktuel rating", async () => {
+  const rider = { ...roleInput().rider, primary_type: "gc", secondary_type: null, team_id: null };
+  const abilities = { ...abilitiesAt(40), climbing: 80, time_trial: 80, recovery: 80, endurance: 80, tempo: 80, durability: 80 };
+  const input = roleInput({ rider });
+  const bandInput = {
+    nowAbilities: abilities, age: input.age, primaryType: "gc", secondaryType: null,
+    potentiale: rider.potentiale, level: input.level, riderId: rider.id, teamId: TEAM, scout: SCOUT,
+  };
+  const expected = buildTypePotentials({ bands: buildTypePrognosisBands({ ...bandInput, forPotential: true }), estimate: 90, age: input.age });
+  const onDisplayScale = buildTypePotentials({ bands: buildTypePrognosisBands(bandInput), estimate: 90, age: input.age });
+  assert.notDeepEqual(expected.map(({ prog }) => prog), onDisplayScale.map(({ prog }) => prog));
+  const makeWorld = (value) => world({
+    riders: [rider],
+    rider_derived_abilities: [{ rider_id: rider.id, ...abilities }],
+    rider_potential_estimates: [estimateRow({ value })],
+  });
+  const report = await buildScoutingReportFromView(makeWorld(90), input);
+  assert.equal(report.potentialView.value, 90);
+  assert.deepEqual(report.types.map(({ prog }) => prog), expected.map(({ prog }) => prog));
+  assert.equal(report.types.find(({ key }) => key === "gc")?.now, 80);
+
+  const atFloor = await buildScoutingReportFromView(makeWorld(77), input);
+  assert.equal(atFloor.potentialView.value, 80);
+  assert.equal(atFloor.types.find(({ key }) => key === "gc")?.prog, 80);
 });
 
 test("scouting-rapporten: egen rytter får hele listen", async () => {

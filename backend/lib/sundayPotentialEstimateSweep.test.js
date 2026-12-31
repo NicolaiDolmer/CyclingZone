@@ -9,7 +9,7 @@ import { POTENTIAL_ESTIMATE_SUNDAY_WALL_CLOCK } from "./cronMonitorRegistry.js";
 import { SUNDAY_VALUE_FROM_HOUR } from "./economyConstants.js";
 import { createFakeSupabase } from "./testUtils/fakeSupabase.js";
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
-import { expectedTopRating } from "./developmentXpExpectedTop.ts";
+import { expectedPotentialTopRating } from "./developmentXpExpectedTop.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { ageForSeason } from "./riderSeasonAge.js";
 import { clearFlagStageCache } from "./featureStage.js";
@@ -292,7 +292,7 @@ const xpClient = ({ fromDate = "2026-11-08", ...tables } = {}) => client({
   scout_actions: [{ id: "a1", team_id: "t1", rider_id: "r2" }],
   ...tables,
 });
-const xpTruth = (id) => expectedTopRating({
+const xpTruth = (id) => expectedPotentialTopRating({
   id, abilities: XP_ABILITIES, age: ageForSeason("2005-06-01", 1), potentiale: 4, primaryType: "climber", secondaryType: "puncheur",
 }, validateDevelopmentXpParams(XP_RAW));
 
@@ -322,7 +322,7 @@ const sundayTop = async (season, day, tables = {}) => {
   await run(sb, new Date(`${day}T13:30:00.000Z`));
   return estimates(sb).find((row) => row.rider_id === "r1").ceiling_at_write;
 };
-const topOn = (season, seasonProgress) => expectedTopRating({
+const topOn = (season, seasonProgress) => expectedPotentialTopRating({
   id: "r1", abilities: XP_ABILITIES, age: ageForSeason("2005-06-01", season.number), potentiale: 4,
   primaryType: "climber", secondaryType: "puncheur", seasonProgress,
 }, validateDevelopmentXpParams(XP_RAW));

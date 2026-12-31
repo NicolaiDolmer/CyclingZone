@@ -11,7 +11,7 @@ import {
 import { peakAgeForType, ROLE_CLASS_RATE } from "./riderProgression.js";
 import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
-import { expectedCareer, expectedTopRating } from "./developmentXpExpectedTop.ts";
+import { expectedCareer } from "./developmentXpExpectedTop.ts";
 import { bestRoleForAbilities } from "./riderBestRoleCache.js";
 
 // Rytter med luft til alle 15 synlige evner (langt under ethvert rolle-tag,
@@ -157,7 +157,7 @@ test("XP: prognosen er standardkarrierens top, samme kilde som skønnets sande t
   const career = expectedCareer({ id: "r1", abilities: NOW, age: 20, potentiale: 4, primaryType: "climber", secondaryType: "puncheur" }, XP);
   const rating = bestRoleForAbilities(out, { primaryType: "climber", secondaryType: "puncheur" }).best_role_rating;
   assert.equal(rating, career.rating);
-  assert.equal(rating, expectedTopRating({ id: "r1", abilities: NOW, age: 20, potentiale: 4, primaryType: "climber", secondaryType: "puncheur" }, XP));
+  assert.equal(rating, expectedCareer({ id: "r1", abilities: NOW, age: 20, potentiale: 4, primaryType: "climber", secondaryType: "puncheur" }, XP)?.rating);
 });
 
 test("XP: NULL-evner forbliver manglende i prognosen, ingen opdigtet nul-prognose (Codex-fund PR #8044)", () => {

@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ratingFromAbilities } from "./scoutingReport.js";
+import { xpBestTypeRating } from "./developmentXp.ts";
 import { DISPLAY_RECIPE_KEYS, PENDING_DISPLAY_ABILITIES, abilityValue } from "./weights/displayRecipes.js";
 import { ratingForRole as frontendRatingForRole } from "../../frontend/src/lib/generated/displayRecipes.js";
 
@@ -28,6 +29,15 @@ const BASE = Object.freeze({
   climbing: 40, time_trial: 45, flat: 62, tempo: 50, sprint: 70, acceleration: 66,
   punch: 38, endurance: 48, recovery: 43, durability: 55, descending: 36,
   cobblestone: 41, positioning: 58, aggression: 34, tactics: 30,
+});
+
+test("#9006: descending changes XP's GC input but leaves the displayed GC rating alone", () => {
+  const low = { ...BASE, climbing: 80, time_trial: 80, recovery: 80, endurance: 80, tempo: 80, durability: 80, descending: 10, positioning: 0 };
+  const high = { ...low, descending: 80 };
+  assert.equal(ratingFromAbilities(low, "gc"), 80);
+  assert.equal(ratingFromAbilities(high, "gc"), 80);
+  assert.equal(xpBestTypeRating(low), 75);
+  assert.equal(xpBestTypeRating(high), 80);
 });
 
 // ── abilityValue: selve rodårsagen ───────────────────────────────────────────

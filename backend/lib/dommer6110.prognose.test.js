@@ -29,7 +29,8 @@ const baand = (rytter, ekstra = {}) => ({
 
 // Taget af dommeren paa c8fe1c2a8 (6/11, foer den foerste XP-linje); det samme paa
 // origin/main 5401140f2 (13/11) med kontakten slukket.
-const PROGNOSE_FOER = "aabc40d977896a2775490912c57010e03c0d5ecd4a00639572de33ca7d472e5c";
+// #9006 (ejer 31/12): kun GC i den viste type-prognose er opdateret.
+const PROGNOSE_FOER = "35cccded6b76277fffbbc27a8220ef3ebf4da06f6827c5369210eb84200816b6";
 
 test("R1 prognose slukket: uden developmentXp er type-prognosen praecis som foer", () => {
   const nu = [UNG_KLATRER, SPRINTER].flatMap((r) => [0, 1, 3].map((level) => buildTypePrognosisBands(profil(r, { level }))));

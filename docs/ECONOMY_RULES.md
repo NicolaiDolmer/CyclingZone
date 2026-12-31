@@ -43,6 +43,8 @@ Spillere og kode taler om "rytterens værdi" som ét tal. Det er mindst **tre**,
 
 ### 1.1 Værdimodel v5 — værdien regnes på de samme evner som ratingen (#5443, ejer 20/9)
 
+**Klassementsopskriften (#9006):** V6 bruger den nye klassementsopskrift ved genberegning af grundværdien. Grundværdien og cachen for bedste rolle følger søndagskørslen. Visninger med komplette evner regner straks med den nye opskrift, så cachebaseret sortering og visning kan afvige indtil cachen er opdateret. Løngrundlaget følger fortsat sin egen model.
+
 **Ejer-beslutninger 22/9 (#5443 + #5435), designretning, ikke godkendt til build:** Typen skal ikke sætte prisen. Grundværdien skal bygge på evner og forventet præstation, inklusive hjælperbidrag uden dobbelttælling, under fælles løbs- og udviklingsvilkår. Den nye v4-løbsmotor bruges hvor muligt; en typefri prognose for fremtidige evner hører kun til værdiberegningen og ændrer ikke faktisk træning. Potentiale bevares indtil den særskilt validerede overgang til træningsscore. Et særskilt fast elitegulv er fravalgt i den nye model. Ratingen på kortet viser fortsat bedste rolle nu, mens badget viser naturlig rolle; værdi og visning skiftes koordineret.
 
 **Markedet er med fra første aktivering og får større indflydelse over tid.** Fælles markedsestimat og lokale forskelle er valgt, men dette ophæver ikke i sig selv den eksisterende ramme i §9.2: simuleringen forankrer først krone-niveauet, markedet påvirker relativ prissætning. Hverken en historisk sum eller dagens samlede rytterværdi er godkendt kalibreringsmål. Nye vægte og den konkrete beregning kræver målinger og ejerens godkendelse. Samlet ændringsforslag og kilder: [ability-market-valuation-proposal](superpowers/specs/2026-09-22-ability-market-valuation-proposal.md).

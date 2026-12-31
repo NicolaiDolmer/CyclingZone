@@ -4,7 +4,7 @@ import {
 // SSOT for launch-referenceåret + fødselsår-udtrækket. riderSeasonAge.js er bevidst
 // dependency-fri, så denne rene derivations-fil ikke trækker I/O med sig (#4455).
 import { LAUNCH_REFERENCE_YEAR, birthYearFrom } from "./riderSeasonAge.js";
-// #7560: den skalerede fyld-klemme holder startstyrken fast målt i den viste rating.
+// #7560: den skalerede fyld-klemme holder startstyrken fast.
 import { DISPLAY_RECIPE_KEYS, ratingForRole } from "./weights/displayRecipes.js";
 
 // Evne-system v3 (#1122 / #1101-kæden) — fysiske evner afledes nu fra fysiologi-profiler
@@ -148,12 +148,12 @@ export function withScaledFillCap(archetypeDraw) {
   return { ...archetypeDraw, fill_cap: FILL_CAP_MODE_SCALED };
 }
 
-// Bedste viste rolle-rating for et evne-sæt (samme opskrifter som bedste rolle nu).
-function bestDisplayedRating(abilities) {
+// #9006: fyld-klemmen bruger den hidtidige rating til at vælge samme evner.
+function bestFillRating(abilities) {
   /** @type {number | null} */
   let best = null;
   for (const role of DISPLAY_RECIPE_KEYS) {
-    const r = ratingForRole(abilities, role);
+    const r = ratingForRole(abilities, role, { forGameplay: true });
     if (r !== null && (best === null || r > best)) best = r;
   }
   return best;
@@ -163,7 +163,7 @@ function bestDisplayedRating(abilities) {
 //
 // Profilen komprimeres mod loftet, så topevnen lander på loftet og evnernes
 // rækkefølge bevares. Komprimeringen vælges, så rytterens startstyrke (den
-// rating holdet ser) er den samme som med min-reglen; profilen bliver blot
+// rating brugt til fyld-klemmen) er den samme som med min-reglen; profilen bliver blot
 // ikke flad i toppen med 1-tal i bunden. Kan ratingen ikke regnes, bruges
 // min-reglen. Præcis metode og begrundelse: balance-internals/7560/ (hard rule 17).
 function scaledProfile(out, profileKeys, cap) {
@@ -172,7 +172,7 @@ function scaledProfile(out, profileKeys, cap) {
   if (!(max > cap)) return null;
   const minClamped = { ...out };
   for (const k of profileKeys) minClamped[k] = Math.min(out[k], cap);
-  const target = bestDisplayedRating(minClamped);
+  const target = bestFillRating(minClamped);
   if (target === null) return null;
   const at = (k) => {
     const next = {};
@@ -184,7 +184,7 @@ function scaledProfile(out, profileKeys, cap) {
     return next;
   };
   // Number(null) = 0, præcis som JS' egen >=-koercering (kun for typecheck).
-  const strongEnough = (k) => Number(bestDisplayedRating({ ...out, ...at(k) })) >= target;
+  const strongEnough = (k) => Number(bestFillRating({ ...out, ...at(k) })) >= target;
   if (strongEnough(1)) return at(1);
   let lo = 0; // k = 0 (alt på loftet) er altid stærkt nok
   let hi = 1;

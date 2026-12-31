@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "development",
+      "en": {
+        "title": "GC riders look like GC riders",
+        "body": "Descending no longer counts in a rider's GC rating, so some GC ratings go up and some go down. Some riders now show GC as their best role. Abilities and talent stay the same. A few riders show a slightly higher potential, because their current rating is now above it. Values update on Sunday."
+      },
+      "da": {
+        "title": "Klassementsryttere ligner klassementsryttere",
+        "body": "Nedkørsel tæller ikke længere med i klassementsratingen, så nogle klassementstal stiger, og andre falder. Nogle ryttere får nu klassement som bedste rolle. Evner og talent er de samme. Nogle få ryttere får vist et lidt højere potentiale, fordi deres aktuelle rating nu ligger over det. Værdierne opdateres søndag."
+      },
+      "refs": [9006]
+    }
+  ]
+}

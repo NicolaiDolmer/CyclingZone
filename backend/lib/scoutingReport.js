@@ -17,7 +17,7 @@
 import { RIDER_TYPE_KEYS } from "./riderTypes.js";
 import { seededUnit } from "./scouting.js";
 import { DEFAULT_SCOUT, scoutHalfWidth, scoutQualityFactor } from "./scoutEngine.js";
-import { ratingForRole } from "./weights/displayRecipes.js";
+import { POTENTIAL_RATING_OPTIONS, ratingForRole } from "./weights/displayRecipes.js";
 import { prognoseAbilityBands } from "./riderPrognosis.js";
 import { buildCapsForRider } from "./riderProgression.js";
 
@@ -181,9 +181,10 @@ export function roleCeilRating({ age, primaryType, secondaryType }) {
 export function buildTypePrognosisBands({
   nowAbilities, age, primaryType, secondaryType, potentiale, level, riderId, teamId, scout = DEFAULT_SCOUT,
   developmentXp = null, // #6110 F1: XP-params naar development_xp_model gaelder; null = som foer
+  forPotential = false,
 }) {
   const { potLo, potHi } = potentialeIntervalFor({ potentiale, level, riderId, teamId, scout });
-  const bands = prognoseAbilityBands({ nowAbilities, age, primaryType, secondaryType, potLo, potHi, riderId, developmentXp });
+  const bands = prognoseAbilityBands({ nowAbilities, age, primaryType, secondaryType, potLo, potHi, riderId, developmentXp, forPotential });
   const loAb = {}, hiAb = {};
   for (const [ability, b] of Object.entries(bands)) { loAb[ability] = b.lo; hiAb[ability] = b.hi; }
   // Overgangs-designet (ejer 18/8): rollens loft leveres SAMMEN MED prognosen
@@ -191,12 +192,13 @@ export function buildTypePrognosisBands({
   // lander han realistisk" — det gamle tal må ikke opleves som slettet. Under
   // det flade tag er loftet rolle+alder-bestemt, intet rytter-hemmeligt (#1162).
   const capsAb = primaryType ? buildCapsForRider(null, { age }, primaryType, secondaryType) : null;
+  const ratingOptions = forPotential ? POTENTIAL_RATING_OPTIONS : undefined;
   return RIDER_TYPE_KEYS.map((key) => {
-    const now = ratingFromAbilities(nowAbilities, key);
-    const lo = ratingFromAbilities(loAb, key);
-    const hi = ratingFromAbilities(hiAb, key);
+    const now = ratingForRole(nowAbilities, key, ratingOptions);
+    const lo = ratingForRole(loAb, key, ratingOptions);
+    const hi = ratingForRole(hiAb, key, ratingOptions);
     if (now == null || lo == null || hi == null) return { key, now: null, progLo: null, progHi: null, loft: null };
-    const loft = capsAb ? ratingFromAbilities(capsAb, key) : null;
+    const loft = capsAb ? ratingForRole(capsAb, key, ratingOptions) : null;
     return {
       key,
       now: clampInt(now, 0, 99),

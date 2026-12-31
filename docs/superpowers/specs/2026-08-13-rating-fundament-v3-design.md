@@ -145,6 +145,8 @@ Loft-båndets bredde, spejder-præcision, per-manager-bias og "aldrig et eksakt 
 
 ## 3. De 8 visnings-opskrifter (UDKAST — kræver ejer-godkendelse)
 
+> Historisk udkast. Ejerens beslutning i #9006 af 31/12-2026 fjerner nedkørsel fra den viste klassementsrating. Se [PROGRESSION_RULES §6](../../PROGRESSION_RULES.md#6-rating-og-scouting).
+
 Princip: rollens signatur-evne vejer tungest; opskriften er bred nok til at ratingen ikke er ét enkelt tal kopieret; hver af de 15 evner optræder mindst ét sted.
 
 | Rolle | Opskrift |

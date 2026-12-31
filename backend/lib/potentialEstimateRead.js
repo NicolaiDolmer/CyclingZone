@@ -35,7 +35,7 @@ import { bestRoleForAbilities } from "./riderBestRoleCache.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { PROGNOSIS_PACE_DAYS, pacePrognosis } from "./riderPrognosis.js";
 import { resolveScoutBandSeasonNumber, scoutBandAge } from "./scoutBandAge.js";
-import { roleOutputRaw } from "./weights/displayRecipes.js";
+import { DISPLAY_RECIPE_KEYS, POTENTIAL_RATING_OPTIONS, roleOutputRaw } from "./weights/displayRecipes.js";
 import { loadTrendPrognoses, loadTrendRunsNow, loadTrendTypesArriving, trendTypes } from "./prognosisTrend8604.js"; // #8604/#9230 trend-prognosen (kontakt-gated)
 
 // Bevidst kun de visningsfelter publicEstimateView bruger.
@@ -116,6 +116,17 @@ function currentRating(rider, abilities) {
   return live ?? rider.best_role_rating ?? null;
 }
 
+function potentialScaleRating(abilities) {
+  return bestRoleForAbilities(abilities, POTENTIAL_RATING_OPTIONS).best_role_rating;
+}
+
+// Bevar det hidtidige viste potentiale, og løft det kun hvis den nye rating
+// ligger højere. Det gemte skøn bruges fortsat til selve omregningen til talent.
+function potentialDisplayFloor(abilities, rating) {
+  const legacy = potentialScaleRating(abilities);
+  return legacy == null || rating == null ? legacy ?? rating : Math.max(legacy, rating);
+}
+
 // Holdets skøn for en liste ryttere. Kun holdets egne rækker læses, så et andet holds
 // skøn aldrig kan nå svaret. Ukendte rytter-id'er er ikke med i resultatet.
 // Hold der styres af spillet. Kun andres hold slås op: eget hold er aldrig et AI-hold.
@@ -129,7 +140,7 @@ async function loadAiTeamIds(supabase, { teamId, riderRows }) {
 
 async function loadEstimateContext(supabase, { teamId, riderIds, clock = new Date(), fillMissing = fillMissingOwnEstimates }) {
   const ids = [...new Set((riderIds ?? []).filter(Boolean))];
-  if (!ids.length) return { abilities: new Map(), ratings: new Map(), views: new Map(), riderRows: [] };
+  if (!ids.length) return { abilities: new Map(), ratings: new Map(), views: new Map(), riderRows: [], estimateRows: new Map() };
   const [riderRows, estimateRows, abilityRows] = await Promise.all([
     fetchAllRowsChunkedIn(ids, (chunk) => supabase
       .from("riders").select("id, team_id, birthdate, primary_type, secondary_type, best_role_rating").in("id", chunk).order("id")),
@@ -149,10 +160,10 @@ async function loadEstimateContext(supabase, { teamId, riderIds, clock = new Dat
   for (const row of filled) rows.set(row.rider_id, row);
   const views = new Map(riderRows.map((rider) => [rider.id, buildPotentialView({
     row: rows.get(rider.id),
-    currentRating: ratings.get(rider.id),
+    currentRating: potentialDisplayFloor(abilities.get(rider.id), ratings.get(rider.id)),
     aiTeam: aiTeamIds.has(rider.team_id),
   })]));
-  return { abilities, ratings, views, riderRows };
+  return { abilities, ratings, views, riderRows, estimateRows: rows };
 }
 
 export async function loadPotentialViews(supabase, { teamId, riderIds, clock = new Date(), fillMissing = fillMissingOwnEstimates }) {
@@ -182,12 +193,11 @@ export async function sortScoutedRiderPage(supabase, { teamId, riderIds, page, p
   ]);
   const abilitiesById = new Map(abilities.map((row) => [row.rider_id, row]));
   const estimateById = new Map(visible.map((row) => [row.rider_id, row]));
-  const values = new Map(riders.map((rider) => [
-    rider.id,
-    publicEstimateView(estimateById.get(rider.id), {
-      currentRating: currentRating(rider, abilitiesById.get(rider.id)),
-    }).value,
-  ]));
+  const values = new Map(riders.map((rider) => {
+    const liveAbilities = abilitiesById.get(rider.id);
+    const floor = potentialDisplayFloor(liveAbilities, currentRating(rider, liveAbilities));
+    return [rider.id, publicEstimateView(estimateById.get(rider.id), { currentRating: floor }).value];
+  }));
   const ordered = [...candidates].sort((a, b) => {
     const av = values.get(a);
     const bv = values.get(b);
@@ -354,19 +364,18 @@ function estimateVerdict({ view, age, own, level, maxLevel, rating }) {
   };
 }
 
-// #6110: prognosen pr. ryttertype står under skønnet igen, for egne og scoutede ryttere.
+// #6110: prognose eller potentiale pr. ryttertype står under skønnet.
 // Skjulte ryttere (uscoutet, AI-hold, lærer endnu) får ingen liste, og uden evner eller
 // alder er der intet at fremskrive. Spejderens bånd pr. type (maskeret efter holdets
 // scout-niveau og spejder) bruges kun her på serveren; svaret bærer ét tal pr. type.
-async function loadRoleBands({ rider, abilities, own, level, teamId, age, bandScout, loadDevelopmentXp, potentialView }) {
-  if (potentialView.hidden || !abilities || age == null) return [];
-  if (!own && !(level > 0)) return [];
+async function loadRoleBandInput({ rider, abilities, own, level, teamId, age, bandScout, loadDevelopmentXp, potentialView }) {
+  if (potentialView.hidden || !abilities || age == null) return null;
+  if (!own && !(level > 0)) return null;
   const developmentXp = loadDevelopmentXp ? await loadDevelopmentXp() : null;
-  const bands = buildTypePrognosisBands({
+  return {
     nowAbilities: abilities, age, primaryType: rider.primary_type, secondaryType: rider.secondary_type,
     potentiale: rider.potentiale, level, riderId: rider.id, teamId, scout: bandScout, developmentXp,
-  });
-  return bands.some((band) => band.now != null) ? bands : [];
+  };
 }
 
 const bandMid = (band) => (band && Number.isFinite(band.progLo) && Number.isFinite(band.progHi)
@@ -384,23 +393,24 @@ function typeTargets(bands, estimate) {
   return new Map(mids.map(([key, mid]) => [key, estimate + mid - topMid]));
 }
 
-// #9106 (ejer 3/12, retning B): potentiale pr. ryttertype. Ét tal pr. type: typens mål,
-// aldrig under niveauet i dag og højst 99. Efter toppen vokser ingen type, så tallet er
-// niveauet i dag. Uafhængigt af den seneste træning; det bygger kun på spejderens skøn.
-export function buildTypePotentials({ bands, estimate, age }) {
+// #9106: beregn typens mål på potentialets målestok, og læg den aktuelle
+// rating ind som visningsgulv. Efter toppen bruges kun gulvet.
+export function buildTypePotentials({ bands, estimate, age, liveAbilities = null }) {
   const targets = typeTargets(bands, estimate);
   return bands.filter((band) => band.now != null).map((band) => {
     const target = targets.get(band.key);
     const grows = target != null && Number.isFinite(age) && age <= PEAK_AGE;
-    const prog = grows ? Math.min(99, Math.max(band.now, Math.round(target))) : band.now;
-    return { key: band.key, now: band.now, prog };
+    const now = liveAbilities ? ratingFromAbilities(liveAbilities, band.key) ?? band.now : band.now;
+    const floor = Math.max(now, band.now);
+    const prog = grows ? Math.min(99, Math.max(floor, Math.round(target))) : floor;
+    return { key: band.key, now, prog };
   });
 }
 
 // #6110 (ejer 23/11): ét prognosetal pr. ryttertype, intet bånd, kun for egne ryttere med
 // træningsgrundlag. Samme regel som den samlede prognose (pacePrognosis): rytterens fart i
 // netop den type de seneste dage, frem til toppen, mod typens mål (typeTargets). Efter
-// toppen vokser ingen type. Ren funktion; `bands` er loadRoleBands' svar, `snapshots`
+// toppen vokser ingen type. Ren funktion; `bands` er prognosens typebånd, `snapshots`
 // rytterens evne-billeder.
 export function buildTypePrognoses({ bands, liveAbilities, snapshots, today, estimate, age }) {
   const targets = typeTargets(bands, estimate);
@@ -429,15 +439,21 @@ export async function buildScoutingReportFromView(supabase, { teamId, rider, own
   const typesAge = rider.birthdate
     ? scoutBandAge(rider.birthdate, await resolveScoutBandSeasonNumber(supabase)) ?? age
     : age;
-  const bands = await loadRoleBands({
+  const bandInput = await loadRoleBandInput({
     rider, abilities: liveAbilities, own, level, teamId, age: typesAge, bandScout, loadDevelopmentXp, potentialView,
   });
   const today = isoDay(clock);
   const trend = await loadOwnTrend(supabase, { teamId, context });
   const useTrend = own && trend.enabled;
+  const potentialBands = bandInput && !useTrend
+    ? buildTypePrognosisBands({ ...bandInput, forPotential: true }).filter((band) => band.now != null)
+    : [];
+  const prognosisBands = bandInput && own && !useTrend
+    ? buildTypePrognosisBands(bandInput).filter((band) => band.now != null)
+    : [];
   // Kun egne ryttere har en prognose; andres ryttere læser ingen evne-billeder, og
   // trend-prognosen bruger dem ikke.
-  const snapshots = bands.length && own && !useTrend ? await loadPaceSnapshots(supabase, { riderIds: [rider.id], today }) : null;
+  const snapshots = prognosisBands.length ? await loadPaceSnapshots(supabase, { riderIds: [rider.id], today }) : null;
   const prognoses = await loadPrognosisViews(supabase, { teamId, context, clock, preloaded: snapshots, preloadedTrend: trend });
   const prognosisView = prognoses.get(rider.id);
   // #9106 (ejer 3/12, retning B): andres og frie ryttere viser potentiale pr. type. Egne
@@ -449,10 +465,13 @@ export async function buildScoutingReportFromView(supabase, { teamId, rider, own
   // bruges ikke: det står på alle rækker i den første tid og ville skjule alle egne
   // prognoser. Efter toppen vokser intet, så dér er prognosen også grundlaget.
   // Reglen gælder kun den gamle fart-prognose (kontakten slukket).
-  const potentials = bands.length ? buildTypePotentials({ bands, estimate: potentialView.value, age: typesAge }) : [];
-  const prognosisRows = bands.length && own && !useTrend
+  const potentialEstimate = potentialBands.length ? publicEstimateView(context.estimateRows.get(rider.id), {
+    currentRating: potentialScaleRating(liveAbilities),
+  }).value : null;
+  const potentials = buildTypePotentials({ bands: potentialBands, estimate: potentialEstimate, age: typesAge, liveAbilities });
+  const prognosisRows = prognosisBands.length
     ? buildTypePrognoses({
-      bands, liveAbilities, snapshots: snapshots.get(rider.id), today, estimate: potentialView.value, age: typesAge,
+      bands: prognosisBands, liveAbilities, snapshots: snapshots.get(rider.id), today, estimate: potentialView.value, age: typesAge,
     })
     : [];
   const noTrainingBasis = prognosisRows.length > 0
@@ -462,12 +481,16 @@ export async function buildScoutingReportFromView(supabase, { teamId, rider, own
   // #9230 (ejer 17/12): typerne og det store tal kommer fra samme gemte række. Har rækken endnu
   // ingen typer (lige efter deploy, eller en rytter købt for lidt siden), vises ingen liste,
   // aldrig tal fra den gamle beregning.
-  const computed = useTrend && bands.length
-    ? trendTypes(trend.rows.get(rider.id), Object.fromEntries(bands.filter((band) => band.now != null).map((band) => [band.key, band.now])))
+  const currentByType = useTrend && bandInput
+    ? Object.fromEntries(DISPLAY_RECIPE_KEYS.map((key) => [key, ratingFromAbilities(liveAbilities, key)]).filter(([, now]) => now != null))
     : null;
-  const trendRows = useTrend && bands.length ? computed ?? [] : null;
+  const hasTrendTypes = currentByType && Object.keys(currentByType).length > 0;
+  const computed = hasTrendTypes
+    ? trendTypes(trend.rows.get(rider.id), currentByType)
+    : null;
+  const trendRows = hasTrendTypes ? computed ?? [] : null;
   // Står det store tal uden typer, siger svaret, om de er på vej. Uden evner eller fødselsdato er
-  // `bands` tom: så kommer der aldrig en liste, og skærmen viser ingenting.
+  // kan der aldrig komme en liste.
   const typesPending = trendRows?.length === 0 && trend.rows.has(rider.id) && await loadTrendTypesArriving(supabase, clock);
   const types = trendRows ?? (typesBasis === "prognosis" ? prognosisRows : potentials);
   return {

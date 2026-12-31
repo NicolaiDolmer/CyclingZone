@@ -54,7 +54,7 @@ export function fitsBornType(abilities: Abilities, { primary, secondary }: Born,
     ? own.some((ability) => highest.includes(ability))
     : highest.every((ability) => own.includes(ability));
   return abilities[core[0]!]! >= 2 && ownIsHighest
-    && bestRoleForAbilities(abilities, { primaryType: primary, secondaryType: secondary }).best_role === primary;
+    && bestRoleForAbilities(abilities, { primaryType: primary, secondaryType: secondary, forGameplay: true }).best_role === primary;
 }
 
 /**
@@ -67,7 +67,7 @@ export function closestBirth({ rng, like, born, fits, likeAverage = false }: {
   const core = coreAbilities(born.primary);
   const level = (abilities: Abilities) => ({
     best: Math.max(...Object.values(abilities)),
-    rating: roleOutputRaw(abilities, born.primary) as number,
+    rating: roleOutputRaw(abilities, born.primary, { forGameplay: true }) as number,
     average: likeAverage ? Object.values(abilities).reduce((sum, value) => sum + value, 0) / Object.keys(abilities).length : 0,
   });
   const likeAbilities = abilitiesAtBirth(like, born);
