@@ -13,7 +13,7 @@ export const KNOWN_ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   "academy", "activity", "activity-feed", "admin", "attribution", "auctions", "board", "boardroom",
   "calendar", "compare", "da", "dashboard", "data", "economy", "fairplay", "feedback", "finance",
   "forum", "founder-supporter", "global-rank", "graduation", "growth", "hall-of-fame",
-  "handelsbetingelser", "head-to-head", "help", "history", "klub", "login", "managers", "meeting",
+  "handelsbetingelser", "head-to-head", "help", "history", "klub", "login", "look", "managers", "meeting",
   "notifications", "patch-notes", "planner", "planning", "privacy-policy", "privatlivspolitik", "pro",
   "profile", "race-archive", "race-centre", "race-points", "races", "reset-password", "resultater",
   "contributions", "retention", "rider-rankings", "riders", "roadmap", "rules", "scouting", "season", "season-change", "season-end",
