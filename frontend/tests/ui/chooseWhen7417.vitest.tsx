@@ -267,7 +267,7 @@ it("copies the stance but no route plan and names even a single rebuild separate
   expect(writes[0]).toMatchObject({ breakaway_stance: "let_go" });
   expect(JSON.stringify(writes[0])).not.toContain('"plan"');
   await user.click(screen.getByTestId("team-plan-save"));
-  expect(screen.getByTestId("team-plan-same-type")).toHaveAccessibleName("Build a team plan for each stage (3)");
+  expect(screen.getByTestId("team-plan-same-type")).toHaveAccessibleName("Build a team plan for stage 3");
 });
 
 it("returning to the original place clears the note", async () => {

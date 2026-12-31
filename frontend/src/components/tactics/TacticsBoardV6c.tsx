@@ -69,7 +69,7 @@ export interface BoardRider {
    * #7417: rytterens egne rutedele, og stederne hvert felt kan slutte ved. Kun med kontakten.
    * Knappen vises kun, når der er flere steder at vælge mellem.
    */
-  when?: { local: boolean; distanceKm: number; fields: WhenField[] } | null;
+  when?: { local: boolean; skipped: StagePlanTask[]; inFinale: boolean; distanceKm: number; fields: WhenField[] } | null;
   dropped: StagePlanTask | null;
   /** "No plan yet. He rides on his role." (allerede oversat), eller null. */
   noPlanNote: string | null;
@@ -163,21 +163,18 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
     return t(`orders.${label.key}`);
   };
   const labels = partLabels.map(partLabel);
-  const lastKm = (km: number, distanceKm: number, starts: boolean) => {
-    const left = distance.format(distanceKm - km);
-    if (left === distance.format(10)) return t(starts ? "orders.lastTen" : "orders.toLastTen");
-    return t(starts ? "when7417.last" : "when7417.toLast", { distance: left });
-  };
+  const lastKm = (km: number, distanceKm: number, starts: boolean) => t(starts ? "when7417.last" : "when7417.toLast", { km: kmNumber.format(distanceKm - km) });
   // Ejer 31/12: stedet og afstanden til mål. "De sidste 10 km" står kun, hvor opgaven skifter dér.
   const whenLabel = ({ label, start, end }: WhenField, distanceKm: number) => {
     const spot = start ?? end;
     if (!spot) return partLabel(label);
     const left = distance.format(distanceKm - spot.km);
     if (!spot.climb) return lastKm(spot.km, distanceKm, !!start);
-    const name = spot.climb.name || categoryName(spot.climb.category).toLocaleLowerCase(i18n.language);
+    const { name, category } = spot.climb;
+    if (!name) return t(start ? "when7417.fromUnnamed" : "when7417.toUnnamed", { category, distance: left });
     if (start) return t("when7417.from", { name, distance: left });
     const title = t("orders.toClimb", { name });
-    return spot.repeated || !spot.climb.name ? `${title}, ${t("when7417.toGo", { distance: left })}` : title;
+    return spot.repeated ? `${title}, ${t("when7417.toGo", { distance: left })}` : title;
   };
   const todayText = (today: BoardToday, places: readonly AttackPlace7884[] = []): string => {
     switch (today.key) {
@@ -278,6 +275,11 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
         />
       ));
     const attack = attackField(r);
+    const whenNotes = r.when ? [
+      ...r.when.skipped.map((task) => t("when7417.skipped", { task: `"${taskLabel(task)}"` })),
+      ...(r.when.inFinale ? [t("when7417.finaleNote")] : []),
+      ...(r.when.local ? [t("when7417.local")] : []),
+    ] : [];
     const note = r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null);
     return {
       id: r.id,
@@ -359,7 +361,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
       } : null,
       attack: attack ? { label: attack.label, price: attack.chosen.price, menu: <AttackMenu7884 {...attack} />, field: <AttackField7884 {...attack} /> } : null,
       extra: extraFor(r),
-      note: r.when?.local ? <>{note && <>{note}<br /></>}{t("when7417.local")}</> : note,
+      note: whenNotes.length ? <>{note && <>{note}<br /></>}{whenNotes.map((text) => <span key={text} className="block">{text}</span>)}</> : note,
       roleNote: r.roleNote ?? null, // #9993
       roleStage: r.roleStage ?? null,
       warning: r.rideInWarning ? t("rideInCaptainWarning") : r.ownRaceOff ? t("ifCaptain5574.off") : r.stayOff ? t("attack7884.stayOff") : r.ifCaptain?.own && r.ifCaptain.noLeader ? t("ifCaptain5574.noLeader") : null, // #8458, #5574

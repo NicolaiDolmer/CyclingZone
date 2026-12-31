@@ -35,6 +35,17 @@ export function skipsMore7417(next: readonly StagePlanLeg[], before: readonly St
   return skipped(next).some((leg) => !known.includes(leg));
 }
 
+/** Gemte opgaver, motoren aldrig når til, fordi den næste begynder samme sted. Siden siger det ved rytteren. */
+export function skippedTasks7417(legs: readonly StagePlanLeg[], route: WhenRoute): StagePlanLeg["task"][] {
+  if (!route.switch_places_7417) return [];
+  return passedOver(legs, (leg) => legSwitchKm(leg, route)).filter((leg) => legHuntTask(leg) === null).map(({ task }) => task);
+}
+
+/** Skifter en af planens opgaver først i finalen? Holdarbejde gør ikke. */
+export function switchesInFinale7417(legs: readonly StagePlanLeg[], route: WhenRoute): boolean {
+  return legs.some(({ task, from }) => { const place = from && placeOf(from, route); return !!place && place.at === "final_km" && place.in_finale === true && !SEGMENT_WORK_TASKS.has(task); });
+}
+
 /**
  * Planen uden de led, der deler skift med det næste. De bliver aldrig kørt og står ikke i felterne, så de må ikke
  * spærre for et nyt valg. Et led med jagt på point køres til stykket er slut og bliver stående. Er der ingen, er det samme array.

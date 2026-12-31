@@ -2499,7 +2499,7 @@
     },
     "chooseWhenFaq": {
       "q": "Kan en rytter skifte opgave på en hvilken som helst stigning?",
-      "a": "Ja. Åbn rytterens ordrer på fanen Taktik, og tryk på Vælg hvornår ud for en del af ruten. Vælg så den stigning, hvor han skifter opgave, eller de sidste 10 km. Han skifter på toppen. Rører du den ikke, er hans plan den samme."
+      "a": "Ja. Åbn rytterens ordrer på fanen Taktik, og tryk på Vælg hvornår ud for en del af ruten. Vælg så den stigning, hvor han skifter opgave, eller de sidste 10 km. Ved hvert sted står kilometeren, hvor han skifter, og hvor langt der er til mål. Begynder de sidste 10 km i nedkørslen fra en top, kan toppen være det eneste sted at vælge. Rører du den ikke, er hans plan den samme."
     },
     "ifCaptainDroppedFaq": {
       "q": "Hvad gør en hjælper, når kaptajnen er sat?",

@@ -161,7 +161,7 @@ import {
 import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
 import { canPressAgain, litWithAttack7884, memoryHolds, rememberEffort, stageListText as joinStages, teamPlanBehindEfforts, withoutEffort } from "../tactics/tacticsUndo8419.ts"; // #8419
 import { changeWhen, keysOf, legsAtRealPlace7417, NO_ROOM, partsOfRider, samePlan, spotFor7417, whenOptions, withSwitchPlaces7417 } from "../tactics/chooseWhen7417.ts"; // #7417
-import { skipsMore7417 } from "../tactics/switchPlaces7417.ts"; // #7417
+import { skippedTasks7417, skipsMore7417, switchesInFinale7417 } from "../tactics/switchPlaces7417.ts"; // #7417
 import { allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasLeader5574, hasOwnRace5574, orderWithoutOwnRace5574, ownRaceClosedByFill5574, setOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
 import { attackPlaceKey7884, oldAttack7884, planAsLastTask7884, planWithAttack7884, planWithoutAttack7884, planWithoutOldAttack7884, plansWithoutOldAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
 import { afterEdit7884, attackMemoryFor, discardAttacks7884, keepAttackMemory, keepStartMemory7884, planUnderAttack7884, rememberAttack7884, restoreBeforeAttack7884, savedAttacks7884 } from "../tactics/attackMemory7884.ts"; // #7884
@@ -1640,7 +1640,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     <>
       {!Object.keys(bulkDrafts).length && <Button data-testid="team-plan-same-type" variant="secondary" size="sm" disabled={saving || stageLocked} onClick={applySameTypePlans}>
         {chooseWhen7417 && layout === "v6c"
-          ? tt("when7417.build", { numbers: sameTypePlans.map(item => item.stage).join(", ") })
+          ? sameTypePlans.length === 1 ? tt("when7417.buildOne", { number: sameTypePlans[0].stage }) : tt("when7417.build", { numbers: sameTypePlans.map(item => item.stage).join(", ") })
           : sameTypePlans.length === 1
           ? t("intention.copyToStage", { number: sameTypePlans[0].stage })
           : t("intention.copyToStages", { numbers: sameTypePlans.map(item => item.stage).join(", ") })}
@@ -1902,6 +1902,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           parts: orderParts,
           when: whenOn && shown ? {
             local: !!chosenWhen && keysOf(shown, planRoute, null).join() !== boundaries.join(),
+            skipped: skippedTasks7417(shown, planRoute),
+            inFinale: switchesInFinale7417(shown, planRoute),
             distanceKm: planRoute.distance_km,
             fields: parts.map((p, index) => {
               // Navn og afstand kommer fra motorens steder, også på en låst etape. Det sidste felt siger, hvor det begynder.
