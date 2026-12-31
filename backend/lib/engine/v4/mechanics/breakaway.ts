@@ -2213,6 +2213,7 @@ function leadingTeams6912(finals: ReadonlyMap<string, number>, group: RaceGroup,
 }
 
 function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHookResult {
+  const entryState = state;
   // #6818 (KUN s5_profiles_v2, ejer 21/10 "Ja, med A"): loebsspecifik klassementsevne i jagt og snor.
   const normalizedGc = ctx.s5ProfilesV2 === true ? normalizeGcContext(ctx.gcContext) : null;
   const gcAbilityOf = normalizedGc ? raceGcAbilityModel(normalizedGc) : null;
@@ -2980,13 +2981,6 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     const owed = new Map([...byRider].map(([id, w]) => [id, Math.max(0, w - ((booked?.plan.chaserWork.get(id) ?? 0) * (booked?.km ?? 0)) / km)]));
     updatedRiders = applyChaseCost(updatedRiders, owed, ctx.route.distance_km > 0 ? clamp(km / ctx.route.distance_km, 0, 1) : 0) ?? updatedRiders;
   }
-  // #6912 (ejer 30/12: "Ja, på alle etaper", ejer 31/12: "Ja, samme pris"): paa bjerg skriver haendelserne kilometrene. Paa de
-  // andre etaper staar de her, ogsaa for hold, der jager uden ordre. En rytter i fri rolle koerer for sig selv.
-  if (late6912 && !rules6912) {
-    const chasedKm = [...workByChaseGroup.values()].map(({ plan, km }) => new Map([...plan.chaserWork].filter(([, w]) => w > 0).map(([id]) => [id, km])));
-    const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [kmAtFront6912, ...chasedKm], maxKm: Math.max(0, ctx.segment.to_km - Math.max(ctx.segment.from_km, formationKm)), pays: (id) => ctx.entrants[id]?.role !== "free_role" });
-    if (jagKm !== state.jag_front_km_6912) state = { ...state, jag_front_km_6912: jagKm };
-  }
   // #5955: bremsen er arbejde — de bremsende betaler for de bremsede lad-gaa-km,
   // aldrig for km der allerede er betalt som jagt-km i samme segment.
   for (const [chaseId, { work, km }] of brakeByChaseGroup) {
@@ -3026,6 +3020,18 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     const closed = closeHold6912(state.breakaway_hold_6912);
     state = { ...state, breakaway_hold_6912: closed.state };
     events.push(...closed.events);
+  }
+  // #6912 (ejer 30/12: "Ja, på alle etaper", ejer 31/12: "Ja, samme pris"): dagen efter betaler hjaelperne for hver kilometer, de
+  // jagede, ogsaa for hold uden ordre. Paa bjerg skriver haendelserne de fleste af dem; her staar kun resten. En rytter i fri
+  // rolle koerer for sig selv.
+  if (late6912) {
+    const maxKm = Math.max(0, ctx.segment.to_km - Math.max(ctx.segment.from_km, formationKm));
+    const chasedKm = [...workByChaseGroup.values()].map(({ plan, km }) => {
+      const ids = [...plan.chaserWork].filter(([, w]) => w > 0).map(([id]) => id);
+      return rules6912 ? kmLeft6912({ riderIds: ids, km: Math.min(km, maxKm), before: entryState, after: state, events }) : new Map(ids.map((id) => [id, km]));
+    });
+    const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [...(rules6912 ? [] : [kmAtFront6912]), ...chasedKm], maxKm, pays: (id) => ctx.entrants[id]?.role !== "free_role" });
+    if (jagKm !== state.jag_front_km_6912) state = { ...state, jag_front_km_6912: jagKm };
   }
 
   if (!changed && !riders && !teamReactions && !ownAheadTeams) return { state, events };

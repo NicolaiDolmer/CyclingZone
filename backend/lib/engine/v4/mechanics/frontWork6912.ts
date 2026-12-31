@@ -128,10 +128,13 @@ export function noteFrontWork6912<S extends FrontState6912>(input: {
   return { state: { ...state, span, front_chases: chases }, events };
 }
 
-/** De km af et stykke, rytterne ikke allerede koerte forrest: jager de et angreb samtidig med udbruddet, koster hver km én gang. */
+/** De km af et stykke, rytterne ikke allerede koerte forrest: hver km koster én gang. Haendelserne runder, saa en rest paa faa meter er ingen rest. */
 export function kmLeft6912(input: { riderIds: readonly string[]; km: number; before: FrontKmState6912; after: FrontKmState6912; events: Parameters<typeof pulledKm6912>[0] }): Map<string, number> {
   const before = frontKmSoFar6912(input.before), after = frontKmSoFar6912(input.after, input.events);
-  return new Map(input.riderIds.map((id) => [id, Math.max(0, input.km - ((after.get(id) ?? 0) - (before.get(id) ?? 0)))]));
+  return new Map(input.riderIds.map((id) => {
+    const left = input.km - ((after.get(id) ?? 0) - (before.get(id) ?? 0));
+    return [id, left > 0.02 ? left : 0];
+  }));
 }
 
 /** Kilometer forrest pr. rytter paa hele etapen, laest fra haendelserne (raceFatigue.js). Tomt uden reglerne. */
@@ -145,8 +148,8 @@ export function pulledKm6912(events: ReadonlyArray<{ type: string; params?: Reco
 }
 
 /**
- * Et stykke arbejde for de hjaelpere, der jager, hvor haendelserne ikke skriver det (alt andet end bjerg, og jagten paa
- * et angreb). Det koster det samme, om holdet havde en ordre eller ej (ejer 31/12). `parts` er km pr. rytter fra hver del af stykket: foerst holder de udbruddet kort, saa jager de. De
+ * Et stykke arbejde for de hjaelpere, der jager, hvor haendelserne ikke skriver det (alt andet end bjerg, den almindelige
+ * jagt paa bjerg og jagten paa et angreb). Det koster det samme, om holdet havde en ordre eller ej (ejer 31/12). `parts` er km pr. rytter fra hver del af stykket: foerst holder de udbruddet kort, saa jager de. De
  * laegges sammen, men aldrig til flere km, end stykket er langt. Uaendret, naar ingen koerte.
  * Kun motorens eget regnskab (StageOutput.jag_front_km_6912): loggen siger aldrig, hvem der havde en ordre.
  */

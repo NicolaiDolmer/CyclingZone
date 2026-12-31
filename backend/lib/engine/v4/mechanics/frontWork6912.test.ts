@@ -245,6 +245,36 @@ test("#6912 dagen efter: et hold, der jager uden ordre, betaler det samme pr. ki
   assert.ok(seen > 0, "ingen hold jagede uden ordre, eller de slap for prisen");
 });
 
+test("#6912 dagen efter: i samme jagt faar en hjaelper uden ordre lige saa mange kilometer som en paa Jag", () => {
+  for (const profileType of OTHER_STAGES) {
+    let same = 0;
+    for (const seed of SEEDS) for (const team of TEAMS_6912.slice(0, 3)) {
+      const options = lateRun(profileType, { seed }), teamOf = new Map(holdStageInput6912(options).startlist.map((r) => [r.rider_id, r.team_id]));
+      const km = Object.entries(runHoldStage6912({ ...options, rows: jag(team) }).jag_front_km_6912 ?? {});
+      // En hjaelper paa Jag, der foerst kommer frem, da den rigtige jagt begynder, koerer samme stykke som de andre holds.
+      const without = km.filter(([id]) => teamOf.get(id) !== team).map(([, n]) => n);
+      if (km.some(([id, n]) => teamOf.get(id) === team && without.some((other) => Math.abs(other - n) < 1e-6))) same++;
+    }
+    assert.ok(same > 0, `${profileType}: samme stykke gav ikke samme pris`);
+  }
+});
+
+test("#6912 dagen efter: paa bjerg betaler hjaelperne ogsaa for den almindelige jagt, som ingen haendelse skriver, og aldrig to gange for en kilometer", () => {
+  let seen = 0;
+  for (const profileType of ["mountain", "high_mountain"] as const) for (const seed of SEEDS) for (const rows of [[], jag(...TEAMS_6912.slice(0, 2))]) {
+    const options = { seed, profileType, rows, late: LATE_TEST_6912 }, output = runHoldStage6912(options);
+    const roles = new Map(holdStageInput6912(options).startlist.map((r) => [r.rider_id, r.role])), told = pulledKm6912(output.timeline.events);
+    const formed = output.timeline.events.find((e) => e.type === "breakaway_formed")!.km, distanceKm = output.groupSnapshots.at(-1)!.km;
+    for (const [id, km] of Object.entries(output.jag_front_km_6912 ?? {})) {
+      seen++;
+      assert.ok(km > 0.02, `${id}: en afrunding er ikke arbejde`);
+      assert.ok(!["captain", "sprint_captain", "co_captain", "free_role"].includes(roles.get(id)!));
+      assert.ok(km + (told.get(id) ?? 0) <= distanceKm - formed + 0.05, `${profileType} ${seed}: ${id} betaler for flere kilometer, end der er`);
+    }
+  }
+  assert.ok(seen > 0, "ingen betalte for den almindelige jagt");
+});
+
 test("#6912 dagen efter: hele vejen taeller, baade mens holdet holder udbruddet kort, og mens det henter det", () => {
   for (const seed of SEEDS) {
     const { output } = chased(lateRun("flat", { seed }));
@@ -260,9 +290,9 @@ test("#6912 dagen efter: loebets log siger ikke paa de andre etaper, hvem der ha
   }
 });
 
-test("#6912 dagen efter: slukket er der intet nyt felt, og paa bjerg staar kilometrene kun i haendelserne", () => {
+test("#6912 dagen efter: slukket er der intet nyt felt", () => {
   for (const profileType of OTHER_STAGES) assert.ok(!("jag_front_km_6912" in chased({ seed: "s0", profileType, hold: false }).output));
-  assert.ok(!("jag_front_km_6912" in chased(lateRun("mountain")).output));
+  assert.ok(!("jag_front_km_6912" in chased({ seed: "s0", profileType: "mountain", hold: false }).output));
 });
 
 test("#6912 dagen efter: et hold med egen rytter i udbruddet staar stille og betaler intet", () => {
@@ -303,9 +333,13 @@ function attacked(order: "chase" | "neutral") {
 }
 
 test("#6912 dagen efter: jager et hold et angreb paa bjerg, taeller de km ogsaa, med og uden ordre, men kun hos den, der ikke allerede koerte forrest dér", () => {
-  const { chaser, teamOf, output } = attacked("chase"), extra = Object.entries(output.jag_front_km_6912 ?? {}), events = pulledKm6912(output.timeline.events);
+  const { chaser, teamOf, output } = attacked("chase"), events = pulledKm6912(output.timeline.events);
+  // Alle holdets hjaelpere jager op ad den sidste stigning. Den, der kom til for at jage angrebet, har flere km end de andre.
+  const own = Object.entries(output.jag_front_km_6912 ?? {}).filter(([id]) => teamOf.get(id) === chaser), climbKm = Math.min(...own.map(([, km]) => km));
+  const extra = own.filter(([, km]) => km > climbKm + 0.02);
   assert.equal(extra.length, 1, "én hjaelper kom til");
-  assert.ok(teamOf.get(extra[0][0]) === chaser && extra[0][1] > 0);
+  const started = output.timeline.events.find((e) => e.type === "breakaway_formed")!.km, room = output.groupSnapshots.at(-1)!.km - started;
+  for (const [id, km] of own) assert.ok(km + (events.get(id) ?? 0) <= room + 0.05, `${id}: ingen km koster to gange`);
   const already = [...events.keys()].filter((id) => teamOf.get(id) === chaser && id !== extra[0][0]);
   assert.ok(already.length > 0, "ellers proever testen ikke, at hver km kun taeller én gang");
   assert.ok(Math.abs(exposureOf(output, "high_mountain").get(extra[0][0])!.pull6912! - (extra[0][1] + (events.get(extra[0][0]) ?? 0)) / output.groupSnapshots.at(-1)!.km) < 0.002, "begge regnskaber laegges sammen");
