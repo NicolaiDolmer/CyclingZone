@@ -51,7 +51,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readFlagStage } from "./featureStage.js";
-import { readPrivateConfig } from "./privateConfig.ts";
+import { readPrivateConfigEntry } from "./privateConfig.ts";
 import { LEVEL_SALARY_CONFIG_KEY, LEVEL_SALARY_MODEL_ID } from "./salaryLevelModel.ts";
 import { applyTypeDampening } from "./riderValuationTypeDampening.js";
 import { ELITE_PREMIUM_PHASE_STEPS, isTypefreeModel } from "./valuationTypefree/typefreeValuation.js";
@@ -213,15 +213,14 @@ export function loadValuationModelById(id) {
 export async function loadProductionValueModelById(supabase, id, { cacheMs, now } = {}) {
   const key = requireModelId(id, PRODUCTION_VALUE_MODEL_IDS, RIDER_PRODUCTION_VALUE_MODEL_KEY);
   if (key !== LEVEL_SALARY_MODEL_ID) return loadValuationModelById(key);
-  let model;
-  try {
-    model = await readPrivateConfig(supabase, LEVEL_SALARY_CONFIG_KEY, { strict: true, cacheMs, now, log: { warn() {} } });
-  } catch {
-    // Keep DB diagnostics and private input out of preview responses and logs.
-    throw new Error(`level1 salary model: private_config.${LEVEL_SALARY_CONFIG_KEY} could not be read or is invalid`);
-  }
-  if (!model) throw new Error(`level1 salary model: private_config.${LEVEL_SALARY_CONFIG_KEY} is missing`);
-  return model;
+  // Silent log and own messages: DB diagnostics and private input stay out of preview responses and logs.
+  const { status, value } = await readPrivateConfigEntry(supabase, LEVEL_SALARY_CONFIG_KEY, { cacheMs, now, log: { warn() {} } });
+  if (status === "ok") return value;
+  const reason = { error: "could not be read", missing: "is missing" }[status] ?? "is invalid";
+  throw Object.assign(
+    new Error(`level1 salary model: private_config.${LEVEL_SALARY_CONFIG_KEY} ${reason}`),
+    { retryable: status === "error" },
+  );
 }
 
 // ── v6's markeds-fit ─────────────────────────────────────────────────────────
