@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { asStory, castFrom } from "../stagePageV2/raceStoryModel.ts";
 import { sortedClimbs, yourDay, type DnfRowInput, type ResultRow, type RoleRider, type StageProfile } from "../stagePageV2/stagePageV2Model.ts";
 import { Flag, RiderLink, Section, SectionHeader, SkeletonLines } from "../stagePageV2/ui.ts";
+import { useAttackFacts8045 } from "../AttackStory8045.tsx"; // #8045
 import { RiderWhyButton, RiderWhyLine } from "../RiderWhy.tsx";
 import { useStageTimeline } from "../../../hooks/useStageTimeline.js";
 import { stageRouteMatch } from "../../../lib/lineupInsight.js";
@@ -46,9 +47,10 @@ export default function V6YourDay({ results, stageNumber, myTeamId, dnfRows, loa
     [riders, stageNumber, ranAt, nowMs],
   );
   const outRows = useMemo<DnfRowInput[]>(() => withTimeLimitFatigue(dnfRows, events), [dnfRows, events]);
+  const attackFacts = useAttackFacts8045(whyEnabled ? timeline : null, profile);
   const why = useMemo(
-    () => buildV6RowWhy({ enabled: whyEnabled, storyError, storyLoading, events, story, climbs, cast, routeFits }),
-    [whyEnabled, storyError, storyLoading, events, story, climbs, cast, routeFits],
+    () => buildV6RowWhy({ enabled: whyEnabled, storyError, storyLoading, events, story, climbs, cast, routeFits, attackFacts }),
+    [whyEnabled, storyError, storyLoading, events, story, climbs, cast, routeFits, attackFacts],
   );
   const mine = loaded ? yourDay(results, stageNumber, myTeamId, "stage", outRows).mine : [];
   return (
@@ -69,9 +71,9 @@ export default function V6YourDay({ results, stageNumber, myTeamId, dnfRows, loa
                   {r.status === "dnf" ? t("detail.incidents.dnf") : r.status === "dns" ? t("detail.incidents.dns") : (r.rank ?? "")}
                 </span>
                 {r.nation && <Flag code={r.nation} className="flex-none" />}
-                <span className="min-w-0 flex-1 py-1.5">
-                  <RiderLink id={r.riderId} className="block truncate text-sm font-semibold text-cz-1 hover:text-cz-accent-t lg:@max-[19rem]:whitespace-normal lg:@max-[19rem]:[overflow-wrap:anywhere]">{r.name}</RiderLink>
-                  {r.status && r.reasonKey && <span className="block truncate text-xs text-cz-3 lg:@max-[19rem]:whitespace-normal">{t(`detail.incidents.${r.reasonKey}`)}</span>}
+                <span className="min-w-0 flex-1 py-1">
+                  <RiderLink id={r.riderId} className="block text-sm leading-[calc(18/14)] font-semibold text-cz-1 hover:text-cz-accent-t">{r.name}</RiderLink>
+                  {r.status && r.reasonKey && <span className="block text-xs text-cz-3">{t(`detail.incidents.${r.reasonKey}`)}</span>}
                 </span>
                 {/* I en smal spalte (endagsløb ved ca. 1024 px) står Hvorfor? under tiden, så navnet kan læses. */}
                 <span className="contents lg:@max-[19rem]:flex lg:@max-[19rem]:flex-none lg:@max-[19rem]:flex-col lg:@max-[19rem]:items-end">

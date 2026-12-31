@@ -3,7 +3,7 @@
 // er der ingen provider, og editoren tegner præcis som før ("classic").
 // Logikken (gem-vejen, valideringen, holdplanerne) er den samme i begge udseender:
 // kun visningen skifter.
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode, type RefObject } from "react";
 
 export type TacticsLayout = "classic" | "v6c";
 
@@ -30,6 +30,33 @@ export const TeamPlanSheetContext = createContext(false);
 // her, står gem-status, fejl og konfliktens genveje dér, ved knappen, i stedet for i bunden.
 export const TacticsStatusSlotContext = createContext<HTMLElement | null>(null);
 
+// #8419: pladsen ved værtens Gem til Kassér taktik (undefined = ingen vært, så står den i panelets egen bund).
+// `onNote` siger, om beskeden med Fortryd vises, så en fast bjælke bliver stående imens.
+export interface TacticsUndoHost {
+  slot: HTMLElement | null;
+  /** Kassér står i panelet selv, når værten ikke har en plads fremme (telefonens ark). */
+  inPanel: boolean;
+  onNote: (shown: "discard" | "reset" | null) => void;
+}
+export const TacticsUndoHostContext = createContext<TacticsUndoHost | undefined>(undefined);
+
+export function useTacticsUndoHost(): TacticsUndoHost | undefined {
+  return useContext(TacticsUndoHostContext);
+}
+
 export function useTacticsStatusSlot(): HTMLElement | null {
   return useContext(TacticsStatusSlotContext);
 }
+
+// #8419: spørgsmålet om ugemte ændringer på telefonen er åbent. Det bærer selv gemmets besked, så panelets egen
+// udgave af den læses ikke op imens (TacticsPanel). TacticsStatusQuietContext siger det videre til beskeden.
+export const TacticsAskOpenContext = createContext(false);
+export const TacticsStatusQuietContext = createContext(false);
+
+// #8419: værten kan gemme fanens kladde uden panelets egen knap ("Gem og luk" på telefonen) og vente på svaret.
+// Fanen lægger sit gem her; om alt blev gemt, ses på, om kladden er væk, og om en etape var gået i gang.
+export const TacticsSaveRefContext = createContext<RefObject<TacticsHostSave | null> | null>(null);
+/** "kept" = noget er stadig ugemt, "stage_started" = en etape gik i gang imens, ellers er alt gemt. */
+export type TacticsHostSaveResult = "stage_started" | "kept" | undefined;
+/** Fanens gem, som siden kalder det. `saving` = fanen er selv i gang med et gem. */
+export type TacticsHostSave = { save: () => Promise<TacticsHostSaveResult>; saving: boolean };

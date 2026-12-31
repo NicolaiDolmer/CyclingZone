@@ -41,7 +41,9 @@ import {
   closeEndedSeasonMandatesForAllTeams,
 } from "./boardMandateEngine.js";
 import { notifyTeamOwner as notifyTeamOwnerShared } from "./notificationService.js";
+import { isBoardMandateModelEnabled } from "./boardMandateFlag.js";
 import { isBoardTestModeActive } from "./boardTestMode.js";
+import { translate } from "./i18nServer.js";
 import { developRidersForSeason, loadRetiringRiderIds } from "./riderProgressionEngine.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { U25_ABILITY_KEYS } from "./boardGoals.js";
@@ -1783,6 +1785,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
           `  🅿️  Parkering (#4592 del 2): ${park.parked}/${park.candidates} inaktive hold parkeret`
           + ` (${park.skipped} sprunget over, ${park.subscriptionProtectedTeamIds?.length ?? 0} beskyttet af abonnement)`
           + ` · ${unpark.unparked}/${unpark.candidates} genindplaceret`
+          + ` · ${sweep.staffReleased} ansatte opsagt på udtagne hold`
           + ` · ${sweep.signupsReset ?? "?"} tilmeldinger nulstillet.`,
         );
       }
@@ -2210,6 +2213,10 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
   // Sæson-slut beholder kun board-evaluation, divisionsbonusser, op/nedrykning
   // og rytter-værdi-recalc. Se processTeamSeasonPayroll.
 
+  // #9953/#5849 · Med mandat-modellen 'on' findes de gamle planer ikke længere som handling, så
+  // udløb, halvvejsevaluering og sæsonrapport sendes ikke (samme læse-gate som boardAutoAccept.js).
+  // Selve dommen regnes og gemmes uændret: den styrer sponsortillæg, formandsskift og følger.
+  const planMessagesSilent = await isBoardMandateModelEnabled(supabaseClient);
   // Plan-aware board evaluation — evaluate all active plans
   // #1721 (ejer-beslutning 2026-06-22): sæson 1 er IKKE en observations-sæson.
   // RIGTIGE planer (5yr/3yr/1yr) — som managere signerer fra dag 1 via relaunch-
@@ -2318,7 +2325,6 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
     });
     const {
       goals,
-      feedback,
       goalsMet,
       newModifier,
       newSatisfaction,
@@ -2414,22 +2420,18 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
       // beholder sin oprindelige start-sæson.
       // #666: title/message er DA fallback for legacy + dedup-signatur.
       // metadata.{titleCode, messageCode, *Params} driver locale-rendering.
-      // feedback.headline/summary stammer fra boardEngine.evaluateBoardSeason
-      // og er stadig DA-narrative — full board-feedback-i18n er ude af #666's
-      // scope (spawnes som follow-up).
-      await notifyManagerSafe(
+      // #9953: feedback.headline/summary er færdig dansk tekst og sendes aldrig med.
+      if (!planMessagesSilent) await notifyManagerSafe(
         team.id,
         "board_update",
         "Board plan expired",
-        `${feedback.headline}. ${feedback.summary} Satisfaction: ${newSatisfaction}%. Negotiate a new plan with the board.`,
+        `Satisfaction: ${newSatisfaction}%. Negotiate a new plan with the board.`,
         notificationDeps,
         {
           titleCode: "notif.boardPlanExpired.title",
           titleParams: {},
           messageCode: "notif.boardPlanExpired.message",
           messageParams: {
-            headline: feedback.headline,
-            summary: feedback.summary,
             satisfaction: newSatisfaction,
           },
         },
@@ -2485,24 +2487,18 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
             }
           }
 
+          // #9953: rollen sendes som nøgle, så den står på modtagerens sprog.
+          const messageCode = `notif.boardChairmanReplaced.${chairmanName ? "messageWithRole" : "message"}`;
+          const messageParams = chairmanName
+            ? { chairmanName, chairmanLabelKey: `notif.boardArchetype.${replacementInfo.new_chairman_key}` }
+            : {};
           await notifyManager(
             team.id,
             "board_update",
-            "The board has chosen a new chairman",
-            chairmanName
-              ? `After two disappointing plan seasons, the board has replaced the chairman. ${chairmanName}, the club's new ${replacementInfo.new_chairman_label}, takes over. Expect a new tone in upcoming negotiations.`
-              : `After two disappointing plan seasons, the board has replaced the chairman. ${replacementInfo.new_chairman_label} takes over. Expect a new tone in upcoming negotiations.`,
+            translate("notif.boardChairmanReplaced.title"),
+            translate(messageCode, messageParams),
             notificationDeps,
-            {
-              titleCode: "notif.boardChairmanReplaced.title",
-              titleParams: {},
-              messageCode: chairmanName
-                ? "notif.boardChairmanReplaced.messageWithName"
-                : "notif.boardChairmanReplaced.message",
-              messageParams: chairmanName
-                ? { chairmanLabel: replacementInfo.new_chairman_label, chairmanName }
-                : { chairmanLabel: replacementInfo.new_chairman_label },
-            }
+            { titleCode: "notif.boardChairmanReplaced.title", titleParams: {}, messageCode, messageParams }
           );
         }
       } catch (error) {
@@ -2513,7 +2509,9 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
       }
     } else {
       // Plan still running — update cumulative stats, keep goals
-      if (isMidReview) {
+      if (planMessagesSilent) {
+        // Ingen besked: planen findes ikke længere på siden (se planMessagesSilent).
+      } else if (isMidReview) {
         const midMsgKey = newSatisfaction >= 60
           ? "notif.boardMidMessage.good"
           : newSatisfaction >= 40
@@ -2528,7 +2526,7 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
           team.id,
           "board_update",
           "Mid-plan review",
-          `Mid-plan review: ${midMsg} ${feedback.summary} Satisfaction: ${newSatisfaction}%.`,
+          `Mid-plan review: ${midMsg} Satisfaction: ${newSatisfaction}%.`,
           notificationDeps,
           {
             titleCode: "notif.boardMidReview.title",
@@ -2536,7 +2534,6 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
             messageCode: "notif.boardMidReview.message",
             messageParams: {
               midMsgKey,
-              summary: feedback.summary,
               satisfaction: newSatisfaction,
             },
           },
@@ -2550,7 +2547,7 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
           team.id,
           "board_update",
           "Season report",
-          `Season ${seasonsCompleted}/${planDuration} of your ${planLabelEn} complete. ${feedback.summary} Satisfaction: ${newSatisfaction}% (${delta >= 0 ? "+" : ""}${delta}).`,
+          `Season ${seasonsCompleted}/${planDuration} of your ${planLabelEn} complete. Satisfaction: ${newSatisfaction}% (${delta >= 0 ? "+" : ""}${delta}).`,
           notificationDeps,
           {
             titleCode: "notif.boardSeasonReport.title",
@@ -2560,7 +2557,6 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
               seasonsCompleted,
               planDuration,
               planLabelKey,
-              summary: feedback.summary,
               satisfaction: newSatisfaction,
               delta,
             },

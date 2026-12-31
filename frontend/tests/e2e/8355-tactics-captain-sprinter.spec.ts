@@ -23,10 +23,10 @@ const LONG: Rider[] = [
 ];
 const isPhone = () => test.info().project.use.hasTouch === true;
 
-interface Options { riders?: Rider[]; stages?: number; where?: "race" | "planning"; lang?: string; route?: boolean; locked?: string[] }
+interface Options { riders?: Rider[]; stages?: number; where?: "race" | "planning"; lang?: string; route?: boolean; locked?: string[]; captainRule?: boolean }
 type Put = { path: string; body: Record<string, unknown> };
 
-async function open(page: Page, { riders = TEAM, stages = 4, where = "planning", lang = "da", route = true, locked = [] }: Options = {}) {
+async function open(page: Page, { riders = TEAM, stages = 4, where = "planning", lang = "da", route = true, locked = [], captainRule = false }: Options = {}) {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`));
@@ -46,9 +46,20 @@ async function open(page: Page, { riders = TEAM, stages = 4, where = "planning",
   await answer("**/api/feature-flags**", { flags: { race_page_v6: true, tactics_ready_7864: true, planning_workbench: true, planning_v2_default_8419: true } });
   await answer("**/api/races/selection/season**", PLANNING_SEASON_SEED);
   await answer("**/api/races/*/selection", planningSelectionSeed(RACE));
-  await answer(`**/api/races/${RACE}/stage-roles**`, { enabled: true, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stage_count: stages, stages_completed: 0, riders: list, overrides: [], role_scope_choice: true, special_roles_allowed: true });
+  // Rollerne huskes, når de er gemt: siden læser dem igen og sender kun ordren, hvis serveren har det, den lige gemte.
+  let savedRoles: unknown[] = [];
+  const rolesBody = () => ({ enabled: true, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stage_count: stages, stages_completed: 0, riders: list, overrides: savedRoles, role_scope_choice: true, special_roles_allowed: true });
+  await page.route(`**/api/races/${RACE}/stage-roles**`, async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    if (request.method() === "GET") return json(route, rolesBody());
+    const body = request.postDataJSON();
+    puts.push({ path: new URL(request.url()).pathname, body });
+    savedRoles = body.overrides ?? [];
+    return json(route, { ok: true });
+  });
   await answer(`**/api/races/${RACE}/team-orders**`, {
-    stage_count: stages, stages_completed: 0, riders: list, stage_plan_enabled: true, stages: numbers.map((stage_number) => ({ stage_number, locked: false, scheduled_at: null })),
+    stage_count: stages, stages_completed: 0, riders: list, stage_plan_enabled: true, ...(captainRule ? { captain_bunch_sprint_9895: true } : {}), stages: numbers.map((stage_number) => ({ stage_number, locked: false, scheduled_at: null })),
     orders: locked.length ? [{ stage_number: 1, breakaway_stance: "neutral", riders: list.map((r) => ({ rider_id: r.rider_id, locked: locked.includes(r.rider_id) })) }] : [],
   });
   await page.route("**/rest/v1/race_results**", raceResultsRoute([]));
@@ -179,6 +190,19 @@ test("Kør for klassementet uden kaptajn: samme liste, og rytteren bliver kaptaj
   else await expect(card(page, "gc")).toContainText("Andersson");
 });
 
+for (const [captainRule, tasks] of [[false, ["stay_sheltered", "ride_for_result"]], [true, ["stay_sheltered"]]] as const) {
+  test(`Kør for klassementet, rytteren valgt i kortet, reglen om massespurten ${captainRule ? "tændt: ingen ordre om at spurte" : "slukket: som i dag"}`, async ({ page }) => {
+    const { puts } = await open(page, { riders: noCaptain, captainRule });
+    await openPlans(page);
+    await card(page, "gc").click();
+    await page.getByTestId("team-plan-rider-r1").locator("visible=true").click();
+    await save(page);
+    type Row = { rider_id: string; plan?: Array<{ task: string }> };
+    const plan = () => puts.filter((p) => p.path.endsWith("/team-orders/1")).flatMap((p) => (p.body.riders ?? []) as Row[]).find((r) => r.rider_id === "r1")?.plan?.map((l) => l.task);
+    await expect.poll(plan).toEqual(tasks);
+  });
+}
+
 test("Kør for klassementet uden kaptajn og uden sprinter: ingen sætning om sprinteren", async ({ page }) => {
   await open(page, { riders: TEAM.map((r) => ({ ...r, race_role: "helper" })) });
   await openPlans(page);
@@ -272,7 +296,7 @@ for (const lang of ["es", "fr", "nl"]) test(`rytterlisten har plads til navnene 
   await card(page, "sprint").click();
   const riders = page.getByTestId("team-plan-riders").locator("visible=true");
   expect(await riders.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  for (const name of await riders.locator("button > span:first-child").all()) expect((await name.boundingBox())!.width).toBeGreaterThanOrEqual(96);
+  for (const name of await riders.locator("button > span:first-child").all()) expect(await name.evaluate((el) => (el as HTMLElement).offsetWidth)).toBeGreaterThanOrEqual(96); // uden listens korte bevægelse, når den åbner
   await shot(page, `liste-${lang}`, [riders]);
 });
 

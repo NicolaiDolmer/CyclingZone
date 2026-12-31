@@ -1,5 +1,6 @@
 import {buildTeamPlan,teamPlanRouteFromProfile,type TeamPlanKind,type TeamPlanOrder,type TeamPlanRider,type TeamPlanResult} from './tacticsReady7864.ts';
 import {isTimeTrialProfile} from './StagePlanModel.ts';
+import type {StagePlaces7884} from '../tactics/longAttack7884Model.ts';
 import type {RolesBody} from '../../lib/tacticsSaveFlow.ts';
 
 export type FillReceipt7864={applied:number[];preserved:number[];locked:number[]};
@@ -20,8 +21,8 @@ export function readStageRoles7864(value:unknown):StageRolesReadback7864|null{
 export function stageFillError7864(value:unknown):string{return record(value)&&typeof value.error==='string'?value.error:'generic';}
 
 /** Generate independent drafts; saved/manual stages and missing evidence win. */
-export function multiStagePlans7864({sourceStage,kind,stages,profiles,orders,ridersFor,savedStages,manualDraftStages}:{sourceStage:number;kind:TeamPlanKind;stages:Stage[];
- profiles:Record<number,Record<string,unknown>>;orders:Record<number,TeamPlanOrder>;ridersFor:(stage:number)=>TeamPlanRider[];savedStages:Set<number>;manualDraftStages:Set<number>}):MultiStageDraft7864[]{
+export function multiStagePlans7864({sourceStage,kind,stages,profiles,orders,ridersFor,savedStages,manualDraftStages,captainBunchSprint,placesFor}:{sourceStage:number;kind:TeamPlanKind;stages:Stage[];
+ profiles:Record<number,Record<string,unknown>>;orders:Record<number,TeamPlanOrder>;ridersFor:(stage:number)=>TeamPlanRider[];savedStages:Set<number>;manualDraftStages:Set<number>;captainBunchSprint?:boolean;/** #7884: hver etapes egne angrebssteder. */placesFor?:(stage:number)=>StagePlaces7884|null}):MultiStageDraft7864[]{
  const source=profiles[sourceStage]?.profile_type;
  if(typeof source!=='string'||!source||isTimeTrialProfile(source)||stages.find(s=>s.stage_number===sourceStage)?.locked)return [];
  const results:MultiStageDraft7864[]=[];
@@ -31,7 +32,7 @@ export function multiStagePlans7864({sourceStage,kind,stages,profiles,orders,rid
   const riders=ridersFor(sn);
   const active=new Set(riders.filter(r=>!r.abandoned).map(r=>r.rider_id));
   const order={...orders[sn],riders:(orders[sn].riders??[]).filter(row=>active.has(row.rider_id))};
-  const plan=buildTeamPlan(kind,{riders,route:teamPlanRouteFromProfile(profiles[sn]),order});
+  const plan=buildTeamPlan(kind,{riders,route:teamPlanRouteFromProfile(profiles[sn]),order,captainBunchSprint,places:placesFor?.(sn)??null});
   if(plan)results.push({stage:sn,plan});
  }
  return results;

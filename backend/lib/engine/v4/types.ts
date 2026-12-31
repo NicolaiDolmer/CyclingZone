@@ -253,9 +253,18 @@ export type StageInput = {
   day_form_6649?: true | null;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): forspringskurven (mechanics/breakawayCurve6912.ts). Udeladt = som foer.
   breakaway_curve_6912?: true | null;
+  // De to naeste: broen saetter kun true (motorens egne konstanter i tuning.ts); egne tal er kun til proever og maalinger.
+  // #7884 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): prisen for et angreb fra et valgt sted (mechanics/longAttack7884.ts).
+  attack_energy_7884?: true | import("./mechanics/longAttack7884.ts").AttackEnergy7884 | null;
+  // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): udbruddet holdes paa afstand og hentes sent (mechanics/lateCatch6912.ts).
+  late_catch_6912?: true | import("./mechanics/lateCatch6912.ts").LateCatchTuning | null;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): udbrudsreglerne paa bjerg (mechanics/breakawayHold6912.ts).
   // Broen saetter kun true; delene hver for sig er kun til proever og maalinger. Udeladt = som foer.
   breakaway_hold_6912?: true | import("./mechanics/breakawayHold6912.ts").HoldParts6912 | null;
+  // #9895 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): kaptajnen maa spurte i etapeloebets massespurt (mechanics/captainSprint9895.ts). Udeladt = som foer.
+  captain_bunch_sprint_9895?: true | null;
+  // #5574 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): "Hvis kaptajnen er sat" (mechanics/helperOwnRace5574.ts). Udeladt = som foer.
+  helper_if_captain_dropped_5574?: true | null;
   // #7730 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): jagt-gulvets maal afgoeres af de hold der jager (mechanics/chaseGroup.ts). Udeladt = som foer.
   team_chase_7730?: true | null;
   // #7855 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): troejejagten i etapeplanen (Hent point / Hent bjergpoint,
@@ -574,6 +583,9 @@ export type StageOutput = {
   // #7003 (ADDITIVT, valgfrit, KUN s5_profiles_v3 med en etapeplan): indsatsen etapens
   // traethed bagefter regnes paa for ryttere med en plan. Udeladt uden plan.
   stage_plan_load_efforts?: Record<string, EffortLevel>;
+  // #6912 (ADDITIVT, valgfrit, KUN kontakten): km forrest for hold paa Jag, som haendelserne ikke skriver. Kun til
+  // traetheden dagen efter (raceFatigue.js); maa aldrig i loggen eller et svar, for den viser, hvem der havde ordren.
+  jag_front_km_6912?: Record<string, number>;
 };
 
 // ── EngineTuning (§4-5, default+konstanter i tuning.ts) ───────────────────────
@@ -739,6 +751,8 @@ export type RiderState = {
 export type EngineState = {
   /** #6912 (KUN kontakten breakaway_hold_6912): hvem der holder afstanden, og hvem der er brugt. Udeladt = som foer. */
   breakaway_hold_6912?: import("./mechanics/breakawayHold6912.ts").HoldState6912;
+  /** #6912 (KUN kontakten): km forrest for et hold paa Jag, hvor haendelserne ikke skriver dem (mechanics/frontWork6912.ts). Udeladt = ingen. */
+  jag_front_km_6912?: Readonly<Record<string, number>>;
   /** #7236 (KUN kontakten queen_stage_gap_7236): topgabets loft greb paa denne etape. Udeladt = som foer. */
   queen_cap_7236?: true;
   /** #7645 (KUN kontakten hilly_selection_8799): km hver hjaelper har foert jagt eller forsvar i dalen. Udeladt = som foer. */
@@ -902,8 +916,12 @@ export type SegmentHookContext = {
   dayForm6649?: true;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.breakaway_curve_6912): forspringskurven. Udeladt = som foer.
   breakawayCurve6912?: true;
+  // #6912 (ADDITIVT og VALGFRIT, KUN StageInput.late_catch_6912): som ovenfor. Udeladt = som foer.
+  lateCatch6912?: import("./mechanics/lateCatch6912.ts").LateCatchTuning;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.breakaway_hold_6912 paa bjerg): udbrudsreglerne. Udeladt = som foer.
   breakawayHold6912?: import("./mechanics/breakawayHold6912.ts").HoldParts6912;
+  // #9895 (ADDITIVT og VALGFRIT, KUN finalen + StageInput.captain_bunch_sprint_9895): etapeplanernes opgave ved maalstregen. Udeladt = som foer.
+  captainBunchSprint9895?: { tasks: Readonly<Record<string, import("../../stagePlan.ts").StagePlanTask>> };
   // #7730 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.team_chase_7730): jagten afgoeres af de hold der jager. Udeladt = som foer.
   teamChase7730?: true;
   // #8189 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.hilly_selection_8799): flad spurt paa kuperet/boelget efter dagens haardhed. Udeladt = som foer.

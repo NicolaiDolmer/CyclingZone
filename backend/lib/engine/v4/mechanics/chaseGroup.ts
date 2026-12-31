@@ -80,6 +80,7 @@ export type FloorChaseVerdict = {
   reason: FloorChaseShortReason | null;
   /** Holdene der arbejdede, sorteret. */
   teamIds: string[];
+  pull: number;
 };
 
 /** Kontakten: KUN s5_profiles_v3 (og senere) og kun naar kalderen eksplicit har sat `team_chase_7730`. */
@@ -123,9 +124,9 @@ export function judgeFloorChase7730(input: {
   const pull = sum("actual");
   const share = Math.min(1, Math.max(0, (pull - t.latePull) / (t.onTimePull - t.latePull)));
   const targetSeconds = input.lateSeconds + (input.onTimeSeconds - input.lateSeconds) * share;
-  if (share >= 1) return { targetSeconds, short: false, reason: null, teamIds };
-  if (teamIds.length === 0) return { targetSeconds, short: true, reason: input.wanted ? "no_chasers" : "nobody_wanted", teamIds };
-  return { targetSeconds, short: true, reason: floorChaseShortReason(pull, sum("fresh"), sum("even"), t.onTimePull), teamIds };
+  if (share >= 1) return { targetSeconds, short: false, reason: null, teamIds, pull };
+  if (teamIds.length === 0) return { targetSeconds, short: true, reason: input.wanted ? "no_chasers" : "nobody_wanted", teamIds, pull };
+  return { targetSeconds, short: true, reason: floorChaseShortReason(pull, sum("fresh"), sum("even"), t.onTimePull), teamIds, pull };
 }
 
 /** Ville noget hold jage? Etapeinteresse eller en gemt jag-ordre, ogsaa fra et hold med egen mand foran. */

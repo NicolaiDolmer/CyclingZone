@@ -19,7 +19,7 @@ export const GROUPS = Object.freeze({ S1, S2, S3: Object.freeze([...S1, ...S2]) 
 // alone, and every case ends with the proof that they were (inner/switch.mjs).
 export const SWITCHED_ON = 'S3';
 export const SWITCHES_ON = Object.freeze(['auctions_cross_season_8875', 'gradual_aging_8531']);
-export const RUNS = Object.freeze(['P0', 'K1', 'G5', 'G6', 'G6B', 'G8', 'G10', 'G11', 'G12', 'RT', ...Object.keys(GROUPS)]);
+export const RUNS = Object.freeze(['P0', 'K1', 'G5', 'G6', 'G6B', 'G8', 'G10', 'G11', 'G12', 'RT', 'RS', ...Object.keys(GROUPS)]);
 export const VERDICTS = Object.freeze({ pass: 'bestået', fail: 'ikke bestået', skip: 'ikke prøvet' });
 export const MAX_COUNT = 9_999;
 const MAX_SECONDS = 20_000;

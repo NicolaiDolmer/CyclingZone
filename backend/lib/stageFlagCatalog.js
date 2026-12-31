@@ -132,6 +132,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "youth_squad_pages", area: "squad", label: "U23 team- og Junior team-sider" },
   // #8931: "Deltag" i ungdomsløb: tilmelding, køen hvert 5. minut og nye holds ungdomsplads. Seedet off.
   { key: "youth_join", area: "squad", label: "Deltag i ungdomsløb" },
+  // #7880: gemt startopstilling, faste og åbne pladser. Kun hent og gem på serveren endnu. Seedet off.
+  { key: "saved_lineup_7880", area: "squad", label: "Gemt startopstilling" },
   // #7824: mestertrøjer ved rytternavne. Kun visning, seedet off.
   { key: "champion_jerseys_7824", area: "squad", label: "Mestertrøjer ved rytternavne (verden, U23, kontinent, national)" },
   { key: "facilities_enabled", area: "club", label: "Faciliteter" },
@@ -252,12 +254,22 @@ export const STAGE_FLAGS = Object.freeze([
   // #8799: selektion på kuperet og mellembjerg (#7645) + afslutninger på kuperet og bølget (#8189), kun s5_profiles_v3
   // og kun løb der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (hillySelection8799Flag.js). Ejer-only flip.
   { key: "hilly_selection_8799", area: "race-engine", label: "Kuperet — selektion og afslutninger (S6)" },
-  // #6912: et hold holder afstanden til et ufarligt udbrud paa bjerg, kaptajnens sidste hjaelper spares, og jagten vurderes.
+  // #6912: etapeloeb: feltet holder udbruddet paa afstand og henter det sent, paa alle linjeetaper. Paa bjerg ogsaa: et hold
+  // holder afstanden til et ufarligt udbrud, kaptajnens sidste hjaelper spares, og jagten vurderes. Taendes foer long_attack_7884.
   // Kun s5_profiles_v3 og kun loeb der ikke er startet. Seedet off; kun "on" taender; "stop" er noedstop (breakawayHold6912Flag.js). Ejer-only flip.
-  { key: "breakaway_hold_6912", area: "race-engine", label: "Bjergetaper — ét hold holder afstanden til udbruddet" },
+  { key: "breakaway_hold_6912", area: "race-engine", label: "Etapeløb — udbruddet holdes på afstand og hentes sent" },
+  // #9895: kaptajnen spurter i et etapeløbs massespurt, når spilleren beder om det, eller etapen passer ham.
+  // Kun s5_profiles_v3 og kun etapeløb der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop (raceStampedRule.js). Ejer-only flip.
+  { key: "captain_bunch_sprint_9895", area: "race-engine", label: "Massespurt — kaptajnen kører om sejren" },
+  // #5574: en hjælper kan køre sit eget løb, når kaptajnen er sat. Kun s5_profiles_v3 og kun løb der ikke er startet.
+  // Seedet off; kun "on" tænder; "stop" er nødstop (raceStampedRule.js). Ejer-only flip.
+  { key: "helper_if_captain_dropped_5574", area: "race-engine", label: "Taktik — hvis kaptajnen er sat" },
   // #8828: "Angrib på <sted>" i etapeplanen (langt angreb fra foden), kun s5_profiles_v3 og kun løb der ikke er startet.
   // Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (longAttack7884Flag.js). Ejer-only flip.
   { key: "long_attack_7884", area: "race-engine", label: "Taktik — Angrib på <sted>" },
+  // #7884: en rytter kan selv angribe sent i et etapeløb, og manageren kan bede ham blive i feltet. Kun s5_profiles_v3 og kun løb
+  // der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop (ownLateAttack7884Flag.js, låst til motorens del er bygget). Ejer-only flip.
+  { key: "own_late_attack_7884", area: "race-engine", label: "Løbet — ryttere, der selv angriber sent" },
   // #8737: positionssporet (race_stage_timelines.rider_track) til 2,5D-trackeren. Ren observation, aendrer aldrig
   // et resultat. Seedet off; kun "on" skriver sporet (riderTrack8737Flag.js). Ejer-only flip.
   { key: "rider_track_8737", area: "race-engine", label: "Løbsfilm — gem hver rytters position (til 2,5D-trackeren)" },
@@ -459,6 +471,9 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "film_own_time_6350",
   // #7417: taktiksiden viser knappen "Vælg hvornår" paa dette flag.
   "choose_when_7417",
+  // #5574 og #9895: Hjaelp viser svarene paa disse kontakter. Taktiksiden spoerger loebet selv (GET team-orders).
+  "helper_if_captain_dropped_5574",
+  "captain_bunch_sprint_9895",
   // #7725: Hjaelp viser svaret om dagsformen i ord paa dette flag (binaert, som motoren).
   "day_words_7725",
   // #7801: Hjaelp viser traethed lige nu og regel-teksten paa dette flag (binaert, som motoren).

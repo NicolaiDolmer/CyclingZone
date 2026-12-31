@@ -4,16 +4,19 @@ import type { Database } from "../types/database.types.ts";
 import { supabase } from "../lib/supabase.ts";
 import { apiFetch } from "../lib/apiFetch.ts";
 import { ABILITY_SELECT, flattenAbilities } from "../lib/abilities.js";
-import { fetchAcademySquadCounts, EMPTY_SQUAD_COUNTS } from "../lib/squadCaps.ts";
+import { EMPTY_SQUAD_COUNTS } from "../lib/squadCaps.ts";
+import { readAll } from "../lib/readAll.ts";
 import { subscribeAuthedChannel } from "../lib/realtimeChannel.js";
 import { createAuctionRealtime, type AuctionRealtime } from "./auctionRealtime.ts";
 import { privateKey } from "./queryRuntime.ts";
 import { type DataRecord } from "./apiQuery.ts";
 import { useDataScope, scopedHeaders, invalidateScope } from "./useDataScope.ts";
 import { serverReply, type MarketPath, type ServerReplyResult } from "./marketData.ts";
+import { readFreshReservation, useAuctionRecovery } from "./marketBalance.ts";
 
 type AuctionRow = Database["public"]["Tables"]["auctions"]["Row"];
 type TeamName = Pick<Database["public"]["Tables"]["teams"]["Row"], "id" | "name">;
+type RosterRow = Pick<Database["public"]["Tables"]["riders"]["Row"], "id" | "is_academy" | "is_retired" | "squad">;
 export type AuctionView = Pick<AuctionRow, "rider_id" | "id" | "current_price" | "min_increment" | "calculated_end" | "status" | "is_guaranteed_sale" | "is_flash" | "is_youth" | "seller_team_id" | "current_bidder_id"> & {
   rider: DataRecord | null; seller: TeamName | null; current_bidder: TeamName | null;
   // #9158: which squad this lead holds a seat in (set by the reservation trigger).
@@ -40,7 +43,8 @@ export function useAuctionData(options?: AuctionOptions) {
   const context = useDataScope(options);
   const { runtime, scope, team, ready } = context;
   const key = privateKey(scope, "auctions");
-  const realtime = useMemo(() => createAuctionRealtime({ runtime, scope, resolveTeam: async (id, signal) => {
+  const recovering = !!useAuctionRecovery(runtime, scope);
+  const realtime = useMemo(() => createAuctionRealtime({ runtime, scope, readReservation: () => readFreshReservation(runtime, scope), resolveTeam: async (id, signal) => {
     runtime.assertCurrent(scope);
     const { data, error } = await supabase.from("teams").select("id, name").eq("id", id).abortSignal(signal).maybeSingle();
     runtime.assertCurrent(scope);
@@ -52,23 +56,33 @@ export function useAuctionData(options?: AuctionOptions) {
     queryKey: key,
     enabled: ready && !!team,
     refetchOnMount: options?.freshOnMount ? "always" : true,
+    // Let pending recovery keep its visibility spread. Otherwise keep the runtime defaults.
+    refetchOnWindowFocus: () => !realtime.catchUpPending(),
+    refetchOnReconnect: () => realtime.catchUpPending() ? false : "always",
     queryFn: async ({ signal }) => {
       const ticket = realtime.beginRead(signal, true);
       try {
       const revision = await runtime.beforeRead(signal);
       runtime.assertCurrent(scope);
       const teamId = scope.teamId!;
-      const [auctions, bids, riderCount, proxies, counts, watchlist] = await Promise.all([
+      const [auctions, bids, roster, proxies, watchlist] = await Promise.all([
         supabase.from("auctions").select(AUCTION_SELECT)
           .in("status", ["active", "extended"]).order("calculated_end", { ascending: true }).abortSignal(signal).returns<AuctionView[]>(),
         supabase.from("auction_bids").select("auction_id, amount").eq("team_id", teamId).abortSignal(signal),
-        supabase.from("riders").select("id", { count: "exact", head: true }).eq("team_id", teamId).eq("is_academy", false).eq("is_retired", false).abortSignal(signal),
+        readAll<RosterRow>(() => supabase.from("riders").select("id, is_academy, is_retired, squad").eq("team_id", teamId).abortSignal(signal)),
         supabase.from("auction_proxy_bids").select("auction_id, max_amount").eq("team_id", teamId).abortSignal(signal),
-        fetchAcademySquadCounts(supabase, teamId),
         supabase.from("rider_watchlist").select("rider_id").eq("user_id", scope.viewerId!).abortSignal(signal),
       ]);
       runtime.assertCurrent(scope);
-      for (const result of [auctions, bids, riderCount, proxies, watchlist]) if (result.error) throw result.error;
+      for (const result of [auctions, bids, proxies, watchlist]) if (result.error) throw result.error;
+      // The old head counts test different predicates for senior and youth.
+      // Derive all three from the same roster read, including after settlement.
+      let currentRiderCount = 0;
+      const academySquadCounts = { u23: 0, junior: 0 };
+      for (const rider of roster) {
+        if (rider.is_academy === false && rider.is_retired === false) currentRiderCount += 1;
+        if (rider.squad === "u23" || rider.squad === "junior") academySquadCounts[rider.squad] += 1;
+      }
       const bidMap = new Map<string, number>();
       for (const bid of bids.data ?? []) bidMap.set(bid.auction_id, Math.max(bidMap.get(bid.auction_id) ?? 0, bid.amount));
       const proxyMap = new Map((proxies.data ?? []).map(proxy => [proxy.auction_id, proxy.max_amount]));
@@ -85,9 +99,9 @@ export function useAuctionData(options?: AuctionOptions) {
       return realtime.completeRead({
         auctions: (auctions.data ?? []).map((auction): AuctionView => ({ ...auction, rider: flattenAbilities(auction.rider), myHighestBid: bidMap.get(auction.id) ?? null, myProxyMax: proxyMap.get(auction.id) ?? null })),
         watchlist: new Set((watchlist.data ?? []).map(row => row.rider_id)),
-        currentRiderCount: riderCount.count,
-        academySquadCounts: counts,
-        recentBids, teamNamesById: {} as Record<string, string>, moneyPending: false, _moneyNeedsTeam: false, _serverRead: 0,
+        currentRiderCount,
+        academySquadCounts,
+        recentBids, teamNamesById: {} as Record<string, string>, moneyPending: false as boolean, _moneyNeedsTeam: false, _serverRead: 0,
       }, ticket, signal);
       } finally { realtime.settledRead(ticket); }
     },
@@ -133,7 +147,7 @@ export function useAuctionData(options?: AuctionOptions) {
     currentRiderCount: query.data?.currentRiderCount ?? null,
     academySquadCounts: query.data?.academySquadCounts ?? EMPTY_SQUAD_COUNTS,
     recentBids: query.data?.recentBids ?? EMPTY_BIDS,
-    teamNamesById: query.data?.teamNamesById ?? {}, moneyPending: query.data?.moneyPending ?? false, realtime,
+    teamNamesById: query.data?.teamNamesById ?? {}, moneyPending: query.data?.moneyPending ?? false, recovering, realtime,
     myTeamId: team?.id ?? null, myBalance: team?.balance ?? 0, userId: scope.viewerId,
     loading: context.bootstrapLoading || (ready && !!team && query.isPending)
       || (!!options?.freshOnMount && query.isFetching && !query.isFetchedAfterMount),
@@ -177,9 +191,23 @@ export function useAuctionEvents(owner: AuctionRealtime, onAuction: (value: Auct
   useEffect(() => {
     if (!scope.viewerId || !scope.teamId) return;
     const lease = owner.start();
-    const unsubscribe = subscribeAuthedChannel("auctions-live", channel => channel
-      .on("postgres_changes", { event: "*", schema: "public", table: "auctions" }, (payload: Parameters<AuctionRealtime["auction"]>[0]) => owner.auction(payload, (next, previous) => callbacks.current.onAuction(next, previous), lease))
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "auction_bids" }, (payload: Parameters<AuctionRealtime["bid"]>[0]) => owner.bid(payload, bid => callbacks.current.onBid(bid), lease)));
-    return () => { unsubscribe(); owner.dispose(); };
+    const offline = () => owner.channelLost(lease, true);
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", owner.networkResumed);
+    if (!navigator.onLine) offline();
+    const unsubscribe = subscribeAuthedChannel(
+      "auctions-live",
+      channel => channel
+        .on("postgres_changes", { event: "*", schema: "public", table: "auctions" }, (payload: Parameters<AuctionRealtime["auction"]>[0]) => owner.auction(payload, (next, previous) => callbacks.current.onAuction(next, previous), lease))
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "auction_bids" }, (payload: Parameters<AuctionRealtime["bid"]>[0]) => owner.bid(payload, bid => callbacks.current.onBid(bid), lease)),
+      () => owner.channelReady(lease),
+      status => { if (status === "SIGNED_OUT") owner.dispose(); else owner.channelLost(lease); },
+    );
+    return () => {
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", owner.networkResumed);
+      unsubscribe();
+      owner.dispose();
+    };
   }, [owner, scope.generation, scope.viewerId, scope.teamId]);
 }

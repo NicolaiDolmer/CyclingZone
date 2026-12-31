@@ -123,7 +123,8 @@ test("en låst rytter har en synlig grund, og Træn nu-beskeden vises (#9504)", 
   await shot(page, "laast", [lockedRow, busyRow]);
   await expect(banner).toContainText("Låst i dag.");
   await expect(lockedRow.getByText("Trænede i dag").locator("visible=true")).toBeVisible();
-  await expect(busyRow.getByText("I Omloop van de Denderstreek").locator("visible=true")).toBeVisible();
+  if (mobile()) await expect(busyRow.getByText("I Omloop van de Denderstreek").locator("visible=true")).toBeVisible();
+  else await expect(busyRow.getByTestId("planning-busy-race")).toHaveText("KørerOmloop van de Denderstreek"); // to linjer (#8419)
   // Hele ord, ingen forkortelser (ejerregel), og grunden gør ikke rækken højere: 33 px på computer.
   const injuredRow = bench.getByTestId("planning-squad-row").filter({ hasText: "Joaquin Ibarra" });
   await expect(injuredRow.getByText("Skadet", { exact: true }).locator("visible=true")).toBeVisible();
@@ -256,7 +257,11 @@ test("telefon: fejler \"Gem og åbn\" fra Liste, vises løbet med grunden (#8419
   await page.getByRole("button", { name: "Gem og åbn" }).click();
   // Intet er gemt: løbet kommer frem igen med fejlen, og kladden er der stadig.
   await expect(bench).toBeVisible();
-  await expect(bench).toContainText("Løbet er gået i gang, så truppen er låst.");
+  // Grunden står i spørgsmålet, lige over knapperne, og kun ét sted (#8419).
+  const reason = page.getByRole("alert").filter({ hasText: "Løbet er gået i gang, så truppen er låst." });
+  await expect(reason).toHaveCount(1);
+  await expect(reason).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Gem og åbn" })).toBeInViewport();
   await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
 });
 

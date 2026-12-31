@@ -85,6 +85,8 @@
     "busy": "Dans {race}",
     "busyTitle": "Sélectionné pour {race}, qui partage des jours de course",
     "moves": "Vient de {race}",
+    "busyShort": "Court",
+    "movesShort": "Vient de",
     "movesTitle": "L'assistant a sélectionné ce coureur pour {race}. Choisis-le ici et enregistre pour le déplacer.",
     "overAge": "Hors limite d'âge",
     "trainNow": "S'est entraîné aujourd'hui",
@@ -99,7 +101,8 @@
     "picked": "{picked} sur {max} choisis",
     "copyFrom": "Copier l'équipe de…",
     "suggest": "Proposer une équipe",
-    "discard": "Annuler les modifications",
+    "discard": "Effacer les modifications",
+    "discardSquad": "Effacer les modifications d'équipe",
     "save": "Enregistrer l'équipe",
     "saved": "Équipe enregistrée.",
     "suggested": "Équipe proposée. Relis-la et enregistre-la quand elle te convient.",
@@ -200,9 +203,10 @@
     "text": "Modifications non enregistrées dans {race}.",
     "next": "Ouverture de {race}.",
     "stay": "Rester ici",
-    "discard": "Annuler",
+    "discard": "Effacer",
     "saveAndOpen": "Enregistrer et ouvrir",
-    "saveAndClose": "Enregistrer et fermer"
+    "saveAndClose": "Enregistrer et fermer",
+    "tooMany": "{picked} choisis, {max} places. {count, plural, one {Retire # coureur} other {Retire # coureurs}} pour enregistrer."
   },
   "bulk": {
     "menu": "Actions",

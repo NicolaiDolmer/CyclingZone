@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { placeOf, riderWhy, routeFitsAtRaceTime, type RiderWhyInput } from "./riderWhyModel.ts";
+import { climbAttackFacts8045 } from "../../../backend/lib/raceAttackStory8045.js";
 import type { Cast, RaceStory, StoryCheckpoint, StoryMoment } from "../components/race/stagePageV2/raceStoryModel.ts";
 import type { Climb } from "../components/race/stagePageV2/stagePageV2Model.ts";
 
@@ -123,6 +124,32 @@ test("en rytter der vandt tid paa stigningen, forklares ikke med dagens form ale
   assert.equal(why.main, "allOutGain");
   assert.deepEqual(why.where, { kind: "climb", name: "Col Test" });
   assert.equal(why.lead, "badDayFatigue");
+});
+
+test("#8045: begrundelsen siger det samme om angrebet som filmen", () => {
+  const finish = finishAt(100, [["breakaway-0", ["w"], 0, false], ["solo-1", ["a"], 300, false], ["peloton-0", ["c"], 400, true, 15]]);
+  const story = storyOf([moment("all_out_gain", 80, { rider_id: "a" })], finish);
+  const why = (result: string, over = {}) => riderWhy(input("a", 3, [], story, { attackFacts: [{ rider_id: "a", top_km: 80, result, start_km: 72, ...over }] }));
+  assert.deepEqual(["held", "failed", "partly", "caught"].map((r) => why(r).main), ["allOutGain", "attackFailed", "attackPartly", "attackBehind"]);
+  for (const r of ["failed", "partly", "caught"]) assert.deepEqual(why(r).where, { kind: "climb", name: "Col Test" }, r);
+  assert.ok(!/allOut|attack/.test(String(why("unknown").main)), "viser loggen ingen gevinst, påstår svaret den ikke");
+  for (const over of [{ rider_id: "c" }, { top_km: 40 }]) assert.equal(why("failed", over).main, "allOutGain", "kun hans eget angreb på den stigning");
+});
+
+test("#8045: viser loggen ikke et angreb, siger begrundelsen, at han kørte alt ud, aldrig at han angreb", () => {
+  // r1 har ordren "alt ud" uden et angreb. Tre bliver sat, og én kører fra ham.
+  const split = (km: number, id: string) => ({ type: "peloton_splits", km, params: { exact_km: km, source_group_id: "peloton-0", group_id: `g-${id}`, rider_ids: [id], gap_seconds: 30, cause: "climb_deficit" } });
+  const away = { type: "finale_attack", km: 78, params: { exact_km: 78, exact_time: 7000, kind: "late_attack", source_group_id: "peloton-0", group_id: "solo-1", rider_ids: ["w"], gained_seconds: 10 } };
+  const log = (task: string) => [{ type: "stage_start", km: 0, params: { distance_km: 100, field_count: 12 } },
+    { type: "stage_plan_leg", km: 60, params: { rider_id: "a", leg: 1, task, exact_km: 60 } },
+    split(74, "x"), split(75, "y"), split(76, "z"), away, { type: "all_out_gain", km: 80, params: { rider_id: "a", exact_km: 80, exact_time: 7200 } }];
+  const facts = (task: string) => climbAttackFacts8045(log(task), { timelineVersion: 2, climbs: [{ name: "Col Test", crest_km: 80, length_km: 10 }], distanceKm: 100 });
+  const story = storyOf([moment("all_out_gain", 80, { rider_id: "a" })], finishAt(100, [["breakaway-0", ["w"], 0, false], ["solo-1", ["a"], 300, false], ["peloton-0", ["c"], 400, true, 15]]));
+  const main = (task: string) => riderWhy(input("a", 3, [], story, { attackFacts: facts(task) })).main;
+  assert.deepEqual(facts("ride_for_result").map((f) => [f.result, f.start_km]), [["partly", null]]);
+  assert.equal(main("ride_for_result"), "allOutGain");
+  assert.deepEqual(facts("attack").map((f) => f.result), ["partly"]);
+  assert.equal(main("attack"), "attackPartly");
 });
 
 test("udbruddet der holdt hjem, og feltet bag det", () => {
@@ -251,9 +278,11 @@ test("teksten baerer aldrig tal, og hvert udfald har en saetning paa alle sprog"
   assert.ok(mains.length > 20 && leads.length > 5);
   for (const lang of ["en", "da", "fr", "es", "nl"]) {
     const why = locale(lang);
-    assert.deepEqual(Object.keys(why.main).sort(), [...mains].sort(), lang);
+    // #8045: de to svar fra filmens udfald ligger i filmens namespace, så de ikke fylder i første indlæsning.
+    const film = JSON.parse(readFileSync(new URL(`../../public/locales/${lang}/raceFilm.json`, import.meta.url), "utf8")).why;
+    assert.deepEqual([...Object.keys(why.main), ...Object.keys(film)].sort(), [...mains].sort(), lang);
     assert.deepEqual(Object.keys(why.lead).sort(), [...leads].sort(), lang);
-    for (const text of [...Object.values(why.main), ...Object.values(why.lead), ...Object.values(why.where), why.attackedWith, why.attackedWithMore] as string[]) {
+    for (const text of [...Object.values(why.main), ...Object.values(film), ...Object.values(why.lead), ...Object.values(why.where), why.attackedWith, why.attackedWithMore] as string[]) {
       assert.doesNotMatch(text, /\d|\{\{/, `${lang}: ${text}`);
       assert.doesNotMatch(text, /\{(km|gap|time|seconds|rank)\b/, `${lang}: ${text}`);
     }

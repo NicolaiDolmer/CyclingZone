@@ -10,7 +10,7 @@ import { isTransientSupabaseError } from "./supabaseErrorNormalize.js";
 const html = (status) => new Response("<html>cf</html>", { status, headers: { "content-type": "text/html" } });
 const ok = () => new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
 
-function build(responses) {
+function build(responses, options = {}) {
   const calls = [];
   const sleeps = [];
   const baseFetch = async (input, init) => {
@@ -19,8 +19,14 @@ function build(responses) {
     if (next instanceof Error) throw next;
     return next;
   };
-  const wrapped = createSupabaseFetchWithRetry(baseFetch, { sleep: async (ms) => { sleeps.push(ms); } });
-  return { wrapped, calls, sleeps };
+  const failures = [];
+  const wrapped = createSupabaseFetchWithRetry(baseFetch, {
+    sleep: async (ms) => { sleeps.push(ms); },
+    random: () => 0.5,
+    reportFailure: (failure) => failures.push(failure),
+    ...options,
+  });
+  return { wrapped, calls, sleeps, failures };
 }
 
 const URL_ = "https://x.supabase.co/rest/v1/race_team_orders";
@@ -182,7 +188,7 @@ test("#7917 ikke-idempotente skrivninger sendes kun én gang, også ved Cloudfla
 test("#7917 gennem createClient: vedvarende JSON-521 giver en fejl og 3 kald, ikke flere", async () => {
   const fetchCalls = [];
   const client = clientWith([cloudflareJson(521), cloudflareJson(521), cloudflareJson(521), cloudflareJson(521)], fetchCalls);
-  const { error } = await client.from("race_team_orders").select("*");
+  const { error } = await client.from("race_team_orders").select("*").limit(1);
   assert.ok(error);
   assert.equal(fetchCalls.length, 3);
 });
@@ -261,6 +267,127 @@ test("#7917 alle runtime-klienter bruger fetch-wrapperen (kun health er undtaget
   );
   // /health/ready skal måle databasen, som den er, uden gentagelser foran.
   assert.deepEqual(clients.filter(isHealthClient).map((client) => client.wrapped), [false]);
+});
+
+// ── CYCLINGZONE-CB: 502/504 på læsninger ─────────────────────────────────────
+const UPSERT = { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: "[]" };
+
+test("læsninger: 502 og 504 prøves igen og lykkes", async () => {
+  for (const status of [502, 504]) {
+    for (const method of ["GET", "HEAD"]) {
+      const { wrapped, calls, sleeps, failures } = build([html(status), ok()]);
+      assert.equal((await wrapped(URL_, { method })).status, 200);
+      assert.equal(calls.length, 2);
+      assert.deepEqual(sleeps, [300]);
+      assert.deepEqual(failures, []);
+    }
+  }
+});
+
+test("ved 502 og 504 sendes alle skrivninger præcis én gang, også upserts", async () => {
+  for (const status of [502, 504]) {
+    for (const [url, init] of [
+      [URL_, UPSERT],
+      [URL_, { method: "POST", body: "{}" }],
+      ["https://x.supabase.co/rest/v1/rpc/foo", { method: "POST", body: "{}" }],
+      [URL_, { method: "PATCH", body: "{}" }],
+      [URL_, { method: "DELETE" }],
+    ]) {
+      const { wrapped, calls } = build([html(status), ok()]);
+      assert.equal((await wrapped(url, init)).status, status);
+      assert.equal(calls.length, 1);
+    }
+  }
+});
+
+test("et langsomt 502/504 prøves ikke igen (databasen er presset, ikke kort væk)", async () => {
+  for (const status of [502, 504]) {
+    let time = 0;
+    const calls = [];
+    const slow = createSupabaseFetchWithRetry(async () => { calls.push(1); time += 10_000; return html(status); }, {
+      sleep: async () => {}, now: () => time, reportFailure: () => {},
+    });
+    assert.equal((await slow(URL_, { method: "GET" })).status, status);
+    assert.equal(calls.length, 1);
+  }
+});
+
+test("grænsen på 5 sekunder gælder alle forsøg samlet", async () => {
+  let time = 0;
+  let calls = 0;
+  const wrapped = createSupabaseFetchWithRetry(async () => { calls += 1; time += 3000; return html(504); }, {
+    sleep: async () => {}, now: () => time, reportFailure: () => {},
+  });
+  assert.equal((await wrapped(URL_, { method: "GET" })).status, 504);
+  assert.equal(calls, 2);
+});
+
+test("SDK'ets egne koder på læsninger meldes først ved dets sidste forsøg", async () => {
+  for (const status of [503, 520]) {
+    const first = build([html(status)]);
+    await first.wrapped(URL_, { method: "GET" });
+    assert.deepEqual(first.failures, []);
+    const last = build([html(status)]);
+    await last.wrapped(URL_, { method: "GET", headers: { "X-Retry-Count": "3" } });
+    assert.deepEqual(last.failures, [{ table: "race_team_orders", method: "GET", status, attempts: 4 }]);
+  }
+});
+
+test("503 og 520 fra auth meldes med det samme, for dér prøver ingen anden igen", async () => {
+  for (const status of [503, 520]) {
+    const { wrapped, failures } = build([html(status)]);
+    await wrapped("https://x.supabase.co/auth/v1/user", { method: "GET" });
+    assert.deepEqual(failures, [{ table: "(ikke en tabel)", method: "GET", status, attempts: 1 }]);
+  }
+});
+
+test("pauserne spredes højst 25 % til hver side", async () => {
+  for (const [value, expected] of [[0, [225, 750]], [0.5, [300, 1000]], [1, [375, 1250]]]) {
+    const { wrapped, sleeps } = build([html(502), html(502), html(502)], { random: () => value });
+    await wrapped(URL_, { method: "GET" });
+    assert.deepEqual(sleeps, expected);
+  }
+});
+
+test("gennem createClient: vedvarende 502 giver 3 kald, ikke flere", async () => {
+  const fetchCalls = [];
+  const client = clientWith([html(502), html(502), html(502), html(502)], fetchCalls);
+  const { error, status } = await client.from("race_team_orders").select("*").limit(1);
+  assert.ok(error);
+  assert.equal(status, 502);
+  assert.equal(fetchCalls.length, 3);
+});
+
+test("SDK'ets egne gentagelser trækkes fra vores", async () => {
+  for (const [count, expected] of [["1", 2], ["2", 1], ["3", 1]]) {
+    const { wrapped, calls, failures } = build([html(502), html(502), html(502)]);
+    await wrapped(URL_, { method: "GET", headers: { "X-Retry-Count": count } });
+    assert.equal(calls.length, expected);
+    assert.equal(failures[0].attempts, expected + Number(count));
+  }
+});
+
+test("den endelige fejl meldes med statuskode og antal forsøg, aldrig med filtre eller id'er", async () => {
+  const read = build([html(502), html(504), html(502)]);
+  await read.wrapped(`${URL_}?team_id=eq.hemmeligt-id&apikey=noegle`, { method: "GET", headers: { apikey: "noegle" } });
+  assert.deepEqual(read.failures, [{ table: "race_team_orders", method: "GET", status: 502, attempts: 3 }]);
+
+  const rpc = build([html(504)]);
+  await rpc.wrapped("https://x.supabase.co/rest/v1/rpc/foo?p=1", { method: "POST", body: "{}" });
+  assert.deepEqual(rpc.failures, [{ table: "rpc/foo", method: "POST", status: 504, attempts: 1 }]);
+
+  const auth = build([html(502), html(502), html(502)]);
+  await auth.wrapped("https://x.supabase.co/auth/v1/admin/users/bruger-id", { method: "GET" });
+  assert.equal(auth.failures[0].table, "(ikke en tabel)");
+
+  const appError = build([new Response("{}", { status: 500 })]);
+  await appError.wrapped(URL_, { method: "GET" });
+  assert.deepEqual(appError.failures, []);
+});
+
+test("en fejl i meldingen ændrer aldrig svaret", async () => {
+  const { wrapped } = build([html(502), html(502), html(502)], { reportFailure: () => { throw new Error("x"); } });
+  assert.equal((await wrapped(URL_, { method: "GET" })).status, 502);
 });
 
 test("succes ved første forsøg returneres uændret uden sleep", async () => {

@@ -51,6 +51,23 @@
       "openStage": "Voir l'étape"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "label": "Si le leader est lâché",
+        "own": "Faire sa propre course",
+        "dropped": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} avait déjà été lâché. A fait sa propre course à partir du km {km}.",
+        "captainOut": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a abandonné. A fait sa propre course à partir du km {km}.",
+        "captainOutLate": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a abandonné trop près de l'arrivée.{plan, select, yes { A suivi le plan.} other {}}",
+        "captainBack": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} est revenu au km {km}.{plan, select, yes { A de nouveau suivi le plan.} other {}}",
+        "ownDropped": "A été lâché au km {km}.{plan, select, yes { A de nouveau suivi le plan.} other {}}",
+        "helpedFrom": "A aidé {name} à partir du km {km}.",
+        "notDropped": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} n'a pas été lâché.{plan, select, yes { A suivi le plan.} other {}}",
+        "helperDropped": "A été lâché.{plan, select, yes { A suivi le plan.} other {}}",
+        "helperAway": "Était devant, dans une échappée ou une attaque.{plan, select, yes { A suivi le plan.} other {}}",
+        "tooLate": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a été lâché trop près de l'arrivée.{plan, select, yes { A suivi le plan.} other {}}",
+        "helped": "A aidé {name} à la place du {lead, select, sprinter {Sprinteur} other {leader}}.",
+        "captainChasing": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} revenait après un incident.{plan, select, yes { A suivi le plan.} other {}}",
+        "noCaptain": "L'équipe n'avait pas de leader.{plan, select, yes { A suivi le plan.} other {}}"
+      },
       "title": "Ton plan face à ce qui s'est passé",
       "metaStage": "Étape {number}",
       "metaRace": "La course",
@@ -1268,7 +1285,7 @@
       "luxury_helper": "équipier de luxe"
     },
     "errors": {
-      "stage_roles_invalid_body": "Impossible d'enregistrer les consignes. Réessaie.",
+      "stage_roles_invalid_body": "Ta tactique n'a pas été enregistrée. Tes choix sont toujours là, alors réessaie.",
       "stage_roles_stage_locked": "Un des changements porte sur une étape déjà commencée, il ne peut donc pas être enregistré.",
       "stage_roles_rider_not_entered": "L'un des coureurs n'est pas engagé dans cette course.",
       "stage_roles_invalid_role": "L'un des rôles n'est pas valide.",
@@ -1278,13 +1295,18 @@
       "stage_roles_duplicate": "Le même coureur apparaît deux fois pour la même étape.",
       "stage_roles_rider_abandoned": "L'un des coureurs est hors course et ne peut plus recevoir de consigne.",
       "stage_roles_race_completed": "Cette course est terminée, les consignes ne peuvent donc plus être modifiées.",
-      "generic": "Impossible d'enregistrer les consignes. Réessaie.",
+      "generic": "Ta tactique n'a pas été enregistrée. Tes choix sont toujours là, alors réessaie.",
       "stage_roles_conflict": "Ta tactique a été modifiée dans une autre fenêtre. La dernière version est chargée. Vérifie-la et enregistre à nouveau.",
       "team_orders_grupetto_with_break": "Un coureur en Gruppetto ne peut pas tenter l’échappée.",
       "team_orders_grupetto_with_train": "Un coureur en Gruppetto ne peut pas rouler dans le train du sprint.",
       "team_orders_work_with_break": "Un coureur qui roule pour le leader ne peut pas tenter l’échappée.",
       "team_orders_train_with_break": "Un coureur du train du sprint ne peut pas tenter l’échappée.",
 
+      "stage_plan_task_not_for_role": "Pas pour ce rôle.",
+      "stage_plan_train_after_breakaway": "Un coureur dans l'échappée ne peut pas lancer le sprint.",
+      "stage_plan_breakaway_not_first": "L'échappée ne peut être que sa première tâche.",
+      "stage_plan_too_many_legs": "Il peut avoir trois tâches au maximum.",
+      "stage_plan_terminal_not_last": "Aucune autre tâche ne peut suivre celle-ci.",
       "stage_plan_unknown_task": "L’une des tâches n’est pas disponible sur cette course. Choisis-en une autre et enregistre à nouveau.",
 
       "stage_plan_hunt_no_sprint": "Il n'y a pas de sprint intermédiaire sur sa partie de l'étape. Choisis une autre tâche ou déplace le point où il change de tâche.",
@@ -1498,46 +1520,6 @@
       "jerseyShortcutAction": "En faire le leader",
       "jerseyShortcutSaving": "Enregistrement…",
       "jerseyShortcutError": "Impossible d'enregistrer. Réessaie."
-    },
-    "overview": {
-      "gap": "Écart",
-      "latest": "Dernières nouvelles de la route",
-      "whereYouStand": "Où tu en es",
-      "whereYouStandHelp": "Classement général après l'étape {done}. L'étape {running} est encore en course.",
-      "whereYouStandHelpOneDay": "La course est en cours.",
-      "noStandingsYet": "Pas encore de classement. Il apparaît quand la première étape est terminée.",
-      "topOf": "Top 6 sur {count}",
-      "today": "Aujourd'hui · étape {number}",
-      "howItEnded": "Comment ça s'est fini",
-      "howItEndedHelp": "Classement général final.",
-      "otherClassifications": "Les classements par points, de la montagne et par équipes sont dans Résultats.",
-      "openResults": "Ouvrir les résultats",
-      "latestStageResultHint": "Vois qui a gagné l'étape {number} et comment elle s'est déroulée.",
-      "latestStageResultCta": "Résultat de l'étape {number}",
-      "raceIsDone": "Plus rien à fixer. La course est terminée.",
-      "beforeFlag": "Avant le départ",
-      "beforeFlagHelp": "Ce qui reste ouvert sur cette course.",
-      "nextDecision": "Ta prochaine décision",
-      "nextDecisionHelp": "Les étapes pour lesquelles tu peux encore fixer la tactique.",
-      "stageTactics": "Tactique de l'étape {number}",
-      "raceDayTactics": "Tactique du jour de course",
-      "somethingSet": "Fixé",
-      "nothingSet": "Rien de fixé",
-      "nothingLeft": "Plus rien à fixer sur cette course.",
-      "nothingSetNote": "Rien de fixé signifie qu'ils courent selon leur rôle.",
-      "setStageTactics": "Fixer la tactique de l'étape {number}",
-      "setRaceDayTactics": "Fixer la tactique du jour de course",
-      "check": {
-        "teamPicked": "Équipe choisie",
-        "rolesSet": "Rôles fixés pour la course",
-        "firstStage": "Tactique de l'étape 1",
-        "laterStages": "Étapes {from}–{to}"
-      },
-      "checkValue": {
-        "picked": "{count, plural, one {# coureur} other {# coureurs}}",
-        "rolesDone": "Leader fixé",
-        "laterStages": "Ouvert jusqu'au verrouillage de chaque étape"
-      }
     }
   },
   "strategy": {

@@ -21,6 +21,7 @@ import { teamPlanRouteFromProfile } from "../tacticsReady7864.ts";
 import type { ResultRow, StageProfile } from "../stagePageV2/stagePageV2Model.ts";
 import { RiderLink, Section, SectionHeader, SkeletonLines } from "../stagePageV2/ui.ts";
 import { tacticsAfterView, type StageResultsState } from "./racePageV6Model.ts";
+import { useAttackFacts8045 } from "../AttackStory8045.tsx"; // #8045
 import { planVsActual, type PlanStep, type StageRolesLike, type StepLine, type StepMark, type TeamOrdersLike } from "./planVsActualModel.ts";
 
 type IconComponent = (props: { size?: number; className?: string; "aria-hidden"?: boolean | "true" }) => ReactNode;
@@ -158,6 +159,7 @@ export default function V6TacticsAfter({ raceId, stageNumber, isStageRace, resul
     [isStageRace, results, stageNumber, myTeamId],
   );
 
+  const attackFacts = useAttackFacts8045(timeline, profile);
   const riders = useMemo(() => {
     if (spoilerHidden || !timeline || !knownOrders?.value) return [];
     return planVsActual({
@@ -171,8 +173,9 @@ export default function V6TacticsAfter({ raceId, stageNumber, isStageRace, resul
       climbs: Array.isArray(profile?.climbs) ? (profile?.climbs as unknown as Array<{ crest_km?: number | null; length_km?: number | null; name?: string | null }>) : null,
       rankOf: (id) => rankById.get(id) ?? null,
       crossCheck: crossCheck7636,
+      attackFacts,
     });
-  }, [spoilerHidden, timeline, knownOrders, stageRoles, stageNumber, riderIds, nameById, profile, rankById, crossCheck7636]);
+  }, [spoilerHidden, timeline, knownOrders, stageRoles, stageNumber, riderIds, nameById, profile, rankById, crossCheck7636, attackFacts]);
 
   const title = t("racePageV6.tacticsAfter.title");
   const meta = isStageRace ? t("racePageV6.tacticsAfter.metaStage", { number: stageNumber }) : t("racePageV6.tacticsAfter.metaRace");
@@ -233,6 +236,18 @@ export default function V6TacticsAfter({ raceId, stageNumber, isStageRace, resul
                         ? rider.dayLines.map((line, i) => <Line key={i} t={t} line={line} />)
                         : <span className="text-cz-3">{t("racePageV6.tacticsAfter.mark.notSeen")}</span>}
                     </span>
+                  </div>
+                )}
+                {rider.ownRace.length > 0 && ( // #5574: ordren "Hvis kaptajnen er sat"
+                  <div data-own-race className="grid gap-x-6 gap-y-1 border-t border-cz-border py-2.5 md:grid-cols-2">
+                    <div className="min-w-0">
+                      <span className="block font-data text-2xs uppercase tracking-wider text-cz-3">{t("racePageV6.tacticsAfter.ownRace.label")}</span>
+                      <span className="block text-sm font-semibold text-cz-1">{t("racePageV6.tacticsAfter.ownRace.own")}</span>
+                    </div>
+                    <div className="flex min-w-0 items-start gap-2 text-sm">
+                      <span className="w-4 flex-none pt-0.5 text-cz-3"><InfoIcon size={14} aria-hidden="true" /></span>
+                      <span className="min-w-0 text-cz-1 tabular-nums">{rider.ownRace.map((line, i) => <Line key={i} t={t} line={line} />)}</span>
+                    </div>
                   </div>
                 )}
                 {rider.ranWithoutHunt && <p className="m-0 pb-2 text-xs text-cz-3">{t("stagePlan.huntOffNote")}</p>}

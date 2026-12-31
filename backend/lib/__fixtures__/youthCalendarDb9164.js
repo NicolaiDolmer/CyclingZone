@@ -138,7 +138,9 @@ export function calendarClient(db, { cutAfterWrite = null } = {}) {
         }).join(" OR ")})`);
         return query;
       },
+      gt(/** @type {string} */ c, /** @type {any} */ v) { where.push(`${ident(c)} > ${bind(v)}`); return query; },
       order(/** @type {string} */ c) { order.push(ident(c)); return query; },
+      limit(/** @type {number} */ n) { page = ` LIMIT ${Number(n)}`; return query; },
       range(/** @type {number} */ a, /** @type {number} */ b) { page = ` LIMIT ${b - a + 1} OFFSET ${a}`; return query; },
       maybeSingle() { single = true; return query; },
       then(/** @type {any} */ done, /** @type {any} */ failed) { return run().then(done, failed); },

@@ -104,7 +104,10 @@ test("ét gem rammer begge endpoints for den åbne etape", () => {
   // #6647: ordren gemmes med intentionens indsats, ikke rollens "normal".
   // #8013 g: paa en kopi-etape er det kildeetapens ordre (ordersStage), ellers den aabne etape.
   // #8381: putOrders faar etapen; default er ordersStage, og dens snapshot er ordersStageSnapshot.
-  assert.match(source, /putOrders: \(sn = ordersStage\) => saveTacticsCard\(\{ raceId, stage: sn, order: withoutRoadOrders\(withIntentionEfforts\(orderSnapshotOf\(sn\), /); // #7317
+  assert.match(source, /const sentOrder = \(sn\) => withoutRoadOrders\(withIntentionEfforts\(orderSnapshotOf\(sn\), /); // #7317
+  assert.match(source, /putOrders: \(sn = ordersStage\) => saveTacticsCard\(\{ raceId, stage: sn, order: sentOrder\(sn\), stagePlan \}\)/);
+  // #9993: den samme ordre følger med rollerne, så serveren gemmer begge dele eller intet.
+  assert.match(source, /orders: orderStages\.map\(\(sn\) => \(\{ stage_number: sn, order: tacticsCardBody\(\{ order: sentOrder\(sn\), stagePlan \}\) \}\)\)/);
   assert.match(source, /const orderSnapshotOf = \(sn\) => \(sn === ordersStage \? ordersStageSnapshot : ordersSnapshot\[sn\]\);/);
   assert.match(source, /const ordersStage = fillSource \?\? stage;/);
   assert.match(source, /const ordersStageSnapshot = fillSource === undefined \? orderSnapshot : /);
@@ -127,15 +130,16 @@ test("#8355: uden ændringer er Gem kun åben, når et svar om kaptajnen mangler
   // Samme regel på begge gem-knapper (klassisk kort og fælles panel).
   assert.equal(source.split('!(dirty || roleQuestionOpen) || saving || status === "conflict"').length - 1, 2);
   // Kun rollevælgeren kan åbne knappen, og kun mens dens spørgsmål er ubesvaret.
-  assert.match(source, /const \[roleQuestionOpen, setRoleQuestionOpen\] = useState\(false\);/);
+  assert.match(source, /const setRoleQuestionOpen = useCallback\(.* => setQuestionsOpen\(\(n\) => n \+ \(on \? 1 : -1\)\), \[\]\);/);
+  assert.match(source, /const roleQuestionOpen = questionsOpen > 0;/);
   assert.equal(source.split("setRoleQuestionOpen").length - 1, 1 + source.split("onAsking={setRoleQuestionOpen}").length - 1);
   assert.match(source, /const unanswered = askRole != null && losingFor\(askRole\) != null;/);
   assert.match(source, /if \(!unanswered\) return undefined;\s*onAsking\?\.\(true\);\s*return \(\) => onAsking\?\.\(false\);/);
   // save(): først spørgsmålet, så låst eller uændret, og først derefter noget til serveren.
-  const save = source.slice(source.indexOf("async function save()"));
+  const save = source.slice(source.indexOf("async function save("));
   const at = ["if (question) {", "if (stageLocked || !dirty) return;", "await authHeaders()"].map((part) => save.indexOf(part));
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "rækkefølgen i save()");
-  assert.match(save.slice(at[0], at[1]), /\.focus\(\); return; \}/);
+  assert.match(save.slice(at[0], at[1]), /\.focus\(\); return "kept"; \}/);
 });
 
 // ── #4992: rute-match pr. etape ──────────────────────────────────────────────
@@ -192,7 +196,7 @@ test("fog of war: ingen tal, procenter eller loft-signaler i fladens tekst", () 
 test("#6095 gem skriver kun ændrede etaper og respekterer konflikter", () => {
   // Same-type drafts use the atomic fill, never the ordinary role overwrite.
   assert.match(source, /const stages = changedStages\(draftMatrix, initialMatrix\)\.filter\(\(sn\) => editableStages\.includes\(sn\) && bulkSnapshot\[sn\] === undefined\);/);
-  assert.match(source, /stages: sts, base_versions: base \}\)/);
+  assert.match(source, /stages: sts, base_versions: base,/);
   // #7327: en konflikt kasserer ALDRIG kladden af sig selv. Versionerne flyttes
   // foerst ved "Behold mine"; "Hent den nye" er det eneste der genindlaeser.
   assert.doesNotMatch(source, /stage_roles_conflict"\) await load\(\)/);
@@ -277,7 +281,7 @@ test("#7332 enkeltstart: tre trin, gamle valg vises som save, kopi og gem skrive
 
 test("#8013 b: delstatus efter fill beholder de faktiske kvitteringer for roller og ordrer", () => {
   assert.doesNotMatch(source, /roles: "failed", orders: "failed"/);
-  assert.match(source, /setSaveOutcome\(\{ \.\.\.outcome, status: combined \}\);/);
+  assert.match(source, /setSaveOutcome\(\{ \.\.\.outcome, status: combined, choicesKept: !ownRaceClosed \}\);/);
   // Kun "saved", naar intet mangler; ellers delvist eller fejlet.
   assert.match(source, /const combined = pending \? \(someSaved \? "partial" : "failed"\) : "saved";/);
 });
@@ -326,15 +330,15 @@ test("#8297/#8298: panelet bruger samme gem, kopi, holdplaner og spærrede valg 
   has(panelV6c, "rolePicker: rolePickerFor(rider),");
   has(panelV6c, "teamPlan={ready7864 && stagePlanOn ? {");
   // Etapeplanen skrives som serverens kæde (setRiderPlan), valideret af modellen.
-  has(panelV6c, "options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown, { explain: whenOn })");
+  has(panelV6c, "options: editable ? partTaskChoices(lastAttack && index === lastPart ? tasks : under, index, parts, role, planRoute, lastAttack && index === lastPart ? lastAttack : shown, { explain: whenOn, oneAttack: startAttack })");
   const partPicker = panelV6c.slice(panelV6c.indexOf("onPart: (index, choiceKey)"), panelV6c.indexOf("// Uden etapeplan"));
   assert.match(partPicker, /const part = orderParts\[index\];\s*if \(!editable \|\| !part \|\| taskChoiceKey\(part.choice\) === choiceKey\) return;/);
   assert.match(partPicker, /const picked = part.options.find\(\(option\) => taskChoiceKey\(option.choice\) === choiceKey && !option.error\);\s*if \(!picked\) return;/);
   has(partPicker, "const { attackLegs, legs: pickedLegs } = picked;");
-  has(partPicker, "updateOrder((o) => attackLegs ? setRiderPlan7884(o, id, attackLegs) : setRiderPlan(o, id, pickedLegs));");
+  has(partPicker, "updateOrder((o) => attackPlace ? setRiderPlan7884(o, id, attackLegs ?? pickedLegs) : setRiderPlan(o, id, pickedLegs));");
   has(panelV6c, "const legsNext = legsFromParts(next, parts, role, planRoute, droppedLeg(shown), shown);");
   has(panelV6c, "if (!preservesHuntAndDropped(shown, legsNext)) return null;");
-  has(panelV6c, "updateOrder((o) => next.withAttack ? setRiderPlan7884(o, id, next.legs) : setRiderPlan(o, id, next.legs));");
+  has(panelV6c, "updateOrder((o) => attackPlace ? setRiderPlan7884(o, id, next.legs) : setRiderPlan(o, id, next.legs));");
   // Udgået rytter og låst etape: ingen vælgere, kun det der blev sendt.
   has(panelV6c, "if (rider.abandoned) {");
   has(panelV6c, "levelText: stageLocked ?");
@@ -344,7 +348,9 @@ test("#8298: låste ryttere beholder planen, og det valgte kort afledes af rytte
   has(source, "const applied = planWithLocks(plan); // #8298: låste ryttere røres ikke");
   has(source, "setDraftMatrix((matrix) => applyTeamPlanRoles(matrix, stage, applied.roleChanges, applied.editableRiderIds));");
   has(source, "order: withLockedRiders(plan.order, order, lockedSet),");
-  has(source, "return bestCount * 2 > active.length ? best : null;");
+  has(source, "if (best && bestCount * 2 > active.length) return best;");
+  // #8419: Let, Normal og Hård oven i holdplanen taler ikke imod den (tacticsUndo8419.test.ts har reglen).
+  has(source, "return teamPlanBehindEfforts(TEAM_PLAN_KINDS, plans, rowsOf(order), route,");
   // Codex P1: en plan, der skifter en låst rytters rolle, er spærret (ellers to kaptajner og overlap ved gem).
   has(source, "const change = plan?.roleChanges?.find((c) => lockedSet.has(c.riderId));");
   has(source, "if (lockedRoleConflict(plan)) return; // #8298: kortet er spærret med forklaring");
@@ -353,7 +359,7 @@ test("#8298: låste ryttere beholder planen, og det valgte kort afledes af rytte
   const payload = readFileSync(join(__dirname, "../../lib/tacticsOrderPayload7864.ts"), "utf8");
   has(payload, "...(stagePlan&&rider.locked===true?{locked:true}:{})");
   // Holdets plan markerer intet, og spilleren kan vælge den igen via rowens genvej.
-  has(panelV6c, "const selected = JSON.stringify(legs) === JSON.stringify(medium) ? null : quickEffortOf(legs, role);");
+  has(panelV6c, "const selected = JSON.stringify(legsWithPlace) === JSON.stringify(medium) ? null : quickEffortOf(legs, role);");
   has(panelV6c, "const next = quickPlans.get(picked)?.legs;");
   has(panelV6c, "onFollowTeam={(id) => byId.get(id)?.followTeam?.()}");
   // Teksterne ligger i det route-gatede namespace "tactics"; panelet venter på dem.
@@ -368,6 +374,15 @@ test("#6912: computer og telefon viser den samme linje under holdets valg, og se
   has(panelV6c, "BREAKAWAY_STANCES.some(mountainNote) ? (");
   has(panelV6c, "note: stanceNote(stance)");
   assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "dagens linje står ét sted");
+});
+
+test("#5574: serveren afgør, om løbet har reglen; ellers vises og gemmes ordren uden valget, og ingen får feltet", () => {
+  const adapter = readFileSync(join(__dirname, "../../lib/tacticsOrdersAdapter.js"), "utf8");
+  has(adapter, "helperIfCaptainDropped5574: body.helper_if_captain_dropped_5574 === true,");
+  has(adapter, "context?.helperIfCaptainDropped5574 !== true && stage > (context?.stagesCompleted ?? 0) ? orderWithoutOwnRace5574(attackSaved) : attackSaved;");
+  has(panelV6c, "ifCaptain: orders?.helperIfCaptainDropped5574 && canOwnRace5574(tacticsRoleValue) ?");
+  has(source, "copyOwnRace5574(order, item.plan.order)");
+  has(source, "if (saved.ownRaceOff) ownRaceClosed = true;");
 });
 
 test("#8355: computer og telefon viser den samme linje under holdets valg, og et endagsløb nævner intet klassement", () => {

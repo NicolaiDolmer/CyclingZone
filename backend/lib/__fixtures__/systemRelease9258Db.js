@@ -78,6 +78,10 @@ const RPC_TYPES = {
     p_rider_id: "uuid", p_team_id: "uuid", p_race_id: "uuid", p_fee: "bigint", p_finance_payload: "jsonb",
     p_ordered_by: "uuid", p_now: "timestamptz", p_min_riders: "integer", p_at_risk_rider_ids: "uuid[]",
   },
+  auto_accept_release_paid_2176: {
+    p_rider_id: "uuid", p_team_id: "uuid", p_min_riders: "integer", p_at_risk_rider_ids: "uuid[]",
+    p_academy: "boolean", p_fee: "bigint", p_finance_payload: "jsonb",
+  },
   hold_sale_escrow: {
     p_deal_type: "text", p_deal_id: "uuid", p_payer_team_id: "uuid", p_payee_team_id: "uuid", p_amount: "bigint",
     p_rider_ids: "uuid[]", p_target_team_ids: "uuid[]", p_payer_payload: "jsonb", p_payee_payload: "jsonb", p_rider_restore: "jsonb",

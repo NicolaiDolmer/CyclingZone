@@ -747,8 +747,8 @@ function buildSponsorPreviewRow(
     divisionStandings,
   });
   // #4860 D: den pris default-'safe' ville blive tildelt til — vindues-prisen
-  // (stillingen fra toSeasonNumber − 2), begrænset opad af slutstillingen, præcis
-  // som loadDefaultRenewTargetValue gør i fornyelsen. Kender previewet ingen
+  // (stillingen fra toSeasonNumber − 2), præcis som getUpcomingOffers gør i
+  // fornyelsen (#9987). Kender previewet ingen
   // vindues-stilling for holdet, står den på null og default-grenen bruger
   // slutstillingen som hidtil.
   // Ét kendt, bevidst hul: har holdet ingen stilling i toSeasonNumber − 2, men én i
@@ -756,7 +756,7 @@ function buildSponsorPreviewRow(
   // previewet stopper ved 1,00. Previewet er da konservativt (for lavt), aldrig for højt.
   const windowOpenStanding =
     windowOpenStandingsContext?.standingByTeamId?.get(team.id) || null;
-  const windowOpenTarget = windowOpenStandingsContext
+  const defaultRenownTargetValue = windowOpenStandingsContext
     ? renownTarget({
         division: priceDivision,
         lastSeasonStanding: windowOpenStanding,
@@ -767,8 +767,6 @@ function buildSponsorPreviewRow(
           : [],
       })
     : null;
-  const defaultRenownTargetValue =
-    windowOpenTarget === null ? null : Math.min(windowOpenTarget, renownTargetValue);
 
   const { source, contract } = resolveContractForNewSeason({
     teamId: team.id,
@@ -1829,6 +1827,19 @@ async function finalizeSeasonTransition({
     });
   } catch (err) {
     log.push({ phase: "contract_expiring_notifications", error: err.message });
+  }
+
+  // Phase 7d: #9954 · årsmødet åbner, når sæsonen er åben og siden kan vise
+  // forslaget. Fejler det, samler mandat-cronen op.
+  try {
+    const openMeetings = deps.openAnnualMeetings ?? (await import("./boardMandateAutoAccept.js")).openAnnualMeetings;
+    log.push({
+      phase: "annual_meetings_opened",
+      ...(await openMeetings({ supabase, seasonId: plan.to_season.id, now: deps.cutoverClock?.(), captureExceptionFn: captureException })),
+    });
+  } catch (err) {
+    log.push({ phase: "annual_meetings_opened", error: err.message });
+    captureException(err, { tags: { phase: "annual_meetings_opened" }, extra: { toSeasonId: plan.to_season.id } });
   }
 
   if (atomicCutover) {

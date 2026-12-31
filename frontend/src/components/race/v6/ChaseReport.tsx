@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { formatNumber } from "../../../lib/intl.js";
 import { ChevronDownIcon } from "./v6Ui.ts";
 import type { ChaseLine } from "./chaseFilmModel.ts";
+import { FilmPlace, FilmStamp } from "./V6FilmStamp.tsx";
 
 export function chaseClock(seconds: number): string {
   const whole = Math.floor(seconds);
@@ -41,10 +42,8 @@ export function ChaseReportLine({ line, current, onJump }: { line: ChaseLine; cu
     <li data-film-line={"turn-" + line.role}>
       <button type="button" onClick={onJump} aria-current={current ? "step" : undefined}
         className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}>
-        <span className="font-data text-xs font-semibold tabular-nums text-cz-1">
-          {t("stagePageV2.story.kmAt", { km: formatNumber(line.km, { maximumFractionDigits: 2 }) })}
-        </span>
-        <span className="break-words text-sm text-cz-1"><ChaseText line={line} /></span>
+        <FilmStamp line={line} label={t("stagePageV2.story.kmAt", { km: formatNumber(line.km, { maximumFractionDigits: 2 }) })} time={line.time != null ? formatClock(line.time) : null} />
+        <span className="break-words text-sm text-cz-1"><ChaseText line={line} /><FilmPlace line={line} /></span>
       </button>
     </li>
   );
@@ -52,11 +51,11 @@ export function ChaseReportLine({ line, current, onJump }: { line: ChaseLine; cu
 
 const groupClass = "flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5";
 
-export function ChaseGroup({ line, children, onOpen }: { line: ChaseLine | null; children: ReactNode; onOpen: () => void }) {
+export function ChaseGroup({ line, marked = "", children, onOpen }: { line: ChaseLine | null; marked?: string; children: ReactNode; onOpen: () => void }) {
   const { t } = useTranslation("raceFilm");
-  if (!line || line.frontGap == null || !line.gap) return <li className={groupClass}>{children}</li>;
+  if (!line || line.frontGap == null || !line.gap) return <li aria-current={marked ? "true" : undefined} className={groupClass + marked}>{children}</li>;
   return (
-    <li>
+    <li aria-current={marked ? "true" : undefined} className={marked || undefined}>
       <details key={line.id} data-film-turns className="group/turn" onToggle={e => { if (e.currentTarget.open) onOpen(); }}>
         <summary className={groupClass + " cursor-pointer hover:bg-cz-subtle"}>
           {children}

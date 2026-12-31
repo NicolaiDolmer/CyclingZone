@@ -7,6 +7,9 @@
 // og beroeres IKKE. Gemte ordrer paa aeldre etaper roeres ikke her — kun en ny gem fra
 // fladen paa en tidskoerselsetape skriver dem uden vej-felter.
 
+import { orderWithoutOwnRace5574 } from "../components/tactics/ifCaptainDropped5574.ts"; // #5574
+import { orderWithoutStay7884 } from "../components/tactics/stayInBunch7884.ts"; // #7884
+
 const TIME_TRIAL_PROFILES: ReadonlySet<string> = new Set(["itt", "itt_hilly", "ttt"]);
 
 export type TeamOrderLike = {
@@ -31,9 +34,10 @@ export function roadOrdersAvailable(profileType: unknown): boolean {
  */
 export function withoutRoadOrders<T extends TeamOrderLike>(order: T, profileType: unknown): T {
   if (roadOrdersAvailable(profileType) || !order) return order;
+  const bare = orderWithoutStay7884(orderWithoutOwnRace5574(order)); // #5574, #7884
   return {
-    ...order,
+    ...bare,
     breakaway_stance: "neutral",
-    riders: (order.riders ?? []).map((r) => ({ ...r, try_break: false, leadout: false })),
+    riders: (bare.riders ?? []).map((r) => ({ ...r, try_break: false, leadout: false })),
   };
 }

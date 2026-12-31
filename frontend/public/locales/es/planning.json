@@ -85,6 +85,8 @@
     "busy": "En {race}",
     "busyTitle": "Elegido para {race}, que comparte días de carrera",
     "moves": "Pasa de {race}",
+    "busyShort": "Corre",
+    "movesShort": "Pasa de",
     "movesTitle": "El asistente eligió a este corredor para {race}. Elígelo aquí y guarda para moverlo.",
     "overAge": "Fuera de edad",
     "trainNow": "Entrenó hoy",
@@ -100,6 +102,7 @@
     "copyFrom": "Copiar equipo de…",
     "suggest": "Sugerir equipo",
     "discard": "Descartar cambios",
+    "discardSquad": "Descartar equipo",
     "save": "Guardar equipo",
     "saved": "Equipo guardado.",
     "suggested": "Equipo sugerido. Revísalo y guárdalo cuando estés conforme.",
@@ -202,7 +205,8 @@
     "stay": "Quedarme aquí",
     "discard": "Descartar",
     "saveAndOpen": "Guardar y abrir",
-    "saveAndClose": "Guardar y cerrar"
+    "saveAndClose": "Guardar y cerrar",
+    "tooMany": "{picked} elegidos, hay sitio para {max}. {count, plural, one {Quita # ciclista} other {Quita # ciclistas}} para guardar."
   },
   "bulk": {
     "menu": "Acciones",

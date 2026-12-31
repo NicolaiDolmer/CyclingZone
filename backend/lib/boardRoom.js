@@ -122,7 +122,7 @@ import { resolveBoardIdentityRiderSelect } from "./boardProfileAbilities9545.js"
 import { getArchetypeByKey } from "./boardArchetypes.js";
 import { generateBoardMemberNames } from "./boardMandateNames.js";
 import { resolveGoalOwnerArchetypeKey } from "./boardMembers.js";
-import { buildGoalKey, countU25RidersForBoard, evaluateGoalProgress, parseBoardGoals } from "./boardGoals.js";
+import { buildGoalKey, countU25RidersForBoard, evaluateGoalProgress, isExpiredSeasonBoundGoal, parseBoardGoals } from "./boardGoals.js";
 import { buildBoardEvalContext, loadGoalContextForBoard } from "./boardGoalContext.js";
 // #1237 · nettostilling-hjælpere (activeDebt/wageBillPerSeason) til
 // no_outstanding_debt (scoreFinanceHealthGoal, boardUtils.js).
@@ -1060,7 +1060,9 @@ export async function buildBoardRoomPayload({
     // et underskrevet mandats mål autoritative; den gamle række er en afledt
     // kopi der kan være forældet. Se isMandateGoalsAuthoritative (boardMandate.js).
     const goalsSource = resolveMandateDisplayGoals({
-      mandateGoals: Array.isArray(mandateRow.goals) ? mandateRow.goals : [],
+      // #10017 · et bonusmål fra en tidligere eller ukendt sæson gælder ikke og vises ikke.
+      mandateGoals: (Array.isArray(mandateRow.goals) ? mandateRow.goals : [])
+        .filter((goal) => !isExpiredSeasonBoundGoal(goal, mandateRow.season_number ?? null)),
       mandateSignedAt: mandateRow.signed_at ?? null,
       mandateModelStage: mandateModelStage ?? null,
       legacyGoals: parseBoardGoals(oneYearBoard?.current_goals),

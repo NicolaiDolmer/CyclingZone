@@ -51,6 +51,23 @@
       "openStage": "Se etapen"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "label": "Hvis kaptajnen er sat",
+        "own": "Kør dit eget løb",
+        "dropped": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} var sat. Kørte sit eget løb fra km {km}.",
+        "captainOut": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} udgik. Kørte sit eget løb fra km {km}.",
+        "captainOutLate": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} udgik for tæt på mål.{plan, select, yes { Fulgte planen.} other {}}",
+        "captainBack": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} kom tilbage ved km {km}.{plan, select, yes { Fulgte planen igen.} other {}}",
+        "ownDropped": "Blev selv sat ved km {km}.{plan, select, yes { Fulgte planen igen.} other {}}",
+        "helpedFrom": "Hjalp {name} fra km {km}.",
+        "notDropped": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} blev ikke sat.{plan, select, yes { Fulgte planen.} other {}}",
+        "helperDropped": "Blev selv sat.{plan, select, yes { Fulgte planen.} other {}}",
+        "helperAway": "Sad selv foran i et udbrud eller et angreb.{plan, select, yes { Fulgte planen.} other {}}",
+        "tooLate": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} blev sat for tæt på mål.{plan, select, yes { Fulgte planen.} other {}}",
+        "helped": "Hjalp {name} i stedet for {lead, select, sprinter {Sprinteren} other {kaptajnen}}.",
+        "captainChasing": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} jagtede tilbage efter et uheld.{plan, select, yes { Fulgte planen.} other {}}",
+        "noCaptain": "Holdet havde ingen kaptajn.{plan, select, yes { Fulgte planen.} other {}}"
+      },
       "title": "Din plan mod det der skete",
       "metaStage": "Etape {number}",
       "metaRace": "Løbet",
@@ -1249,7 +1266,7 @@
       "luxury_helper": "luksushjælper"
     },
     "errors": {
-      "stage_roles_invalid_body": "Kunne ikke gemme intentionerne. Prøv igen.",
+      "stage_roles_invalid_body": "Din taktik blev ikke gemt. Dine valg er her stadig, så prøv igen.",
       "stage_roles_stage_locked": "En af ændringerne er på en etape, der allerede er startet, og kan ikke gemmes.",
       "stage_roles_rider_not_entered": "En af rytterne er ikke tilmeldt dette løb.",
       "stage_roles_invalid_role": "En af rollerne er ugyldig.",
@@ -1259,13 +1276,18 @@
       "stage_roles_duplicate": "Samme rytter optræder to gange for samme etape.",
       "stage_roles_rider_abandoned": "En af rytterne er udgået af løbet og kan ikke længere få en intention.",
       "stage_roles_race_completed": "Løbet er afsluttet, så intentionerne kan ikke længere ændres.",
-      "generic": "Kunne ikke gemme intentionerne. Prøv igen.",
+      "generic": "Din taktik blev ikke gemt. Dine valg er her stadig, så prøv igen.",
       "stage_roles_conflict": "Taktikken er ændret i et andet vindue. Den nyeste udgave er hentet. Tjek den og gem igen.",
       "team_orders_grupetto_with_break": "En rytter på Grupetto kan ikke forsøge udbrud.",
       "team_orders_grupetto_with_train": "En rytter på Grupetto kan ikke køre i leadout-toget.",
       "team_orders_work_with_break": "En rytter der arbejder for lederen, kan ikke forsøge udbrud.",
       "team_orders_train_with_break": "En rytter i leadout-toget kan ikke forsøge udbrud.",
 
+      "stage_plan_task_not_for_role": "Ikke for denne rolle.",
+      "stage_plan_train_after_breakaway": "En rytter i udbruddet kan ikke trække spurten.",
+      "stage_plan_breakaway_not_first": "Udbruddet kan kun være hans første opgave.",
+      "stage_plan_too_many_legs": "Han kan højst have tre opgaver.",
+      "stage_plan_terminal_not_last": "Der kan ikke stå en opgave efter den her.",
       "stage_plan_unknown_task": "En af opgaverne findes ikke i dette løb. Vælg en anden opgave, og gem igen.",
 
       "stage_plan_hunt_no_sprint": "Der er ingen mellemspurt på hans del af etapen. Vælg en anden opgave, eller flyt det sted, hvor han skifter opgave.",
@@ -1479,46 +1501,6 @@
       "jerseyShortcutAction": "Gør til kaptajn",
       "jerseyShortcutSaving": "Gemmer…",
       "jerseyShortcutError": "Kunne ikke gemme. Prøv igen."
-    },
-    "overview": {
-      "gap": "Tid",
-      "latest": "Seneste fra vejen",
-      "whereYouStand": "Sådan står du",
-      "whereYouStandHelp": "Samlet stilling efter etape {done}. Etape {running} kører stadig.",
-      "whereYouStandHelpOneDay": "Løbet kører.",
-      "noStandingsYet": "Ingen stilling endnu. Den dukker op, når første etape er kørt.",
-      "topOf": "Top 6 af {count}",
-      "today": "I dag · etape {number}",
-      "howItEnded": "Sådan endte det",
-      "howItEndedHelp": "Endeligt samlet klassement.",
-      "otherClassifications": "Point-, bjerg- og holdklassement ligger under Resultater.",
-      "openResults": "Åbn resultater",
-      "latestStageResultHint": "Se hvem der vandt etape {number}, og hvordan den forløb.",
-      "latestStageResultCta": "Resultat af etape {number}",
-      "raceIsDone": "Der er ikke mere at sætte. Løbet er kørt.",
-      "beforeFlag": "Før flaget",
-      "beforeFlagHelp": "Hvad der stadig står åbent i det her løb.",
-      "nextDecision": "Dit næste valg",
-      "nextDecisionHelp": "De etaper, du stadig kan sætte taktik på.",
-      "stageTactics": "Taktik til etape {number}",
-      "raceDayTactics": "Taktik til løbsdagen",
-      "somethingSet": "Sat",
-      "nothingSet": "Intet valgt",
-      "nothingLeft": "Der er ikke mere at sætte i det her løb.",
-      "nothingSetNote": "Intet valgt betyder, at de kører deres roller.",
-      "setStageTactics": "Sæt taktik til etape {number}",
-      "setRaceDayTactics": "Sæt taktik til løbsdagen",
-      "check": {
-        "teamPicked": "Hold udtaget",
-        "rolesSet": "Roller sat for løbet",
-        "firstStage": "Taktik til etape 1",
-        "laterStages": "Etape {from}–{to}"
-      },
-      "checkValue": {
-        "picked": "{count, plural, one {# rytter} other {# ryttere}}",
-        "rolesDone": "Kaptajn sat",
-        "laterStages": "Åbne indtil hver etape låser"
-      }
     }
   },
   "strategy": {

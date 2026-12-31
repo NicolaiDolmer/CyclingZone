@@ -19,7 +19,7 @@ import { verdicts, withoutNames } from './inner/count.mjs';
 import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { countOutsideRule, NIGHT_DEMANDS, NIGHT_TEAMS } from './inner/train.mjs';
-import { confirm, countOff, NOT_USED } from './inner/switch.mjs';
+import { confirm, countOff, NOT_USED, readersOf } from './inner/switch.mjs';
 import { isAuctionsCrossSeasonOn } from '../../backend/lib/auctionSeasonLimit8875.ts';
 import { isGradualAgingOn } from '../../backend/lib/gradualAging8531.ts';
 import { text as scenarioText } from './make-scenarios.mjs';
@@ -176,7 +176,7 @@ test('the network proof fails on any opening, and on a test that proves nothing'
 test('steps from the tested branch are data: no shell, no paths, known checks only', () => {
   const names = readdirSync(path.join(HERE, 'inner'));
   for (const [name, steps] of Object.entries(PLAN.cases)) {
-    for (const step of validateSteps([...(name === 'P0' ? [] : PLAN.prepare), ...steps])) {
+    for (const step of validateSteps([...(name === 'P0' ? [] : casesOf(name, PLAN).prepare), ...steps])) {
       if (step.op === 'node') assert.ok(names.includes(step.script), step.script);
     }
   }
@@ -204,8 +204,8 @@ function playGroup(run, { breaks = () => false, crash = () => false } = {}) {
   return { log, tool, of: (name) => log.filter((line) => line.startsWith(`${name}-`)) };
 }
 
-test('a group plays the steps of its cases unchanged, and every case but P0 and RT is in one group', () => {
-  assert.deepEqual([...GROUPS.S1, ...GROUPS.S2].sort(), Object.keys(PLAN.cases).filter((name) => !['P0', 'RT'].includes(name)).sort());
+test('a group plays the steps of its cases unchanged, and every case but P0, RT and RS is in one group', () => {
+  assert.deepEqual([...GROUPS.S1, ...GROUPS.S2].sort(), Object.keys(PLAN.cases).filter((name) => !['P0', 'RT', 'RS'].includes(name)).sort());
   for (const [group, names] of Object.entries(GROUPS).filter(([name]) => name !== SWITCHED_ON)) {
     assert.deepEqual(casesOf(group, PLAN), { prepare: PLAN.prepare, cases: names.map((name) => [name, PLAN.cases[name]]), reset: true });
   }
@@ -259,7 +259,10 @@ test('S3 plays every step of S1 and S2, with both switches on in every state it 
 });
 
 test('S3 sees each switch on its own when it is off, with the readers the game uses', async () => {
-  const readers = [isAuctionsCrossSeasonOn, isGradualAgingOn];
+  // The list the step itself reads with: a switch taken out of it would be off without anybody seeing it.
+  const readers = await readersOf(new URL('../../backend/lib', import.meta.url).href);
+  assert.deepEqual(readers, [isAuctionsCrossSeasonOn, isGradualAgingOn]);
+  assert.match(readFileSync(path.join(HERE, 'inner/switch.mjs'), 'utf8'), /await confirm\(\{ part, game, readers: await readersOf\(/);
   const game = (values) => ({ from: () => ({ select: () => ({ eq: (column, key) => ({ maybeSingle: async () => ({ data: key in values ? { value: values[key] } : null, error: null }) }) }) }) });
   const on = Object.fromEntries(SWITCHES_ON.map((key) => [key, 'on']));
   assert.equal(await countOff(game(on), readers), 0);
@@ -359,7 +362,7 @@ test('migrations and owners are found as production does it', () => {
 test('the scenarios are what make-scenarios.mjs writes, and only start scripts that exist', () => {
   assert.equal(readFileSync(path.join(HERE, 'inner/scenarios.json'), 'utf8').replaceAll('\r\n', '\n'), scenarioText());
   const scripts = readdirSync(path.join(HERE, 'inner'));
-  for (const step of [...PLAN.prepare, ...PLAN.switchesOn, ...PLAN.switchesProof, ...Object.values(PLAN.cases).flat()]) if (step.op === 'node') assert.ok(scripts.includes(step.script), step.script);
+  for (const step of [...PLAN.prepare, ...Object.values(PLAN.prepares).flat(), ...PLAN.switchesOn, ...PLAN.switchesProof, ...Object.values(PLAN.cases).flat()]) if (step.op === 'node') assert.ok(scripts.includes(step.script), step.script);
   // A stop that is not expected to end the process would look like a pass.
   for (const step of Object.values(PLAN.cases).flat()) assert.equal((step.args ?? []).some((arg) => arg.startsWith('--kill=')), step.exit === 137);
 });
@@ -535,7 +538,7 @@ test('G8: only a rider who rested by the fatigue rule may lack his marks after a
 
 test('G8: a team with riders entered in a race without a start list must wait, also after it moved division', () => {
   // The rule asks who is entered in the race, not which division the team is in now.
-  assert.match(NIGHT_TEAMS, /missing_start_lists x JOIN race_entries n ON n\.race_id = x\.race_id JOIN riders r ON r\.id = n\.rider_id AND r\.team_id = n\.team_id\s+WHERE n\.team_id = m\.id AND NOT r\.is_retired\)\s+OR m\.assistant_autopick_enabled/);
+  assert.match(NIGHT_TEAMS, /missing_start_lists x JOIN race_entries n ON n\.race_id = x\.race_id JOIN riders r ON r\.id = n\.rider_id AND r\.team_id = n\.team_id\s+WHERE n\.team_id = m\.id AND NOT r\.is_retired AND NOT EXISTS \([^)]*\)\)\s+OR m\.assistant_autopick_enabled/);
   const passes = (part, status, team = {}) => NIGHT_DEMANDS[part]({ has_riders: true, must_wait: true, only_that_reason: true, status, ...team });
   // It fails when the team did not wait, and when it has no work at all.
   for (const status of ['complete', 'needs_reconciliation', null]) assert.equal(passes('waiting', status), false, String(status));

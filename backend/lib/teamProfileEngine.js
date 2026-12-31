@@ -42,6 +42,33 @@ function createHttpError(statusCode, message) {
   return error;
 }
 
+// Keep the reporting marker separate from the error and its HTTP payload.
+const reportedTeamProfileErrors = new WeakSet();
+
+export function wasTeamProfileErrorReported(error) {
+  return reportedTeamProfileErrors.has(error);
+}
+
+// ── #9920 · to samtidige oprettelser fra samme manager ───────────────────────
+// Holdet oprettes én gang, og ét kald ad gangen gør det færdigt under en
+// reservation i databasen (#9307). Det andet kald venter på det første. Loftet
+// ligger under klar-skærmens 45 s (TEAM_SETUP_HARD_CAP_MS), så svaret når frem.
+const BOOTSTRAP_WAIT_LIMIT_MS = 30_000;
+const BOOTSTRAP_POLL_MS = 1_000;
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+/** 503 med årsagen i log og Sentry. Aldrig bruger, hold eller navn (#9920). */
+function signupUnavailable(reason, waitedMs = 0) {
+  const detail = `[team-signup] 503 reason=${reason} waited_ms=${waitedMs}`;
+  console.error(detail);
+  sentryCapture(new Error(detail), {
+    level: "warning",
+    fingerprint: ["team-signup-unavailable", reason],
+    tags: { component: "team-signup-unavailable", reason },
+  });
+  return createHttpError(503, "Kunne ikke gemme holdprofil");
+}
+
 // ── #1264 · DB-håndhævet unikhed ──────────────────────────────────────────────
 // Check-then-insert er racet under samtidige signups (empirisk bekræftet i
 // load-testen 2026-06-11): applikations-prechecket ser intet, men en samtidig
@@ -121,12 +148,14 @@ async function insertTeamHandlingConflicts({
         });
       } catch (error) {
         if (error?.code === "SMART_SIGNUP_SEASON_CLOSING") {
-          throw createHttpError(503, "Kunne ikke gemme holdprofil");
+          throw signupUnavailable("season_closing");
         }
         if (!isUniqueViolation(error)) {
           console.error("[smart-signup] placement failed:", error?.message);
           sentryCapture(error, { tags: { component: "smart-signup-placement" } });
-          throw createHttpError(500, error.message);
+          const responseError = createHttpError(500, error.message);
+          reportedTeamProfileErrors.add(responseError);
+          throw responseError;
         }
         insertError = error;
       }
@@ -592,6 +621,9 @@ export async function upsertOwnTeamProfile({
   ensureFormationMandate = ensureMandateForTeamFormation,
   smartSignupEnabled = isSmartSignupPlacementEnabled,
   signupNow = new Date(),
+  // #9920: DI, så prøverne ikke venter i rigtig tid.
+  bootstrapWait = sleep,
+  bootstrapClock = Date.now,
 } = {}) {
   if (!supabase?.from) {
     throw createHttpError(500, "Supabase client is required");
@@ -866,13 +898,33 @@ export async function upsertOwnTeamProfile({
   };
 
   if (team.smart_signup_bootstrap_pending) {
-    const { state, ran } = await withSmartSignupBootstrap({
+    const claim = () => withSmartSignupBootstrap({
       supabase, teamId: team.id, run: finishNewTeam, complete: true,
     });
-    if (state === "busy") throw createHttpError(503, "Kunne ikke gemme holdprofil");
+    const startedAt = bootstrapClock();
+    let outcome = await claim();
+    // #9920: et andet kald er i gang med samme hold. Vent på det; giver det op,
+    // får dette kald reservationen og gør holdet færdigt.
+    while (outcome.state === "busy") {
+      const waitedMs = bootstrapClock() - startedAt;
+      if (waitedMs >= BOOTSTRAP_WAIT_LIMIT_MS) throw signupUnavailable("bootstrap_busy", waitedMs);
+      await bootstrapWait(BOOTSTRAP_POLL_MS);
+      outcome = await claim();
+    }
     // Only the request that completed provisioning runs the route's creation hooks.
-    created = ran === true;
-    team = { ...team, smart_signup_bootstrap_pending: false };
+    created = outcome.ran === true;
+    // Var det et andet kald, er holdet læst før det blev færdigt: læs det igen.
+    // Holdet er oprettet, så en fejl her må ikke blive til et fejlsvar.
+    let finished = null;
+    if (!created) {
+      try {
+        finished = await fetchTeamByUserId({ supabase, userId });
+      } catch (readError) {
+        console.error("[team-signup] reread after wait failed (non-fatal):", readError?.message || readError);
+        sentryCapture(readError, { tags: { component: "team-signup-reread" } });
+      }
+    }
+    team = { ...(finished ?? team), smart_signup_bootstrap_pending: false };
   } else if (created) {
     await finishNewTeam();
   }

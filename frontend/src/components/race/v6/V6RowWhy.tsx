@@ -5,6 +5,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { asStory, castFrom } from "../stagePageV2/raceStoryModel.ts";
 import { sortedClimbs, type DnfRowInput, type ResultRow, type RoleRider, type StageProfile } from "../stagePageV2/stagePageV2Model.ts";
 import { RiderWhyButton, RiderWhyLine, type RiderWhyPlace } from "../RiderWhy.tsx";
+import { useAttackFacts8045 } from "../AttackStory8045.tsx"; // #8045
 import { useStageTimeline } from "../../../hooks/useStageTimeline.js";
 import { stageRouteMatch } from "../../../lib/lineupInsight.js";
 import { withTimeLimitFatigue } from "../../../lib/raceRecap.js";
@@ -16,6 +17,8 @@ export interface V6WhyRow { key: string; riderId: string | null; name: string; r
 export interface V6RowWhyApi {
   /** Knappen på sin plads i rækken og, når den er åben, sætningen under rækken. null = ingen knap. */
   forRow: (row: V6WhyRow) => { button: (place: RiderWhyPlace) => ReactNode; line: ReactNode } | null;
+  /** false = ingen knapper: kontakten er slukket, eller historien kan ikke hentes. */
+  available: boolean;
   /** Årsagen til en udgåelse, med "træt" når løbets hændelse siger det. */
   withReasons: (rows: DnfRowInput[]) => DnfRowInput[];
 }
@@ -46,11 +49,13 @@ export default function V6RowWhy({ results, stageNumber, myTeamId, raceId, profi
     () => v6RouteFits(new Map<string, number | null>(riders.map((r) => [r.rider_id, stageRouteMatch(r, stageNumber)])), ranAt, nowMs),
     [riders, stageNumber, ranAt, nowMs],
   );
+  const attackFacts = useAttackFacts8045(enabled ? timeline : null, profile);
   const why = useMemo(
-    () => buildV6RowWhy({ enabled, storyError, storyLoading, events, story, climbs, cast, routeFits }),
-    [enabled, storyError, storyLoading, events, story, climbs, cast, routeFits],
+    () => buildV6RowWhy({ enabled, storyError, storyLoading, events, story, climbs, cast, routeFits, attackFacts }),
+    [enabled, storyError, storyLoading, events, story, climbs, cast, routeFits, attackFacts],
   );
   return children({
+    available: why !== null,
     withReasons: (rows) => withTimeLimitFatigue(rows, events),
     forRow: (row) => {
       const rowWhy = why?.forRow({ ...row, nation: null, gap: null, mine: true }) ?? null;

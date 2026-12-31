@@ -1,0 +1,24 @@
+{
+  "version": "7.776",
+  "date": "2026-12-30",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Old bonus targets no longer count in your board plan",
+        "body": "A bonus target you accepted in an earlier season could stay in your board plan and count in the board's verdict. Now only bonus targets for the current season are shown and count. You keep the money you were paid."
+      },
+      "da": {
+        "title": "Gamle bonusmål tæller ikke længere med i bestyrelsens plan",
+        "body": "Et bonusmål, du sagde ja til i en tidligere sæson, kunne blive stående i bestyrelsens plan og tælle med i dommen. Nu vises og tæller kun bonusmål for den igangværende sæson. Du beholder de penge, du fik."
+      },
+      "refs": [
+        10017
+      ]
+    }
+  ]
+}

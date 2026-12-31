@@ -74,10 +74,10 @@
     "TS2739": 1
   },
   "../backend/lib/boardMandateEngine.js": {
-    "TS18046": 4,
+    "TS18046": 2,
     "TS2322": 5,
-    "TS2339": 56,
-    "TS2353": 13
+    "TS2339": 51,
+    "TS2353": 12
   },
   "../backend/lib/boardMandateNames.js": {
     "TS2339": 5,
@@ -238,9 +238,6 @@
     "TS2322": 1,
     "TS2339": 10,
     "TS8024": 5
-  },
-  "../backend/lib/raceAutopick.js": {
-    "TS2339": 1
   },
   "../backend/lib/raceBinding.js": {
     "TS18046": 2,
@@ -851,7 +848,7 @@
   "src/components/race/RaceTacticsTab.jsx": {
     "TS18047": 6,
     "TS2322": 8,
-    "TS2339": 14,
+    "TS2339": 13,
     "TS2345": 1,
     "TS2464": 1,
     "TS2538": 3
@@ -1218,15 +1215,11 @@
     "TS2345": 1
   },
   "src/lib/chunkErrors.js": {
-    "TS2339": 17,
-    "TS2353": 2,
+    "TS2339": 3,
     "TS2739": 1
   },
   "src/lib/chunkErrors.test.js": {
-    "TS2345": 2,
-    "TS2353": 18,
-    "TS2559": 1,
-    "TS2739": 3
+    "TS2345": 2
   },
   "src/lib/chunkSelfHeal.test.js": {
     "TS2322": 6,
@@ -1373,9 +1366,6 @@
   "src/lib/launchWaitlist.test.js": {
     "TS2531": 3,
     "TS2540": 1
-  },
-  "src/lib/lazyWithRetry.js": {
-    "TS2339": 1
   },
   "src/lib/lazyWithRetry.test.js": {
     "TS18046": 5
@@ -1528,12 +1518,8 @@
     "TS2531": 2,
     "TS2790": 1
   },
-  "src/lib/realtimeChannelCore.js": {
-    "TS18047": 1
-  },
   "src/lib/realtimeChannelCore.test.js": {
-    "TS2322": 7,
-    "TS2339": 10,
+    "TS2339": 2,
     "TS2345": 5,
     "TS2349": 1
   },
@@ -1545,7 +1531,7 @@
     "TS2322": 2,
     "TS2339": 24,
     "TS2345": 1,
-    "TS2353": 2
+    "TS2353": 1
   },
   "src/lib/releaseWatch.test.js": {
     "TS18047": 3,
@@ -1684,8 +1670,7 @@
     "TS18048": 2
   },
   "src/lib/sentry.jsx": {
-    "TS2322": 1,
-    "TS2353": 1
+    "TS2322": 1
   },
   "src/lib/sessionExpiry.test.js": {
     "TS2790": 1
@@ -1909,8 +1894,7 @@
   },
   "src/lib/vitePreloadContract.4595.test.js": {
     "TS18046": 8,
-    "TS2322": 1,
-    "TS2353": 1
+    "TS2322": 1
   },
   "src/lib/waitlistForm.js": {
     "TS2322": 3
@@ -1927,7 +1911,6 @@
     "TS2322": 1,
     "TS2339": 1,
     "TS2345": 2,
-    "TS2353": 1,
     "TS2810": 1
   },
   "src/pages/AcademyPage.jsx": {
@@ -2199,10 +2182,10 @@
   },
   "src/pages/RiderStatsPage.jsx": {
     "TS18047": 9,
-    "TS2322": 20,
-    "TS2339": 109,
-    "TS2345": 38,
-    "TS2353": 18,
+    "TS2322": 19,
+    "TS2339": 105,
+    "TS2345": 37,
+    "TS2353": 15,
     "TS2362": 2,
     "TS2363": 2,
     "TS2739": 3,
@@ -2210,8 +2193,8 @@
   },
   "src/pages/RidersPage.jsx": {
     "TS18046": 1,
-    "TS2339": 3,
-    "TS2345": 8,
+    "TS2339": 1,
+    "TS2345": 7,
     "TS2741": 1
   },
   "src/pages/RoadmapPage.jsx": {
@@ -2230,10 +2213,10 @@
   },
   "src/pages/SeasonEndPage.jsx": {
     "TS18047": 1,
-    "TS2322": 9,
-    "TS2339": 88,
-    "TS2345": 11,
-    "TS2353": 4
+    "TS2322": 4,
+    "TS2339": 15,
+    "TS2345": 5,
+    "TS2353": 3
   },
   "src/pages/SeasonExperiencePreviewPage.jsx": {
     "TS2322": 1,

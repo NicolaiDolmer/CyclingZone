@@ -80,6 +80,12 @@
     "nothingAfter": "Ninguna otra tarea puede ir después de esta.",
     "tryBreak": "Intentar la escapada",
     "sprintTrain": "Tren de sprint",
+    "rolePlan": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol.",
+    "rolePlanStages": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "roleBreakOff": "Su orden de escapada no encaja con este rol y queda desactivada.",
+    "roleBreakOffStages": "Su orden de escapada no encaja con este rol y queda desactivada. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "roleLeadoutOff": "Su orden de tren de sprint no encaja con este rol y queda desactivada.",
+    "roleLeadoutOffStages": "Su orden de tren de sprint no encaja con este rol y queda desactivada. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
     "notForRole": "No para este rol.",
     "noSprintCaptain": "Ningún ciclista tiene el rol Sprinter.",
     "trainAfterBreak": "Un corredor en la escapada no puede lanzar el sprint.",
@@ -87,7 +93,8 @@
     "quickInvalidPlan": "Esta opción dejaría el plan de etapa sin validez.",
     "trainSelf": "Él es el sprinter.",
     "noRoadOrders": "Sin órdenes de ruta en una contrarreloj.",
-    "followTeam": "Seguir el plan del equipo"
+    "followTeam": "Seguir el plan del equipo",
+    "followRole": "Seguir su rol"
   },
   "short": {
     "stay_sheltered": "Resguardado",
@@ -144,7 +151,9 @@
     "sort": "Haz clic en una columna para ordenar. Un corredor bloqueado mantiene su plan cuando cambias el plan del equipo."
   },
   "footer": {
-    "notSavedLine": "Si no haces nada, corren exactamente así"
+    "notSavedLine": "Si no haces nada, corren exactamente así",
+    "lastSavedLine": "Si no haces nada, corren con tu última táctica guardada",
+    "byRoleLine": "Si no haces nada, corren según su rol"
   },
   "rideInCaptainWarning": "Afloja en el final y puede perder tiempo en la general.",
   "hero": {
@@ -169,29 +178,40 @@
     "unsavedNote": "No se pierde nada al cambiar de etapa."
   },
   "attack7884": {
-    "title": "Atacar en",
-    "subtitle": "{name} · {role}",
-    "chip": "Atacar en {place}",
+    "label": "Ataque",
     "none": "Sin ataque",
+    "self": "Decide el corredor",
+    "selfNote": "Solo al final de la etapa, cuando tiene fuerzas y opciones",
+    "stay": "Quédate en el pelotón",
+    "stayNote": "El corredor no ataca por su cuenta",
+    "stayToday": "Se queda en el pelotón",
+    "stayOff": "\"Quédate en el pelotón\" no se aplica en esta carrera.",
+    "fromPlace": "Atacar desde un punto concreto",
+    "start": "Desde la salida",
+    "startNote": "Va a tope desde el km 0. No busca la escapada de la mañana.",
+    "from": "{place}, desde el km {km}",
     "today": "Ataca en {place}",
-    "finale": "Final",
-    "unnamed": "Cat. {category} en el km {km}",
+    "unnamed": "Categoría {category} en el km {km}",
     "summit": "{name} (meta)",
-    "factCategory": "Cat. {category}",
     "factFoot": "pie km {km}",
-    "factClimbAfter": "{count} subida después",
-    "factClimbsAfter": "{count} subidas después",
-    "factSummit": "final en alto",
-    "factValley": "valle después",
-    "factLongValley": "valle largo después",
-    "factFinale": "Últimos 10 km · desde el km {km}",
-    "rule": "Un intento. Si lo alcanzan, sus fuerzas están gastadas y se aplica el resto del plan.",
-    "ruleShort": "Un intento. Si lo alcanzan, sus fuerzas están gastadas.",
-    "choose": "Elegir {place}",
-    "chooseNone": "Elige una subida",
-    "remove": "Quitar el ataque",
-    "close": "Cerrar",
-    "blocked": "No encaja en el orden de su plan en esta etapa"
+    "rule": "Un intento. Si lo alcanzan, sigue con las fuerzas que le quedan.",
+    "remove": "Quitar: {choice}",
+    "blocked": "No encaja en el orden de su plan en esta etapa",
+    "moved": "Al guardar, su ataque empieza al pie de la subida y no en la cima.",
+    "gone": "Al guardar, pierde su antiguo ataque desde la cima de una subida. Elige un nuevo punto.",
+    "movedStages": "Al guardar, su ataque empieza al pie de la subida y no en la cima. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "goneStages": "Al guardar, pierde su antiguo ataque desde la cima de una subida. Elige un nuevo punto. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}.",
+    "rolePlan": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol y mantiene su ataque.",
+    "rolePlanStages": "Su tarea anterior no encaja con este rol. Recibe el plan sugerido del rol y mantiene su ataque. {count, plural, one {Etapa {stages}} other {Etapas {stages}}}."
+  },
+  "ifCaptain5574": {
+    "label": "Si el jefe de filas se descuelga",
+    "follow": "Seguir el plan",
+    "own": "Correr su propia carrera",
+    "today": "Carrera propia si el jefe de filas se descuelga",
+    "allAlone": "Todos los gregarios corren su propia carrera si el jefe de filas se descuelga. Entonces el jefe de filas se queda solo.",
+    "off": "\"Si el jefe de filas se descuelga\" no se aplica en esta carrera.",
+    "noLeader": "El equipo no tiene ni jefe de filas ni Sprinter en esta etapa, así que la elección no cambia nada."
   },
   "when7417": {
     "button": "Elegir cuándo",
@@ -200,5 +220,42 @@
     "category": "Categoría {category}",
     "km": "km {km}",
     "noRoom": "La tarea intermedia desaparecería."
+  },
+  "undo": {
+    "all": {
+      "team": "Volver todos al plan",
+      "role": "Volver todos a su rol",
+      "mixed": "Quitar todas las elecciones",
+      "normal": "Poner todos en Normal"
+    },
+    "allShort": {
+      "team": "Todos al plan",
+      "role": "Todos a su rol",
+      "mixed": "Quitar elecciones",
+      "normal": "Todos en Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# corredor vuelve al plan del equipo} other {# corredores vuelven al plan del equipo}}",
+      "role": "{count, plural, one {# corredor vuelve a su rol} other {# corredores vuelven a su rol}}",
+      "mixed": "{count, plural, one {Elección quitada a # corredor} other {Elecciones quitadas a # corredores}}",
+      "normal": "{count, plural, one {# corredor en Normal} other {# corredores en Normal}}"
+    },
+    "doneShort": "{count} de vuelta",
+    "kept": "{count, plural, one {# con órdenes propias} other {# con órdenes propias}}",
+    "keptShort": "{count, plural, one {# sin tocar} other {# sin tocar}}",
+    "scopeMany": "{count} etapas",
+    "discardedMany": "Descartado: {count} etapas",
+    "undo": "Deshacer",
+    "discard": "Descartar",
+    "discardTactics": "Descartar táctica",
+    "discarded": "{count, plural, one {Descartado: etapa {stages}} other {Descartado: etapas {stages}}}",
+    "discardedOneDay": "Táctica descartada",
+    "again": {
+      "own": "Pulsa otra vez para recuperar sus propias órdenes",
+      "team": "Pulsa otra vez para seguir el plan del equipo",
+      "role": "Pulsa otra vez para correr según su rol",
+      "normal": "Pulsa otra vez para pasar a Normal"
+    },
+    "scope": "{count, plural, one {Etapa {stages}} other {Etapas {stages}}}"
   }
 }

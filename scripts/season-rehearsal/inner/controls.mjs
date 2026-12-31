@@ -79,4 +79,5 @@ export const PLANTS = Object.freeze({
         AND EXISTS (SELECT 1 FROM races x JOIN race_stage_schedule y ON y.race_id = x.id WHERE x.league_division_id = d.id AND x.season_id = '${S7}') ORDER BY d.id LIMIT 1)`,
   K01: `UPDATE rider_condition SET injured_until = DATE '2027-01-10' WHERE rider_id = (SELECT c.rider_id FROM rider_condition c JOIN riders r ON r.id = c.rider_id WHERE NOT r.is_retired LIMIT 1)`,
   K06: `UPDATE teams SET balance = balance + 1 WHERE id = (SELECT id FROM teams WHERE NOT is_ai LIMIT 1)`,
+  K09: `UPDATE teams SET emergency_loan_streak = COALESCE(emergency_loan_streak, 0) + 1 WHERE id = (SELECT t.id FROM teams t JOIN rehearsal.teams_before b ON b.id = t.id WHERE NOT t.is_ai LIMIT 1)`,
 });

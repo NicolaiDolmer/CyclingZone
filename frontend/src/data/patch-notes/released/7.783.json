@@ -1,0 +1,42 @@
+{
+  "version": "7.783",
+  "date": "2026-12-31",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Missed bids are loaded again",
+        "body": "When your connection comes back, the page now loads the bids you missed."
+      },
+      "da": {
+        "title": "Mistede bud hentes igen",
+        "body": "Når forbindelsen har været væk, henter siden nu de bud, du gik glip af."
+      },
+      "refs": [
+        10064
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Your amount stays as you typed it",
+        "body": "If another team bids while you type your bid, your amount stays. If it is too low, the page shows the new minimum."
+      },
+      "da": {
+        "title": "Dit beløb bliver stående",
+        "body": "Byder en anden, mens du skriver dit bud, bliver dit tal stående. Er det for lavt, viser siden det nye minimum."
+      },
+      "refs": [
+        10064
+      ]
+    }
+  ]
+}

@@ -34,6 +34,7 @@ export {
   inferNegotiationIndexesFromGoals,
   // #4865 · additiv goals-rebuild (bevarer bonus_offer-mål ved plan-signering)
   preserveExternalGoals,
+  withoutExpiredBonusGoals,
   isGeneratedGoalSource,
   GENERATED_GOAL_SOURCES,
   evaluateGoal,

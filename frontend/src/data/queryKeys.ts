@@ -46,9 +46,14 @@ const team = (resource: string) => (scope: DataScope, ...parameters: KeyPart[]) 
 const viewer = (resource: string) => (scope: DataScope, ...parameters: KeyPart[]) =>
   viewerKey(scope, resource, ...safe(parameters));
 const open = (resource: string) => (...parameters: KeyPart[]) => publicKey(resource, ...parameters);
+export const MARKET_RESERVATION_RESOURCE = "market:reserved-balance";
 
 /** Domænerne i trin 2's rækkefølge (Dashboard, Indbakke, rytterprofil, løbsside, Mit hold). */
 export const queryKeys = Object.freeze({
+  market: Object.freeze({
+    reservation: team(MARKET_RESERVATION_RESOURCE),
+    auctionRecovery: team("market:auction-recovery"),
+  }),
   dashboard: Object.freeze({
     // Dashboardets eksisterende nøgler bor i dashboardData.ts (#8020) og flyttes hertil,
     // når siden røres næste gang; nye Dashboard-ressourcer oprettes her.

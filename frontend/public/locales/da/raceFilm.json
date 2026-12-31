@@ -3,6 +3,12 @@
   "meta": "Én afspiller · ruten er tidslinjen",
   "play": "Afspil",
   "notTimed": "Ikke målt",
+  "restNotTimed": "{groups, plural, one {# gruppe mere} other {# grupper mere}} · {riders, plural, one {# rytter} other {# ryttere}} · Ikke målt",
+  "restPartlyTimed": "{groups, plural, one {# gruppe mere} other {# grupper mere}} · {riders, plural, one {# rytter} other {# ryttere}} · {same, select, yes {+{min}} other {+{min} til +{max}}}{unmeasured, plural, =0 {} one { · # gruppe ikke målt} other { · # grupper ikke målt}}",
+  "gapPeloton": "feltet",
+  "gapBehind": "efter {group}",
+  "gapAhead": "{gap} efter {group}, gruppen lige foran",
+  "showGapAhead": "Vis afstanden til gruppen lige foran",
   "chaptersAria": "Kapitler",
   "chapter": {
     "start": "Start",
@@ -30,6 +36,11 @@
     "empty": "Tryk Afspil eller vælg et kapitel. Referatet følger filmen, så intet afsløres, før du når dertil.",
     "ahead": "Resten af etapen kommer, mens filmen kører.",
     "climbPace": "Tempoet på stigningen var for højt.",
+    "happenedAt": "ved km {at}",
+    "measuredAt": "målt ved km {at}",
+    "measuredBehindFront": "målt ved km {at} · {km} km bag de forreste",
+    "behindFront": "ved km {at} · {km} km bag de forreste",
+    "beforeFinish": "ved km {at} · {km} km før mål",
     "riderDropped": "{name} bliver sat"
   },
   "climb": {
@@ -41,9 +52,10 @@
   "attackStory": {
     "aRider": "En rytter",
     "lastClimb": "den sidste stigning",
+    "climb": "stigningen",
     "names": {
       "list": "{list} og {last}",
-      "more": "{list} og {count} andre"
+      "more": "{list} og {count, plural, one {# anden} other {# andre}}"
     },
     "gap": {
       "second": "1 sekund",
@@ -68,11 +80,40 @@
       "chasers": {
         "one": "de nærmeste forfølgere",
         "many": "de nærmeste forfølgere"
-      }
+      },
+      "named": "gruppen omkring {names}"
     },
     "started": {
       "one": "{rider} angriber på {climb}!",
       "many": "{riders} angriber på {climb}!"
+    },
+    "failed": {
+      "climb": {
+        "one": "{rider} prøver at angribe på {climb}, men kommer ikke fri.",
+        "many": "{riders} prøver at angribe på {climb}, men kommer ikke fri."
+      },
+      "road": {
+        "one": "{rider} prøver at angribe, men kommer ikke fri.",
+        "many": "{riders} prøver at angribe, men kommer ikke fri."
+      }
+    },
+    "partly": {
+      "one": "{rider} kører fra de fleste i gruppen på {climb}, men ikke fra alle.",
+      "many": "{riders} kører fra de fleste i gruppen på {climb}, men ikke fra alle."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} knækker på {climb} og bliver sat.",
+        "many": "{riders} knækker på {climb} og bliver sat."
+      },
+      "only": {
+        "one": "{rider} knækker på {climb}.",
+        "many": "{riders} knækker på {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} har taget {gap} på nedkørslen.",
+      "many": "{riders} har taget {gap} på nedkørslen."
     },
     "away": {
       "one": "{rider} er kørt fra {group}.",
@@ -146,6 +187,19 @@
         "many": "{riders} kommer ikke væk og når toppen med {group}."
       }
     }
+  },
+  "tactics": {
+    "attackOn": "Angriber på stigningen",
+    "attackOnNamed": "Angriber på {climb}",
+    "attackPartly": "Kører fra de fleste i gruppen, men ikke fra alle",
+    "attackCrackedOnly": "Løber tør efter angrebet",
+    "attackFailed": "Prøver at angribe, men kommer ikke fri",
+    "attackFailedNamed": "Prøver at angribe på {climb}, men kommer ikke fri",
+    "attackCaught": "Angrebet bliver hentet"
+  },
+  "why": {
+    "attackFailed": "Han prøvede at angribe{where}, men kom ikke fri",
+    "attackPartly": "Han angreb{where} og kørte fra de fleste i gruppen, men ikke fra alle"
   },
   "none": "Etapen har ingen løbsfilm. Hele resultatet står under Resultater.",
   "error": "Løbsfilmen kunne ikke hentes. Hele resultatet står under Resultater."

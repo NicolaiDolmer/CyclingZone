@@ -43,6 +43,7 @@ import {
   finalizeBoardGoals,
   getPlanDuration,
   preserveExternalGoals,
+  isExpiredSeasonBoundGoal,
 } from "./boardGoals.js";
 import { computeDnaSuggestions } from "./boardClubDna.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
@@ -663,7 +664,9 @@ export function buildMandateMirrorForOneYear({ planType, signedMandate } = {}) {
     }
   }
   if (!Array.isArray(goals)) return null;
-  goals = goals.filter((goal) => goal && typeof goal === "object");
+  // #10017 · et udløbet bonusmål på mandatet spejles ikke ind i den nye plan.
+  goals = goals.filter((goal) => goal && typeof goal === "object"
+    && !isExpiredSeasonBoundGoal(goal, signedMandate.season_number ?? null));
   if (!goals.length) return null;
   return { goals, focus: signedMandate.focus || null };
 }

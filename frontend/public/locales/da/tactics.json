@@ -80,6 +80,12 @@
     "nothingAfter": "Der kan ikke stå en opgave efter den her.",
     "tryBreak": "Prøv udbruddet",
     "sprintTrain": "Leadout",
+    "rolePlan": "Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan.",
+    "rolePlanStages": "Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
+    "roleBreakOff": "Hans ordre om udbrud passer ikke til rollen og er slået fra.",
+    "roleBreakOffStages": "Hans ordre om udbrud passer ikke til rollen og er slået fra. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
+    "roleLeadoutOff": "Hans ordre om leadout passer ikke til rollen og er slået fra.",
+    "roleLeadoutOffStages": "Hans ordre om leadout passer ikke til rollen og er slået fra. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
     "notForRole": "Ikke for denne rolle.",
     "noSprintCaptain": "Ingen rytter har rollen Sprinter.",
     "trainAfterBreak": "En rytter i udbruddet kan ikke trække spurten.",
@@ -87,7 +93,8 @@
     "quickInvalidPlan": "Valget gør etapeplanen ugyldig.",
     "trainSelf": "Han er sprinteren.",
     "noRoadOrders": "Ingen vej-ordrer på en tidskørsel.",
-    "followTeam": "Følg holdets plan"
+    "followTeam": "Følg holdets plan",
+    "followRole": "Følg hans rolle"
   },
   "short": {
     "stay_sheltered": "I ly",
@@ -144,7 +151,9 @@
     "sort": "Klik på en kolonne for at sortere. En låst rytter beholder sin plan, når du skifter holdplan."
   },
   "footer": {
-    "notSavedLine": "Gør du intet, kører de præcis sådan her"
+    "notSavedLine": "Gør du intet, kører de præcis sådan her",
+    "lastSavedLine": "Gør du intet, kører de din sidst gemte taktik",
+    "byRoleLine": "Gør du intet, kører de efter deres roller"
   },
   "rideInCaptainWarning": "Han kører roligt i finalen og kan miste tid i klassementet.",
   "hero": {
@@ -169,29 +178,40 @@
     "unsavedNote": "Intet går tabt, når du skifter etape."
   },
   "attack7884": {
-    "title": "Angrib på",
-    "subtitle": "{name} · {role}",
-    "chip": "Angrib på {place}",
+    "label": "Angreb",
     "none": "Intet angreb",
+    "self": "Rytteren vælger selv",
+    "selfNote": "Kun sent på etapen, når kræfterne og chancen er der",
+    "stay": "Bliv i feltet",
+    "stayNote": "Rytteren angriber ikke selv",
+    "stayToday": "Bliver i feltet",
+    "stayOff": "\"Bliv i feltet\" gælder ikke i dette løb.",
+    "fromPlace": "Angrib fra et bestemt sted",
+    "start": "Fra start",
+    "startNote": "Kører alt ud fra km 0. Går ikke efter morgenens udbrud.",
+    "from": "{place}, fra km {km}",
     "today": "Angriber på {place}",
-    "finale": "Finalen",
-    "unnamed": "Kat. {category} ved km {km}",
+    "unnamed": "Kategori {category} ved km {km}",
     "summit": "{name} (mål)",
-    "factCategory": "Kat. {category}",
     "factFoot": "fod km {km}",
-    "factClimbAfter": "{count} stigning efter",
-    "factClimbsAfter": "{count} stigninger efter",
-    "factSummit": "topankomst",
-    "factValley": "dal bagefter",
-    "factLongValley": "lang dal bagefter",
-    "factFinale": "Sidste 10 km · fra km {km}",
-    "rule": "Ét forsøg. Bliver han hentet, er kræfterne brugt, og resten af planen gælder.",
-    "ruleShort": "Ét forsøg. Bliver han hentet, er kræfterne brugt.",
-    "choose": "Vælg {place}",
-    "chooseNone": "Vælg en stigning",
-    "remove": "Fjern angrebet",
-    "close": "Luk",
-    "blocked": "Passer ikke ind i rækkefølgen i hans plan på denne etape"
+    "rule": "Ét forsøg. Bliver han hentet, kører han videre med de kræfter, han har tilbage.",
+    "remove": "Fjern: {choice}",
+    "blocked": "Passer ikke ind i rækkefølgen i hans plan på denne etape",
+    "moved": "Når du gemmer, begynder hans angreb ved foden af stigningen i stedet for på toppen.",
+    "gone": "Når du gemmer, mister han sit gamle angreb fra toppen af en stigning. Vælg et nyt sted til det.",
+    "movedStages": "Når du gemmer, begynder hans angreb ved foden af stigningen i stedet for på toppen. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
+    "goneStages": "Når du gemmer, mister han sit gamle angreb fra toppen af en stigning. Vælg et nyt sted til det. {count, plural, one {Etape {stages}} other {Etape {stages}}}.",
+    "rolePlan": "Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan og beholder sit angreb.",
+    "rolePlanStages": "Hans gamle opgave passer ikke til rollen. Han får rollens foreslåede plan og beholder sit angreb. {count, plural, one {Etape {stages}} other {Etape {stages}}}."
+  },
+  "ifCaptain5574": {
+    "label": "Hvis kaptajnen er sat",
+    "follow": "Følg planen",
+    "own": "Kør dit eget løb",
+    "today": "Eget løb, hvis kaptajnen er sat",
+    "allAlone": "Alle hjælpere kører deres eget løb, hvis kaptajnen er sat. Så er kaptajnen alene.",
+    "off": "\"Hvis kaptajnen er sat\" gælder ikke i dette løb.",
+    "noLeader": "Holdet har hverken en kaptajn eller en Sprinter på etapen, så valget gør ingen forskel."
   },
   "when7417": {
     "button": "Vælg hvornår",
@@ -200,5 +220,42 @@
     "category": "Kategori {category}",
     "km": "km {km}",
     "noRoom": "Så forsvinder opgaven imellem."
+  },
+  "undo": {
+    "all": {
+      "team": "Sæt alle tilbage til holdets plan",
+      "role": "Sæt alle tilbage til deres rolle",
+      "mixed": "Fjern alle valg",
+      "normal": "Sæt alle til Normal"
+    },
+    "allShort": {
+      "team": "Sæt alle tilbage til holdets plan",
+      "role": "Sæt alle tilbage til deres rolle",
+      "mixed": "Fjern alle valg",
+      "normal": "Sæt alle til Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# rytter sat tilbage til holdets plan} other {# ryttere sat tilbage til holdets plan}}",
+      "role": "{count, plural, one {# rytter sat tilbage til sin rolle} other {# ryttere sat tilbage til deres rolle}}",
+      "mixed": "{count, plural, one {Valget er fjernet for # rytter} other {Valget er fjernet for # ryttere}}",
+      "normal": "{count, plural, one {# rytter sat til Normal} other {# ryttere sat til Normal}}"
+    },
+    "doneShort": "{count} sat tilbage",
+    "kept": "{count, plural, one {# har egne ordrer} other {# har egne ordrer}}",
+    "keptShort": "{count, plural, one {# har egne ordrer} other {# har egne ordrer}}",
+    "scopeMany": "{count} etaper",
+    "discardedMany": "Kasseret: {count} etaper",
+    "undo": "Fortryd",
+    "discard": "Kassér",
+    "discardTactics": "Kassér taktik",
+    "discarded": "Kasseret: etape {stages}",
+    "discardedOneDay": "Taktik kasseret",
+    "again": {
+      "own": "Tryk igen for at få hans egne ordrer tilbage",
+      "team": "Tryk igen for at følge holdets plan",
+      "role": "Tryk igen for at køre efter hans rolle",
+      "normal": "Tryk igen for at gå til Normal"
+    },
+    "scope": "Etape {stages}"
   }
 }

@@ -49,6 +49,7 @@
 
 import { test as base, expect } from "@playwright/test";
 import { WEBKIT_DEV_NOISE } from "./fixtures.js";
+import { closedInRequest } from "../../../scripts/lint-race-read-access.mjs";
 
 // Navnet på den binding init-scriptet kalder. Prefikset gør en kollision med
 // app-kode usandsynlig, og guards.test.js behøver ikke kende det.
@@ -166,6 +167,23 @@ export const test = base.extend({
           `Er fejlen bevidst fremprovokeret af specen, så undtag den SMALT:\n` +
           `  test.use({ allowedPageErrors: [/…/] });`,
       );
+    },
+    { auto: true },
+  ],
+
+  /**
+   * Auto-fixture: mocken svarer paa alt, databasen goer ikke. Beder en side om et felt,
+   * klienten ikke maa laese (scripts/lint-race-read-access.mjs), er den tom hos spilleren.
+   */
+  czReadAccessGuard: [
+    async ({ page }, use) => {
+      const closed = new Set();
+      page.on("request", (request) => {
+        if (!request.url().includes("/rest/v1/") || !["GET", "HEAD"].includes(request.method())) return;
+        for (const what of closedInRequest(request.url())) closed.add(what);
+      });
+      await use();
+      expect([...closed], "siden laeser noget, databasen afviser").toEqual([]);
     },
     { auto: true },
   ],

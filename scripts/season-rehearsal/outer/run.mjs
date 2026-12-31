@@ -133,7 +133,8 @@ export function casesOf(run, plan) {
     return { prepare: validateSteps(plan.cases.P0.slice(0, shared)), cases: [['P0', steps], ['P0', steps]], reset: true };
   }
   const names = Object.hasOwn(GROUPS, run) ? GROUPS[run] : [run];
-  let { prepare } = plan;
+  // A case that does not begin at the cutover brings its own preparation.
+  let prepare = plan.prepares?.[run] ?? plan.prepare;
   let stepsOf = (name) => plan.cases[name];
   if (run === SWITCHED_ON) {
     // Before the first snapshot, so the switches are on in every state a case can begin from.

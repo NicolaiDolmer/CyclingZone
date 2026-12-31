@@ -11,6 +11,7 @@
 // reglerne (hvem må hvad, låst etape, udgået rytter) kommer færdige fra værten.
 import { useRef, useState, type ReactNode } from "react";
 import { useTableFit } from "./useTableFit.ts";
+import { RoleNoteMark9993, RoleWithNote9993 } from "./RoleNote9993.tsx";
 import { RiderLink } from "../race/stagePageV2/ui.ts";
 import { Flag as FlagJs } from "../Flag.jsx";
 import { SENTENCE_CASE } from "../ui/sentenceCase.ts";
@@ -65,16 +66,26 @@ export interface TacticsRiderRow {
   routeMatch: number | null;
   timeLimitMark: ReactNode | null;
   today: string;
+  /** Ordrer uden for rutedelene i ord: angrebet (#7884) og "Hvis kaptajnen er sat" (#5574). `today` har dem med; telefonens liste viser dem for sig. */
+  orderNotes?: string[];
   effort: ReactNode;
   effortMobile: ReactNode;
   /** #8386: indsatsen uden opgavetekst til telefonlistens linje (ellers effort). */
   effortPhone?: ReactNode;
   /** Ordrer pr. rutedel (etapeplanen), eller null. */
   parts: TacticsPartCell[] | null;
+  /** #5574: "Hvis kaptajnen er sat" (kun hjælpere, kun når løbet har reglen). Udeladt = som i dag. */
+  ifCaptain?: { label: string; control: ReactNode } | null;
+  /** #7884: feltet "Angreb": computerens menu (med prisen ved navnet) og telefonens felt med eget navn. Udeladt = som i dag. */
+  attack?: { label: string; price: string | null; menu: ReactNode; field: ReactNode } | null;
   /** "Extra orders"-chips, eller null. */
   extra: ReactNode | null;
   /** "Hvis han bliver sat: Grupetto" o.l., eller null. */
   note: string | null;
+  /** #9993: rollen har skiftet hans opgave (allerede oversat). Ligger oven på rækken og flytter intet. */
+  roleNote?: string | null;
+  /** Etapen, rollen gælder: et etapeskift må ikke åbne noten. */
+  roleStage?: number | null;
   /**
    * #8458: én advarende linje (allerede oversat), fx "Kør roligt i mål" til kaptajnen. Ingen blokering.
    * Udeladt/null = ingen linje.
@@ -221,14 +232,28 @@ function SortTh({ label, sortKey, sort, onSort, right = false }: { label: string
 function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTableProps["words"] }) {
   // #7417: på en trykskærm er knappen ved navnet 44 px høj; de andre navne fylder det samme, så menuerne flugter.
   const label = `text-2xs text-cz-3 ${row.parts?.some((part) => part.heading) ? "[@media(pointer:coarse)]:flex [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:items-center" : ""}`;
+  // #7884: et felt mere på linjen. Med lidt mindre luft bliver "Ekstra ordrer" stående på en 1366 px skærm.
+  const gap = row.attack ? "gap-x-2.5" : "gap-x-4";
   return (
-    <div data-tactics-orders={row.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-1.5 py-2 text-xs">
+    <div data-tactics-orders={row.id} className={"flex flex-wrap items-start gap-y-2 px-1.5 py-2 text-xs " + gap}>
       {row.parts?.map((part, index) => ( // Nøglen er pladsen: navnet skifter, når spilleren vælger et andet sted (#7417).
         <div key={index} className="flex min-w-0 flex-col gap-1">
           {part.heading ?? <span className={label}>{part.label}</span>}
           {part.control}
         </div>
       ))}
+      {row.ifCaptain && ( // #5574
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className={label}>{row.ifCaptain.label}</span>
+          {row.ifCaptain.control}
+        </div>
+      )}
+      {row.attack && ( // #7884: mindst så bredt som uden et valg, så knapperne ved siden af ikke glider
+        <div className="flex min-w-37 flex-col gap-1">
+          <span className={label}>{row.attack.label}{row.attack.price && <b aria-hidden="true" className="ms-1.5 text-xs font-semibold leading-none text-cz-danger">{row.attack.price}</b>}</span>
+          {row.attack.menu}
+        </div>
+      )}
       {row.steps && (
         <div className="flex min-w-0 flex-col gap-1">
           <span className={label}>{words.steps}</span>
@@ -291,7 +316,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
               return [
                 <tr key={row.id} data-tactics-rider={row.id} className={shown || row.warning ? "" : "border-b border-cz-border"}>
                   <td className={`${TD} ${LONG_WORDS} max-w-[200px] font-medium`}><Name row={row} /></td>
-                  <td className={`${TD} ${TWO_LINES} ${LONG_WORDS}`}>{row.roleButton}</td>
+                  <td className={`${TD} ${TWO_LINES} ${LONG_WORDS}`}><RoleWithNote9993 text={row.roleNote} role={row.roleLabel} stage={row.roleStage}>{row.roleButton}</RoleWithNote9993></td>
                   <td className={`${TD} text-right`}><NumPlate value={row.rating} /></td>
                   <td className={`${TD} text-right`}><NumPlate value={row.form} /></td>
                   <td className={`${TD} text-right`}>
@@ -364,7 +389,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                       <span className="min-w-0 break-words">{row.name || "—"}</span>
                     </span>
                     <span className="text-2xs text-cz-3">
-                      {row.roleLabel}{row.dayLoad ? " · " : ""}{row.dayLoad && <DayLoadCell load={row.dayLoad} label={words.dayLoad} />}
+                      {row.roleLabel}{row.roleNote && <> <RoleNoteMark9993 text={row.roleNote} /></>}{row.dayLoad ? " · " : ""}{row.dayLoad && <DayLoadCell load={row.dayLoad} label={words.dayLoad} />}
                     </span>
                   </span>
                   {row.parts?.length
@@ -376,7 +401,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     <p className="m-0 font-data text-2xs tabular-nums text-cz-2">{words.numbers(row)}</p>
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="min-w-0 flex-1">{row.effortMobile}</div>
-                      {row.roleButton}
+                      <RoleWithNote9993 text={row.roleNote} role={row.roleLabel} stage={row.roleStage}>{row.roleButton}</RoleWithNote9993>
                       <LockButton lock={row.lock} />
                     </div>
                     {row.rolePicker}
@@ -387,6 +412,13 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                         <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]]:justify-center">{part.control}</div>
                       </div>
                     ))}
+                    {row.ifCaptain && ( // #5574
+                      <div className="flex flex-col gap-1">
+                        <span className="text-2xs text-cz-3">{row.ifCaptain.label}</span>
+                        <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]]:justify-center">{row.ifCaptain.control}</div>
+                      </div>
+                    )}
+                    {row.attack?.field}
                     {row.steps && (
                       <div className="flex flex-col gap-1">
                         <span className="text-2xs text-cz-3">{words.steps}</span>

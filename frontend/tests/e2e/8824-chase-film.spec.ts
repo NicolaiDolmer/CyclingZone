@@ -189,6 +189,8 @@ test("#8824 and #6350: on the group's own time a turn waits until the helpers ha
   await slider.fill("53");
   await expect(chase).toHaveCount(1);
   await expect(chase).toContainText("North, Sorel");
+  await chase.getByRole("button").click();
+  await expect(page.locator('li[aria-current="true"]'), "the group the turn is about is marked in the list").toHaveCount(1);
   await slider.fill("51");
   await expect(chase).toHaveCount(0);
 });

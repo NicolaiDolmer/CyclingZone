@@ -2,7 +2,7 @@
 // Værten ejer tilstanden og reglerne; her omsættes de til rækker og kontroller, og
 // teksterne kommer fra "tactics"-namespacet (hentes først med panelet, #8298).
 import { useTranslation } from "react-i18next";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useV6TacticsSummary } from "../race/v6/v6TacticsSaved.ts";
 import TacticsRiderTable, { type TacticsRiderRow } from "./TacticsRiderTable.tsx";
 import { ExtraChip, LevelSegmented, PartPicker, RoleButton } from "./TacticsControls.tsx";
@@ -14,10 +14,14 @@ import type { DayLoad, EffortLevel, PartTaskChoice, RoutePartLabel, TodayLine } 
 import { QUICK_TASK, type QuickEffort } from "./quickEffort8356.ts";
 import { taskChoiceKey, type StagePlanRole, type StagePlanTask, type StagePlanTaskChoice } from "../race/StagePlanModel.ts";
 import { taskCostWord, type TaskCostWord } from "../race/tacticsReady7864.ts";
-import { LongAttackPanel7884, LongAttackSheet7884, type LongAttackOption7884 } from "./LongAttackPicker7884.tsx"; // #8828
+import { AttackField7884, AttackMenu7884, type AttackPickerProps } from "./AttackPicker7884.tsx"; // #7884
 import WhenPicker7417 from "./WhenPicker7417.tsx"; // #7417
 import type { WhenOption } from "./chooseWhen7417.ts"; // #7417
-import { valleyWord7884, type AttackPlace7884 } from "./longAttack7884Model.ts"; // #8828
+import type { UndoState } from "./UndoControl.tsx"; // #8419
+import { FOLLOW_PLAN, OWN_RACE } from "./ifCaptainDropped5574.ts"; // #5574
+import type { AttackPlace7884 } from "./longAttack7884Model.ts"; // #8828
+import { ATTACK_START } from "./attackFromStart7884.ts"; // #7884
+import { ATTACK_OLD, ATTACK_REMOVE, ATTACK_SELF, ATTACK_STAY } from "./stayInBunch7884.ts"; // #7884
 
 type TFn = { (key: string): string; (key: string, opts: Record<string, unknown>): string };
 
@@ -43,6 +47,8 @@ export interface BoardRider {
   level: EffortLevel | null;
   levelEditable: boolean;
   quickEffort?: { role: StagePlanRole; value: QuickEffort | null; errors: Record<string, string | null> };
+  /** #8419: hvad et nyt tryk på hans valg gør. Null = intet valg at fjerne. */
+  again?: "own" | "team" | "role" | "normal" | null;
   /** Låst etape / udgået: teksten i stedet for vælgeren. */
   levelText: string | null;
   parts: Array<{ choice: StagePlanTaskChoice; options: Array<Pick<PartTaskChoice, "choice" | "error">>; editable: boolean }> | null;
@@ -54,8 +60,15 @@ export interface BoardRider {
   dropped: StagePlanTask | null;
   /** "No plan yet. He rides on his role." (allerede oversat), eller null. */
   noPlanNote: string | null;
+  /** #9993: rollen har skiftet hans opgave (allerede oversat). Ses på rækken, også når ordrerne er lukkede. */
+  roleNote?: string | null;
+  roleStage?: number | null;
   /** #8458: spilleren har selv givet kaptajnen/co-kaptajnen "Kør roligt i mål" (rideInWarning). */
   rideInWarning?: boolean;
+  /** #5574: "Hvis kaptajnen er sat". Udeladt/null = intet felt (ikke en hjælper, eller løbet har ikke reglen). */
+  ifCaptain?: { own: boolean; editable: boolean; noLeader?: boolean } | null;
+  /** #5574: han havde valget, men løbet har ikke reglen. */
+  ownRaceOff?: boolean;
   steps: { steps: string[]; value: string; labelFor: (s: string) => string; blocked: (s: string) => string | null; editable: boolean } | null;
   extras: Array<{ key: "tryBreak" | "sprintTrain"; on: boolean; disabled: boolean; reason: string | null }>;
   lock: { on: boolean; disabled: boolean } | null;
@@ -63,16 +76,25 @@ export interface BoardRider {
   /** Rytteren har sit eget valg: "Follow team plan" i ordrerne sender ham tilbage. */
   canFollowTeam: boolean;
   /**
-   * #8828 (kun naar loebet tager imod stederne): "Angrib paa <sted>". `value` er stedets noegle i planen,
-   * `blocked` de steder der ikke kan ligge i rytterens plan (kronologien). Udeladt = intet valg.
+   * #7884: feltet "Angreb". `value` er et steds nøgle eller ATTACK_START/SELF/STAY/OLD. `start`: rollen må angribe fra start. `self`: rytteren kan finde på at
+   * angribe selv på etapen, så han kan bedes om at blive i feltet. `places` er tom, når løbet ikke tager imod steder.
+   * `blocked` kan ikke ligge i planens rækkefølge. `old`: angrebet i planen, der ikke ligger ved et sted. Null = intet felt.
    */
-  attack?: { value: string | null; places: AttackPlace7884[]; blocked: ReadonlySet<string>; editable: boolean } | null;
+  attack?: { value: string; /** En gammel plan angriber både fra start og her. */ later?: string | null; self: boolean; start: { blocked: boolean; error: string | null } | null; places: AttackPlace7884[]; blocked: ReadonlySet<string>; old: BoardToday | null; editable: boolean } | null;
+  /** #7884: han skulle blive i feltet, men løbet har ikke reglen. */
+  stayOff?: boolean;
 }
 
 export interface TacticsBoardV6cProps {
   riders: BoardRider[];
   partLabels: RoutePartLabel[];
   allOrders: boolean;
+  /** #8419: holdet har ingen holdplan på etapen, så rytterne kører efter deres rolle. */
+  followsRole?: boolean;
+  /** #8419: "sæt alle tilbage" ved telefonens sortering (på computer står den i panelets hoved). */
+  reset?: UndoState | null;
+  /** Et ubesvaret spørgsmål om kaptajnen, der er flyttet hertil: telefonen åbner rytterens ark. */
+  question?: { riderId: string } | null;
   /** #8298 pkt. 28: hvor mange ryttere der kører assistentens plan (hero'ens linje på løbssiden v6). */
   summary: { stage: number; assistant: number } | null;
   /** Opgavens navn (races: stagePlan.task.*). */
@@ -92,34 +114,22 @@ export interface TacticsBoardV6cProps {
   onExtra: (id: string, key: "tryBreak" | "sprintTrain") => void;
   onLock: (id: string) => void;
   onFollowTeam: (id: string) => void;
-  /** #8828: "Angrib paa" et sted (noeglen), eller null = intet angreb. */
-  onAttack?: (id: string, place: string | null) => void;
+  /** #5574: true = "Kør dit eget løb", false = "Følg planen". */
+  onIfCaptain?: (id: string, own: boolean) => void;
+  /** #7884: et steds nøgle, ATTACK_STAY, eller ATTACK_SELF = intet valg. */
+  onAttack?: (id: string, choice: string) => void;
 }
 
 const QUICK_STEPS = ["save", "normal", "protect"] as const;
 const quickEffortFor = (step: string): QuickEffort => step === "save" ? "easy" : step === "protect" ? "hard" : "normal";
 
-export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onWhen, onStep, onExtra, onLock, onFollowTeam, onAttack }: TacticsBoardV6cProps) {
+export default function TacticsBoardV6c({ riders, partLabels, allOrders, followsRole = false, reset = null, question = null, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onWhen, onStep, onExtra, onLock, onFollowTeam, onIfCaptain, onAttack }: TacticsBoardV6cProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
-  // #8828: hvilken rytters "Angrib paa"-valg der er aabent, og paa hvilken flade (panel paa computer, ark paa telefon).
-  const [attackOpen, setAttackOpen] = useState<{ id: string; surface: "desktop" | "phone" } | null>(null);
   const placeTitle = (place: AttackPlace7884): string => {
     const l = place.label;
-    if (l.key === "finale") return t("attack7884.finale");
+    if (l.key === "finale") return t("orders.lastTen");
     const base = l.key === "climb" ? l.name : t("attack7884.unnamed", { category: l.category, km: l.km });
     return l.summit_finish ? t("attack7884.summit", { name: base }) : base;
-  };
-  const placeFacts = (place: AttackPlace7884): string => {
-    const f = place.facts;
-    if (place.kind === "finale") return t("attack7884.factFinale", { km: f.foot_km });
-    const parts: string[] = [];
-    if (f.category) parts.push(f.category === "HC" ? "HC" : t("attack7884.factCategory", { category: f.category }));
-    parts.push(t("attack7884.factFoot", { km: f.foot_km }));
-    if (f.climbs_after > 0) parts.push(t(f.climbs_after === 1 ? "attack7884.factClimbAfter" : "attack7884.factClimbsAfter", { count: f.climbs_after }));
-    if (f.summit_finish) parts.push(t("attack7884.factSummit"));
-    const valley = valleyWord7884(f);
-    if (valley) parts.push(t(valley === "longValley" ? "attack7884.factLongValley" : "attack7884.factValley"));
-    return parts.join(" · ");
   };
   const attackPrice = costLabel(taskCostWord("attack"));
   const report = useV6TacticsSummary();
@@ -135,8 +145,9 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
     return t(`orders.${label.key}`);
   };
   const labels = partLabels.map(partLabel);
-  const todayText = (today: BoardToday): string => {
+  const todayText = (today: BoardToday, places: readonly AttackPlace7884[] = []): string => {
     switch (today.key) {
+      case "attackPlace": { const place = places.find((p) => p.key === today.place); return place ? t("attack7884.today", { place: placeTitle(place) }) : t("short.attack"); }
       case "abandoned": return today.text;
       case "effort": return t(`today.effort.${today.effort}`);
       case "attack": return t("today.attack", { climb: today.climb });
@@ -148,53 +159,47 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
     }
   };
 
-  // #8828: "Angrib paa <sted>" (wireframet): chippen med prisordet aabner valget; uden sted staar "Intet angreb".
-  const attackPlaceOf = (r: BoardRider): AttackPlace7884 | null => (r.attack?.value ? r.attack.places.find((p) => p.key === r.attack!.value) ?? null : null);
-  const attackChip = (r: BoardRider, surface: "desktop" | "phone"): ReactNode => {
-    if (!r.attack || !onAttack) return null;
+  // #7884: feltet "Angreb", ens på telefon og computer.
+  const attackPlaceOf = (r: BoardRider): AttackPlace7884 | null => r.attack?.places.find((p) => p.key === r.attack!.value) ?? null;
+  const stayToday = (r: BoardRider): string | null => (r.attack?.value === ATTACK_STAY ? t("attack7884.stayToday") : null);
+  const attackToday = (r: BoardRider): string | null => {
     const place = attackPlaceOf(r);
-    return (
-      <span className="inline-flex items-center gap-1.5" key={`attack-${surface}`}>
-        <button
-          type="button"
-          data-testid="long-attack-chip"
-          aria-haspopup="dialog"
-          aria-expanded={attackOpen?.id === r.id && attackOpen.surface === surface}
-          disabled={!r.attack.editable}
-          onClick={() => setAttackOpen(attackOpen?.id === r.id && attackOpen.surface === surface ? null : { id: r.id, surface })}
-          className={`inline-flex h-7 items-center whitespace-nowrap rounded-cz border px-2 text-xs transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 [@media(max-width:640px),(pointer:coarse)]:h-11 ${
-            place ? "border-cz-border-strong bg-cz-card font-medium text-cz-1 hover:bg-cz-subtle" : "border-cz-border bg-cz-card text-cz-3 hover:bg-cz-subtle"
-          }`}
-        >
-          {place ? t("attack7884.chip", { place: placeTitle(place) }) : t("attack7884.none")}
-        </button>
-        {place && <span className="whitespace-nowrap text-xs font-semibold text-cz-danger">{attackPrice}</span>}
-      </span>
-    );
+    if (place) return place.kind === "finale" ? t("today.attackFinale") : t("attack7884.today", { place: placeTitle(place) });
+    return stayToday(r);
   };
-  const openRider = attackOpen ? riders.find((r) => r.id === attackOpen.id && r.attack) ?? null : null;
-  const pickerProps = openRider && openRider.attack && onAttack ? {
-    title: t("attack7884.title"),
-    subtitle: t("attack7884.subtitle", { name: openRider.name || "—", role: openRider.roleLabel }),
-    options: openRider.attack.places.map((p): LongAttackOption7884 => ({ key: p.key, title: placeTitle(p), facts: placeFacts(p), blocked: openRider.attack!.blocked.has(p.key) ? t("attack7884.blocked") : null })),
-    value: openRider.attack.value,
-    noneLabel: t("attack7884.none"),
-    price: attackPrice,
-    rule: "",
-    chooseLabel: (title: string) => (title ? t("attack7884.choose", { place: title }) : t("attack7884.chooseNone")),
-    removeLabel: t("attack7884.remove"),
-    closeLabel: t("attack7884.close"),
-    disabled: !openRider.attack.editable,
-    onPick: (key: string | null) => onAttack(openRider.id, key),
-    onClose: () => setAttackOpen(null),
-  } : null;
+  const attackField = (r: BoardRider): AttackPickerProps | null => {
+    const a = r.attack;
+    if (!a || !onAttack) return null;
+    const place = attackPlaceOf(r), stay = a.value === ATTACK_STAY, start = a.value === ATTACK_START;
+    const self = t(a.self ? "attack7884.self" : "attack7884.none");
+    const placeLabel = (p: AttackPlace7884) => (p.kind === "finale" ? placeTitle(p) : t("attack7884.from", { place: placeTitle(p), km: p.facts.foot_km }));
+    // To angreb i en gammel plan: feltet nævner begge, og sætningen om ét forsøg står der ikke.
+    const later = a.later ? a.places.find((p) => p.key === a.later) ?? null : null;
+    const first = later && place && place.key !== later.key ? place : null; // to steder; ellers er det første fra start
+    const both = later ? [first ? placeTitle(first) : t("attack7884.start"), placeTitle(later)].join(" · ") : null;
+    const label = later ? [first ? placeLabel(first) : t("attack7884.start"), placeLabel(later)].join(" · ") : place ? placeLabel(place)
+      : start ? t("attack7884.start") : stay ? t("attack7884.stay") : a.value === ATTACK_OLD && a.old ? todayText(a.old) : self;
+    return {
+      label: t("attack7884.label"),
+      name: r.name || "—",
+      chosen: { key: a.value, also: later ? (first || start ? later.key : ATTACK_START) : null, label, short: both ?? (place ? placeTitle(place) : label), price: place || start || a.value === ATTACK_OLD ? attackPrice : null, note: place && !later ? t("attack7884.rule") : first ? null : start || later ? t("attack7884.startNote") : stay ? `${t("attack7884.stayNote")}.` : null, cleared: a.value === ATTACK_SELF },
+      top: [...(a.value === ATTACK_OLD ? [{ key: ATTACK_OLD, label, sub: null }] : []), { key: a.self || a.value === ATTACK_SELF ? ATTACK_SELF : ATTACK_REMOVE, label: self, sub: a.self ? t("attack7884.selfNote") : null }, ...(a.self ? [{ key: ATTACK_STAY, label: t("attack7884.stay"), sub: t("attack7884.stayNote") }] : [])],
+      places: [...(a.start ? [{ key: ATTACK_START, label: t("attack7884.start"), sub: t("attack7884.startNote"), category: null, km: t("when7417.km", { km: 0 }), reason: !a.start.blocked ? null : a.start.error ? choiceReason(a.start.error) : t("attack7884.blocked") }] : []), ...a.places.map((p) => ({ key: p.key, label: placeTitle(p), category: p.facts.category ?? null, km: t(p.kind === "finale" ? "when7417.km" : "attack7884.factFoot", { km: p.facts.foot_km }), reason: a.blocked.has(p.key) ? t("attack7884.blocked") : null }))],
+      placesLabel: t("attack7884.fromPlace"),
+      price: attackPrice,
+      rule: later ? null : t("attack7884.rule"),
+      removeLabel: t("attack7884.remove", { choice: label }),
+      editable: a.editable,
+      clearKey: ATTACK_REMOVE,
+      onPick: (key) => onAttack(r.id, key),
+    };
+  };
 
-  const extraFor = (r: BoardRider, surface: "desktop" | "phone"): ReactNode => (r.extras.length || r.canFollowTeam || r.attack ? (
+  const extraFor = (r: BoardRider): ReactNode => (r.extras.length || r.canFollowTeam ? (
     <>
-      {attackChip(r, surface)}
       {r.canFollowTeam && (
         <button type="button" onClick={() => onFollowTeam(r.id)} className="inline-flex h-7 items-center whitespace-nowrap rounded-cz border border-cz-border bg-cz-card px-2 text-xs font-medium text-cz-1 hover:bg-cz-subtle [@media(max-width:640px),(pointer:coarse)]:h-11">
-          {t("orders.followTeam")}
+          {t(followsRole ? "orders.followRole" : "orders.followTeam")}
         </button>
       )}
       {r.extras.map((x) => (
@@ -202,7 +207,6 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       ))}
     </>
   ) : null);
-  const phoneExtra = (_desktop: ReactNode, r: BoardRider): ReactNode => extraFor(r, "phone");
 
   const rows: TacticsRiderRow[] = riders.map((r) => {
     const quick = r.quickEffort;
@@ -226,6 +230,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
           disabled={!r.levelEditable}
           onPick={(step) => onQuickEffort(r.id, quickEffortFor(step))}
           fill={fill}
+          again={r.again ? t(`undo.again.${r.again}`) : null}
         />
       ) : (
         <LevelSegmented
@@ -235,8 +240,10 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
           disabled={!r.levelEditable}
           onPick={(l) => onLevel(r.id, l)}
           fill={fill}
+          again={r.again ? t(`undo.again.${r.again}`) : null}
         />
       ));
+    const attack = attackField(r);
     return {
       id: r.id,
       name: r.name,
@@ -251,10 +258,12 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       fatigue: r.fatigue,
       routeMatch: r.routeMatch,
       timeLimitMark: r.timeLimitMark,
-      today: [...r.today.map(todayText), ...(attackPlaceOf(r) ? [t("attack7884.today", { place: placeTitle(attackPlaceOf(r)!) })] : [])].join(" · "), // #8828
+      today: [...r.today.map((x) => todayText(x, r.attack?.places)), stayToday(r), r.ifCaptain?.own ? t("ifCaptain5574.today") : null].filter(Boolean).join(" · "), // #7884, #5574
+      orderNotes: [attackPlaceOf(r)?.kind === "finale" ? null : attackToday(r), // et angreb på de sidste 10 km står i sin kolonne
+         r.ifCaptain?.own ? t("ifCaptain5574.today") : null].filter((x) => x !== null),
       effort: level(false),
       effortMobile: level(true),
-      effortPhone: r.abandoned ? <span className="text-xs text-cz-2">{r.today.map(todayText).join(" · ")}</span> : level(false, true), // #8386: telefonlisten viser kun Easy, Normal, Hard; opgaveteksten staar i arket
+      effortPhone: r.abandoned ? <span className="text-xs text-cz-2">{r.today.map((x) => todayText(x)).join(" · ")}</span> : level(false, true), // #8386: telefonlisten viser kun Easy, Normal, Hard; opgaveteksten staar i arket
       parts: r.parts?.map((part, index) => {
         const opt = ({ choice, error }: Pick<PartTaskChoice, "choice" | "error">) => ({
           value: taskChoiceKey(choice),
@@ -295,9 +304,26 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
           ),
         };
       }) ?? null,
-      extra: extraFor(r, "desktop"),
+      // #5574: samme vælger som rutedelene. "Følg planen" har ingen egen pris; eget løb koster det samme som at køre for resultatet.
+      ifCaptain: r.ifCaptain ? {
+        label: t("ifCaptain5574.label"),
+        control: (
+          <PartPicker
+            value={r.ifCaptain.own ? { value: OWN_RACE, label: t("ifCaptain5574.own"), cost: taskCostWord("ride_for_result") } : { value: FOLLOW_PLAN, label: t("ifCaptain5574.follow"), cost: null }}
+            options={r.ifCaptain.editable ? [{ value: FOLLOW_PLAN, label: t("ifCaptain5574.follow"), cost: null }, { value: OWN_RACE, label: t("ifCaptain5574.own"), cost: taskCostWord("ride_for_result") }] : []}
+            costLabel={costLabel}
+            ariaLabel={`${t("ifCaptain5574.label")}: ${r.name || "—"}`}
+            disabled={!r.ifCaptain.editable}
+            onPick={(choice) => onIfCaptain?.(r.id, choice === OWN_RACE)}
+          />
+        ),
+      } : null,
+      attack: attack ? { label: attack.label, price: attack.chosen.price, menu: <AttackMenu7884 {...attack} />, field: <AttackField7884 {...attack} /> } : null,
+      extra: extraFor(r),
       note: r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null),
-      warning: r.rideInWarning ? t("rideInCaptainWarning") : null, // #8458
+      roleNote: r.roleNote ?? null, // #9993
+      roleStage: r.roleStage ?? null,
+      warning: r.rideInWarning ? t("rideInCaptainWarning") : r.ownRaceOff ? t("ifCaptain5574.off") : r.stayOff ? t("attack7884.stayOff") : r.ifCaptain?.own && r.ifCaptain.noLeader ? t("ifCaptain5574.noLeader") : null, // #8458, #5574
       steps: r.steps ? (
         <EffortSegmented
           label={`${t("orders.steps")}: ${r.name || "—"}`}
@@ -324,11 +350,9 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
   return (
     <>
     <div className="@min-[58.5rem]/tactics:hidden">
-      <TacticsPhoneBoard rows={rows.map((row, i) => ({ row: riders[i]?.attack ? { ...row, extra: phoneExtra(row.extra, riders[i]) } : row, role: riders[i]?.role ?? null }))} partLabels={labels} allOrders={allOrders} />
-      {pickerProps && attackOpen?.surface === "phone" && <LongAttackSheet7884 key={openRider!.id} {...pickerProps} rule={t("attack7884.ruleShort")} />}
+      <TacticsPhoneBoard rows={rows.map((row, i) => ({ row, role: riders[i]?.role ?? null }))} partLabels={labels} allOrders={allOrders} reset={reset} question={question} />
     </div>
-    <div className={`hidden @min-[58.5rem]/tactics:block ${pickerProps && attackOpen?.surface === "desktop" ? "@min-[80rem]/tactics:grid @min-[80rem]/tactics:grid-cols-[minmax(0,1fr)_26.25rem] @min-[80rem]/tactics:items-start @min-[80rem]/tactics:gap-4" : ""}`}>
-    <div className="min-w-0">
+    <div className="hidden @min-[58.5rem]/tactics:block">
     <TacticsRiderTable
       rows={rows}
       allOrders={allOrders}
@@ -346,10 +370,6 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
         numbers: (row) => t("mobile.numbers", { rating: row.rating ?? "—", form: row.form ?? "—", match: row.routeMatch ?? "—", fatigue: row.fatigue ?? "—" }),
       }}
     />
-    </div>
-    {pickerProps && attackOpen?.surface === "desktop" && (
-      <div className="mt-4 @min-[80rem]/tactics:mt-0"><LongAttackPanel7884 key={openRider!.id} {...pickerProps} rule={t("attack7884.rule")} /></div>
-    )}
     </div>
     </>
   );

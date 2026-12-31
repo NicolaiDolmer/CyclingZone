@@ -80,6 +80,12 @@
     "nothingAfter": "No other task can follow this one.",
     "tryBreak": "Try the break",
     "sprintTrain": "Lead-out",
+    "rolePlan": "His old task doesn't fit this role. He gets the role's suggested plan.",
+    "rolePlanStages": "His old task doesn't fit this role. He gets the role's suggested plan. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
+    "roleBreakOff": "His breakaway order doesn't fit the role and is switched off.",
+    "roleBreakOffStages": "His breakaway order doesn't fit the role and is switched off. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
+    "roleLeadoutOff": "His lead-out order doesn't fit the role and is switched off.",
+    "roleLeadoutOffStages": "His lead-out order doesn't fit the role and is switched off. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
     "notForRole": "Not for this role.",
     "noSprintCaptain": "No rider has the Sprinter role.",
     "trainAfterBreak": "A rider in the break can't lead out the sprint.",
@@ -87,7 +93,8 @@
     "quickInvalidPlan": "This choice would make the stage plan invalid.",
     "trainSelf": "He is the sprinter.",
     "noRoadOrders": "No road orders in a time trial.",
-    "followTeam": "Follow team plan"
+    "followTeam": "Follow team plan",
+    "followRole": "Follow his role"
   },
   "short": {
     "stay_sheltered": "Sheltered",
@@ -144,7 +151,9 @@
     "sort": "Click a column to sort. A locked rider keeps his plan when you change the team plan."
   },
   "footer": {
-    "notSavedLine": "If you do nothing, they ride exactly this"
+    "notSavedLine": "If you do nothing, they ride exactly this",
+    "lastSavedLine": "If you do nothing, they ride your last saved tactics",
+    "byRoleLine": "If you do nothing, they ride by their roles"
   },
   "rideInCaptainWarning": "He eases off in the finale and can lose time in the overall.",
   "hero": {
@@ -169,29 +178,40 @@
     "unsavedNote": "Nothing is lost when you switch stage."
   },
   "attack7884": {
-    "title": "Attack on",
-    "subtitle": "{name} · {role}",
-    "chip": "Attack on {place}",
+    "label": "Attack",
     "none": "No attack",
+    "self": "The rider decides",
+    "selfNote": "Only late in the stage, when the strength and the chance are there",
+    "stay": "Stay in the bunch",
+    "stayNote": "The rider doesn't attack on his own",
+    "stayToday": "Stays in the bunch",
+    "stayOff": "\"Stay in the bunch\" does not apply in this race.",
+    "fromPlace": "Attack from a set place",
+    "start": "From the start",
+    "startNote": "Goes all out from km 0. Doesn't go for the morning break.",
+    "from": "{place}, from km {km}",
     "today": "Attacks on {place}",
-    "finale": "Finale",
-    "unnamed": "Cat. {category} at km {km}",
+    "unnamed": "Category {category} at km {km}",
     "summit": "{name} (finish)",
-    "factCategory": "Cat. {category}",
     "factFoot": "foot km {km}",
-    "factClimbAfter": "{count} climb after",
-    "factClimbsAfter": "{count} climbs after",
-    "factSummit": "summit finish",
-    "factValley": "valley after",
-    "factLongValley": "long valley after",
-    "factFinale": "Last 10 km · from km {km}",
-    "rule": "One attempt. If he is caught, his strength is spent and the rest of the plan applies.",
-    "ruleShort": "One attempt. If he is caught, his strength is spent.",
-    "choose": "Choose {place}",
-    "chooseNone": "Choose a climb",
-    "remove": "Remove the attack",
-    "close": "Close",
-    "blocked": "Does not fit the order of his plan on this stage"
+    "rule": "One attempt. If he is caught, he rides on with the strength he has left.",
+    "remove": "Remove: {choice}",
+    "blocked": "Does not fit the order of his plan on this stage",
+    "moved": "When you save, his attack starts at the foot of the climb instead of at the top.",
+    "gone": "When you save, he loses his old attack from the top of a climb. Pick a new place for it.",
+    "movedStages": "When you save, his attack starts at the foot of the climb instead of at the top. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
+    "goneStages": "When you save, he loses his old attack from the top of a climb. Pick a new place for it. {count, plural, one {Stage {stages}} other {Stages {stages}}}.",
+    "rolePlan": "His old task doesn't fit this role. He gets the role's suggested plan and keeps his attack.",
+    "rolePlanStages": "His old task doesn't fit this role. He gets the role's suggested plan and keeps his attack. {count, plural, one {Stage {stages}} other {Stages {stages}}}."
+  },
+  "ifCaptain5574": {
+    "label": "If the captain is dropped",
+    "follow": "Follow the plan",
+    "own": "Ride your own race",
+    "today": "Own race if the captain is dropped",
+    "allAlone": "Every domestique rides their own race if the captain is dropped. The captain will then be alone.",
+    "off": "\"If the captain is dropped\" does not apply in this race.",
+    "noLeader": "The team has neither a captain nor a Sprinter on this stage, so the choice makes no difference."
   },
   "when7417": {
     "button": "Choose when",
@@ -200,5 +220,42 @@
     "category": "Category {category}",
     "km": "km {km}",
     "noRoom": "That would drop the task in between."
+  },
+  "undo": {
+    "all": {
+      "team": "Set all back to the team plan",
+      "role": "Set all back to their role",
+      "mixed": "Clear all choices",
+      "normal": "Set all to Normal"
+    },
+    "allShort": {
+      "team": "Set all back to the team plan",
+      "role": "Set all back to their role",
+      "mixed": "Clear all choices",
+      "normal": "Set all to Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# rider set back to the team plan} other {# riders set back to the team plan}}",
+      "role": "{count, plural, one {# rider set back to his role} other {# riders set back to their role}}",
+      "mixed": "{count, plural, one {Choice cleared for # rider} other {Choices cleared for # riders}}",
+      "normal": "{count, plural, one {# rider set to Normal} other {# riders set to Normal}}"
+    },
+    "doneShort": "{count} set back",
+    "kept": "{count, plural, one {# has own orders} other {# have own orders}}",
+    "keptShort": "{count, plural, one {# has own orders} other {# have own orders}}",
+    "scopeMany": "{count} stages",
+    "discardedMany": "Discarded: {count} stages",
+    "undo": "Undo",
+    "discard": "Discard",
+    "discardTactics": "Discard tactics",
+    "discarded": "{count, plural, one {Discarded: stage {stages}} other {Discarded: stages {stages}}}",
+    "discardedOneDay": "Tactics discarded",
+    "again": {
+      "own": "Press again to get his own orders back",
+      "team": "Press again to follow the team plan",
+      "role": "Press again to ride on his role",
+      "normal": "Press again to go to Normal"
+    },
+    "scope": "{count, plural, one {Stage {stages}} other {Stages {stages}}}"
   }
 }

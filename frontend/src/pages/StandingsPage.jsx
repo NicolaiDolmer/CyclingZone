@@ -522,8 +522,9 @@ export default function StandingsPage() {
     if (canPromote) poolRows.slice(0, PROMOTE_N).forEach(s => promoteIds.add(s.team_id));
     if (canRelegate) poolRows.slice(-RELEGATE_N).forEach(s => relegateIds.add(s.team_id));
   });
-  const isPromotionRow = (s) => promoteIds.has(s.team_id) && canPromote;
-  const isRelegationRow = (s) => relegateIds.has(s.team_id) && canRelegate;
+  const showStandingsMarks = lens === LENS_STANDINGS;
+  const isPromotionRow = (s) => showStandingsMarks && promoteIds.has(s.team_id) && canPromote;
+  const isRelegationRow = (s) => showStandingsMarks && relegateIds.has(s.team_id) && canRelegate;
 
   // #1760: nedryknings-destinationen (tieren under) kan være dormant — Div4-puljer åbnes
   // per pulje når en Div3-pulje er all-real (#1152), så Div3 relegerer reelt ikke før
@@ -556,9 +557,8 @@ export default function StandingsPage() {
   }));
 
   // #2849 bølge 1 — sticky navnecellens fælles indhold (begge linser): compare-
-  // toggle/rang, online-prik, holdlink, badges (leder/dig/AI) + zone-pill
-  // (op-/nedrykning). Delt mellem Linse A- og B-kolonnerne så adfærden er identisk
-  // uanset sortering.
+  // toggle/rang, online-prik, holdlink og mærker. Begge linser deler cellen.
+  // Fører og op-/nedrykningsmærker hører til pointvisningen.
   // #4749: rang-badgen ER compare-checkboxen, men uden en synlig kant lignede den
   // bare et rangtal — ingen affordance for at den kunne klikkes. Fast hairline-
   // kant (også i hvile) + udfyldt accent-kant + CheckIcon ved valg gør den
@@ -585,7 +585,7 @@ export default function StandingsPage() {
 
   function renderTeamCell(s) {
     const i = rankIndexByTeam.get(s.team_id) ?? -1;
-    const isLeader = lens === LENS_STANDINGS && i === 0;
+    const isLeader = showStandingsMarks && i === 0;
     // #5471 (ejer 21/9: "Dette maa aldrig kunne ske"): paa mobil var navne-
     // cellen EEN flex-linje i ca. 90px med rang, prik, navn og op til fire
     // badges. Badges er `shrink-0`, navnet `min-w-0`, saa et Founder-hold i

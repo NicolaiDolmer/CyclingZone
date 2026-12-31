@@ -51,6 +51,23 @@
       "openStage": "See the stage"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "label": "If the captain is dropped",
+        "own": "Ride your own race",
+        "dropped": "{lead, select, sprinter {The Sprinter} other {The captain}} had been dropped. Rode their own race from km {km}.",
+        "captainOut": "{lead, select, sprinter {The Sprinter} other {The captain}} abandoned. Rode their own race from km {km}.",
+        "captainOutLate": "{lead, select, sprinter {The Sprinter} other {The captain}} abandoned too close to the finish.{plan, select, yes { Followed the plan.} other {}}",
+        "captainBack": "{lead, select, sprinter {The Sprinter} other {The captain}} was back at km {km}.{plan, select, yes { Followed the plan again.} other {}}",
+        "ownDropped": "Was dropped at km {km}.{plan, select, yes { Followed the plan again.} other {}}",
+        "helpedFrom": "Helped {name} from km {km}.",
+        "notDropped": "{lead, select, sprinter {The Sprinter} other {The captain}} was not dropped.{plan, select, yes { Followed the plan.} other {}}",
+        "helperDropped": "Was dropped.{plan, select, yes { Followed the plan.} other {}}",
+        "helperAway": "Was up the road in a break or an attack.{plan, select, yes { Followed the plan.} other {}}",
+        "tooLate": "{lead, select, sprinter {The Sprinter} other {The captain}} was dropped too close to the finish.{plan, select, yes { Followed the plan.} other {}}",
+        "helped": "Helped {name} instead of the {lead, select, sprinter {Sprinter} other {captain}}.",
+        "captainChasing": "{lead, select, sprinter {The Sprinter} other {The captain}} was chasing back after a mishap.{plan, select, yes { Followed the plan.} other {}}",
+        "noCaptain": "The team had no captain.{plan, select, yes { Followed the plan.} other {}}"
+      },
       "title": "Your plan against what happened",
       "metaStage": "Stage {number}",
       "metaRace": "The race",
@@ -1249,7 +1266,7 @@
       "luxury_helper": "luxury helper"
     },
     "errors": {
-      "stage_roles_invalid_body": "Couldn't save the intentions. Try again.",
+      "stage_roles_invalid_body": "Your tactics weren't saved. Your choices are still here, so try again.",
       "stage_roles_stage_locked": "One of the changes is on a stage that has already started, so it can't be saved.",
       "stage_roles_rider_not_entered": "One of the riders isn't entered in this race.",
       "stage_roles_invalid_role": "One of the roles isn't valid.",
@@ -1259,13 +1276,18 @@
       "stage_roles_duplicate": "The same rider appears twice for the same stage.",
       "stage_roles_rider_abandoned": "One of the riders is out of the race and can't be given an intention anymore.",
       "stage_roles_race_completed": "This race is finished, so the intentions can't be changed anymore.",
-      "generic": "Couldn't save the intentions. Try again.",
+      "generic": "Your tactics weren't saved. Your choices are still here, so try again.",
       "stage_roles_conflict": "Your tactics were changed in another window. The latest version is loaded. Check it and save again.",
       "team_orders_grupetto_with_break": "A rider on Grupetto cannot try the break.",
       "team_orders_grupetto_with_train": "A rider on Grupetto cannot ride in the lead-out train.",
       "team_orders_work_with_break": "A rider who works for the leader cannot try the break.",
       "team_orders_train_with_break": "A rider in the lead-out train cannot try the break.",
 
+      "stage_plan_task_not_for_role": "Not for this role.",
+      "stage_plan_train_after_breakaway": "A rider in the break can't lead out the sprint.",
+      "stage_plan_breakaway_not_first": "The break can only be his first task.",
+      "stage_plan_too_many_legs": "He can have three tasks at most.",
+      "stage_plan_terminal_not_last": "No other task can follow this one.",
       "stage_plan_unknown_task": "One of the tasks isn't available in this race. Pick another task and save again.",
 
       "stage_plan_hunt_no_sprint": "There is no intermediate sprint on his part of the stage. Pick another task, or move the point where he switches task.",
@@ -1479,46 +1501,6 @@
       "jerseyShortcutAction": "Make captain",
       "jerseyShortcutSaving": "Saving…",
       "jerseyShortcutError": "Could not save. Try again."
-    },
-    "overview": {
-      "gap": "Gap",
-      "latest": "Latest from the road",
-      "whereYouStand": "Where you stand",
-      "whereYouStandHelp": "General classification after stage {done}. Stage {running} is still on the road.",
-      "whereYouStandHelpOneDay": "The race is on the road.",
-      "noStandingsYet": "No classification yet. It shows up when the first stage is in.",
-      "topOf": "Top 6 of {count}",
-      "today": "Today · stage {number}",
-      "howItEnded": "How it ended",
-      "howItEndedHelp": "Final general classification.",
-      "otherClassifications": "Points, mountains and team classifications are in Results.",
-      "openResults": "Open results",
-      "latestStageResultHint": "See who won stage {number} and how it played out.",
-      "latestStageResultCta": "Stage {number} result",
-      "raceIsDone": "Nothing left to set. The race is done.",
-      "beforeFlag": "Before the flag",
-      "beforeFlagHelp": "What is still open on this race.",
-      "nextDecision": "Your next decision",
-      "nextDecisionHelp": "The stages you can still set tactics for.",
-      "stageTactics": "Stage {number} tactics",
-      "raceDayTactics": "Race day tactics",
-      "somethingSet": "Set",
-      "nothingSet": "Nothing set",
-      "nothingLeft": "Nothing left to set on this race.",
-      "nothingSetNote": "Nothing set means they ride their roles.",
-      "setStageTactics": "Set stage {number} tactics",
-      "setRaceDayTactics": "Set race day tactics",
-      "check": {
-        "teamPicked": "Team picked",
-        "rolesSet": "Roles set for the race",
-        "firstStage": "Tactics for stage 1",
-        "laterStages": "Stages {from}–{to}"
-      },
-      "checkValue": {
-        "picked": "{count, plural, one {# rider} other {# riders}}",
-        "rolesDone": "Captain set",
-        "laterStages": "Open until each stage locks"
-      }
     }
   },
   "strategy": {

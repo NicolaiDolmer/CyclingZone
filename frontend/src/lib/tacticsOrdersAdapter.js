@@ -19,6 +19,8 @@ import { apiFetch } from "./apiFetch.ts"; // #5242: Retry-After-respekt + centra
 import { defaultTeamOrder, mergeOrderWithRoster, trainDefaultForStage } from "./tacticsPlan.js";
 import { orderWithoutJerseyHunt, withStagePlanFields } from "../components/race/StagePlanModel.ts"; // #7003, #7855
 import { tacticsOrderPayload7864 } from "./tacticsOrderPayload7864.ts";
+import { orderWithoutOwnRace5574 } from "../components/tactics/ifCaptainDropped5574.ts"; // #5574
+import { orderWithoutStay7884 } from "../components/tactics/stayInBunch7884.ts"; // #7884
 import { orderWithoutAttack7884 } from "../components/tactics/longAttack7884Model.ts"; // #8828
 
 const API = import.meta.env.VITE_API_URL;
@@ -66,6 +68,10 @@ export async function fetchTeamOrders({ raceId }) {
     // #8828: "Angrib paa"-stederne pr. etape ({ [stage]: { fingerprint, places } }), kun naar loebet tager imod dem.
     longAttack7884: body.long_attack_7884 && typeof body.long_attack_7884 === "object" ? /** @type {Record<string, unknown>} */ (body.long_attack_7884) : null,
     breakawayHold6912: body.breakaway_hold_6912 === true, // #6912: løbet kører med udbrudsreglerne
+    helperIfCaptainDropped5574: body.helper_if_captain_dropped_5574 === true, // #5574: ordren "Hvis kaptajnen er sat" kan vælges
+    // #7884: etaperne, hvor en rytter kan finde på at angribe selv, eller null, når løbet ikke har reglen.
+    ownLateAttack7884: Array.isArray(body.own_late_attack_7884) ? /** @type {number[]} */ (body.own_late_attack_7884.filter(Number.isInteger)) : null,
+    captainBunchSprint9895: body.captain_bunch_sprint_9895 === true, // #9895: kaptajnen kan køre om sejren i massespurten
   };
 }
 
@@ -92,7 +98,11 @@ export function orderForStage(context, stage, profileType = null) {
   // uden jagt, praecis som motoren koerer den. En koert etape staar som den blev gemt.
   const huntSaved = stored && context?.jerseyHunt7855 !== true && stage > (context?.stagesCompleted ?? 0) ? orderWithoutJerseyHunt(stored) : stored;
   // #8828: samme regel for "Angrib paa": tager loebet ikke imod stederne, vises og gemmes planen uden dem.
-  const saved = huntSaved && !context?.longAttack7884 && stage > (context?.stagesCompleted ?? 0) ? orderWithoutAttack7884(huntSaved) : huntSaved;
+  const attackSaved = huntSaved && !context?.longAttack7884 && stage > (context?.stagesCompleted ?? 0) ? orderWithoutAttack7884(huntSaved) : huntSaved;
+  // #5574: samme regel for "Hvis kaptajnen er sat".
+  const raceSaved = attackSaved && context?.helperIfCaptainDropped5574 !== true && stage > (context?.stagesCompleted ?? 0) ? orderWithoutOwnRace5574(attackSaved) : attackSaved;
+  // #7884: samme regel for "Bliv i feltet".
+  const saved = raceSaved && !context?.ownLateAttack7884 && stage > (context?.stagesCompleted ?? 0) ? orderWithoutStay7884(raceSaved) : raceSaved;
   const defaultOrder = defaultOrderForStage(context, profileType);
   // #6067: uden gemt ordre er ROLLENS standard svaret. defaultTeamOrder()'s
   // neutrale rytter-rækker (try_break:false) overskrev før rolledefaulten, så
@@ -105,10 +115,14 @@ export function orderForStage(context, stage, profileType = null) {
   );
 }
 
-/** Gem ÉN etapes overlay. Kaster med serverens fejlkode, så kortet kan vise den. */
-export async function saveTacticsCard({ raceId, stage, order: rawOrder, stagePlan = false }) {
+/** Kroppen for én etapes ordre: den samme, uanset om den gemmes alene eller sammen med rollerne (#9993). */
+export function tacticsCardBody({ order, stagePlan = false }) {
   // #7003: med etapeplanen udledes de gamle felter af kaeden (planen vinder over intentionen).
-  const order = stagePlan ? withStagePlanFields(rawOrder) : rawOrder;
+  return tacticsOrderPayload7864(stagePlan ? withStagePlanFields(order) : order, stagePlan);
+}
+
+/** Gem ÉN etapes overlay. Kaster med serverens fejlkode, så kortet kan vise den. */
+export async function saveTacticsCard({ raceId, stage, order, stagePlan = false }) {
   const headers = await authHeaders();
   if (!headers) throw new Error("not_authenticated");
   // TacticsCard.handleSave() fanger, rydder loading-tilstanden og viser
@@ -116,11 +130,13 @@ export async function saveTacticsCard({ raceId, stage, order: rawOrder, stagePla
   const res = await apiFetch(`${API}/api/races/${raceId}/team-orders/${stage}`, { // catch-ok: TacticsCard.handleSave()
     method: "PUT",
     headers,
-    body: JSON.stringify(tacticsOrderPayload7864(order, stagePlan)),
+    body: JSON.stringify(tacticsCardBody({ order, stagePlan })),
   });
   if (!res.ok) { // #5242, se fetchTeamOrders()
     const body = res.data || {};
     throw new Error(body.error || `team_orders_save_failed_${res.status}`);
   }
-  return { ok: true };
+  // #5574: lukkede reglen, mens siden var åben, gemte serveren resten og siger, hvem valget mangler for.
+  const { omitted_if_captain_dropped: omitted, omitted_stay_in_bunch: stay } = /** @type {{ omitted_if_captain_dropped?: string[], omitted_stay_in_bunch?: string[] }} */ (res.data ?? {});
+  return { ok: true, ownRaceOff: Array.isArray(omitted) && omitted.length > 0, stayOff: Array.isArray(stay) && stay.length > 0 }; // #7884
 }

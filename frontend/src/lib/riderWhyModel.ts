@@ -23,7 +23,7 @@ export type WhyMain =
   | "abandonedCrash" | "abandonedMechanical" | "abandoned" | "timeLimit" | "timeLimitFatigue" | "withdrawal"
   | "won" | "wonSprint" | "wonAttack" | "survived" | "front" | "frontSprint"
   | "dropEmpty" | "dropPace" | "dropGrupetto" | "dropCobbles" | "dropGeneric" | "dropFromBreak"
-  | "crack" | "allOut" | "allOutGain" | "crashLoss" | "mechanicalLoss" | "incidentLoss" | "caught"
+  | "crack" | "allOut" | "allOutGain" | "attackFailed" | "attackPartly" | "crashLoss" | "mechanicalLoss" | "incidentLoss" | "caught"
   | "badDayFatigue" | "badDayForm" | "badDayIllness" | "badDayRain" | "badDayWind" | "badDayHeat"
   | "attackBehind" | "bunchBehindSprint" | "pelotonBehindBreak" | "pelotonBehind"
   | "ttFastest" | "ttDayGreat" | "ttDayGood" | "ttRouteGood" | "ttRouteBad";
@@ -64,6 +64,8 @@ export interface RiderWhyInput {
   cast?: Cast | null;
   /** #7717: rute-match pr. egen rytter paa denne etape. Uden den siges intet om ruten. */
   routeFits?: ReadonlyMap<string, number | null> | null;
+  /** #8045 (kontakten attack_story_8045): filmens angreb, der ikke lykkedes. Udeladt = som før. */
+  attackFacts?: ReadonlyArray<{ rider_id: string; top_km: number; result: string; start_km?: number | null }>;
 }
 
 const NOWHERE: WhyPlace = { kind: "none" };
@@ -328,7 +330,12 @@ function explain(input: RiderWhyInput): RiderWhy {
   }
   // Han vandt tid paa stigningen: det forklarer resultatet bedre end dagens form alene.
   const allOutGain = moments.find((m) => m.type === "all_out_gain");
-  if (allOutGain) return said("allOutGain", placeOf(allOutGain, story, climbs), badDay?.lead ?? null);
+  // #8045: filmens udfald på stigningen. Viser loggen ingen gevinst (`unknown`), påstår svaret den heller ikke.
+  const fact = allOutGain && input.attackFacts?.find((f) => f.rider_id === riderId && Math.abs(f.top_km - allOutGain.km) < CREST_MATCH_KM);
+  // "Alt ud" er ikke et angreb: kørte han fra de fleste, uden at loggen viser et angreb, vandt han tid, som svaret siger i dag.
+  const ended = !fact || (fact.result === "partly" && fact.start_km == null) ? "held" : fact.result;
+  const main = ({ held: "allOutGain", failed: "attackFailed", partly: "attackPartly", caught: "attackBehind" } as Record<string, WhyMain | undefined>)[ended];
+  if (allOutGain && main) return said(main, placeOf(allOutGain, story, climbs), badDay?.lead ?? null);
   if (badDay) return said(badDay.main);
   // Kun et angreb der faktisk blev hentet: at slutte bag et udbrud er ikke at fejle.
   if (attack && !attackHeld(attack, story, riderId)) return said("attackBehind", placeOf(attack, story, climbs));

@@ -85,6 +85,8 @@
     "busy": "In {race}",
     "busyTitle": "Picked for {race}, which shares race days",
     "moves": "Moves from {race}",
+    "busyShort": "Racing",
+    "movesShort": "Moves from",
     "movesTitle": "The assistant picked this rider for {race}. Pick the rider here and save to move them.",
     "overAge": "Over age",
     "trainNow": "Trained today",
@@ -100,6 +102,7 @@
     "copyFrom": "Copy squad from…",
     "suggest": "Suggest squad",
     "discard": "Discard changes",
+    "discardSquad": "Discard squad",
     "save": "Save squad",
     "saved": "Squad saved.",
     "suggested": "Suggested squad. Review it and save when you are happy.",
@@ -202,7 +205,8 @@
     "stay": "Stay here",
     "discard": "Discard",
     "saveAndOpen": "Save and open",
-    "saveAndClose": "Save and close"
+    "saveAndClose": "Save and close",
+    "tooMany": "{picked} picked, room for {max}. {count, plural, one {Remove # rider} other {Remove # riders}} to save."
   },
   "bulk": {
     "menu": "Actions",

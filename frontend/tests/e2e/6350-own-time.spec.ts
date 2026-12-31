@@ -108,8 +108,8 @@ for (const theme of ["light", "dark"] as const) {
     await slider.fill("119.5");
     await expect(split).toHaveCount(1);
     await expect(split).toContainText("2:50:05");
-    // Ejerens rækkefølge (2A): hændelsen, gruppens forklaring, dine ryttere.
-    await expect(split).toHaveText(/A group splits off.*The pace on the climb was too high\..*You.*Halvorsen, Damgaard/i);
+    // Ejerens rækkefølge (2A): hændelsen, gruppens forklaring, dine ryttere. Mærket har ét fast sted: lige efter hændelsen.
+    await expect(split).toHaveText(/A group splits off.*You.*The pace on the climb was too high\..*Halvorsen, Damgaard/i);
     await slider.fill("168");
     await split.click();
     await expect(slider).toHaveValue("119.5");
@@ -143,19 +143,23 @@ for (const theme of ["light", "dark"] as const) {
 
 test("#6350: two groups split at the same place, and each is told at its own time", async ({ page }, info) => {
   const { slider, film, rows, groups, ring, status } = await openFilm(page, mistvale());
-  const first = lineAt(rows, "km 50", "North");
-  const second = lineAt(rows, "km 50", "Calder");
+  // Linjen siger, hvor løbet er, når det sker, og hvor langt bagude det er. Begge grupper deler sig ved km 50.
+  const first = lineAt(rows, "km 51.4", "North");
+  const second = lineAt(rows, "km 58", "Calder");
   const marked = groups.and(page.locator('[aria-current="true"]'));
   await slider.fill("50"); // udbruddet er på km 50, feltet er to minutter efter
-  await expect(rows.filter({ hasText: "km 50" })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "North" })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "Calder" })).toHaveCount(1); // kun da Calders gruppe delte sig ved km 20
   await slider.fill("52");
   await expect(first).toContainText("1:17:02");
+  await expect(first.locator("[data-film-place]")).toHaveText("at km 50 · 1.4 km behind the front of the race");
   await expect(first).toContainText("The pace on the climb was too high.");
   await expect(second).toHaveCount(0);
   await slider.fill("58");
   await expect(second).toHaveCount(0);
   await slider.fill("58.5");
   await expect(second).toContainText("1:27:02");
+  await expect(second.locator("[data-film-place]")).toHaveText("at km 50 · 8 km behind the front of the race");
   await expect(second).not.toContainText("The pace on the climb");
   // Den bageste gruppe: fronten er samtidig længere fremme, og filmen står ved den præcise tid.
   await expect(status).toBeEmpty();
@@ -164,7 +168,7 @@ test("#6350: two groups split at the same place, and each is told at its own tim
   await expect(marked).toContainText("Calder");
   await expect(ring).toHaveCount(1);
   // Loggen har målt hans gruppe 12:00 efter fronten både før og efter stedet.
-  await expect(status).toHaveText("km 58 · 1:27:02. Calder +12:00");
+  await expect(status).toHaveText("km 58 · 1:27:02. Calder +12:00 behind Vale, Orris");
   // Rækken har en kant i tekstens farve, også når systemet bestemmer farverne. En baggrund alene ses næsten ikke.
   for (const forcedColors of ["none", "active"] as const) {
     await page.emulateMedia({ forcedColors });
@@ -182,19 +186,74 @@ test("#6350: two groups split at the same place, and each is told at its own tim
   await expect(rows.last()).toHaveAttribute("aria-current", "step");
 });
 
+test("#6350: every gap says who it is measured to, and a tap shows the gap to the group just ahead", async ({ page }, info) => {
+  const { slider, groups } = await openFilm(page, mistvale());
+  await slider.fill("65");
+  const row = (name: string) => groups.filter({ has: page.getByText(name, { exact: true }) });
+  const leaders = row("Vale, Orris"), north = row("North, Sorel"), field = groups.filter({ hasText: "+2:00" });
+  await expect(leaders).toContainText("Leads");
+  await expect(leaders.getByRole("button")).toHaveCount(0);
+  await expect(north).toContainText("+2:40");
+  await expect(north.locator("[data-gap-reference]")).toHaveText("behind Vale, Orris");
+  // Navne og tid bliver aldrig skåret af, og en række, der kan foldes ud, viser en pil.
+  await expect(groups.locator(".truncate")).toHaveCount(0);
+  await expect(north.locator("button svg")).toHaveCount(1);
+  await expect(leaders.locator("svg")).toHaveCount(0);
+  const right = async (group: Locator, name: string) => { const box = await group.getByText(name, { exact: true }).boundingBox(); return Math.round((box?.x ?? 0) + (box?.width ?? 0)); };
+  if (info.project.name.startsWith("mobile")) expect(await right(leaders, "Leads")).toBe(await right(north, "+2:40"));
+  await expect(field).toContainText("behind Vale, Orris");
+  const ahead = page.locator("[data-gap-ahead]");
+  await expect(ahead).toHaveCount(0);
+  const button = north.getByRole("button");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(ahead).toHaveText(/^0:40 behind .+, the group just ahead$/);
+  expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(await noSideScroll(page)).toBe(true);
+  await shot(page, info.project.name, "gap-ahead");
+  // Et tryk på en anden gruppe flytter linjen dertil. Samme tast lukker igen, og fokus bliver på gruppen.
+  const other = field.getByRole("button");
+  await other.focus();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(ahead).toHaveText("2:00 behind Vale, Orris, the group just ahead");
+  await expect(other).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(ahead).toHaveCount(0);
+  await expect(other).toBeFocused();
+});
+
+test("#6350: opening a group stops the film, and with the switch off the groups cannot be opened", async ({ page }) => {
+  const { slider, groups } = await openFilm(page, mistvale());
+  await slider.fill("65");
+  await page.clock.pauseAt(NOW);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await groups.filter({ hasText: "+2:40" }).getByRole("button").click();
+  await expect(page.getByRole("button", { name: /^Play/ })).toHaveCount(1);
+  const place = await slider.inputValue();
+  await page.clock.runFor(400);
+  await expect(slider).toHaveValue(place);
+  await page.clock.resume();
+  const off = await openFilm(page, mistvale(), { own: false, signedIn: true });
+  await off.slider.fill("65");
+  await expect(off.groups.filter({ hasText: "Leads" })).toHaveCount(1);
+  await expect(off.groups.getByRole("button")).toHaveCount(0);
+  await expect(page.locator("[data-gap-reference]")).toHaveCount(0);
+});
+
 test("#6350: play goes on from a chosen message, and the film can start over", async ({ page }) => {
   const { slider, rows, ring } = await openFilm(page, mistvale());
   await slider.fill("100");
-  const first = lineAt(rows, "km 50", "North");
+  const first = lineAt(rows, "km 51.4", "North");
   await first.click();
-  await expect(lineAt(rows, "km 50", "Calder")).toHaveCount(0);
+  await expect(lineAt(rows, "km 58", "Calder")).toHaveCount(0);
   await page.getByRole("button", { name: /^Play/ }).click();
   await expect(ring).toHaveCount(0);
-  await expect(lineAt(rows, "km 50", "Calder")).toHaveCount(1);
+  await expect(lineAt(rows, "km 58", "Calder")).toHaveCount(1);
   await expect(first).toHaveCount(1);
   await expect(rows.last()).toContainText("km 100");
   await page.getByRole("button", { name: /^Play/ }).click(); // forfra
-  await expect(lineAt(rows, "km 50", "North")).toHaveCount(0);
+  await expect(lineAt(rows, "km 51.4", "North")).toHaveCount(0);
 });
 
 for (const attack of [false, true]) {
@@ -240,11 +299,15 @@ test("#6350: a tapped split time keeps your own gap when you could already read 
 test("#6350: tapping a message while the film plays stops the film there", async ({ page }) => {
   const { slider, film, rows } = await openFilm(page, mistvale());
   await slider.fill("60");
+  // Prøven styrer selv uret, så den måler det samme på en langsom maskine.
+  await page.clock.pauseAt(NOW);
   await page.getByRole("button", { name: /^Play/ }).click();
-  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(62);
-  await lineAt(rows, "km 50", "North").click();
+  await expect(page.getByRole("button", { name: /^Pause/ })).toHaveCount(1);
+  await page.clock.runFor(300);
+  await expect(slider).toHaveValue("63");
+  await lineAt(rows, "km 51.4", "North").click();
   await expect(film).toContainText("km 51.4 · 1:17:02");
-  await page.evaluate(() => new Promise((done) => { setTimeout(done, 400); })); // fire trin, hvis den kørte videre
+  await page.clock.runFor(400); // fire trin, hvis den kørte videre
   await expect(film).toContainText("km 51.4 · 1:17:02");
   await expect(page.getByRole("button", { name: /^Play/ })).toHaveCount(1);
 });
@@ -253,13 +316,20 @@ test("#6350: tapping the winner keeps the messages from behind the winner", asyn
   // Vinderen er i mål 2:30:00. Et halvt minut senere bliver North sat ved km 99.
   const late: Event = { km: 99, type: "peloton_splits", params: { group_id: "gruppetto-1002", source_group_id: "gruppetto-1000", rider_ids: ["r3"], cause: "wprime_depleted", gap_seconds: 20, exact_km: 99, exact_time: 9050 } };
   const { slider, film, rows, ring, groups } = await openFilm(page, mistvale(twoPlaces([late])));
-  const behind = lineAt(rows, "km 99", "North");
+  const behind = lineAt(rows, "km 100", "North");
   await slider.fill("99.5");
   await expect(behind).toHaveCount(0);
   await slider.fill("100");
   await expect(behind).toContainText("2:30:50");
-  await rows.last().click();
-  await expect(rows.last()).toHaveAttribute("aria-current", "step");
+  // Vinderen er filmens linje i mål. Det, der sker senere, står efter ham med sin egen tid og gentager ikke kilometeren på skærmen, kun for skærmlæseren.
+  const winner = lineAt(rows, "km 100", "wins");
+  await expect(winner).toHaveAttribute("aria-current", "step");
+  await expect(rows.last()).toContainText("North");
+  await expect(winner.getByText("km 100", { exact: true })).not.toHaveClass(/sr-only/);
+  await expect(behind.getByText("km 100", { exact: true })).toHaveClass(/sr-only/);
+  await expect(behind.getByText("2:30:50", { exact: true })).not.toHaveClass(/sr-only/);
+  await winner.click();
+  await expect(winner).toHaveAttribute("aria-current", "step");
   await expect(behind).toHaveCount(1);
   // Et tryk på den viser gruppen, hvor den var, også når vinderen er i mål.
   await expect(groups).toHaveCount(0);
@@ -269,22 +339,136 @@ test("#6350: tapping the winner keeps the messages from behind the winner", asyn
   await expect(ring).toHaveCount(1);
 });
 
-test("#6350: a tap shows the message's own time, also when the front's clock at that place is a little later", async ({ page }) => {
-  // Loggen skriver indhentningen kl. 1:44:57, men fronten passerer først km 70 kl. 1:45:00. Imens bliver Sorel sat af North.
+test("#6350: while the film plays, the group list never shrinks, so the report below does not jump up", async ({ page }) => {
+  const { slider, groups } = await openFilm(page, mistvale([...twoPlaces(), { km: 80, type: "group_merged", params: { group_id: "gruppetto-1000", into_group_id: "peloton-0", rider_ids: ["r3", "r4"], exact_km: 70, exact_time: 6300 } },
+    { km: 80, type: "gap_update", params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: 80, exact_time: 7200 } },
+    { km: 80, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 120, exact_km: 80, exact_time: 7320 } }].sort((a, b) => a.km - b.km)));
+  const list = groups.first().locator("..");
+  const height = async () => Math.round((await list.boundingBox())?.height ?? 0);
+  await slider.fill("66");
+  await page.clock.pauseAt(NOW);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  const seen = [{ rows: await groups.count(), height: await height() }];
+  for (let i = 0; i < 40 && Number(await slider.inputValue()) < 78; i++) {
+    await page.clock.runFor(100);
+    seen.push({ rows: await groups.count(), height: await height() });
+  }
+  expect(Math.min(...seen.map((step) => step.rows)), "a group disappears on the way").toBeLessThan(Math.max(...seen.map((step) => step.rows)));
+  for (let i = 1; i < seen.length; i++) expect(seen[i].height, JSON.stringify(seen.slice(0, i + 1))).toBeGreaterThanOrEqual(seen[i - 1].height);
+  // Man stopper for at læse, så teksten bliver stående. Først når man selv flytter filmen, passer listen igen til sit indhold.
+  const kept = seen.at(-1)?.height;
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(page.getByRole("button", { name: /^Play/ })).toBeVisible();
+  expect(await height()).toBe(kept);
+  const held = () => list.evaluate((el) => (el as HTMLElement).style.minHeight);
+  await slider.fill("66");
+  await expect.poll(held).toBe("");
+  // Også når man springer midt i afspilningen.
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await page.clock.runFor(300);
+  expect(await held()).not.toBe("");
+  await slider.fill("79");
+  await expect.poll(held).toBe("");
+});
+
+for (const own of [false, true]) test(`#6350: the groups stand in two equally wide columns when there is room · switch ${own ? "on" : "off"}`, async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop-chromium", "a phone has one column");
+  const { slider, groups } = await openFilm(page, mistvale(twoPlaces()), { own });
+  await slider.fill("66");
+  await expect(groups.nth(1)).toBeVisible();
+  const [left, right] = await Promise.all([groups.nth(0).boundingBox(), groups.nth(1).boundingBox()]);
+  expect(Math.round(left?.y ?? 0), "side by side").toBe(Math.round(right?.y ?? 1));
+  expect(Math.abs((left?.width ?? 0) - (right?.width ?? 99))).toBeLessThan(1.5);
+});
+
+test("#6350: behind the winner, Play goes on from message to message instead of starting over", async ({ page }) => {
+  // Tre ting sker ved km 99, efter at vinderen er i mål: North bliver sat 2:30:50, Calder ti minutter senere, og så styrter Pike.
+  const split = (group: string, source: string, rider: string, exact_time: number): Event => ({ km: 99, type: "peloton_splits", params: { group_id: group, source_group_id: source, rider_ids: [rider], cause: "wprime_depleted", gap_seconds: 20, exact_km: 99, exact_time } });
+  const crash: Event = { km: 99, type: "incident", params: { rider_id: "r8", kind: "crash", outcome: "time_loss", exact_km: 99, exact_time: 9900 } };
+  const together = twoPlaces([split("gruppetto-1002", "gruppetto-1000", "r3", 9050), split("gruppetto-1003", "chase-900", "r7", 9640), crash])
+    .filter((e) => (e.params as { group_id?: string }).group_id !== "gruppetto-1001"); // Calder sidder i sin gruppe til km 99
+  const { slider, film, rows, groups, status } = await openFilm(page, mistvale(together));
+  const first = lineAt(rows, "km 100", "North");
+  const later = lineAt(rows, "km 100", "Calder");
+  const last = lineAt(rows, "km 100", "Pike");
+  await slider.fill("100");
+  await expect(first).toHaveCount(1);
+  await expect(later).toHaveCount(1);
+  await first.click();
+  await expect(film).toContainText("km 100 · 2:30:50");
+  await expect(later).toHaveCount(0);
+  // Skyderen står allerede yderst til højre. Et tryk dér eller End viser resten alligevel.
+  const box = await slider.boundingBox();
+  await slider.click({ position: { x: (box?.width ?? 0) - 3, y: (box?.height ?? 0) / 2 } });
+  await expect(later).toHaveCount(1);
+  await first.click();
+  await expect(later).toHaveCount(0);
+  await slider.press("End");
+  await expect(later).toHaveCount(1);
+  await first.click();
+  await expect(status).toContainText("2:30:50");
+  await page.clock.pauseAt(NOW);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(status, "the screen reader is not interrupted while the film plays").toHaveText("");
+  // Trykket kan ses med det samme: uret går frem til den næste melding, og grupperne bliver stående.
+  await expect(film).toContainText("km 100 · 2:40:40");
+  await expect(later).toHaveAttribute("aria-current", "step");
+  await expect(first).toHaveCount(1);
+  await expect(last).toHaveCount(0);
+  await expect(groups).not.toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Pause/ })).toHaveCount(1);
+  await page.clock.runFor(1600);
+  await expect(film).toContainText("km 100 · 2:45:00");
+  await expect(last).toHaveCount(1);
+  await expect(slider).toHaveValue("100");
+  // Nu er alt fortalt, så filmen stopper, og Afspil begynder forfra som ellers. Uret går igen, for siden beder først om at stoppe, når den har tegnet.
+  await page.clock.resume();
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(first).toHaveCount(0);
+});
+
+test("#6350: with the switch off, Play at the finish starts over as today, also after a tap on a message there", async ({ page }) => {
+  // Sorel holder hjem foran feltet, og Brook gør det foran sin gruppe ti minutter senere. Et tryk på Sorels linje spoler Brooks væk.
+  const attack: Event[] = [
+    { km: 80, type: "attack_story", params: { phase: "started", rider_id: "r4", exact_km: 70, exact_time: 6480, reference_group_id: "peloton-0", group_id: "solo-1" } },
+    { km: 100, type: "gap_update", params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: 100, exact_time: 9000 } },
+    { km: 100, type: "gap_update", params: { group_id: "solo-1", gap_seconds: 100, exact_km: 100, exact_time: 9100 } },
+    { km: 100, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 130, exact_km: 100, exact_time: 9130 } },
+    { km: 80, type: "attack_story", params: { phase: "started", rider_id: "r6", exact_km: 75, exact_time: 7470, reference_group_id: "chase-900", group_id: "solo-2" } },
+    { km: 100, type: "gap_update", params: { group_id: "solo-2", gap_seconds: 680, exact_km: 100, exact_time: 9680 } },
+    { km: 100, type: "gap_update", params: { group_id: "chase-900", gap_seconds: 720, exact_km: 100, exact_time: 9720 } },
+  ];
+  const events = twoPlaces(attack).filter((e) => !["gruppetto-1000", "gruppetto-1001"].includes(String((e.params as { group_id?: string }).group_id)));
+  const { slider, rows } = await openFilm(page, mistvale(events), { own: false, attack: true });
+  const held = lineAt(rows, "km 100", "Sorel");
+  const later = lineAt(rows, "km 100", "Brook");
+  await slider.fill("100");
+  await expect(held).toHaveCount(1);
+  await expect(later).toHaveCount(1);
+  await held.click();
+  await expect(later).toHaveCount(0);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(held).toHaveCount(0);
+});
+
+test("#6350: a message never carries an earlier time than the front has at that kilometre, and a tap shows the same time", async ({ page }) => {
+  // Loggen skriver indhentningen kl. 1:44:57, men fronten passerer først km 70 kl. 1:45:00. Linjen siger 1:45:00, så tiden aldrig går tilbage.
+  // Sorel bliver sat af North kl. 1:44:59 og er derfor ikke længere i gruppen.
   const caught: Event[] = [
     { km: 70, type: "breakaway_caught", params: { group_id: "breakaway-0", rider_ids: ["r0", "r1"], chase_group_id: "peloton-0", exact_km: 70, exact_time: 6297 } },
     { km: 70, type: "peloton_splits", params: { group_id: "gruppetto-1003", source_group_id: "gruppetto-1000", rider_ids: ["r4"], cause: "climb_deficit", gap_seconds: 5, exact_km: 69, exact_time: 6299 } },
     { km: 70, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 70, exact_time: 6300 } },
   ];
   const { slider, film, rows, groups } = await openFilm(page, mistvale(twoPlaces(caught)));
-  const line = lineAt(rows, "km 70", "1:44:57");
+  const line = lineAt(rows, "km 70", "1:45:00");
   await slider.fill("70");
   await expect(film).toContainText("km 70 · 1:45:00");
-  await expect(groups.filter({ hasText: "North, Sorel" })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "1:44:57" })).toHaveCount(0);
+  await expect(line).toHaveCount(1);
   await line.click();
-  await expect(film).toContainText("km 70 · 1:44:57");
+  await expect(film).toContainText("km 70 · 1:45:00");
   await expect(line).toHaveAttribute("aria-current", "step");
-  await expect(groups.filter({ hasText: "North, Sorel" })).toHaveCount(1);
+  await expect(groups.filter({ hasText: "North, Sorel" })).toHaveCount(0);
 });
 
 test("#6350: a message without a time of its own follows the kilometre and shows no time", async ({ page }) => {
@@ -350,7 +534,7 @@ test("#6350: long Danish text at 320 px and double text size stays inside the sc
   await page.setViewportSize({ width: 320, height: 720 });
   const { slider, rows } = await openFilm(page, mistvale(), { lang: "da" });
   await slider.fill("100");
-  const second = lineAt(rows, "km 50", "Calder");
+  const second = lineAt(rows, "km 58", "Calder");
   await expect(second).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
   await shot(page, info.project.name, "320");
@@ -365,4 +549,18 @@ test("#6350: long Danish text at 320 px and double text size stays inside the sc
   await second.press("Enter");
   const marked = await page.locator('[data-race-section="race_story"] li[aria-current="true"]').boundingBox();
   expect(marked && marked.x >= 0 && marked.x + marked.width <= 321).toBe(true);
+  // Heller ikke tiden, hvem den er målt til, eller linjen om gruppen lige foran.
+  // Calder kører lige op med en anden gruppe og har ingen afstand frem til den. North har fem ryttere foran sig.
+  const group = page.locator('[data-race-section="race_story"] li').filter({ has: page.locator("button[aria-expanded]"), hasText: "North, Sorel" });
+  // Sidens topbjælke er selv bredere end skærmen ved dobbelt tekststørrelse. Trykket må ikke gøre siden bredere endnu.
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+  const before = await width();
+  await group.getByRole("button").click();
+  await expect(group.locator("[data-gap-ahead]")).toHaveText(/ efter .+, gruppen lige foran$/);
+  const fits = await group.evaluate((el) => [...el.querySelectorAll("span, p")].every((s) => {
+    const { left, right } = s.getBoundingClientRect(), edge = el.getBoundingClientRect();
+    return left >= edge.left - 1 && right <= edge.right + 1;
+  }));
+  expect(fits).toBe(true);
+  expect(await width()).toBeLessThanOrEqual(before);
 });

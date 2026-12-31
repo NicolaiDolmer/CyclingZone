@@ -3,10 +3,13 @@
 //   --part=used  the same after a cutover, and did that cutover use both?
 import { argument, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
 
-const SWITCHES = ['auctions_cross_season_8875', 'gradual_aging_8531', 'rider_track_8737', 'training_train_now_bonus'];
+const SWITCHES = ['auctions_cross_season_8875', 'gradual_aging_8531', 'rider_track_8737', 'training_train_now_bonus', 'race_stage_atomic_resume_9615'];
 // Only a cutover with the switch on pauses the auctions, and only one with the switch on plans the aging.
 export const NOT_USED = `SELECT (NOT EXISTS (SELECT 1 FROM season_auction_pauses_8875 WHERE from_season_id = '${S6}'))::int
   + (NOT EXISTS (SELECT 1 FROM rider_aging_plan WHERE season_id = '${S7}'))::int`;
+
+/** The game's own readers, one for each switch that S3 has on. */
+export const readersOf = async (lib) => [(await import(`${lib}/auctionSeasonLimit8875.ts`)).isAuctionsCrossSeasonOn, (await import(`${lib}/gradualAging8531.ts`)).isGradualAgingOn];
 
 /** How many of the two the game does not read as on. */
 export const countOff = async (game, readers) => (await Promise.all(readers.map((isOn) => isOn(game)))).filter((on) => on !== true).length;
@@ -26,9 +29,7 @@ if (process.argv[1]?.endsWith('switch.mjs')) await run(async () => {
   if (part) {
     if (!['on', 'used'].includes(part)) throw new Error('part');
     const game = await openGame();
-    const { isAuctionsCrossSeasonOn } = await import('/app/backend/lib/auctionSeasonLimit8875.ts');
-    const { isGradualAgingOn } = await import('/app/backend/lib/gradualAging8531.ts');
-    await confirm({ part, game, readers: [isAuctionsCrossSeasonOn, isGradualAgingOn], db, report: result });
+    await confirm({ part, game, readers: await readersOf('/app/backend/lib'), db, report: result });
     return;
   }
   if (!SWITCHES.includes(key) || !['on', 'off'].includes(value)) throw new Error('switch');

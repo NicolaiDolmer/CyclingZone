@@ -8,6 +8,7 @@
 // forklaringstekst over tabellen: kolonnerne forklares med et ?-ikon, resten i Hjaelp (punkt 9).
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -102,6 +103,7 @@ import {
   type WriteGate,
 } from "../../lib/planningWorkbench.ts";
 import { BulkOpenRaceNote } from "./BulkActions.tsx";
+import { UnsavedAskBar } from "./UnsavedBar.tsx";
 
 const RaceDayOverlapRow = RaceDayOverlapRowBase as unknown as (props: Record<string, unknown>) => any;
 
@@ -128,11 +130,18 @@ function hoursUntil(iso: string | null | undefined, nowMs: number): number | nul
   return (ms - nowMs) / 3_600_000;
 }
 
+/** Vent (hoejst et sekund), til fanens kladde har meldt sig: den melder foerst, naar React har tegnet den. */
+async function settled(done: () => boolean) {
+  for (let i = 0; i < 50 && !done(); i++) await new Promise((resolve) => { setTimeout(resolve, 20); });
+}
+
 /** Loebet, som serveren har det efter en genlaesning: truppen og om holdet er meldt fra (#9504). */
 export type RereadRace = { entries: SeasonEntry[]; withdrawn: boolean };
 
 export interface RaceWorkbenchHandle {
   save: () => Promise<boolean>;
+  /** Gem alt ugemt i loebet: taktikken foerst, saa truppen (spoergsmaalet paa telefonen, #8419). */
+  saveAll: () => Promise<boolean>;
   /** Kassér kladden. Fik et gem intet svar, loeses foerst, hvad serveren har; loftet holder, til listen er afstemt. */
   discard: () => Promise<void>;
   /**
@@ -209,6 +218,18 @@ interface RaceWorkbenchProps {
   inSheet?: boolean;
   /** Kompakt, men direkte paa siden (telefonens visning Loeb): fanerne ruller med, og gem-linjen staar over bundmenuen. */
   onPage?: boolean;
+  /** Spoergsmaalet staar i stedet for fladens gem-linje, mens det vises. */
+  ask?: UnsavedAsk | null;
+}
+
+/** Telefonens spoergsmaal om ugemte aendringer (#8419): siden ejer valget, fladen tegner det nederst i `host`. */
+export interface UnsavedAsk {
+  host: HTMLElement | null;
+  /** Loebet, spilleren er paa vej til; null, naar arket lukkes. */
+  nextName: string | null;
+  onStay: () => void;
+  onDiscard: () => void;
+  onSave: () => void;
 }
 
 interface SaveError {
@@ -263,6 +284,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     onOpenRace,
     inSheet = false,
     onPage = false,
+    ask = null,
     boardDay = null,
   },
   ref,
@@ -328,6 +350,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // genindlaesnings-spaerrer (Saeson, dags-tavlen, en dialog) er ikke denne flades aendringer.
   const tacticsDirtyRef = useRef(false);
   const [tacticsDirty, setTacticsDirtyState] = useState(false);
+  const [tacticsUndoShown, setTacticsUndoShown] = useState<"discard" | "reset" | null>(null); // #8419: hvilken Fortryd der staar fremme i Taktik
   const setTacticsDirty = useCallback((value: boolean) => {
     tacticsDirtyRef.current = value;
     setTacticsDirtyState(value);
@@ -724,8 +747,57 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     return current.unsure || selectionDirty(current.sel, current.saved) || tacticsDraftRef.current || tacticsDirtyRef.current;
   }, [race.id]);
 
+  // Telefonens "Gem og luk" / "Gem og aabn" (#8419): alt ugemt i loebet i ét tryk. Taktikken foerst, for et trup-gem
+  // henter fanen paa ny og ville tabe kladden. Staar Taktik paa en laast etape, aabnes den naeste aabne foerst,
+  // for fanen gemmer kun fra en aaben etape (alle etaper paa én gang).
+  const [tacticsFailed, setTacticsFailed] = useState(false);
+  // Fejlen fra trup-gemmet flytter mellem fladen og spoergsmaalet; den laeses kun op det sted, den kom frem.
+  const [errorHome, setErrorHome] = useState<{ error: SaveError | null; inAsk: boolean; moved: boolean }>({ error: null, inAsk: false, moved: false });
+  if (errorHome.error !== saveError) setErrorHome({ error: saveError, inAsk: ask != null, moved: false });
+  else if (saveError && !errorHome.moved && errorHome.inAsk !== (ask != null)) setErrorHome({ ...errorHome, moved: true });
+  const errorHeard = errorHome.moved;
+  const saveAll = async () => {
+    const current = latest.current;
+    if (!current?.ready || gate.current()) return false;
+    const squadDirty = current.unsure || selectionDirty(current.sel, current.saved);
+    if (squadDirty && (current.readOnly || current.clientErrors.length > 0)) return false;
+    setTacticsFailed(false);
+    if (hasTacticsDraft()) {
+      if (tacticsRef.current?.questionHidden()) onView?.("tactics");
+      // Kun fra en etape, der er koert: er gem slukket af en anden grund (en konflikt), bliver spilleren paa sin etape.
+      const picks = !tacticsDraftRef.current && tacticsStage < openTacticsStage;
+      if (picks) {
+        pickStage(openTacticsStage);
+      }
+      let started = false, kept = false;
+      await gate.run("save", async () => {
+        // Er fanen selv ved at gemme, ventes der paa svaret, hvor langsomt det end er: det samme maa ikke sendes to gange.
+        while (tacticsRef.current?.saving()) await new Promise((resolve) => { setTimeout(resolve, 20); });
+        if (!hasTacticsDraft()) return;
+        // Vent kun paa noget, der er paa vej: fanen kommer frem, eller etapen skifter.
+        // Staar der en konflikt, er dens gem slukket, til den er loest, og saa kom ventetiden oven i hvert tryk.
+        await settled(() => !tacticsRef.current?.questionHidden() && (tacticsDraftRef.current || !picks));
+        const result = await tacticsRef.current?.saveDraft();
+        started = result === "stage_started";
+        kept = result === "kept"; // kladden forsvinder ikke: der er intet at vente paa
+        if (!kept) await settled(() => !hasTacticsDraft());
+      });
+      if (started) {
+        // Etapen gik i gang imens og er laast: den naeste aabne kommer frem, saa grunden kan staa i spoergsmaalet,
+        // og et nyt tryk gemmer resten.
+        setTacticsSaves((n) => n + 1);
+        setStagePicked(false);
+      }
+      if (started || kept || hasTacticsDraft()) {
+        setTacticsFailed(true);
+        return false;
+      }
+    }
+    return squadDirty ? save() : true;
+  };
+
   latest.current = { ready: state === "ready", unsure, draft: draftShown, sel: ownSel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
-  useImperativeHandle(ref, () => ({ save, discard, markSaved, refreshAvailability, reread, isDirty }), [save, discard, markSaved, refreshAvailability, reread, isDirty]);
+  useImperativeHandle(ref, () => ({ save, saveAll, discard, markSaved, refreshAvailability, reread, isDirty }));
 
   // Afmeld / deltag igen: samme endpoint, samme guards og samme tekster som loebstavlen paa /planning.
   // En afmelding smider en ugemt kladde (som tavlen), og fladen genindlaeses fra serveren bagefter.
@@ -918,12 +990,13 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
   const discardButton = dirty ? (
     <Button variant="ghost" size="sm" onClick={() => void discard()} disabled={locked} className="shrink-0">
-      {t("race.discard")}
+      {/* #8419: er taktikken ogsaa ugemt, siger hver Kassér, hvad den gaelder. */}
+      {t(tacticsDirty ? "race.discardSquad" : "race.discard")}
     </Button>
   ) : null;
   // Paa computer staar Kassér og Gem fast nederst, naar hovedets knapper er rullet ud af syne (der er altid
   // kun ét saet at se). Telefonen har sin egen faste gem-linje.
-  const stickyBar = !inSheet && headOut && view !== "peak" && !!primaryButton && ((view === "tactics" ? dirty : squadUnsaved) || tacticsCanSave || (view === "tactics" && tacticsDirty));
+  const stickyBar = !inSheet && headOut && view !== "peak" && !!primaryButton && ((view === "tactics" ? dirty : squadUnsaved) || tacticsCanSave || (view === "tactics" && (tacticsDirty || tacticsUndoShown === "discard")));
   const squadTools = view === "squad" && !readOnly;
   const headHasActions = squadTools || (!inSheet && !!primaryButton) || (dirty && !readOnly) || (view === "peak" && peak.checked.size > 0);
 
@@ -939,13 +1012,14 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const stripShown = stageCount > 1 && saved.riderIds.length > 0;
   const tacticsShown = state === "ready" && tacticsMounted && saved.riderIds.length > 0;
   const tacticsStages = useTacticsStages(race.id, tacticsShown, `${squadVersion}:${tacticsSaves}`);
-  const tacticsStage = stagePicked || stageCount < 2 ? stageIndex : tacticsStartIndex({
+  const openTacticsStage = tacticsStartIndex({
     total: stageCount,
     stagesCompleted: race.stagesCompleted ?? 0,
     raceFinished,
     schedule: tacticsStages?.schedule,
     nowMs: tacticsStages?.loadedAt ?? 0,
   });
+  const tacticsStage = stagePicked || stageCount < 2 ? stageIndex : openTacticsStage;
   // Et koert endagsloeb har ingen etapetaeller, men har resultater som et etapeloeb.
   const riddenStages = race.stages > 1 ? race.stagesCompleted ?? 0 : raceFinished ? 1 : 0;
   const tacticsResults = useTacticsResults({
@@ -960,6 +1034,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const tacticsSummary = useV6TacticsSummaryNote();
   // Status og fejl fra taktikkens gem staar ved den knap, spilleren trykker paa: hovedet, eller den faste bjaelke.
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
+  // #8419: Kassér taktik staar ved den samme gem-knap. Paa telefonen staar den i panelets egen bjaelke.
+  const [undoSlot, setUndoSlot] = useState<HTMLElement | null>(null);
+  const undoHost = useMemo(() => ({ slot: undoSlot, inPanel: inSheet, onNote: setTacticsUndoShown }), [inSheet, undoSlot]);
+  // Er truppen ogsaa ugemt, bliver Fortryd staaende, selv om taktikken nu er som gemt.
+  const undoPlace = view === "tactics" && (tacticsSquadFirst ? tacticsUndoShown === "discard" : !inSheet) ? <span ref={setUndoSlot} className="contents" /> : null;
   // Telefonen: i Taktik er panelets egen bjaelke (med maerket) den ene gem-bjaelke; vores staar kun, naar truppen skal gemmes foerst.
   const panelSaves = inSheet && view === "tactics" && !tacticsSquadFirst;
   const matchSelect =
@@ -1142,11 +1221,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               onSaved={onTacticsSaved}
               isStageRace={race.stages > 1}
               // En taktik-kladde holder fanen synlig, saa den kan gemmes foer truppen.
-              squadDirty={dirty && !tacticsCanSave}
+              squadDirty={dirty && !tacticsCanSave && !tacticsUndoShown}
               savedCount={saved.riderIds.length}
               squadVersion={squadVersion}
               onShowSquad={() => onView?.("squad")}
-              extras={{ statusSlot, ownSaveBar: inSheet, barAtBottom: inSheet && !onPage, resultsHidden: tacticsResults.hidden, onSummary: tacticsSummary.report }}
+              extras={{ statusSlot, undoHost, ownSaveBar: inSheet, saveBarHidden: ask != null, barAtBottom: inSheet && !onPage, resultsHidden: tacticsResults.hidden, onSummary: tacticsSummary.report }}
             />
           </div>
         )}
@@ -1312,6 +1391,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               </>
             )}
             {!inSheet && primaryButton && <span className={stickyBar ? "invisible" : undefined}>{primaryButton}</span>}
+            {!stickyBar && undoPlace}
             {/* En rytter udtaget fra Formtop er en ugemt trup: den kan gemmes her, uden at skifte fane. */}
             {view === "peak" && dirty && !readOnly && (
               <Button variant="secondary" size="sm" onClick={save} loading={saving} disabled={locked || clientErrors.length > 0} data-testid="planning-peak-save-squad">
@@ -1356,14 +1436,15 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
       {/* Linjen staar i tabellen paa telefon; statusfeltet er der altid, saa en skaermlaeser hoerer den komme. */}
       {inSheet && <p className="sr-only" role="status">{sprinterLeads}</p>}
-      {(blockReason || note || (!inSheet && sprinterLeads) || outlookText || saveState === "saved" || saveError || (data?.lineup_locked && !withdrawnLocked) || (data?.withdrawn && !data?.lineup_locked && !data?.did_not_start)) && (
-        <div className="border-b border-cz-border px-4 py-2 text-xs" role="status">
+      {(blockReason || note || (!inSheet && sprinterLeads) || outlookText || saveState === "saved" || (saveError && !ask) || (data?.lineup_locked && !withdrawnLocked) || (data?.withdrawn && !data?.lineup_locked && !data?.did_not_start)) && (
+        <div className="border-b border-cz-border px-4 py-2 text-xs" role={saveError && errorHeard ? undefined : "status"}>
           {data?.lineup_locked && !withdrawnLocked && <p className="text-cz-2">{t("race.locked")}</p>}
           {data?.withdrawn && !data?.lineup_locked && !data?.did_not_start && <p className="text-cz-2">{t("race.withdrawn")}</p>}
           {blockReason && <p className="text-cz-danger">{blockReason}</p>}
           {outlookText && <p className={outlookWarns ? "text-cz-warning" : "text-cz-2"}>{outlookText}</p>}
-          {saveError && (
-            <p className="text-cz-danger" role="alert">
+          {/* Staar spoergsmaalet nederst, staar fejlen dér: ellers laeses den op to gange. */}
+          {saveError && !ask && (
+            <p className="text-cz-danger" role={errorHeard ? undefined : "alert"}>
               {tr([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params)}
             </p>
           )}
@@ -1395,13 +1476,37 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           )}
           <span className="flex items-center gap-2">
             {discardButton}
+            {undoPlace}
             {primaryButton}
           </span>
         </div>
       )}
-      {inSheet && primaryButton && !panelSaves && (
+      {ask?.host && createPortal(
+        <UnsavedAskBar
+          raceName={race.name}
+          nextName={ask.nextName}
+          busy={locked}
+          saving={saving}
+          // Over pladsen: hvor mange der skal fjernes. Ellers samme grund som ved Gem.
+          reason={!dirty || clientErrors.length === 0 ? null : sel.riderIds.length > size.max
+            ? t("unsavedBar.tooMany", { picked: sel.riderIds.length, max: size.max, count: sel.riderIds.length - size.max })
+            : blockReason}
+          error={saveError ? tr([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params) : null}
+          errorHeard={errorHeard}
+          errorSlot={tacticsFailed ? setStatusSlot : null}
+          onStay={() => {
+            setTacticsFailed(false);
+            ask.onStay();
+          }}
+          onDiscard={ask.onDiscard}
+          onSave={ask.onSave}
+        />,
+        ask.host,
+      )}
+      {inSheet && !ask && primaryButton && !panelSaves && (
         <div className={`sticky z-sticky ${onPage ? "bottom-[var(--cz-mobile-nav-offset,0px)]" : "bottom-0"} border-t border-cz-border bg-cz-card px-3 py-2`} data-testid="planning-sheet-save">
           {blockReason && <p className="mb-1.5 text-xs text-cz-danger">{blockReason}</p>}
+          {undoPlace && <div className="mb-1.5">{undoPlace}</div>}
           <div className="flex items-center gap-2">
             {view !== "peak" && discardButton}
             <div className="min-w-0 flex-1">{primaryButton}</div>
