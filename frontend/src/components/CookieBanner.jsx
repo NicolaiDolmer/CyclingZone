@@ -56,7 +56,7 @@ export default function CookieBanner() {
 
   // #9824: et felt med tastaturfokus må aldrig stå helt gemt bag banneret (WCAG 2.4.11).
   const visible = mounted && bannerOpen && slotGranted;
-  const barRef = useRef(null);
+  const barRef = useRef(/** @type {HTMLElement | null} */ (null));
 
   // Lukker et tryk telefonens menu, kommer banneret tilbage samme sted. Et dobbelttryk på et
   // menupunkt må ikke ramme et ja, så knapperne, der giver samtykke, svarer først efter et øjeblik. Første gang gælder det ikke.
