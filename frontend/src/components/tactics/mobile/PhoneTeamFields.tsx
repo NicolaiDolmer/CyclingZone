@@ -7,6 +7,8 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRightIcon as ChevronRightIconJs, InfoIcon as InfoIconJs } from "../../ui/index.js";
 import PhoneSheet from "./PhoneSheet.tsx";
+import { SENTENCE_CASE } from "../../ui/sentenceCase.ts";
+import { TeamPlanSheetContext } from "../tacticsLayout.ts";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
 const ChevronRightIcon = ChevronRightIconJs as unknown as (props: IconProps) => ReactNode;
@@ -32,7 +34,7 @@ function Field({ label, value, onOpen, testId }: { label: string; value: string;
       className="flex min-h-11 w-full items-center gap-2 rounded-cz border border-cz-border bg-cz-card px-3 py-2 text-left hover:bg-cz-subtle"
     >
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-2xs font-medium uppercase tracking-wider text-cz-3">{label}</span>
+        <span className={`text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`}>{label}</span>
         <span className="truncate text-sm font-semibold text-cz-1">{value}</span>
       </span>
       <ChevronRightIcon size={14} aria-hidden="true" className="shrink-0 text-cz-3" />
@@ -44,10 +46,11 @@ function Field({ label, value, onOpen, testId }: { label: string; value: string;
 export function PhoneTeamPlanField({ title, value, children }: { title: string; value: string; children: ReactNode }) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   const [open, setOpen] = useState(false);
-  // Et valgt kort lukker arket (kortet selv lægger planen i kladden, som på computeren).
+  // Et valgt kort lukker arket (kortet selv lægger planen i kladden, som på computeren). Et kort, der først
+  // skal have en rytter, holder arket åbent; rytteren i listen lukker det.
   const closeOnPick = (e: MouseEvent) => {
     const card = (e.target as HTMLElement).closest?.('button[data-testid^="team-plan-"]');
-    if (card && !(card as HTMLButtonElement).disabled && card.getAttribute("aria-pressed") !== "true") setOpen(false);
+    if (card && !card.hasAttribute("aria-expanded") && !(card as HTMLButtonElement).disabled && card.getAttribute("aria-pressed") !== "true") setOpen(false);
   };
   return (
     <>
@@ -55,7 +58,7 @@ export function PhoneTeamPlanField({ title, value, children }: { title: string; 
       {open && (
         <PhoneSheet label={title} heading={<h2 className="m-0 text-[15px] font-semibold text-cz-1">{title}</h2>} onClose={() => setOpen(false)} closeLabel={t("phone.close")} testId="tactics-phone-plan-sheet">
           {/* Kortene viser kun det valgtes forklaring på en smal flade; i arket står alle. */}
-          <div onClick={closeOnPick} className="[&_.hidden]:block">{children}</div>
+          <div onClick={closeOnPick} className="[&_.hidden]:block"><TeamPlanSheetContext.Provider value={true}>{children}</TeamPlanSheetContext.Provider></div>
         </PhoneSheet>
       )}
     </>

@@ -59,7 +59,7 @@ async function ready(page: Page, surface: string) {
       await expect(page.getByRole('button', { name: 'Etape 3', exact: true })).toBeVisible();
     }
   } else if (surface === 'calendar') {
-    await expect(page.getByText('MAN', { exact: true })).toBeVisible();
+    await expect(page.getByText('Man', { exact: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Mit hold', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: /Grand Prix de Namur/ }).first()).toBeVisible();
   } else if (surface === 'riders' || surface === 'market') {

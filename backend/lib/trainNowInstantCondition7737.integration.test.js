@@ -51,7 +51,7 @@ test("#7737: persisted receipts, ledger, stage input and next-date forecast shar
       CREATE TABLE rider_condition(rider_id text,form int,fatigue int);
       CREATE TABLE race_stage_schedule(race_id text,stage_number int,game_day int,scheduled_at timestamptz);
       CREATE TABLE team_facilities(team_id text,track text,tier int);
-      CREATE TABLE team_staff(team_id text,id text,name text,role text,tier int,status text);
+      CREATE TABLE team_staff(team_id text,id text,name text,role text,tier int,status text,slot int NOT NULL DEFAULT 1);
       INSERT INTO app_config VALUES('condition_model_v2','"on"'),('training_condition_per_date','"on"'),('training_tick_per_race_day','"on"'),('race_day_engine_enabled','"on"');
       INSERT INTO training_train_now_locks VALUES('r','t','s','2026-11-09','2026-11-09T06:00:00Z','{"slots":[{"gameDay":43}]}');
       INSERT INTO training_date_work VALUES('t','s','2026-11-09',ARRAY[41,42,43,44,45],'{"r":{"fatigue":48,"form":57}}');

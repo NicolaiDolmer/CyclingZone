@@ -3,6 +3,10 @@ import { SENTENCE_CASE } from "./sentenceCase.ts";
 const CONTROL_BASE =
   "w-full rounded-cz border bg-cz-card text-cz-1 placeholder:text-cz-3 " +
   "cz-field-target " +
+  // #9447: iPhone zoomer ind, naar et felt med lille skrift faar fokus. Paa
+  // beroeringsskaerme holdes skriften derfor mindst paa browserens graense;
+  // computeren er uaendret.
+  "pointer-coarse:text-base " +
   "transition-colors duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed";
 
 const CONTROL_SIZES = {

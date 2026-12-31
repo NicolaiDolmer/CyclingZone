@@ -35,6 +35,26 @@ describe("#8719 dato-loftet i gameDaySpansByDivision", () => {
     assert.deepEqual(out.skippedGameDays, [], "ops-loftet er ikke involveret");
   });
 
+  it("#9935: ny division med sit eneste loeb paa saesonens sidste dato faar samme fem dage som de andre", () => {
+    // S6 26/12: division aabnet 25/12, eneste etape paa loebsdag 138, aksen slutter paa 139.
+    const spans = gameDaySpansByDivision(
+      [...stagesOn("r1", [135, 136, 138]), ...stagesOn("ru", [138])], div,
+      new Map([["d1", 134], ["du", NO_PRIOR_GAME_DAY]]), { axisEndByDivision: new Map([["d1", 139], ["du", 139]]) },
+    );
+    assert.deepEqual(spans.get("d1").gameDays, range(135, 139));
+    assert.deepEqual(spans.get("du").gameDays, range(135, 139));
+    assert.deepEqual(spans.get("du").droppedExtensionGameDays, []);
+    assert.deepEqual(spans.get("du").perDateSkippedGameDays, range(0, 134));
+  });
+
+  it("#9935: vinduet flyttes aldrig forbi en etape i dag eller ud paa en akse, der ikke passer", () => {
+    const at = (days, axisEnd) => gameDaySpansByDivision(stagesOn("ru", days), div,
+      new Map([["du", NO_PRIOR_GAME_DAY]]), { axisEndByDivision: new Map([["du", axisEnd]]) }).get("du").gameDays;
+    assert.deepEqual(at([134, 138], 139), range(134, 138), "etapen paa 134 beholdes");
+    assert.deepEqual(at([128], 139), range(124, 128), "aksen er for lang: uaendret");
+    assert.deepEqual(at([133], 139), range(129, 133), "saesonen fortsaetter: uaendret");
+  });
+
   it("en senere dato med én loebsdag for meget (hul foran dagens etaper)", () => {
     // Som S6 1/12: sidste loebsdag foer i dag er n, i dag etaper paa n+2..2n+1.
     const n = MAX_TRAINING_DAYS_PER_DATE;

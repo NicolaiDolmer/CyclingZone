@@ -1,0 +1,25 @@
+{
+  "version": "7.716",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Juniors",
+      "area": "market",
+      "en": {
+        "title": "New juniors to bid on",
+        "body": "A new group of riders aged 16 and 17 has no team yet. They come from more countries than before, and every rider type has both small and big talents. When you search for a name, you can type it with or without accents: Ostergaard also finds Østergaard."
+      },
+      "da": {
+        "title": "Nye juniorer at byde på",
+        "body": "En ny gruppe ryttere på 16 og 17 år har ikke noget hold endnu. De kommer fra flere lande end før, og hver ryttertype har både små og store talenter. Når du søger på et navn, kan du skrive det med eller uden specialtegn: Ostergaard finder også Østergaard."
+      },
+      "refs": [
+        9835,
+        6782
+      ]
+    }
+  ]
+}

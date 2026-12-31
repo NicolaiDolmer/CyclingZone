@@ -15,6 +15,7 @@ import {
 //   teams:                select().eq()×4 → thenable (ingen terminal-metode)
 //   riders:                fetchExistingFoldedRiderNames → select().order("id").range()
 //   academy_intake_ticks: upsert(row, opts).select("team_id") → { data, error }
+//   app_config:            kontakten for den aftalte fordeling (#8521), ingen række = slukket
 //
 // Resten (seedCohortFn/deriveRiders/notify/isEnabled) er DI-hooks og injiceres
 // direkte i testene — mocken skal derfor IKKE understøtte academy_intake eller
@@ -28,11 +29,11 @@ function buildMockSupabase({
   const capture = { upserts: [] };
   const supabase = {
     from(table) {
-      if (table === "seasons") {
+      if (table === "seasons" || table === "app_config") {
         const api = {
           select() { return api; },
           eq() { return api; },
-          maybeSingle() { return Promise.resolve({ data: season, error: null }); },
+          maybeSingle() { return Promise.resolve({ data: table === "seasons" ? season : null, error: null }); },
         };
         return api;
       }
@@ -188,6 +189,23 @@ test("happy path: 2 hold, hver får SUNDAY_DRIP_COUNT kandidater, ét samlet der
 
 // ─── Idempotens: allerede claimet ───────────────────────────────────────────────
 
+test("#8521: samme hold og dato trækker hver gang sine egne tal", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-07-19T10:00:00Z") });
+  const draw = async () => {
+    let value;
+    await runSundayIntakeTick({
+      supabase: buildMockSupabase({ teams: [{ id: "t1", season_1_identity_basis: null }] }),
+      now: new Date("2026-07-19T10:00:00Z"),
+      isEnabled: async () => true,
+      seedCohortFn: async (_sb, opts) => { value = opts.rng(); return []; },
+      deriveRiders: async () => {},
+      notify: async () => {},
+    });
+    return value;
+  };
+  assert.notEqual(await draw(), await draw());
+});
+
 test("allerede claimet (boot-run/replica) → hold springes helt over", async () => {
   const teams = [{ id: "t1", season_1_identity_basis: null }];
   const supabase = buildMockSupabase({ teams, claims: { t1: false } });
@@ -238,6 +256,44 @@ test("seed-fejl på ét hold vælter ikke de andre — rapporteres i errors[]", 
   assert.equal(r.candidates, 2);
   assert.equal(r.errors.length, 1);
   assert.match(r.errors[0], /t1: boom/);
+});
+
+// ─── #8521: fordelingen af potentiale ───────────────────────────────────────
+
+// Holdet reserveres, før kuldet trækkes. Fordelingen skal derfor være læst, før det første hold
+// reserveres; ellers koster en læsefejl holdene ugens kuld.
+test("#8521: kan fordelingen ikke læses, reserveres intet hold, og næste tick kan prøve igen", async () => {
+  const supabase = buildMockSupabase({ teams: [{ id: "t1", season_1_identity_basis: null }] });
+  let seedCalled = false;
+  await assert.rejects(runSundayIntakeTick({
+    supabase,
+    now: new Date("2026-07-19T10:00:00Z"),
+    isEnabled: async () => true,
+    loadPotentialP: async () => { throw new Error("timeout"); },
+    seedCohortFn: async () => { seedCalled = true; return []; },
+    deriveRiders: async () => {},
+    notify: async () => {},
+  }), /timeout/);
+  assert.equal(supabase._capture.upserts.length, 0);
+  assert.equal(seedCalled, false);
+});
+
+test("#8521: fordelingen læses én gang, og alle hold får den samme", async () => {
+  const supabase = buildMockSupabase({ teams: ["t1", "t2", "t3"].map((id) => ({ id, season_1_identity_basis: null })) });
+  const agreed = { academyDecay: 1 };
+  let reads = 0;
+  const seen = [];
+  await runSundayIntakeTick({
+    supabase,
+    now: new Date("2026-07-19T10:00:00Z"),
+    isEnabled: async () => true,
+    loadPotentialP: async () => { reads++; return agreed; },
+    seedCohortFn: async (sb, opts) => { seen.push(await opts.loadPotentialP({ supabase: sb })); return [`${opts.teamId}-r1`]; },
+    deriveRiders: async () => {},
+    notify: async () => {},
+  });
+  assert.equal(reads, 1);
+  assert.deepEqual(seen, [agreed, agreed, agreed]);
 });
 
 // ─── Ingen hold ─────────────────────────────────────────────────────────────────

@@ -13,6 +13,8 @@
   "searchPlaceholder": "Rechercher des équipes...",
   "noMatch": "Aucune équipe ne correspond à ta recherche",
   "noData": "Pas encore de données de classement mondial",
+  "thRank": "Rang",
+  "thChange": "Variation",
   "thTeam": "Manager et équipe",
   "thDivision": "Division",
   "thScore": "Points",

@@ -67,12 +67,15 @@ test("StrategyPage: preview/save/regenerate no longer swallow errors silently", 
   assert.match(strategyPage, /t\(\[`selection\.errors\.\$\{error\.code\}`, "selection\.errors\.generic"\]\)/);
 });
 
-test("TrainingPage: roster-row focus/intensity/clear handlers await setPlan/clearPlan", () => {
+test("TrainingPage: roster-row focus/intensity/clear handlers await the save and show its error", () => {
   // #7947 PR 3: effort er et valgfrit 4. argument (kun fra indsatsvaelgeren); fejlvejen er den samme.
+  // #9173: begge gaar gennem todaySaves (dagens valg eller det faste valg) og saveRiderDay, der venter paa svaret og viser fejlen.
   assert.match(trainingPage, /async function handlePlanChange\(riderId, dayType, session = null, effort = null\)/);
   assert.match(trainingPage, /async function handleClearPlan\(riderId\)/);
-  assert.match(trainingPage, /const result = await setPlan\(riderId, dayType, session, effort\)/);
-  assert.match(trainingPage, /const result = await clearPlan\(riderId\)/);
+  assert.match(trainingPage, /return saveAndConfirm\(riderId, \(\) => todaySaves\.savePlan\(riderId, dayType, session, effort\)\)/);
+  assert.match(trainingPage, /return saveRiderDay\(riderId, \(\) => todaySaves\.removePlan\(riderId\)\)/);
+  assert.match(trainingPage, /const result = await save\(\);/);
+  assert.match(trainingPage, /if \(!\(await saveRiderDay\(riderId, save\)\)\) return false;/);
   assert.match(trainingPage, /onPlan: handlePlanChange/);
   assert.match(trainingPage, /onClearPlan: handleClearPlan/);
 

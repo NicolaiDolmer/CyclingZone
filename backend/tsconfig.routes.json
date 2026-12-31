@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.engine.json",
-  "include": ["routes/**/*.ts"]
+  "include": ["routes/**/*.ts", "lib/cutoverSeniorPools9431.ts"]
 }

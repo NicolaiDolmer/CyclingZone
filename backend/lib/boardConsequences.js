@@ -1,28 +1,28 @@
 /**
- * S-02e · Konsekvens-tier (6 lag)
+ * S-02e · Konsekvens-tier (lag 1-3, 5 og 6)
  * ================================
  * Master: docs/slices/02-board-redesign-MASTER.md (Appendix C + Q-batch 1B Q11/Q14 + Q-batch 1C Q21)
  *
  * Lag 1 (passive sponsor-modifier ±20%) lever stadig i boardEvaluation.satisfactionToModifier
  * og persisteres i board_profiles.budget_modifier — IKKE i board_consequences.
  *
- * Lag 2-6 lever i board_consequences-tabellen og evalueres ved sæson-end via
+ * Lag 4 (tvangslistning under 15 %) er fjernet (#9930, ejer 27/12). Nummeret 4
+ * genbruges ikke: databasen har gamle rækker med det.
+ *
+ * Lag 2, 3, 5 og 6 lever i board_consequences-tabellen og evalueres ved sæson-end via
  * evaluateAndApplyConsequences. Hard-blocks (lag 2-3) hookes ind i transfer/auction-routes
  * via assertSigningAllowed. Sponsor-pullout (lag 5) hookes ind i processSeasonStart's
  * modifier-stack via getActiveSponsorPulloutFactor og auto-expires ved sæson-skifte
  * (expireSeasonScopedConsequences).
  */
 
-import { STAR_RIDER_MARKET_VALUE } from "./economyConstants.js";
 import { tierSupportsRaceScope } from "./boardConstants.js";
-import { STAR_BAND_THRESHOLD } from "./reputationConstants.js";
-import { isReputationReadEnabled, readReputationStage } from "./reputationFlag.js";
 import { boardJudgmentHold } from "./boardComeback.js";
+import { BONUS_OFFER_SEASON_SWITCHING, isSeasonSwitchRunning } from "./bonusOfferDuringSwitch9744.ts";
 
 const SATISFACTION_THRESHOLDS = {
   SALARY_CAP: 40,
   SIGNING_RESTRICTION: 30,
-  FORCED_LISTING: 15,
   SPONSOR_PULLOUT: 10,
   BONUS_OFFER: 75,
 };
@@ -53,11 +53,6 @@ const SALARY_CAP_FLOOR = 5_000;
 // generelt) — denne grace gælder kun lag-2-TRIGGER, ikke satisfaction-bevægelsen selv.
 const NEW_MANAGER_SALARY_CAP_GRACE_DAYS = 30;
 
-// Lag 4 — beskytter star/popularity-rytter mod tvunget listing. Stjerne-definitionen
-// er market_value-baseret (#1205, delt konstant) — uci_points er frosset/afkoblet (#1101).
-const FORCED_LISTING_PROTECTION_POPULARITY = 70;
-const FORCED_LISTING_PROTECTION_STAR_VALUE = STAR_RIDER_MARKET_VALUE;
-
 // Lag 5 — alternativ trigger: 2× plan-udløb i træk under 30% tilfredshed
 // (samme counter som S-02c chairman-replacement).
 const PULLOUT_PLAN_LAPSE_TRIGGER = 2;
@@ -69,8 +64,6 @@ export const CONSEQUENCE_CONSTANTS = {
   SPONSOR_PULLOUT_FACTOR_BP,
   BONUS_OFFER_AMOUNT,
   BONUS_OFFER_GOALS_THRESHOLD,
-  FORCED_LISTING_PROTECTION_POPULARITY,
-  FORCED_LISTING_PROTECTION_STAR_VALUE,
   PULLOUT_PLAN_LAPSE_TRIGGER,
   PULLOUT_PLAN_LAPSE_SATISFACTION,
   SALARY_CAP_HEADROOM_FACTOR,
@@ -81,10 +74,11 @@ export const CONSEQUENCE_CONSTANTS = {
 export const CONSEQUENCE_LAYERS = {
   SALARY_CAP: 2,
   SIGNING_RESTRICTION: 3,
-  FORCED_LISTING: 4,
   SPONSOR_PULLOUT: 5,
   BONUS_OFFER: 6,
 };
+
+const ACTIVE_LAYERS = new Set(Object.values(CONSEQUENCE_LAYERS));
 
 // #666: layer-labels nu via i18n. Backend returnerer en kode-key så frontend
 // kan slå op via t() i backendMessages-namespace. EN/DA fallback for legacy-
@@ -92,7 +86,6 @@ export const CONSEQUENCE_LAYERS = {
 const LAYER_LABELS_EN = {
   2: "Salary cap",
   3: "Signing restriction",
-  4: "Forced listing",
   5: "Sponsor pullout",
   6: "Bonus offer",
 };
@@ -100,7 +93,6 @@ const LAYER_LABELS_EN = {
 const LAYER_LABEL_KEYS = {
   2: "consequence.layer.salaryCap",
   3: "consequence.layer.signingRestriction",
-  4: "consequence.layer.forcedListing",
   5: "consequence.layer.sponsorPullout",
   6: "consequence.layer.bonusOffer",
 };
@@ -146,7 +138,10 @@ export async function getActiveConsequencesForTeam(supabase, teamId) {
   ensureSupabase(supabase);
   if (!teamId) return [];
   const byLayer = await loadActiveConsequencesByLayer(supabase, teamId);
-  return Array.from(byLayer.values()).sort((a, b) => a.layer - b.layer);
+  // Gamle rækker fra det fjernede lag 4 vises aldrig (#9930).
+  return Array.from(byLayer.values())
+    .filter((row) => ACTIVE_LAYERS.has(row.layer))
+    .sort((a, b) => a.layer - b.layer);
 }
 
 /**
@@ -175,7 +170,7 @@ export async function getActiveSponsorPulloutFactor(supabase, teamId) {
  * sæsonstart-hooks kører før payroll. Verificeret i prod 31/8: alle 8 lag
  * 5-rækker står 'expired' via netop den sti, og ingen er aktive.
  *
- * Lag 2/3/4 har `expires_at_season_id = NULL` (målt i prod: alle 121 rækker) og
+ * Lag 2/3 har `expires_at_season_id = NULL` (målt i prod: alle 121 rækker) og
  * er derfor uberørt uanset filteret; de udløber tilstands-drevet i
  * evaluateAndApplyConsequences.
  *
@@ -203,9 +198,14 @@ export async function expireSeasonScopedConsequences(supabase, completedSeasonId
  * afslutning. SKAL køre EFTER expireSeasonScopedConsequences i samme transition,
  * ellers ville udløbet ramme de netop stemplede tilbud.
  *
- * Idempotent: andet kald finder ingen NULL-stemplede aktive lag 6-rows.
+ * #9744 · Et tilbud, der er accepteret eller afvist, før stemplet nåede det,
+ * stemples også. Ellers ser "højst ét tilbud pr. sæson" det ikke, og holdet får
+ * et tilbud mere. Kun tilbud givet efter `fromSeasonId`s start tages med, så
+ * afgjorte tilbud fra tidligere sæsonskift bliver stående, som de er.
+ *
+ * Idempotent: andet kald finder ingen ustemplede lag 6-rows fra dette skifte.
  */
-export async function stampUnscopedBonusOffers(supabase, newSeasonId) {
+export async function stampUnscopedBonusOffers(supabase, newSeasonId, { fromSeasonId = null } = {}) {
   ensureSupabase(supabase);
   if (!newSeasonId) return { stamped: 0 };
   const { data, error } = await supabase
@@ -216,7 +216,28 @@ export async function stampUnscopedBonusOffers(supabase, newSeasonId) {
     .is("expires_at_season_id", null)
     .select("id");
   if (error) throw new Error(`Could not stamp unscoped bonus offers: ${error.message}`);
-  return { stamped: (data || []).length };
+  const stamped = (data || []).length;
+  if (!fromSeasonId) return { stamped };
+
+  const { data: fromSeason, error: seasonError } = await supabase
+    .from("seasons")
+    .select("start_date")
+    .eq("id", fromSeasonId)
+    .maybeSingle();
+  if (seasonError) throw new Error(`Could not load the ended season's start: ${seasonError.message}`);
+  if (!fromSeason?.start_date) return { stamped };
+
+  // Køres efter de aktive: et svar midt imellem er enten stemplet eller ses her.
+  const { data: answered, error: answeredError } = await supabase
+    .from("board_consequences")
+    .update({ expires_at_season_id: newSeasonId })
+    .in("status", ["accepted", "declined"])
+    .eq("layer", CONSEQUENCE_LAYERS.BONUS_OFFER)
+    .is("expires_at_season_id", null)
+    .gte("created_at", fromSeason.start_date)
+    .select("id");
+  if (answeredError) throw new Error(`Could not stamp answered bonus offers: ${answeredError.message}`);
+  return { stamped: stamped + (answered || []).length };
 }
 
 // ─── Hard-block helpers (lag 2-3) ─────────────────────────────────────────────
@@ -345,44 +366,6 @@ export async function assertSalaryIncreaseAllowed({ supabase, teamId, oldSalary,
   return null;
 }
 
-// ─── Forced listing (lag 4) ───────────────────────────────────────────────────
-
-/**
- * Vælger den rytter der skal tvangs-listes ved sat<15.
- * - Beskytter pop≥70 OR market_value≥STAR_RIDER_MARKET_VALUE ("star riders protected"
- *   i help-teksten — samme stjerne-definition som team_star-achievementet, #1205).
- * - Vælger laveste market_value blandt resten.
- * - Returnerer null hvis ingen kandidat (alle beskyttede eller ingen ryttere).
- */
-export function selectForcedListingRider(riders, { reputationEnabled = false } = {}) {
-  if (!Array.isArray(riders) || riders.length === 0) return null;
-
-  const candidates = riders.filter((r) => {
-    if (!r || !r.id) return false;
-    const profileScore = reputationEnabled
-      ? Math.max(Number(r.popularity || 0), Number(r.reputation || 0))
-      : Number(r.popularity || 0);
-    const profileThreshold = reputationEnabled
-      ? STAR_BAND_THRESHOLD
-      : FORCED_LISTING_PROTECTION_POPULARITY;
-    if (profileScore >= profileThreshold) return false;
-    if ((r.market_value || 0) >= FORCED_LISTING_PROTECTION_STAR_VALUE) return false;
-    return true;
-  });
-
-  if (candidates.length === 0) return null;
-
-  // Stabil sortering: laveste market_value, tie-break på id (deterministisk).
-  candidates.sort((a, b) => {
-    const va = a.market_value || 0;
-    const vb = b.market_value || 0;
-    if (va !== vb) return va - vb;
-    return String(a.id).localeCompare(String(b.id));
-  });
-
-  return candidates[0];
-}
-
 // ─── Bonus offer eligibility (lag 6) ──────────────────────────────────────────
 
 export function isBonusOfferEligible({ satisfaction, goalsMet, goalsTotal }) {
@@ -437,7 +420,7 @@ export function selectBonusExtraGoal(board, tier = null) {
 
 /**
  * Evaluerer alle 6 lag for én team ved sæson-end og opretter consequences-rows
- * + sender notifs (lag 4-6 → board_critical, lag 2-3 = silent).
+ * + sender notifs (lag 5-6 → board_critical, lag 2-3 = silent).
  *
  * Idempotent via unique-active-index på (team_id, layer): forsøger upsert-style
  * (delete+insert hvis severity skifter for vedvarende lag, skip hvis allerede aktiv).
@@ -460,7 +443,6 @@ export async function evaluateAndApplyConsequences({
   consecutiveLowExpirations = 0,
   boardTestMode = false,
   now = new Date(),
-  reputationEnabled = false,
   // #4482 · Regel A (ejer 31/8): et lag 6-tilbud optjent ved SÆSON-SLUT-evalueringen
   // skal kunne indløses i hele den FØLGENDE sæson. Den følgende sæsons row findes
   // ikke endnu når processTeamSeasonEnd kører (FK til seasons.id), så tilbuddet
@@ -480,7 +462,6 @@ export async function evaluateAndApplyConsequences({
   const applied = [];
   const skipped = [];
   const byLayer = await loadActiveConsequencesByLayer(supabase, team.id);
-  const reputationReadEnabled = reputationEnabled || isReputationReadEnabled(await readReputationStage(supabase));
   // status='active' eksplicit (DB har DEFAULT 'active', men vi sætter det explicit
   // så fake supabase i tests + dependent code kan stole på feltet uden at gå via DB).
   const baseRow = {
@@ -569,72 +550,6 @@ export async function evaluateAndApplyConsequences({
         .update({ status: "expired", resolved_at: new Date().toISOString() })
         .eq("id", existing.id);
       applied.push({ layer: 3, action: "expired" });
-    }
-  }
-
-  // ── Lag 4: Tvunget listing (sat<15) — vælg + insert listing + create row
-  // #805 test-mode: tvangssalg er en reel økonomisk konsekvens (kan føre til salg),
-  // så det suppress fuldt — ingen transfer_listing, ingen consequence-row, ingen
-  // notify (en "rytter force-listed"-besked uden faktisk listing ville være
-  // misvisende player-facing copy). Satisfaction-presset er fortsat synligt i UI.
-  if (boardTestMode && newSatisfaction < SATISFACTION_THRESHOLDS.FORCED_LISTING) {
-    skipped.push({ layer: 4, reason: "test_mode_suppressed" });
-  } else if (newSatisfaction < SATISFACTION_THRESHOLDS.FORCED_LISTING) {
-    const existing = byLayer.get(CONSEQUENCE_LAYERS.FORCED_LISTING);
-    if (existing) {
-      skipped.push({ layer: 4, reason: "already_active" });
-    } else {
-      const target = selectForcedListingRider(team.riders || [], { reputationEnabled: reputationReadEnabled });
-      if (target) {
-        const askingPrice = target.market_value || 0;
-        const { data: listing, error: listingError } = await supabase
-          .from("transfer_listings")
-          .insert({
-            rider_id: target.id,
-            seller_team_id: team.id,
-            asking_price: askingPrice,
-            status: "open",
-          })
-          .select("id")
-          .single();
-        if (listingError) {
-          // Listing-fejl må ikke blokere sæson-end — log + spring over.
-          console.error(`  ⚠️  forced listing failed for ${team.name}: ${listingError.message}`);
-        } else {
-          const riderName = target.firstname && target.lastname
-            ? `${target.firstname} ${target.lastname}`
-            : `Rider ${target.id}`;
-          await supabase.from("board_consequences").insert({
-            ...baseRow,
-            layer: CONSEQUENCE_LAYERS.FORCED_LISTING,
-            severity: askingPrice,
-            payload: {
-              rider_id: target.id,
-              rider_name: riderName,
-              listing_id: listing.id,
-              satisfaction: newSatisfaction,
-            },
-          });
-          applied.push({ layer: 4, severity: askingPrice, rider_name: riderName });
-          if (notify) {
-            await notify({
-              type: "board_critical",
-              title: "The board demands a sale",
-              message: `Satisfaction is at ${newSatisfaction}%. The board has force-listed ${riderName} at ${askingPrice} CZ$.`,
-              metadata: {
-                titleCode: "notif.boardForcedListing.title",
-                titleParams: {},
-                messageCode: "notif.boardForcedListing.message",
-                messageParams: {
-                  satisfaction: newSatisfaction,
-                  riderName,
-                  askingPrice,
-                },
-              },
-            });
-          }
-        }
-      }
     }
   }
 
@@ -860,6 +775,8 @@ export async function declineBonusOffer({ supabase, teamId, offerId }) {
     .maybeSingle();
   if (offerError) throw new Error(`Could not load bonus offer: ${offerError.message}`);
   if (!offer) return { ok: false, code: "not_found" };
+  // #9744: samme regel som accept. Tilbuddet er skjult, mens sæsonen skifter.
+  if (await isSeasonSwitchRunning(supabase)) return { ok: false, code: BONUS_OFFER_SEASON_SWITCHING };
 
   const { error: updateError } = await supabase
     .from("board_consequences")
@@ -867,33 +784,5 @@ export async function declineBonusOffer({ supabase, teamId, offerId }) {
     .eq("id", offer.id);
   if (updateError) throw new Error(`Could not decline bonus offer: ${updateError.message}`);
 
-  return { ok: true };
-}
-
-// ─── Layer 4 fulfillment — markerer row 'fulfilled' når listing sælges ────────
-
-/**
- * Kaldes fra transfer/auction-finalize-flow når en listing sælges. Hvis listing-id
- * matcher et aktivt forced_listing-event for sælgerteamet, markeres det 'fulfilled'.
- */
-export async function markForcedListingFulfilled({ supabase, teamId, listingId }) {
-  ensureSupabase(supabase);
-  if (!teamId || !listingId) return { ok: false };
-  const { data: rows, error } = await supabase
-    .from("board_consequences")
-    .select("id, payload")
-    .eq("team_id", teamId)
-    .eq("layer", CONSEQUENCE_LAYERS.FORCED_LISTING)
-    .eq("status", "active");
-  if (error) throw new Error(`Could not load forced listings: ${error.message}`);
-
-  const match = (rows || []).find((row) => row.payload?.listing_id === listingId);
-  if (!match) return { ok: false };
-
-  const { error: updateError } = await supabase
-    .from("board_consequences")
-    .update({ status: "fulfilled", resolved_at: new Date().toISOString() })
-    .eq("id", match.id);
-  if (updateError) throw new Error(`Could not fulfill forced listing: ${updateError.message}`);
   return { ok: true };
 }

@@ -78,7 +78,8 @@ export default function TrainingMobileRiderCard({
   roleLabel: string | null;
   pacePerWeek: number | null;
   seasonPoints: number | null;
-  onChangeDay: () => void;
+  /** null = dagen kan ikke ændres herfra, og så vises knappen ikke. */
+  onChangeDay: (() => void) | null;
   changeDisabled?: boolean;
   // #4851: dagens score. `null` = flaget er off ⇒ blokken findes ikke. De tre
   // tilstande er de samme som desktop-kolonnen og tabellen ovenfor: tal,
@@ -237,14 +238,16 @@ export default function TrainingMobileRiderCard({
             </div>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onChangeDay}
-          disabled={changeDisabled}
-          className="inline-flex min-h-11 min-w-[88px] flex-none items-center justify-center rounded-cz border border-cz-border bg-cz-card px-3 font-data text-[13px] font-semibold text-cz-1 transition-colors hover:border-cz-2/40 hover:bg-cz-subtle disabled:opacity-40"
-        >
-          {changeLabel ?? t("mobile.change")}
-        </button>
+        {onChangeDay && (
+          <button
+            type="button"
+            onClick={onChangeDay}
+            disabled={changeDisabled}
+            className="inline-flex min-h-11 min-w-[88px] flex-none items-center justify-center rounded-cz border border-cz-border bg-cz-card px-3 font-data text-[13px] font-semibold text-cz-1 transition-colors hover:border-cz-2/40 hover:bg-cz-subtle disabled:opacity-40"
+          >
+            {changeLabel ?? t("mobile.change")}
+          </button>
+        )}
       </div>
 
       {seasonPoints != null && seasonPoints > 0 && (

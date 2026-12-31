@@ -53,7 +53,7 @@ export async function loadRaceDayHistory(supabase, riderId, { since = null } = {
 // kilden: en sand historik pr. dato er ikke en beta-funktion (#5947).
 export async function loadDevelopmentReceiptHistory(supabase, riderId) {
   const { data, error } = await supabase.from("rider_derived_ability_history")
-    .select("snapshot_date, season_number, source, abilities")
+    .select("snapshot_date, season_number, source, abilities, created_at")
     .eq("rider_id", riderId).order("snapshot_date", { ascending: false })
     .order("source", { ascending: true })
     .limit(DEVELOPMENT_HISTORY_LIMIT);

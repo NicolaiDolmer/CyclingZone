@@ -4,6 +4,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { updatedAtFromFreshness, formatUpdatedAtTime, startFreshnessProbe } from "./rankingFreshness.ts";
 
+const savedTz = process.env.TZ;
+test.before(() => { process.env.TZ = "America/Los_Angeles"; });
+test.after(() => { if (savedTz === undefined) delete process.env.TZ; else process.env.TZ = savedTz; });
+
 const LOCALES = ["en", "da", "es", "fr", "nl"];
 const readLocale = (lang: string, ns: string) =>
   JSON.parse(readFileSync(new URL(`../../public/locales/${lang}/${ns}.json`, import.meta.url), "utf8"));
@@ -35,11 +39,11 @@ test("#7664 freshness: only a valid time from the new tables gives a line", () =
   }
 });
 
-test("#7664 freshness: the clock is the game's time zone (Europe/Copenhagen), not the browser's", () => {
-  // 13:07 UTC is 14:07 in Copenhagen in November (CET), 15:07 in July (CEST).
-  assert.equal(formatUpdatedAtTime("2026-11-13T13:07:00.000Z", "en-GB"), "14:07");
-  assert.equal(formatUpdatedAtTime("2026-07-13T13:07:00.000Z", "en-GB"), "15:07");
-  assert.equal(formatUpdatedAtTime("2026-11-13T13:07:00.000Z", "da"), "14.07");
+test("#7664 freshness: the clock is the player's own time zone (#9090)", () => {
+  // 13:07 UTC is 05:07 in Los Angeles in November (PST), 06:07 in July (PDT).
+  assert.equal(formatUpdatedAtTime("2026-11-13T13:07:00.000Z", "en-GB"), "05:07");
+  assert.equal(formatUpdatedAtTime("2026-07-13T13:07:00.000Z", "en-GB"), "06:07");
+  assert.equal(formatUpdatedAtTime("2026-11-13T13:07:00.000Z", "da"), "05.07");
   assert.equal(formatUpdatedAtTime("nonsense", "da"), "");
 });
 

@@ -213,6 +213,8 @@ function createMockSupabase(state, opts = {}) {
 
   return {
     async rpc(name, args) {
+      // #9704: the world before the cutover migration; everything behaves as before.
+      if (name === 'training_cutover_state') return {data:null,error:{code:'PGRST202',message:'function not found'}};
       if (name.startsWith('try_') && opts.missingWrapper) return {error:{code:'PGRST202',message:`Could not find the function public.${name}`}};
       if(name==='register_training_date_work' || name==='try_register_training_date_work') {
         if (name.startsWith('try_') && opts.heldRegistration) return {data:{held:true},error:null};

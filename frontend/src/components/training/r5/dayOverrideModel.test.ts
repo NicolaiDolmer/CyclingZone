@@ -75,6 +75,11 @@ test("#8819 DO-12: dagens valg i trupens rækkefølge, og de seneste dage nyeste
   assert.deepEqual(recent.map((d) => [d.date, d.entries.map((e) => e.riderId)]), [["2026-11-25", ["a", "b"]], ["2026-11-24", ["b"]]]);
 });
 
+test("#9173: et valg om kun indsatsen er også et dagsvalg, uden et pas", () => {
+  const today = todayOverrides({ a: { dateOverride: { session: null, effort: "easy", outcome: "race", some: true } } }, [{ id: "a" }]);
+  assert.deepEqual(today, [{ riderId: "a", session: null, effort: "easy", outcome: "race", some: true }]);
+});
+
 test("hver dayOverride-nøgle, I dag og dagsvælgeren bruger, findes på alle fem sprog (pastHeading manglede)", () => {
   const dir = path.dirname(fileURLToPath(import.meta.url));
   const used = new Set<string>();

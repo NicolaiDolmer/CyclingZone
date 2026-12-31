@@ -1,6 +1,8 @@
 export type RetirementStatus = {
   announced_retirement?: unknown;
   retirement_after_season?: unknown;
+  /** #8875: he retires at the season change, so his auction must end before this time. */
+  auction_must_end_before?: string;
 };
 
 function validSeason(value: unknown): number | null {

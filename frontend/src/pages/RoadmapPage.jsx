@@ -37,6 +37,7 @@ import {
   planRanks,
   isRated,
   countUnrated,
+  headerCounts,
   splitIssues,
   buildDoneList,
   splitRecentDone,
@@ -274,6 +275,8 @@ export default function RoadmapPage({ isGuest }) {
   const doneEntries = useMemo(() => buildDoneList(parts.shipped, issues, Infinity), [parts.shipped, issues]);
   const recentDoneCount = useMemo(() => splitRecentDone(doneEntries).recent.length, [doneEntries]);
   const counts = countUnrated(items ?? [], votes);
+  const ideaCounts = countUnrated(parts.ideas, votes);
+  const shownCounts = headerCounts(items ?? [], parts.ideas, votes, tab);
   const rankById = useMemo(() => planRanks(parts.planGroups), [parts.planGroups]);
   const searching = normalizeSearch(query).length >= SEARCH_MIN_CHARS;
   const hits = useMemo(
@@ -427,7 +430,7 @@ export default function RoadmapPage({ isGuest }) {
         onChange={(e) => setOnlyUnrated(e.target.checked)}
       />
       <span className="font-data tabular-nums text-xs text-cz-3">
-        {t("filter.rated", { rated: counts.rated, total: counts.total })}
+        {t("filter.rated", { rated: shownCounts.rated, total: shownCounts.total })}
       </span>
     </div>
   ) : null;
@@ -550,8 +553,8 @@ export default function RoadmapPage({ isGuest }) {
             revealId={revealId("vote")}
             loading={votingLoading}
             ideas={parts.ideas}
-            ideasTotal={parts.ideas.length}
-            unrated={counts.vote}
+            ideasTotal={ideaCounts.total}
+            unrated={ideaCounts.vote}
             onlyUnrated={onlyUnrated}
             drafts={drafts}
             votes={votes}

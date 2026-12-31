@@ -1,0 +1,24 @@
+{
+  "version": "7.721",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "market",
+      "en": {
+        "title": "See what a rider will cost in wages",
+        "body": "The profile of a free rider now shows roughly the salary he gets if you sign him. It used to say about 350 CZ$ for almost all of them."
+      },
+      "da": {
+        "title": "Se, hvad en rytter vil have i løn",
+        "body": "På profilen af en fri rytter ser du nu omtrent den løn, han får, hvis du skriver under med ham. Før stod der omkring 350 CZ$ for næsten alle."
+      },
+      "refs": [
+        3989
+      ]
+    }
+  ]
+}

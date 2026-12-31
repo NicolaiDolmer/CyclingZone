@@ -17,8 +17,8 @@
 // KONTAKT. training_settle_race_session, binaer: kun den eksakte streng "on" taender. Alt andet
 // (raekken mangler, "off", "beta", opslagsfejl) = slukket, og saa laeses intet ud over kontakten.
 //
-// AFGRAENSNING. Kun den aktive saeson, ikke saesonens sidste dato (egen sti i
-// trainingDateClose.js), kun lukkede etaper (finalize_state null, startlisten gemt, belastning i
+// AFGRAENSNING. Kun den aktive saeson, ogsaa paa dens sidste dato (#9935, ejer 26/12: et
+// saesonskifte aendrer aldrig paa loebets traening), kun lukkede etaper (finalize_state null, startlisten gemt, belastning i
 // bogen). Ryttere uden loeb: ingen aendring. En session med kvittering springes over.
 // AI-hold springes over med ai_team_frozen_state_8614 on (#8808, aiTeamFrozenState8614.js).
 import { readFlagStage } from "./featureStage.js";
@@ -27,7 +27,6 @@ import { fetchAllRows } from "./supabasePagination.js";
 import { runTeamTrainingDay } from "./dailyTrainingEngine.js";
 import { isTrainingConditionPerDateEnabled } from "./trainingDateConditionFlag.js";
 import { isDailyTrainingEnabled } from "./dailyTrainingFlag.js";
-import { loadFinalTrainingDate } from "./seasonTransitionReadiness.js";
 import { hasFrozenAiPlanItems, isAiTeamFrozenStateEnabled, withoutFrozenAiTeams } from "./aiTeamFrozenState8614.js"; // #8808
 import {
   loadTrainingDateContext, resolveRaceSessionReadiness, resolveTrainingDateReadiness,
@@ -110,7 +109,6 @@ export async function runRaceSessionSettlement({
   isConditionPerDate = isTrainingConditionPerDateEnabled,
   isDailyTraining = isDailyTrainingEnabled,
   loadContext = loadTrainingDateContext,
-  loadFinalDate = loadFinalTrainingDate,
   runDay = runTeamTrainingDay,
   isAiFrozen = isAiTeamFrozenStateEnabled,
 }) {
@@ -123,7 +121,6 @@ export async function runRaceSessionSettlement({
   const season = await checked(supabase.from("seasons").select("id,number,start_date,end_date,status").eq("status", "active").maybeSingle(), "active season");
   if (!season) return { ...summary, skipped: "no_active_season", tickDate };
   if (season.end_date && tickDate > String(season.end_date).slice(0, 10)) return { ...summary, skipped: "after_season_end", tickDate };
-  if ((await loadFinalDate({ supabase, seasonId: season.id })) === tickDate) return { ...summary, skipped: "final_season_date", tickDate };
 
   const context = await loadContext({ supabase, season, tickDate, loadDaySpans });
   const readyByDay = resolveRaceSessionReadiness({ ...context, riderIds: (context.riders ?? []).map((rider) => rider.id) });
@@ -172,9 +169,11 @@ export async function runRaceSessionSettlement({
   return summary;
 }
 
-// Overlap-vagt: et scheduler-tick starter aldrig en ny delkoersel oven i en der koerer.
+// Overlap-vagt: et scheduler-tick starter aldrig en ny delkoersel oven i en der koerer. Bliver etaper
+// faerdige imens, koeres der een gang til bagefter, saa ingen loeb venter til natten (#9935).
 let running = false;
-export function __resetRaceSessionSettlementForTests() { running = false; }
+let missed = false;
+export function __resetRaceSessionSettlementForTests() { running = false; missed = false; }
 
 /**
  * Fire-and-forget fra stage-scheduleren. Returnerer loeftet (til proever) eller null, naar intet
@@ -184,7 +183,8 @@ export function startRaceSessionSettlementAfterStages({
   supabase, stagesRan, clock = () => new Date(), loadDaySpans, logger = console,
   captureExceptionFn = null, run = runRaceSessionSettlement,
 }) {
-  if (!(stagesRan > 0) || !supabase?.from || running) return null;
+  if (!(stagesRan > 0) || !supabase?.from) return null;
+  if (running) { missed = true; return null; }
   running = true;
   return Promise.resolve()
     .then(() => run({ supabase, now: clock(), loadDaySpans, logger }))
@@ -202,5 +202,10 @@ export function startRaceSessionSettlementAfterStages({
       }
       return null;
     })
-    .finally(() => { running = false; });
+    .then((result) => {
+      running = false;
+      if (!missed) return result;
+      missed = false;
+      return startRaceSessionSettlementAfterStages({ supabase, stagesRan, clock, loadDaySpans, logger, captureExceptionFn, run });
+    });
 }

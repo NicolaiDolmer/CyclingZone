@@ -39,7 +39,7 @@ test("runAutoPrizeSweep: kalder payFn med aktiv sæson + actorType SYSTEM", asyn
     return { races_paid: 2, total_paid: 5000 };
   };
   const sponsorFn = async () => ({ credited: 0 });
-  const r = await runAutoPrizeSweep({ supabase, isEnabled: async () => true, payFn, sponsorFn });
+  const r = await runAutoPrizeSweep({ supabase, isEnabled: async () => true, payFn, sponsorFn, renewSponsorsFn: async () => ({}) });
 
   assert.equal(called.seasonId, "s1");
   assert.equal(called.actorId, null);
@@ -60,7 +60,7 @@ test("runAutoPrizeSweep: kalder sponsorFn med aktiv sæson + actorType SYSTEM", 
     sponsorCalled = { seasonId, opts };
     return { credited: 3 };
   };
-  const r = await runAutoPrizeSweep({ supabase, isEnabled: async () => true, payFn, sponsorFn });
+  const r = await runAutoPrizeSweep({ supabase, isEnabled: async () => true, payFn, sponsorFn, renewSponsorsFn: async () => ({}) });
 
   assert.equal(sponsorCalled.seasonId, "s1");
   assert.equal(sponsorCalled.opts.actorType, FINANCE_ACTOR_TYPE.SYSTEM);
@@ -90,6 +90,7 @@ test("runAutoPrizeSweep (#4385): kalder travelStaffFn i samme afregning, efter p
   const r = await runAutoPrizeSweep({
     supabase,
     isEnabled: async () => true,
+    renewSponsorsFn: async () => ({}),
     payFn: async () => { order.push("prize"); return { races_paid: 1, total_paid: 100 }; },
     sponsorFn: async () => { order.push("sponsor"); return { credited: 1 }; },
     travelStaffFn: async (seasonId, sb, opts) => {
@@ -102,4 +103,23 @@ test("runAutoPrizeSweep (#4385): kalder travelStaffFn i samme afregning, efter p
   assert.equal(travelCalled.seasonId, "s4");
   assert.equal(travelCalled.opts.actorType, FINANCE_ACTOR_TYPE.SYSTEM);
   assert.equal(r.travel_staff_charged, 3);
+});
+
+test("#3316 runAutoPrizeSweep: aftalerne fornyes før løbspengene, og en fejl dér stopper ikke udbetalingen", async () => {
+  const supabase = {
+    from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "s7", number: 7 }, error: null }) }) }),
+    }),
+  };
+  const order = [];
+  const r = await runAutoPrizeSweep({
+    supabase,
+    isEnabled: async () => true,
+    renewSponsorsFn: async ({ seasonNumber }) => { order.push(`forny ${seasonNumber}`); throw new Error("nede"); },
+    payFn: async () => ({}),
+    sponsorFn: async () => { order.push("løbspenge"); return { credited: 4 }; },
+    travelStaffFn: async () => ({}),
+  });
+  assert.deepEqual(order, ["forny 7", "løbspenge"]);
+  assert.equal(r.sponsor_credited, 4);
 });

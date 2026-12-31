@@ -831,6 +831,7 @@
     "riderNameFallback": "renner"
   },
   "countdown": {
+    "paused": "Pauze",
     "completed": "Afgerond",
     "expired": "Verlopen",
     "hoursMinutes": "{h}u {m}m",
@@ -969,7 +970,7 @@
     "u25": "U25",
     "emptyTitle": "Zoek hierboven een renner om te beginnen met vergelijken",
     "emptyBody": "Ik zet de vaardigheden van de renners tegenover elkaar en markeer de beste waarde per vaardigheid.",
-    "emptyCta": "Open de rennersdatabase",
+    "emptyCta": "Open Renners",
     "potential": "Potentieel",
     "loadingAria": "Vergelijking laden",
     "loadErrorTitle": "De vergelijking kon niet worden geladen",

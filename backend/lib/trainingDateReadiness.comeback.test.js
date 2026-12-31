@@ -33,6 +33,8 @@ test('isTrainingDateTeam: datoer der sluttede foer comebacket taeller ikke', () 
 // app_config, som laeses pr. noegle (#9435: training_midnight_from ved siden af).
 function fakeClient(state, { missingComebackAt = false } = {}) {
   return {
+    // #9704: the world before the cutover migration; everything behaves as before.
+    async rpc() { return { data: null, error: { code: 'PGRST202', message: 'function not found' } }; },
     from(table) {
       let columns = '', key = null;
       const rows = () => table === 'training_date_work'

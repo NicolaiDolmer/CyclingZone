@@ -33,6 +33,7 @@ export function nextMonday(now = new Date()) {
 
 // `from`-ankeret der får dag-0 (real_day 0) til at lande på `firstRaceDate` (dansk
 // "YYYY-MM-DD"; default = næste mandag). Kaster hvis datoen ikke er strengt i fremtiden.
+/** @param {{ firstRaceDate?: string|null, now?: Date }} [args] */
 export function resolveCalendarFrom({ firstRaceDate, now = new Date() } = {}) {
   const today = copenhagenDateString(now);
   // Default = næste mandag. På en MANDAG returnerer nextMonday i dag → ryk en uge frem,
@@ -112,6 +113,8 @@ const WEEKDAY_NAME = Object.freeze({ 0: "Sunday", 6: "Saturday" });
  * Uden sæsonnummer gælder den gamle søndagsregel: kald-steder fra før #5833 (S4-værktøjer
  * og tests) kender ikke sæsonen. En ny sæsons kalender bygges af buildSeasonCalendar.js,
  * som ALTID sender `seasonNumber`.
+ *
+ * @param {number|string|null} [seasonNumber]
  */
 export function seasonFinishWeekday(seasonNumber = null) {
   if (seasonNumber == null) return 0;
@@ -188,7 +191,7 @@ export function sundayEndCandidates(firstRaceDay, { minRaceDays = 21, maxRaceDay
 export function resolveSeasonWindow({
   firstRaceDay, raceDays = null, lastRaceDay = null, seasonNumber = null,
   referenceRaceDays = REFERENCE_SEASON_RACE_DAYS,
-} = {}) {
+} = /** @type {any} */ ({})) {
   if (!firstRaceDay) throw new Error("resolveSeasonWindow: firstRaceDay is required");
   const finishWeekday = seasonFinishWeekday(seasonNumber);
   const finishWeekdayName = WEEKDAY_NAME[finishWeekday];
@@ -197,9 +200,10 @@ export function resolveSeasonWindow({
   }
   const candidates = seasonEndCandidates(firstRaceDay, { finishWeekday });
 
-  let chosenDays = null;
+  /** @type {number} */
+  let chosenDays;
   let derived = false;
-  if (Number.isInteger(raceDays) && raceDays > 0) {
+  if (raceDays != null && Number.isInteger(raceDays) && raceDays > 0) {
     chosenDays = raceDays;
   } else if (lastRaceDay) {
     const [y1, m1, d1] = firstRaceDay.split("-").map(Number);

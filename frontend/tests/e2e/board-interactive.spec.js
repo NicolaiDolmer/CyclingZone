@@ -48,7 +48,7 @@ test("interactive board renders every section without page errors + layout snaps
   await installBoardStatusMock(page, makeBoardStatus({
     active_consequences: [
       { id: "cons-layer2", layer: 2, severity: 250000, payload: {} },
-      { id: "cons-layer4", layer: 4, severity: 90000, payload: { rider_name: "Ada Pedersen" } },
+      { id: "cons-layer5", layer: 5, severity: 900, payload: {} },
     ],
     bonus_offer: { id: "bonus-1", layer: 6, severity: 200000, payload: { extra_goal_label: "Vind 1 ekstra etape" } },
   }));
@@ -79,11 +79,11 @@ test("interactive board renders every section without page errors + layout snaps
   await expect(page.getByRole("button", { name: "Acceptér tilbud" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Afvis" })).toBeEnabled();
 
-  // Aktive konsekvenser (lag 2 = warning, lag 4 = kritisk).
+  // Aktive konsekvenser (lag 2 = warning, lag 5 = kritisk).
   await expect(page.getByText("Aktive konsekvenser")).toBeVisible();
   await expect(page.getByText("2 aktive")).toBeVisible();
   await expect(page.getByText("Lønloft", { exact: true })).toBeVisible();
-  await expect(page.getByText("Tvunget salg", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sponsor-pull-out", { exact: true })).toBeVisible();
 
   // Aktiv plan: fane-bar + mål-kort i panelet.
   const tablist = page.getByRole("tablist", { name: "Planhorisonter" });

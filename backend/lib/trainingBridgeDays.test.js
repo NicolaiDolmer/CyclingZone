@@ -31,6 +31,8 @@ test('bridgeGameDays: negative loebsdage talt tilbage fra foerste loebsdato', ()
 // laeses som "pending/partial" ligesom indexet spoerger.
 function fakeClient(state) {
   return {
+    // #9704: the world before the cutover migration; everything behaves as before.
+    async rpc() { return { data: null, error: { code: 'PGRST202', message: 'function not found' } }; },
     from(table) {
       const filters = [];
       const rows = () => {

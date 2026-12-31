@@ -99,6 +99,19 @@ test("rytter ankommet: alle tre aarsager, DA og EN", () => {
   );
 });
 
+test("#9955 ankomst og koeb: beskeden siger, hvilken trup rytteren er paa", () => {
+  const arrived = { riderName: "Rider A", reason: "tourFinished", raceName: "Tour X" };
+  assert.equal(da("notif.riderArrived.messageSenior", arrived), "Rider A er nu på dit seniorhold. Tour X er kørt færdigt.");
+  assert.equal(da("notif.riderArrived.messageU23", arrived), "Rider A er nu på dit U23-hold. Tour X er kørt færdigt.");
+  assert.equal(da("notif.riderArrived.messageJunior", { riderName: "Rider A", reason: "dealCompleted" }), "Rider A er nu på dit juniorhold. Hans handel er nu gennemført.");
+  assert.equal(en("notif.riderArrived.messageJunior", arrived), "Rider A is now on your junior team. Tour X has finished.");
+  const bought = { riderName: "Rider A", price: 500 };
+  assert.equal(da("notif.transfer.completed.messageBuyer", bought), "Rider A er nu på dit seniorhold for 500 CZ$");
+  assert.equal(da("notif.auction.wonMessage", { rider: "Rider A", price: 500 }), "Rider A er nu på dit seniorhold for 500 CZ$");
+  assert.match(da("notif.auction.wonMessageDeferred", { rider: "Rider A", price: 500 }), /skifter til dit seniorhold, når/);
+  assert.match(da("notif.transfer.completed.messageBuyerDeferred", bought), /skifter til dit seniorhold, når/);
+});
+
 test("trup-haandhaevelse: plural-linjer, tomme linjer udelades, EN-tekst uaendret", () => {
   const onlyPurchases = {
     purchasedCount: 3, purchasedNames: "A, B, C",

@@ -1,10 +1,17 @@
 #!/bin/bash
 # SessionStart-hook: advarer om lokale branches der har "gone" upstream
 # (origin-branchen er slettet, fx efter PR-merge eller fast-forward push).
-# Auto-sletter ALDRIG - rapporterer kun foreslaaet cleanup-kommando.
+# Auto-sletter ALDRIG og foreslaar ikke sletning: en gren kan have arbejde, der ikke
+# er pushet. Listen: git branch -vv
 #
-# Output: en linje per stale branch (plain text). Tom output hvis intet at advare om.
+# Output: EEN linje med antallet (#8331: 200+ grene gav 22 KB tekst ved hver start).
+# Tom output hvis intet at advare om.
 # Exit altid 0 (non-blocking).
+
+# #8331: ikke igen, naar samtalen bare forkortes.
+# shellcheck source=hooks/lib/hook-source.sh
+. "$(dirname "$0")/hooks/lib/hook-source.sh"
+hook_started_by_compact && exit 0
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   exit 0
@@ -35,9 +42,6 @@ if [ -z "$stale" ]; then
   exit 0
 fi
 
-while IFS= read -r branch; do
-  [ -z "$branch" ] && continue
-  echo "Stale: $branch (merged & deleted from origin) - cleanup: git branch -D $branch"
-done <<< "$stale"
+echo "$(printf '%s\n' "$stale" | wc -l | tr -d ' ') lokale grene findes ikke laengere paa GitHub. Intet haster; listen: git branch -vv"
 
 exit 0

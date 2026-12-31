@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { runAcademyHealSweep, HEAL_MIN_AGE_MS } from "./academyHealSweep.js";
+import { runAcademyHealSweep, HEAL_MIN_AGE_MS } from "./academyHealSweep.ts";
 
 // Mock af teams-tabellen for sweep-queryen:
 //   select("id, created_at").is("academy_intake_seeded_at", null).lt("created_at", cutoff).order().range()

@@ -37,7 +37,7 @@ import {
   UPKEEP_REFERENCE_RACE_DAYS_BY_DIVISION,
 } from "./economyConstants.js";
 import { getFacilityUpkeepTotal } from "./facilityEngine.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 // #3989 (ejer-beslutning 20/8): fra sæson 3 genberegnes ALLE lønninger ved
 // cutover efter den globale produktions-sats, så prognosen for sæson 3+ skal
 // vise dét tal — ikke de frosne sæson-2-kontrakter. Formlen importeres fra
@@ -228,7 +228,7 @@ export const FINANCE_FORECAST_TYPE_COVERAGE = Object.freeze({
   bonus: { modeled: false, reason: "board bonus offer — discretionary acceptance, unknown timing/amount" },
   loan_received: { modeled: false, reason: "future new loan — unknown until the manager takes it out" },
   loan_repayment: { modeled: false, reason: "voluntary extra principal repayment — interest is already modelled separately (projected_loan_interest); the repayment itself is a discretionary manager decision" },
-  emergency_loan: { modeled: false, reason: "emergency-loan rescue — contingent on insolvency, ideally never triggered" },
+  emergency_loan: { modeled: false, reason: "no longer created (#9670) — only old bookings carry this type" },
   admin_adjustment: { modeled: false, reason: "manual admin correction — no game-mechanical pattern to forecast" },
   auto_squad_purchase: { modeled: false, reason: "automatic squad top-up — contingent on a future squad shortfall" },
   auto_squad_sale: { modeled: false, reason: "automatic squad trim — contingent on a future squad surplus" },

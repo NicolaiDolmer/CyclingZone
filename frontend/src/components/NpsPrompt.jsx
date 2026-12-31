@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "./ui/Button.jsx";
+import Portal from "./ui/Portal.jsx";
 import { XIcon } from "./ui/icons/index.jsx";
 // #5159 (B1): et valgt tal og en halvskrevet begrundelse er usendt input.
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../lib/reloadGate.js";
@@ -68,6 +69,7 @@ export default function NpsPrompt({ visible, done, submitting, onSubmit, onDismi
   }
 
   return (
+    <Portal>
     <div
       role="region"
       aria-label={t("nps.regionAriaLabel")}
@@ -175,5 +177,6 @@ export default function NpsPrompt({ visible, done, submitting, onSubmit, onDismi
         )}
       </div>
     </div>
+    </Portal>
   );
 }

@@ -18,8 +18,7 @@ test("ToastViewport portaler, ligger paa z-toast og auto-afviser", () => {
   assert.match(src, /export function ToastViewport\b/);
   assert.match(src, /Portal/);
   assert.match(src, /z-toast/);
-  assert.match(src, /setTimeout/);
-  assert.match(src, /clearTimeout/);
+  assert.match(src, /createToastTimers/);
 });
 
 test("ToastViewport-container er pointer-transparent (klik gaar igennem til siden)", () => {

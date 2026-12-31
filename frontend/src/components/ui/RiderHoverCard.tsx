@@ -730,7 +730,7 @@ function TapSheet({ riderId, extra, onClose }: { riderId: string; extra?: ReactN
           aria-modal="true"
           aria-labelledby={titleId}
           data-testid="rider-hover-sheet"
-          className="cz-overlay-panel relative w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-t-cz border-x border-b-0 border-t border-cz-border bg-cz-card px-4 pb-4 pt-4 shadow-overlay outline-hidden"
+          className="cz-overlay-panel relative w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-t-cz border-x border-b-0 border-t border-cz-border bg-cz-card px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 shadow-overlay outline-hidden"
         >
           <button
             type="button"

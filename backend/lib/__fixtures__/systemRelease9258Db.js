@@ -40,7 +40,7 @@ export async function prepareSystemRelease9258(db) {
     CREATE TABLE rider_derived_abilities (rider_id uuid PRIMARY KEY, ability_caps jsonb,
       ${ABILITIES.map((a) => `${a} smallint DEFAULT 55`).join(", ")});
     CREATE TABLE rider_development_log (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), rider_id uuid NOT NULL, season_id uuid NOT NULL,
-      season_number integer, age integer, abilities jsonb, base_value integer, retired_this_season boolean NOT NULL DEFAULT false,
+      season_number integer, age integer, abilities jsonb, base_value integer, retired_this_season boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(),
       UNIQUE (rider_id, season_id));
     CREATE TABLE races (id uuid PRIMARY KEY, race_type text NOT NULL, status text NOT NULL DEFAULT 'scheduled', stages_completed integer NOT NULL DEFAULT 0, name text);
     CREATE TABLE race_entries (race_id uuid NOT NULL, rider_id uuid NOT NULL, team_id uuid NOT NULL, PRIMARY KEY (race_id, rider_id));
@@ -77,6 +77,10 @@ const RPC_TYPES = {
   order_rider_release_8153: {
     p_rider_id: "uuid", p_team_id: "uuid", p_race_id: "uuid", p_fee: "bigint", p_finance_payload: "jsonb",
     p_ordered_by: "uuid", p_now: "timestamptz", p_min_riders: "integer", p_at_risk_rider_ids: "uuid[]",
+  },
+  auto_accept_release_paid_2176: {
+    p_rider_id: "uuid", p_team_id: "uuid", p_min_riders: "integer", p_at_risk_rider_ids: "uuid[]",
+    p_academy: "boolean", p_fee: "bigint", p_finance_payload: "jsonb",
   },
   hold_sale_escrow: {
     p_deal_type: "text", p_deal_id: "uuid", p_payer_team_id: "uuid", p_payee_team_id: "uuid", p_amount: "bigint",

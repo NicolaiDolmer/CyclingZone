@@ -48,7 +48,7 @@ export function buildAlertSignature(parts = []) {
 /**
  * Skal denne alarm fyre nu? Læser + opdaterer `ops_alert_state` for `alertKey`.
  *
- * @param {{ supabase: object, alertKey: string, signature: string, now?: Date,
+ * @param {{ supabase?: any, alertKey?: string, signature?: string, now?: Date,
  *           reAlertAfterMs?: number|null, captureExceptionFn?: Function,
  *           alertOnReadError?: boolean, claim?: boolean }} args
  *   alertOnReadError: hvad skal `alert` være hvis SELVE LÆSNINGEN af

@@ -20,7 +20,7 @@ Læs disse docs på behov — de auto-loader ikke. Indekset er flyttet hertil fr
 | `docs/CONVENTIONS.md` | Naming/style-spørgsmål |
 | `docs/GITHUB_WORKFLOW.md` | GitHub-workflow eller agent-loop spørgsmål |
 | **SSOT'er — læs dit områdes fil FØR arbejde (hard rule 30, #4221)** | |
-| `docs/DASHBOARD_RULES.md` | **SSOT for dashboardet:** fuld bredde er undtagelsen (der ER et to-kolonne-grid) · rækkefølge med ejer-historik pr. issue · Clarity-tal (94,65 % scroll-dybde) · tjekliste før nyt modul |
+| `docs/DASHBOARD_RULES.md` | **SSOT for dashboardet:** fuld bredde er undtagelsen (der ER et to-kolonne-grid) · rækkefølge med ejer-historik pr. issue · Clarity-tal (94,65 % scroll-dybde) · tjekliste før nyt modul · **ny forside:** `docs/superpowers/specs/2026-12-22-tilpasselig-forside-design.md` |
 | `docs/FORUM_RULES.md` | **SSOT for forummet:** diagnosen (usynligt, ikke dødt) · låste designvalg (opbakning ikke emoji, ingen notifikation ved alle opslag) · datamodel + RLS · den åbne Discord-rolle-beslutning (#4235, 15/9) |
 | `docs/CALENDAR_RULES.md` | Kalenderen: de to akser, tæthed, GT-regler, terræn-dækning, komposition |
 | `docs/RACE_ENGINE_RULES.md` | Motoren, ruter og taktik: de to frosne kontrakter, rolle-vokabularet, mekanik-kataloget M1-M14, invarianterne, faserne F0-F6 |
@@ -62,6 +62,7 @@ Læs disse docs på behov — de auto-loader ikke. Indekset er flyttet hertil fr
 | `docs/AI_OPS_COST_MODEL.md` | Cost-baseline ved 5k/10k brugere |
 | `scripts/agent-doctor.ps1` (`install-parity` check) | Lockfile vs `node_modules` drift på direct deps. Fanger #616-mønstret (`npm install` lyver "up to date"). Fix: `npm run sync-deps`. Snapshots i `docs/metrics/install-snapshot-*.json` |
 | `docs/RUNBOOK_RESTORE_DRILL.md` | Supabase backup restore-drill cadence, procedure og smoke-tests |
+| `docs/runbooks/youth-season-groups.md` | Læg ungdomsgrupperne om til en ny sæson: prøvekørsel, ejerens ja, genoptag og fortryd (#8931) |
 | `docs/runbooks/GSC_SERVICE_ACCOUNT.md` | Ejer-guide: Google service-konto der giver `scripts/gsc-report.mjs` læseadgang til Search Console (#3797) |
 | `docs/SEASON_TRANSITION_CHECKLIST.md` | Admin-checklist for sæson N→N+1 (sæt closes_at, cron-chain-tider, verifikation, abort-procedure) |
 | `docs/slices/<slug>.md` | Slice har dedikeret brief |

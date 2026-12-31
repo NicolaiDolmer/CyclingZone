@@ -123,16 +123,21 @@ import {
   type TeamReactionPlan,
 } from "./teamChaseReaction.ts";
 import type { EngineTuning, GcContext, RouteV2, TeamReactionState } from "../types.ts";
-import { mountainSelectionKnobsFor, phaseChaseClosingScale, phaseLetGoMaxGapScale, preFinalChaseClosingScale6912 } from "./mountainSelection.ts";
+import { finalClimbStartIndex, mountainSelectionKnobsFor, phaseChaseClosingScale, phaseLetGoMaxGapScale, preFinalChaseClosingScale6912 } from "./mountainSelection.ts";
 import { MANAGER_CHASE_6912_PARAM, addWork, breakawayCurve6912Applies, curveAppliesToBreak, curveChaseWork, curveClosingCapSeconds, curveControlActive, curveControlledClosing, curveFloorExtraSeconds, curveLetGoSplitKm, curvePeakSeconds, curveScaledGrowthSeconds, curveTargetSeconds, curveTopKm, curvePreFinalLift, curveUpperBoundApplies } from "./breakawayCurve6912.ts"; // #6912
 import { rollingLetGoBalance } from "./rollingBreakaway.ts";
+import { isLongAttackGroup7884 } from "./longAttack7884.ts"; // #7884 (slukket)
+import { breakForce, breakRoomSeconds, capClosing, chaseForce, easeField, floorCap, followField, groupOf, holdKm, lateCatchForRace, lateCatchStartKm, paidShare, roomCeiling, type LateCatchTuning } from "./lateCatch6912.ts"; // #6912 (slukket)
+import { OWN_STANCE_6912_PARAM, aheadGroups6912, anyAheadGroups6912, assignChase6912, closeHold6912, dayBreakaway6912, favouriteGroup6912, favourites6912, frontBreakaway6912, frontOpen6912, gapToRiders6912, holdDistance6912, holdTuning6912, noteChases6912, orderedChase6912, outOfChase6912, overallWinThreatened6912, releaseAutoChase6912, restingTeams6912, sparedLastHelpers6912 } from "./breakawayHold6912.ts"; // #6912
+import { chasingCrews6912, chasingTeams6912, ownChase6912, type Chase6912 } from "./ownChase6912.ts"; // #6912
+import { bookJagKm6912, kmLeft6912, mergeFrontWork6912, noteFrontWork6912, type FrontWork6912 } from "./frontWork6912.ts"; // #6912
 import { lateAttack } from "./lateAttack.ts";
 import { hillyFinish8189ChaseScale, hillyFinish8189LetGoScale } from "./hillyFinish8189.ts"; // #8189
 import { s5V3AutoChaseIntensity, s5V3ClimbChaseApplies, s5V3ClimbChaseClosing, s5V3ClimbChaseIntensity, s5V3ClimbChaseLeashSeconds, s5V3ControlledClosing, s5V3ControlTargetSeconds, s5V3FinaleWeightScale, s5V3HillyChaseApplies, s5V3InControlFinale, s5V3InterestedTeamIds, s5V3LetGoMaxGapScale, s5V3PreFinalChaseClosingScale, s5V3RealisticLeadApplies, s5V3RealisticLeadCeilingSeconds } from "./breakawayV3_6804.ts";
 import { compareIds } from "../../../compareIds.ts";
 import { s5V3MountainLetGoInterestScale } from "./breakawayInterest7160.ts"; // #7160
 import { s5V3P2OffForHarmlessBreak } from "./breakawayInterest7160P2.ts"; // #7160 valg A2
-import { projectedTopRiders, s5V3ProjectedControlTargetSeconds, stageFavourites, stageFavouriteSpontaneousScale } from "./gcBreakawayLeash7258.ts"; // #7258
+import { projectedFinalGaps, projectedTopRiders, s5V3ProjectedControlTargetSeconds, stageFavourites, stageFavouriteSpontaneousScale } from "./gcBreakawayLeash7258.ts"; // #7258
 import { s5FinaleDemandVector } from "../s5Profiles.ts"; // #7258 (C)
 
 function clamp(n: number, lo: number, hi: number): number {
@@ -159,6 +164,8 @@ export type BreakawayTeamOrder = {
   // (broen saetter MANAGER_CHASE_6912_PARAM). Udeladt = holdets standard (rolle/M14).
   manager_set?: true;
   manager_let_go?: true; // #7557 (kontakten): se MANAGER_LET_GO_7557_PARAM
+  own_stance_6912?: true; // #6912 (kontakten breakaway_hold_6912): managerens eget valg (OWN_STANCE_6912_PARAM)
+  auto_chase_6912?: true; // #6912: automatisk jagt som vurderingen kan vaelge igen (releaseAutoChase6912)
 };
 
 /** Konvolut-`kind` M5 fortolker (orders/teamOrdersAdapter.ts's toEngineTeamOrder skriver den). */
@@ -189,9 +196,20 @@ export function parseBreakawayOrders(orders: readonly TeamOrder[] | undefined): 
       .filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null)
       .filter((r) => typeof r["rider_id"] === "string")
       .map((r) => ({ rider_id: r["rider_id"] as string, try_break: r["try_break"] === true }));
-    byTeam.set(order.team_id, { team_id: order.team_id, breakaway_stance: stance, riders, ...(params[MANAGER_CHASE_6912_PARAM] === true ? { manager_set: true as const } : {}), ...(params[MANAGER_LET_GO_7557_PARAM] === true ? { manager_let_go: true as const } : {}) });
+    byTeam.set(order.team_id, { team_id: order.team_id, breakaway_stance: stance, riders, ...(params[MANAGER_CHASE_6912_PARAM] === true ? { manager_set: true as const } : {}), ...(params[MANAGER_LET_GO_7557_PARAM] === true || (stance === "let_go" && params[OWN_STANCE_6912_PARAM] === true) ? { manager_let_go: true as const } : {}), ...(params[OWN_STANCE_6912_PARAM] === true ? { own_stance_6912: true as const } : {}) });
   }
   return [...byTeam.values()].sort((a, b) => compareIds(a.team_id, b.team_id));
+}
+
+/** Ordrerne som jagten laeser dem. #6912 (KUN kontakten): en automatisk jagt er frigivet til vurderingen. */
+function chaseOrders(ctx: SegmentHookContext, state: EngineState): BreakawayTeamOrder[] {
+  const parsed = parseBreakawayOrders(ctx.orders);
+  const orders = ctx.breakawayHold6912?.assess ? releaseAutoChase6912(parsed) : parsed;
+  if (!ctx.lateCatch6912) return orders;
+  // Ejer 28/12: et hold uden managerens ordre jager kun med en grund, paa alle terraener. Uden en chance paa etapen er holdet
+  // neutralt, og saa kan klassementets reaktion stadig faa det til at koere, hvis dets samlede placering er truet.
+  const { interestByTeam } = stageWinChaseForceV3({ chaseGroupRiderIds: state.groups.flatMap((g) => g.rider_ids), entrants: ctx.entrants, finaleType: ctx.route.finale_type, abilityScale: 1, profileType: ctx.route.profile_type, teamSignals: new Map() });
+  return orders.map((o) => (o.breakaway_stance === "chase" && o.own_stance_6912 !== true && !((interestByTeam.get(o.team_id) ?? 0) > 0) ? { ...o, breakaway_stance: "neutral" as const } : o));
 }
 
 export type BreakawayHookContext = SegmentHookContext;
@@ -946,8 +964,10 @@ export function catchActorParams(
   chase: { id: string; kind: string },
   chaserWork: ReadonlyMap<string, number> | undefined,
   entrants: Readonly<Record<string, Entrant>>,
+  /** #6912: hold, der koerte forrest for at hente udbruddet. */
+  frontTeamIds: readonly string[] = [],
 ): Record<string, unknown> {
-  const teamIds = new Set<string>();
+  const teamIds = new Set<string>(frontTeamIds);
   for (const [riderId, work] of chaserWork ?? []) {
     const teamId = work > 0 ? teamIdOf(entrants[riderId]) : null;
     if (teamId) teamIds.add(teamId);
@@ -1016,6 +1036,8 @@ export function teamChasePlan(input: {
   ownRiderAheadTeamIds?: ReadonlySet<string>;
   /** #6441 (KUN official_times_v3): returnér ogsaa hvert holds bidrag (`teamSignals`). */
   withTeamSignals?: true;
+  /** #6912 (KUN kontakten): kaptajnernes sidste hjaelpere, der spares. Udeladt = som foer. */
+  spared?: ReadonlyMap<string, string>;
 }): TeamChasePlan {
   if (input.reactions && input.reactions.size > 0) return teamChasePlanWithReactions(input, input.reactions);
   const chaserWork = new Map<string, number>();
@@ -1059,7 +1081,7 @@ export function teamChasePlan(input: {
     let pull = 0;
     for (const riderId of members) {
       const entrant = input.entrants[riderId];
-      if (!entrant || CHASE_EXEMPT_ROLES.has(entrant.role)) continue;
+      if (!entrant || CHASE_EXEMPT_ROLES.has(entrant.role) || input.spared?.has(riderId)) continue;
       const work = helperCostMultiplier(entrant.effort);
       if (!(work > 0)) continue;
       const factor = input.riders[riderId]?.team_cp_factor;
@@ -1117,7 +1139,7 @@ function teamChasePlanWithReactions(
 
   const pullOf = (riderId: string, intensity: number): number => {
     const entrant = input.entrants[riderId];
-    if (!entrant || CHASE_EXEMPT_ROLES.has(entrant.role)) return 0;
+    if (!entrant || CHASE_EXEMPT_ROLES.has(entrant.role) || input.spared?.has(riderId)) return 0;
     const work = helperCostMultiplier(entrant.effort);
     if (!(work > 0)) return 0;
     const factor = input.riders[riderId]?.team_cp_factor;
@@ -1623,7 +1645,12 @@ type GcReactionSetup = {
   reactionsByChaseGroup: Map<string, Map<string, { intensity: number; workers: readonly string[] }>>;
   /** #5978 (KUN orders_gc_v3): snoren er i spil (se planTeamReaction). */
   leash?: boolean;
+  /** #6912 (KUN kontakten): dem der ikke jager, naar truslerne er vurderet. */
+  spared?: ReadonlyMap<string, string>;
 };
+
+/** #6912 (KUN kontakten): kaptajnernes sidste hjaelpere, dem der aldrig jager, og dagens favoritter (breakawayHold6912.ts). */
+type Sparing6912 = { lastHelpers: ReadonlyMap<string, string>; outOfChase: ReadonlyMap<string, string>; favourites: () => ReturnType<typeof favourites6912> };
 
 /** Er GC-reaktionen i spil for dette hook-kald? KUN orders_gc_v1. */
 function gcReactionActive(ctx: BreakawayHookContext): boolean {
@@ -1658,13 +1685,14 @@ function dangerModelOf(route: RouteV2, tuning: EngineTuning, gcContext: GcContex
  * ved segmentets start. Kun hold med en klassificeret GC-rytter vurderes; et
  * hold uden GC-interesse har intet at reagere paa (almindelig default).
  */
-function gcReactionSetup(state: EngineState, ctx: BreakawayHookContext, gcContext: GcContext): GcReactionSetup {
+function gcReactionSetup(state: EngineState, ctx: BreakawayHookContext, gcContext: GcContext, sparing6912: Sparing6912 | null = null): GcReactionSetup {
+  const spared = sparing6912 ? new Map([...sparing6912.lastHelpers, ...sparing6912.outOfChase]) : null;
   const decisions: TeamGcDecision[] = [];
   const reactionsByChaseGroup: GcReactionSetup["reactionsByChaseGroup"] = new Map();
   // #5978 (KUN orders_gc_v3): farlighed med potentiale, snoren og endagsloebet.
   const dangerModel = ctx.ordersGcV3 === true ? dangerModelFor(ctx, gcContext) : undefined;
   const oneDay = gcContext.status === "one_day" && dangerModel?.routeDemand !== undefined;
-  if (gcContext.status !== "standings" && !oneDay) return { decisions, reactionsByChaseGroup, ...(dangerModel ? { leash: true } : {}) };
+  if (gcContext.status !== "standings" && !oneDay) return { decisions, reactionsByChaseGroup, ...(dangerModel ? { leash: true } : {}), ...(spared ? { spared } : {}) };
 
   const breakawayGroups = findBreakawayGroups(state.groups);
   const chasingGroupIds = new Set<string>();
@@ -1674,7 +1702,7 @@ function gcReactionSetup(state: EngineState, ctx: BreakawayHookContext, gcContex
   }
   const racingRiderIds = new Set(Object.values(state.riders).filter((r) => r.status === "racing").map((r) => r.rider_id));
   const stanceByTeam = new Map<string, BreakawayStance>();
-  for (const order of parseBreakawayOrders(ctx.orders)) stanceByTeam.set(order.team_id, order.breakaway_stance);
+  for (const order of chaseOrders(ctx, state)) stanceByTeam.set(order.team_id, order.breakaway_stance);
   const letGoOrderTeams = letGoOrderTeamIds(parseBreakawayOrders(ctx.orders)); // #7557
 
   const teamIds = new Set<string>();
@@ -1694,7 +1722,7 @@ function gcReactionSetup(state: EngineState, ctx: BreakawayHookContext, gcContex
     // Truslen vurderes KUN mod dagens udbrudsgrupper (det M5's jagt kan virke
     // paa) og GC-rytterens egen gruppe.
     const threatGroups = state.groups.filter((g) => g.kind === "breakaway" || g.rider_ids.includes(protectedRiderId));
-    const threat = assessGcThreat({
+    const assess = (model: DangerModel | undefined) => assessGcThreat({
       gcContext,
       groups: threatGroups,
       entrants: ctx.entrants,
@@ -1705,13 +1733,21 @@ function gcReactionSetup(state: EngineState, ctx: BreakawayHookContext, gcContex
       chasingGroupIds,
       // #6187: under orders_gc_v3 jager et hold aldrig en gruppe med egen mand i.
       ...(ctx.ordersGcV3 ? { ownTeamId: teamId, skipOwnRiderGroups: true } : {}),
-      ...(dangerModel ? { dangerModel } : {}),
+      ...(model ? { dangerModel: model } : {}),
     });
+    const threat = assess(dangerModel);
     const stance: ReactionStance = stanceByTeam.get(teamId) ?? "neutral";
     const groupRiderIds = threat.chase_group_id
       ? state.groups.find((g) => g.id === threat.chase_group_id)?.rider_ids ?? []
       : [];
-    const workers = availableReactionWorkers({ teamId, groupRiderIds, entrants: ctx.entrants, riders: state.riders });
+    // #6912: er holdets samlede sejr truet, arbejder ogsaa kaptajnens sidste hjaelper. Snorens loft regner en
+    // af de forreste for alvorlig, saa snart han er et par minutter foran; her taeller hans rigtige afstand.
+    const ownLast = sparing6912 ? [...sparing6912.lastHelpers].filter(([id, team]) => team === teamId && !sparing6912.outOfChase.has(id)) : [];
+    if (sparing6912 && ownLast.length > 0) {
+      const uncapped = dangerModel?.tuning ? { ...dangerModel, tuning: { ...dangerModel.tuning, rankedLeadCapSeconds: null } } : dangerModel;
+      if (overallWinThreatened6912(assess(uncapped), gcContext, sparing6912.favourites)) for (const [id] of ownLast) spared!.delete(id);
+    }
+    const workers = availableReactionWorkers({ teamId, groupRiderIds, entrants: ctx.entrants, riders: state.riders, ...(spared ? { spared } : {}) });
     const prior = state.team_reactions?.[teamId];
     let plan = planTeamReaction({ prior, threat, stance, availableWorkers: workers, ...(dangerModel ? { leash: true } : {}), ...(letGoOrderTeams.has(teamId) ? { letGoOrderWins: true } : {}) });
     if (plan.mode === "preventive") {
@@ -1730,7 +1766,7 @@ function gcReactionSetup(state: EngineState, ctx: BreakawayHookContext, gcContex
       reactionsByChaseGroup.set(threat.chase_group_id, byTeam);
     }
   }
-  return { decisions, reactionsByChaseGroup, ...(dangerModel ? { leash: true } : {}) };
+  return { decisions, reactionsByChaseGroup, ...(dangerModel ? { leash: true } : {}), ...(spared ? { spared } : {}) };
 }
 
 // ── #6187 (KUN orders_gc_v3): eget hold jagter aldrig sine egne ──────────────
@@ -1890,6 +1926,7 @@ export function climbChaseClimbers(input: {
   riders: Readonly<Record<string, RiderState>>;
   /** #6912: flat/rolling workers use their engine ability; climb selection stays unchanged. */
   demandKeys?: readonly AbilityKey[];
+  spared?: ReadonlyMap<string, string>; // #6912
 }): Map<string, string[]> {
   const teams = new Set(input.teamIds);
   const byTeam = new Map<string, string[]>();
@@ -1897,7 +1934,7 @@ export function climbChaseClimbers(input: {
     const entrant = input.entrants[riderId];
     const teamId = teamIdOf(entrant);
     if (!entrant || !teamId || !teams.has(teamId)) continue;
-    if (input.riders[riderId]?.status !== "racing" || CHASE_EXEMPT_ROLES.has(entrant.role)) continue;
+    if (input.riders[riderId]?.status !== "racing" || CHASE_EXEMPT_ROLES.has(entrant.role) || input.spared?.has(riderId)) continue;
     if (input.demandKeys && !(helperCostMultiplier(entrant.effort) > 0)) continue;
     byTeam.set(teamId, [...(byTeam.get(teamId) ?? []), riderId]);
   }
@@ -1922,6 +1959,7 @@ function withAutoChaseWork(input: {
   chaseGroupRiderIds: readonly string[];
   entrants: Readonly<Record<string, Entrant>>;
   riders: Readonly<Record<string, RiderState>>;
+  spared?: ReadonlyMap<string, string>; // #6912
 }): Map<string, number> {
   const work = new Map(input.chaserWork);
   const interested = new Set(input.interest.teamIds);
@@ -1935,7 +1973,7 @@ function withAutoChaseWork(input: {
     const entrant = input.entrants[riderId];
     const teamId = teamIdOf(entrant);
     if (!entrant || !teamId || !interested.has(teamId) || working.has(teamId)) continue;
-    if (input.riders[riderId]?.status !== "racing" || CHASE_EXEMPT_ROLES.has(entrant.role)) continue;
+    if (input.riders[riderId]?.status !== "racing" || CHASE_EXEMPT_ROLES.has(entrant.role) || input.spared?.has(riderId)) continue;
     const w = helperCostMultiplier(entrant.effort) * s5V3AutoChaseIntensity(input.interest.interestByTeam.get(teamId) ?? 0, fullOrder);
     if (w > 0) work.set(riderId, w);
   }
@@ -1947,7 +1985,7 @@ function withAutoChaseWork(input: {
  * folk foran. Kun naar reglen faktisk aendrer noget (en GC-reaktion eller en
  * jagt-ordre der ikke koeres, eller ryttere paa hjul). Ingen tal (fog-gate).
  */
-function ownRiderAheadEvent(km: number, teamId: string, groupId: string, riderIds: readonly string[], reason: "gc_reaction" | "chase_order" | "on_wheel", protectedRiderId: string | null): TimelineEvent {
+function ownRiderAheadEvent(km: number, teamId: string, groupId: string, riderIds: readonly string[], reason: "gc_reaction" | "chase_order" | "on_wheel" | null, protectedRiderId: string | null): TimelineEvent {
   return {
     km,
     type: "own_riders_ahead",
@@ -1955,7 +1993,7 @@ function ownRiderAheadEvent(km: number, teamId: string, groupId: string, riderId
       team_id: teamId,
       group_id: groupId,
       rider_ids: [...riderIds],
-      reason,
+      ...(reason ? { reason } : {}),
       ...(protectedRiderId ? { protected_rider_id: protectedRiderId } : {}),
     },
   };
@@ -2020,6 +2058,153 @@ function gcContextEvents(ctx: BreakawayHookContext): TimelineEvent[] {
   return [{ km: round2(ctx.segment.from_km), type: "gc_context", params: { status: gcContext.status } }];
 }
 
+/** Feltets jagt paa et stykke, som filmen og referatet fortaeller om den (#6912). */
+type FrontChase6912 = { breakawayId: string; groupId: string; chasingTeamIds: string[]; work: FrontWork6912[]; fromKm: number; gapBeforeOf: (riderIds: readonly string[]) => number };
+
+/** Hvem kan traekke, og hvor staerke er de mod feltets gennemsnit? Jagt og udbrud maales ens (ejer 28/12: kraft mod kraft). */
+type ChasePower6912 = { canPull: (id: string) => boolean; engineOf: (id: string) => number; fieldEngine: number; breakForceOf: (group: RaceGroup) => number };
+
+/** Sparer rytteren sig? Saa koerer han hverken forrest i feltet eller i udbruddet. */
+const savesHimself6912 = (entrant: Entrant | undefined): boolean => entrant?.effort === "save" || entrant?.effort === "grupetto";
+
+function chasePower6912(state: EngineState, ctx: SegmentHookContext, fieldRiderIds: string[], spared: ReadonlyMap<string, unknown> | null, t: LateCatchTuning): ChasePower6912 {
+  const works = (id: string) => state.riders[id]?.status === "racing" && !savesHimself6912(ctx.entrants[id]);
+  const engineOf = (id: string) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), fieldEngine = collectiveAbility(fieldRiderIds, ctx.entrants, CHASE_ENGINE_KEYS);
+  return {
+    canPull: (id) => works(id) && !CHASE_EXEMPT_ROLES.has(ctx.entrants[id]?.role) && !spared?.has(id),
+    engineOf, fieldEngine,
+    breakForceOf: (group) => breakForce(group.rider_ids.filter(works).map(engineOf), fieldEngine, t),
+  };
+}
+
+/**
+ * Hvilke hold har en egen rytter foran feltet, nu eller da stykket begyndte (#6912, KUN kontakten)? `any` stopper et hold
+ * uden en ordre (ejer 23/12: nej, aldrig). `far` stopper ogsaa managerens Jag: rytteren er ikke sat af og naesten hentet (ejer 5/10).
+ * Har han selv angrebet, er han paa vej frem og aldrig sat af.
+ */
+function teamsWithRiderAhead6912(input: { moments: ReadonlyArray<{ groups: readonly RaceGroup[]; frontGap: number; fieldGap: number }>; state: EngineState; ctx: SegmentHookContext; seconds: number }): { any: Set<string>; far: Set<string> } {
+  const any = new Set<string>(), far = new Set<string>();
+  for (const { groups, frontGap, fieldGap } of input.moments) for (const own of groups) {
+    if (own.gap_seconds >= fieldGap) continue;
+    const near = !isLongAttackGroup7884(own.id) && nearlyCaught6912(own.gap_seconds, frontGap, fieldGap, input.seconds);
+    for (const teamId of racingTeamIdsIn(own, input.state.riders, input.ctx.entrants)) { any.add(teamId); if (!near) far.add(teamId); }
+  }
+  return { any, far };
+}
+
+/** Sat af og naesten hentet: taettere paa jagten end paa de forreste, og kun faa sekunder foran jagten. */
+const nearlyCaught6912 = (ownGap: number, frontGap: number, chaserGap: number, seconds: number): boolean => ownGap - frontGap >= chaserGap - ownGap && chaserGap - ownGap <= seconds;
+
+/** En rytters bidrag til en jagt: hans arbejde gange friskhed og styrke mod feltets gennemsnit. */
+function pullOf6912(id: string, work: number, riders: EngineState["riders"], power: Pick<ChasePower6912, "engineOf" | "fieldEngine">): number {
+  const fresh = riders[id]?.team_cp_factor, [lo, hi] = TEAM_CHASE.relativeEngineBounds;
+  return work * clamp(Number.isFinite(fresh) ? (fresh as number) : 1, 0, 1) * clamp(power.fieldEngine > 0 ? power.engineOf(id) / power.fieldEngine : 1, lo, hi);
+}
+
+/** Kraften i en jagt: hvor mange hjaelpere hvert hold har fremme, hvor friske og hvor staerke de er. Et jaevnt, frisk hold er 1. */
+export function crewForce6912(input: { crews: ReadonlyMap<string, readonly string[]>; workOf: (id: string) => number; riders: EngineState["riders"]; power: Pick<ChasePower6912, "engineOf" | "fieldEngine">; tuning: LateCatchTuning }): number {
+  const { crews, workOf, riders, power, tuning } = input;
+  return chaseForce(new Map([...crews].map(([team, ids]) => [team, ids.reduce((sum, id) => sum + pullOf6912(id, workOf(id), riders, power), 0)])), TEAM_CHASE.referenceChasers, tuning);
+}
+
+/**
+ * Dagens udbrud holdes paa afstand, til jagten begynder (#6912, KUN kontakten).
+ *
+ * 1. Hvem er foran, og hvor meget kan udbruddet vinde, uden at en af dem fremskrevet vinder loebet?
+ * 2. Holdene paa Jag og klassementsholdene lukker ned til den graense. Aldrig mod en egen rytter foran.
+ * 3. Er hullet mindre end maalet, slaar feltet af.
+ * 4. Kun de km, hvor feltet stadig jagede, koster kraefter. Holdene paa Jag koerer forrest hele vejen.
+ */
+function holdUntilChase6912(input: {
+  tuning: LateCatchTuning; power: ChasePower6912; state: EngineState; ctx: SegmentHookContext; groups: RaceGroup[]; formationKm: number;
+  gc: ReturnType<typeof normalizeGcContext> | null; gcAbilityOf: ReturnType<typeof raceGcAbilityModel> | null; favourites: () => ReturnType<typeof favourites6912>;
+  teamOrders: BreakawayTeamOrder[]; letGoOrderTeams: ReadonlySet<string>; fieldRiderIds: string[]; sparing: { spared?: NonNullable<Parameters<typeof teamChasePlan>[0]["spared"]> };
+  workOf: (id: string) => number; descentFinish: boolean; holdWork: readonly FrontWork6912[]; front: FrontChase6912 | null; tellFront: boolean;
+}): { groups: RaceGroup[]; eased: number; paid: number; fieldId: string; holdWork: FrontWork6912[]; front: FrontChase6912 | null; kmAtFront: Map<string, number> } | null {
+  const { tuning: t, power, state, ctx, sparing, workOf } = input;
+  const front = dayBreakaway6912(input.groups), field = favouriteGroup6912(input.groups, input.favourites());
+  if (!front || !field || field.gap_seconds < front.gap_seconds) return null;
+  let groups = input.groups;
+  const fromKm = Math.max(ctx.segment.from_km, input.formationKm), toKm = ctx.segment.to_km, km = Math.max(0, toKm - fromKm);
+
+  // 1. En del af udbruddet, som feltet foerst naaede eller koerte forbi i dette stykke, var ogsaa foran.
+  const inBreak = (g: RaceGroup) => g.id === front.id || g.kind === "breakaway" || isBreakawayPiece(g);
+  const gapAt = (id: string) => state.groups.find((g) => g.id === id)?.gap_seconds, fieldAt = gapAt(field.id) ?? field.gap_seconds;
+  const ahead = groups.filter((g) => g.id !== field.id && (g.gap_seconds < field.gap_seconds || g.id === front.id || (inBreak(g) && (gapAt(g.id) ?? Infinity) < fieldAt)));
+  const breakGroups = ahead.filter(inBreak), others = ahead.filter((g) => !inBreak(g));
+  const own = teamsWithRiderAhead6912({ moments: [{ groups: state.groups, frontGap: gapAt(front.id) ?? front.gap_seconds, fieldGap: fieldAt }, { groups, frontGap: front.gap_seconds, fieldGap: field.gap_seconds }], state, ctx, seconds: t.nearlyCaughtSeconds });
+  for (const teamId of racingTeamIdsIn(front, state.riders, ctx.entrants)) { own.any.add(teamId); own.far.add(teamId); }
+  const finals = projectedFinalGaps({ gc: input.gc, entrants: ctx.entrants, racingRiderIds: new Set(Object.keys(state.riders).filter((id) => state.riders[id].status === "racing")), abilityOf: (e) => (e ? input.gcAbilityOf?.(e) ?? 0 : 0) });
+  const mayGain = breakRoomSeconds(finals, breakGroups.flatMap((g) => g.rider_ids)), room = mayGain === null ? null : mayGain * t.roomShare;
+
+  // 2. Kraften foelger, hvor mange der koerer, hvor staerke og hvor friske de er, maalt mod udbruddets.
+  const lastHelpers = sparedLastHelpers6912({ groups: state.groups, entrants: ctx.entrants, riders: state.riders, orders: parseBreakawayOrders(ctx.orders) });
+  const able = field.rider_ids.filter((id) => power.canPull(id) && ctx.entrants[id]?.role !== "free_role" && !lastHelpers.has(id));
+  const crewsOf = (teamIds: readonly string[]) => new Map([...climbChaseClimbers({ teamIds, chaseGroupRiderIds: able, entrants: ctx.entrants, riders: state.riders, ...sparing, ...(ctx.segment.kind === "climb" ? {} : { demandKeys: CHASE_ENGINE_KEYS }) })].filter(([, ids]) => ids.length > 0));
+  const jagOrders = input.teamOrders.filter((o) => o.breakaway_stance === "chase" && o.own_stance_6912 === true && !own.far.has(o.team_id));
+  const jagCrews = crewsOf(jagOrders.map((o) => o.team_id));
+  const jagPlan = teamChasePlan({ orders: jagOrders.filter((o) => jagCrews.has(o.team_id)), chaseGroupRiderIds: able, entrants: ctx.entrants, riders: state.riders, fieldRiderIds: input.fieldRiderIds, withTeamSignals: true, ...sparing });
+  const pullBy = new Map<string, number>();
+  for (const [id, work] of jagPlan.chaserWork) {
+    const team = teamIdOf(ctx.entrants[id]);
+    if (team) pullBy.set(team, (pullBy.get(team) ?? 0) + pullOf6912(id, work, state.riders, power));
+  }
+  const against = power.breakForceOf(front), force = chaseForce(pullBy, TEAM_CHASE.referenceChasers, t) / against, tighten = Math.min(1, force / t.orderTeamsFull);
+  const threatened = room !== null && room < t.capSeconds;
+  let gcCrews = new Map<string, string[]>(), pulled = 0;
+  // Aldrig oven i nedkoerslens eget loft.
+  if ((threatened || tighten > 0) && !input.descentFinish && km > 0) {
+    const gcTeams = threatened ? leadingTeams6912(finals, field, ctx.entrants).filter((id) => !own.any.has(id) && !input.letGoOrderTeams.has(id) && !jagCrews.has(id)) : [];
+    gcCrews = crewsOf([...new Set(gcTeams)]);
+    const most = t.controlPerKm * Math.min(1, (crewForce6912({ crews: gcCrews, workOf, riders: state.riders, power, tuning: t }) / against + force) / 3) * km;
+    const wanted = Math.min(Math.max(0, field.gap_seconds - front.gap_seconds - roomCeiling(ctx.route, toKm, room ?? t.capSeconds, t, tighten)), most);
+    const to = Math.max(field.gap_seconds - wanted, ...others.map((g) => g.gap_seconds)), closed = field.gap_seconds - to;
+    if (closed > 0) { groups = groups.map((g) => (g.id === field.id ? { ...g, gap_seconds: to } : g)); pulled = closed / most; }
+  }
+
+  // 3. Feltet slaar ikke af, naar en favorit er koert fra det, eller naar loebets bedste selv sidder i udbruddet.
+  const favouriteAhead = others.length > 0 && (breakRoomSeconds(finals, others.flatMap((g) => g.rider_ids)) ?? Infinity) < t.dangerFloor;
+  const hasStandings = input.gc?.status === "standings" && input.gc.standings.some((x) => x.gap_seconds > 0);
+  const mayEase = !favouriteAhead && !(hasStandings && mayGain !== null && mayGain <= 0);
+  const held = mayEase ? easeField({ groups, entry: ctx.sharedGroupTime?.entryGroups ?? state.groups, front, field, breakIds: new Set(breakGroups.map((g) => g.id)), route: ctx.route, fromKm, toKm, tolerated: room, tighten }, t) : null;
+  const eased = held?.eased ?? 0;
+  if (held && eased > 0) groups = held.groups;
+
+  // 4. Prisen. Holdet paa Jag koerer forrest hele vejen, til jagten begynder, ogsaa naar hullet er lille nok. Klassementsholdene kun, naar de lukker.
+  const chased = (groupOf(state.groups, field.rider_ids)?.gap_seconds ?? field.gap_seconds) - field.gap_seconds, before = holdKm(ctx.route, fromKm, toKm, room, t);
+  const paid = eased > 0 && km > 0 ? paidShare(chased, eased, before / km) : 1;
+  const holdWork = input.holdWork.map((h) => (h.groupId === field.id && paid < 1 ? { ...h, km: h.km * paid } : h));
+  const jagKm = pulled > 0 ? km : before, atFront = new Map<string, { load: number; km: number }>();
+  if (jagKm > 0) for (const ids of jagCrews.values()) for (const id of ids) atFront.set(id, { load: t.orderLoad + (1 - t.orderLoad) * pulled, km: jagKm });
+  if (pulled > 0) for (const ids of gcCrews.values()) for (const id of ids) atFront.set(id, { load: pulled, km });
+  if (atFront.size > 0) {
+    // Det, rytteren allerede betaler for paa stykket, traekkes fra.
+    const booked = (id: string) => holdWork.filter((h) => h.groupId === field.id).reduce((sum, h) => sum + ((h.byRider.get(id) ?? 0) * h.km) / km, 0);
+    const byRider = new Map([...atFront].map(([id, x]) => [id, Math.max(0, (workOf(id) * x.load * x.km) / km - booked(id))]));
+    holdWork.push({ groupId: field.id, byRider, km });
+  }
+  const kmAtFront = new Map([...atFront].map(([id, x]) => [id, x.km]));
+  const told = input.front, sameChase = told === null || (told.breakawayId === front.id && told.groupId === field.id);
+  if (!input.tellFront || !sameChase || (atFront.size === 0 && !(told && paid < 1))) return { groups, eased, paid, fieldId: field.id, holdWork, front: told, kmAtFront };
+  const kmBy = new Map(kmAtFront);
+  for (const h of told?.work ?? []) for (const id of h.byRider.keys()) kmBy.set(id, Math.max(kmBy.get(id) ?? 0, h.km * paid));
+  const teams = new Set([...(paid > 0 ? told?.chasingTeamIds ?? [] : []), ...(jagKm > 0 ? jagCrews.keys() : []), ...(pulled > 0 ? gcCrews.keys() : [])]);
+  return {
+    groups, eased, paid, fieldId: field.id, holdWork, kmAtFront,
+    front: teams.size === 0 && paid === 0 ? null : {
+      breakawayId: front.id, groupId: field.id, chasingTeamIds: [...teams], fromKm: told?.fromKm ?? fromKm,
+      work: [...kmBy].filter(([, n]) => n > 0).map(([id, n]) => ({ groupId: field.id, byRider: new Map([[id, 1]]), km: n })),
+      gapBeforeOf: told?.gapBeforeOf ?? (() => Math.max(0, fieldAt - (gapAt(front.id) ?? fieldAt))),
+    },
+  };
+}
+
+/** Holdene bag de fem i gruppen, der fremskrevet ligger bedst i loebet, bedste foerst. Et hold kan staa flere gange. */
+function leadingTeams6912(finals: ReadonlyMap<string, number>, group: RaceGroup, entrants: Readonly<Record<string, Entrant>>): string[] {
+  return [...finals].filter(([id]) => group.rider_ids.includes(id)).sort((a, b) => a[1] - b[1] || compareIds(a[0], b[0])).slice(0, 5)
+    .map(([id]) => teamIdOf(entrants[id])).filter((x): x is string => typeof x === "string" && x !== "");
+}
+
 function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHookResult {
   // #6818 (KUN s5_profiles_v2, ejer 21/10 "Ja, med A"): loebsspecifik klassementsevne i jagt og snor.
   const normalizedGc = ctx.s5ProfilesV2 === true ? normalizeGcContext(ctx.gcContext) : null;
@@ -2036,12 +2221,27 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   // #6804 P6.1 (KUN s5_profiles_v3): klassementskontrol paa snor, kun i etapeloeb (endagsloeb uaendret).
   const p6Control = ctx.s5ProfilesV3 === true && gcContext?.status === "standings";
   const anyReacting = Object.values(state.team_reactions ?? {}).some((r) => r.status === "reacting");
-  const gcSetup = gcContext && (breakawayGroups.length > 0 || anyReacting) ? gcReactionSetup(state, ctx, gcContext) : null;
+  // #6912 (KUN kontakten paa bjerg): udbrudsreglerne (breakawayHold6912.ts).
+  const rules6912 = ctx.breakawayHold6912;
+  if (rules6912 && frontOpen6912(state.breakaway_hold_6912) && !breakawayGroups.some((g) => g.origin === "breakaway")) {
+    const closed = closeHold6912(state.breakaway_hold_6912);
+    state = { ...state, breakaway_hold_6912: closed.state };
+    events.push(...closed.events);
+  }
+  const dayFavourites = () => favourites6912({ gc: normalizedGc, entrants: ctx.entrants, abilityOf: gcAbilityOf ?? ((e) => e.abilities.climbing ?? 0) }); // #6912
+  const sparing6912: Sparing6912 | null = !rules6912?.lastHelper ? null : {
+    lastHelpers: sparedLastHelpers6912({ groups: state.groups, entrants: ctx.entrants, riders: state.riders, orders: parseBreakawayOrders(ctx.orders) }),
+    outOfChase: outOfChase6912({ entrants: ctx.entrants, workOf: (id) => helperCostMultiplier(ctx.entrants[id].effort) }),
+    favourites: dayFavourites,
+  };
+  const gcSetup = gcContext && (breakawayGroups.length > 0 || anyReacting) ? gcReactionSetup(state, ctx, gcContext, sparing6912) : null;
+  const spared = gcSetup?.spared ?? null;
+  const sparing = spared && spared.size > 0 ? { spared } : {};
   if (breakawayGroups.length === 0) {
     if (!gcSetup) return { state, events };
     const finished = finishGcReactions({ setup: gcSetup, before: state.riders, after: state.riders, prior: state.team_reactions, km: round2(ctx.segment.to_km), lastSegment: !ctx.intermediateDescent8828 && ctx.segmentIndex === ctx.route.segments.length - 1 });
-    if (!finished.teamReactions) return { state, events: finished.events };
-    return { state: { ...state, team_reactions: finished.teamReactions }, events: finished.events };
+    if (!finished.teamReactions) return { state, events: [...events, ...finished.events] };
+    return { state: { ...state, team_reactions: finished.teamReactions }, events: [...events, ...finished.events] };
   }
 
   const remainingKmFraction = ctx.route.distance_km > 0 ? clamp(ctx.segment.to_km / ctx.route.distance_km, 0, 1) : 0;
@@ -2050,8 +2250,13 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   // jagten staar imellem — saa en afhaegtet grupetto som "jagt-gruppe" ikke
   // selv flytter skalaen den maales paa.
   const fieldRiderIds = state.groups.flatMap((g) => g.rider_ids);
-  const parsedOrders = parseBreakawayOrders(ctx.orders);
-  const letGoOrderTeams = letGoOrderTeamIds(parsedOrders); // #7557
+  // #6912 (KUN kontakten): et hold paa Jag, hvor ingen kan koere (alle sparer, eller kun kaptajner er tilbage), er som et hold uden ordren.
+  const late6912 = ctx.lateCatch6912 ? { tuning: ctx.lateCatch6912, power: chasePower6912(state, ctx, fieldRiderIds, spared, ctx.lateCatch6912) } : null;
+  const allOrders = chaseOrders(ctx, state);
+  const teamOrders = late6912 ? allOrders.map((o) => (o.breakaway_stance === "chase" && !fieldRiderIds.some((id) => teamIdOf(ctx.entrants[id]) === o.team_id && late6912.power.canPull(id)) ? { ...o, breakaway_stance: "neutral" as const } : o)) : allOrders;
+  const letGoOrderTeams = letGoOrderTeamIds(teamOrders); // #7557
+  const holdWork: FrontWork6912[] = []; // #6912
+  let front6912: FrontChase6912 | null = null; // #6912
   const workByChaseGroup = new Map<string, { plan: ReturnType<typeof teamChasePlan>; km: number }>();
   const pursuitByBreakaway = new Map<string, string[]>();
   const pursuitKey = (breakawayId: string, chaseId: string): string => JSON.stringify([breakawayId, chaseId]);
@@ -2099,20 +2304,26 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   const planByBreakaway = new Map<string, ReturnType<typeof teamChasePlan>>();
   const announcedTeams = new Set(state.own_rider_ahead_teams ?? []);
   const ownAheadEvents: TimelineEvent[] = [];
+  // #6912 (KUN kontakten), begge fundet nedenfor: holdene der vil koere forrest, og dem hvis ordre om Jag staar stille,
+  // med gruppen hvor deres egen forreste rytter er.
+  let chase6912: Chase6912 | null = null;
+  const stopped6912 = new Map<string, RaceGroup>();
+  const atFront6912 = new Set<string>(); // holdene, der koerer forrest paa stykket, ogsaa det der selv er gaaet i gang
   const announce = (teamId: string, groupId: string, riderIds: readonly string[], reason: "gc_reaction" | "chase_order" | "on_wheel", protectedRiderId: string | null) => {
-    if (announcedTeams.has(teamId) || riderIds.length === 0) return;
+    // #6912: et hold paa Jag, der maa koere forrest, "jagter", ogsaa naar en egen rytter er sat af de forreste.
+    if (announcedTeams.has(teamId) || riderIds.length === 0 || chase6912?.teamIds.has(teamId) || atFront6912.has(teamId)) return;
     announcedTeams.add(teamId);
     // Aldrig foer udbruddet er dannet (linjen ville staa foer "udbrud dannet" i filmen).
-    ownAheadEvents.push(ownRiderAheadEvent(round2(Math.max(ctx.segment.from_km, formationKm)), teamId, groupId, riderIds, reason, protectedRiderId));
+    // #6912: alle hold kan hente linjen, og i et etapeloeb kommer "chase_order" kun fra en managers eget valg af Jag (i et endagsloeb ogsaa fra den automatiske jagt). Saa siger den ikke, om det var en ordre.
+    ownAheadEvents.push(ownRiderAheadEvent(round2(Math.max(ctx.segment.from_km, formationKm)), teamId, groupId, riderIds, rules6912 && reason !== "on_wheel" ? null : reason, protectedRiderId));
   };
-  if (ordersGcV3 && gcSetup) {
-    for (const d of gcSetup.decisions) {
-      // Kun naar holdet ellers ville have reageret (neutral, med hjaelpere).
-      if (d.threat.reason !== "own_rider_ahead" || d.stance !== "neutral" || d.workers.length === 0) continue;
-      const group = state.groups.find((g) => g.id === d.threat.own_rider_group_id);
-      if (group) announce(d.teamId, group.id, teamRacingRiderIds(group, d.teamId, state.riders, ctx.entrants), "gc_reaction", d.threat.protected_rider_id);
-    }
-  }
+  // En jagt-ordre, der ikke koeres, fordi holdet har egen rytter i gruppen foran. #6912 (KUN kontakten): er det klassementsrytteren
+  // selv, siger filmen intet. Linjen ville sige, at holdet omkring ham har ham foran, og kun en ordre kan give den.
+  const announceOrder = (teamId: string, group: RaceGroup) => {
+    const riderIds = teamRacingRiderIds(group, teamId, state.riders, ctx.entrants), protectedRiderId = gcContext ? protectedRiderForTeam({ gcContext, teamId, entrants: ctx.entrants }) : null;
+    if (rules6912 && protectedRiderId !== null && riderIds.includes(protectedRiderId)) return;
+    announce(teamId, group.id, riderIds, "chase_order", protectedRiderId);
+  };
 
   // #6912: the field and an intermediate group keep their own active chase.
   // Only the field gives let-go room; each pursuit pays and books its own closure.
@@ -2124,8 +2335,76 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     const chasers = field && field.id !== nearest.id ? [field, nearest] : [nearest];
     return chasers.map((chaseGroup) => ({ breakaway, chaseGroup, flatLead, allowLetGo: !flatLead || chaseGroup.id === field?.id }));
   });
+  const workOf = (id: string) => helperCostMultiplier(ctx.entrants[id].effort);
+  const stageInterest6912 = (riderIds: readonly string[]) => stageWinChaseForceV3({ chaseGroupRiderIds: riderIds, entrants: ctx.entrants, finaleType: ctx.route.finale_type, abilityScale: 1, profileType: ctx.route.profile_type, teamSignals: new Map() }).interestByTeam;
+  // #6912 (KUN kontakten): holdene der vil koere forrest og jage dagens udbrud (ownChase6912.ts). Ét svar for
+  // hele stykket, ogsaa naar udbruddet er delt: det er den forreste del, de jager.
+  const break6912 = rules6912 ? frontBreakaway6912(state.groups) : null;
+  // Et hold med en rytter foran koerer ikke forrest mod ham, heller ikke naar udbruddet er delt (ejer 5/10, #6187).
+  // Han er ogsaa foran i et senere angreb, der ligger foran dagens udbrud; saa koerer ingen hold forrest (break6912 er null).
+  const day6912 = rules6912 ? dayBreakaway6912(state.groups) : null;
+  const ahead6912 = day6912 ? aheadGroups6912(day6912, state.groups, dayFavourites(), ctx.lateCatch6912?.nearlyCaughtSeconds) : [];
+  // Hvert hold med en rytter foran og den forreste gruppe, han er i. Uden en ordre taeller enhver gruppe foran favoritterne (ejer 23/12: nej, aldrig).
+  const teamsAhead6912 = new Map<string, RaceGroup>();
+  if (day6912) {
+    const ordered = orderedChase6912(teamOrders), near = new Set(ahead6912.map((g) => g.id));
+    for (const g of anyAheadGroups6912(day6912, state.groups, dayFavourites()).sort((a, b) => a.gap_seconds - b.gap_seconds || compareIds(a.id, b.id))) {
+      for (const teamId of racingTeamIdsIn(g, state.riders, ctx.entrants)) if (!teamsAhead6912.has(teamId) && (near.has(g.id) || !ordered.has(teamId))) teamsAhead6912.set(teamId, g);
+    }
+  }
+  const favourites = rules6912 ? favouriteGroup6912(state.groups, dayFavourites()) : null; // gruppen, favoritterne er i
+  const ownAhead6912 = new Set(teamsAhead6912.keys());
+  if (rules6912?.ownChase && ahead6912.length > 0) {
+    const footIndex = finalClimbStartIndex(ctx.route.segments), footKm = footIndex >= 0 ? ctx.route.segments[footIndex].from_km : ctx.route.distance_km;
+    const { stoppedTeamIds, ...chasers } = chasingTeams6912({ orders: teamOrders, ownAheadTeamIds: ownAhead6912, interestByTeam: () => stageInterest6912(favourites?.rider_ids ?? []) });
+    if (break6912) chase6912 = {
+      ...chasers,
+      oneDay: normalizedGc?.status === "one_day", spared: spared ?? new Map(), footKm, segment: ctx.segment,
+      entrants: ctx.entrants, riders: state.riders, favourites: dayFavourites, workOf,
+      engineOf: (id) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), breakEngine: collectiveAbility(break6912.rider_ids, ctx.entrants, CHASE_ENGINE_KEYS),
+    };
+    // Filmen siger, hvorfor en ordre om Jag staar stille, ogsaa naar egen rytter er mellem de forreste og favoritterne.
+    const rides = (group: RaceGroup | null | undefined, teamId: string) => group != null && teamRacingRiderIds(group, teamId, state.riders, ctx.entrants).length > 0;
+    for (const teamId of stoppedTeamIds) {
+      const group = ahead6912.find((g) => rides(g, teamId));
+      if (!group) continue;
+      stopped6912.set(teamId, group);
+      if (ctx.segment.to_km <= footKm && rides(favourites, teamId)) announceOrder(teamId, group);
+    }
+  }
+  const crews6912 = chase6912 !== null ? chasingCrews6912({ ...chase6912, groups })?.crews ?? null : null, canChase6912 = crews6912 !== null;
+  for (const crew of crews6912 ?? []) atFront6912.add(crew.teamId);
+  if (ordersGcV3 && gcSetup) {
+    for (const d of gcSetup.decisions) {
+      // Kun naar holdet ellers ville have reageret (neutral, med hjaelpere).
+      if (d.threat.reason !== "own_rider_ahead" || d.stance !== "neutral" || d.workers.length === 0) continue;
+      const group = state.groups.find((g) => g.id === d.threat.own_rider_group_id);
+      if (group) announce(d.teamId, group.id, teamRacingRiderIds(group, d.teamId, state.riders, ctx.entrants), "gc_reaction", d.threat.protected_rider_id);
+    }
+  }
+  const chasing6912 = Object.keys(state.breakaway_hold_6912?.front_chases ?? {}).length > 0; // et hold koerer allerede forrest
   for (const { breakaway, chaseGroup, flatLead, allowLetGo } of pursuits) {
     const ownAheadTeamIds = ordersGcV3 ? racingTeamIdsIn(breakaway, state.riders, ctx.entrants) : undefined;
+    // #6912 (KUN kontakten): et delt udbrud er ét udbrud. Har holdet en rytter foran jagtgruppen, jager det ingen af delene, med eller uden en ordre.
+    const stoppedBehind = (group: RaceGroup) => (breakaway.origin === "breakaway" ? [...teamsAhead6912].filter(([, own]) => own.gap_seconds < group.gap_seconds).map(([teamId]) => teamId) : []);
+    for (const teamId of stoppedBehind(chaseGroup)) ownAheadTeamIds?.add(teamId);
+    // Ejer 23/12 ("nej, aldrig"): en egen rytter foran jagtgruppen stopper holdet, uanset hvilken gruppe han er i, og hvem der jages.
+    // Kun managerens egen ordre gaelder igen, naar han er naesten hentet (ejer 5/10).
+    if (late6912 && ownAheadTeamIds) {
+      const ordered = orderedChase6912(teamOrders), ahead = teamsWithRiderAhead6912({ moments: [{ groups: state.groups, frontGap: breakaway.gap_seconds, fieldGap: chaseGroup.gap_seconds }], state, ctx, seconds: late6912.tuning.nearlyCaughtSeconds });
+      for (const teamId of ahead.any) if (ahead.far.has(teamId) || !ordered.has(teamId)) ownAheadTeamIds.add(teamId);
+    }
+    // #6912 (KUN kontakten): er udbruddet ufarligt, og hvem jager det uden managerens ordre?
+    const harmless6912 = rules6912 !== undefined && p2Lead && s5V3P2OffForHarmlessBreak({ harmlessGcTeams: s5V3MountainLetGoInterestScale({ s5ProfilesV3: ctx.s5ProfilesV3, profileType: ctx.route.profile_type, gcContext: normalizedGc, chaseGroupRiderIds: chaseGroup.rider_ids, breakawayRiderIds: breakaway.rider_ids, entrants: ctx.entrants }), chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, gcContext: normalizedGc });
+    const parsedOrders = rules6912?.assess
+      ? assignChase6912({
+          orders: teamOrders, harmless: harmless6912, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, spared, ownAheadTeamIds,
+          reactingTeamIds: new Set(gcSetup?.reactionsByChaseGroup.get(chaseGroup.id)?.keys() ?? []), workOf, state: state.breakaway_hold_6912, fromKm: ctx.segment.from_km, ...(ctx.lateCatch6912 ? { onlyWithReason: true } : {}),
+          interestByTeam: () => stageInterest6912(chaseGroup.rider_ids),
+        })
+      : teamOrders;
+    const resting6912 = rules6912?.assess ? restingTeams6912({ orders: parsedOrders, state: state.breakaway_hold_6912, reactingTeamIds: new Set(gcSetup?.reactionsByChaseGroup.get(chaseGroup.id)?.keys() ?? []), fromKm: ctx.segment.from_km }) : null;
+    const idle6912 = resting6912 ? new Set([...(ownAheadTeamIds ?? racingTeamIdsIn(breakaway, state.riders, ctx.entrants)), ...resting6912]) : null;
     // #5955: lad-gaa-balancen under orders_gc_v1 (legacy: 1/1, bit-identisk).
     // #6074: daempet naar mange af jagtgruppens hold lader gaa.
     const letGoShare = ordersGcV1 ? letGoTeamShare({ orders: parsedOrders, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders }) : undefined;
@@ -2160,7 +2439,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     const letGoRate = BREAKAWAY_EXTRA_TUNING.letGoSecondsPerKm * letGoBalance.rateFactor * (smallPace?.growthScale ?? 1);
     const reactions = gcSetup?.reactionsByChaseGroup.get(chaseGroup.id);
     // #6804 P6.1: planen kan bygges uden reaktionerne (kontrollens grundjagt nedenfor).
-    const chasePlanWith = (withReactions: boolean) => teamChasePlan({ orders: parsedOrders, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, fieldRiderIds, ...(reactions && withReactions ? { reactions } : {}), ...(ownAheadTeamIds ? { ownRiderAheadTeamIds: ownAheadTeamIds } : {}), ...(chaseV3 ? { withTeamSignals: true as const } : {}) });
+    const chasePlanWith = (withReactions: boolean) => teamChasePlan({ orders: parsedOrders, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, fieldRiderIds, ...(reactions && withReactions ? { reactions } : {}), ...(ownAheadTeamIds ? { ownRiderAheadTeamIds: ownAheadTeamIds } : {}), ...(chaseV3 ? { withTeamSignals: true as const } : {}), ...sparing });
     const chasePlan = chasePlanWith(true);
     // WIRING-GUARD (#4615): en gruppe med kind "breakaway" er ikke
     // noedvendigvis ET udbrud M5 selv dannede — M3's descent attack bruger
@@ -2171,14 +2450,16 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     // #7160 (KUN s5_profiles_v3, bjerg i etapeloeb): klassementshold vaegter etapeinteressen ned bag et ufarligt udbrud.
     const mountainLetGo = chaseV3 ? s5V3MountainLetGoInterestScale({ s5ProfilesV3: ctx.s5ProfilesV3, profileType: ctx.route.profile_type, gcContext: normalizedGc, chaseGroupRiderIds: chaseGroup.rider_ids, breakawayRiderIds: breakaway.rider_ids, entrants: ctx.entrants }) : undefined;
     // #7160 valg A2: P2's snor gaelder ikke paa bjerg, naar udbruddet er ufarligt for hvert klassementshold i jagtgruppen.
-    const p2Interest = p2Lead && !s5V3P2OffForHarmlessBreak({ harmlessGcTeams: mountainLetGo, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, gcContext: normalizedGc }) ? realisticLeadInterest({ chaseGroup, breakaway, chasePlan, fieldRiderIds, excludedTeamIds: ownAheadTeamIds ?? racingTeamIdsIn(breakaway, state.riders, ctx.entrants), ctx, finaleWeightScale: p1FinaleWeightScale, ...(mountainLetGo ? { teamInterestScale: mountainLetGo } : {}) }) : null;
+    const p2Interest = p2Lead && !s5V3P2OffForHarmlessBreak({ harmlessGcTeams: mountainLetGo, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, gcContext: normalizedGc }) ? realisticLeadInterest({ chaseGroup, breakaway, chasePlan, fieldRiderIds, excludedTeamIds: idle6912 ?? ownAheadTeamIds ?? racingTeamIdsIn(breakaway, state.riders, ctx.entrants), ctx, finaleWeightScale: p1FinaleWeightScale, ...(mountainLetGo ? { teamInterestScale: mountainLetGo } : {}) }) : null;
     // #6187: en jagt-ordre der ikke koeres, fordi holdet har egen mand foran.
+    // #6912 (KUN kontakten): er gruppen koert forbi af favoritterne, er ingen i den foran.
+    const passed6912 = favourites !== null && breakaway.gap_seconds > favourites.gap_seconds;
     if (ownAheadTeamIds) {
       for (const order of parsedOrders) {
         if (order.breakaway_stance !== "chase" || !ownAheadTeamIds.has(order.team_id)) continue;
         if (teamRacingRiderIds(chaseGroup, order.team_id, state.riders, ctx.entrants).length === 0) continue;
-        const protectedId = gcContext ? protectedRiderForTeam({ gcContext, teamId: order.team_id, entrants: ctx.entrants }) : null;
-        announce(order.team_id, breakaway.id, teamRacingRiderIds(breakaway, order.team_id, state.riders, ctx.entrants), "chase_order", protectedId);
+        const group = stopped6912.get(order.team_id) ?? (breakaway.origin === "breakaway" ? teamsAhead6912.get(order.team_id) : undefined) ?? (passed6912 ? null : breakaway);
+        if (group) announceOrder(order.team_id, group);
       }
     }
 
@@ -2236,6 +2517,8 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       // #6804 P2 (KUN s5_profiles_v3, etapeloeb): lad-gaa-fasen slutter ved det feltet tolererer
       // (mellemzonen med jagt-interesse, ellers den oevre zone); derefter jager de interesserede.
       if (p2Interest) maxGapSeconds = Math.min(maxGapSeconds, Math.max(INITIAL_GAP_SECONDS, s5V3RealisticLeadCeilingSeconds(ctx.route.profile_type, p2Interest.teamIds.length > 0)));
+      // #6912 (KUN kontakten): et ufarligt udbruds frihed (#7160 valg A2) gaelder, saa laenge intet hold kan jage det.
+      if (harmless6912 && canChase6912) maxGapSeconds = Math.min(maxGapSeconds, s5V3RealisticLeadCeilingSeconds(ctx.route.profile_type, true));
       // #6428 (KUN official_times_v3; tom tabel i alle aeldre tidsmodeller): i et
       // endagsloeb vil alle hold vinde loebet, saa feltet kontrollerer udbruddet
       // paa hoejst endags-loftet (ogsaa naar ingen har en jagtordre). Hele
@@ -2243,6 +2526,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       // hjem eller ej) er det samme; kun forspringet er realistisk.
       const oneDayCap = gcContext?.status === "one_day" ? letGoTuning.letGoOneDayMaxGapSecondsByProfile[ctx.route.profile_type] : undefined;
       if (oneDayCap !== undefined && maxGapSeconds > oneDayCap) oneDayScale = Math.max(INITIAL_GAP_SECONDS, oneDayCap) / maxGapSeconds;
+      if (late6912 && breakaway.origin === "breakaway") maxGapSeconds = Math.min(maxGapSeconds, Math.max(INITIAL_GAP_SECONDS, late6912.tuning.capSeconds)); // #6912
       if (curveOn) {
         // #6912: vaeksten flader ud mod toppen, og lad-gaa-fasen slutter dér; loftet er uaendret.
         // Tolererer feltet intet forspring (toppen = hovedstarten), er der ingen kurve: lad-gaa-fasen som foer.
@@ -2267,13 +2551,18 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       letGoKm = 0;
       chaseKm = Math.max(0, ctx.segment.to_km - Math.max(ctx.segment.from_km, formationKm));
     }
+    // #6912 (KUN kontakten): saa laenge et hold koerer forrest og jager, giver feltet ikke udbruddet mere plads.
+    if (chasing6912) {
+      chaseKm += letGoKm;
+      letGoKm = 0;
+    }
     const priorWork = workByChaseGroup.get(chaseGroup.id);
     // #5978 (review af #6213, punkt 1, KUN orders_gc_v3): planerne kan vaere
     // forskellige pr. udbrud (egne ryttere foran). Arbejdet flettes pr. rytter
     // (max) paa tvaers af udbruddene bag samme jagtgruppe, saa raekkefoelgen
     // aldrig afgoer om et hold betaler. Under v1/v2 er planerne ens: sidste vinder.
     // #6804 P2: den automatiske jagt baerer arbejde (kun work-mappen; signalet/lukningen er uaendret).
-    const workPlan = p2Interest ? { ...chasePlan, chaserWork: withAutoChaseWork({ chaserWork: chasePlan.chaserWork, interest: p2Interest, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders }) } : chasePlan;
+    const workPlan = p2Interest ? { ...chasePlan, chaserWork: withAutoChaseWork({ chaserWork: chasePlan.chaserWork, interest: p2Interest, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, ...sparing }) } : chasePlan;
     const mergedPlan = ordersGcV3 && priorWork ? mergeChasePlans(priorWork.plan, workPlan) : workPlan;
     workByChaseGroup.set(chaseGroup.id, { plan: mergedPlan, km: Math.max(priorWork?.km ?? 0, chaseKm) });
     if (ordersGcV3) planByBreakaway.set(pursuitKey(breakaway.id, chaseGroup.id), workPlan); // #6187: filmens "hvem hentede" pr. udbrud
@@ -2302,7 +2591,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       ...(breakaway.rider_ids.some((id) => wheelSitterIds.has(id)) ? { pullingBreakawayRiderIds: breakaway.rider_ids.filter((id) => !wheelSitterIds.has(id)) } : {}),
       ...(gcAbilityOf ? { gcAbilityOf } : {}),
       // #6441: et hold med egen koerende mand i udbruddet har ingen etapeinteresse i at jage det.
-      ...(chaseV3 ? { officialTimesV3: { ...(letGoOrderTeams.size > 0 ? { letGoOrderTeams } : {}), profileType: ctx.route.profile_type, teamSignals: plan.teamSignals ?? new Map<string, number>(), excludedTeamIds: ownAheadTeamIds ?? racingTeamIdsIn(breakaway, state.riders, ctx.entrants), ...(p1FinaleWeightScale !== 1 ? { finaleWeightScale: p1FinaleWeightScale } : {}), ...(mountainLetGo ? { teamInterestScale: mountainLetGo } : {}) } } : {}),
+      ...(chaseV3 ? { officialTimesV3: { ...(letGoOrderTeams.size > 0 ? { letGoOrderTeams } : {}), profileType: ctx.route.profile_type, teamSignals: plan.teamSignals ?? new Map<string, number>(), excludedTeamIds: idle6912 ?? ownAheadTeamIds ?? racingTeamIdsIn(breakaway, state.riders, ctx.entrants), ...(p1FinaleWeightScale !== 1 ? { finaleWeightScale: p1FinaleWeightScale } : {}), ...(mountainLetGo ? { teamInterestScale: mountainLetGo } : {}) } } : {}),
     });
     const netAdvantage = advantageOf(chasePlan);
     // WIRING-GUARD (#4615): jagt-interessen kan KUN lukke et hul, aldrig aabne
@@ -2356,6 +2645,8 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     // Lad gaa: hullet vokser mod loftet, men et hul der allerede er over
     // loftet (fx et nedkoerselsforspring) krympes aldrig af fasen selv.
     const grown = separation >= 0 && separation < letGoCeiling ? Math.min(letGoCeiling, separation + letGoGrowth) : separation;
+    // #6912 (KUN kontakten): et hold paa Jag gaar frem paa den km, hvor forspringet holder op med at vokse.
+    const chaseFromKm6912 = Math.max(ctx.segment.from_km, formationKm) + (letGoGrowth > 0 ? letGoKm * Math.min(1, (grown - separation) / letGoGrowth) : 0);
     // #6804 P2 (K6): forspringet vokser forbi mellemzonen, fordi intet hold vil jage; filmen kan sige det.
     if (p2Interest && p2Interest.teamIds.length === 0 && (!flatLead || allowLetGo)) {
       const tolerated = s5V3RealisticLeadCeilingSeconds(ctx.route.profile_type, true);
@@ -2399,9 +2690,11 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       const b = entry?.find((g) => g.id === breakaway.id);
       return e && b ? e.gap_seconds - b.gap_seconds : separation;
     };
+    // #6912: forspringet til netop disse ryttere, hvor stykket begynder. Er udbruddet koert i stykket, lige efter det koerte.
+    const entryGap6912 = (riderIds: readonly string[]): number => gapToRiders6912([ctx.sharedGroupTime?.entryGroups, state.groups], breakaway.rider_ids, riderIds) ?? separation;
     if (p2Interest && climbChaseLeash !== null) {
       const leash = climbChaseLeash;
-      const climbers = climbChaseClimbers({ teamIds: p2Interest.teamIds, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, ...(flatLead ? { demandKeys: CHASE_ENGINE_KEYS } : {}) });
+      const climbers = climbChaseClimbers({ teamIds: p2Interest.teamIds, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, ...sparing, ...(flatLead ? { demandKeys: CHASE_ENGINE_KEYS } : {}) });
       if (climbers.size > 0) {
         const { closing, extra } = s5V3ClimbChaseClosing({ grownSeconds: grown, baseClosingSeconds: chaseClosingSeconds, leashSeconds: leash });
         chaseClosingSeconds = closing;
@@ -2422,7 +2715,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     const curveSteer = curveControl && p2Interest && p6Target === null && chaseKm > 0
       ? {
           target: curveTargetSeconds({ route: ctx.route, km: ctx.segment.to_km, topKm: curveTop, peakSeconds: curvePeak }) * oneDayScale,
-          chasers: climbChaseClimbers({ teamIds: p2Interest.teamIds, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, ...(ctx.segment.kind === "climb" ? {} : { demandKeys: CHASE_ENGINE_KEYS }) }),
+          chasers: climbChaseClimbers({ teamIds: p2Interest.teamIds, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, ...sparing, ...(ctx.segment.kind === "climb" ? {} : { demandKeys: CHASE_ENGINE_KEYS }) }),
         }
       : null;
     // De jagende hold betaler den lukning de selv baerer, oven i deres jagt (sum: begge bidrag i segmentet).
@@ -2442,7 +2735,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       // eller AI'ens standard-stance og P2's interesse) begraenses af kurven.
       const isPlayerChase = (o: BreakawayTeamOrder) => o.breakaway_stance === "chase" && o.manager_set === true;
       const orderSeconds = upperBounded && parsedOrders.some(isPlayerChase)
-        ? Math.max(0, netClosingSeconds - closingOf(advantageOf(teamChasePlan({ orders: parsedOrders.map((o) => (isPlayerChase(o) ? { ...o, breakaway_stance: "neutral" as const } : o)), chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, fieldRiderIds, ...(ownAheadTeamIds ? { ownRiderAheadTeamIds: ownAheadTeamIds } : {}), ...(chaseV3 ? { withTeamSignals: true as const } : {}) })), false))
+        ? Math.max(0, netClosingSeconds - closingOf(advantageOf(teamChasePlan({ orders: parsedOrders.map((o) => (isPlayerChase(o) ? { ...o, breakaway_stance: "neutral" as const } : o)), chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, fieldRiderIds, ...(ownAheadTeamIds ? { ownRiderAheadTeamIds: ownAheadTeamIds } : {}), ...(chaseV3 ? { withTeamSignals: true as const } : {}), ...sparing })), false))
         : 0;
       const controlled = curveControlledClosing({
         existingSeconds: chaseClosingSeconds,
@@ -2456,6 +2749,9 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       chaseClosingSeconds = controlled.closing;
       if (controlled.extra > 0) bookCurveWork(curveSteer.chasers, controlled.extra, chaseKm - floorKm);
     }
+    // #6912 (ejer 28/12): er jagten i gang, staar dens kraft over for udbruddets.
+    const breakPower = late6912 ? late6912.power.breakForceOf(breakaway) : 1;
+    if (late6912 && chaseClosingSeconds > 0 && ctx.segment.from_km >= lateCatchStartKm(ctx.route, late6912.tuning) - 1e-6) chaseClosingSeconds /= breakPower;
     const beforeFloor = Math.max(0, grown - chaseClosingSeconds);
     // Jagt-gulvet: dagens maal er én lodtraekning pr. ETAPE (rngForStage, ikke
     // den segment-noeglede stream): "kommer sprinterholdene for sent i dag" er
@@ -2467,14 +2763,14 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       ? judgeFloorChase7730({ work: workPlan.chaserWork, teamOf: (id) => teamIdOf(ctx.entrants[id]), engineOf: (id) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), riders: state.riders, breakEngine: collectiveAbility(breakaway.rider_ids, ctx.entrants, CHASE_ENGINE_KEYS), onTimeSeconds: chaseFloorTargetGapSeconds(ctx.route, 1, chaseV3), lateSeconds: BREAKAWAY_EXTRA_TUNING.chaseFloorLateTargetGapSeconds, wanted: floorChaseWanted7730(p2Interest, parsedOrders) })
       : null;
     if (floorVerdict?.short && isLastSegment && !events.some((e) => e.type === "breakaway_chase_short" && e.params.group_id === breakaway.id)) events.push({ km: round2(ctx.segment.to_km), type: "breakaway_chase_short", params: { group_id: breakaway.id, reason: floorVerdict.reason, team_ids: floorVerdict.teamIds } });
-    const floorClosingSeconds = floorKm > 0
+    const floorClosingSeconds = Math.min(floorKm > 0
       ? chaseFloorClosingSeconds({
           separationSeconds: beforeFloor,
           floorKm,
           kmToFinish: ctx.route.distance_km - (ctx.segment.to_km - floorKm),
           targetGapSeconds: floorVerdict ? floorVerdict.targetSeconds : chaseFloorTargetGapSeconds(ctx.route, ctx.rngForStage("breakaway_chase_floor")(), chaseV3),
         })
-      : 0;
+      : 0, late6912 && floorVerdict ? floorCap({ pull: floorVerdict.pull, floorKm, profile: ctx.route.profile_type, breakForce: breakPower }, late6912.tuning) : Infinity);
     // #6912 (KUN kontakten): i jagt-gulvets vindue lukker de jagende hold selv ned mod kurvens maal,
     // saa fangsten sker i finalen og ikke foerst paa stregen. Aldrig mindre end gulvet.
     const curveFloorExtra = curveSteer
@@ -2508,8 +2804,12 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       if (field) {
         const sep = field.gap_seconds - newBreakawayGap;
         // Feltets egen interesse (ikke den mellemliggende jagtgruppes): de hold der har ryttere i feltet.
-        const fieldInterest = realisticLeadInterest({ chaseGroup: field, breakaway, chasePlan, fieldRiderIds, excludedTeamIds: ownAheadTeamIds ?? racingTeamIdsIn(breakaway, state.riders, ctx.entrants), ctx, finaleWeightScale: p1FinaleWeightScale });
-        const climbers = climbChaseClimbers({ teamIds: fieldInterest.teamIds, chaseGroupRiderIds: field.rider_ids, entrants: ctx.entrants, riders: state.riders });
+        // #6912 (KUN kontakten): heller ikke her et hold, hvis ordre staar stille for en rytter foran feltet.
+        const excludedTeamIds = new Set([...(idle6912 ?? ownAheadTeamIds ?? racingTeamIdsIn(breakaway, state.riders, ctx.entrants)), ...stoppedBehind(field)]);
+        // Ejer 23/12 ("nej, aldrig"): heller ikke med en egen rytter i en gruppe mellem udbruddet og feltet.
+        if (late6912) for (const teamId of teamsWithRiderAhead6912({ moments: [{ groups, frontGap: newBreakawayGap, fieldGap: field.gap_seconds }], state, ctx, seconds: 0 }).any) excludedTeamIds.add(teamId);
+        const fieldInterest = realisticLeadInterest({ chaseGroup: field, breakaway, chasePlan, fieldRiderIds, excludedTeamIds, ctx, finaleWeightScale: p1FinaleWeightScale });
+        const climbers = climbChaseClimbers({ teamIds: fieldInterest.teamIds, chaseGroupRiderIds: field.rider_ids, entrants: ctx.entrants, riders: state.riders, ...sparing });
         if (climbers.size > 0 && sep > climbChaseLeash) {
           const target = Math.max(newChaseGap, newBreakawayGap + climbChaseLeash);
           if (target < field.gap_seconds) {
@@ -2528,11 +2828,62 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
         }
       }
     }
+    // #6912 (KUN kontakten): jagten der er gaaet i staa, og holdet der holder afstanden.
+    if (rules6912?.assess) state = { ...state, breakaway_hold_6912: noteChases6912({ state: state.breakaway_hold_6912, orders: parsedOrders, groupId: breakaway.id, chaseKm, toKm: ctx.segment.to_km, gapBefore: grown, gapAfter: newChaseGap - newBreakawayGap }) };
+    // #6912 (KUN kontakten): holdet der koerer forrest og henter paa udbruddet, oven i den almindelige jagt.
+    let ownWork: FrontWork6912 | null = null, ownClosed = 0, chasingTeamIds: string[] = [];
+    if (chase6912 && breakaway.id === break6912?.id) {
+      const own = ownChase6912({ ...chase6912, groups, breakaway, fromKm: chaseFromKm6912, descentFinish: v3DescentBook !== null, scale: oneDayScale, closingScale: smallPace?.closingScale ?? 1, grownSeconds: grown - separation });
+      groups = own.groups;
+      ownWork = own.work;
+      ownClosed = own.closed;
+      chasingTeamIds = own.teamIds;
+    }
+    let heldWork: FrontWork6912 | null = null;
+    if (rules6912?.hold && breakaway.id === break6912?.id) {
+      const held = holdDistance6912({
+        groups, breakaway, harmless: harmless6912, formationKm, entryGapOf: entryGap6912, descentFinish: v3DescentBook !== null, segment: ctx.segment, entrants: ctx.entrants, riders: state.riders,
+        favourites: dayFavourites, interestByTeam: stageInterest6912,
+        ownAheadTeamIds: ownAhead6912, letGoTeamIds: letGoOrderTeams, grownSeconds: grown - separation - ownClosed, workOf,
+        engineOf: (id) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), fieldEngine: collectiveAbility(fieldRiderIds, ctx.entrants, CHASE_ENGINE_KEYS),
+        state: state.breakaway_hold_6912,
+      }, holdTuning6912(rules6912));
+      groups = held.groups;
+      events.push(...held.events);
+      if (held.state !== state.breakaway_hold_6912) state = { ...state, breakaway_hold_6912: held.state };
+      if (held.work && held.work.km > 0) heldWork = held.work;
+    }
+    const work6912 = mergeFrontWork6912(ownWork, heldWork);
+    holdWork.push(...work6912);
+    if (work6912.length > 0) front6912 = { breakawayId: breakaway.id, groupId: work6912[0].groupId, chasingTeamIds, work: work6912, fromKm: chaseFromKm6912, gapBeforeOf: (riderIds) => entryGap6912(riderIds) + grown - separation };
     // #6199 (KUN official_times_v2): where this chase meets the break (exactPlace.ts).
     if (ctx.sharedGroupTime !== undefined && ordersGcV3) {
       const contactKm = pursuitContactKm({ toKm: ctx.segment.to_km, chaseKm, floorKm, netClosingSeconds: chaseClosingSeconds, floorClosingSeconds: floorClosingSeconds + curveFloorExtra, closingSeconds, separationSeconds: grown });
       if (contactKm !== null) contactKmByBreakaway.set(pursuitKey(breakaway.id, chaseGroup.id), Math.max(ctx.segment.from_km, contactKm));
     }
+  }
+
+  // #6912 (KUN kontakten): foer jagten begynder, holder feltet udbruddet paa afstand.
+  let kmAtFront6912: ReadonlyMap<string, number> = new Map();
+  if (late6912) {
+    const field = favouriteGroup6912(state.groups, dayFavourites());
+    const step = holdUntilChase6912({
+      tuning: lateCatchForRace(late6912.tuning, normalizedGc && "race_gc_stages" in normalizedGc ? normalizedGc.race_gc_stages?.length : undefined), power: late6912.power,
+      state, ctx, groups, formationKm, gc: normalizedGc, gcAbilityOf, favourites: dayFavourites, teamOrders, letGoOrderTeams, fieldRiderIds, sparing, workOf,
+      descentFinish: finishDescentCapKm !== null || (ctx.segmentIndex === ctx.route.segments.length - 1 && ctx.segment.kind === "descent"),
+      holdWork, front: front6912, tellFront: rules6912 !== undefined,
+    });
+    if (step) {
+      groups = step.groups;
+      front6912 = step.front;
+      kmAtFront6912 = step.kmAtFront;
+      holdWork.splice(0, holdWork.length, ...step.holdWork);
+      const paid = workByChaseGroup.get(step.fieldId);
+      if (paid && step.paid < 1) workByChaseGroup.set(step.fieldId, { ...paid, km: paid.km * step.paid });
+    }
+    const entry = ctx.sharedGroupTime?.entryGroups ?? state.groups;
+    if (field) groups = followField({ before: state.groups, after: groups, entry, fieldId: field.id, eased: step?.eased ?? 0 });
+    groups = capClosing({ before: state.groups, after: groups, entry, km: Math.max(0, ctx.segment.to_km - ctx.segment.from_km) }, late6912.tuning);
   }
 
   // All targets share the final advance. Only these final positions decide outcomes.
@@ -2573,7 +2924,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
         // de hold der havde ryttere i jagt-arbejde i det segment hvor hullet lukkede.
         // #6187 (KUN orders_gc_v3): planen for netop DETTE udbrud, saa et hold der
         // ikke jagede det (egen mand foran) aldrig staar som den der hentede det.
-        params: { group_id: breakaway.id, rider_ids: [...breakaway.rider_ids], ...catchActorParams(chase, (ordersGcV3 ? planByBreakaway.get(key) : workByChaseGroup.get(chaseId)?.plan)?.chaserWork, ctx.entrants),
+        params: { group_id: breakaway.id, rider_ids: [...breakaway.rider_ids], ...catchActorParams(chase, (ordersGcV3 ? planByBreakaway.get(key) : workByChaseGroup.get(chaseId)?.plan)?.chaserWork, ctx.entrants, front6912?.breakawayId === breakawayId && front6912.groupId === chaseId ? front6912.chasingTeamIds : []),
           ...(contactKmByBreakaway.has(key) ? { exact_km: contactKmByBreakaway.get(key) } : {}) },
       });
     } else if (isLastSegment) {
@@ -2592,6 +2943,21 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   for (const { plan, km } of workByChaseGroup.values()) {
     const share = ctx.route.distance_km > 0 ? clamp(km / ctx.route.distance_km, 0, 1) : 0;
     updatedRiders = applyChaseCost(updatedRiders, plan.chaserWork, share) ?? updatedRiders;
+  }
+  // #6912: holdet der holder afstanden, betaler for det som for en jagt. Kun det der mangler: det
+  // rytteren allerede betalte ovenfor (alle udbrud flettet), traekkes fra, uanset udbruddenes raekkefoelge.
+  for (const { groupId, byRider, km } of holdWork) {
+    const booked = workByChaseGroup.get(groupId);
+    const owed = new Map([...byRider].map(([id, w]) => [id, Math.max(0, w - ((booked?.plan.chaserWork.get(id) ?? 0) * (booked?.km ?? 0)) / km)]));
+    updatedRiders = applyChaseCost(updatedRiders, owed, ctx.route.distance_km > 0 ? clamp(km / ctx.route.distance_km, 0, 1) : 0) ?? updatedRiders;
+  }
+  // #6912 (ejer 30/12: "Ja, på alle etaper"): paa bjerg skriver haendelserne kilometrene. Paa de andre etaper staar de her.
+  // Ja'et gaelder hjaelperne: en rytter i fri rolle koerer for sig selv.
+  if (late6912 && !rules6912) {
+    const ordered = orderedChase6912(teamOrders);
+    const chasedKm = [...workByChaseGroup.values()].map(({ plan, km }) => new Map([...plan.chaserWork].filter(([, w]) => w > 0).map(([id]) => [id, km])));
+    const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [kmAtFront6912, ...chasedKm], maxKm: Math.max(0, ctx.segment.to_km - Math.max(ctx.segment.from_km, formationKm)), onJag: (id) => ctx.entrants[id]?.role !== "free_role" && ordered.has(teamIdOf(ctx.entrants[id]) ?? "") });
+    if (jagKm !== state.jag_front_km_6912) state = { ...state, jag_front_km_6912: jagKm };
   }
   // #5955: bremsen er arbejde — de bremsende betaler for de bremsede lad-gaa-km,
   // aldrig for km der allerede er betalt som jagt-km i samme segment.
@@ -2616,6 +2982,23 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   for (const w of onWheel) announce(w.team_id, w.group_id, w.rider_ids, "on_wheel", w.protected_rider_id);
   events.push(...ownAheadEvents);
   const ownAheadTeams = ownAheadEvents.length > 0 ? [...announcedTeams].sort((a, b) => compareIds(a, b)) : null;
+
+  // #6912: hvem der koerte forrest i stykket, og forspringet, som det endte.
+  if (front6912 || frontOpen6912(state.breakaway_hold_6912)) {
+    const at = (id: string) => groups.find((g) => g.id === id)?.gap_seconds ?? 0;
+    const noted = noteFrontWork6912({
+      state: state.breakaway_hold_6912 ?? { span: null, tired_team_ids: [] }, toKm: ctx.segment.to_km, teamOf: (id) => ctx.entrants[id]?.team_id ?? null,
+      front: front6912 && { ...front6912, gapAfter: Math.max(0, at(front6912.groupId) - at(front6912.breakawayId)) },
+    });
+    if (noted.state !== state.breakaway_hold_6912) state = { ...state, breakaway_hold_6912: noted.state };
+    events.push(...noted.events);
+  }
+  // #6912: etapen er slut, eller det sidste af dagens udbrud er hentet.
+  if (rules6912 && frontOpen6912(state.breakaway_hold_6912) && (isLastSegment || !groups.some((g) => g.kind === "breakaway" && g.origin === "breakaway" && !events.some((e) => e.type === "breakaway_caught" && e.params.group_id === g.id)))) {
+    const closed = closeHold6912(state.breakaway_hold_6912);
+    state = { ...state, breakaway_hold_6912: closed.state };
+    events.push(...closed.events);
+  }
 
   if (!changed && !riders && !teamReactions && !ownAheadTeams) return { state, events };
   const frontGap = Math.min(...groups.map((group) => group.gap_seconds));
@@ -2646,6 +3029,47 @@ export const breakawayHook: BreakawayHook = (state: EngineState, ctx: BreakawayH
   return attack.events.length === 0 ? reported : { state: attack.state, events: [...reported.events, ...attack.events] };
 };
 
+/**
+ * #6912 + #7884 (KUN kontakterne, ejer 28/12): hold paa managerens Jag og hold med en grund jager den, der angriber fra
+ * et valgt sted. Grunden er en rytter, der kan vinde paa dagens afslutning, eller en truet samlet placering. Aldrig et
+ * hold med en egen rytter foran, medmindre han er sat af og naesten hentet, og manageren har valgt Jag. Kraft mod kraft som i jagten paa udbruddet, og det koster hjaelperne.
+ */
+function chaseLongAttack7884(entry: EngineState, result: SegmentHookResult, ctx: BreakawayHookContext): SegmentHookResult {
+  const t = ctx.lateCatch6912;
+  if (!t) return result;
+  const { state } = result, { attackChase: chase } = t, km = Math.max(0, ctx.segment.to_km - ctx.segment.from_km);
+  const gc = ctx.s5ProfilesV2 === true ? normalizeGcContext(ctx.gcContext) : null, abilityOf = gc ? raceGcAbilityModel(gc) : null;
+  const field = favouriteGroup6912(state.groups, favourites6912({ gc, entrants: ctx.entrants, abilityOf: abilityOf ?? ((e) => e.abilities.climbing ?? 0) }));
+  if (!field || !(km > 0) || ctx.segment.kind === "descent") return result;
+  const ahead = state.groups.filter((g) => g.id !== field.id && g.gap_seconds < field.gap_seconds), attackers = ahead.filter((g) => isLongAttackGroup7884(g.id));
+  if (attackers.length === 0) return result;
+
+  const nearest = Math.min(...attackers.map((g) => g.gap_seconds)), entryField = groupOf(entry.groups, field.rider_ids)?.gap_seconds ?? field.gap_seconds;
+  const own = teamsWithRiderAhead6912({ moments: [{ groups: entry.groups, frontGap: nearest, fieldGap: entryField }, { groups: state.groups, frontGap: nearest, fieldGap: field.gap_seconds }], state, ctx, seconds: t.nearlyCaughtSeconds });
+  const orders = parseBreakawayOrders(ctx.orders), letGo = letGoOrderTeamIds(orders);
+  const jag = orders.filter((o) => o.breakaway_stance === "chase" && o.own_stance_6912 === true && !own.far.has(o.team_id)).map((o) => o.team_id);
+  const finals = projectedFinalGaps({ gc, entrants: ctx.entrants, racingRiderIds: new Set(Object.keys(state.riders).filter((id) => state.riders[id].status === "racing")), abilityOf: (e) => (e ? abilityOf?.(e) ?? 0 : 0) });
+  const room = breakRoomSeconds(finals, attackers.flatMap((g) => g.rider_ids));
+  const winners = stageWinChaseForceV3({ chaseGroupRiderIds: field.rider_ids, entrants: ctx.entrants, finaleType: ctx.route.finale_type, abilityScale: 1, profileType: ctx.route.profile_type, teamSignals: new Map() }).interestByTeam;
+  const withReason = [...winners.keys(), ...(room !== null && room < t.capSeconds ? leadingTeams6912(finals, field, ctx.entrants) : [])].filter((x) => x !== "" && !own.any.has(x) && !letGo.has(x));
+  const teamIds = [...new Set([...jag, ...withReason])];
+  const able = field.rider_ids.filter((id) => state.riders[id]?.status === "racing" && !savesHimself6912(ctx.entrants[id]) && ctx.entrants[id]?.role !== "free_role");
+  const crews = climbChaseClimbers({ teamIds, chaseGroupRiderIds: able, entrants: ctx.entrants, riders: state.riders, ...(ctx.segment.kind === "climb" ? {} : { demandKeys: CHASE_ENGINE_KEYS }) });
+
+  const power = chasePower6912(state, ctx, field.rider_ids, null, t), workOf = (id: string) => helperCostMultiplier(ctx.entrants[id].effort);
+  const force = crewForce6912({ crews, workOf, riders: state.riders, power, tuning: t }) / breakForce(attackers.flatMap((g) => g.rider_ids).map(power.engineOf), power.fieldEngine, t), effort = Math.min(1, force / chase.fullForce);
+  const most = chase.secondsPerKm * (ctx.segment.kind === "climb" ? chase.climbShare : 1) * effort * km; // paa en stigning er der faa hjaelpere tilbage og ingen lae
+  const floor = Math.max(nearest, ...ahead.filter((g) => !attackers.includes(g)).map((g) => g.gap_seconds));
+  const closed = field.gap_seconds - Math.max(field.gap_seconds - most, floor);
+  if (!(closed > 0) || !(most > 0)) return result;
+  const work = new Map([...crews.values()].flat().map((id) => [id, workOf(id) * (closed / most) * effort]));
+  const riders = applyChaseCost(state.riders, work, ctx.route.distance_km > 0 ? clamp(km / ctx.route.distance_km, 0, 1) : 0) ?? state.riders;
+  // Dagen efter: hold paa Jag betaler ogsaa for de km, men kun for dem, de ikke allerede koerte forrest i stykket.
+  const onJag = new Set(jag), left = kmLeft6912({ riderIds: [...crews.values()].flat(), km, before: entry, after: state, events: result.events });
+  const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [left], maxKm: km, onJag: (id) => onJag.has(teamIdOf(ctx.entrants[id]) ?? "") });
+  return { ...result, state: { ...state, ...(jagKm ? { jag_front_km_6912: jagKm } : {}), riders, groups: state.groups.map((g) => (g.gap_seconds >= field.gap_seconds ? { ...g, gap_seconds: g.gap_seconds - closed } : g)) } };
+}
+
 const breakawayHookCore: BreakawayHook = (state: EngineState, ctx: BreakawayHookContext): SegmentHookResult => {
   if (ctx.segmentIndex === FORMATION_SEGMENT_INDEX && findBreakawayGroups(state.groups).length === 0) {
     // #5955: regel-revisionen vaelger dannelses-politikken. Legacy (default,
@@ -2666,7 +3090,7 @@ const breakawayHookCore: BreakawayHook = (state: EngineState, ctx: BreakawayHook
     const formedIds = findBreakawayGroups(formationResult.state.groups).filter((g) => g.origin === "breakaway").flatMap((g) => g.rider_ids).sort();
     return withS5Reformation(formedIds.length ? { ...formed, state: { ...formed.state, s5_last_break_rider_ids: formedIds } } : formed, ctx);
   }
-  const progressed = progressChase(state, ctx);
+  const progressed = chaseLongAttack7884(state, progressChase(state, ctx), ctx);
   // #6369 (KUN s5_profiles_v1): nyt udbrud efter en tidlig indhentning.
   return ctx.s5ProfilesV1 === true ? withS5Reformation(progressed, ctx) : progressed;
 };

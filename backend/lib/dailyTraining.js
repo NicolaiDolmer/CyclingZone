@@ -6,7 +6,7 @@ import { PROGRESSION_CONFIG, seededUnitMixed, youthRateForPotential, roleRateFac
 import { TRAINING_CONFIG, TRAINING_FOCUSES, programAbilityWeight, smartDefaultFocus } from "./training.js";
 import { dayTypeForProgram, RECOVERY_INTENSITY } from "./trainingDayTypes.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
-import { youthMultiplier } from "./academyFlag.js";
+import { youthMultiplier } from "./academyFlag.ts";
 import { staffTrainingBonus, facilityTrainingMultiplier } from "./staffTrainingBonus.js";
 import { effortDevelopmentMultiplier } from "./raceRoles.js";
 import { computeTrainingScore, TRAINING_SCORE_CONFIG } from "./trainingScore.js";

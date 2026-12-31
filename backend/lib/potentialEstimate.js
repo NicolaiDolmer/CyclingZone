@@ -26,15 +26,8 @@ export const WRITE_REASONS = Object.freeze(["new_knowledge", "sunday", "team_cha
 
 // Skjulte talent-kolonner på riders (byggetrin 2). Backend kører service_role og
 // omgår kolonne-privilegierne, så enhver rute, der selecter `*` på riders, skal
-// fjerne dem, før svaret forlader serveren (samme klasse som potentiale, #1162).
+// sende rækken gennem riderForPlayer (riderPlayerView.ts), som bruger listen her.
 export const HIDDEN_RIDER_TALENT_COLUMNS = Object.freeze(["base_talent", "talent_ceiling"]);
-
-export function stripHiddenTalent(row) {
-  if (!row || typeof row !== "object") return row;
-  const safe = { ...row };
-  for (const col of HIDDEN_RIDER_TALENT_COLUMNS) delete safe[col];
-  return safe;
-}
 
 // ---------------------------------------------------------------------------
 // Kalibreringen: strukturel validering og monotoni

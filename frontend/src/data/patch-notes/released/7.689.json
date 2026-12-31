@@ -1,0 +1,24 @@
+{
+  "version": "7.689",
+  "date": "2026-12-23",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "market",
+      "en": {
+        "title": "The scouting report updates by itself",
+        "body": "Stay on a rider's Scouting tab, and the new look appears when your scout is done. You no longer need to reload the page."
+      },
+      "da": {
+        "title": "Scouting-rapporten opdaterer sig selv",
+        "body": "Bliv på rytterens Scouting-fane, så kommer det nye kig frem, når din spejder er færdig. Du behøver ikke længere genindlæse siden."
+      },
+      "refs": [
+        9568
+      ]
+    }
+  ]
+}

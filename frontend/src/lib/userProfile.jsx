@@ -76,7 +76,7 @@ export function UserProfileProvider({ children }) {
       const before = viewer.current;
       if (before?.role !== undefined
           && (before.role !== data?.role || before.beta !== data?.is_beta_tester)) {
-        invalidatePlayerReads();
+        invalidatePlayerReads(true);
       }
       viewer.current = { id: uid, role: data?.role, beta: data?.is_beta_tester };
       setProfile(data || null);

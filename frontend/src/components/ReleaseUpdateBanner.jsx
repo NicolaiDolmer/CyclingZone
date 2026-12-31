@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import Button from "./ui/Button.jsx";
+import Portal from "./ui/Portal.jsx";
 // Eksplicit fil, ikke mappe-import: extensionless specifiers bestaar Vite men
 // fejler i Node's ESM-loader (projektreglen i .coderabbit.yaml).
 import { RefreshIcon } from "./ui/icons/index.jsx";
@@ -92,6 +93,7 @@ export default function ReleaseUpdateBanner({ show, hasSession = false, onUpdate
   }
 
   return (
+    <Portal>
     <div
       role="status"
       aria-live="polite"
@@ -134,5 +136,6 @@ export default function ReleaseUpdateBanner({ show, hasSession = false, onUpdate
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

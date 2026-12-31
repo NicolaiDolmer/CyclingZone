@@ -34,8 +34,8 @@ test("#9245 etape-linjen viser km, hoejdemeter, terraen med navn og afslutning",
 });
 
 test("#9245 telefon: etapens tal paa egen linje, pile og prikker bliver samlet", () => {
-  assert.match(src, /<StageMeta profile=\{profile\} className="hidden sm:inline-flex" \/>/);
-  assert.match(src, /<StageMeta profile=\{profile\} className="flex w-full sm:hidden" \/>/);
+  assert.match(src, /<StageMeta profile=\{profile\} className="hidden @2xl:inline-flex" \/>/);
+  assert.match(src, /<StageMeta profile=\{profile\} className="flex w-full @2xl:hidden" \/>/);
   assert.match(src, /data-testid="planning-stage-line"/);
-  assert.match(src, /sm:flex-nowrap" data-testid="planning-stage-line"/);
+  assert.match(src, /@2xl:flex-nowrap" data-testid="planning-stage-line"/);
 });

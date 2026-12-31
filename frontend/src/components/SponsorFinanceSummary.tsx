@@ -46,7 +46,8 @@ function Row({ label, sub = null, amount, strong = false }: RowProps) {
 }
 
 export default function SponsorFinanceSummary() {
-  const { t } = useTranslation("sponsor");
+  // "sponsor" hentes først her (ikke i første indlæsning), samtidig med tallene.
+  const { t, ready } = useTranslation("sponsor");
   const [contract, setContract] = useState<SponsorContract | null>(null);
   const [season, setSeason] = useState<SponsorSeason | null>(null);
   const [loading, setLoading] = useState(true);
@@ -89,9 +90,9 @@ export default function SponsorFinanceSummary() {
     [contract, season],
   );
 
-  if (loading) {
+  if (loading || !ready) {
     return (
-      <div className="bg-cz-card border border-cz-border rounded-cz p-5" role="status" aria-label={t("finance.loading")}>
+      <div className="bg-cz-card border border-cz-border rounded-cz p-5" role="status" aria-label={ready ? t("finance.loading") : undefined}>
         <SkeletonLines lines={4} />
       </div>
     );

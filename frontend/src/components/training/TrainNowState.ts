@@ -25,6 +25,8 @@ export type TrainNowStatus = {
   cannotStartRaceIds: string[];
   // #7737 part 3: the instant switch is on, so the press trains now and the copy says so.
   instant: boolean;
+  // #9704: the season cutover is running and opens this season; training is closed for a few minutes.
+  openingSeason?: number;
 };
 
 // startsShort (#6740 rule B): the team had the floor, injuries took it below; it still starts with `fit`.
@@ -90,6 +92,7 @@ export function parseTrainNowStatus(data: unknown): TrainNowStatus {
       ? d.cannotStartRaceIds.filter((id): id is string => typeof id === "string")
       : [],
     instant: d.instant === true,
+    ...(Number.isInteger(d.openingSeason) ? { openingSeason: Number(d.openingSeason) } : {}),
   };
 }
 
@@ -193,6 +196,7 @@ export function trainNowNoteKeys(
       : [lockedKey];
   }
   if (status.reason === "previous_date_open") return ["trainNow.previousOpen"];
+  if (status.reason === "season_opening") return ["trainNow.seasonOpening"];
   if (status.reason === "no_race_day_today") return ["trainNow.noRaceDay"];
   if (!showExplanation) return [];
   // #8430: with the Train now bonus on, the line before the press names the one reason to press.

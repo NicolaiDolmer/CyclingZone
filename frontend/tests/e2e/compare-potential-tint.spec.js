@@ -101,7 +101,7 @@ test("#9447 empty compare page points to direct search and offers the rider data
 
   await expect(page.getByRole("heading", { name: "Sammenlign ryttere" })).toBeVisible();
   await expect(page.getByText("Søg efter en rytter ovenfor for at starte sammenligning")).toBeVisible();
-  const cta = page.getByRole("link", { name: "Åbn rytterdatabasen" });
+  const cta = page.getByRole("link", { name: "Åbn Ryttere" });
   await expect(cta).toBeVisible();
   await expect(cta).toHaveAttribute("href", "/riders");
   await expect(cta).not.toHaveClass(/\bbg-cz-accent\b/);

@@ -9,11 +9,16 @@ const preflight = (route: Route) => route.fulfill({ status: 204, headers: corsHe
 test.beforeEach(async ({ page }) => {
   await stabilizePage(page);
   await installNetworkMocks(page);
+  // Som hos spillerne: små bogstaver i overskrifterne (sentence_case_8725 er tændt for alle).
+  await page.route("**/api/feature-flags**", (route) =>
+    route.request().method() === "OPTIONS" ? preflight(route) : json(route, { flags: { sentence_case_8725: true } }));
 });
 
-/** Ord i tabelhovedet, der står på mere end én linje. */
-const brokenHeaderWords = (page: Page) => page.getByRole("table", { name: "Rytterrangliste" }).evaluate((table) => {
-  const broken: string[] = [];
+const rankingTable = (page: Page) => page.getByRole("table").first();
+
+/** Hvert ord i tabelhovedet, og hvor mange linjer det står på. */
+const headerWordLines = (page: Page) => rankingTable(page).evaluate((table) => {
+  const words: { word: string; lines: number }[] = [];
   for (const th of table.querySelectorAll("thead th")) {
     const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
@@ -23,12 +28,15 @@ const brokenHeaderWords = (page: Page) => page.getByRole("table", { name: "Rytte
         range.setStart(node, match.index);
         range.setEnd(node, match.index + match[0].length);
         const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
-        if (lines.size > 1) broken.push(match[0]);
+        words.push({ word: match[0], lines: lines.size });
       }
     }
   }
-  return broken;
+  return words;
 });
+
+/** Ord i tabelhovedet, der står på mere end én linje. */
+const brokenHeaderWords = async (page: Page) => (await headerWordLines(page)).filter(({ lines }) => lines > 1).map(({ word }) => word);
 
 const mockRanking = (page: Page) => page.route("**/api/rankings/riders?**", (route: Route) => {
   if (route.request().method() === "OPTIONS") return preflight(route);
@@ -45,6 +53,7 @@ for (const width of [360, 390]) {
     await login(page);
     await page.goto("/standings?tab=riders");
     const table = page.getByRole("table", { name: "Rytterrangliste" });
+    await expect(page.locator("html")).toHaveAttribute("data-sentence-case", "");
     await expect(table.getByRole("columnheader", { name: "Sejre i alt", exact: true })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     expect(await brokenHeaderWords(page)).toEqual([]);
@@ -53,30 +62,47 @@ for (const width of [360, 390]) {
 
     await page.getByRole("combobox", { name: "Visning", exact: true }).selectOption("wins");
     await expect(table.getByRole("columnheader", { name: "Klassikere", exact: true })).toBeVisible();
-    // Længere ord må deles her; ingen kort overskrift må.
-    expect((await brokenHeaderWords(page)).filter((word) => word.length <= 6)).toEqual([]);
+    // "Klassikere" stod med ét bogstav pr. linje her: kun "Sejre i alt" var rettet.
+    expect(await brokenHeaderWords(page)).toEqual([]);
     expect(await table.evaluate((node) => node.getBoundingClientRect().right)).toBeLessThanOrEqual(width);
   });
 }
 
-// Tre lange overskrifter samtidig: ingen kolonne må skubbes ud over skærmen.
-for (const lang of ["da", "nl", "fr"]) {
-  test(`#9495 tre lange kolonner bliver inden for skærmen på 375 px (${lang})`, async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 844 });
+// Vælger spilleren selv tre lange kolonner, må lange ord deles, men kun i få stykker,
+// og ingen kolonne må skubbes ud over skærmen.
+const CHOSEN = { mellemlange: ["stage_wins", "gc_wins", "classic_wins"], længste: ["pts_wins", "mtn_wins", "young_wins"], præmie: ["prize_earned", "pts_wins", "mtn_wins"] };
+for (const lang of ["da", "en", "nl", "fr", "es"]) {
+  test(`#9495 tre selvvalgte lange kolonner er læselige og inden for skærmen på 360 px (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 844 });
     await mockRanking(page);
     await login(page);
-    await page.addInitScript((lng) => {
-      window.localStorage.setItem("cz_lang", lng);
-      const read = Storage.prototype.getItem;
-      Storage.prototype.getItem = function (key: string) {
-        return key.startsWith("cz:table-cols:") ? JSON.stringify(["stage_wins", "gc_wins", "classic_wins"]) : read.call(this, key);
-      };
-    }, lang);
-    await page.goto("/standings?tab=riders");
-    const label = { da: "Klassikere", nl: "Klassiekers", fr: "Classiques" }[lang]!;
-    const header = page.getByRole("columnheader", { name: label, exact: true });
-    await expect(header).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    expect(await header.evaluate((node) => node.closest("table")!.getBoundingClientRect().right)).toBeLessThanOrEqual(375 - 16 + 1);
+    for (const [name, columns] of Object.entries(CHOSEN)) {
+      await page.addInitScript(([lng, cols]) => {
+        window.localStorage.setItem("cz_lang", lng);
+        const read = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (key: string) {
+          return key.startsWith("cz:table-cols:") ? cols : read.call(this, key);
+        };
+      }, [lang, JSON.stringify(columns)]);
+      await page.goto("/standings?tab=riders");
+      await expect(page.locator("html")).toHaveAttribute("data-sentence-case", "");
+      await expect(rankingTable(page).getByRole("columnheader")).toHaveCount(4);
+      // Den sorterede kolonne har en pil, som også skal have plads.
+      await rankingTable(page).locator("thead th button").last().click();
+      await page.evaluate(() => document.fonts.ready);
+      // Før stod de længste ord på op til 18 linjer.
+      expect((await headerWordLines(page)).filter(({ lines }) => lines > 4), name).toEqual([]);
+      expect(await rankingTable(page).evaluate((node) => node.getBoundingClientRect().right), name).toBeLessThanOrEqual(360 - 16 + 1);
+      // Et langt efternavn på plads 100 må ikke kortes af: der er ingen vej til hele navnet på telefon.
+      expect(await rankingTable(page).locator("tbody tr").first().evaluate((row) => {
+        const name = [...row.querySelectorAll("a, a *")].find((el) => !el.children.length && el.textContent!.trim())!;
+        const rank = [...row.querySelectorAll("span")].find((el) => el.textContent!.trim() === "1")!;
+        rank.textContent = "100";
+        name.textContent = "Mikkel Christophersen";
+        let el: Element | null = name;
+        while (el && getComputedStyle(el).textOverflow !== "ellipsis") el = el.parentElement;
+        return el ? el.scrollWidth - el.clientWidth : 0;
+      }), name).toBeLessThanOrEqual(0);
+    }
   });
 }

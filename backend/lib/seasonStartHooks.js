@@ -136,7 +136,7 @@ export async function runSeasonStartHooks({
   // omvendt rækkefølge ville udløbe de netop stemplede tilbud i samme kørsel.
   const stampFn = deps.stampUnscopedBonusOffers ?? stampUnscopedBonusOffers;
   try {
-    const r = await stampFn(supabase, toSeasonId);
+    const r = await stampFn(supabase, toSeasonId, { fromSeasonId });
     log.push({ phase: "board_bonus_offer_stamp", ...r });
   } catch (err) {
     log.push({ phase: "board_bonus_offer_stamp", error: err.message });

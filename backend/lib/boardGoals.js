@@ -893,19 +893,31 @@ function externalGoalKey(goal) {
 // #8118 · Et bonusmål hører til den sæson det blev accepteret i og dømmes ved
 // dens slut. Uden denne regel bar hvert årsmøde målet videre ind i næste sæsons
 // plan: usynligt i Boardroom (det nye mandat har det ikke), men stadig talt med
-// i tilfredshed, kategorier og halvsæson-tjekket. Kun mål med et sæson-stempel
-// (buildBonusExtraGoal) kan dømmes udløbet; ustemplede ældre mål bæres som før.
+// i tilfredshed, kategorier og halvsæson-tjekket.
+// #10017 · Et bonusmål uden sæson-stempel (fra før #8118) gælder aldrig, heller ikke
+// når sæsonen ikke er kendt. Ellers fulgte det med ind i hver ny plan. Underskriften
+// i årsmødet slår sæsonen op på tilbuddet først (boardBonusGoal.js).
 /**
  * @param {{ source?: string | null, season_number?: number | null } | null | undefined} goal
  * @param {number | null | undefined} seasonNumber
  * @returns {boolean}
  */
 export function isExpiredSeasonBoundGoal(goal, seasonNumber) {
-  if (seasonNumber == null || !Number.isFinite(Number(seasonNumber))) return false;
   if (goal?.source !== "bonus_offer") return false;
   const goalSeason = goal?.season_number;
-  if (goalSeason == null || !Number.isFinite(Number(goalSeason))) return false;
+  if (goalSeason == null || !Number.isFinite(Number(goalSeason))) return true;
+  if (seasonNumber == null || !Number.isFinite(Number(seasonNumber))) return false;
   return Number(goalSeason) < Number(seasonNumber);
+}
+
+/**
+ * #10017 · Planens mål uden udløbne bonusmål, til den gamle bestyrelsesside, som
+ * viser rækken direkte. Uden udløbne mål returneres værdien uændret.
+ */
+export function withoutExpiredBonusGoals(rawGoals, seasonNumber) {
+  const goals = typeof rawGoals === "string" && rawGoals.trim() ? safeJsonParse(rawGoals, []) : rawGoals;
+  if (!Array.isArray(goals) || !goals.some((goal) => isExpiredSeasonBoundGoal(goal, seasonNumber))) return rawGoals;
+  return goals.filter((goal) => !isExpiredSeasonBoundGoal(goal, seasonNumber));
 }
 
 /**

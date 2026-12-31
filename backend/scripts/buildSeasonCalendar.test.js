@@ -11,14 +11,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   gatePlan, countRaceDependencies, describeSeasonCalendarWriteGate, replaceSeasonCalendarRows,
-  scopeRacesToSquad, detectSeniorPoolStructureViolations, runSquadCalendar, loadCutoverPoolRetirement,
+  scopeRacesToSquad, detectSeniorPoolStructureViolations, runSquadCalendar, loadCutoverPoolRetirement, resolveCalendarCutover,
   formatGrandTourOrder, s5GateRacesFromPlan, runS5BenchmarkGateForPlan, resolveBuildSeasonWindow,
 } from "./buildSeasonCalendar.js";
 import { generateRaceStageProfiles, balanceFinaleQuotas } from "../lib/raceStageProfileGenerator.js";
 import { resolveTargetStructure } from "../lib/calendarTargetStructure.js";
 import { computeCompositionStats } from "../lib/calendarCompositionTargets.js";
 import {
-  evaluateSeasonCalendarWriteGate, RACE_DEPENDENCY_TABLES, dependencyKey,
+  evaluateCalendarReplacementGate, evaluateSeasonCalendarWriteGate, RACE_DEPENDENCY_TABLES, dependencyKey,
 } from "../lib/seasonCalendarGate.js";
 import { benchmarkGapIntervals, loadS5Benchmark, MOTOR_REQUIRED_WINNERS } from "../lib/s5BenchmarkGate.js";
 
@@ -417,6 +417,29 @@ test("#5795 strukturvagten: planen med målstrukturen (D4 = 4) er ren; uden flag
   assert.match(withoutTarget[0], /--target-structure s4/, "bruddet peger på den nye vej");
 });
 
+// ── #9431 · fra S7 spørges sæsonskiftet, hvilke seniorgrupper der findes bagefter ─────
+// Selve svaret og alle stop prøves på en databasekopi i lib/cutoverSeniorPools9431.test.js.
+
+test("#9431 resolveCalendarCutover: før S7 og for ungdomshold spørges sæsonskiftet ikke, og intet læses", async () => {
+  const unread = { from: (table) => assert.fail(`${table} må ikke læses`) };
+  assert.equal(await resolveCalendarCutover({ supabase: unread, seasonNumber: 6 }), null);
+  assert.equal(await resolveCalendarCutover({ supabase: unread, seasonNumber: 7, squad: "u23" }), null);
+  const league_divisions = [{ id: 1, tier: 1, pool_index: 0, label: "Division 1", squad: "senior", retired_at: null }, ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => d4Pool(i))];
+  const cutover = await resolveCalendarCutover({ supabase: fakeSupabase({ rowsByTable: { league_divisions } }), seasonNumber: 4, structure: resolveTargetStructure("s4") });
+  assert.deepEqual([...cutover.retireIds].sort((a, b) => a - b), [12, 13, 14, 15], "--target-structure virker som før");
+});
+
+for (const [label, answer, message] of [
+  ["findes ikke", { data: null, error: null }, /sæson 6: findes ikke/],
+  ["er allerede afsluttet", { data: { id: "s6", number: 6, status: "completed" }, error: null }, /sæson 6: completed/],
+  ["kan ikke læses", { data: null, error: { message: "timeout" } }, /kan ikke læses.*timeout/],
+]) {
+  test(`#9431 resolveCalendarCutover: S7 stopper, når den afgående sæson ${label}`, async () => {
+    const query = { select: () => query, eq: () => query, maybeSingle: async () => answer };
+    await assert.rejects(resolveCalendarCutover({ supabase: { from: () => query }, seasonNumber: 7 }), message);
+  });
+}
+
 // ── #5644 (Y5) · runSquadCalendar ─────────────────────────────────────────────────
 
 const squadPlan = (violations = []) => ({
@@ -469,6 +492,31 @@ test("#5644 runSquadCalendar --apply --replace-existing: sletter kun truppens l�
     rmSync(dir, { recursive: true, force: true });
   }
 }));
+
+// #9164: tre nyere tabeller slettes med loebet (ON DELETE CASCADE). Én raekke skal stoppe genoptagelsen.
+for (const key of ["user_spoiler_races_7859.race_id", "race_tactics_stage_state.race_id", "race_stage_engine_inputs.race_id"]) {
+  for (const [how, options] of /** @type {const} */ ([["én række", { countOverrides: { [key]: 1 } }], ["en fejlet tælling", { failCountFor: key }]])) {
+    test(`#9164 --apply --replace-existing: ${how} i ${key} stopper uden en eneste skrivning`, () => withExitCode(async () => {
+      const supabase = fakeSupabase({ ...options, countOverrides: { "races.season_id": 500, ...options.countOverrides } });
+      const existingRaces = [{ id: "u1" }, { id: "u2" }];
+      const dependentCounts = await countRaceDependencies({ supabase, raceIds: existingRaces.map((r) => r.id) });
+      const replacement = evaluateCalendarReplacementGate({ existingRaceCount: existingRaces.length, dependentCounts });
+      const errors = [];
+      const result = await runSquadCalendar({
+        supabase, squad: "u23", seasonId: "season-7", seasonNumber: 7, seasonRow: { status: "upcoming" },
+        writeGate: { allowed: true, code: "upcoming" }, replacement, existingRaces, apply: true, replaceExisting: true,
+        snapshotDir: join(tmpdir(), "cz-9164-maa-ikke-oprettes"), firstDay: "2026-12-28", window: { derived: false }, plan: squadPlan(),
+        materialize: async () => { throw new Error("kalenderen maa ikke skrives"); },
+        materializeArgs: {}, log: () => {}, logError: (line) => errors.push(line),
+      });
+      assert.equal(result.applied, false);
+      assert.equal(process.exitCode, 1);
+      assert.deepEqual(supabase.writes, []);
+      assert.match(errors.join("\n"), /erstatning nægtet\. Intet slettet/);
+      assert.deepEqual(replacement.blocking.map((b) => b.split(":")[0]), [key]);
+    }));
+  }
+}
 
 // #5802: toerkoerslen udskriver GT'ernes startraekkefoelge med navne og datoer.
 test("#5802: formatGrandTourOrder viser GT'erne i start-rækkefølge med dato og gate-dom pr. division", () => {

@@ -1,7 +1,7 @@
 // #8280 (TASTE P21) — ren logik bag tabellens titellinje, så den kan testes med
 // `node --test` uden DOM. Selve markuppen bor i TableTitleBar.tsx.
 
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 export type TitleBarOption ={ value: string | number; label: string };
 
@@ -13,6 +13,8 @@ export type TitleBarChoice = {
   options: TitleBarOption[];
   /** #9011: kun på telefon eller kun på computer. */
   only?: "phone" | "desktop";
+  /** #9447: egen kontrol (fx en søgbar liste) i stedet for det native <select>. Skal være en fast komponent. */
+  Control?: ComponentType<{ choice: TitleBarChoice; onPick: (value: string) => void }>;
 };
 
 export type TitleBarColumnItem = { key: string; label: string; checked: boolean; disabled?: boolean };

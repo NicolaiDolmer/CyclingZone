@@ -17,11 +17,12 @@
 import { daysSinceSeasonStart, SEASON_START_WINDOW_DAYS } from "./seasonStartGuide.js";
 
 /**
- * @param {Array<{id:string, number:number, status:string, start_date?:string}>} seasons
+ * @template {{id: string, number: number, status: string | null, start_date?: string | null}} Season
+ * @param {Season[]} seasons
  *   Forventes allerede sorteret NYESTE FØRST (samme rækkefølge som SeasonEndPage's
  *   `.order("number", { ascending: false })`-fetch).
  * @param {Date|number} [now]
- * @returns {{id:string}|null} sæsonen der skal loades, eller null hvis listen er tom.
+ * @returns {Season | null} sæsonen der skal loades, eller null hvis listen er tom.
  */
 export function pickDefaultSeason(seasons, now = new Date()) {
   const list = Array.isArray(seasons) ? seasons : [];

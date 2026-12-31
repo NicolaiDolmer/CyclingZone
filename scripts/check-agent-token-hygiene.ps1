@@ -4,6 +4,8 @@ param(
   [int]$MaxTranscriptBytes = 900000,
   [int]$HarnessTokensEstimate = 5700,
   [switch]$FailOnWarning,
+  # Pre-push: maal ikke hukommelsens vaekst. Den maales ved close-out, og maalepunktet flyttes derfra.
+  [switch]$SkipMemoryGrowth,
   [string]$BaselineOut = ""
 )
 
@@ -121,10 +123,11 @@ $codexStatus = if ($codexFileTotal -gt $FailTokens) { "FAIL" } elseif ($codexFil
 Add-Result $results "claude-context-files" $claudeStatus "$claudeFileTotal approx tokens (Claude Code auto-load: CLAUDE.md + NOW.md + GUARDRAILS_CORE.md)"
 Add-Result $results "codex-context-files" $codexStatus "$codexFileTotal approx tokens (Codex auto-load: ovenstaaende + AGENTS.md + SESSION_CONTEXT.md)"
 
-$memoryCandidates = @(
+# Ydre @(): findes kun een af filerne, skal det stadig vaere en liste (.Count under StrictMode).
+$memoryCandidates = @(@(
   (Join-Path $env:USERPROFILE ".claude\projects\C--dev-CyclingZone\memory\MEMORY.md"),
   (Join-Path $env:OneDrive "CyclingZone-context\memory\MEMORY.md")
-) | Where-Object { $_ -and (Test-Path $_) }
+) | Where-Object { $_ -and (Test-Path $_) })
 $memoryTokens = 0
 if ($memoryCandidates.Count -gt 0) {
   $memoryPath = $memoryCandidates[0]
@@ -172,26 +175,38 @@ if (Test-Path $prefetchPath) {
 $memoryDirTokens = 0
 if ($memoryCandidates.Count -gt 0) {
   $memoryDir = Split-Path $memoryCandidates[0] -Parent
-  $memoryFiles = Get-ChildItem $memoryDir -Filter "*.md" -ErrorAction SilentlyContinue
+  $memoryFiles = @(Get-ChildItem $memoryDir -Filter "*.md" -ErrorAction SilentlyContinue)
   foreach ($f in $memoryFiles) {
     $memoryDirTokens += [math]::Ceiling($f.Length / 4)
   }
   Add-Result $results "memory-dir-total" "INFO" "$memoryDirTokens approx tokens across $($memoryFiles.Count) memory files (on-demand)"
 
-  # Memory-dir growth check vs rolling baseline (#380)
-  $memBaselinePath = "docs/metrics/memory-baseline.json"
-  if (Test-Path $memBaselinePath) {
+  # Vaekst og dubletter (#380/#8331). Afloeser den ugentlige opgave: koeres her ved close-out,
+  # kun lokalt, og melder kun ved over 10 % vaekst paa en uge eller ved dubletter.
+  # CZ_MEMORY_DIR: samme mappe som linjerne ovenfor, ogsaa naar kun OneDrive-kopien findes.
+  $memAudit = $null
+  if (-not $SkipMemoryGrowth) {
+    $previousMemoryDir = $env:CZ_MEMORY_DIR
     try {
-      $memBaseline = Get-Content $memBaselinePath -Raw | ConvertFrom-Json
-      if ($memBaseline.previous -and $memBaseline.previous.approxTokens -gt 0) {
-        $prevTokens = [int]$memBaseline.previous.approxTokens
-        $delta = $memoryDirTokens - $prevTokens
-        $pct = if ($prevTokens -gt 0) { [math]::Round(($delta / $prevTokens) * 100, 1) } else { 0 }
-        $growthStatus = if ($pct -gt 10) { "WARN" } elseif ($pct -gt 5) { "INFO" } else { "OK" }
-        Add-Result $results "memory-dir-growth" $growthStatus "+$delta tok ($pct% vs previous baseline $($memBaseline.previous.timestamp))"
-      }
-    } catch {
-      Add-Result $results "memory-baseline-parse" "WARN" "Kunne ikke parse $memBaselinePath"
+      if (-not $previousMemoryDir) { $env:CZ_MEMORY_DIR = $memoryDir }
+      $memAudit = & node (Join-Path $PSScriptRoot "audit-memory-dir.mjs") --growth | ConvertFrom-Json
+    } catch { $memAudit = $null } finally { $env:CZ_MEMORY_DIR = $previousMemoryDir }
+  }
+  if ($SkipMemoryGrowth) {
+    Add-Result $results "memory-dir-growth" "INFO" "springes over her, maales ved close-out"
+  } elseif (-not $memAudit) {
+    Add-Result $results "memory-dir-growth" "WARN" "audit-memory-dir.mjs --growth gav intet svar"
+  } else {
+    if ($null -eq $memAudit.growthPct) {
+      Add-Result $results "memory-dir-growth" "OK" "ny maaling startet ($($memAudit.approxTokens) tok)"
+    } else {
+      $growthStatus = if ($memAudit.growthPct -gt 10) { "WARN" } else { "OK" }
+      Add-Result $results "memory-dir-growth" $growthStatus "$($memAudit.growthPct)% siden $($memAudit.since)"
+    }
+    $dups = @($memAudit.duplicates)
+    if ($dups.Count -gt 0) {
+      $pairs = ($dups | Select-Object -First 5 | ForEach-Object { "$($_.a) = $($_.b)" }) -join "; "
+      Add-Result $results "memory-dir-duplicates" "WARN" "$($dups.Count) par ligner hinanden, saml dem: $pairs"
     }
   }
 

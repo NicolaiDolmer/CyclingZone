@@ -201,8 +201,11 @@ export function injuryTimeLeft(condition, today = new Date()) {
   // Tallet er SAT (ogsaa naar det er 0) ⇒ loebsdags-aksen ejer svaret. Faldt vi
   // tilbage til datoen ved 0, ville en rytter der netop er raskmeldt paa aksen
   // stadig staa som "skadet 1 dag" resten af kalenderdatoen (CodeRabbit 21/9).
+  // Men en dato foer i dag er altid RASK (#9302): datoen er spaerren i loeb og traening, og
+  // tallet bliver staaende hos en rytter, der mister sit hold som skadet.
   if (injuredUntil && rawRaceDaysLeft != null && Number.isFinite(raceDaysLeft)) {
-    return { count: Math.max(0, Math.trunc(raceDaysLeft)), unit: "race_day", approxDate: injuredUntil };
+    const count = injuryDaysLeft(injuredUntil, today) > 0 ? Math.max(0, Math.trunc(raceDaysLeft)) : 0;
+    return { count, unit: "race_day", approxDate: injuredUntil };
   }
   return {
     count: injuryDaysLeft(injuredUntil, today),

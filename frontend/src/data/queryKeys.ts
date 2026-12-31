@@ -46,9 +46,14 @@ const team = (resource: string) => (scope: DataScope, ...parameters: KeyPart[]) 
 const viewer = (resource: string) => (scope: DataScope, ...parameters: KeyPart[]) =>
   viewerKey(scope, resource, ...safe(parameters));
 const open = (resource: string) => (...parameters: KeyPart[]) => publicKey(resource, ...parameters);
+export const MARKET_RESERVATION_RESOURCE = "market:reserved-balance";
 
 /** Domænerne i trin 2's rækkefølge (Dashboard, Indbakke, rytterprofil, løbsside, Mit hold). */
 export const queryKeys = Object.freeze({
+  market: Object.freeze({
+    reservation: team(MARKET_RESERVATION_RESOURCE),
+    auctionRecovery: team("market:auction-recovery"),
+  }),
   dashboard: Object.freeze({
     // Dashboardets eksisterende nøgler bor i dashboardData.ts (#8020) og flyttes hertil,
     // når siden røres næste gang; nye Dashboard-ressourcer oprettes her.
@@ -68,12 +73,30 @@ export const queryKeys = Object.freeze({
     overview: open("race:overview"),
     stages: open("race:stages"),
     results: open("race:results"),
-    /** Holdets udtagelse og taktik til løbet: holdbunden. */
-    teamEntry: team("race:team-entry"),
+    /** Holdets udtagelse til løbet. Serveren finder holdet ud fra login; ryddes også ved holdskift. */
+    teamEntry: viewer("race:team-entry"),
+  }),
+  training: Object.freeze({
+    me: viewer("training:me"),
+    roster: viewer("training:roster"),
+    trainNow: viewer("training:train-now"),
+    raceNote: viewer("training:race-note"),
+  }),
+  raceCentre: Object.freeze({
+    schedule: open("race-centre:schedule"),
+    races: open("race-centre:races"),
+    divisions: open("race-centre:divisions"),
+    profile: open("race-centre:profile"),
+    ownRows: team("race-centre:own-rows"),
+    trainOnly: team("race-centre:train-only"),
+    next: team("race-centre:next"),
+    results: team("race-centre:results"),
   }),
   squad: Object.freeze({
     riders: team("squad:riders"),
     summary: team("squad:summary"),
+    /** #8931: holdets plads i truppens ungdomsgruppe. */
+    youthSeat: team("squad:youth-seat"),
   }),
 });
 

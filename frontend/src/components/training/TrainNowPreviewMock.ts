@@ -4,6 +4,7 @@
 // click it on preview before the flag moves. Query params give the before/after pair:
 //   ?trainNow=off     the page exactly as today (no press)
 //   ?trainNow=locked  the state right after a press
+//   ?trainNow=seasonOpening  the season cutover is running (#9704)
 // #6139: the race selection panel (GET /api/races/:id/selection) follows the same
 // state: after a press the riders that trained are locked, a rider bought after the
 // press is free (trainNowSelectionPreview below).
@@ -24,6 +25,13 @@ function mode(): string | null {
 }
 
 function status() {
+  // #9704: the few minutes where the season cutover runs and training is closed.
+  if (mode() === "seasonOpening") {
+    return {
+      enabled: true, available: false, reason: "season_opening", openingSeason: 7, tickDate: TICK_DATE,
+      locked: false, lockedAt: null, settled: false, instant: true, todayRaces: [], shortRaces: [],
+    };
+  }
   // #7737 part 3: ?trainNow=instant / instantLocked show the screen with the instant switch on.
   const instant = mode() === "instant" || mode() === "instantLocked";
   const forcedLocked = mode() === "locked" || mode() === "instantLocked";
@@ -115,6 +123,7 @@ export function trainNowPreviewRoute(method: string): MockResponse | null {
   if (mode() === "off") return method === "GET" ? { status: 200, body: { enabled: false } } : { status: 404, body: { error: "not_found" } };
   if (method === "GET") return { status: 200, body: status() };
   if (method === "POST") {
+    if (mode() === "seasonOpening") return { status: 409, body: { error: "season_opening", openingSeason: 7 } };
     if (status().locked) return { status: 200, body: { ok: true, tickDate: TICK_DATE, settledRiderIds: [], afterRaceRiderIds: [] } };
     pressedAt = new Date().toISOString();
     return {

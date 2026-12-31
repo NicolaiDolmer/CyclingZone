@@ -41,7 +41,7 @@
     "filters": {
       "tab": "Saved filters",
       "headline": "Use this search again with one click",
-      "body": "Name a search and bring it back on the rider database, auctions and the transfer market. Up to {max} filters, saved on your account on every device.",
+      "body": "Name a search and bring it back on the Riders page, auctions and the transfer market. Up to {max} filters, saved on your account on every device.",
       "sampleCaption": "Example filters",
       "examples": {
         "youngClimbers": "Young climbers",

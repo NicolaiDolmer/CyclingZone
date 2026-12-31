@@ -42,12 +42,13 @@ const apiSourceLF = apiSource.replace(/\r\n/g, "\n");
 // condition-projektionen + condition-mappen) og 14000 → 15000 af #5281 (merge af
 // 78 commits fra main ind i #4847 B3-branchen voksede handleren til 14069 tegn —
 // ingen ny feature i DENNE PR, bare akkumuleret drift fra main siden branchen blev
-// skaaret), 15000 → 16000 af #6110 S26 (decisionCard-flaget i samme handler) og 16000 → 17000 af #7801 (trætheden lige nu i condition-mappen), 17000 → 18000 af #6490 (læsevejen fra kvitteringerne). Faldt res.json uden for vinduet, holdt guarderne
+// skaaret), 15000 → 16000 af #6110 S26 (decisionCard-flaget i samme handler) og 16000 → 17000 af #7801 (trætheden lige nu i condition-mappen), 17000 → 18000 af #6490 (læsevejen fra kvitteringerne), 18000 → 19000 af #9704 (kvitteringer fra den saeson, skiftet forlod). Faldt res.json uden for vinduet, holdt guarderne
 // herunder op med at maale noget UDEN at blive roede. Samme fejlklasse hver gang:
 // racingToday-spreadet faldt uden for vinduet og guarden matchede ikke laengere.
 // Testen "routeBlock-vinduet daekker hele /training/me-handleren" nedenfor er
 // forward-guarden: den maaler den FAKTISKE afstand til naeste router.*-kald, saa
 // vinduet ikke kan blive for lille igen uden at noget bliver roedt.
+// #8389: 19000 → 18000, da dagens kvitteringer og flere opslag flyttede ud af handleren (trainingPageReads8389.js).
 function routeBlock(marker, len = 18000) {
   const start = apiSourceLF.indexOf(marker);
   assert.ok(start !== -1, `${marker} skal findes i api.js`);
@@ -121,7 +122,7 @@ test("api.js importerer racingToday-lookuppet + gater på race_day_development_e
 
 test("GET /training/me: raceDayDevelopmentOn læses via readFlagStage(RACE_DAY_DEVELOPMENT_FLAG_KEY) + evaluateFlagStage (samme mønster som 'enabled')", () => {
   const block = routeBlock('router.get("/training/me"');
-  assert.match(block, /readFlagStage\(supabase, RACE_DAY_DEVELOPMENT_FLAG_KEY\)/);
+  assert.match(block, /readFlagStage\(db, RACE_DAY_DEVELOPMENT_FLAG_KEY\)/);
   assert.match(
     block,
     /const raceDayDevelopmentOn = evaluateFlagStage\(raceDayDevelopmentStage, \{ isBetaTester \}\)/,
@@ -143,7 +144,7 @@ test("GET /training/me: racingToday-loaderen kaldes KUN når raceDayDevelopmentO
   const block = routeBlock('router.get("/training/me"');
   assert.match(
     block,
-    /raceDayDevelopmentOn \? loadRacingTodayByRider\(supabase, teamId, riderIds, new Date\(\)\) : Promise\.resolve\(\{\}\)/,
+    /raceDayDevelopmentOn \? loadRacingTodayByRider\(db, teamId, riderIds, now\) : Promise\.resolve\(\{\}\)/,
   );
 });
 
@@ -210,17 +211,17 @@ test("#4375 flag on: racingToday leveres uændret (badgen kommer tilbage når ud
 
 // ── Frontendens side af kontrakten ──────────────────────────────────────────
 // Feltet forsvinder helt fra responsen. Klienten må derfor ikke antage at det
-// findes: useTraining normaliserer med `?? {}`. R5-rækkernes badge og valg
+// findes: trainingView normaliserer med `?? {}`. R5-rækkernes badge og valg
 // testes gennem den aktive flade i training-race-day.spec.js.
 
-test("#4375 useTraining normaliserer et manglende racingToday-felt til et tomt opslag", () => {
-  const useTrainingSource = readFileSync(
-    resolve(__dirname, "../../frontend/src/lib/useTraining.js"),
+test("#4375 klienten normaliserer et manglende racingToday-felt til et tomt opslag", () => {
+  const viewSource = readFileSync(
+    resolve(__dirname, "../../frontend/src/lib/trainingView.ts"),
     "utf8",
   );
   assert.match(
-    useTrainingSource,
-    /setRacingToday\(data\.racingToday \?\? \{\}\)/,
+    viewSource,
+    /\bracingToday: data\.racingToday \?\? \{\}/,
     "manglende felt skal give samme tomme state som et tomt felt",
   );
 });

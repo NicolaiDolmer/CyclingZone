@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   CALENDAR_TARGET_STRUCTURES, resolveTargetStructure, targetStructureUsageError,
-  resolveCutoverPoolRetirement, racesInCutoverRetiredPools, formatTargetStructureReport,
+  resolveCutoverPoolRetirement, racesInCutoverRetiredPools, plannedPoolsWithoutRaces, formatTargetStructureReport,
 } from "./calendarTargetStructure.js";
 import { SENIOR_CALENDAR_POOLS_FROM_S4 } from "./calendarTierCaps.js";
 import { planD4PoolRetirement, D4_ACTIVE_POOL_COUNT } from "../scripts/retireD4PoolsS4.js";
@@ -100,6 +100,12 @@ test("#5795: post-verify finder løb i en pulje der pensioneres ved skiftet", ()
   const retireIds = new Set([12, 13]);
   assert.deepEqual(racesInCutoverRetiredPools({ poolCounts: [[8, 30], [9, 30]], retireIds }), []);
   assert.deepEqual(racesInCutoverRetiredPools({ poolCounts: [[8, 30], [12, 2], [13, 0]], retireIds }), [[12, 2]]);
+  assert.deepEqual(racesInCutoverRetiredPools({ poolCounts: [[8, 30], [12, 2], [100, 5]], retireIds, plannedIds: new Set([8]) }), [[12, 2], [100, 5]], "#9431: også en pulje oprettet efter tørkørslen");
+});
+
+test("#9431: post-verify finder en planlagt pulje uden løb", () => {
+  assert.deepEqual(plannedPoolsWithoutRaces({ poolCounts: [[8, 30], [9, 30]], plannedIds: new Set([8, 9]) }), []);
+  assert.deepEqual(plannedPoolsWithoutRaces({ poolCounts: [[8, 30], [9, 0]], plannedIds: new Set([8, 9, 10]) }), [9, 10]);
 });
 
 test("#5795: rapporten navngiver puljerne og siger at databasen ikke røres", () => {

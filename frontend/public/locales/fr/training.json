@@ -43,6 +43,7 @@
     "pressResultInstant": "{trained, plural, one {# coureur entraîné} other {# coureurs entraînés}} maintenant.{waiting, plural, =0 {} one { # d'entre eux court aujourd'hui ; la course est réglée après l'étape.} other { # d'entre eux courent aujourd'hui ; la course est réglée après l'étape.}}",
     "settled": "L'entraînement du jour est réglé.",
     "previousOpen": "L'entraînement d'hier est en cours de décompte. Tu pourras enregistrer à nouveau une fois terminé.",
+    "seasonOpening": "La saison {season} va s'ouvrir. L'entraînement revient dans quelques minutes.",
     "noRaceDay": "Il n'y a pas de jour de course aujourd'hui, donc rien à verrouiller.",
     "error": "Impossible de verrouiller aujourd'hui. Réessaie.",
     "errorInstant": "S'entraîner maintenant n'a pas abouti. Réessaie.",

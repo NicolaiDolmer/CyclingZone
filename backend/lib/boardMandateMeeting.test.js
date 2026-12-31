@@ -96,6 +96,8 @@ function makeMeetingSupabase({
           let byId = null;
           const chain = {
             eq(col, value) { if (col === "id") byId = value; return chain; },
+            // #9950 · sæsonen før planens: ingen i denne fixture (nyt hold).
+            lt: () => ({ order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }),
             order: () => chain,
             limit: () => chain,
             maybeSingle: async () => ({
@@ -534,7 +536,7 @@ test("#4865 writeLegacyOneYearBoard taber aldrig et bonus_offer-mål ved genopby
   // næste årsmøde. Denne test fejler uden preserveExternalGoals i writeLegacyOneYearBoard.
   const bonusGoal = {
     type: "signature_rider", label: "Sign 1 star (popularity ≥75)",
-    source: "bonus_offer", bonus_offer_id: "offer-1", target: 1, cumulative: false,
+    source: "bonus_offer", bonus_offer_id: "offer-1", target: 1, cumulative: false, season_number: 4,
   };
   const supabase = makeMeetingSupabase({
     boardProfiles: [{

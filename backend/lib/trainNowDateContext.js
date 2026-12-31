@@ -31,6 +31,7 @@ import {
 } from "./trainingDayCloseTrigger.js";
 import { resolveCalendarRaceDayTarget } from "./trainingRaceDayTick.js";
 import { isEligibleRider, ANY_SQUAD } from "./riderEligibility.js";
+import { withFixedDateGameDays } from "./trainingFixedDateDays9727.js";
 
 export const TRAIN_NOW_DATE_CONTEXT_RPC = "train_now_date_context";
 
@@ -126,7 +127,10 @@ export async function buildTrainNowDateContext({ supabase, season, tickDate, tea
   }
   const riderById = new Map(riders.map((rider) => [rider.id, rider]));
   const validEntries = bundle.entries.filter((entry) => isEligibleRider(riderById.get(entry.rider_id), { teamId: entry.team_id, squad: ANY_SQUAD }));
-  const gameDaysByDivisionMap = new Map([...spans].map(([id, span]) => [id, span.gameDays]));
+  // #9727: same rule as the sweep's loader.
+  const gameDaysByDivisionMap = new Map(await withFixedDateGameDays({
+    supabase, season, tickDate, races, teams, stages, gameDaysByDivision: new Map([...spans].map(([id, span]) => [id, span.gameDays])),
+  }));
   // #7282: a bridge date has no stages, so no spans; every division gets the bridge days.
   if (!stages.length) {
     const bridgeDays = bridgeGameDays({ tickDate, ...await loadSeasonBridgeBounds(supabase, season) });

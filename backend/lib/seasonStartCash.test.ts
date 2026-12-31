@@ -98,6 +98,19 @@ test("et parkeret hold har en kendt balance, også når opslaget af den sikre af
   assert.equal(settlement.complete, working.complete);
 });
 
+test("#7136 et udtaget holds ansatte er opsagt, før lønnen trækkes; er holdet tilmeldt igen, trækkes den", async () => {
+  const staffSalary = async (fields: Record<string, unknown>, signup = "on") => (await settlementFor("staffed", { ...FLAG_SETS.live, season_signup_enabled: signup }, (db) => {
+    Object.assign(db.teams.find((team) => team.name === "staffed")!, fields);
+  })).steps.find((step) => step.key === "staff_salary")?.amount;
+  const parked_at = "2026-12-01T00:00:00Z";
+  assert.equal(await staffSalary({ parked_at }), undefined);
+  // Er kontakten slukket (eller kun i beta), tager skiftet ingen hold ud, og ingen opsiges: lønnen trækkes.
+  assert.equal(await staffSalary({ parked_at }, "off"), -45_500);
+  assert.equal(await staffSalary({ parked_at }, "beta"), -45_500);
+  assert.equal(await staffSalary({ parked_at, next_season_signup_at: "2026-12-20T00:00:00Z" }), -45_500);
+  assert.equal(await staffSalary({}), -45_500);
+});
+
 test("et hold, der står til tvangssalg, får ikke en færdig balance", async () => {
   const settlement = await settlementFor("loans", FLAG_SETS.live, (db) => {
     db.teams.find((team) => team.name === "loans")!.debt_breach_streak = 1;

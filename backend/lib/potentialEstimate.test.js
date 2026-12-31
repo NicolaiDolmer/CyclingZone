@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   estimatePotential, uncertaintyFor, certaintyWord, deviation, CERTAINTY_WORDS,
   validateParams, knowledgeLevel, monotoneLevel, planEstimateWrite, publicEstimateView,
-  stripHiddenTalent, HIDDEN_RIDER_TALENT_COLUMNS, WRITE_REASONS,
+  HIDDEN_RIDER_TALENT_COLUMNS, WRITE_REASONS,
 } from "./potentialEstimate.js";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -351,15 +351,6 @@ test("ændret-siden-sidst sammenligner de viste tal, ikke de gemte (Codex P2)", 
   const word = publicEstimateView({ ...base, value: 61, previous_value: 60, previous_certainty: "unsure" }, { currentRating: 64 });
   assert.equal(word.previousCertainty, "unsure");
   assert.equal(word.changedAt, NOW);
-});
-
-test("stripHiddenTalent fjerner de skjulte talent-kolonner og lader resten stå", () => {
-  const row = { id: "r1", firstname: "A", base_talent: 71, talent_ceiling: 74, potentiale: 4 };
-  const safe = stripHiddenTalent(row);
-  for (const col of HIDDEN_RIDER_TALENT_COLUMNS) assert.ok(!(col in safe));
-  assert.equal(safe.firstname, "A");
-  assert.equal(row.base_talent, 71, "originalen muteres ikke");
-  assert.equal(stripHiddenTalent(null), null);
 });
 
 test("migrationen matcher lib'en: ord, skrive-årsager, skjulte kolonner og server-only tabel", () => {

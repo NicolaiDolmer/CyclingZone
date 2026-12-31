@@ -12,6 +12,7 @@ import {
   runSeasonTransitionSteps,
   transitionToNextSeason,
 } from "./seasonTransition.js";
+import { processSeasonStart } from "./economyEngine.js";
 
 // ─── UUID helper tests (pure functions) ───────────────────────────────────────
 
@@ -315,6 +316,24 @@ test("buildTransitionPlan — sæson 1 → 2 preview bruger kontrakt-basen, ikke
   assert.ok(plan.sponsor_base_total < 1_245_000, "kontrakt-modellen må aldrig give mere end den kontraktfri");
 });
 
+test("#9987: default-aftalen i planen følger sæsonen før den, der slutter, også for et hold i tilbagegang", async () => {
+  const row = (season_id, team_id, rank_in_division, total_points) => ({ season_id, team_id, division: 3, rank_in_division, total_points });
+  const supabase = createMockSupabase({
+    seasons: [
+      { id: "season-1", number: 1, status: "completed", start_date: "2026-05-15", end_date: "2026-06-15" },
+      { id: "season-2", number: 2, status: "active", start_date: "2026-06-16", end_date: null },
+    ],
+    teams: [{ id: "team-1", name: "Falling Team", sponsor_income: 240000, division: 3, is_ai: false, is_bank: false, is_frozen: false, is_test_account: false }],
+    season_standings: [
+      row("season-1", "team-1", 1, 180), row("season-1", "team-2", 2, 120), row("season-1", "team-3", 3, 60),
+      row("season-2", "team-1", 3, 0), row("season-2", "team-2", 1, 180), row("season-2", "team-3", 2, 120),
+    ],
+  });
+  const plan = await buildTransitionPlan({ supabase, fromSeasonId: "season-2" });
+  assert.equal(plan.sponsor_breakdown[0].sponsor_contract_source, "default");
+  assert.equal(plan.sponsor_breakdown[0].sponsor_base, 437_920);
+});
+
 // ─── #2926 · Kontraktbestand-bevidst sponsor-preview ──────────────────────────
 
 test("buildTransitionPlan — managerens pending valg aktiveres og bærer basen", async () => {
@@ -536,6 +555,7 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
     teams: [{ id: "t1", name: "T1", sponsor_income: 240000, division: 3, is_ai: false, is_bank: false, is_frozen: false, is_test_account: false }],
   });
 
+  const openedMeetings = [];
   const result = await transitionToNextSeason({
     supabase,
     fromSeasonId: "00000000-0000-0000-0000-000000000000",
@@ -550,15 +570,13 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
         return {
           sponsor: [{ team: "T1", sponsor: 240000, recurring_loan_fees: 0, pullout_applied: false }],
           payroll: {
-            results: [{ team: "T1", team_id: "t1", loan_interest: 0, salary: 0, emergency_loan_amount: 0, negative_balance_interest: 0 }],
+            results: [{ team: "T1", team_id: "t1", loan_interest: 0, salary: 0, negative_balance_interest: 0 }],
             summary: {
               teams_processed: 1,
               loan_interest_count: 0,
               loan_interest_total: 0,
               salary_count: 0,
               salary_total: 0,
-              emergency_loan_count: 0,
-              emergency_loan_total: 0,
               negative_balance_interest_count: 0,
               negative_balance_interest_total: 0,
             },
@@ -568,6 +586,11 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
         };
       },
       notifySeasonEvent: async () => {},
+      // #9954: årsmødet må først åbne, når den nye sæson er den aktive.
+      openAnnualMeetings: async ({ seasonId }) => {
+        openedMeetings.push([seasonId, supabase.__state.seasons.find((s) => s.id === seasonId)?.status]);
+        return { reminders_sent: 1 };
+      },
       // #1663: kontrakt-fornyelse stubbet — egen unit-test dækker DB-laget.
       expireAndRenewContracts: async () => {},
       // #1836: kontraktudløb-notifikationer stubbet — egen unit-test dækker emit-logikken.
@@ -599,10 +622,10 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
   // #2916: +manager_setup_carry_over; #3043: +squad_below_minimum_check;
   // #1150: +ai_contract_auto_renewal = 19; #4482: +board_bonus_offer_expiry = 20
   // og +board_bonus_offer_stamp = 21 (Regel A: sæson-slut-tilbud re-stemples til
-  // den nye sæson). Begge #4482-faser er IKKE flag-gatede og står ALTID i loggen —
+  // den nye sæson); #9954: +annual_meetings_opened = 22. Begge #4482-faser er IKKE flag-gatede og står ALTID i loggen —
   // de lukker et hul (bonustilbud der aldrig udløb), og "hullet er åbent" må ikke
   // kunne blive en tilstand nogen rammer ved et uheld.
-  assert.equal(result.log.length, 21);
+  assert.equal(result.log.length, 22);
   assert.ok(
     result.log.some((l) => l.phase === "board_bonus_offer_expiry"),
     "#4482-fasen skal være i den rigtige transition, ikke kun i hook-modulets egen test",
@@ -669,6 +692,8 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
   assert.equal(result.log[18].sent, true);
   assert.equal(result.log[19].phase, "season_started_notifications");
   assert.equal(result.log[20].phase, "contract_expiring_notifications");
+  assert.equal(result.log[21].phase, "annual_meetings_opened");
+  assert.deepEqual(openedMeetings, [["00000000-0000-0000-0000-000000000001", "active"]]);
 
   assert.deepEqual(sponsorCalls, ["00000000-0000-0000-0000-000000000001"]);
 
@@ -1558,7 +1583,6 @@ test("transitionToNextSeason — fuld idempotens: re-run med alt færdig giver a
             teams_processed: 0,
             loan_interest_count: 0, loan_interest_total: 0,
             salary_count: 0, salary_total: 0,
-            emergency_loan_count: 0, emergency_loan_total: 0,
             negative_balance_interest_count: 0, negative_balance_interest_total: 0,
           },
         },
@@ -1619,7 +1643,6 @@ test("transitionToNextSeason — resume efter partial failure efter mark_previou
             teams_processed: 0,
             loan_interest_count: 0, loan_interest_total: 0,
             salary_count: 0, salary_total: 0,
-            emergency_loan_count: 0, emergency_loan_total: 0,
             negative_balance_interest_count: 0, negative_balance_interest_total: 0,
           },
         },
@@ -2015,6 +2038,7 @@ async function runCutoverUntilPayroll9258(deps) {
     deps: {
       evaluateSeasonObjectives: async () => ({ evaluated: 0, paid: 0 }),
       expireAndRenewContracts: async () => {},
+      readSeasonSquadPromotions: async () => [],
       renewExpiringAiContracts: async () => ({ failed: 0 }),
       releaseExpiredContractRiders: async () => { calls.push("release"); return { released: 0, failed: 0 }; },
       processSeasonStart: async () => { calls.push("payroll"); throw new Error("payroll reached"); },
@@ -2031,6 +2055,43 @@ test("#9258 · en fejlet frigivelse stopper skiftet FØR lønnen trækkes, og ge
   const thrown = await runCutoverUntilPayroll9258({ releaseExpiredContractRiders: async () => { throw new Error("timeout"); } });
   assert.deepEqual(thrown, ["Season cutover phase failed: contract_expiry_release: timeout"]);
   assert.deepEqual(await runCutoverUntilPayroll9258({}), ["release", "payroll", "payroll reached"]);
+});
+
+test("#9302 · er de unge allerede rykket op, gøres kontrakterne ikke op igen, når skiftet genoptages", async () => {
+  // De oprykkede står nu som seniorer med udløbet kontrakt. Fornyelsen ville give dem en ny.
+  const contracts = [];
+  const deps = {
+    renewExpiringAiContracts: async () => { contracts.push("renew"); return { failed: 0 }; },
+    releaseExpiredContractRiders: async () => { contracts.push("release"); return { released: 0, failed: 0 }; },
+  };
+  const resumed = await runCutoverUntilPayroll9258({ ...deps,
+    readSeasonSquadPromotions: async (_client, seasonId) => (seasonId === computeSeasonUuid(7) ? [{ rider_id: "r1" }] : []),
+  });
+  assert.deepEqual(resumed, ["payroll", "payroll reached"]);
+  assert.deepEqual(contracts, []);
+  await runCutoverUntilPayroll9258(deps);
+  assert.deepEqual(contracts, ["renew", "release"], "et skifte, der ikke er nået til oprykningen, gør kontrakterne op");
+});
+
+test("#8531 · fejler aldringen, stopper skiftet dér, og genkørslen fortsætter", async () => {
+  // Den rigtige sæsonstart sluger fejlen og melder den i sit svar; skiftet skal standse på svaret.
+  // Uden hold: sponsor og løn er prøvet for sig, her er det kun rytterudviklingens fejl, der følges.
+  const empty = { from: (table) => {
+    const one = async () => ({ data: table === "seasons" ? { number: 7 } : null, error: null });
+    const query = new Proxy({}, { get: (_, key) => (key === "then" ? (done) => done({ data: [], error: null })
+      : ["single", "maybeSingle"].includes(key) ? one : () => query) });
+    return query;
+  } };
+  const start = (developRidersForSeason) => (seasonId) => processSeasonStart(seasonId, { supabase: empty, developRidersForSeason });
+  let later = 0;
+  const releaseRetiredRiders = async () => { later += 1; return { released: 0, failed: 0 }; };
+  const failed = await runCutoverUntilPayroll9258({ releaseRetiredRiders,
+    processSeasonStart: start(async () => { throw new Error("rider_aging_plan: timeout"); }) });
+  assert.deepEqual(failed, ["release", "Season cutover phase failed: rider_progression: rider_aging_plan: timeout"]);
+  assert.equal(later, 0, "ingen senere fase bygger på en aldring, der ikke blev gjort færdig");
+  await runCutoverUntilPayroll9258({ releaseRetiredRiders,
+    processSeasonStart: start(async () => ({ developed: 1, grew: 0, declined: 1, retired: 0 })) });
+  assert.equal(later, 1, "genkørslen fortsætter forbi aldringen");
 });
 
 test("#9258 · fejler fornyelsen af AI-holdenes kontrakter, frigives ingen ryttere", async () => {

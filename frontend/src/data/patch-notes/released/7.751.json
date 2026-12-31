@@ -1,0 +1,24 @@
+{
+  "version": "7.751",
+  "date": "2026-12-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Season recap",
+      "area": "interface",
+      "en": {
+        "title": "Your final rank now counts your own group",
+        "body": "The season recap and the dashboard now show your rank among the teams in your own group. Most active and Biggest transfer only ever showed your own team, so they are gone until they can cover the whole game."
+      },
+      "da": {
+        "title": "Din slutplacering tæller nu din egen gruppe",
+        "body": "Sæsonopsummeringen og dashboardet viser nu din placering blandt holdene i din egen gruppe. Mest aktive og Største transfer viste kun dit eget hold, så de er væk, indtil de kan dække hele spillet."
+      },
+      "refs": [
+        9957
+      ]
+    }
+  ]
+}

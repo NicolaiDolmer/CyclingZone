@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 import {
   flushPendingAcademySigning,
   flushDeferredAcademySigningsForRace,
-} from "./academySigningDefer.js";
+} from "./academySigningDefer.ts";
 import { SQUAD_CAPS } from "./squads.js";
 import { LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";
 
 // Chainable Supabase-mock, skræddersyet til de tre forespørgsler
-// academySigningDefer.js reelt sender:
+// academySigningDefer.ts reelt sender:
 //   1. riders: pending-opslag              .select(...).in(ids).eq(pending_academy_signing,true)
 //   2. rpc("flush_pending_academy_signing") — #5432: tælling pr. mål-trup + flip
 //      under låsen. Mocken tæller pr. hold OG trup (cfg.squadCounts) mod det loft

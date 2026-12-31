@@ -344,13 +344,12 @@ export function planToMandate(plan = {}, goals = [], { confidence, assignedMembe
 // ---------------------------------------------------------------------------
 // 6. Konsekvens-bånd: bruges af scorecardet
 // ---------------------------------------------------------------------------
-// Tærsklerne er UÆNDREDE (spec §3.1: "Konsekvens-lag 1-6: uændrede tærskler, nu
+// Lag 4 (tvangslistning) er fjernet (#9930). De øvrige tærskler er UÆNDREDE (spec §3.1: "Konsekvens-lag 1-6: uændrede tærskler, nu
 // mod det ENE confidence-tal"). De gentages her frem for at importeres, fordi
 // scorecardet skal kunne køre uden at trække hele konsekvens-motoren ind, og
 // en test holder de to lister ens.
 export const MANDATE_CONSEQUENCE_BANDS = Object.freeze([
   { key: "sponsor_pullout", layer: 5, below: 10 },
-  { key: "forced_listing", layer: 4, below: 15 },
   { key: "signing_restriction", layer: 3, below: 30 },
   { key: "salary_cap", layer: 2, below: 40 },
 ]);

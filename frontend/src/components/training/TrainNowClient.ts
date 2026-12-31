@@ -27,8 +27,13 @@ export const TRAIN_NOW_CHECK_MAX_AGE_MS = 15_000;
 const trainNowClock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 // `now` (#8936 review): an injectable monotonic clock, so tests control the check's age.
-export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: () => Promise<unknown> | void; now?: () => number } = {}) {
-  const [status, setStatus] = useState<TrainNowStatus>(TRAIN_NOW_OFF);
+// `remembered` (#8389): the last answer in this login. A revisit shows it at once; the check still
+// runs, and a press always asks the server again first.
+export function useTrainNow({ onSettled, now = trainNowClock, remembered }: {
+  onSettled?: () => Promise<unknown> | void; now?: () => number;
+  remembered?: { read: () => TrainNowStatus | undefined; write: (status: TrainNowStatus) => void };
+} = {}) {
+  const [status, setStatus] = useState<TrainNowStatus>(() => remembered?.read() ?? TRAIN_NOW_OFF);
   const [result, setResult] = useState<TrainNowPressResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pressing, setPressing] = useState(false);
@@ -68,16 +73,28 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
     checkedAt.current = startedAt;
     latest.current = next;
     setStatus(next);
+    remembered?.write(next);
     return next;
-  }, [now]);
+  }, [now, remembered]);
 
   // #9156: the page waits for this first check before it shows, because the gold
   // button and the note above the tabs depend on it; a check that lands later
   // pushed the tabs and the table down. Capped, so a slow check never holds the page.
-  const [checked, setChecked] = useState(false);
+  // #8389: with a remembered answer the page shows at once; `confirmed` is this visit's own check.
+  const [checked, setChecked] = useState(() => remembered?.read() !== undefined);
+  const [confirmed, setConfirmed] = useState(false);
   useEffect(() => {
     let live = true;
-    const reveal = () => { if (live) setChecked(true); };
+    let revealed = false;
+    const reveal = () => {
+      if (!live || revealed) return;
+      revealed = true;
+      // #8389: no answer from this visit's own check (failed or slow): yesterday's remembered lock must
+      // not stand as today's. Fall back to off, as without a memory; a late answer still sets it.
+      if (latest.current === null) setStatus(TRAIN_NOW_OFF);
+      setChecked(true);
+      setConfirmed(true);
+    };
     const cap = setTimeout(reveal, TRAIN_NOW_FIRST_CHECK_WAIT_MS);
     load().catch(() => null).finally(() => { clearTimeout(cap); reveal(); });
     return () => { live = false; clearTimeout(cap); };
@@ -86,8 +103,11 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
   // #6839: poll until the date is settled, then refresh the page once. The ceiling
   // is a timer of its own, so a status call that never answers cannot keep the
   // buttons locked; one call at a time, each bounded by TRAIN_NOW_STATUS_TIMEOUT_MS.
+  // #9704: the same poll while the season cutover keeps training closed, so the button comes
+  // back by itself. It ends when the status no longer says so, or at the ceiling.
+  const opening = status.reason === "season_opening";
   useEffect(() => {
-    if (!running) return undefined;
+    if (!running && !opening) return undefined;
     let stopped = false;
     let polling = false;
     let controller: AbortController | null = null;
@@ -110,7 +130,7 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
       try {
         // Keep polling=true until the actual request settles, including abort.
         const next = await load(request.signal);
-        const done = next?.settled === true || (next?.locked === true && !heldWhileLocked.current);
+        const done = running && (next?.settled === true || (next?.locked === true && !heldWhileLocked.current));
         if (done && stop()) {
           try { await onSettled?.(); } catch { /* best-effort: the next visit shows it */ }
         }
@@ -123,7 +143,17 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
       }
     }, TRAIN_NOW_RUNNING_POLL_MS);
     return () => { stopped = true; controller?.abort(); clearInterval(timer); clearTimeout(ceiling); };
-  }, [running, load, onSettled]);
+  }, [running, opening, load, onSettled]);
+
+  // #9704: the new season is open: the page's own data (plans, form, fatigue) changed with it.
+  const wasOpening = useRef(false);
+  useEffect(() => {
+    if (opening) { wasOpening.current = true; return; }
+    if (!wasOpening.current) return;
+    wasOpening.current = false;
+    // best-effort: the next visit shows it.
+    void Promise.resolve(onSettled?.()).catch(() => null);
+  }, [opening, onSettled]);
 
   // Synchronous in-flight guard: a second tap while the first POST is pending
   // sends nothing (state updates are not visible until the next render).
@@ -192,6 +222,11 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
         setRunning(true);
         return { ok: false, error: "training_in_progress" };
       }
+      if (!res.ok && data.error === "season_opening") {
+        // #9704: not an error. The season cutover began after the page was opened; the fresh status says so.
+        await load();
+        return { ok: false, error: "season_opening" };
+      }
       if (!res.ok && data.error === "short_races_confirm") {
         const listed = parseShortRaces(data.shortRaces);
         const toAsk = trainNowShortRacesToAsk(listed, cannotStart.current);
@@ -238,5 +273,5 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
   // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, [load, onSettled, now]);
 
-  return { status, checked, result, error, pressing, running, press, reload: load };
+  return { status, checked, confirmed, result, error, pressing, running, press, reload: load };
 }

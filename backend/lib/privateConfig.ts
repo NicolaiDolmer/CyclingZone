@@ -27,6 +27,7 @@ import { validateRaceDayRoleYieldParams } from "./raceDayRoleYieldParams.js";
 import { validateTalentMarksParams } from "./talentMarksParams.js";
 import { validatePlanningExpectedLoadThresholds } from "./planningExpectedLoad7535Params.js";
 import { parseWeeklyEngineDriftThresholds, type WeeklyEngineDriftThresholds } from "./weeklyEngineDriftThresholds.ts";
+import { validatePotentialPParams } from "./potentialP6110.js";
 
 export interface TalentMarksParams {
   topTalentShare: number;
@@ -114,6 +115,16 @@ export const PRIVATE_CONFIG_KEYS = Object.freeze({
     private: true,
     parse: validatePotentialEstimateParams,
   }) as PrivateConfigKeySpec<Record<string, unknown>>,
+  potential_p_params: Object.freeze({
+    description: "Den aftalte fordeling af potentiale i nye ungdomskuld (#8521). Læses af potentialP6110Load.js.",
+    private: true,
+    parse: (raw: unknown): ReturnType<typeof validatePotentialPParams> => {
+      const params = validatePotentialPParams(raw);
+      // Uden faktoren kan et kuld ikke trækkes, og akademiet ville stille blive ved den gamle fordeling.
+      if (params.academyDecay === undefined) throw new Error("academyDecay mangler");
+      return params;
+    },
+  }) as PrivateConfigKeySpec<ReturnType<typeof validatePotentialPParams>>,
   planning_expected_load_7535: Object.freeze({
     description: "Grænserne bag belastningsordene let/mellem/hård på planlægningssiden (#7535/#8294). Læses af planningExpectedLoad7535.js.",
     private: true,

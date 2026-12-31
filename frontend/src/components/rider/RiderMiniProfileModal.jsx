@@ -50,13 +50,13 @@ export default function RiderMiniProfileModal({ rider, selectedStageIndex = null
           data-testid="rider-mini-profile-modal"
           className="relative w-full h-full sm:h-auto sm:w-full sm:max-w-md sm:max-h-[calc(100dvh-2rem)]
             bg-cz-card border-t-2 border-t-cz-accent sm:border sm:border-cz-border sm:rounded-cz
-            overflow-y-auto outline-hidden"
+            overflow-y-auto outline-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:pt-0 sm:pb-0"
         >
           <button
             type="button"
             onClick={onClose}
             aria-label={t("common:actions.close")}
-            className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-cz text-cz-3 transition-colors hover:bg-cz-subtle hover:text-cz-1"
+            className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] sm:top-3 inline-flex h-9 w-9 items-center justify-center rounded-cz text-cz-3 transition-colors hover:bg-cz-subtle hover:text-cz-1"
           >
             <XIcon size={18} aria-hidden="true" />
           </button>

@@ -25,12 +25,14 @@
 // via buildBoardMeetingPayload (ingen kopi).
 import express from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { logRateLimited } from "../lib/rateLimitLog.ts";
 import { createRequireAuth, isViewerBetaTester } from "./comeback.js";
 import { isBoardMandateModelEnabled } from "../lib/boardMandateFlag.js";
 import { buildBoardMeetingPayload } from "../lib/boardMandateMeeting.js";
+import { isExpiredSeasonBoundGoal } from "../lib/boardGoals.js";
 import { sampleVoiceLineOrNull } from "../lib/boardRoom.js";
 import { generateBoardMemberNames } from "../lib/boardMandateNames.js";
-import { presencePulseLimiter } from "../lib/rateLimiters.js";
+import { pageLimiter } from "../lib/rateLimiters.js";
 import { captureException } from "../lib/sentry.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -123,7 +125,9 @@ export async function buildBoardVerdict({
 
   const goalsMet = numOrNull(lastEvent?.goals_met);
   const goalsTotal = numOrNull(lastEvent?.goals_total)
-    ?? (Array.isArray(mandate.goals) ? mandate.goals.length : null);
+    ?? (Array.isArray(mandate.goals)
+      ? mandate.goals.filter((goal) => !isExpiredSeasonBoundGoal(goal, mandate.season_number ?? null)).length
+      : null);
 
   const assignedMembers = members ?? [];
   const chairmanKey = assignedMembers.find((m) => m.is_chairman)?.archetype_key
@@ -183,7 +187,7 @@ export async function buildBoardVerdict({
  * @param {object} deps
  * @param {object} deps.supabase                service-klienten
  * @param {Function} [deps.requireAuth]         auth-middleware (default: comeback.js' createRequireAuth)
- * @param {Function} [deps.limiter]             rate-limiter (default: presencePulseLimiter)
+ * @param {Function} [deps.limiter]             rate-limiter (default: pageLimiter)
  * @param {Function} [deps.isEnabled]           (supabase, { isBetaTester }) => Promise<boolean>
  * @param {Function} [deps.isBetaTester]        (supabase, req) => Promise<boolean>
  * @param {Function} [deps.buildMeetingPayloadFn] boardMandateMeeting.buildBoardMeetingPayload
@@ -192,7 +196,7 @@ export async function buildBoardVerdict({
 export function createBoardVerdictRouter({
   supabase,
   requireAuth = createRequireAuth({ supabase }),
-  limiter = presencePulseLimiter,
+  limiter = pageLimiter,
   isEnabled = isBoardMandateModelEnabled,
   isBetaTester = isViewerBetaTester,
   buildMeetingPayloadFn = buildBoardMeetingPayload,
@@ -210,7 +214,8 @@ export function createBoardVerdictRouter({
     legacyHeaders: false,
     keyGenerator: (req) => `board-verdict:${ipKeyGenerator(req.ip)}`,
     skip: () => process.env.RATE_LIMIT_DISABLED === "1",
-    handler: (_req, res) => {
+    handler: (req, res) => {
+      logRateLimited("board-verdict", req);
       res.set("Retry-After", "60");
       res.status(429).json({
         error: "Too many requests in a short time. Wait a moment.",

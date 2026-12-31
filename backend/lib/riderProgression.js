@@ -507,6 +507,15 @@ export function retirementDecision(age, riderId, season, cfg = PROGRESSION_CONFI
   return { retire: roll < p, notice: roll < p };
 }
 
+/**
+ * #9808 · Den ældste sæson-alder, hvor en rytter med sikkerhed ikke går på pension i det skifte,
+ * der åbner sæsonen. Skiftet måler pension på alderen året før (resolveSeasonRetirement), og i
+ * vinduets første år er sandsynligheden 0.
+ */
+export function oldestAgeSafeFromRetirement(cfg = PROGRESSION_CONFIG) {
+  return cfg.retirement.windowStartAge + 1;
+}
+
 // #2748 pension-minimum: forudsig DETERMINISTISK ved den AKTIVE sæsons START om
 // rytteren pensioneres når sæsonen SLUTTER — uden at vente på season-transition-
 // motoren (som først kører ved NÆSTE sæsons cutover).

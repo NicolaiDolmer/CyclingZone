@@ -202,13 +202,13 @@ test("#4482 stamp-trinnet får den NYE sæsons id og kører EFTER udløbet", asy
         kald.push(["expire", seasonId]);
         return { expired: 2 };
       },
-      stampUnscopedBonusOffers: async (_sb, seasonId) => {
-        kald.push(["stamp", seasonId]);
+      stampUnscopedBonusOffers: async (_sb, seasonId, { fromSeasonId }) => {
+        kald.push(["stamp", seasonId, fromSeasonId]);
         return { stamped: 3 };
       },
     },
   });
-  assert.deepEqual(kald, [["expire", "season-3"], ["stamp", "season-4"]]);
+  assert.deepEqual(kald, [["expire", "season-3"], ["stamp", "season-4", "season-3"]]);
 });
 
 test("#4482 en fejl i stamp-trinnet vælter hverken sæsonskiftet eller udløbet", async () => {

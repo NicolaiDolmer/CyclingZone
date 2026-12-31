@@ -230,7 +230,7 @@ const IDENT = "[A-Za-z_$][A-Za-z0-9_$]*";
 /**
  * `supabase.from("riders").update|insert|upsert(` — matches på RÅ kilde (tabel-
  * navnet er en string-literal og derfor maskeret væk i den maskerede tekst).
- * `.test.js`-filer scannes ikke, så en fixture kan ikke forurene inventaret.
+ * Prøvefiler (`.test.js`/`.test.mjs`/`.test.cjs`) scannes ikke, så en fixture kan ikke forurene inventaret.
  */
 export function findRidersWrites(rawSource) {
   const re = /from\(\s*["']riders["']\s*\)[\s\S]{0,80}?\.(update|insert|upsert)\s*\(/g;
@@ -438,7 +438,7 @@ export function collectSourceFiles(root = BACKEND_ROOT, dirs = SCAN_DIRS) {
       const rel = relKey(root, child);
       if (IGNORED_DIR_SEGMENTS.some((seg) => rel === seg || rel.startsWith(`${seg}/`))) continue;
       if (entry.isDirectory()) walk(child);
-      else if (/\.(js|mjs|cjs)$/.test(entry.name) && !entry.name.endsWith(".test.js")) out.push(child);
+      else if (/\.(js|mjs|cjs)$/.test(entry.name) && !/\.test\.(js|mjs|cjs)$/.test(entry.name)) out.push(child);
     }
   };
   for (const d of dirs) walk(join(root, d));

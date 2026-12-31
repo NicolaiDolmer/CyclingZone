@@ -32,6 +32,7 @@ const migrations = [
   '2026-07-05-facilities-staff-foundation.sql',
   '2026-07-11-training-week-plans.sql',
   '2026-07-12-race-v3-s4-incidents.sql',
+  '2026-08-17-3489-staff-multi-slot.sql',
   '2026-08-18-3420-race-entries-rider-day-invariant.sql',
   '2026-08-24-4173-rider-binding-per-game-day.sql',
   '2026-08-25-4217-spaend-binding.sql',
@@ -118,12 +119,22 @@ async function build(run, { now, guard }) {
   }
 }
 
+const pgliteExtensions = { btree_gist, uuid_ossp };
+const pgliteHandle = (db) => ({ exec: (ddl) => db.exec(ddl), query: (text, values) => db.query(text, values), dump: () => db.dumpDataDir("none") });
+
+/** En ny base af et dump (`dump()` ovenfor), saa en proevefil kun bygger kaeden én gang. */
+export async function openPgliteDump(t, dump) {
+  const db = await PGlite.create({ extensions: pgliteExtensions, loadDataDir: dump });
+  t.after(() => db.close());
+  return pgliteHandle(db);
+}
+
 /** PGlite: hele kaeden i processen, én forbindelse. */
 export async function openPglite(t, { now, guard = true } = {}) {
-  const db = new PGlite({ extensions: { btree_gist, uuid_ossp } });
+  const db = new PGlite({ extensions: pgliteExtensions });
   t.after(() => db.close());
   await build((ddl) => db.exec(ddl), { now, guard });
-  return { exec: (ddl) => db.exec(ddl), query: (text, values) => db.query(text, values) };
+  return pgliteHandle(db);
 }
 
 /** En rigtig server: noedvendig til samtidighed og laasetaelling. */
@@ -188,7 +199,7 @@ export function transport(connection) {
     },
     from(table) {
       const qualified = 'public.' + identifier(table);
-      let fields = '*', single = false, patch = null, offset = null, limit = null;
+      let fields = '*', single = false, patch = null, fresh = null, offset = null, limit = null;
       const where = [], order = [], values = [];
       const value = input => { values.push(input); return '$' + values.length; };
       const filter = (col, op, rhs) => where.push(identifier(col) + ' ' + op + ' ' + value(rhs));
@@ -196,6 +207,7 @@ export function transport(connection) {
         // The one embed the season gate reads: a stage, limited to the races of one season.
         select(cols) { fields = cols.replace(',races!inner(season_id)', ''); return query; },
         update(next) { patch = next; return query; },
+        insert(row) { fresh = row; return query; },
         eq(col, rhs) {
           if (col === 'races.season_id') where.push('race_id IN (SELECT id FROM public.races WHERE season_id = ' + value(rhs) + ')');
           else filter(col, '=', rhs);
@@ -215,6 +227,11 @@ export function transport(connection) {
         maybeSingle() { single = true; return query; },
         then(done, failed) {
           return apiResult(async () => {
+            if (fresh) {
+              const cols = Object.keys(fresh);
+              await sql('INSERT INTO ' + qualified + '(' + cols.map(identifier).join(',') + ') VALUES (' + cols.map(col => value(fresh[col])).join(',') + ')', values);
+              return null;
+            }
             const predicate = where.length ? ' WHERE ' + where.join(' AND ') : '';
             const orderBy = order.length ? ' ORDER BY ' + order.join(',') : '';
             const pagination = (limit === null ? '' : ' LIMIT ' + value(limit)) + (offset === null ? '' : ' OFFSET ' + value(offset));

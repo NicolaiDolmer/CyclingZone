@@ -90,6 +90,19 @@ test("cutover promotes despite full squads and open sales, closes old rows, and 
     ];
     const advance = (moves) => db.query("SELECT * FROM promote_season_squads_7323($1,$2,$3)",
       [S6, CUTOVER, JSON.stringify(moves)]);
+    // #9302: a resumed cutover treats any promoted rider as proof that contracts are settled.
+    // That only holds because a stop midway leaves none promoted, not some of them.
+    await db.exec(`
+      CREATE FUNCTION stop_midway() RETURNS trigger LANGUAGE plpgsql AS $fixture$
+      BEGIN RAISE EXCEPTION 'stopped midway'; END; $fixture$;
+      CREATE TRIGGER stop_midway BEFORE INSERT ON academy_graduation
+        FOR EACH ROW WHEN (NEW.rider_id = '${U23}') EXECUTE FUNCTION stop_midway();
+    `);
+    await assert.rejects(advance(requested), /stopped midway/);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM academy_graduation WHERE season_id=$1", [S6])).rows[0].n, 0);
+    assert.deepEqual((await db.query("SELECT squad FROM riders WHERE id IN ($1,$2) ORDER BY id", [JUNIOR, U23])).rows,
+      [{ squad: "junior" }, { squad: "u23" }]);
+    await db.exec("DROP TRIGGER stop_midway ON academy_graduation");
     const result = await advance(requested);
     assert.deepEqual(result.rows.map(({ rider_id }) => rider_id), [JUNIOR, U23]);
     assert.deepEqual((await advance([])).rows, result.rows);

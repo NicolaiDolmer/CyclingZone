@@ -10,6 +10,11 @@
 // Det virker for alle hold, også uden program (#8819, DO-11): uden program er planen den samme
 // som i går, og valget erstatter den kun på datoen.
 //
+// #9173 (ejer 16/12, "A: gælder kun i dag"): et tryk på I dag for en rytter med program gemmes her
+// for dagens dato, med sin indsats (Let/Mellem/Hård). Har spilleren kun valgt indsatsen, kører
+// programmets egne pas på det niveau, også rotationens og ugeblokkens. Dagen kan ændres, til den er
+// trænet. Scenarier ID-1..ID-47: docs/audits/9173-i-dag-vinder-i-dag-dommer-scenarier.md.
+//
 // Kontakt `training_day_override_8592` (off | beta | on), seedet off. Off = motoren læser
 // kontakten, men aldrig tabellen, og API'et afviser skrivning med 409 feature_disabled.
 import express from "express";
@@ -17,8 +22,10 @@ import { readFlagStage, readFlagStageStrict, evaluateFlagStage } from "./feature
 import { isProgramSession, programForSession } from "./trainingPrograms.js";
 import { isV3OnlySession, isTrainingCatalogV3EnabledForViewer } from "./trainingCatalogV3.js";
 import { applyFatigueRules } from "./trainingFatigueRules.ts";
-import { copenhagenDateString } from "./copenhagenTime.js";
+import { effortForWrite, isEffortLevel } from "./trainingEffortLevels.js";
+import { copenhagenDateString, copenhagenHour } from "./copenhagenTime.js";
 import { fetchAllRows } from "./supabasePagination.js";
+import { isTrainingDateDue, readTrainingMidnightFrom } from "./trainingMidnight.js";
 
 export const TRAINING_DAY_OVERRIDE_FLAG_KEY = "training_day_override_8592";
 export const DAY_OVERRIDE_TABLE = "training_day_overrides";
@@ -28,6 +35,8 @@ export const DAY_OVERRIDE_WINDOW_DAYS = 7;
 export const DAY_OVERRIDE_MAX_RIDERS = 60;
 /** Hvor langt tilbage skærmen viser, hvordan valgene gik (efter datoen, #8819 fund 1). */
 export const DAY_OVERRIDE_RECENT_DAYS = 7;
+/** Rækkens `session`, når kun indsatsen er valgt (#9173). I koden er valgets `session` så null. */
+export const LEVEL_ONLY_SESSION = "program";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -80,7 +89,7 @@ export function addDaysYmd(ymd, n) {
   return d.toISOString().slice(0, 10);
 }
 
-/** De datoer et valg kan gælde: i dag + 1 til og med i dag + 7 (DO-7). */
+/** Dagsvælgerens datoer: i dag + 1 til og med i dag + 7 (DO-7). I dag vælges på I dag (#9173). */
 export function overrideWindow(today) {
   return Array.from({ length: DAY_OVERRIDE_WINDOW_DAYS }, (_, i) => addDaysYmd(today, i + 1));
 }
@@ -89,16 +98,29 @@ export function isOverrideDate(date, today) {
   return typeof date === "string" && YMD.test(date) && overrideWindow(today).includes(date);
 }
 
+/** #9173: et valg kan gemmes for i dag og for dagsvælgerens datoer. Fortiden og dag 8 afvises. */
+export function isWritableOverrideDate(date, today) {
+  return date === today || isOverrideDate(date, today);
+}
+
 // ── Motorens regel (ren) ──────────────────────────────────────────────────
 
 /**
  * Datoens pas som (fokus, intensitet), via samme vej som en programcelle (programForSession).
  * Hvile bevarer rytterens fokus. Et pas kataloget ikke kan levere (fx et v3-pas med kataloget
  * slukket) giver null, og planen gælder.
+ * #9173: `previousFocus` og `previousIntensity` er feltets pas efter programmet (ugedag, ugeblok
+ * eller rotation). Har spilleren kun valgt indsatsen, kører netop det pas på det valgte niveau;
+ * hvile og aktiv restitution er hele dage uden niveau og står (ID-3).
  */
-export function overrideProgram({ override, previousFocus = null, catalogV3 = false, effortLevels = false }) {
-  if (!override || !isProgramSession(override.session)) return null;
-  const chosen = programForSession(override.session, previousFocus, { catalogV3, effort: null, effortLevels });
+export function overrideProgram({ override, previousFocus = null, previousIntensity = null, catalogV3 = false, effortLevels = false }) {
+  if (!override) return null;
+  if (override.session == null) {
+    if (!effortLevels || !isEffortLevel(override.effort) || !previousIntensity) return null;
+    return { focus: previousFocus, intensity: isEffortLevel(previousIntensity) ? override.effort : previousIntensity };
+  }
+  if (!isProgramSession(override.session)) return null;
+  const chosen = programForSession(override.session, previousFocus, { catalogV3, effort: override.effort ?? null, effortLevels });
   return chosen?.ok ? { focus: chosen.focus, intensity: chosen.intensity } : null;
 }
 
@@ -128,6 +150,7 @@ export function overrideOutcome({ raced = false, boundRest = false, injured = fa
 export function overrideStamp({ override, ...facts }) {
   return {
     session: override.session, outcome: overrideOutcome(facts),
+    ...(override.effort ? { effort: override.effort } : {}),
     ...(override.beatsRule ? { beats_fatigue_rule: true } : {}),
   };
 }
@@ -170,18 +193,54 @@ export function fatigueRuleMarksAhead({ today, rules }) {
   return out;
 }
 
+/**
+ * #9173 ID-30 og ID-31: rytterne, hvor I dag viser, at grænsen har taget noget af dagens valg. Et nyt
+ * valg efter den linje går forud for grænsen. Samme svar, som skærmen tegner linjen af.
+ */
+export function ridersLimitedToday(today) {
+  return new Set(Object.entries(today?.riders ?? {})
+    .filter(([, entry]) => entry?.dateOverride?.outcome === "fatigue_rule" || entry?.dateOverride?.limited === true).map(([id]) => id));
+}
+
 // ── Læsning ───────────────────────────────────────────────────────────────
 
-const rowOverride = (row) => ({ session: row.session, beatsRule: row.beats_fatigue_rule === true });
+const isTraining = (session) => isProgramSession(session) && session !== "rest" && session !== "recovery";
 
-/** Datoens valg for holdet: Map(rider_id → { session, beatsRule }). Fejl kaster (datoen prøves igen). */
+/**
+ * Rækken → valget: { session, beatsRule, effort?, trainingBeforeRest? }. `session` er null, når kun
+ * indsatsen er valgt (#9173). Et ukendt pas, eller 'program' uden indsats, er intet valg (null).
+ */
+function rowOverride(row) {
+  const effort = isEffortLevel(row.effort) ? row.effort : null;
+  const levelOnly = row.session === LEVEL_ONLY_SESSION;
+  if (levelOnly ? !effort : !isProgramSession(row.session)) return null;
+  return {
+    session: levelOnly ? null : row.session, beatsRule: row.beats_fatigue_rule === true,
+    ...(effort ? { effort } : {}),
+    ...(row.session === "rest" && isTraining(row.training_before_rest) ? { trainingBeforeRest: row.training_before_rest } : {}),
+  };
+}
+
+// 42703 (læsning) og PGRST204 (skrivning): kolonnerne fra #9173 findes først et par minutter efter
+// udgivelsen (auto-migrate, #2642).
+const isMissingColumn = (error) => error?.code === "42703" || error?.code === "PGRST204";
+const ROW_COLUMNS = "rider_id, override_date, session, beats_fatigue_rule";
+
+/** Holdets rækker, afgrænset af `where`. Uden kolonnerne fra #9173 har ingen række en indsats, og der læses uden dem. */
+async function readRows({ supabase, teamId, where, label }) {
+  // pagination-safe: one team roster on at most eight dates (UNIQUE team_id, rider_id, override_date).
+  // schema-columns-ok: the table is created by database/2026-11-26-8592-training-day-overrides.sql, effort and training_before_rest by database/2026-12-22-9173-day-override-effort.sql (both post-merge); only read with the switch on.
+  const read = (columns) => where(supabase.from(DAY_OVERRIDE_TABLE).select(columns).eq("team_id", teamId));
+  let result = await read(`${ROW_COLUMNS}, effort, training_before_rest`);
+  if (isMissingColumn(result.error)) result = await read(ROW_COLUMNS);
+  if (result.error) throw new Error(`training day overrides${label}: ${result.error.message ?? result.error}`);
+  return result.data ?? [];
+}
+
+/** Datoens valg for holdet: Map(rider_id → valget, se rowOverride). Fejl kaster (datoen prøves igen). */
 export async function loadDateOverrides({ supabase, teamId, tickDate }) {
-  // pagination-safe: one team roster on one date (UNIQUE team_id, rider_id, override_date).
-  // schema-columns-ok: training_day_overrides is created by database/2026-11-26-8592-training-day-overrides.sql (post-merge); only read with the switch on.
-  const { data, error } = await supabase.from(DAY_OVERRIDE_TABLE).select("rider_id, session, beats_fatigue_rule")
-    .eq("team_id", teamId).eq("override_date", tickDate);
-  if (error) throw new Error(`training day overrides (team ${teamId}, ${tickDate}): ${error.message ?? error}`);
-  return new Map((data ?? []).filter((row) => isProgramSession(row.session)).map((row) => [row.rider_id, rowOverride(row)]));
+  const rows = await readRows({ supabase, teamId, label: ` (team ${teamId}, ${tickDate})`, where: (query) => query.eq("override_date", tickDate) });
+  return new Map(rows.map((row) => [row.rider_id, rowOverride(row)]).filter(([, override]) => override));
 }
 
 /**
@@ -194,18 +253,18 @@ export async function loadEngineDateOverrides({ supabase, teamId, tickDate, gate
   return map.size ? map : null;
 }
 
-/** Holdets valg fra i dag og frem: Map(date → Map(rider_id → { session, beatsRule })). */
+/** Holdets valg fra i dag og frem: Map(date → Map(rider_id → valget)). */
 export async function loadWeekDateOverrides({ supabase, teamId, today }) {
-  // pagination-safe: one roster x at most eight dates.
-  // schema-columns-ok: training_day_overrides is created by database/2026-11-26-8592-training-day-overrides.sql (post-merge); only read with the switch on.
-  const { data, error } = await supabase.from(DAY_OVERRIDE_TABLE).select("rider_id, override_date, session, beats_fatigue_rule")
-    .eq("team_id", teamId).gte("override_date", today).lte("override_date", addDaysYmd(today, DAY_OVERRIDE_WINDOW_DAYS));
-  if (error) throw new Error(`training day overrides week (team ${teamId}): ${error.message ?? error}`);
+  const rows = await readRows({
+    supabase, teamId, label: ` week (team ${teamId})`,
+    where: (query) => query.gte("override_date", today).lte("override_date", addDaysYmd(today, DAY_OVERRIDE_WINDOW_DAYS)),
+  });
   const out = new Map();
-  for (const row of data ?? []) {
-    if (!isProgramSession(row.session)) continue;
+  for (const row of rows) {
+    const override = rowOverride(row);
+    if (!override) continue;
     if (!out.has(row.override_date)) out.set(row.override_date, new Map());
-    out.get(row.override_date).set(row.rider_id, rowOverride(row));
+    out.get(row.override_date).set(row.rider_id, override);
   }
   return out;
 }
@@ -259,7 +318,8 @@ export async function deleteExpiredOverrides({ supabase, teamId, today }) {
 
 /**
  * #8819 fund 1 (efter datoen): sådan gik holdets valg de seneste dage, fra feltenes kvitteringer.
- * [{ date, riderId, session, outcome, some, beatsRule }], nyeste dato først.
+ * [{ date, riderId, session, effort?, outcome, some, beatsRule }], nyeste dato først. `session` er
+ * null, når kun indsatsen var valgt (#9173).
  */
 export async function loadRecentOverrideOutcomes({ supabase, teamId, today }) {
   const since = addDaysYmd(today, -DAY_OVERRIDE_RECENT_DAYS);
@@ -279,10 +339,17 @@ export async function loadRecentOverrideOutcomes({ supabase, teamId, today }) {
   const byKey = new Map();
   for (const row of data ?? []) {
     const stamp = row.date_override;
-    if (!stamp || typeof stamp !== "object" || !isProgramSession(stamp.session)) continue;
+    if (!stamp || typeof stamp !== "object") continue;
+    const effort = isEffortLevel(stamp.effort) ? stamp.effort : null;
+    if (!isProgramSession(stamp.session) && !(stamp.session == null && effort)) continue;
     const key = `${row.tick_date}:${row.rider_id}`;
-    if (!byKey.has(key)) byKey.set(key, { date: row.tick_date, riderId: row.rider_id, session: stamp.session, beatsRule: false, outcomes: [] });
+    if (!byKey.has(key)) byKey.set(key, { date: row.tick_date, riderId: row.rider_id, session: null, beatsRule: false, outcomes: [] });
     const entry = byKey.get(key);
+    // #9173 ID-24: et løb, der blev kørt tidligere på dagen, bærer valget fra dengang. Dagens valg er det, der trænede.
+    if (entry.outcomes.length === 0 || stamp.outcome !== "race") {
+      entry.session = stamp.session ?? null;
+      if (effort) entry.effort = effort; else delete entry.effort;
+    }
     entry.outcomes.push(stamp.outcome);
     if (stamp.beats_fatigue_rule === true) entry.beatsRule = true;
   }
@@ -291,7 +358,12 @@ export async function loadRecentOverrideOutcomes({ supabase, teamId, today }) {
     .sort((a, b) => b.date.localeCompare(a.date) || a.riderId.localeCompare(b.riderId));
 }
 
-const plainOverride = (o) => ({ session: o.session, ...(o.beatsRule ? { beatsRule: true } : {}) });
+const plainOverride = (o) => ({
+  session: o.session,
+  ...(o.effort ? { effort: o.effort } : {}),
+  ...(o.trainingBeforeRest ? { trainingBeforeRest: o.trainingBeforeRest } : {}),
+  ...(o.beatsRule ? { beatsRule: true } : {}),
+});
 
 /**
  * Ugens svar får datoens valg pr. rytter på hver dag (`dayOverrides`) og, for i morgen,
@@ -309,35 +381,140 @@ export function attachDayOverrides(week, byDate, { ruleMarks = null } = {}) {
 
 // ── Skrivning (ren validering) ────────────────────────────────────────────
 
-/** Body → { ok, riderIds?, groupId?, date, session? } eller { ok:false, status, reason }. */
+/**
+ * Body → { ok, riderIds?, groupId?, date, session?, levelOnly } eller { ok:false, status, reason }.
+ * #9173: for i dag kan en indsats følge med (`effort`), eller kun den skifte (`levelOnly`).
+ */
 export function parseOverrideWrite(body, { today, needSession = true }) {
   const date = body?.date;
-  if (!isOverrideDate(date, today)) return { ok: false, status: 400, reason: "invalid_date" };
+  if (!isWritableOverrideDate(date, today)) return { ok: false, status: 400, reason: "invalid_date" };
   const groupId = typeof body?.groupId === "string" && body.groupId ? body.groupId : null;
   const riderIds = Array.isArray(body?.riderIds) ? [...new Set(body.riderIds.filter((id) => typeof id === "string" && id))] : [];
   if (!groupId && riderIds.length === 0) return { ok: false, status: 400, reason: "invalid_riders" };
   if (riderIds.length > DAY_OVERRIDE_MAX_RIDERS) return { ok: false, status: 400, reason: "invalid_riders" };
-  if (needSession && !isProgramSession(body?.session)) return { ok: false, status: 400, reason: "invalid_session" };
-  return { ok: true, date, groupId, riderIds, session: needSession ? body.session : null };
+  const levelOnly = needSession && body?.levelOnly === true;
+  if (needSession && date !== today && (levelOnly || body?.effort != null)) return { ok: false, status: 400, reason: "invalid_effort" };
+  if (needSession && !levelOnly && !isProgramSession(body?.session)) return { ok: false, status: 400, reason: "invalid_session" };
+  return { ok: true, date, groupId, riderIds, session: needSession && !levelOnly ? body.session : null, levelOnly };
 }
+
+/**
+ * #9173: rytterens valg efter ét tryk. `before` er valget for datoen, før trykket. Det, trykket ikke
+ * nævner, står: et tryk skifter træningen, indsatsen eller begge.
+ *   · Kun indsatsen: den træning, der er valgt for i dag, beholdes, også hen over Hvile (ID-4 og
+ *     ID-6). Er ingen valgt, er det programmets egne pas på det niveau (`session` null, ID-3).
+ *   · Kun træningen (`effort` ikke sendt): den indsats, der er valgt for i dag, beholdes (ID-4).
+ *     Er ingen valgt, eller sendes null, er det passets eget niveau.
+ *   · Hvile og aktiv restitution har intet niveau. Hvile husker træningen fra før (ID-6).
+ */
+export function nextChoice({ session = null, levelOnly = false, effort, before = null }) {
+  const kept = isTraining(before?.session) ? before.session : before?.trainingBeforeRest ?? null;
+  const chosen = levelOnly ? kept : session;
+  const level = effort === undefined ? before?.effort : effort;
+  const wholeDay = chosen === "rest" || chosen === "recovery";
+  return {
+    session: chosen,
+    ...(level && !wholeDay ? { effort: level } : {}),
+    ...(chosen === "rest" && kept ? { trainingBeforeRest: kept } : {}),
+  };
+}
+
+/** Valget → rækken (det modsatte af rowOverride). */
+const overrideRow = ({ teamId, riderId, date, override, at }) => ({
+  team_id: teamId, rider_id: riderId, override_date: date,
+  session: override.session ?? LEVEL_ONLY_SESSION, effort: override.effort ?? null, training_before_rest: override.trainingBeforeRest ?? null,
+  beats_fatigue_rule: override.beatsRule === true, updated_at: at,
+});
 
 // ── Ruterne: /api/training/programs/day-overrides ─────────────────────────
 
 const PASS = (_req, _res, next) => next();
+// Datoen er gjort op (samme to stadier som SETTLED_STATUSES i trainNow.js).
+const SETTLED_STATUSES = new Set(["complete", "needs_reconciliation"]);
 
 /**
  * `fatigueRuleAhead(req)` → Map(rider_id → markering): grænsens markering for i morgen,
  * som spilleren ser den lige nu i dagsvælgeren. Serveren afgør selv, om et valg er
  * truffet efter markeringen (DO-10); klienten sender intet om det.
+ * `fatigueRuleToday(req)` → Set(rider_id): rytterne, hvor I dag lige nu viser, at grænsen har taget
+ * noget af dagens valg (#9173, ID-30 og ID-31).
+ * `planLock(kind)` → samme lås som de andre gem af dagens træning (trainNow.js).
  */
 export function createDayOverrideRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter = PASS, readLimiter = PASS, captureExceptionFn = () => {},
-  clock = () => new Date(), fatigueRuleAhead = async () => new Map(),
+  clock = () => new Date(), fatigueRuleAhead = async () => new Map(), fatigueRuleToday = async () => new Set(),
   saveGuard = (_req, _res, next) => next(), // #9435 (valg A)
+  planLock = () => PASS, // #9173: Træn nu låser også valget for i dag
 }) {
   const router = express.Router();
   const today = () => copenhagenDateString(clock());
   const enabled = async (req) => isDayOverrideEnabledForRequest(supabase, req, isViewerBetaTester);
+  const todayPlanLock = planLock("plan");
+
+  /** Låsens afvisning som en værdi ({ status, body }), eller null, når dagens træning stadig kan ændres. */
+  const planLockRefusal = (req) => new Promise((resolve, reject) => {
+    const refusal = { status: 409, body: null };
+    const res = { status(code) { refusal.status = code; return res; }, json(body) { refusal.body = body; resolve(refusal); return res; } };
+    Promise.resolve(todayPlanLock(req, res, (err) => (err ? reject(err) : resolve(null)))).catch(reject);
+  });
+
+  /**
+   * #9173 ID-34, ID-35 og ID-39: er i dag trænet med Træn nu, gjort op eller ved at blive regnet, ændrer et valg
+   * intet mere. Uden reglen om kl. 24 regnes dagen fra kl. 20, hold for hold. Svarer afvisningen eller null.
+   */
+  async function todayClosed(req, date) {
+    const now = clock();
+    const [{ data, error }, midnightFrom] = await Promise.all([
+      // pagination-safe: one team on one date (one row per season).
+      supabase.from("training_date_work").select("tick_date, status").eq("team_id", req.team.id).eq("tick_date", date),
+      readTrainingMidnightFrom(supabase),
+    ]);
+    if (error) throw new Error(`training day overrides date work (team ${req.team.id}): ${error.message ?? error}`);
+    const trained = { status: 409, body: { error: "train_now_locked" } };
+    if (data?.length && data.every((row) => SETTLED_STATUSES.has(row.status))) return trained;
+    const locked = await planLockRefusal(req); // først: efter midnat siger den, at gårsdagen tælles op (ID-37)
+    if (locked) return locked;
+    return isTrainingDateDue({ tickDate: date, today: copenhagenDateString(now), hour: copenhagenHour(now), midnightFrom }) ? trained : null;
+  }
+
+  /** Skriver rækkerne. Uden kolonnerne fra #9173 gemmes kun et valg, der intet mister ved det; ellers en fejl. */
+  async function writeRows(rows) {
+    const save = (list) => supabase.from(DAY_OVERRIDE_TABLE).upsert(list, { onConflict: "team_id,rider_id,override_date" });
+    let { error } = await save(rows);
+    if (isMissingColumn(error) && rows.every((row) => row.session !== LEVEL_ONLY_SESSION && row.effort == null && row.training_before_rest == null)) {
+      ({ error } = await save(rows.map(({ effort: _effort, training_before_rest: _training, ...row }) => row)));
+    }
+    if (error) throw new Error(error.message);
+  }
+
+  async function deleteRows(teamId, date, riderIds) {
+    const { error } = await supabase.from(DAY_OVERRIDE_TABLE).delete().eq("team_id", teamId).eq("override_date", date).in("rider_id", riderIds);
+    if (error) throw new Error(error.message);
+  }
+
+  /**
+   * #9173 ID-39: ændrer valgene for i dag og spørger lige før og lige efter, om dagen er lukket. Blev
+   * den trænet imens, sættes valgene fra før tilbage, og trykket afvises, så "Gemt" aldrig står over
+   * en dag, der blev trænet uden valget. Svarer afvisningen eller null.
+   */
+  async function changeToday(req, { date, riderIds, before, change }) {
+    const closed = await todayClosed(req, date);
+    if (closed) return closed;
+    await change();
+    const late = await todayClosed(req, date);
+    if (!late) return null;
+    const had = riderIds.filter((id) => before.has(id));
+    const added = riderIds.filter((id) => !before.has(id));
+    if (had.length) await writeRows(had.map((id) => overrideRow({ teamId: req.team.id, riderId: id, date, override: before.get(id), at: clock().toISOString() })));
+    if (added.length) await deleteRows(req.team.id, date, added);
+    return late;
+  }
+
+  /** Rytternes valg for i dag, før trykket. */
+  async function choicesToday(teamId, date, riderIds) {
+    const wanted = new Set(riderIds);
+    return new Map([...await loadDateOverrides({ supabase, teamId, tickDate: date })].filter(([id]) => wanted.has(id)));
+  }
 
   async function ownRiderIds(teamId) {
     // pagination-safe: one team roster (senior + academy), far below the 1000-row cap.
@@ -379,7 +556,8 @@ export function createDayOverrideRouter({
     }
   });
 
-  // PUT body { riderIds?: string[], groupId?: string, date: "YYYY-MM-DD", session }
+  // PUT body { riderIds?: string[], groupId?: string, date: "YYYY-MM-DD", session }, og for i dag også
+  // { session, effort } eller { levelOnly: true, effort } (#9173, nextChoice).
   router.put("/", requireAuth, writeLimiter, saveGuard, async (req, res) => {
     if (!req.team) return res.status(400).json({ error: "No team found" });
     try {
@@ -390,22 +568,33 @@ export function createDayOverrideRouter({
       if (isV3OnlySession(parsed.session) && !(await isTrainingCatalogV3EnabledForViewer(supabase, () => isViewerBetaTester(req)))) {
         return res.status(400).json({ error: "invalid_session" });
       }
+      const isToday = parsed.date === now;
+      // Indsatsen følger sin egen kontakt (#7947). Slukket: passet på sit eget niveau, og kun indsats afvises.
+      const effortWrite = isToday ? await effortForWrite(supabase, req.body?.effort) : { ok: true };
+      const { effort } = effortWrite;
+      if (!effortWrite.ok || (parsed.levelOnly && !effort)) return res.status(400).json({ error: "invalid_effort" });
       const target = await targets(req, parsed);
       if (!target.ok) return res.status(target.status).json({ error: target.reason });
-      // DO-10: et valg truffet, mens grænsen synligt har erstattet dagen, går forud for grænsen.
-      // Kun i morgen kan have en markering (dagens prognose er morgendagens start); længere ude: aldrig.
+      // DO-10: et valg truffet, mens grænsen synligt har erstattet dagen, går forud for grænsen. I
+      // morgen viser dagsvælgeren markeringen, i dag viser I dag den på et valg, grænsen har taget
+      // (#9173, ID-30 og ID-31); et nyt valg samme dag går stadig forud (ID-32). Længere ude: aldrig.
+      const before = isToday ? await choicesToday(req.team.id, now, target.ids) : new Map();
+      const limited = [...before.values()].some((o) => !o.beatsRule) ? await fatigueRuleToday(req) : new Set();
       const marks = parsed.date === addDaysYmd(now, 1) ? await fatigueRuleAhead(req) : new Map();
+      const beatsRule = (riderId) => marks?.has(riderId) === true
+        || (before.has(riderId) && (before.get(riderId).beatsRule || limited.has(riderId)));
       await deleteExpiredOverrides({ supabase, teamId: req.team.id, today: now });
       const at = clock().toISOString();
-      const rows = target.ids.map((riderId) => ({
-        team_id: req.team.id, rider_id: riderId, override_date: parsed.date, session: parsed.session,
-        beats_fatigue_rule: marks?.has(riderId) === true, updated_at: at,
+      const saved = target.ids.map((riderId) => ({
+        riderId, override: { ...nextChoice({ ...parsed, effort, before: before.get(riderId) }), beatsRule: beatsRule(riderId) },
       }));
-      const { error } = await supabase.from(DAY_OVERRIDE_TABLE).upsert(rows, { onConflict: "team_id,rider_id,override_date" });
-      if (error) throw new Error(error.message);
+      const save = () => writeRows(saved.map((row) => overrideRow({ teamId: req.team.id, date: parsed.date, at, ...row })));
+      const refused = isToday ? await changeToday(req, { date: now, riderIds: target.ids, before, change: save }) : await save();
+      if (refused) return res.status(refused.status).json(refused.body);
       res.json({
         ok: true, date: parsed.date, session: parsed.session, riderIds: target.ids,
-        beatsRuleRiderIds: rows.filter((row) => row.beats_fatigue_rule).map((row) => row.rider_id),
+        beatsRuleRiderIds: saved.filter((row) => row.override.beatsRule).map((row) => row.riderId),
+        overrides: saved.map((row) => ({ riderId: row.riderId, date: parsed.date, ...plainOverride(row.override) })),
       });
     } catch (err) {
       captureExceptionFn(err);
@@ -423,9 +612,11 @@ export function createDayOverrideRouter({
       if (!parsed.ok) return res.status(parsed.status).json({ error: parsed.reason });
       const target = await targets(req, parsed);
       if (!target.ok) return res.status(target.status).json({ error: target.reason });
-      const { error } = await supabase.from(DAY_OVERRIDE_TABLE).delete()
-        .eq("team_id", req.team.id).eq("override_date", parsed.date).in("rider_id", target.ids);
-      if (error) throw new Error(error.message);
+      const remove = () => deleteRows(req.team.id, parsed.date, target.ids);
+      const refused = parsed.date === now
+        ? await changeToday(req, { date: now, riderIds: target.ids, before: await choicesToday(req.team.id, now, target.ids), change: remove })
+        : await remove();
+      if (refused) return res.status(refused.status).json(refused.body);
       await deleteExpiredOverrides({ supabase, teamId: req.team.id, today: now });
       res.json({ ok: true, date: parsed.date, riderIds: target.ids });
     } catch (err) {

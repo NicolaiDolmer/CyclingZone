@@ -4,6 +4,82 @@
 // og afgør movement + highlights. seasonRecapCopy.js (samme mappe) ejer TONE/TEKST-
 // nøgler ud fra movement; DENNE fil ejer DATAEN movement/highlights bygges af — samme
 // adskillelse som seasonHonours.js (data) vs. dets forbrugere (tekst i komponenten).
+import { divisionLabel } from "./divisionLabel.ts";
+
+/** @param {{division?:number|null, league_division_id?:number|null}|null|undefined} row */
+export function finishedGroupKey(row) {
+  return row?.league_division_id == null ? `tier:${row?.division}` : `pool:${row.league_division_id}`;
+}
+
+/**
+ * #9957 · Holdene i samme gruppe som ét hold i DEN sæson, rækkerne er fra
+ * (season_standings, aldrig holdets nuværende pulje efter op-/nedrykning).
+ * Samme nøgle som rangen beregnes på: puljen, ellers divisionen. AI-hold tæller
+ * med, for de indgår også i rank_in_division.
+ *
+ * @param {Array<{division?:number|null, league_division_id?:number|null, rank_in_division?:number|null}>} rows
+ * @param {{division?:number|null, league_division_id?:number|null}} own
+ */
+export function finishedGroupRows(rows, own) {
+  const key = finishedGroupKey(own);
+  return (rows || []).filter((row) => finishedGroupKey(row) === key);
+}
+
+/**
+ * #9957 · Antal hold i gruppen, eller null når det ikke kendes. I de ældste sæsoner
+ * er mange AI-holds rækker slettet, mens rangen stadig er fra den fulde gruppe.
+ * Rangene i en gruppe er 1..N uden huller, så en rang over antallet af rækker
+ * betyder, at der mangler rækker, og at antallet ville være forkert.
+ *
+ * @param {Array<{division?:number|null, league_division_id?:number|null, rank_in_division?:number|null}>} rows
+ * @param {{division?:number|null, league_division_id?:number|null}} own
+ * @returns {number|null}
+ */
+export function finishedGroupSize(rows, own) {
+  const group = finishedGroupRows(rows, own);
+  const lowestRank = group.reduce((max, row) => Math.max(max, row.rank_in_division ?? 0), 0);
+  return group.length > 0 && lowestRank <= group.length ? group.length : null;
+}
+
+/**
+ * #9957 · Gruppens navn til "i Division {division}": "2 A" ud fra puljens label.
+ * Uden label bruges divisionsnummeret.
+ *
+ * @param {{division?:number|null, pool?:{label?:string|null}|null}} row  stillingsrækken
+ *   med puljens label (league_divisions.label)
+ * @returns {string}
+ */
+export function finishedGroupName(row) {
+  return divisionLabel(row.pool?.label)?.replace(/^Division\s+/, "") || String(row.division);
+}
+
+/**
+ * #9461 · Holdenes pointkurver: ét punkt pr. løb holdet har resultater i, med
+ * løbets navn og pointene lagt sammen til og med løbet. Kommende løb, ungdomsløb og
+ * andre puljers løb har ingen nøgle for holdet og giver derfor intet punkt.
+ * Punkterne følger races.scheduled_for (første etapes start). Kalenderens date_text
+ * er datoen i virkelighedens kalender og siger intet om rækkefølgen i spillet (#3197).
+ *
+ * @param {Array<{id: string, name: string, scheduled_for?: string|null}>} races
+ * @param {Record<string, Record<string, number|string>>} teamRacePoints  {race_id: {team_id: point}}
+ * @returns {Record<string, Array<{name: string, total: number}>>}
+ */
+export function buildTeamPointSeries(races, teamRacePoints) {
+  const series = {};
+  const startMs = (race) => Date.parse(race.scheduled_for ?? "") || Infinity;
+  const inRaceOrder = [...(races || [])].sort((a, b) => {
+    const [first, second] = [startMs(a), startMs(b)];
+    return first === second ? 0 : first - second;
+  });
+  for (const race of inRaceOrder) {
+    for (const [teamId, points] of Object.entries(teamRacePoints?.[race.id] || {})) {
+      const own = (series[teamId] ||= []);
+      const before = own.length ? own[own.length - 1].total : 0;
+      own.push({ name: race.name, total: before + (Number(points) || 0) });
+    }
+  }
+  return series;
+}
 
 /**
  * Op-/nedrykning som FAKTISK skete for et hold: sammenligner den division holdet
@@ -100,12 +176,12 @@ export function isBoardVerdictShowable(v) {
  *
  * @param {object} p
  * @param {number|null} [p.rank]
- * @param {number} [p.points]
- * @param {number} [p.stageWins]
+ * @param {number|null} [p.points]
+ * @param {number|null} [p.stageWins]
  * @param {number} [p.prizeWon]
  * @param {number} [p.classicWins]  #5390 · vises KUN som en 5. tile når > 0
  *   (TASTE P11, docs/design/TASTE.md: intet tal for noget der ikke findes).
- * @returns {Array<{key:"rank"|"points"|"stageWins"|"prize"|"classicWins", value:*}>}
+ * @returns {Array<{key:"rank"|"points"|"stageWins"|"prize"|"classicWins", value:number|null}>}
  */
 export function buildRecapStatKeys({ rank = null, points = 0, stageWins = 0, prizeWon = 0, classicWins = 0 } = {}) {
   const keys = [

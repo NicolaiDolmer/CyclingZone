@@ -14,7 +14,7 @@ async function prepareSignupOverflow({ supabase, division, now, ordinaryPoolIds 
     throw new Error("Cannot prepare an overflow calendar without an ordinary pool and active season");
   }
   const ordinaryRaces = await fetchAllRows(() => supabase.from("races")
-    .select("id, name, league_division_id, pool_race_id, race_class, race_type, stages, stages_completed, status, edition_year").eq("season_id", season.id)
+    .select("id, name, league_division_id, pool_race_id, race_class, race_type, stages, stages_completed, status, edition_year, game_day_start").eq("season_id", season.id)
     .in("league_division_id", ordinaryPoolIds).order("id"));
   const poolByRace = new Map(ordinaryRaces.map(({ id, league_division_id }) => [id, league_division_id]));
   const stages = await fetchAllRowsChunkedIn([...poolByRace.keys()], (ids) => supabase.from("race_stage_schedule")

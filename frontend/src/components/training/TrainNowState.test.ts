@@ -67,6 +67,18 @@ test("note: server refusals map to short lines, unknown errors to a retry line",
   assert.deepEqual(trainNowNoteKeys(available, null, "train_now_failed"), ["trainNow.error"]);
 });
 
+test("#9704: while the season cutover runs, the note says training is back soon, and nothing asks to press", () => {
+  const opening = parseTrainNowStatus({ enabled: true, available: false, reason: "season_opening", openingSeason: 7, instant: true });
+  assert.equal(opening.openingSeason, 7);
+  assert.deepEqual(trainNowNoteKeys(opening, null, null), ["trainNow.seasonOpening"]);
+  // Also with the explanation hidden: this is a state, not help text.
+  assert.deepEqual(trainNowNoteKeys(opening, null, null, false, false), ["trainNow.seasonOpening"]);
+  assert.equal(trainNowNeedsConfirm(opening), false);
+  // A normal answer carries no season, and a malformed one is ignored.
+  assert.equal("openingSeason" in parseTrainNowStatus({ enabled: true, available: true }), false);
+  assert.equal("openingSeason" in parseTrainNowStatus({ enabled: true, openingSeason: "7" }), false);
+});
+
 test("#6139: the helper names today's race when there is one", () => {
   const withRace = { ...available, todayRaces: [{ id: "r1", name: "Tour A" }, { id: "r2", name: null }] };
   assert.deepEqual(trainNowNoteKeys(withRace, null, null), ["trainNow.helperRace"]);

@@ -198,6 +198,21 @@ test("#5259: isValidFlagStage accepterer praecis de tre stadier", () => {
   assert.equal(isValidFlagStage(true), false);
 });
 
+test("#9465: trinnet admin gælder kun phone_nav_9465", async () => {
+  const { adminFlagView } = await import("./adminFlagView6181.js");
+  assert.equal(isValidFlagStage("admin", "phone_nav_9465"), true);
+  assert.equal(isValidFlagStage("admin", "stage_page_v2"), false);
+  assert.equal(isValidFlagStage("admin"), false);
+  const view = adminFlagView(findStageFlag("phone_nav_9465"), { value: "admin" });
+  assert.equal(view.stage, "admin");
+  assert.equal(view.unknown_value, false);
+  assert.deepEqual(view.offered_stages, ["off", "admin", "beta", "on"]);
+  const other = adminFlagView(findStageFlag("stage_page_v2"), { value: "admin" });
+  assert.equal(other.stage, "off");
+  assert.equal(other.unknown_value, true);
+  assert.deepEqual(other.offered_stages, ["off", "beta", "on"]);
+});
+
 test("#5259: findStageFlag slaar op paa noegle", () => {
   assert.equal(findStageFlag("board_mandate_model_enabled").area, "board");
   assert.equal(findStageFlag("findes_ikke"), null);

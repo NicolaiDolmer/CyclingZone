@@ -21,8 +21,8 @@ const INTENSITY = {
 };
 
 export const PREVIEW_TRAINING_PROGRAMS = [
-  {"key":"sprinter","name":{"en":"Sprinter","da":"Sprinter"},"tagline":{"en":"Sprint twice a week with easy days in between, so the finish stays fast.","da":"Sprint to gange om ugen med rolige dage imellem, så afslutningen forbliver hurtig."},"targetTypes":["sprinter"],"audience":null,"days":{"mon":"sprint","tue":"endurance","wed":"echelon_drills","thu":"recovery","fri":"sprint","sat":"endurance","sun":"rest"}},
-  {"key":"hill_climber","name":{"en":"Hill climber","da":"Bjergrytter"},"tagline":{"en":"Climbing intervals three times a week for riders who win uphill.","da":"Klatreintervaller tre gange om ugen til ryttere der vinder op ad bakke."},"targetTypes":["climber"],"audience":null,"days":{"mon":"vo2max","tue":"vo2max_climb","wed":"recovery","thu":"vo2max","fri":"vo2max_climb","sat":"endurance","sun":"rest"}},
+  {"key":"sprinter","name":{"en":"Sprinter","da":"Sprinter"},"tagline":{"en":"Sprint twice a week and echelon drills once, so the finish stays fast.","da":"Sprint to gange og vifteøvelser én gang om ugen, så afslutningen forbliver hurtig."},"targetTypes":["sprinter"],"audience":null,"days":{"mon":"sprint","tue":"endurance","wed":"echelon_drills","thu":"recovery","fri":"sprint","sat":"endurance","sun":"rest"}},
+  {"key":"hill_climber","name":{"en":"Hill climber","da":"Bjergrytter"},"tagline":{"en":"Four interval days a week, two of them on climbs, for riders who win uphill.","da":"Fire intervaldage om ugen, to af dem på stigninger, til ryttere der vinder op ad bakke."},"targetTypes":["climber"],"audience":null,"days":{"mon":"vo2max","tue":"vo2max_climb","wed":"recovery","thu":"vo2max","fri":"vo2max_climb","sat":"endurance","sun":"rest"}},
   {"key":"cobbles_rider","name":{"en":"Cobbles rider","da":"Brostensrytter"},"tagline":{"en":"Three technique days, two long rides and one hard day on the cobbles.","da":"Tre teknikdage, to lange ture og én hård dag på brostenene."},"targetTypes":["brostensrytter"],"audience":null,"days":{"mon":"technique","tue":"endurance","wed":"technique","thu":"endurance","fri":"technique","sat":"cobbled_sectors","sun":"rest"}},
   {"key":"gc_rider","name":{"en":"GC rider","da":"GC-rytter"},"tagline":{"en":"Intervals, threshold and climbing for riders who have to last three weeks.","da":"Intervaller, tærskel og klatring til ryttere der skal holde i tre uger."},"targetTypes":["gc"],"audience":null,"days":{"mon":"vo2max","tue":"threshold","wed":"vo2max_climb","thu":"recovery","fri":"vo2max","sat":"endurance","sun":"rest"}},
   {"key":"all_rounder","name":{"en":"All-rounder","da":"Rouleur"},"tagline":{"en":"Tempo, aero and crosswind work for the rider who does a bit of everything.","da":"Tempo, aero og sidevind til rytteren der kan lidt af det hele."},"targetTypes":["rouleur"],"audience":null,"days":{"mon":"tempo","tue":"aero","wed":"echelon_drills","thu":"threshold","fri":"recovery","sat":"endurance","sun":"rest"}},
@@ -71,7 +71,7 @@ function previewTrainingWeekEnabled() {
 }
 
 // #8592: "Kun denne dag" paa preview. Kontakten er on i prod, saa preview er det ogsaa; ?dayOverride=0 slukker. Valgene lever i
-// hukommelsen for preview-sessionen (Map dato -> { rytter: { session } }).
+// hukommelsen for preview-sessionen (Map dato -> { rytter: { session, effort?, trainingBeforeRest?, beatsRule? } }).
 function previewDayOverrideEnabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("dayOverride");
@@ -106,25 +106,62 @@ function previewRecent(seedTraining) {
     { date: yesterday, riderId: ids[2], session: "endurance", outcome: "trained", some: false, beatsRule: false },
   ];
 }
+// #9173: dagens valg. To ryttere har et fra start (fiktion), saa linjerne kan ses: loebet tog noget af den enes, og
+// graensen tager hele den andens, indtil der vaelges igen. Alle andre valg koerer som valgt.
+function previewChoiceRiders(seedTraining) {
+  const ids = Object.keys(seedTraining.condition ?? {});
+  const raced = ids.find((id) => seedTraining.racingToday?.[id]) ?? ids[0];
+  return { raced, limited: ids.find((id) => id !== raced) };
+}
+function previewChoicesToday(seedTraining) {
+  const today = ymdPlus(0);
+  const { raced, limited } = previewChoiceRiders(seedTraining);
+  if (!previewDayOverrides.has(today)) {
+    previewDayOverrides.set(today, limited ? { [raced]: { session: "rest" }, [limited]: { session: "threshold" } } : {});
+  }
+  return previewDayOverrides.get(today);
+}
+// Som serveren (nextChoice i backend/lib/trainingDayOverride8592.js): det, trykket ikke naevner, staar, og traeningen
+// huskes hen over Hvile.
+function nextPreviewChoice(before, body) {
+  const effort = body.effort === undefined ? before?.effort : body.effort;
+  const training = before?.session && !["rest", "recovery"].includes(before.session) ? before.session : before?.trainingBeforeRest;
+  const session = body.levelOnly ? training ?? null : body.session;
+  return { session, ...(effort ? { effort } : {}), ...(session === "rest" && training ? { trainingBeforeRest: training } : {}) };
+}
+function previewOutcomeToday(seedTraining, id, choice) {
+  const { raced, limited } = previewChoiceRiders(seedTraining);
+  const { trainingBeforeRest: _kept, ...shown } = choice;
+  if (id === raced) return { ...shown, outcome: "race", some: true };
+  if (id === limited && !choice.beatsRule) {
+    const limitSlots = Object.fromEntries(Array.from({ length: SLOTS }, (_, slot) => [slot, { session: "rest", intensity: "rest" }]));
+    return { ...shown, outcome: "fatigue_rule", some: false, limitSlots };
+  }
+  return { ...shown, outcome: "trained", some: false };
+}
 function dayOverridesMockRoute(method, body, seedTraining) {
   if (!previewDayOverrideEnabled()) {
     return method === "GET" ? { status: 200, body: { enabled: false, overrides: [] } } : { status: 409, body: { error: "feature_disabled" } };
   }
   const window7 = Array.from({ length: 7 }, (_, i) => ymdPlus(i + 1));
+  const today = ymdPlus(0);
+  previewChoicesToday(seedTraining);
   if (method === "GET") {
     const overrides = [...previewDayOverrides].flatMap(([date, map]) => Object.entries(map).map(([riderId, o]) => ({ riderId, date, ...o })));
-    return { status: 200, body: { enabled: true, today: ymdPlus(0), window: window7, overrides, recent: previewRecent(seedTraining) } };
+    return { status: 200, body: { enabled: true, today, window: window7, overrides, recent: previewRecent(seedTraining) } };
   }
-  if (!window7.includes(body?.date)) return { status: 400, body: { error: "invalid_date" } };
+  if (![today, ...window7].includes(body?.date)) return { status: 400, body: { error: "invalid_date" } };
   const ids = Array.isArray(body?.riderIds) ? body.riderIds : [];
   const map = { ...(previewDayOverrides.get(body.date) ?? {}) };
   const marks = body.date === ymdPlus(1) ? previewRuleMarks(seedTraining) : {}; // DO-10: som serveren, kun i morgen
+  const beatsLimit = (id) => !!marks[id] || (body.date === today && id === previewChoiceRiders(seedTraining).limited); // valget er nyere end graensen
   for (const id of ids) {
-    if (method === "PUT") map[id] = { session: body.session, ...(marks[id] ? { beatsRule: true } : {}) };
+    if (method === "PUT") map[id] = { ...nextPreviewChoice(map[id], body), ...(beatsLimit(id) ? { beatsRule: true } : {}) };
     else delete map[id];
   }
   previewDayOverrides.set(body.date, map);
-  return { status: 200, body: { ok: true, date: body.date, riderIds: ids } };
+  const overrides = method === "PUT" ? ids.map((riderId) => ({ riderId, date: body.date, ...map[riderId] })) : undefined;
+  return { status: 200, body: { ok: true, date: body.date, riderIds: ids, ...(overrides ? { overrides } : {}) } };
 }
 
 // #8580: i dag + 7 dage. Loebene frem er preview-fiktion; dag 6 har ingen fuld akse endnu.
@@ -221,6 +258,13 @@ function seedWeekBlocks(seedTraining, riderIds) {
   planKinds[riderIds[0]] = { planKind: "week", rotation: null };
 }
 
+// #9173: planen skal med i sidens foerste /api/training/me som i prod, ellers tror I dag, at rytteren er uden program.
+export function seedPreviewWeekBlocks(seedTraining) {
+  if (!previewTrainingCellsEnabled() || !previewWeekBlocksEnabled()) return;
+  seedTraining.riderWeekPlans ??= {};
+  seedWeekBlocks(seedTraining, Object.keys(seedTraining.condition ?? {}));
+}
+
 function rotationWrite(body, seedTraining) {
   const riderId = body?.riderId;
   if (typeof riderId !== "string" || !(riderId in (seedTraining.condition ?? {}))) return { status: 400, body: { error: "invalid_rider" } };
@@ -272,6 +316,7 @@ const TODAY_WEEKDAY = () => WEEKDAYS[(new Date().getDay() + 6) % 7];
 function previewForecast(seedTraining) {
   const riders = {};
   const ids = Object.keys(seedTraining.condition ?? {});
+  const choices = previewDayOverrideEnabled() ? previewChoicesToday(seedTraining) : {}; // #9173
   ids.forEach((id) => {
     const days = seedTraining.riderWeekPlans?.[id] ?? previewSeed();
     const entry = days[TODAY_WEEKDAY()] ?? { session: "endurance" };
@@ -284,19 +329,16 @@ function previewForecast(seedTraining) {
     // en skadet rytters plan, er en produktfejl med egen opfoelgning (se previewFixtureRules.test.ts).
     const injured = injuredSlotsToday(seedTraining.condition[id], new Date(), SLOTS);
     const raceSlots = seedTraining.racingToday?.[id] && !injured.includes(2) ? [2] : [];
+    const outcome = choices[id] ? previewOutcomeToday(seedTraining, id, choices[id]) : null;
     let fatigue = Number(seedTraining.condition[id]?.fatigue ?? 40);
     for (let slot = 0; slot < SLOTS; slot += 1) {
-      const session = raceSlots.includes(slot) ? "race" : injured.includes(slot) ? "rest" : (entry.slots?.[slot] ?? entry.session);
-      fatigue += PREVIEW_LOAD[session === "race" ? "race" : INTENSITY[session]] ?? 0;
+      const session = raceSlots.includes(slot) ? "race" : injured.includes(slot) ? "rest" : outcome?.limitSlots ? "rest" : (choices[id]?.session ?? entry.slots?.[slot] ?? entry.session);
+      const own = session === "race" ? "race" : INTENSITY[session];
+      fatigue += PREVIEW_LOAD[["easy", "normal", "hard"].includes(own) ? choices[id]?.effort ?? own : own] ?? 0;
     }
     fatigue = Math.max(0, Math.min(100, Math.round(fatigue)));
-    riders[id] = { fatigue, band: fatigue >= 70 ? "risk" : fatigue > 60 ? "warn" : "ok", raceSlots };
+    riders[id] = { fatigue, band: fatigue >= 70 ? "risk" : fatigue > 60 ? "warn" : "ok", raceSlots, ...(outcome ? { dateOverride: outcome } : {}) };
   });
-  // #8819 fund 1: dagens valg med udfald paa preview (fiktion), saa linjerne over I dag kan ses.
-  if (previewDayOverrideEnabled() && ids.length >= 2) {
-    riders[ids[0]].dateOverride = { session: "rest", outcome: "race", some: true };
-    riders[ids[1]].dateOverride = { session: "threshold", outcome: "fatigue_rule", some: false };
-  }
   return { available: true, settled: false, riders };
 }
 

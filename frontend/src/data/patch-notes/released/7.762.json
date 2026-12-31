@@ -1,0 +1,24 @@
+{
+  "version": "7.762",
+  "date": "2026-12-28",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "New groups train from day one",
+        "body": "If your team joins a brand new group during a season, your riders now train from the day the group is created, even before its first race. Press Train now, or the game trains them at midnight."
+      },
+      "da": {
+        "title": "Nye grupper træner fra første dag",
+        "body": "Kommer dit hold i en helt ny gruppe midt i en sæson, træner dine ryttere nu fra den dag, gruppen bliver oprettet, også før dens første løb. Tryk på Træn nu, ellers træner spillet dem kl. 24."
+      },
+      "refs": [
+        9727
+      ]
+    }
+  ]
+}

@@ -374,6 +374,8 @@ export interface V6SplitLine {
   firstId: string | null;
   precise: boolean;
   myGap: { gapS: number; inFront: boolean } | null;
+  /** Gruppen, din bedste kørte i, da punktet blev passeret. */
+  myGroupId: string | null;
 }
 
 export function isSplitTimeLine(line: { kind: string }): line is V6SplitLine {
@@ -384,13 +386,13 @@ export function isSplitTimeLine(line: { kind: string }): line is V6SplitLine {
  * Din bedste rytter ved ét punkt er den, der lå bedst lige dér (et tal linjen selv viser), aldrig
  * den der ender bedst: ellers ville navnet afsløre slutresultatet. Lige gode: laveste id (neutral orden).
  */
-function bestOwnAt(checkpoint: Parameters<typeof checkpointGapForRider>[0], mine: ReadonlySet<string>): { id: string; gapS: number; inFront: boolean } | null {
-  let best: { id: string; gapS: number; inFront: boolean } | null = null;
+function bestOwnAt(checkpoint: Parameters<typeof checkpointGapForRider>[0], mine: ReadonlySet<string>): { id: string; gapS: number; inFront: boolean; groupId: string } | null {
+  let best: { id: string; gapS: number; inFront: boolean; groupId: string } | null = null;
   for (const id of [...mine].sort()) {
     const g = checkpointGapForRider(checkpoint, id);
     if (!g) continue;
     const gapS = g.in_front ? 0 : g.gap_s;
-    if (!best || gapS < best.gapS) best = { id, gapS, inFront: g.in_front };
+    if (!best || gapS < best.gapS) best = { id, gapS, inFront: g.in_front, groupId: g.group_id };
   }
   return best;
 }
@@ -419,6 +421,7 @@ export function v6SplitLines(story: RaceStory, mine: ReadonlySet<string>): V6Spl
       firstId: row.firstId,
       precise: story.precise_times,
       myGap: own ? { gapS: own.gapS, inFront: own.inFront } : null,
+      myGroupId: own?.groupId ?? null,
     });
   });
   return out;

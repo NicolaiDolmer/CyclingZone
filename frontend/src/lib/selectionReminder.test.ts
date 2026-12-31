@@ -7,6 +7,7 @@ import {
   deadlineCountdown,
   pickHeaderRace,
   hasHeaderDeadline,
+  headDeadline,
   EMPTY_SELECTION_REMINDER,
 } from "./selectionReminder.ts";
 
@@ -138,4 +139,16 @@ test("hasHeaderDeadline: kun naar paamindelsen er aktiv og har loeb", () => {
   assert.equal(hasHeaderDeadline({ ...EMPTY_SELECTION_REMINDER, tone: "warning", races: [] }), false);
   assert.equal(hasHeaderDeadline({ ...EMPTY_SELECTION_REMINDER, enabled: false, tone: "warning", races: [{ id: "r", name: "r", deadline_at: "x", hours_until: 1, entry_count: 1, target_size: 8, tone: "warning" }] }), false);
   assert.equal(hasHeaderDeadline({ ...EMPTY_SELECTION_REMINDER, tone: "warning", races: [{ id: "r", name: "r", deadline_at: "x", hours_until: 1, entry_count: 1, target_size: 8, tone: "warning" }] }), true);
+});
+
+test("#8339 headDeadline: gul under 24 timer, neutral over, roed fra serveren", () => {
+  const reminder = (races: Array<{ hours_until: number; tone?: "warning" | "urgent" }>, tone: "warning" | "urgent" = "warning") =>
+    normalizeSelectionReminder({ enabled: true, tone, count: races.length, races: races.map((r, i) => ({ ...RACE, id: `r${i}`, ...r })) });
+  assert.equal(headDeadline(EMPTY_SELECTION_REMINDER), null);
+  assert.equal(headDeadline(null), null);
+  assert.deepEqual(headDeadline(reminder([{ hours_until: 30 }])), { hours: 30, tone: "none" });
+  assert.deepEqual(headDeadline(reminder([{ hours_until: 24 }])), { hours: 24, tone: "none" });
+  assert.deepEqual(headDeadline(reminder([{ hours_until: 30 }, { hours_until: 23.5 }])), { hours: 23.5, tone: "warning" });
+  // Roed tone: fristen for det loeb, holdet ikke stiller op i, ikke det foerste gule.
+  assert.deepEqual(headDeadline(reminder([{ hours_until: 4 }, { hours_until: 8, tone: "urgent" }], "urgent")), { hours: 8, tone: "urgent" });
 });

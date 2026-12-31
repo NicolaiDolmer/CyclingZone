@@ -371,6 +371,11 @@ test('#6504: before auto-migrate creates the RPC nobody is departed; other error
 // honours the filters they use; only the writers (register/runDay) are injected.
 function memoryClient(db) {
   return {
+    // #9704: without db.cutover the migration is not applied, and everything behaves as before.
+    async rpc(name) {
+      if (name === 'training_cutover_state' && db.cutover) return { data: { supported: true, ...db.cutover }, error: null };
+      return { data: null, error: { code: 'PGRST202', message: 'function not found' } };
+    },
     from(table) {
       const filters = [], orders = [];
       let limitTo = null;

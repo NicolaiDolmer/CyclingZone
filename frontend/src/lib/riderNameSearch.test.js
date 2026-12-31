@@ -120,3 +120,51 @@ test("#5941 (Codex): ikke-ASCII-bogstaver er en del af ordet (ß, kyrillisk)", (
   assert.equal(riderNameMatches("Иван Петров", "етров"), false);
   assert.equal(riderNameMatches("Иван Петров", "Пет"), true);
 });
+
+// #6782/#8746: de samme navne prøves i frontend og backend, så de to søgninger ikke skrider fra hinanden.
+// Hvert mønster køres, som Postgres gør det: \m er starten af et ord, og store/små bogstaver er ens.
+const SEARCH_CASES = [
+  // [navn i databasen, det spilleren skriver, findes?]
+  ["Lopez", "L\u00f3pez", true],
+  ["L\u00f3pez", "Lopez", true],
+  ["L\u00f3pez", "L\u00f3pez", true],
+  ["L\u00f3pez", "Lo\u0301pez", true], // o + løs accent, som en Mac kan sende
+  ["Kj\u00e6r", "Kjaer", true],
+  ["Kj\u00e6r", "Kj\u00e6r", true],
+  ["Kjaer", "Kj\u00e6r", true],
+  ["S\u00e6ther", "saeth", true],
+  ["Michael", "michael", true],
+  ["Michal", "michael", false],
+  ["Sigur\u00f0ur", "sigurdur", true],
+  ["Rare\u0219", "rares", true],
+  ["\u0218tefan", "stefan", true],
+  ["\u021a\u0103ranu", "taranu", true],
+  ["\u0136irsis", "kirsis", true],
+  ["\u0141ukasz", "lukasz", true],
+  ["Kocjan\u010di\u010d", "KOCJANCIC", true],
+  ["\u03a0\u03b1\u03c0\u03b1\u03b4\u03cc\u03c0\u03bf\u03c5\u03bb\u03bf\u03c2", "\u03c0\u03b1\u03c0\u03b1\u03b4\u03bf\u03c0", true],
+  ["\u03a0\u03b1\u03c0\u03b1\u03b4\u03cc\u03c0\u03bf\u03c5\u03bb\u03bf\u03c2", "\u03c0\u03b1\u03c0\u03b1\u03b4\u03cc\u03c0", true],
+  ["De Jong", "ong", false],
+];
+
+function serverFinds(name, q) {
+  const words = applyNameSearch(mockQuery(), q)._calls;
+  return words.length > 0 && words.every((or) => {
+    const patterns = or.split(",").filter((part) => part.startsWith("lastname.imatch.")).map((part) => part.slice("lastname.imatch.".length));
+    return patterns.some((p) => new RegExp(p.replace(/^\\m/, "(?<![\\p{L}\\p{N}])"), "iu").test(name));
+  });
+}
+
+for (const [name, q, found] of SEARCH_CASES) {
+  test(`#6782: "${q}" ${found ? "finder" : "finder ikke"} "${name}", både på siden og i databasen`, () => {
+    assert.equal(serverFinds(name, q), found, "databasen");
+    assert.equal(riderNameMatches(name, q), found, "siden");
+  });
+}
+
+test("#6782: et ord med ae spørger også efter \u00e6, uden parenteser i filteret", () => {
+  const [or] = applyNameSearch(mockQuery(), "kjaer", { referencedTable: "riders" })._calls;
+  assert.equal(or.split(",").length, 4, "fornavn og efternavn, med ae og med \u00e6");
+  assert.ok(!/[()]/.test(or));
+  assert.equal(applyNameSearch(mockQuery(), "jonas")._calls[0].split(",").length, 2, "andre ord koster det samme som før");
+});

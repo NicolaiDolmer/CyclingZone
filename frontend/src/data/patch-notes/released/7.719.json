@@ -1,0 +1,25 @@
+{
+  "version": "7.719",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Your choice on Today counts today",
+        "body": "If a rider had his own program, your tap on Rest, Easy, Medium or Hard was saved, but he still trained the program. Now your choice counts for today, and tomorrow the program runs again. Choose Back to program in the menu on the rider's row to undo it."
+      },
+      "da": {
+        "title": "Dit valg på I dag gælder i dag",
+        "body": "Havde en rytter sit eget program, blev dit tryk på Hvile, Let, Mellem eller Hård gemt, men han trænede programmet alligevel. Nu gælder dit valg i dag, og i morgen kører programmet igen. Vælg Tilbage til programmet i menuen på rytterens række for at fortryde."
+      },
+      "refs": [
+        9173,
+        8026
+      ]
+    }
+  ]
+}

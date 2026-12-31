@@ -472,3 +472,10 @@ export function buildSaveError(body, races, riders) {
   }
   return { code, raceId, raceName, params: {} };
 }
+
+// Race-gruppe-header-tint: monument/GT skiller sig ud, samme signal som SeasonView's bandClasses.
+export function raceGroupTint(race) {
+  if (race.raceClass === "Monuments") return "bg-cz-accent/10 text-cz-accent-t";
+  if (race.raceClass === "TourFrance" || race.raceClass === "GiroVuelta") return "bg-cz-sidebar text-cz-sidebar-1";
+  return "text-cz-2";
+}

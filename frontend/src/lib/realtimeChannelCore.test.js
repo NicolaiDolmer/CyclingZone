@@ -5,6 +5,7 @@ import { isJwt, currentRealtimeToken, subscribeAuthedChannelWith } from "./realt
 
 // Fake Supabase-klient. Registrerer hvad realtime faktisk fik at vide, så
 // testene kan holde fast i at api-nøglen ALDRIG når frem som access_token.
+/** @param {{ session?: { access_token: string } | null }} [options] */
 function makeClient({ session = null } = {}) {
   const calls = { setAuth: [], channels: [], subscribed: [], removed: [], unsubscribed: 0 };
   let authListener = null;
@@ -21,12 +22,13 @@ function makeClient({ session = null } = {}) {
     realtime: {
       setAuth: async (token) => { calls.setAuth.push(token); },
     },
-    channel(name) {
+    channel(name, options) {
       const ch = {
         name,
+        options,
         handlers: [],
         on(...args) { ch.handlers.push(args); return ch; },
-        subscribe() { calls.subscribed.push(name); return ch; },
+        subscribe(callback) { ch.status = callback; calls.subscribed.push(name); return ch; },
       };
       calls.channels.push(ch);
       return ch;
@@ -41,6 +43,29 @@ function makeClient({ session = null } = {}) {
 
 const JWT = "aaa.bbb.ccc";
 const PUBLISHABLE_KEY = "sb_publishable_C83bkExample";
+
+test("Postgres readiness waits for server confirmation on join and rejoin", async () => {
+  const client = makeClient({ session: { access_token: JWT } });
+  let confirmed = 0;
+  const unavailable = /** @type {string[]} */ ([]);
+  const teardown = subscribeAuthedChannelWith(client, "auction", ch => ch, () => { confirmed += 1; }, status => unavailable.push(status));
+  await teardown.armed;
+  const [ch] = client.calls.channels;
+  assert.equal(confirmed, 0);
+  assert.deepEqual(ch.options, { config: { postgres_changes_options: { wait: true } } });
+  ch.status("TIMED_OUT");
+  assert.equal(confirmed, 0);
+  ch.status("SUBSCRIBED");
+  ch.status("CHANNEL_ERROR");
+  ch.status("SUBSCRIBED");
+  assert.equal(confirmed, 2);
+  client.emitAuth("SIGNED_OUT");
+  ch.status("SUBSCRIBED");
+  ch.status("CHANNEL_ERROR");
+  teardown();
+  assert.equal(confirmed, 2);
+  assert.deepEqual(unavailable, ["TIMED_OUT", "CHANNEL_ERROR", "SIGNED_OUT"]);
+});
 
 test("#4010 isJwt afviser den opake publishable key", () => {
   assert.equal(isJwt(JWT), true);

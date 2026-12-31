@@ -46,7 +46,7 @@ export default function RiderSwitcherBar({ prevRider, nextRider, teamId, teamNam
   // lækkert ud i toppen"); hero'en viser kun sin holdnavn-linje når switcheren
   // ikke renderes, så navnet aldrig står dobbelt. Guldlinjen bor på hero-KORTET.
   return (
-    <div className="sticky top-0 z-sticky -mx-4 sm:mx-0 bg-cz-elevated border-b border-cz-border sm:border sm:rounded-cz mb-4">
+    <div className="sticky top-[env(safe-area-inset-top)] z-sticky -mx-4 sm:mx-0 bg-cz-elevated border-b border-cz-border sm:border sm:rounded-cz mb-4">
       <div className="px-4 sm:px-3 py-2 flex items-center gap-3">
         {/* Forrige */}
         <button

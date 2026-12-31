@@ -117,7 +117,7 @@ test("gate-helperen giver ejer/beta-preview (isViewerBetaTester → isPeakPlanne
   assert.ok(idx !== -1, "peakPlannerEnabledFor skal findes");
   const block = apiSource.slice(idx, idx + 400);
   assert.match(block, /isViewerBetaTester/, "gaten skal udlede viewerens beta-status (admin/beta-tester)");
-  assert.match(block, /isPeakPlannerEnabled\(supabase,\s*\{\s*isBetaTester/, "gaten skal sende isBetaTester til flag-evalueringen (så 'beta'-stage virker)");
+  assert.match(block, /isPeakPlannerEnabled\(db,\s*\{\s*isBetaTester/, "gaten skal sende isBetaTester til flag-evalueringen (så 'beta'-stage virker)");
 });
 
 // ── Assistent-forslag (#2455) ────────────────────────────────────────────────
@@ -196,7 +196,7 @@ test("resolvePlannerSeason falder tilbage til activePeakSeason når intet nummer
   const idx = apiSource.indexOf("async function resolvePlannerSeason");
   assert.ok(idx !== -1, "resolvePlannerSeason skal findes");
   const block = apiSource.slice(idx, idx + 700);
-  assert.match(block, /activePeakSeason\(\)/, "uden season_number skal aktiv sæson stadig bruges (bagudkompatibelt)");
+  assert.match(block, /activePeakSeason\(db\)/, "uden season_number skal aktiv sæson stadig bruges (bagudkompatibelt)");
   assert.match(block, /\.eq\("number",\s*n\)/, "med et gyldigt nummer skal sæsonen slås op via sit spiller-vendte nummer");
 });
 
@@ -238,7 +238,7 @@ test("GET /peak-plans/board + GET /races/calendar kaster hvis availableSeasons-q
   const boardBlock = handlerBlock('router.get("/peak-plans/board"');
   assert.match(
     boardBlock,
-    /const \{ data: allSeasonsRows, error: seasonsErr \} = await supabase[\s\S]{0,200}if \(seasonsErr\) throw new Error/,
+    /const \{ data: allSeasonsRows, error: seasonsErr \} = await availableSeasonsRead;\s*if \(seasonsErr\) throw new Error/,
     "board skal kaste hvis availableSeasons-queryen fejler, ikke tavst degradere til []",
   );
   // #2861 gjorde de tre uafhængige opslag (sæson, sæson-liste, divisioner) parallelle,

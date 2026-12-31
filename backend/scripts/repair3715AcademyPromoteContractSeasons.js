@@ -51,7 +51,7 @@ import dotenv from "dotenv";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { writeFileSync, mkdirSync } from "fs";
-import { ACADEMY } from "../lib/academyFlag.js";
+import { ACADEMY } from "../lib/academyFlag.ts";
 import { CONTRACT } from "../lib/contractSeed.js";
 
 // #3620 bug-vindue for promote() (se filens header for kilder).

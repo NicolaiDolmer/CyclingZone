@@ -32,7 +32,8 @@
 
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { PageLoader } from "./ui";
+// Direkte sti (#8737): via ui/index.js kom Modal og dermed React Aria med i første indlæsning.
+import PageLoader from "./ui/PageLoader.jsx";
 import { preloadLazyChild } from "../lib/preloadLazyChild";
 
 export default function I18nReadyGate({ ns, fallback = /** @type {import("react").ReactNode} */ (null), children }) {

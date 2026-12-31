@@ -47,16 +47,6 @@
       "secondary": "+{amount} verdiend",
       "empty": "Nog geen prijzen"
     },
-    "transfer": {
-      "title": "Grootste transfer",
-      "fallback": "Transfer",
-      "empty": "Geen transfers"
-    },
-    "active": {
-      "title": "Meest actief",
-      "secondary": "{count} transfers",
-      "empty": "Geen deals"
-    },
     "stageKing": {
       "title": "Etappekoning",
       "secondary": "{count, plural, one {# etappezege} other {# etappezeges}}",
@@ -106,6 +96,7 @@
       "classicWins": "Klassiekerzeges"
     },
     "rankLine": "#{rank} van {size} in Divisie {division}",
+    "rankLineNoSize": "#{rank} in Divisie {division}",
     "movement": {
       "promoted": "Gepromoveerd",
       "relegated": "Gedegradeerd",
@@ -140,7 +131,8 @@
     "downloadCard": "Deelkaart downloaden",
     "downloading": "Voorbereiden…",
     "downloadError": "De afbeelding kon niet worden gemaakt. Probeer het opnieuw.",
-    "shareCardMeta": "Divisie {division} · #{rank} van {size}"
+    "shareCardMeta": "Divisie {division} · #{rank} van {size}",
+    "shareCardMetaNoSize": "Divisie {division} · #{rank}"
   },
   "documentary": {
     "heading": "De documentaire",

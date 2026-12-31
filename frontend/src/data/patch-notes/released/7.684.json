@@ -1,0 +1,23 @@
+{
+  "version": "7.684",
+  "date": "2026-12-22",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "area": "board",
+      "en": {
+        "title": "Last season's bonus leaves the Boardroom",
+        "body": "A board bonus you accepted last season could stay in the Boardroom after the new season began. Now you only see this season's bonus."
+      },
+      "da": {
+        "title": "Sidste sæsons bonus forsvinder fra Bestyrelseslokalet",
+        "body": "En bonus fra bestyrelsen, som du tog imod i sidste sæson, kunne blive stående i Bestyrelseslokalet efter sæsonskiftet. Nu ser du kun bonussen for denne sæson."
+      },
+      "refs": [
+        9047
+      ]
+    }
+  ]
+}

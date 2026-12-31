@@ -99,6 +99,6 @@ test("wiring: /api/training/me henter kun streaks med flaget on og sender feltet
   const here = dirname(fileURLToPath(import.meta.url));
   const src = readFileSync(resolve(here, "../routes/api.js"), "utf8").replace(/\r\n/g, "\n");
   assert.match(src, /import \{ loadFatigueStreaks \} from "\.\.\/lib\/trainingFatigueStreak\.js"/);
-  assert.match(src, /decisionCard \? loadFatigueStreaks\(supabase, \{ riderIds, seasonId: activeSeasonId \}\)/);
+  assert.match(src, /decisionCard \? loadFatigueStreaks\(db, \{ riderIds, seasonId: activeSeasonId, now \}\)/);
   assert.match(src, /\.\.\.\(fatigueStreaks \? \{ fatigueDays70: fatigueStreaks \} : \{\}\)/);
 });

@@ -43,6 +43,7 @@ import {
 } from "./boardIdentity.js";
 import {
   parseBoardGoals,
+  isExpiredSeasonBoundGoal,
   generateBoardGoals,
   buildNegotiatedGoal,
   addGoalMetadata,
@@ -78,10 +79,15 @@ export function getBoardRequestDefinition(requestType) {
   };
 }
 
+// #10017 · Et udløbet bonusmål er ikke til forhandling og skrives ikke tilbage på planen.
+function currentBoardGoals(board, context) {
+  return parseBoardGoals(board.current_goals).filter((goal) => !isExpiredSeasonBoundGoal(goal, context?.seasonNumber ?? null));
+}
+
 export function buildBoardRequestOptions({ board, context = {} } = {}) {
   if (!board) return [];
 
-  const goals = parseBoardGoals(board.current_goals);
+  const goals = currentBoardGoals(board, context);
 
   return VALID_BOARD_REQUEST_TYPES.map((requestType) => {
     const definition = getBoardRequestDefinition(requestType);
@@ -111,7 +117,7 @@ export function resolveBoardRequest({ board, requestType, team, standing, contex
     throw new Error("Invalid request_type");
   }
 
-  const goals = parseBoardGoals(board.current_goals);
+  const goals = currentBoardGoals(board, context);
   const definition = getBoardRequestDefinition(requestType);
   const availability = getBoardRequestAvailability({
     requestType,
@@ -135,6 +141,11 @@ export function resolveBoardRequest({ board, requestType, team, standing, contex
   const satisfaction = board.satisfaction ?? 50;
   const planType = board.plan_type || "1yr";
   const riderPool = Array.isArray(team?.riders) ? team.riders : [];
+  // #9950 · Årsmødet sender den afsluttede sæson med til nye mål. Bestyrelsens side
+  // sender intet og regner på den igangværende som før.
+  const meeting = /** @type {{ goalTeam?: any, goalStanding?: any }} */ (context);
+  const goalTeam = meeting.goalTeam ?? team;
+  const goalStanding = "goalStanding" in meeting ? meeting.goalStanding : standing;
   const currentGoals = goals.map((goal) => addGoalMetadata({ ...goal }));
   const goalChanges = [];
   let updatedGoals = currentGoals;
@@ -217,9 +228,9 @@ export function resolveBoardRequest({ board, requestType, team, standing, contex
     const youthTemplateGoals = generateBoardGoals({
       focus: "youth_development",
       planType,
-      team,
+      team: goalTeam,
       riders: riderPool,
-      standing,
+      standing: goalStanding,
       reputationEnabled: context.reputationEnabled === true,
     });
     const youthIdentityGoal = youthTemplateGoals.find((goal) => goal.type === "min_u25_riders");
@@ -280,9 +291,9 @@ export function resolveBoardRequest({ board, requestType, team, standing, contex
     const resultsTemplateGoals = generateBoardGoals({
       focus: "star_signing",
       planType,
-      team,
+      team: goalTeam,
       riders: riderPool,
-      standing,
+      standing: goalStanding,
       reputationEnabled: context.reputationEnabled === true,
     });
     const resultsRankingGoal = resultsTemplateGoals.find((goal) => goal.type === "top_n_finish");

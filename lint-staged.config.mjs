@@ -35,10 +35,10 @@ export default {
     // class as #639 above: auto-migrate aborts mid-file on ON_ERROR_STOP=1
     // before the schema_migrations row lands. Recipe: script header.
     `node scripts/lint-sql-insert-arity.mjs ${files.map(escape).join(" ")}`,
-    // #401 forward-guard: NEW database/2026-*.sql migrations must use idempotent
+    // #401 forward-guard: NEW database/YYYY-*.sql migrations must use idempotent
     // DDL so a re-run (recovery replay / partial re-apply / fresh rebuild from
     // the migration log) is a no-op, not an error. The script filters to
-    // 2026-*.sql basenames + respects the historical whitelist, so passing the
+    // YYYY-*.sql basenames + respects the historical whitelist, so passing the
     // staged paths is safe. Rule + recipes: docs/MIGRATIONS.md.
     `node scripts/lint-migration-idempotency.mjs ${files.map(escape).join(" ")}`,
     // #4163 forward-guard: en migration der DROPPER en kritisk constraint skal

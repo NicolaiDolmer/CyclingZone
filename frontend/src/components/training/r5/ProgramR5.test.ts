@@ -25,6 +25,9 @@ const hook = registerHooks({
     if (url.endsWith("/ui/Portal.jsx")) {
       return { format: "module", shortCircuit: true, source: "export default ({ children }) => children;" };
     }
+    if (url.endsWith("/ui/overlay/Dialog.tsx")) { // #8737: ui/Modal bygger på React Aria, der intet tegner uden DOM.
+      return { format: "module", shortCircuit: true, source: "export const WindowShell = ({ renderPanel, children }) => renderPanel({ children });" };
+    }
     if (/\.css(?:\?.*)?$/.test(url)) return { format: "module", shortCircuit: true, source: "export default {};" };
     const ext = url.match(/\.(tsx|jsx|ts|js)$/)?.[1] as "tsx" | "jsx" | "ts" | "js" | undefined;
     if (ext && url.startsWith("file:") && !url.includes("node_modules") && url.includes("/frontend/src/")) {

@@ -31,12 +31,27 @@ function salaryFromProduction(rider) {
   return Math.max(1, Math.round(base * SALARY_RATE_PRODUCTION));
 }
 
+// Er den viste løn et skøn? Ja uden gemt løn, og ja for en rytter uden hold, hvis
+// kontrakt er udløbet eller mangler et slut: ved køb får han en ny kontrakt med ny
+// løn. Samme regel som contractRanOut (backend auctionSeasonChange8875.ts) og
+// contractOnAcquirePatch. Kræver, at team_id og contract_end_season er hentet; er de
+// ikke det, eller er sæsonen ukendt, vises den gemte løn.
+/** @param {any} rider @param {number | null} [seasonNumber] */
+export function isSalaryEstimate(rider, seasonNumber = null) {
+  if (rider?.salary == null) return true;
+  if (rider.is_retired) return false; // kan ikke købes, så han får ingen ny løn
+  if (rider.team_id !== null || rider.contract_end_season === undefined) return false;
+  if (rider.contract_end_season === null) return true;
+  return Number.isFinite(seasonNumber) && Number(rider.contract_end_season) < Number(seasonNumber);
+}
+
 // #1309: frossen kontrakt-løn hvis sat; ellers estimat til VISNING af free agents.
 // Spejler backend's resolveRiderSalary i marketUtils.js. salary:0 er en gyldig
-// (gratis) kontrakt og bevares som 0.
-export function getRiderSalary(rider = {}) {
-  if (rider && rider.salary != null) return Number(rider.salary);
-  return salaryFromProduction(rider);
+// (gratis) kontrakt og bevares som 0. Sider, der viser ryttere uden hold, giver
+// sæsonens nummer med, så en udløbet kontrakt ikke viser den gamle løn.
+/** @param {any} [rider] @param {number | null} [seasonNumber] */
+export function getRiderSalary(rider = {}, seasonNumber = null) {
+  return isSalaryEstimate(rider, seasonNumber) ? salaryFromProduction(rider) : Number(rider.salary);
 }
 
 // #932 S7: projektér den SENIOR-løn en akademi-rytter ville fryses til ved en

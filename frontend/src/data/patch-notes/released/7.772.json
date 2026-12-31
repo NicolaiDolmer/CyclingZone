@@ -1,0 +1,25 @@
+{
+  "version": "7.772",
+  "date": "2026-12-29",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Board messages stay in your language",
+        "body": "Messages from the board no longer mix in Danish text, and most of the older ones in your inbox are cleaned up too. The season change also stops sending reports on the old board plans, which the annual meeting has replaced."
+      },
+      "da": {
+        "title": "Beskeder fra bestyrelsen holder sig til dit sprog",
+        "body": "Beskeder fra bestyrelsen blander ikke længere dansk tekst ind på andre sprog, og de fleste ældre i din indbakke er også ryddet op. Sæsonskiftet sender heller ikke længere rapporter om de gamle bestyrelsesplaner, som årsmødet har afløst."
+      },
+      "refs": [
+        9953,
+        5849
+      ]
+    }
+  ]
+}

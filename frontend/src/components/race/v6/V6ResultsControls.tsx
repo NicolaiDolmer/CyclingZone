@@ -29,7 +29,8 @@ export default function V6ResultsControls({ state, onChange, hasMyTeam, shown, t
   const { t } = useTranslation("results");
   const filtering = counting ?? isFiltering(state);
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-results-controls="">
+    <div className="@container">
+    <div className="relative mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 sm:@max-[41rem]:mb-4" data-results-controls="">
       <span className="relative inline-flex min-w-0 basis-full items-center sm:max-w-72 sm:flex-1 sm:basis-auto">
         <SearchIcon size={14} aria-hidden="true" className="pointer-events-none absolute start-2.5 text-cz-3" />
         <input
@@ -74,7 +75,7 @@ export default function V6ResultsControls({ state, onChange, hasMyTeam, shown, t
           value={state.nation ?? "all"}
           onChange={(e) => onChange({ ...state, nation: e.target.value })}
           aria-label={t("raceResultsV6.nation")}
-          className={`max-w-56 cursor-pointer rounded-cz border px-3 py-2 text-sm font-medium transition-colors focus:outline-hidden focus:ring-1 focus:ring-cz-accent ${TOUCH} ${
+          className={`max-w-56 cursor-pointer rounded-cz border px-3 py-2 text-sm font-medium transition-colors focus:outline-hidden focus:ring-1 focus:ring-cz-accent ${TOUCH} [@media(max-width:640px),(pointer:coarse)]:h-11 ${
             (state.nation ?? "all") !== "all" ? "border-cz-accent/30 bg-cz-accent/10 text-cz-accent-t" : "border-cz-border bg-cz-card text-cz-2"
           }`}
         >
@@ -82,9 +83,11 @@ export default function V6ResultsControls({ state, onChange, hasMyTeam, shown, t
           {nations.map((n) => <option key={n.code} value={n.code}>{n.name}</option>)}
         </select>
       )}
-      <span className="ms-auto font-data text-2xs tabular-nums text-cz-3" aria-live="polite">
+      {/* #8501: er der ikke plads på linjen, står tælleren i luften over listen, så den ikke skubber listen ned. */}
+      <span className="ms-auto font-data text-2xs tabular-nums text-cz-3 sm:@max-[41rem]:absolute sm:@max-[41rem]:end-0 sm:@max-[41rem]:top-full sm:@max-[41rem]:leading-4" aria-live="polite">
         {filtering ? t("raceResultsV6.matchCount", { shown, total }) : ""}
       </span>
+    </div>
     </div>
   );
 }

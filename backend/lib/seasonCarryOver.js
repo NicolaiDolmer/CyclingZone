@@ -108,6 +108,11 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     why: "#4173: ren afledning af race_entries × race_stage_schedule — én række pr. (løb, rytter, løbsdag), vedligeholdt af de fire binding-triggere. Manageren konfigurerer intet her. Rækkerne følger deres udtagelse via FK (race_id, rider_id) ON DELETE CASCADE og genopbygges af race_entry_days_rebuild() når kalenderen, afmeldingen eller løbets status ændrer sig. season_id ligger på rækken fordi game_day er sæson-RELATIV (#3070) — uden den ville en ny sæsons løbsdag 4 kollidere med den forriges — ikke fordi tabellen bærer manager-opsætning.",
   },
   {
+    table: "youth_seat_requests",
+    disposition: CARRY_OVER_DISPOSITION.PERSISTS,
+    why: "#8931: en ventende tilmelding til en ungdomsplads bliver stående, til holdet får en plads eller selv fortryder (ejer 23/12). Rækken overlever skiftet af sig selv: køen (settle_youth_seat) flytter season_id til den aktive sæson, nulstiller den gamle gruppe og beholder created_at, altså pladsen i køen. Afgjorte rækker er historik og bliver i deres sæson.",
+  },
+  {
     table: "sponsor_contracts",
     disposition: CARRY_OVER_DISPOSITION.RESET_BY_DESIGN,
     why: "Sponsorvalget er et bevidst valg pr. sæson. Motoren har allerede en eksplicit fase (expireAndRenewContracts): matchende pending-kontrakt aktiveres, ellers default-fornyes med 'safe' (#2914). Ingen carry-over her — ændring af default-varianten er en økonomi-beslutning, ikke en carry-over-bug.",
@@ -131,6 +136,22 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     table: "team_rider_role_rules",
     disposition: CARRY_OVER_DISPOSITION.PERSISTS,
     why: "Faste rytter-rolle-regler (always_captain m.fl.) er team+rider-scoped UDEN season_id og overlever skiftet af sig selv. Konsumeres kun via raceStrategy.normalizeStrategy, som allerede filtrerer mod rosterIds — en afgået rytters regel forsvinder automatisk ved læsning, uafhængigt af sæsonskiftet. Med i registret så nogen ikke fejlagtigt tilføjer season_id uden en COPY-handler.",
+  },
+  {
+    table: "team_lineups",
+    disposition: CARRY_OVER_DISPOSITION.PERSISTS,
+    why: "#7880: den gemte startopstilling er hold+trup-scoped uden season_id og fortsætter uændret over skiftet.",
+  },
+  {
+    table: "team_lineup_slots",
+    disposition: CARRY_OVER_DISPOSITION.PERSISTS,
+    why: "#7880: pladserne i startopstillingen. En rytter, der ikke længere kan køre for truppen, bliver stående og vises med årsag, til spilleren vælger en ny.",
+  },
+
+  {
+    table: "team_never_pick",
+    disposition: CARRY_OVER_DISPOSITION.PERSISTS,
+    why: "#3374: rytterne, assistenten aldrig vælger, er hold+rytter-scoped uden season_id og fortsætter uændret over skiftet.",
   },
 
   // ── Motor-output / ledgere (ingen manager-opsætning) ──────────────────────
@@ -253,6 +274,16 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     table: "rider_wear",
     disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
     why: "#8522: rytterens varige slid, skrevet af sæsonskiftet (apply_rider_development). Motor-output, ikke en indstilling.",
+  },
+  {
+    table: "rider_aging_plan",
+    disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
+    why: "#8531: sæsonens planlagte aldersfald, skrevet af sæsonskiftet. Motor-output; resten trækkes ved næste skifte (prepareSeasonAging).",
+  },
+  {
+    table: "rider_aging_falls",
+    disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
+    why: "#8531: kvittering for aldersfald, der er sket. Historik, ikke en indstilling.",
   },
   {
     table: "scout_actions",

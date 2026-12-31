@@ -38,6 +38,7 @@ import {
   WIN_VIEW_KEYS,
   COLUMNS_STORAGE_KEY,
   COLUMN_GROUP_LABEL_KEYS,
+  RANK_COLUMN_KEY,
   RIDER_COLUMN_KEY,
   loadColumnVisibility,
   rankingStandardColumns,
@@ -65,21 +66,6 @@ function deviceStorage() {
 }
 
 const legacyColumns = legacyShownMap(COLUMNS_STORAGE_KEY);
-const RANK_SLOT = "inline-block min-w-5 me-2 shrink-0 text-end";
-
-// Nation står fast lige efter Rytter. Følg den faktiske bredde, også når
-// søgning, skrifter eller kolonnevalg ændrer den længste synlige navnecelle.
-/** @param {HTMLSpanElement | null} label */
-function pinNation(label) {
-  const header = label?.closest("th");
-  const table = header?.closest("table");
-  if (!header || !table) return;
-  const observer = new ResizeObserver(() => {
-    table.style.setProperty("--rider-width", `${header.getBoundingClientRect().width}px`);
-  });
-  observer.observe(header);
-  return () => observer.disconnect();
-}
 
 const OWNER_FILTERS = [
   { key: "all",     labelKey: "rankings.ownerAll" },
@@ -88,22 +74,27 @@ const OWNER_FILTERS = [
   { key: "free",    labelKey: "rankings.ownerFree" },
 ];
 
-// #9495: på telefon må en overskrift ikke falde sammen til et bogstav pr. linje.
-// Sejre i alt og helt korte ord får altid plads til hele ordet. Længere ord må
-// stadig deles, ellers skubber tre lange kolonner den sidste ud over skærmen.
-const WHOLE_WORD_MAX = 6;
+// #9495: på telefon må en overskrift aldrig falde sammen til et bogstav pr. linje.
+// Visningen Sejre har tre faste kolonner, og de er målt: her står alle ord hele, og
+// rytterkolonnen giver pladsen. Vælger spilleren selv kolonner, kan alle tre være
+// lange. Så må ord over 8 bogstaver deles, men aldrig i stykker under 6-8 tegns bredde,
+// og kolonnen får smal luft. Ellers skubber de den sidste kolonne ud over skærmen eller
+// tager så meget plads, at et langt efternavn bliver kortet af.
+const WHOLE_WORD_MAX = 8;
+/** @param {string} label */
+const hasLongWord = (label) => label.split(/\s+/).some(word => word.length > WHOLE_WORD_MAX);
 /** @param {string} label @param {boolean} whole */
-function phoneHeaderWrap(label, whole) {
-  return whole || label.split(/\s+/).every(word => word.length <= WHOLE_WORD_MAX)
-    ? "hyphens-none wrap-normal"
-    : "hyphens-auto wrap-anywhere";
+function phoneHeader(label, whole) {
+  return whole || !hasLongWord(label)
+    ? <span className="hyphens-none wrap-normal">{label}</span>
+    : <span className="inline-block min-w-[6ch] min-[380px]:min-w-[8ch] hyphens-auto wrap-anywhere">{label}</span>;
 }
 
 /** @param {string} label @param {boolean} [whole] */
 function rankingColumnLabels(label, whole = false) {
   return {
     header: label,
-    mobileHeader: <span className={phoneHeaderWrap(label, whole)}>{label}</span>,
+    mobileHeader: phoneHeader(label, whole),
     mobileLabel: label,
   };
 }
@@ -143,12 +134,8 @@ function rankingCountry(rider) {
   return getCountryCode3(rider.nationality_code) ? <RankingCountryFlag code={rider.nationality_code} /> : null;
 }
 
-// #9329 (kontrol af PR #9444): i tabelstandarden er flaget uden knap. Tabellens
-// pil op og ned fokuserer cellens første knap eller link, og det skal være
-// rytteren, ikke flaget. Landets navn står stadig som billedtekst og titel.
-function standardCountry(rider) {
-  return getCountryCode3(rider.nationality_code) ? <Flag code={rider.nationality_code} title={undefined} /> : null;
-}
+// De tekster, der afgør kolonnernes bredde, så tallene ikke flytter sig under rul (#9329).
+const widestText = (rider) => [`${rider.firstname ?? ""} ${rider.lastname ?? ""}`, rider.team?.name, String(rider.prize_earned ?? "")];
 
 export default function RiderRankingsPage() {
   const navigate = useNavigate();
@@ -343,15 +330,18 @@ export default function RiderRankingsPage() {
   const columns = [
     {
       key: RIDER_COLUMN_KEY,
-      header: standard ? <span ref={pinNation}>{t("rankings.thRider")}</span> : t("rankings.thRider"),
+      header: t("rankings.thRider"),
       sticky: true,
       render: (rider) => {
         const i = rankIndexByRider.get(rider.id) ?? -1;
         return (
           <>
-            <span className={`${standard ? RANK_SLOT : ""} font-data text-xs font-bold ${i === 0 ? hotNumber : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
-              {i + 1}
-            </span>
+            {/* Ejer 23/12: på computeren har pladsen sin egen kolonne (rankColumn). */}
+            {!standard && (
+              <span className={`font-data text-xs font-bold ${i === 0 ? "text-cz-accent-t" : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
+                {i + 1}
+              </span>
+            )}
             <RiderNameCell id={rider.id} firstname={rider.firstname} lastname={rider.lastname} stopPropagation
               className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors" />
           </>
@@ -362,10 +352,9 @@ export default function RiderRankingsPage() {
       key: "nation",
       header: t("rankings.thNation"),
       sortKey: "nationality_code",
-      sticky: standard,
       fold: !standard,
       foldValue: rankingCountry,
-      render: standard ? standardCountry : rankingCountry,
+      render: rankingCountry,
     },
     {
       key: "badges",
@@ -410,6 +399,7 @@ export default function RiderRankingsPage() {
       key: col.key,
       ...rankingColumnLabels(t(col.labelKey)),
       numeric: true,
+      tight: isMobile && hasLongWord(t(col.labelKey)),
       sortKey: col.key,
       render: (rider) => <StatCell value={rider[col.key]} active={sortKey === col.key} hot={hotNumber} />,
     })),
@@ -442,6 +432,7 @@ export default function RiderRankingsPage() {
       key: col.key,
       ...rankingColumnLabels(t(col.labelKey)),
       numeric: true,
+      tight: isMobile && hasLongWord(t(col.labelKey)),
       sortKey: col.key,
       render: (rider) => <StatCell value={rider[col.key]} active={sortKey === col.key} hot={hotNumber} />,
     })),
@@ -454,22 +445,26 @@ export default function RiderRankingsPage() {
       if (!WIN_VIEW_KEYS.includes(col.key) || !("mobileLabel" in col) || typeof col.mobileLabel !== "string") return col;
       // #9065: DataTable lægger selv sorteringsknappen (med aria-sort på th) om
       // overskriften, så her er kun teksten; en egen knap ville give knap i knap.
-      const header = <span className={`text-end ${phoneHeaderWrap(col.mobileLabel, col.key === "total_wins")}`}>{col.mobileLabel}</span>;
+      const header = <span className="text-end">{phoneHeader(col.mobileLabel, true)}</span>;
       return { ...col, tight: isMobile, header, mobileHeader: header };
     })
     : columns;
 
-  // Giv de lange sammensatte overskrifter et brud mellem ordene (da/nl).
+  // #9329 (ejer 23/12): Plads er sin egen smalle kolonne allerførst, kun i den færdige tabel.
+  const rankColumn = {
+    key: RANK_COLUMN_KEY,
+    header: t("rankings.thRank"),
+    numeric: true,
+    render: (rider) => <span className="font-bold">{(rankIndexByRider.get(rider.id) ?? -1) + 1}</span>,
+  };
   const tableColumns = standard ? rankingStandardColumns(showWins, t).map(meta => {
-    const col = columns.find(c => c.key === meta.sourceKey);
-    const parts = meta.sheetLabel.match(/^(.+)(klassement)$/u);
+    const col = meta.sourceKey === RANK_COLUMN_KEY ? rankColumn : columns.find(c => c.key === meta.sourceKey);
     return {
       ...col,
       ...meta,
       tight: true,
-      header: meta.sheetLabel.length > 12
-        ? <span className="inline-block max-w-[8.5ch] align-bottom hyphens-auto">{parts ? <>{parts[1]}<wbr />{parts[2]}</> : meta.sheetLabel}</span>
-        : col?.header,
+      // Hele ordet, aldrig delt midt over (ejer 23/12); flere ord må stå på to linjer.
+      header: meta.sheetLabel,
     };
   }) : visibleColumns;
 
@@ -562,24 +557,18 @@ export default function RiderRankingsPage() {
     : t("rankings.noActiveSeason");
 
   return (
-    <div
-      className={standard ? [
-        "[&_th]:normal-case [&_th]:tracking-normal",
-        // Nation følger efter Rytter i dagens rækkefølge. Fast kun på sin oprindelige plads.
-        "[&_th[data-col-key=nation]:nth-child(2)]:left-(--rider-width) [&_th[data-col-key=nation]:nth-child(2)]:z-table-corner",
-        "[&_table:has(th[data-col-key=nation]:nth-child(2))_td:nth-child(2)]:sticky [&_td:nth-child(2)]:left-(--rider-width)",
-        "[&_table:has(th[data-col-key=nation]:nth-child(2))_td:nth-child(2)]:z-table-col [&_table:has(th[data-col-key=nation]:nth-child(2))_td:nth-child(2)]:bg-cz-card",
-      ].join(" ") : undefined}
-    >
+    <div>
       {!season ? (
         <EmptyState icon={<CalendarIcon size={26} aria-hidden="true" />} title={t("rankings.noActiveSeason")} />
       ) : (
         <EngineDataTable
-          key={standard ? view : undefined}
           /* Telefonen bruger fortsat DataTable og den eksisterende D-047-nøgle. */
           engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
           standardProps={{
             tableId: "rider_rankings",
+            // Overskrifter på flere ord brydes, før tabellen ruller til siden.
+            shrink: true,
+            widest: widestText,
             phoneDefaults,
             legacyColumns,
             columnGroups: Object.entries(COLUMN_GROUP_LABEL_KEYS).map(([key, label]) => ({ key, label: t(label) })),

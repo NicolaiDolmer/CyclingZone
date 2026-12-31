@@ -16,7 +16,7 @@ export interface SummaryColumn<Row = any, Node = any> {
   stickyEnd?: boolean;
   numeric?: boolean;
   compact?: boolean;
-  tight?: boolean | "matrix";
+  tight?: boolean | "matrix" | "beforeMatrix";
   fold?: boolean;
   /** Kolonnens tal i sumlinjen, regnet på de viste rækker. Udeladt = tom celle. */
   summary?: (rows: Row[]) => Node;
