@@ -28,8 +28,6 @@ export default defineConfig({
       VITE_SUPABASE_URL: "https://db.cz.test",
       VITE_SUPABASE_ANON_KEY: "test-anon-key",
     },
-    // Plads til flere ventetider efter hinanden (asyncUtilTimeout i setup.ts).
-    testTimeout: 20_000,
     restoreMocks: true,
     unstubGlobals: true,
     unstubEnvs: true,
