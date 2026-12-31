@@ -2360,7 +2360,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
             <ChevronLeftIcon size={13} aria-hidden="true" />
             {t("page.back")}
           </button>
-          <RiderHeroShortcuts onWatchlist={onWatchlist} onToggleWatchlist={toggleWatchlist} onCompare={() => navigate(`/compare?ids=${rider.id}`)} className="sm:hidden" />
+          <RiderHeroShortcuts onWatchlist={onWatchlist} onToggleWatchlist={toggleWatchlist} onCompare={() => navigate(`/compare?ids=${id}`)} className="sm:hidden" />
         </div>
 
         {(hasSwitcher || switcherPending) && (
