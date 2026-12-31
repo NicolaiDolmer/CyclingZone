@@ -214,6 +214,10 @@
     "noLeader": "Holdet har hverken en kaptajn eller en Sprinter på etapen, så valget gør ingen forskel."
   },
   "when7417": {
+    "highest": "Højeste kategori",
+    "copy": "Kopiér til etape {number} uden rytternes planer",
+    "build": "Lav en holdplan for hver etape ({numbers})",
+    "local": "Vælg en anden opgave efter stedet, så er der noget at gemme.",
     "button": "Vælg hvornår",
     "aria": "Vælg hvornår: {part}, {name}",
     "list": "Hvor skifter han opgave?",

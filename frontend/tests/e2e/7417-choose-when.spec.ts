@@ -76,7 +76,8 @@ async function openRider(page: Page, panel: Locator, phone: boolean, id: string)
   await panel.locator(`[data-tactics-rider=${id}]`).filter({ visible: true }).getByRole("button", { name: /Ordrer|Orders/ }).first().click();
   return panel.locator(`[data-tactics-orders=${id}]`).filter({ visible: true });
 }
-const when = (scope: Locator) => scope.getByRole("button", { name: /^(Vælg hvornår|Choose when):/ });
+// React Aria gør udløseren utilgængelig for skærmlæseren, mens dialogen er åben.
+const when = (scope: Locator) => scope.locator('button[data-when-toggle][aria-label^="Vælg hvornår:"], button[data-when-toggle][aria-label^="Choose when:"]');
 
 test("#7417: slukket er der ingen knap, og felterne er dem, holdet deler", async ({ page }) => {
   const { panel, phone } = await openTactics(page, false);
@@ -94,10 +95,10 @@ test("#7417: tændt vælger spilleren stigningen, og netop det bliver gemt", asy
   const first = when(orders).first();
   await first.click();
   await expect(first).toHaveAttribute("aria-expanded", "true");
-  const places = orders.locator("[data-when-place]");
+  const places = page.locator("[data-when-place]");
   await expect(places).toHaveCount(4);
   await expect(places.nth(0)).toHaveAttribute("aria-pressed", "true");
-  await expect(places.nth(2)).toHaveText(/Kategori 3\s*km 113$/);
+  await expect(places.nth(2)).toHaveAccessibleName(/Kategori 3\s*113 km$/);
   if (shots) await page.screenshot({ path: evidenceShotPath(`pr-screens/7417/efter-${phone ? "telefon" : "computer"}.png`), scale: "css" });
   await places.nth(1).click();
   await expect(places).toHaveCount(0);
@@ -126,8 +127,14 @@ test("#7417: med Alle ordrer står hver rytters egne steder hos ham selv", async
   const { panel, phone } = await openTactics(page, true);
   await panel.getByRole("button", { name: "Alle ordrer", exact: true }).filter({ visible: true }).click();
   const of = (id: string) => panel.locator(phone ? `[data-tactics-phone-orders=${id}]` : `[data-tactics-orders=${id}]`).filter({ visible: true });
-  await expect(of("r1").getByText("Til Col de la Colombière", { exact: true })).toBeVisible();
-  await expect(of("r3").getByText("Til kategori 3 ved km 113", { exact: true })).toBeVisible();
+  if (phone) {
+    const shared = panel.locator("[data-tactics-phone] span:not(.sr-only)").filter({ hasText: /^Til Col de la Colombière$/ });
+    await expect(shared).toHaveCount(1);
+    await expect(of("r1").locator(".sr-only").first()).toHaveText("Til Col de la Colombière");
+  } else {
+    await expect(of("r1").getByText("Til Col de la Colombière", { exact: true })).toBeVisible();
+  }
+  await expect(of("r3").getByText("Til kategori 3, 113 km", { exact: true })).toBeVisible();
   await expect(of("r3").getByText("Til Col de la Colombière", { exact: true })).toHaveCount(0);
   if (shots) {
     await of("r2").evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -139,17 +146,18 @@ test("#7417: et sted, der ville slette en opgave, er gråt med sin grund, og lis
   const { panel, phone } = await openTactics(page, true);
   const orders = await openRider(page, panel, phone, "r2");
   await when(orders).first().click();
-  const lastTen = orders.locator('[data-when-place="final_km"]');
+  const lastTen = page.locator('[data-when-place="final_km"]');
   await expect(lastTen).toHaveAttribute("aria-disabled", "true");
   await expect(lastTen).toContainText("Så forsvinder opgaven imellem.");
   await lastTen.click({ force: true }); // et gråt sted er ikke til at trykke på; her prøves, at trykket intet gør
   await expect(lastTen, "et gråt sted ændrer intet").toBeVisible();
-  // Den første liste lukker, og siden rykker op. Trykket skal stadig ramme knappen under den.
+  await page.mouse.click(2, 2);
+  await expect(lastTen).toHaveCount(0);
   await when(orders).nth(1).click();
-  await expect(orders.locator("[data-when-picker=open]"), "kun én liste ad gangen").toHaveCount(1);
+  await expect(page.getByRole("dialog", { name: "Hvor skifter han opgave?" })).toHaveCount(1);
   await expect(when(orders).nth(1)).toHaveAttribute("aria-expanded", "true");
-  await orders.getByText("De sidste 10 km", { exact: true }).last().click();
-  await expect(orders.locator("[data-when-place]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-when-place]")).toHaveCount(0);
 });
 
 test("#7417: listen kan åbnes og lukkes fra tastaturet, og den er stor nok til en finger", async ({ page }) => {
@@ -157,16 +165,21 @@ test("#7417: listen kan åbnes og lukkes fra tastaturet, og den er stor nok til 
   const tooWide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const before = await tooWide(); // på en smal computerskærm er taktiktabellen selv for bred, også slukket
   const orders = await openRider(page, panel, phone, "r3");
-  await expect(orders.getByText("To category 3 at km 113", { exact: true })).toBeVisible();
+  await expect(orders.getByText("To category 3, 113 km", { exact: true })).toBeVisible();
   const first = when(orders).first();
   await first.focus();
+  const geometry = () => first.evaluate(button => {
+    const sheet = button.closest('[role="dialog"]');
+    return [button.getBoundingClientRect().top, sheet?.scrollHeight, document.documentElement.scrollHeight];
+  });
+  const closed = await geometry();
   await page.keyboard.press("Enter");
-  const place = orders.locator("[data-when-place]").first();
+  const place = page.locator("[data-when-place]").first();
   await expect(place).toBeVisible();
+  expect(await geometry()).toEqual(closed);
   expect(await tooWide(), "listen gør ikke siden bredere").toBeLessThanOrEqual(before);
   if (phone) expect((await place.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  // Telefonens ark tager selv Escape, som ved de andre menuer i arket; dér lukker et tryk på knappen listen.
-  await page.keyboard.press(phone ? "Enter" : "Escape");
+  await page.keyboard.press("Escape");
   await expect(place).toHaveCount(0);
   await expect(orders).toBeVisible();
   await expect(first).toBeFocused();

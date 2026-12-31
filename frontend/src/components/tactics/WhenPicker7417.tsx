@@ -1,8 +1,9 @@
-// #7417: navnet på en rutedel med knappen "Vælg hvornår". Knappen folder stederne ud under navnet:
-// alle stigninger og de sidste 10 km. Reglerne bor i chooseWhen7417.ts.
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+// #7417: rytterens steder i et panel ved knappen eller et ark over rytterens ark.
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckIcon as CheckIconJs } from "../ui/index.js";
+import { OverlayButton, Popover, Sheet } from "../ui/overlay/index.ts";
+import { registerDialogLayer } from "../../hooks/useModalA11y.js";
 
 type TFn = (key: string, opts?: Record<string, unknown>) => string;
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
@@ -12,12 +13,13 @@ export interface WhenPlace {
   key: string;
   label: string;
   category: string | null;
-  km: number;
+  categoryLabel: string | null;
+  distance: string;
   /** Hvorfor stedet ikke kan vælges; null = det kan det. */
   reason: string | null;
 }
 
-/** Listen under et navn: åben eller lukket, og hvordan den lukker igen. Deles med "Angreb" (#7884). */
+/** Den indlejrede liste bruges fortsat til "Angreb" (#7884). */
 export function useWhenList() {
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -88,33 +90,85 @@ export function PlaceContent({ on = false, category, label, sub, reason, km }: {
   );
 }
 
-export default function WhenPicker7417({ label, name, places, value, onPick }: { label: string; name: string; places: readonly WhenPlace[]; value: string | null; onPick: (key: string) => void }) {
-  const { t } = useTranslation("tactics") as unknown as { t: TFn };
-  const { open, flip, listId, toggle, box, close, onKey } = useWhenList();
+interface PickerProps {
+  label: string;
+  name: string;
+  phone: boolean;
+  places: readonly WhenPlace[];
+  value: string | null;
+  onPick: (key: string) => void;
+}
+
+function PlaceList({ places, value, onPick, close }: Pick<PickerProps, "places" | "value" | "onPick"> & { close: () => void }) {
+  const list = useRef<HTMLUListElement>(null);
+  // Rytterarket kan stadig være det gamle ark, der fanger Escape før React Aria.
+  useLayoutEffect(() => {
+    if (!list.current) return;
+    return registerDialogLayer(list.current, { shared: true, close }).remove;
+  }, [close]);
+
   return (
-    <div ref={box} data-when-picker={open ? "open" : "closed"} className="flex min-w-0 flex-col gap-1" onKeyDown={onKey}>
-      <WhenHeader label={label} name={name} open={open} listId={listId} toggleRef={toggle} onFlip={flip} />
-      {open && (
-        <ul id={listId} aria-label={t("when7417.list")} className="m-0 min-w-[15rem] list-none overflow-hidden rounded-cz border border-cz-border bg-cz-card p-0">
-          {places.map((place) => {
-            const on = place.key === value;
-            return (
-              <li key={place.key} className="border-b border-cz-border last:border-b-0">
-                <button
-                  type="button"
-                  data-when-place={place.key}
-                  aria-pressed={on}
-                  aria-disabled={place.reason ? true : undefined}
-                  onClick={() => { if (place.reason) return; if (!on) onPick(place.key); close(); }}
-                  className={placeRowClass(on, !!place.reason)}
-                >
-                  <PlaceContent on={on} category={place.category} label={place.label} reason={place.reason} km={t("when7417.km", { km: place.km })} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+    <ul ref={list} className="m-0 list-none p-0">
+      {places.map(({ key, category, categoryLabel, label, distance, reason }) => {
+        const on = key === value;
+        const hard = category === "HC" || category === "1";
+        return (
+          <li key={key} className="border-b border-cz-border last:border-b-0">
+            <button
+              type="button"
+              data-when-place={key}
+              aria-pressed={on}
+              aria-disabled={reason ? true : undefined}
+              onClick={() => {
+                if (reason) return;
+                if (!on) onPick(key);
+                close();
+              }}
+              className={placeRowClass(on, !!reason)}
+            >
+              {category && category !== "HC" ? (
+                <span aria-hidden="true" className={`inline-flex h-[18px] w-6 shrink-0 items-center justify-center rounded-cz font-data text-3xs font-bold ${hard ? "text-white" : "text-cz-on-accent"}`}
+                  style={{ background: hard ? "rgb(var(--climb-grad-4))" : "rgb(var(--climb-grad-3))" }}>{category}</span>
+              ) : (
+                <span aria-hidden="true" className="inline-block h-0.5 w-6 shrink-0 bg-cz-2" style={hard ? { background: "rgb(var(--climb-grad-4))" } : undefined} />
+              )}
+              <span className="flex min-w-0 flex-1 flex-col wrap-anywhere">
+                <span>{label}</span>
+                <span className="text-xs font-normal tabular-nums text-cz-2">
+                  {categoryLabel && categoryLabel !== label && <span className={category === "HC" ? "" : "sr-only"}>{categoryLabel} · </span>}
+                  {distance}
+                </span>
+                {reason && <span className="text-xs font-normal text-cz-2">{reason}</span>}
+              </span>
+              {on && <CheckIcon size={14} className="shrink-0" aria-hidden="true" />}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export default function WhenPicker7417({ label, name, phone, places, value, onPick }: PickerProps) {
+  const { t } = useTranslation("tactics") as unknown as { t: TFn };
+  const title = t("when7417.list");
+  const trigger = (
+    <OverlayButton
+      type="button"
+      data-when-toggle=""
+      aria-label={t("when7417.aria", { part: label, name })}
+      className="-my-1 inline-flex shrink-0 items-center whitespace-nowrap rounded-cz px-1 py-1 text-2xs font-semibold text-cz-accent-t hover:underline [@media(max-width:640px),(pointer:coarse)]:min-h-11"
+    >
+      {t("when7417.button")}
+    </OverlayButton>
+  );
+  const content = ({ close }: { close: () => void }) => <PlaceList places={places} value={value} onPick={onPick} close={close} />;
+  return (
+    <div data-when-picker="" className="flex min-w-0 items-center justify-between gap-3">
+      <span data-when-label="" className="min-w-0 wrap-anywhere text-2xs text-cz-3">{label}</span>
+      {phone
+        ? <Sheet trigger={trigger} title={title} description={name}>{content}</Sheet>
+        : <Popover trigger={trigger} aria-label={title} placement="bottom end" scrollable>{content}</Popover>}
     </div>
   );
 }

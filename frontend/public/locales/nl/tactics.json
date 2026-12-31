@@ -214,6 +214,10 @@
     "noLeader": "De ploeg heeft in deze etappe geen kopman en geen Sprinter, dus de keuze maakt geen verschil."
   },
   "when7417": {
+    "highest": "Buitencategorie",
+    "copy": "Kopieer naar etappe {number} zonder de plannen van de renners",
+    "build": "Maak een ploegplan voor elke etappe ({numbers})",
+    "local": "Kies na dit punt een andere taak, dan is er iets om op te slaan.",
     "button": "Kies wanneer",
     "aria": "Kies wanneer: {part}, {name}",
     "list": "Waar wisselt hij van taak?",

@@ -214,6 +214,10 @@
     "noLeader": "El equipo no tiene ni jefe de filas ni Sprinter en esta etapa, así que la elección no cambia nada."
   },
   "when7417": {
+    "highest": "Categoría especial",
+    "copy": "Copiar a la etapa {number} sin los planes de los ciclistas",
+    "build": "Crear un plan de equipo para cada etapa ({numbers})",
+    "local": "Elige una tarea distinta después de este punto para que haya algo que guardar.",
     "button": "Elegir cuándo",
     "aria": "Elegir cuándo: {part}, {name}",
     "list": "¿Dónde cambia de tarea?",

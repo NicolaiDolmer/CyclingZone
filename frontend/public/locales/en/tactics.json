@@ -214,6 +214,10 @@
     "noLeader": "The team has neither a captain nor a Sprinter on this stage, so the choice makes no difference."
   },
   "when7417": {
+    "highest": "Highest category",
+    "copy": "Copy to stage {number} without rider plans",
+    "build": "Build a team plan for each stage ({numbers})",
+    "local": "Pick a different task after this place, then there is something to save.",
     "button": "Choose when",
     "aria": "Choose when: {part}, {name}",
     "list": "Where does he switch task?",

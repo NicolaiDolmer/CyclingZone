@@ -113,17 +113,38 @@ function Meta({ row, dayLoad }: { row: TacticsRiderRow; dayLoad: (l: DayLoad) =>
   );
 }
 
+// En kolonne får kun en fælles overskrift, hvis et flertal bruger den.
+// En anden opdeling har altid alle sine egne overskrifter.
+function sharedHeadings(rows: PhoneRow[]): string[] {
+  const plans = rows.flatMap(({ row }) => row.parts?.length ? [row.parts] : []);
+  const width = Math.max(0, ...plans.map(parts => parts.length));
+  const aligned = plans.filter(parts => parts.length === width);
+  if (aligned.length < 2) return [];
+  const labels = aligned[0].map((_, i) => {
+    const counts = new Map<string, number>();
+    for (const parts of aligned) {
+      const label = parts[i].label;
+      const count = (counts.get(label) ?? 0) + 1;
+      if (count > aligned.length / 2) return label;
+      counts.set(label, count);
+    }
+    return "";
+  });
+  return labels.some(Boolean) ? labels : [];
+}
+
 /** "All orders": dagens ordre pr. rutedel, farvet efter pris (uden etapeplan: dagens linje). */
-function OrdersLine({ row, columns, ownLabels }: { row: TacticsRiderRow; columns: number; ownLabels: boolean }) {
+function OrdersLine({ row, columns, ownLabels, headings }: { row: TacticsRiderRow; columns: number; ownLabels: boolean; headings: string[] }) {
   if (!row.parts?.length) return <p className="m-0 pb-2 text-xs text-cz-2">{row.today}</p>;
   return (
     <>
     <div data-tactics-phone-orders={row.id} className="grid gap-x-2 pb-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
       {row.parts.map((part, index) => (
-        <span key={index} className={`${ownLabels ? "flex min-w-0 flex-col justify-between" : "truncate"} border-t-2 border-current pt-1 text-xs font-semibold ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>
-          {/* #7417: rytterne kan have hver deres steder, så navnet står hos rytteren og ikke over listen. */}
-          {ownLabels && <span className="break-words text-2xs font-normal leading-tight text-cz-3">{part.label}</span>}
-          {ownLabels ? <span className="truncate">{part.short}</span> : part.short}
+        <span key={index} className={`${ownLabels ? "flex min-w-0 flex-col justify-end" : "truncate"} border-t-2 border-current pt-1 text-xs font-semibold ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>
+          {ownLabels && (columns === headings.length && headings[index] === part.label
+            ? <span className="sr-only">{part.label} </span>
+            : <span className="wrap-anywhere text-2xs font-medium leading-tight text-cz-2">{part.label}</span>)}
+          {ownLabels ? <span className="wrap-anywhere">{part.short}</span> : part.short}
         </span>
       ))}
     </div>
@@ -187,7 +208,7 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
         </div>
         {row.parts?.map((part, index) => ( // Nøglen er pladsen: navnet skifter, når spilleren vælger et andet sted (#7417).
           <div key={`${row.id}:${index}`} className="flex flex-col gap-1 [&_[data-when-label]]:text-xs [&_[data-when-label]]:text-cz-2 [&_[data-when-toggle]]:min-h-11 [&_[data-when-toggle]]:text-xs">
-            {part.heading ?? <span className="text-xs text-cz-2">{part.label}</span>}
+            {part.heading?.(true) ?? <span className="text-xs text-cz-2">{part.label}</span>}
             <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ms-auto">{part.control}</div>
           </div>
         ))}
@@ -229,7 +250,8 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders, reset =
   const nav = openId ? neighbours(ids, openId) : null;
   const dayLoad = (l: DayLoad) => t(`dayLoad.${l}`);
   const ownLabels = partLabels.length === 0;
-  const columns = Math.max(1, partLabels.length);
+  const headings = ownLabels && allOrders ? sharedHeadings(rows) : partLabels;
+  const columns = Math.max(1, headings.length);
 
   return (
     <div data-tactics-phone className="flex flex-col gap-2">
@@ -237,9 +259,9 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders, reset =
         {reset && <div className="min-w-0 flex-1"><UndoControl state={{ ...reset, action: reset.actionShort ?? reset.action }} look="inline" short testId="tactics-reset-phone" /></div>}
         <div className="shrink-0"><SortMenu value={sort} onPick={setSort} /></div>
       </div>
-      {allOrders && partLabels.length > 0 && (
-        <div className={`grid gap-x-2 px-0.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
-          {partLabels.map((label) => <span key={label} className="min-w-0 break-words leading-tight">{label}</span>)}
+      {allOrders && headings.length > 0 && (
+        <div aria-hidden={ownLabels || undefined} className={ownLabels ? "grid gap-x-2 px-2 text-2xs font-medium text-cz-2" : `grid gap-x-2 px-0.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
+          {headings.map((label, index) => <span key={index} className="min-w-0 break-words leading-tight">{label}</span>)}
         </div>
       )}
       <ul className="m-0 list-none rounded-cz border border-cz-border p-0">
@@ -262,7 +284,7 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders, reset =
               </button>
               <div className="shrink-0">{row.effortPhone ?? row.effort}</div>
             </div>
-            {allOrders && <OrdersLine row={row} columns={ownLabels ? Math.max(1, row.parts?.length ?? 1) : columns} ownLabels={ownLabels} />}
+            {allOrders && <OrdersLine row={row} columns={ownLabels ? Math.max(1, row.parts?.length ?? 1) : columns} ownLabels={ownLabels} headings={headings} />}
             {/* #8458: advarslen står på kortet, også når arket er lukket. */}
             <TacticsWarningLine text={row.warning} className="pb-2" />
           </li>

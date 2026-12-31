@@ -2,7 +2,7 @@
 // Værten ejer tilstanden og reglerne; her omsættes de til rækker og kontroller, og
 // teksterne kommer fra "tactics"-namespacet (hentes først med panelet, #8298).
 import { useTranslation } from "react-i18next";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { useV6TacticsSummary } from "../race/v6/v6TacticsSaved.ts";
 import TacticsRiderTable, { type TacticsRiderRow } from "./TacticsRiderTable.tsx";
 import { ExtraChip, LevelSegmented, PartPicker, RoleButton } from "./TacticsControls.tsx";
@@ -26,6 +26,13 @@ import { ATTACK_OLD, ATTACK_REMOVE, ATTACK_SELF, ATTACK_STAY } from "./stayInBun
 type TFn = { (key: string): string; (key: string, opts: Record<string, unknown>): string };
 
 export type BoardToday = TodayLine | { key: "effort"; effort: string } | { key: "roleDefault" } | { key: "abandoned"; text: string };
+
+interface WhenField {
+  label: RoutePartLabel;
+  end?: WhenOption;
+  repeated: boolean;
+  places: Array<{ option: WhenOption; error: string | null }>;
+}
 
 export interface BoardRider {
   id: string;
@@ -54,9 +61,9 @@ export interface BoardRider {
   parts: Array<{ choice: StagePlanTaskChoice; options: Array<Pick<PartTaskChoice, "choice" | "error">>; editable: boolean }> | null;
   /**
    * #7417: rytterens egne rutedele, og stederne hvert felt kan slutte ved. Kun med kontakten.
-   * `ends[i]` = null: feltet har ingen knap (det sidste felt, en låst etape, eller kun ét sted at vælge).
+   * Knappen vises kun, når der er flere steder at vælge mellem.
    */
-  when?: { labels: RoutePartLabel[]; ends: Array<{ value: string | null; places: Array<{ option: WhenOption; error: string | null }> } | null> } | null;
+  when?: { local: boolean; fields: WhenField[] } | null;
   dropped: StagePlanTask | null;
   /** "No plan yet. He rides on his role." (allerede oversat), eller null. */
   noPlanNote: string | null;
@@ -124,7 +131,11 @@ const QUICK_STEPS = ["save", "normal", "protect"] as const;
 const quickEffortFor = (step: string): QuickEffort => step === "save" ? "easy" : step === "protect" ? "hard" : "normal";
 
 export default function TacticsBoardV6c({ riders, partLabels, allOrders, followsRole = false, reset = null, question = null, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onWhen, onStep, onExtra, onLock, onFollowTeam, onIfCaptain, onAttack }: TacticsBoardV6cProps) {
-  const { t } = useTranslation("tactics") as unknown as { t: TFn };
+  const { t, i18n } = useTranslation("tactics") as unknown as { t: TFn; i18n: { language: string } };
+  const distance = useMemo(() => new Intl.NumberFormat(i18n.language, {
+    style: "unit", unit: "kilometer", unitDisplay: "short", maximumSignificantDigits: 17,
+  }), [i18n.language]);
+  const categoryName = (category: string) => category === "HC" ? t("when7417.highest") : t("when7417.category", { category });
   const placeTitle = (place: AttackPlace7884): string => {
     const l = place.label;
     if (l.key === "finale") return t("orders.lastTen");
@@ -145,6 +156,12 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
     return t(`orders.${label.key}`);
   };
   const labels = partLabels.map(partLabel);
+  const whenLabel = ({ label, end, repeated }: WhenField) => {
+    if (!end?.climb) return partLabel(label);
+    const name = end.climb.name || categoryName(end.climb.category).toLocaleLowerCase(i18n.language);
+    const title = t("orders.toClimb", { name });
+    return repeated || !end.climb.name ? `${title}, ${distance.format(end.km)}` : title;
+  };
   const todayText = (today: BoardToday, places: readonly AttackPlace7884[] = []): string => {
     switch (today.key) {
       case "attackPlace": { const place = places.find((p) => p.key === today.place); return place ? t("attack7884.today", { place: placeTitle(place) }) : t("short.attack"); }
@@ -244,6 +261,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
         />
       ));
     const attack = attackField(r);
+    const note = r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null);
     return {
       id: r.id,
       name: r.name,
@@ -272,19 +290,22 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
           reason: error ? choiceReason(error) : null,
           reasonCode: error,
         });
-        const own = r.when?.labels[index], label = own ? partLabel(own) : labels[index] ?? "", end = r.when?.ends[index] ?? null;
+        const field = r.when?.fields[index];
+        const label = field ? whenLabel(field) : labels[index] ?? "";
         return {
           label,
-          ...(end && onWhen ? { heading: (
+          ...(field && field.places.length > 1 && onWhen ? { heading: (phone: boolean) => (
             <WhenPicker7417
+              phone={phone}
               label={label}
               name={r.name || "—"}
-              value={end.value}
-              places={end.places.map(({ option, error }) => ({
+              value={field.end?.key ?? null}
+              places={field.places.map(({ option, error }) => ({
                 key: option.key,
-                label: option.climb ? option.climb.name || t("when7417.category", { category: option.climb.category }) : t("orders.lastTen"),
+                label: option.climb ? option.climb.name || categoryName(option.climb.category) : t("orders.lastTen"),
                 category: option.climb?.category ?? null,
-                km: Math.round(option.km),
+                categoryLabel: option.climb ? categoryName(option.climb.category) : null,
+                distance: distance.format(option.km),
                 reason: error ? choiceReason(error) : null,
               }))}
               onPick={(key) => onWhen(r.id, index, key)}
@@ -320,7 +341,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
       } : null,
       attack: attack ? { label: attack.label, price: attack.chosen.price, menu: <AttackMenu7884 {...attack} />, field: <AttackField7884 {...attack} /> } : null,
       extra: extraFor(r),
-      note: r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null),
+      note: r.when?.local ? <>{note && <>{note}<br /></>}{t("when7417.local")}</> : note,
       roleNote: r.roleNote ?? null, // #9993
       roleStage: r.roleStage ?? null,
       warning: r.rideInWarning ? t("rideInCaptainWarning") : r.ownRaceOff ? t("ifCaptain5574.off") : r.stayOff ? t("attack7884.stayOff") : r.ifCaptain?.own && r.ifCaptain.noLeader ? t("ifCaptain5574.noLeader") : null, // #8458, #5574
