@@ -1215,13 +1215,13 @@ function SelectionSortControl({ sort, onSort, fitLabel, t, viewMode, tRider }) {
 /** @param {{ label: any, value: any, riders: any[], emptyLabel: any, disabled?: boolean, onChange: (v: any) => void, hint?: any }} props */
 function RoleSelect({ label, value, riders, emptyLabel, disabled, onChange, hint = null }) {
   return (
-    <label className="flex flex-col gap-1 text-xs text-cz-3">
+    <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs text-cz-3">
       {label}
       <select
         value={value != null ? String(value) : ""}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className="bg-cz-subtle border border-cz-border rounded px-2 py-1 text-xs text-cz-1 disabled:opacity-50 min-w-[160px]"
+        className="bg-cz-subtle border border-cz-border rounded px-2 py-1 text-xs text-cz-1 disabled:opacity-50 min-w-[160px] max-w-full"
       >
         <option value="">{emptyLabel}</option>
         {riders.map((r) => (

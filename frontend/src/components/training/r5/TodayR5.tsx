@@ -16,6 +16,7 @@
 // guldknap her (sidens ene guldknap er Train now i sidehovedet).
 
 import { Fragment, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import SmallSelectText, { UNDER_SMALL_TEXT } from "../../ui/SmallSelectText.tsx";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import ButtonJs from "../../ui/Button.jsx";
@@ -351,22 +352,27 @@ function TrainingPicker({ value, onPick, disabled, label, full = false, prefix =
     <label className={`relative inline-flex min-w-0 items-center gap-1 rounded-cz border border-cz-border bg-cz-card ps-2 pe-6 text-xs hover:border-cz-3 focus-within:border-cz-1 max-sm:min-h-11 ${
       full ? "w-full" : "max-w-[232px]"} ${disabled ? "opacity-50" : ""}`} data-testid={testId}>
       {prefix && <span className="shrink-0 text-cz-2">{tR5("training.label")}</span>}
-      <select value={value} disabled={disabled} aria-label={label} aria-describedby={describedBy} onChange={(e) => onPick(e.target.value)}
-        className="min-w-0 flex-1 cursor-pointer appearance-none truncate bg-transparent py-1 pointer-coarse:py-0.5 pointer-coarse:leading-5 font-medium text-cz-1 outline-hidden disabled:cursor-default">
-        {programSession
-          ? <optgroup label={tR5("training.program")}><option value={PROGRAM_CHOICE}>{name(programSession)}</option></optgroup>
-          : <option value={PROGRAM_CHOICE}>{tR5("training.program")}</option>}
-        {(TRAINING_LEVELS as readonly string[]).map((level) => (
-          <optgroup key={level} label={`${t("dayPanel.dayType_training")} · ${t(`dayPanel.level_${level}`)}`}>
-            {(byLevel[level] ?? []).map((s) => <option key={s} value={s}>{name(s)}</option>)}
+      <span className="relative flex min-w-0 flex-1">
+        <select value={value} disabled={disabled} aria-label={label} aria-describedby={describedBy} onChange={(e) => onPick(e.target.value)}
+          className={`w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent py-1 pointer-coarse:py-0.5 pointer-coarse:leading-5 font-medium text-cz-1 outline-hidden disabled:cursor-default ${UNDER_SMALL_TEXT}`}>
+          {programSession
+            ? <optgroup label={tR5("training.program")}><option value={PROGRAM_CHOICE}>{name(programSession)}</option></optgroup>
+            : <option value={PROGRAM_CHOICE}>{tR5("training.program")}</option>}
+          {(TRAINING_LEVELS as readonly string[]).map((level) => (
+            <optgroup key={level} label={`${t("dayPanel.dayType_training")} · ${t(`dayPanel.level_${level}`)}`}>
+              {(byLevel[level] ?? []).map((s) => <option key={s} value={s}>{name(s)}</option>)}
+            </optgroup>
+          ))}
+          <optgroup label={t("dayPanel.dayType_skill")}>
+            {(SKILL_SESSIONS as readonly string[]).map((s) => <option key={s} value={s}>{name(s)}</option>)}
           </optgroup>
-        ))}
-        <optgroup label={t("dayPanel.dayType_skill")}>
-          {(SKILL_SESSIONS as readonly string[]).map((s) => <option key={s} value={s}>{name(s)}</option>)}
-        </optgroup>
-        {/* En dag vaelgeren ikke tilbyder (fx aktiv restitution fra dagspanelet) vises som den er. */}
-        {!listed.has(value) && <option value={value} disabled>{name(value)}</option>}
-      </select>
+          {/* En dag vaelgeren ikke tilbyder (fx aktiv restitution fra dagspanelet) vises som den er. */}
+          {!listed.has(value) && <option value={value} disabled>{name(value)}</option>}
+        </select>
+        <SmallSelectText className="font-medium text-cz-1">
+          {value === PROGRAM_CHOICE && !programSession ? tR5("training.program") : name(value === PROGRAM_CHOICE && programSession ? programSession : value)}
+        </SmallSelectText>
+      </span>
       <ChevronDownIcon size={12} aria-hidden="true" className="pointer-events-none absolute inset-e-2 top-1/2 -translate-y-1/2 text-cz-3" />
     </label>
   );
@@ -1224,10 +1230,14 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
         <label className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 text-cz-2">
           <SortIcon size={13} aria-hidden="true" className="shrink-0 text-cz-3" />
           <span className="sr-only">{t("mobileSort.label")}</span>
-          <select value={sort?.key ?? "rider"} onChange={(e) => setSort(nextSort(null, e.target.value as SortKey))}
-            className="min-h-9 min-w-0 flex-1 rounded-cz border border-cz-border bg-cz-card px-2 text-xs text-cz-1">
-            {sortKeys.map((k) => <option key={k} value={k}>{tR5("sortBy", { col: sortLabel[k] })}</option>)}
-          </select>
+          <span className="relative flex min-w-0 flex-1">
+            <select value={sort?.key ?? "rider"} onChange={(e) => setSort(nextSort(null, e.target.value as SortKey))}
+              className={`min-h-9 w-full min-w-0 appearance-none truncate rounded-cz border border-cz-border bg-cz-card pe-6 ps-2 text-xs text-cz-1 ${UNDER_SMALL_TEXT}`}>
+              {sortKeys.map((k) => <option key={k} value={k}>{tR5("sortBy", { col: sortLabel[k] })}</option>)}
+            </select>
+            <SmallSelectText className="pe-6 ps-[9px] text-cz-1">{tR5("sortBy", { col: sortLabel[sort?.key ?? "rider"] })}</SmallSelectText>
+            <ChevronDownIcon size={12} aria-hidden="true" className="pointer-events-none absolute inset-e-2 top-1/2 -translate-y-1/2 text-cz-3" />
+          </span>
         </label>
         <button type="button" aria-pressed={pickMode} onClick={() => { setPickMode((p) => !p); if (pickMode) setSelected(new Set()); }}
           className={`min-h-11 rounded-cz border px-3 font-medium ${pickMode ? "border-cz-1 bg-cz-subtle text-cz-1" : "border-cz-border text-cz-2"}`}>

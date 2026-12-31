@@ -77,6 +77,22 @@ test("træningens vælgere har plads til den større skrift på 360 px", async (
   expect.soft(cut, "afskåret tekst").toEqual([]);
 });
 
+test("hvor teksten tegnes i lille skrift oven på feltet, viser den det valgte", async ({ page }) => {
+  test.skip(!(await touch(page)), "kun berøringsskærme");
+  for (const width of [360, 820, 1180]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/training");
+    const drawn = page.locator("[data-small-select-text]:visible");
+    await expect(drawn.first()).toBeVisible();
+    const rows = await drawn.evaluateAll((all) => all.map((el) => {
+      const field = el.parentElement!.querySelector("select")!;
+      const css = getComputedStyle(field);
+      return { shown: el.textContent, chosen: field.selectedOptions[0]?.textContent, size: parseFloat(css.fontSize), color: css.color, small: getComputedStyle(el).fontSize };
+    }));
+    for (const row of rows) expect.soft(row, `${width}`).toMatchObject({ shown: row.chosen, size: 16, color: "rgba(0, 0, 0, 0)", small: "12px" });
+  }
+});
+
 test("formplanens valgte løb vises i samme størrelse som før, og menuen under er 16 px på berøring", async ({ page }) => {
   await page.goto("/planning?tab=form");
   const field = page.getByRole("combobox", { name: /Peak target for|Peak-mål for/ }).first();

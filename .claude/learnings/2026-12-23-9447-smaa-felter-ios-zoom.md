@@ -7,7 +7,7 @@ På iPhone zoomede siden ind, når spilleren trykkede i et felt eller en vælger
 Skriftstørrelsen blev sat på hvert felt for sig (`text-xs`, `text-[12.5px]` osv.). Den fælles `controlClass` havde 16 px på berøringsskærme, men felter uden om den fik den ikke.
 
 ## Fix
-Én regel i `frontend/src/index.css`: `input`, `select` og `textarea` er 16 px ved `pointer: coarse`. Den står uden for lagene og vinder derfor over skriftklasserne. Et felt, der er mindre med vilje, siger det selv med `pointer-coarse:text-xs!`. I `TodayR5.tsx` fik to vælgere plads til den større skrift.
+Én regel i `frontend/src/index.css`: `input`, `select` og `textarea` er 16 px ved `pointer: coarse`. Den står uden for lagene og vinder derfor over skriftklasserne. Hvor der kun er plads til 12 px (Træning, Program), tegner `ui/SmallSelectText.tsx` det valgte oven på feltet, så udseendet er som før, og feltet stadig er 16 px.
 
 ## Forhindret-fremover
 `frontend/tests/e2e/9447-small-fields.spec.ts` prøver skriftklasserne på alle tre slags felter, måler 12 sider på berøringsskærm og tjekker Træning på 360 px. Den var rød før rettelsen.
