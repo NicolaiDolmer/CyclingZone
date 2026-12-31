@@ -1,4 +1,6 @@
 {
+  "version": "7.787",
+  "date": "2026-12-31",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Menuen står stille, mens siden henter",
         "body": "Menupunkterne rykkede ned, når din saldo og division dukkede op, så et hurtigt klik kunne åbne den forkerte side. Nu holder menuen pladsen fri fra start."
       },
-      "refs": [9181]
+      "refs": [
+        9181
+      ]
     }
   ]
 }
