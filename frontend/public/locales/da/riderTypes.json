@@ -1,6 +1,7 @@
 {
   "natural": {
     "label": "Naturlig",
+    "help": "Den rolle, han er skabt til. Hans potentiale måles i den.",
     "roleLabel": "Naturlig rolle",
     "filterAll": "Naturlig rolle: alle",
     "ariaLabel": "Naturlig rolle: {primary} / {secondary}",

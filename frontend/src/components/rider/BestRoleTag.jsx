@@ -53,16 +53,20 @@ export function WithBestRole({ children, rider = null, role = null, variant = "s
 // alle piller på fladen skal have samme form), men i en NEUTRAL farve så det
 // aldrig kan forveksles med det guld-farvede naturlig-rolle-badge. Guld er
 // rationeret til RiderTypeBadge alene.
-export default function BestRoleTag({ rider = null, role = null, variant = "short", className = "", testId = null }) {
+export default function BestRoleTag({ rider = null, role = null, variant = "short", appearance = "badge", className = "", testId = null }) {
   const { t } = useTranslation("riderTypes");
   const key = role ?? riderBestRole(rider ?? {}).role;
   if (!key) return null;
   const full = t(`types.${key}`);
   const text = variant === "short" ? "text-3xs" : "text-xs";
   const pad = variant === "short" ? "px-1.5 py-0.5" : "px-2 py-1";
+  // #8281: i profilens top er begge roller almindelig tekst, så de er skrevet på samme måde.
+  const look = appearance === "text"
+    ? "text-sm font-normal text-cz-2 whitespace-nowrap"
+    : `inline-flex items-center rounded-cz font-medium leading-none whitespace-nowrap bg-cz-2/10 text-cz-2 ${text} ${pad}`;
   return (
     <span
-      className={`inline-flex items-center rounded-cz font-medium leading-none whitespace-nowrap bg-cz-2/10 text-cz-2 ${text} ${pad} ${className}`}
+      className={`${look} ${className}`}
       title={t("bestRole.title", { role: full })}
       data-best-role={key}
       {...(testId ? { "data-testid": testId } : {})}
