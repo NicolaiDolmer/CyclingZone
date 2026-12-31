@@ -12,7 +12,7 @@ export function FilmStamp({ line, label, time }: { line: object; label: string; 
   const { t } = useTranslation(["races", "raceFilm"]);
   const race = stampOf(line);
   const place = race ? t("stagePageV2.story.kmAt", { km: oneDecimal(race.km) }) : label;
-  const position = race?.joined && time === null ? `${place}, ${t("raceFilm:notTimed")}.` : place;
+  const position = race?.joined && time === null && !race.earlier ? `${place}, ${t("raceFilm:notTimed")}.` : place;
   return (
     <span data-film-stamp className="flex flex-col font-data text-xs font-semibold tabular-nums text-cz-1">
       <span className={race?.joined ? "sr-only" : undefined}>{position}</span>

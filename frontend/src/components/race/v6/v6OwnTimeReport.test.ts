@@ -117,6 +117,7 @@ test("efter mål viser et tryk altid linjen, også når et angreb holdt hjem, og
   const report = v6OwnTimeReport([at("vinder", "held", 9000, 9200), at("hentet", "caught", 9050, 9050), at("treer", "held", 9190, 9200)], clock, twoPlaces(), 100);
   const all = report.at(100, Infinity);
   assert.deepEqual(all.map((l) => [l.id, l.time]), [["hentet", 9050], ["vinder", null], ["treer", 9190]], "uret går ikke tilbage, og ingen får en anden tid end sin egen");
+  assert.deepEqual(all.map((l) => l.race.earlier ?? false), [false, true, false], "hans tid er kendt, den ligger bare før linjen over");
   for (const line of all) {
     const to = report.film(line);
     assert.ok(report.at(to.km, to.known_time as number).some((l) => l.id === line.id), `${line.id} mangler efter et tryk`);

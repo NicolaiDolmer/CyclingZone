@@ -69,6 +69,8 @@ export interface V6RaceStamp {
   measured: boolean;
   /** Vinderen er i mål, så behindKm er vejen, gruppen havde tilbage. */
   home: boolean;
+  /** Tiden er kendt, men ligger før en linje længere oppe, så den står ikke. */
+  earlier?: true;
 }
 
 export type V6OwnTimeLine<T = ReportLine> = Told<T> & { race: V6RaceStamp };
@@ -378,15 +380,15 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     .map((row) => {
       const { time } = row.line;
       if (time == null) return row;
-      if (Math.round(time) < Math.round(clockAt)) return { ...row, line: { ...row.line, time: null } };
+      if (Math.round(time) < Math.round(clockAt)) return { ...row, line: { ...row.line, time: null }, earlier: true as const };
       clockAt = Math.max(clockAt, time);
       return row;
     })
-    .map(({ line, place, shown, late, when, eventKm }, i, all) => {
+    .map(({ line, place, shown, late, when, eventKm, ...rest }, i, all) => {
       const before = all[i - 1], joined = before?.shown === shown, placed = isPlaced(line), own = tenth(placeOf(line)), behind = tenth(shown - own);
       // Uden tid er stedet stadig loggens, men afstanden ville være filmens eget skøn. Blev rytterne først hentet, ved loggen ikke, hvor de siden blev sat.
       const timed = line.time != null, elsewhere = behind > 0 && (timed || !late);
-      return { when, eventKm, line: { ...line, race: { km: shown, joined, atKm: elsewhere ? own : null, behindKm: elsewhere && timed && behind > MARK_KM && (placed || bothBehind(line)) ? behind : null, measured: !placed, home: place >= distanceKm - SAME_PLACE_KM } } };
+      return { when, eventKm, line: { ...line, race: { km: shown, joined, atKm: elsewhere ? own : null, behindKm: elsewhere && timed && behind > MARK_KM && (placed || bothBehind(line)) ? behind : null, measured: !placed, home: place >= distanceKm - SAME_PLACE_KM, ...("earlier" in rest ? { earlier: true as const } : {}) } } };
     });
   // Den viste liste er altid begyndelsen af det samme referat. Der kan kun komme nye linjer efter den.
   const unread = (km: number, time: number) => rows.findIndex((r) => r.eventKm > km + KM_EPS || r.when > time + KM_EPS);
