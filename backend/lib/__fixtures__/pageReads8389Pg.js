@@ -9,11 +9,13 @@ const TS = "timestamptz";
 /** Tabel → kolonner. Uden type = text. */
 const COLUMNS = {
   app_config: `key,value jsonb,description,updated_at ${TS},updated_by uuid`,
+  league_divisions: "id integer,tier integer,pool_index integer,label,squad",
   race_entries: `race_id uuid,rider_id uuid,team_id uuid,is_auto_filled boolean,created_at ${TS},race_role,binding_span int4range,auto_filled_at ${TS},auto_filled_source,start_rescue_role`,
   race_entry_clears: `race_id uuid,team_id uuid,cleared_at ${TS}`,
   race_entry_days: "race_id uuid,rider_id uuid,season_id uuid,game_day integer,team_id uuid",
   race_day_participation: "rider_id uuid,season_id uuid,game_day integer,race_id uuid,stage_number integer",
   race_incidents: `id uuid,race_id uuid,stage_number integer,rider_id uuid,kind,outcome,time_loss_seconds integer,injury_days integer,created_at ${TS},severity`,
+  race_pool: "id uuid,date_text",
   race_results: "id uuid,race_id uuid,stage_number integer,result_type,rank integer,rider_id uuid,team_id uuid,points_earned integer",
   race_simulation_runs: `id uuid,race_id uuid,stage_number integer,entrant_snapshot jsonb,created_at ${TS}`,
   race_stage_profiles: `id uuid,race_id uuid,stage_number integer,profile_type,finale_type,demand_vector jsonb,generator_version integer,is_manual boolean,generated_at ${TS},distance_km integer,elevation_gain_m integer,climbs jsonb,sprints jsonb,sectors jsonb,segments jsonb,weather jsonb,elevation_profile jsonb`,
@@ -23,9 +25,11 @@ const COLUMNS = {
   rider_condition: `rider_id uuid,form smallint,fatigue smallint,injured_until date,injury_cause,updated_at ${TS},injury_end_game_day integer,injury_season_id uuid,injury_race_days_left integer`,
   rider_derived_abilities: `rider_id uuid,formula_version integer,climbing smallint,time_trial smallint,sprint smallint,punch smallint,endurance smallint,cobblestone smallint,acceleration smallint,recovery smallint,tactics smallint,positioning smallint,generated_at ${TS},prolog smallint,flat smallint,tempo smallint,durability smallint,descending smallint,aggression smallint,hidden_potential smallint,ability_caps jsonb,ability_progress jsonb,teamwork smallint,leadership smallint`,
   rider_training_scores: `id uuid,rider_id uuid,team_id uuid,season_id uuid,tick_date date,game_day integer,score smallint,session,day_type,was_race_day boolean,intention,contributions jsonb,created_at ${TS},intensity`,
-  riders: `id uuid,firstname,lastname,birthdate date,nationality_code,team_id uuid,created_at ${TS},pending_team_id uuid,potentiale numeric(3\\,1),is_retired boolean,primary_type,secondary_type,is_academy boolean,squad`,
+  rider_peak_plans: `id uuid,rider_id uuid,season_id uuid,target_race_id uuid,window_start date,window_end date,locked_at ${TS},created_at ${TS}`,
+  riders: `id uuid,firstname,lastname,birthdate date,nationality_code,team_id uuid,created_at ${TS},pending_team_id uuid,potentiale numeric(3\\,1),is_retired boolean,primary_type,secondary_type,is_academy boolean,squad,peak_suggestions_dismissed_season_id uuid`,
   seasons: `id uuid,number integer,status,start_date date,end_date date,race_days_total integer,race_days_completed integer,created_at ${TS}`,
   season_cutover_readiness: `from_season_id uuid,to_season_id uuid,opened_at ${TS}`,
+  season_standings: "season_id uuid,team_id uuid,league_division_id integer",
   staff_derived_abilities: "staff_id uuid,overall smallint,dimensions jsonb,levels jsonb,role_skills jsonb,formula_version smallint",
   team_facilities: "id uuid,team_id uuid,track,tier integer,purchased_season integer",
   team_staff: "id uuid,team_id uuid,role,name,tier integer,salary bigint,hired_season integer,status,fired_season integer,slot integer",
@@ -43,7 +47,8 @@ const COLUMNS = {
   pending_rider_releases: `id uuid,rider_id uuid,team_id uuid,race_id uuid,fee bigint,ordered_at ${TS},ordered_by uuid,status,executed_at ${TS}`,
   users: "id uuid,role,is_beta_tester boolean",
 };
-const FK = { races: "race_id", seasons: "season_id" };
+const FK = { races: "race_id", seasons: "season_id", rider_id: "rider_id", pool_race_id: "pool_race_id" };
+const RELATION = { rider_id: "riders", pool_race_id: "race_pool" };
 const FUNCTIONS = [
   ["training_runs_from_ticks_6490", "2026-11-15-6490-training-history-runs.sql"],
   ["training_history_runs", "2026-11-15-6490-training-history-runs.sql"],
@@ -88,12 +93,12 @@ function groupSql(text, base) {
 function selectSql(from, params) {
   const columns = []; const joins = []; const where = []; const embeds = new Set();
   for (const part of splitTop(params.get("select") ?? "*")) {
-    const embed = /^(\w+)(!inner)?\((.*)\)$/s.exec(part);
+    const embed = /^(?:(\w+):)?(\w+)(!inner)?\((.*)\)$/s.exec(part);
     if (!embed) { columns.push(part === "*" ? "b.*" : `b.${ident(part)}`); continue; }
-    const [, table, inner, cols] = embed; const as = ident(table);
-    embeds.add(table);
-    const own = [...params].filter(([key]) => key.startsWith(`${table}.`)).map(([key, value]) => filterSql(`x.${ident(key.split(".")[1])}`, value));
-    joins.push(`LEFT JOIN LATERAL (SELECT row_to_json(y) AS j FROM (SELECT ${splitTop(cols).map((c) => `x.${ident(c)}`).join(",")} FROM public.${as} x WHERE ${[`x.id = b.${ident(FK[table])}`, ...own].join(" AND ")}) y) ${as} ON true`);
+    const [, alias, table, inner, cols] = embed; const as = ident(alias ?? table);
+    embeds.add(alias ?? table);
+    const own = [...params].filter(([key]) => key.startsWith(`${alias ?? table}.`)).map(([key, value]) => filterSql(`x.${ident(key.split(".")[1])}`, value));
+    joins.push(`LEFT JOIN LATERAL (SELECT row_to_json(y) AS j FROM (SELECT ${splitTop(cols).map((c) => `x.${ident(c)}`).join(",")} FROM public.${ident(RELATION[table] ?? table)} x WHERE ${[`x.id = b.${ident(FK[table])}`, ...own].join(" AND ")}) y) ${as} ON true`);
     columns.push(`${as}.j AS ${as}`);
     if (inner) where.push(`${as}.j IS NOT NULL`);
   }
@@ -152,7 +157,7 @@ export async function startPagePostgres() {
       const list = names.map((n, i) => `${ident(n)} => $${i + 1}`).join(",");
       const call = `public.${ident(name)}(${list})`;
       const values = names.map((n) => args[n]);
-      if (name === "training_history_runs") return JSON.parse(await rows(selectSql(call, params), values));
+      if (name === "training_history_runs" || name === "training_runs_from_ticks_6490") return JSON.parse(await rows(selectSql(call, params), values));
       return (await db.query(`SELECT ${call} AS j`, values)).rows[0].j;
     },
     close: () => db.close(),

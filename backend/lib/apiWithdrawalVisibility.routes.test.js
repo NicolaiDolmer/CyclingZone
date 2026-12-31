@@ -66,7 +66,7 @@ test("#5301/1: divisions-startlisterne filtrerer afmeldte hold ud af race_entrie
 test("#5301/2: saeson-matrixens endpoint returnerer holdets afmeldte loeb", () => {
   const block = routeBlock('router.get("/races/selection/season"');
   assert.match(
-    block, /loadWithdrawnRaceIdsForTeam\(\{\s*\n?\s*supabase, teamId: req\.team\.id, raceIds: ownRaceIds,\s*\n?\s*\}\)/,
+    block, /loadWithdrawnRaceIdsForTeam\(\{\s*supabase: db, teamId: req\.team\.id, raceIds: ownRaceIds,\s*\}\)/,
     "matrixen skal kende holdets egne afmeldinger, scopet til egne loeb"
   );
   assert.match(
