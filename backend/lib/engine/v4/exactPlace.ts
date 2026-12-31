@@ -42,6 +42,8 @@ export type ExactPlaceContext = Readonly<{
   exitGroups: ReadonlyMap<string, readonly string[]>;
   /** Smallest gap that is visible on the road (the engine's same-group window). */
   visibleGapSeconds: number;
+  /** #6912 (KUN kontakten): kilometeren, hvor afslutningen naaede en gruppe fra udbruddet. */
+  finishCatchKm?: Readonly<Record<string, number>>;
 }>;
 
 const KM_EPSILON = 1e-6;
@@ -212,6 +214,12 @@ export function annotateExactPlaces(events: readonly TimelineEvent[], ctx: Exact
           : event.type === "weather" ? lineOf([...ctx.entryTime.keys()], ctx) : null;
         if (line) next.exact_time = round2(timeAt(line, fraction));
       }
+    }
+    // #6912 (KUN kontakten): afslutningen naaede dem her. groups.settleBreakawaySurvivedEvents bruger stedet, hvis de blev hentet.
+    const catchKm = event.type === "breakaway_survived" && typeof params.group_id === "string" ? ctx.finishCatchKm?.[params.group_id] : undefined;
+    if (catchKm !== undefined) {
+      const line = lineOf(subject, ctx);
+      next.finish_catch_6912 = { exact_km: catchKm, ...(line ? { exact_time: round2(timeAt(line, fractionOfKm(catchKm, ctx))) } : {}) };
     }
     return { ...event, params: next };
   });
