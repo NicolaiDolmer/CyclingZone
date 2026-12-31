@@ -85,6 +85,7 @@ import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
 import { sumRiderSalaries } from "./boardUtils.js";
 import { notifyTeamOwner } from "./notificationService.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { readRidersOnTeams } from "./readRidersOnTeams.ts";
 import { isYouthSquad } from "./squads.js";
 import { boardJudgmentHold } from "./boardComeback.js";
 import { isParkedTeam } from "./managerParking.js";
@@ -296,31 +297,29 @@ export async function processBoardWeekendFinalization({
       "season_standings"
     ),
     withPaginationErrorLabel(
-      fetchAllRows(() => supabase
+      // #10080: hold-id'erne deles op; ét .in() med alle managerhold fejler ved ca. 400.
+      // Bestyrelser og lån skifter aldrig hold. Ryttere gør: se readRidersOnTeams.
+      fetchAllRowsChunkedIn(teamIds, (/** @type {string[]} */ chunk) => supabase
         .from("board_profiles")
         .select("*")
-        .in("team_id", teamIds)
+        .in("team_id", chunk)
         .order("id", { ascending: true })),
       "board_profiles"
     ),
     withPaginationErrorLabel(
-      fetchAllRows(() => supabase
-        .from("riders")
-        // Paritet med loadHumanSeasonEndTeams: identity-felter + U25-abilities,
-        // så weekend-targettet evaluerer mod SAMME mål-kontekst som sæson-slut.
-        .select(weekendRiderSelect)
-        .in("team_id", teamIds)
-        .order("id", { ascending: true })),
+      // Paritet med loadHumanSeasonEndTeams: identity-felter + U25-abilities,
+      // så weekend-targettet evaluerer mod SAMME mål-kontekst som sæson-slut.
+      readRidersOnTeams(supabase, teamIds, weekendRiderSelect),
       "riders"
     ),
     withPaginationErrorLabel(
-      fetchAllRows(() => supabase
+      fetchAllRowsChunkedIn(teamIds, (/** @type {string[]} */ chunk) => supabase
         .from("loans")
         // #1237 · amount_remaining tilføjet: nettostilling-input til
         // no_outstanding_debt (scoreFinanceHealthGoal, boardUtils.js).
         .select("id, team_id, amount_remaining")
         .eq("status", "active")
-        .in("team_id", teamIds)
+        .in("team_id", chunk)
         .order("id", { ascending: true })),
       "loans"
     ),

@@ -5,6 +5,10 @@
     "financeLink": "Finanzas"
   },
   "loadError": "No se pudo cargar la directiva. Inténtalo de nuevo.",
+  "teamPaused": {
+    "title": "Tu equipo está en pausa.",
+    "body": "La directiva está cerrada mientras reviso los traspasos del equipo."
+  },
   "retry": "Reintentar",
   "tour": {
     "plans": {

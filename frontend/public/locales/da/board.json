@@ -6,6 +6,10 @@
   },
   "loadError": "Bestyrelsen kunne ikke indlæses. Prøv igen.",
   "retry": "Prøv igen",
+  "teamPaused": {
+    "title": "Dit hold er sat på pause.",
+    "body": "Bestyrelsen er lukket, mens jeg gennemgår holdets handler."
+  },
   "tour": {
     "plans": {
       "title": "Tre planer kører parallelt",
