@@ -5,7 +5,7 @@ Sag: #8073. Regler: [TASTE.md](../design/TASTE.md) §4 med ejerens grænse på 9
 ## Kort fortalt
 
 - **Ingen side når 95 %.** Den bedste er Ryttere på computer med 81 %. Den svageste er Auktioner med 44 % på begge skærme.
-- **Anbefaling: løft rytterprofilen først.** Den er mest besøgt, og den mangler kun syv ting.
+- **Anbefaling: løft rytterprofilen først.** Den er mest besøgt, og den mangler kun seks ting.
 - **Dashboard og løbssiden vejer næsten lige så tungt.** Tager man manglende point gange besøg, ligger de tre tæt. Dashboard venter på det design, der er sat i gang i #3513. Løbssiden bør derfor være nummer to.
 - **Den hurtigste gevinst på tværs:** kanten på inaktive chips er for svag på seks sider, og trykflader under 44 px findes på ti af elleve sider.
 
@@ -15,11 +15,11 @@ Hver side har to tal: computer / telefon. "Endeligt" er tallet, efter at hver ue
 
 | Side | Endeligt | Min første bedømmelse | Den anden model | Største problem |
 |---|---|---|---|---|
-| Rytterprofil | **73 % / 71 %** | 64 % / 62 % | 50 % / 42 % | Evnetallene er for svage i mørkt tema, og på telefon fylder toppen hele første skærm. |
+| Rytterprofil | **77 % / 76 %** | 64 % / 62 % | 50 % / 42 % | Evnetallene er for svage i mørkt tema, og på telefon fylder toppen hele første skærm. |
 | Dashboard | **62 % / 57 %** | 62 % / 57 % | 33 % / 27 % | En stak på 17 kort, hvor det samme løb nævnes tre gange. Det vigtigste ligger ikke øverst. |
 | Indbakke | **71 % / 67 %** | 71 % / 70 % | 43 % / 33 % | Pæn og rolig, men kunne tilhøre et hvilket som helst program. Intet viser cykling. |
 | Løbssiden | **54 % / 52 %** | 62 % / 61 % | 29 % / 26 % | Efter løbet skal man forbi ruten og to rækker knapper, før man ser en eneste placering på telefon. |
-| Mit hold | **59 % / 54 %** | 63 % / 71 % | 46 % / 41 % | Tabellen begynder 335 px nede på computer, og rækkerne er op til 51 px høje. |
+| Mit hold | **63 % / 54 %** | 63 % / 71 % | 46 % / 41 % | Tabellen begynder 335 px nede på computer, og rækkerne er op til 51 px høje. |
 | Planlægning (ny) | **76 % / 62 %** | 76 % / 85 % | 52 % / 36 % | Truppen, man skal vælge fra, ligger 1.131 px nede på computer. |
 | Træning | **48 % / 58 %** | 52 % / 70 % | 37 % / 38 % | Fem lag af kontroller før den første rytter: 566 px på computer og ingen rytter på første telefonskærm. |
 | Auktioner | **44 % / 44 %** | 56 % / 59 % | 29 % / 28 % | Saldo, knapper, faner og filtre skubber budene ned. Kun to auktioner kan ses på en lille telefon. |
@@ -30,7 +30,7 @@ Hver side har to tal: computer / telefon. "Endeligt" er tallet, efter at hver ue
 ## Hvorfor rytterprofilen først
 
 1. Den er den mest besøgte side (rækkefølge i #8737).
-2. Den er kortest fra målet af de tre tunge sider. Der er syv nej: for mange kort på computer, tal og type sat dobbelt, et pil-tegn som ikon, to slags rollemærker, svag kontrast i mørkt, streg i stedet for tekst og fire små trykflader. Er alle syv rettet, består siden efter mine svar.
+2. Den er kortest fra målet af de tre tunge sider. Der er seks nej: for mange kort på computer, tal og type sat dobbelt, et pil-tegn som ikon, to slags rollemærker, svag kontrast i mørkt og fire små trykflader. Er alle seks rettet, består siden efter mine svar.
 3. Toppens retning er allerede valgt (A, 23/11, #8281), men ikke bygget. Rettelserne skal derfor laves sammen med den, ikke for sig. Rettet samme dag: her stod først, at siden ikke ventede på andre sager. Samlet plan står på #8281.
 
 Det taler imod: løbssiden mangler flere point, og problemet efter et løb rammer dem, der vil se et resultat på telefon. Vejer det tungest for dig, bør løbssiden være først.
@@ -47,6 +47,7 @@ Foreslået rækkefølge: rytterprofil, løbsside, dashboard (når designet er go
 
 **Forbehold**
 
+- **Rettet samme dag:** omdømme stod som en streg, fordi kontakten `rider_reputation_enabled` er slukket i mocken. Den er tændt i spillet ifølge `docs/FEATURE_REGISTRY.yml`. Rytterprofilen gik fra 73 / 71 til 77 / 76, og Mit hold fra 59 til 63 på computer. Rækkefølgen er den samme.
 - Menuer og vinduer (spørgsmål 21) er ikke åbnet og tæller ikke med.
 - Spring på siden er målt i mocken og kan være anderledes i drift.
 - Antal håndlavede knapper er talt i koden og er et loft. Nogle vises kun sjældent.
@@ -59,14 +60,14 @@ Foreslået rækkefølge: rytterprofil, løbsside, dashboard (når designet er go
 | Inaktive chips har en kant på 1,2:1 til 1,4:1; kravet er 3:1 | Mit hold, Træning, Planlægning, Auktioner, Ønskeliste, Scouting | Spørgsmål 16b |
 | Trykflader under 44 px | Alle undtagen Indbakke | Spørgsmål 20 |
 | Små ord i store bogstaver | Dashboard, Mit hold, Løbsside, Træning, Auktioner, Ønskeliste | P9 |
-| Manglende værdi som streg eller spørgsmålstegn | Mit hold, Ryttere, Rytterprofil, Auktioner, Ønskeliste, Scouting | P13 |
+| Manglende værdi som streg eller spørgsmålstegn | Ryttere, Auktioner, Ønskeliste, Scouting | P13 |
 | Mærker med 4 px hjørner | Dashboard, Mit hold, Planlægning, Auktioner, Ønskeliste | P3 |
 | Siden hopper, mens den indlæses ved 768 px | Mest Ryttere og Planlægning, også Dashboard, Mit hold og Træning | Mål for ro |
 | Første besøg på en ny enhed kan vise den gamle tabel | Ryttere m.fl. Set i mocken, ikke efterprøvet i drift | P22 |
 
 ## Side for side
 
-### Rytterprofil: 73 % / 71 %
+### Rytterprofil: 77 % / 76 %
 
 **Største problem:** Evnetallene er for svage i mørkt tema, og på telefon fylder toppen hele første skærm.
 
@@ -74,7 +75,7 @@ Foreslået rækkefølge: rytterprofil, løbsside, dashboard (når designet er go
 
 1. Gør evnetal og dæmpet tekst lysere i mørkt tema (15 steder).
 2. Gør toppen kortere på telefon, så faner og de første evner ses med det samme.
-3. Ryd toppen op: 85 oven i Sprint, pil-tegnet i Compare, to slags rollemærker og streg ved popularitet.
+3. Ryd toppen op: 85 oven i Sprint, pil-tegnet i Compare og to slags rollemærker.
 
 **Slop, håndlavede dele, trykflader, tekst og spring:** Tre kort med evner i uens højde. Ryttertypen står tre steder. 61 håndlavede knapper og 1 vælger i koden. 4 af 27 trykflader for små. En slået fra-knap mangler navn til skærmlæsere.
 
@@ -96,7 +97,7 @@ Foreslået rækkefølge: rytterprofil, løbsside, dashboard (når designet er go
 | 16b | Kontrast | nej | nej | 15 tekster er for svage i mørkt, blandt andet evnetallene. |
 | 16 | Mørkt tema holder | ja | ja | Fladerne holder orden i mørkt. |
 | 18 | Navne er ens link | ja | ja | Hold og næste rytter er ens link. |
-| 19 | Ét talformat | nej | nej | Popularitet vises som en streg. |
+| 19 | Ét talformat | ja | ja | Omdømme vises som et ord. Rettet, se forbehold. |
 | 20 | 44 px trykflader | ikke relevant | nej | 4 af 27 trykflader er for små, fx potentiale 34×25. |
 | 22 | Genkendelig, kun egne dele | ja | ja | Tydeligt Cycling Zone. |
 | 17 | Fem sekunder: ægte cykelsport? | ja | ja | Navn, trøje, evner og type føles som cykling. |
@@ -212,7 +213,7 @@ Foreslået rækkefølge: rytterprofil, løbsside, dashboard (når designet er go
 | 23b | Den fælles tabel | nej | nej | Resultattabellen er håndlavet med egne overskrifter. |
 | 17 | Fem sekunder: ægte cykelsport? | ja | ja | Profilen og stigningerne gør det til cykelsport med det samme. |
 
-### Mit hold: 59 % / 54 %
+### Mit hold: 63 % / 54 %
 
 **Største problem:** Tabellen begynder 335 px nede på computer, og rækkerne er op til 51 px høje.
 
@@ -246,7 +247,7 @@ Foreslået rækkefølge: rytterprofil, løbsside, dashboard (når designet er go
 | 16b | Kontrast | ja | nej | Kanten på inaktive chips måler 1,2:1 i lyst og 1,4:1 i mørkt; kravet er 3:1. |
 | 16 | Mørkt tema holder | ja | ja | Samme orden i mørkt. |
 | 18 | Navne er ens link | ja | nej | Flaget står under navnet på telefon, men før navnet alle andre steder. |
-| 19 | Ét talformat | nej | ja | Popularitet vises som en streg i stedet for en kort grund. |
+| 19 | Ét talformat | ja | ja | Omdømme vises som et ord. Rettet, se forbehold. |
 | 20 | 44 px trykflader | ikke relevant | nej | 52 af 78 trykflader er for små; sorteringen er 24 px høj. |
 | 22 | Genkendelig, kun egne dele | ja | ja | Fælles tabel og faner. |
 | 23 | Tabellens kontroller | ja | nej | På telefon ligger chips over rammen i stedet for i den. |
@@ -383,7 +384,7 @@ Foreslået rækkefølge: rytterprofil, løbsside, dashboard (når designet er go
 
 1. Saml Show stats, Watchlist og gemte filtre i én række med Filtre N på telefon.
 2. Gør telefonens rækker lavere, og giv navnet plads før mærkerne.
-3. Skriv ukendt potentiale og manglende popularitet som en kort grund.
+3. Skriv ukendt potentiale som en kort grund.
 
 **Slop, håndlavede dele, trykflader, tekst og spring:** Computeren er den bedste tabel i spillet. 31 håndlavede knapper i koden. 92 af 124 trykflader for små. Filternavne klippes på både engelsk og dansk. Størst spring af alle sider ved 768 px.
 
