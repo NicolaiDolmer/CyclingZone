@@ -2120,7 +2120,7 @@ function holdUntilChase6912(input: {
   gc: ReturnType<typeof normalizeGcContext> | null; gcAbilityOf: ReturnType<typeof raceGcAbilityModel> | null; favourites: () => ReturnType<typeof favourites6912>;
   teamOrders: BreakawayTeamOrder[]; letGoOrderTeams: ReadonlySet<string>; fieldRiderIds: string[]; sparing: { spared?: NonNullable<Parameters<typeof teamChasePlan>[0]["spared"]> };
   workOf: (id: string) => number; descentFinish: boolean; holdWork: readonly FrontWork6912[]; front: FrontChase6912 | null; tellFront: boolean;
-}): { groups: RaceGroup[]; eased: number; paid: number; fieldId: string; holdWork: FrontWork6912[]; front: FrontChase6912 | null; kmAtFront: Map<string, number>; frontId: string; hold: { km: number; gap: number } | null; gcClosed: number } | null {
+}): { groups: RaceGroup[]; eased: number; paid: number; fieldId: string; holdWork: FrontWork6912[]; front: FrontChase6912 | null; kmAtFront: Map<string, number>; frontId: string; hold: { km: number; gap: number } | null; gcClosed: number; attackers: string[] } | null {
   const { tuning: t, power, state, ctx, sparing, workOf } = input;
   const front = dayBreakaway6912(input.groups), field = favouriteGroup6912(input.groups, input.favourites());
   if (!front || !field || field.gap_seconds < front.gap_seconds) return null;
@@ -2166,7 +2166,10 @@ function holdUntilChase6912(input: {
   const favouriteAhead = others.length > 0 && (breakRoomSeconds(finals, others.flatMap((g) => g.rider_ids)) ?? Infinity) < t.dangerFloor;
   const hasStandings = input.gc?.status === "standings" && input.gc.standings.some((x) => x.gap_seconds > 0);
   // Ejer 31/12: heller ikke, mens en rytter paa "Angrib paa" er koert fra det. Ellers fik angriberen tiden foraeret.
-  const attackerAhead = others.some((g) => isLongAttackGroup7884(g.id));
+  // Han huskes ved navn, for hans gruppe kan hedde noget nyt efter toppen. Er han tilbage i feltet, er angrebet slut.
+  const attacked = new Set([...(state.attackers_ahead_6912 ?? []), ...[...(ctx.sharedGroupTime?.entryGroups ?? []), ...state.groups, ...groups].filter((g) => isLongAttackGroup7884(g.id)).flatMap((g) => g.rider_ids)]);
+  const attackers = ahead.flatMap((g) => g.rider_ids.filter((id) => attacked.has(id))).sort(compareIds);
+  const attackerAhead = ahead.some((g) => g.id !== front.id && g.rider_ids.some((id) => attacked.has(id)));
   const mayEase = !favouriteAhead && !attackerAhead && !(hasStandings && mayGain !== null && mayGain <= 0);
   const held = mayEase ? easeField({ groups, entry: ctx.sharedGroupTime?.entryGroups ?? state.groups, front, field, breakIds: new Set(breakGroups.map((g) => g.id)), route: ctx.route, fromKm, toKm, tolerated: room, tighten }, t) : null;
   const eased = held?.eased ?? 0, hold = held?.hold ?? null;
@@ -2187,12 +2190,12 @@ function holdUntilChase6912(input: {
   }
   const kmAtFront = new Map([...atFront].map(([id, x]) => [id, x.km]));
   const told = input.front, sameChase = told === null || (told.breakawayId === front.id && told.groupId === field.id);
-  if (!input.tellFront || !sameChase || (atFront.size === 0 && !(told && paid < 1))) return { groups, eased, paid, fieldId: field.id, holdWork, front: told, kmAtFront, frontId: front.id, hold, gcClosed };
+  if (!input.tellFront || !sameChase || (atFront.size === 0 && !(told && paid < 1))) return { groups, eased, paid, fieldId: field.id, holdWork, front: told, kmAtFront, frontId: front.id, hold, gcClosed, attackers };
   const kmBy = new Map(kmAtFront);
   for (const h of told?.work ?? []) for (const id of h.byRider.keys()) kmBy.set(id, Math.max(kmBy.get(id) ?? 0, h.km * paid));
   const teams = new Set([...(paid > 0 ? told?.chasingTeamIds ?? [] : []), ...(jagKm > 0 ? jagCrews.keys() : []), ...(pulled > 0 ? gcCrews.keys() : [])]);
   return {
-    groups, eased, paid, fieldId: field.id, holdWork, kmAtFront, frontId: front.id, hold, gcClosed,
+    groups, eased, paid, fieldId: field.id, holdWork, kmAtFront, frontId: front.id, hold, gcClosed, attackers,
     front: teams.size === 0 && paid === 0 ? null : {
       breakawayId: front.id, groupId: field.id, chasingTeamIds: [...teams], fromKm: told?.fromKm ?? fromKm,
       work: [...kmBy].filter(([, n]) => n > 0).map(([id, n]) => ({ groupId: field.id, byRider: new Map([[id, 1]]), km: n })),
@@ -2863,7 +2866,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     if (late6912) {
       const fromKm = Math.max(ctx.segment.from_km, formationKm);
       moves6912.set(pursuitKey(breakaway.id, chaseGroup.id), { breakId: breakaway.id, chaseId: chaseGroup.id, moves: {
-        fromKm, toKm: ctx.segment.to_km, entryGap: fromKm > ctx.segment.from_km ? separation : entrySeparation(chaseGroup.id), ownPaceGap: separation,
+        fromKm, toKm: ctx.segment.to_km, entryGap: fromKm > ctx.segment.from_km ? separation : entryGap6912(chaseGroup.rider_ids), ownPaceGap: separation,
         letGoKm, growth: grown - separation, closing: chaseClosingSeconds + floorClosingSeconds + curveFloorExtra + ownClosed, hold: null,
       } });
     }
@@ -2886,6 +2889,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     });
     if (step) {
       groups = step.groups;
+      if (step.attackers.length > 0 || state.attackers_ahead_6912) state = { ...state, attackers_ahead_6912: step.attackers };
       front6912 = step.front;
       kmAtFront6912 = step.kmAtFront;
       holdWork.splice(0, holdWork.length, ...step.holdWork);

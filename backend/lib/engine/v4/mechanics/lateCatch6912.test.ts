@@ -3,7 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { breakForce, breakRoomSeconds, capClosing, catchPlaceKm, chaseForce, easeField, floorCap, followField, holdKm, lateCatchForRace, lateCatchStartKm, lateCatchTarget, paidShare, roomCeiling, tightened, type LateCatchTuning } from "./lateCatch6912.ts";
 import { LATE_TEST_6912 } from "../testUtils/holdField6912.ts";
-import type { RaceGroup, RouteV2 } from "../types.ts";
+import { finaleHook } from "../finale.ts";
+import { makeHookCtx } from "../testUtils/makeHookCtx.ts";
+import { RACE_V4_TUNING } from "../tuning.ts";
+import type { EngineState, Entrant, RaceGroup, RouteV2, Segment, SegmentHookContext } from "../types.ts";
 
 const T: LateCatchTuning = LATE_TEST_6912;
 const ROUTE = { distance_km: 180, profile_type: "hilly", finale_type: "flat_sprint", segments: [{ index: 0, kind: "flat", from_km: 0, to_km: 180, avg_gradient: 0 }] } as unknown as RouteV2;
@@ -120,6 +123,30 @@ test("ingen gruppe henter mere, end der kan koeres; det, den selv har hentet, ro
   assert.equal(closed(400, 100), 300);
   assert.equal(closed(400, 350), 350);
   assert.equal(closed(250, 240), 250, "egen fart havde allerede hentet mere end loftet");
+});
+
+test("er udbruddet delt i afslutningen, faar begge dele et sted, og den bagerste hentes foerst", () => {
+  const field = Array.from({ length: 60 }, (_, i) => `f${i}`), segment = { kind: "flat", from_km: 160, to_km: 180 } as const;
+  const groups: RaceGroup[] = [
+    { id: "front", kind: "breakaway", origin: "breakaway", rider_ids: ["a"], gap_seconds: 0, cohesion: 1 },
+    { id: "back", kind: "breakaway", origin: "breakaway", rider_ids: ["b"], gap_seconds: 20, cohesion: 1 },
+    { id: "field", kind: "peloton", rider_ids: field, gap_seconds: 60, cohesion: 1 },
+  ];
+  const ids = groups.flatMap((g) => g.rider_ids), of = <X>(make: (id: string) => X) => Object.fromEntries(ids.map((id) => [id, make(id)]));
+  const abilities = Object.fromEntries(["climbing", "time_trial", "flat", "tempo", "sprint", "acceleration", "punch", "endurance", "recovery", "durability", "descending", "cobblestone", "positioning", "aggression", "tactics"].map((k) => [k, 50]));
+  const route = { distance_km: 180, profile_type: "flat", finale_type: "flat_sprint", segments: [segment], weather: { kind: "sun", wind_exposure: 0 }, waypoints: [] } as unknown as RouteV2;
+  const moves = (gap: number) => ({ fromKm: 160, toKm: 180, entryGap: gap, ownPaceGap: gap, letGoKm: 0, growth: 0, closing: 0, hold: null });
+  const state = {
+    km: 160, groups, virtual_gc: of(() => 0), finish_catch_6912: { front: moves(60), back: moves(40) },
+    riders: of((id) => ({ rider_id: id, group_id: groups.find((g) => g.rider_ids.includes(id))!.id, cp: 0.5, wprimeMax: 1, wprime: 1, dayform: 0, seconds_over_cp: 0, work_norm: 0, incidents: 0, status: "racing", time_seconds: 0 })),
+  } as unknown as EngineState;
+  const base = makeHookCtx({ segment: segment as unknown as Segment, segmentIndex: 0, route, entrants: of((id) => ({ rider_id: id, abilities, role: "free_role", effort: "normal", condition: 1 })) as unknown as Record<string, Entrant>, tuning: RACE_V4_TUNING, seed: "delt" });
+  const ctx = { ...base, ordersGcV3: true, s5ProfilesV1: true, sharedGroupTime: { entryGroups: groups, timeModelGeneration: 3 }, lateCatch6912: T } as unknown as SegmentHookContext;
+  const after = finaleHook(state, ctx).state;
+  assert.equal(after.finish_catch_6912, undefined, "mellemregningen er brugt op");
+  const places = after.finish_catch_km_6912!;
+  assert.deepEqual(Object.keys(places).sort(), ["back", "front"]);
+  assert.ok(places.back < places.front && places.front < 180, JSON.stringify(places));
 });
 
 test("stedet for hentningen foelger den fart, der koeres: aldrig foer feltet kan vaere der, og aldrig efter stykket", () => {

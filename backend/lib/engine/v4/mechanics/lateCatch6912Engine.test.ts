@@ -115,3 +115,15 @@ test("udbruddet hentes der, hvor feltet kan vaere, ogsaa naar det sker i afslutn
   assert.ok(seen > 5 && atFinish > 2, `${seen} ${atFinish}`);
   assert.ok(onLine < atFinish / 2, `${onLine} af ${atFinish} staar paa maalstregen`);
 });
+
+test("begynder jagten midt i et stykke, hentes udbruddet aldrig foer det sted, og er det delt, hentes den bagerste del ikke efter den forreste", () => {
+  let held = 0;
+  for (const profileType of ["flat", "hilly"] as const) for (const seed of [...SEEDS, "s6", "s7", "s8", "s9"]) for (const catchKm of [3, 4]) {
+    const options = { seed, profileType, distanceKm: profileType === "flat" ? 180 : 190, late: { ...late, catchKm, startSeconds: 60 } }, start = lateCatchStartKm(holdStageInput6912(options).route, options.late);
+    const found = catches(runHoldStage6912(options)).filter((c) => c.finish);
+    if (profileType === "flat") for (const c of found) if (c.from < start - 1) { held += 1; assert.ok(c.at >= start + Math.min(60, c.gap) / late.maxClosePerKm - 0.05, `${seed}: hentet km ${c.at}, jagten begynder km ${start}`); }
+    const byGap = [...found].sort((a, b) => a.gap - b.gap);
+    for (let i = 1; i < byGap.length; i += 1) if (byGap[i].gap > byGap[i - 1].gap + 1) assert.ok(byGap[i - 1].at <= byGap[i].at, `${profileType} ${seed}: ${JSON.stringify(byGap)}`);
+  }
+  assert.ok(held > 3);
+});

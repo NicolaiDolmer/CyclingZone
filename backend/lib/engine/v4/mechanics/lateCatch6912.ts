@@ -220,10 +220,10 @@ export function catchPlaceKm(m: CatchMoves6912, t: Pick<LateCatchTuning, "maxClo
   return perKm > 0 ? round2(clamp(start + Math.max(0, gap) / perKm, m.fromKm, m.toKm)) : m.toKm;
 }
 
-/** Stederne, naar feltet foerst naar udbruddet i afslutningen: `closing` er det, afslutningen henter oven i jagten. Null, naar ingen naar fronten. */
-export function finishCatchPlaces6912(moves: Readonly<Record<string, CatchMoves6912>> | undefined, front: readonly RaceGroup[], closing: number, t: LateCatchTuning | undefined): Record<string, number> | null {
+/** Stederne, naar feltet foerst naar udbruddet i afslutningen: `closing` er det, afslutningen henter oven i jagten. Null, naar ingen jager. */
+export function finishCatchPlaces6912(moves: Readonly<Record<string, CatchMoves6912>> | undefined, groups: readonly RaceGroup[], closing: number, t: LateCatchTuning | undefined): Record<string, number> | null {
   if (!moves || !t || !(closing > 0)) return null;
-  const places = front.filter((g) => moves[g.id]).map((g) => [g.id, catchPlaceKm({ ...moves[g.id], closing: moves[g.id].closing + closing }, t)] as const);
+  const places = groups.filter((g) => moves[g.id]).map((g) => [g.id, catchPlaceKm({ ...moves[g.id], closing: moves[g.id].closing + closing }, t)] as const);
   return places.length > 0 ? Object.fromEntries(places) : null;
 }
 

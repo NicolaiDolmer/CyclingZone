@@ -351,6 +351,24 @@ test("#6912 + #7884: feltet slaar ikke af, mens en rytter er koert fra det paa e
   assert.ok(attacker.lead <= 30, `angriberen faar tid foraeret: ${attacker.lead}`);
 });
 
+test("#6912 + #7884: angriberen huskes, naar hans gruppe skifter navn, men kun saa laenge han er foran feltet", () => {
+  const ride = (between: "foran" | "i feltet") => {
+    const f = fixture("flat", { intermediate: true }), id = longAttackGroupId7884("solo", 1);
+    f.ctx.lateCatch6912 = LATE_TEST_6912;
+    f.ctx.gcContext = standings({ spr: 100, other: 120, h1: 140, solo: 9000, e1: 9000, e2: 9000 });
+    const drive = (state: EngineState, rows: Array<[string, number]>, soloId: string) => {
+      const base = new Map(f.state.groups.map((g) => [g.id, g]));
+      const groups = rows.map(([key, gap_seconds]) => ({ ...base.get(key)!, id: key === "solo" ? soloId : key, gap_seconds, ...(key === "field" && !rows.some(([k]) => k === "solo") ? { rider_ids: [...base.get("field")!.rider_ids, "solo"] } : {}) }));
+      return breakawayHook({ ...state, groups }, { ...f.ctx, sharedGroupTime: { ...f.ctx.sharedGroupTime!, entryGroups: groups } }).state;
+    };
+    const first = drive(f.state, [["escape", 0], ["solo", 30], ["field", 60]], id);
+    const second = between === "foran" ? first : drive(first, [["escape", 0], ["field", 60]], id);
+    return gapOfField(drive(second, [["escape", 0], ["solo", 30], ["field", 60]], "solo"));
+  };
+  assert.ok(ride("foran") <= 60, "gruppen hedder noget nyt, men det er stadig ham, der er koert fra feltet");
+  assert.ok(ride("i feltet") > 60, "han har vaeret tilbage i feltet: angrebet er slut");
+});
+
 test("#6912 + #7884: holdets rytter, som feltet henter paa samme stykke, taeller stadig som foran", () => {
   const f = fixture("flat"), { state, ctx, entrants, ceiling } = f, field = state.groups.at(-1)!, id = longAttackGroupId7884("solo", 1);
   entrants.solo = { ...entrants.h1, rider_id: "solo", team_id: "rival" }; state.riders.solo = { ...state.riders.h1, rider_id: "solo", group_id: id };
