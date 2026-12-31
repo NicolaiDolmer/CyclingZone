@@ -333,6 +333,24 @@ test("#6912 sen jagt: feltet slaar ikke af, naar en favorit er koert fra det, el
   assert.ok(gapAfter(9000, 0) < free, "loebets bedste er i udbruddet");
 });
 
+test("#6912 + #7884: feltet slaar ikke af, mens en rytter er koert fra det paa et valgt sted (ejer 31/12)", () => {
+  // Samme stykke, samme ufarlige rytter 30 sekunder foran feltet. Forskellen er kun, om han selv har angrebet.
+  const after = (attacks: boolean) => {
+    const f = fixture("flat", { intermediate: true }), id = attacks ? longAttackGroupId7884("solo", 1) : "solo";
+    f.state.groups = f.state.groups.map((g) => ({ ...g, id: g.id === "solo" ? id : g.id, gap_seconds: g.id === "field" ? 60 : g.id === "solo" ? 30 : 0 }));
+    f.state.riders.solo = { ...f.state.riders.solo, group_id: id };
+    f.ctx.sharedGroupTime = { ...f.ctx.sharedGroupTime!, entryGroups: f.state.groups };
+    f.ctx.lateCatch6912 = LATE_TEST_6912;
+    f.ctx.gcContext = standings({ spr: 100, other: 120, h1: 140, solo: 9000, e1: 9000, e2: 9000 });
+    const { state } = breakawayHook(f.state, f.ctx);
+    return { field: gapOfField(state), lead: gapOfField(state) - state.groups.find((g) => g.rider_ids.includes("solo"))!.gap_seconds };
+  };
+  const dropped = after(false), attacker = after(true);
+  assert.ok(dropped.field > 60, "ingen har angrebet: feltet slaar af");
+  assert.ok(attacker.field <= 60, `feltet slaar af under angrebet: ${attacker.field}`);
+  assert.ok(attacker.lead <= 30, `angriberen faar tid foraeret: ${attacker.lead}`);
+});
+
 test("#6912 + #7884: holdets rytter, som feltet henter paa samme stykke, taeller stadig som foran", () => {
   const f = fixture("flat"), { state, ctx, entrants, ceiling } = f, field = state.groups.at(-1)!, id = longAttackGroupId7884("solo", 1);
   entrants.solo = { ...entrants.h1, rider_id: "solo", team_id: "rival" }; state.riders.solo = { ...state.riders.h1, rider_id: "solo", group_id: id };

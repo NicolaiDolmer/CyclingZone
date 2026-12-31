@@ -43,6 +43,7 @@ import { isRetiredGroup, mergedPhysicalGroup, mergedSharedCohorts } from "./grou
 import type { GroupMerge } from "./groups.ts";
 import { climbTimeSeconds, finishDescentIndexFor, finishDescentRemainingCapSeconds, TIME_MODEL_V3_TUNING, timeModelTuningFor } from "./mechanics/timeModel.ts";
 import { s5FinaleDemandVector } from "./s5Profiles.ts";
+import { finishCatchPlaces6912 } from "./mechanics/lateCatch6912.ts"; // #6912
 import { hillyFinish8189Demand } from "./mechanics/hillyFinish8189.ts"; // #8189
 import { dayForm6649FinaleScale } from "./mechanics/dayForm6649.ts"; // #6649
 import { S5_PROFILES_TUNING } from "./tuning.ts";
@@ -490,7 +491,7 @@ export const finaleHook: FinaleHook = (state: EngineState, ctx: SegmentHookConte
   // minutter foran, og blev staaende som en separat gruppe, selvom feltet
   // foran den netop havde hentet udbruddet. Kun paa massefinale-ruter (samme
   // gate som antals-vinduet), saa selektive finaler er uroerte.
-  let caughtBunchShiftSeconds = 0;
+  let caughtBunchShiftSeconds = 0, firstCatch = 0; // firstCatch (#6912): kraften hos den foerste bag udbruddet, der naar fronten
   const caughtGroups: RaceGroup[] = [];
   const entryGapByRider = ctx.sharedGroupTime
     ? new Map(ctx.sharedGroupTime.entryGroups.flatMap(group => group.rider_ids.map(id => [id,group.gap_seconds] as const)))
@@ -581,6 +582,7 @@ export const finaleHook: FinaleHook = (state: EngineState, ctx: SegmentHookConte
     );
 
     if (caught) {
+      if (firstCatch === 0 && group.origin !== "breakaway") firstCatch = closingSeconds;
       caughtGroups.push(group);
       contenderIds = [...contenderIds, ...group.rider_ids];
       defenderIds = [...defenderIds, ...group.rider_ids];
@@ -596,6 +598,9 @@ export const finaleHook: FinaleHook = (state: EngineState, ctx: SegmentHookConte
       }
     }
   }
+
+  // #6912 (KUN kontakten): hvor feltet naaede udbruddet. Jagten og afslutningen henter paa de samme kilometer.
+  const catchPlaces = finishCatchPlaces6912(state.finish_catch_6912, frontPool, firstCatch, ctx.lateCatch6912);
 
   // #6199 (KUN official_times_v1): fysisk kontakt afklares FOER klassifikations-
   // puljen og finish_order. En gruppe der i finalen naar en gruppe foran sig,
@@ -1100,7 +1105,8 @@ export const finaleHook: FinaleHook = (state: EngineState, ctx: SegmentHookConte
   // #6200: bogen fra nedkoerslens regruppering er brugt op her (types.ts).
   const base: EngineState = { ...state };
   delete base.finish_descent_regroup;
+  delete base.finish_catch_6912;
   const nextState: EngineState = { ...base, groups: newGroups, finish_order: finishOrder,
-    ...(finaleCohorts !== state.shared_grupetto_groups ? { shared_grupetto_groups: finaleCohorts } : {}) };
+    ...(finaleCohorts !== state.shared_grupetto_groups ? { shared_grupetto_groups: finaleCohorts } : {}), ...(catchPlaces ? { finish_catch_km_6912: catchPlaces } : {}) };
   return { state: nextState, events };
 };

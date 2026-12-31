@@ -1,7 +1,7 @@
 // #6912: feltet holder dagens udbrud paa afstand og henter det sent (lateCatch6912.ts). Runde proevetal, ikke spillets.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { breakForce, breakRoomSeconds, capClosing, chaseForce, easeField, floorCap, followField, holdKm, lateCatchForRace, lateCatchStartKm, lateCatchTarget, paidShare, roomCeiling, tightened, type LateCatchTuning } from "./lateCatch6912.ts";
+import { breakForce, breakRoomSeconds, capClosing, catchPlaceKm, chaseForce, easeField, floorCap, followField, holdKm, lateCatchForRace, lateCatchStartKm, lateCatchTarget, paidShare, roomCeiling, tightened, type LateCatchTuning } from "./lateCatch6912.ts";
 import { LATE_TEST_6912 } from "../testUtils/holdField6912.ts";
 import type { RaceGroup, RouteV2 } from "../types.ts";
 
@@ -120,4 +120,15 @@ test("ingen gruppe henter mere, end der kan koeres; det, den selv har hentet, ro
   assert.equal(closed(400, 100), 300);
   assert.equal(closed(400, 350), 350);
   assert.equal(closed(250, 240), 250, "egen fart havde allerede hentet mere end loftet");
+});
+
+test("stedet for hentningen foelger den fart, der koeres: aldrig foer feltet kan vaere der, og aldrig efter stykket", () => {
+  const place = (over: Partial<Parameters<typeof catchPlaceKm>[0]> = {}) => catchPlaceKm({ fromKm: 100, toKm: 120, entryGap: 250, ownPaceGap: 250, letGoKm: 0, growth: 0, closing: 900, hold: null, ...over }, T);
+  assert.equal(place(), 110, "250 sekunder med hoejst 25 pr. km, selv om jagten har kraft til mere");
+  assert.equal(place({ closing: 250 }), 120, "raekker kraften lige til, sker det sidst i stykket");
+  assert.equal(place({ entryGap: 100, ownPaceGap: 100, closing: 400 }), 105);
+  assert.equal(place({ entryGap: 100, ownPaceGap: 100, closing: 400, letGoKm: 10, growth: 50 }), 116, "foerst vokser hullet til 150, saa hentes hoejst 25 pr. km");
+  assert.equal(place({ hold: { km: 110, gap: 100 }, closing: 400 }), 115, "feltet holder afstanden til km 110: 100 sekunder med 20 pr. km");
+  assert.equal(place({ entryGap: 400, ownPaceGap: -200, closing: 0 }), 113.33, "udbruddet gaar selv i staa paa en stigning");
+  assert.equal(place({ entryGap: 400, ownPaceGap: 400, hold: { km: 110, gap: 50 }, closing: 900 }), 116, "langt over maalet: feltet kan ikke vaere nede ved maalet paa ti kilometer");
 });
