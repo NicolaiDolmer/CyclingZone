@@ -1893,7 +1893,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const invalidPlan = tt("orders.quickInvalidPlan");
         return {
           ...base,
-          today: legs ? todayTasks((attackPlace && legsWithPlace) || (whenOn ? legsAtRealPlace7417(riddenLegs7417(legs, planRoute), planRoute) : legs), planRoute.climbs, leaderName) : [{ key: "effort", effort }],
+          today: legs ? todayTasks(attackPlace && legsWithPlace ? (whenOn ? riddenLegs7417(legsWithPlace, planRoute) : legsWithPlace) : whenOn ? legsAtRealPlace7417(riddenLegs7417(legs, planRoute), planRoute) : legs, planRoute.climbs, leaderName) : [{ key: "effort", effort }],
           level: null,
           quickEffort: { role, value: level, errors: Object.fromEntries([...quickPlans].map(([pick, plan]) => [pick, plan.error])) },
           again: level && back ? back.back : null,

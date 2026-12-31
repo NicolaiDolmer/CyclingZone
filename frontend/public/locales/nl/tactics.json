@@ -225,7 +225,7 @@
     "last": "Laatste {km} km",
     "inFinale": "De wissel komt pas in de finale. \"{tempo}\" en \"{leader}\" beginnen bij km {km}.",
     "highest": "Buitencategorie",
-    "copy": "Kopieer naar etappe {number} zonder de plannen van de renners",
+    "copy": "Kopiëren naar etappe {number} zonder de plannen van de renners",
     "build": "Maak een ploegplan voor elke etappe ({numbers})",
     "local": "Het punt telt pas als hij daarna een andere taak heeft.",
     "button": "Kies wanneer",
