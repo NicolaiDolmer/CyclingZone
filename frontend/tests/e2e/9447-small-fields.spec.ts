@@ -95,7 +95,7 @@ test("hvor teksten tegnes i lille skrift oven på feltet, viser den det valgte",
 
 test("formplanens valgte løb vises i samme størrelse som før, og menuen under er 16 px på berøring", async ({ page }) => {
   await page.goto("/planning?tab=form");
-  const field = page.getByRole("combobox", { name: /Peak target for|Peak-mål for/ }).first();
+  const field = page.locator("select.absolute.opacity-0").first();
   await expect(field).toBeVisible();
   // #8419: det valgte løb tegnes af siden selv, og selve menuen ligger usynligt oven på.
   const label = field.locator("xpath=preceding-sibling::span[1]");
