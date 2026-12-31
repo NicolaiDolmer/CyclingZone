@@ -2306,4 +2306,6 @@ features:
     ssot: docs/design/CYCLINGZONE_VISUALS.md
     epic: 5115
     verified: 2026-12-22
+    decision: goer-faerdigt
+    decide_by: 2027-01-31
     note: "Del 1 (data og server) bag team_identity_5115, som migrationen opretter slukket. Siden, mærket i lister og trøjen pr. løb mangler. Ejer 22/12: byg nu, slukket; merge efter sæsonskiftet 26/12."

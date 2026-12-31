@@ -33,13 +33,26 @@ const SCHEMA = `
   INSERT INTO teams VALUES ('${MY_TEAM}', '${ME}', 'Bad At Names', false, 100), ('${OTHER_TEAM}', '${OTHER}', 'Liska', false, 100),
     ('${AI_TEAM}', NULL, 'Apex Cycling', true, 100);`;
 
+// exec() runs a multi-statement string as one implicit transaction, where CREATE INDEX
+// CONCURRENTLY is refused. auto-migrate runs `psql -f` (autocommit), so each index runs alone here too.
+const CONCURRENT_INDEX = /^CREATE INDEX CONCURRENTLY[^;]*;/gm;
+async function applyMigration(db: PGlite) {
+  const sql = await readFile(MIGRATION, "utf8");
+  const parts = sql.split(CONCURRENT_INDEX);
+  const indexes = sql.match(CONCURRENT_INDEX) ?? [];
+  assert.equal(indexes.length, 3);
+  for (const [i, part] of parts.entries()) {
+    if (part.trim()) await db.exec(part);
+    if (indexes[i]) await db.query(indexes[i]);
+  }
+}
+
 async function setup(t: TestContext) {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(SCHEMA);
-  const sql = await readFile(MIGRATION, "utf8");
-  await db.exec(sql);
-  await db.exec(sql); // a second run changes nothing and does not fail
+  await applyMigration(db);
+  await applyMigration(db); // a second run changes nothing and does not fail
   const calls: { operation: string; table: string }[] = [];
   const supabase = createPgFixtureClient(db, { calls }) as unknown as SupabaseClient;
   const save = (input: unknown, userId = ME) => saveOwnTeamIdentity(supabase, { userId, input });
@@ -58,7 +71,7 @@ test("the migration changes no team, seeds the switch off and never overwrites t
   assert.deepEqual([team.livery, team.livery_version, team.team_nationality_code, team.balance], [null, 0, null, 100]);
   assert.deepEqual((await db.query("SELECT value FROM app_config")).rows, [{ value: "off" }]);
   await db.exec(`UPDATE app_config SET value = '"on"'`);
-  await db.exec(await readFile(MIGRATION, "utf8"));
+  await applyMigration(db);
   assert.deepEqual((await db.query("SELECT value FROM app_config")).rows, [{ value: "on" }]);
 });
 

@@ -45,9 +45,28 @@ BEGIN
 END $$;
 
 -- Indeks paa de tre fremmednoegler (Supabase-advisorens unindexed_foreign_keys, som i #5517).
-CREATE INDEX IF NOT EXISTS idx_teams_team_nationality_code ON public.teams (team_nationality_code);
-CREATE INDEX IF NOT EXISTS idx_teams_team_nationality_pending_code ON public.teams (team_nationality_pending_code);
-CREATE INDEX IF NOT EXISTS idx_teams_manager_nationality_code ON public.teams (manager_nationality_code);
+-- Bygges med CONCURRENTLY uden for en transaktion, saa ingen skrivning til teams venter (#6342).
+-- Et afbrudt byg efterlader et ugyldigt indeks med samme navn. Kun det fjernes foerst.
+DO $$
+DECLARE
+  invalid_name text;
+BEGIN
+  FOR invalid_name IN
+    SELECT index_class.relname
+    FROM pg_catalog.pg_index AS idx
+    JOIN pg_catalog.pg_class AS index_class ON index_class.oid = idx.indexrelid
+    WHERE index_class.relnamespace = 'public'::regnamespace
+      AND index_class.relname IN ('idx_teams_team_nationality_code', 'idx_teams_team_nationality_pending_code',
+        'idx_teams_manager_nationality_code')
+      AND NOT idx.indisvalid
+  LOOP
+    EXECUTE format('DROP INDEX IF EXISTS public.%I', invalid_name);
+  END LOOP;
+END $$;
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_teams_team_nationality_code ON public.teams (team_nationality_code);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_teams_team_nationality_pending_code ON public.teams (team_nationality_pending_code);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_teams_manager_nationality_code ON public.teams (manager_nationality_code);
 
 GRANT SELECT (livery, livery_version, team_nationality_code, team_nationality_pending_code,
   team_nationality_pending_from_season, manager_nationality_code) ON public.teams TO anon, authenticated;
