@@ -4,6 +4,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { v6Overall, v6StripCells, v6StripKeyTarget, v6WhenLabel, v6WinnersByStage } from "./racePageV6Model.ts";
 
+const savedTz = process.env.TZ;
+test.before(() => { process.env.TZ = "America/Los_Angeles"; });
+test.after(() => { if (savedTz === undefined) delete process.env.TZ; else process.env.TZ = savedTz; });
+
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 // Etape 1-2 koert, etape 3 startet (paa vejen), etape 4-5 kommende.
@@ -85,13 +89,13 @@ test("Samlet: holdets bedste plads og tidsafstand; foereren uden afstand; uden h
   assert.deepEqual(v6Overall([{ rank: 2, team_id: "t1", finish_time: "4:12:30" }], "t1"), { rank: 2, gap: null }, "kun en rigtig afstand vises");
 });
 
-test("tidspunkt: kun klokkeslaet i dag, ellers ugedag og klokkeslaet (Koebenhavn)", () => {
+test("tidspunkt: kun klokkeslaet i dag, ellers ugedag og klokkeslaet, i spillerens egen tid (#9090)", () => {
   const now = Date.parse("2026-11-15T09:00:00.000Z");
   const today = v6WhenLabel(new Date("2026-11-15T14:00:00.000Z"), now, "en-GB");
-  assert.equal(today, "15:00");
+  assert.equal(today, "06:00");
   const later = v6WhenLabel(new Date("2026-11-16T12:00:00.000Z"), now, "en-GB");
   assert.match(later ?? "", /^Mon/);
-  assert.match(later ?? "", /13:00/);
+  assert.match(later ?? "", /04:00/);
   assert.equal(v6WhenLabel(null, now, "en"), null);
 });
 

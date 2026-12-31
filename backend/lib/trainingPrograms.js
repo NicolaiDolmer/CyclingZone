@@ -85,13 +85,13 @@ const P = (key, nameEn, nameDa, taglineEn, taglineDa, targetTypes, audience, wee
 // Ejer-godkendt 26/9 (issue #4629). Uge = man..soen.
 export const TRAINING_PROGRAMS = Object.freeze([
   P("sprinter", "Sprinter", "Sprinter",
-    "Sprint twice a week with easy days in between, so the finish stays fast.",
-    "Sprint to gange om ugen med rolige dage imellem, så afslutningen forbliver hurtig.",
+    "Sprint twice a week and echelon drills once, so the finish stays fast.",
+    "Sprint to gange og vifteøvelser én gang om ugen, så afslutningen forbliver hurtig.",
     ["sprinter"], null,
     ["sprint", "endurance", "echelon_drills", "recovery", "sprint", "endurance", "rest"]),
   P("hill_climber", "Hill climber", "Bjergrytter",
-    "Climbing intervals three times a week for riders who win uphill.",
-    "Klatreintervaller tre gange om ugen til ryttere der vinder op ad bakke.",
+    "Four interval days a week, two of them on climbs, for riders who win uphill.",
+    "Fire intervaldage om ugen, to af dem på stigninger, til ryttere der vinder op ad bakke.",
     ["climber"], null,
     ["vo2max", "vo2max_climb", "recovery", "vo2max", "vo2max_climb", "endurance", "rest"]),
   P("cobbles_rider", "Cobbles rider", "Brostensrytter",

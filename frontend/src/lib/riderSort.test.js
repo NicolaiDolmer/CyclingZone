@@ -21,6 +21,7 @@ test("defaultSortDir: tekst/kategori asc, numerisk desc", () => {
   assert.equal(defaultSortDir("firstname"), "asc");
   assert.equal(defaultSortDir("nationality_code"), "asc");
   assert.equal(defaultSortDir("primary_type"), "asc");
+  assert.equal(defaultSortDir("bidStatus"), "asc"); // #9329: Status på Auktioner er tekst
   assert.equal(defaultSortDir("value"), "desc");
   assert.equal(defaultSortDir("birthdate"), "desc");
 });
@@ -45,4 +46,8 @@ test("RIDER_SORT_KEYS dækker de kanoniske kerne-attributter (#1755)", () => {
   assert.equal(RIDER_SORT_KEYS.value, "value");
   assert.equal(RIDER_SORT_KEYS.salary, "salary");
   assert.equal(RIDER_SORT_KEYS.nation, "nationality_code");
+});
+
+test("Bedste rolle nu sorteres først fra A, som de andre ord", () => {
+  assert.equal(defaultSortDir("best_role"), "asc");
 });

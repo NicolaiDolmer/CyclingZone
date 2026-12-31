@@ -6,6 +6,10 @@
   },
   "loadError": "Couldn't load the board. Please try again.",
   "retry": "Try again",
+  "teamPaused": {
+    "title": "Your team is paused.",
+    "body": "The board is closed while I review the team's transfers."
+  },
   "tour": {
     "plans": {
       "title": "Three plans run in parallel",
@@ -13,7 +17,7 @@
     },
     "satisfaction": {
       "title": "Satisfaction drives sponsor and consequences",
-      "body": "High satisfaction (over 70%) boosts sponsor income. Low satisfaction (under 40%) can trigger salary caps, signing restrictions and ultimately forced rider sales. The progression is gradual and predictable."
+      "body": "High satisfaction (over 70%) boosts sponsor income. Low satisfaction (under 40%) can trigger salary caps, signing restrictions and ultimately make a sponsor pull out. The progression is gradual and predictable."
     },
     "kpis": {
       "title": "What they evaluate on",
@@ -347,11 +351,6 @@
       "label": "Signing restriction",
       "describe": "The board blocks all signings over {cash} until satisfaction recovers."
     },
-    "layer4": {
-      "label": "Forced sale",
-      "describe": "The board has force-listed {rider} for {cash}. Contact a buyer to close the deal quickly."
-    },
-    "layer4DefaultRider": "a rider",
     "layer5": {
       "label": "Sponsor pull-out",
       "describe": "A main sponsor has pulled out. Sponsor income is reduced by 10% next season."

@@ -53,3 +53,12 @@ test('a downhill move within the morning escape keeps its existing outcome seman
  const input={breakawayWin:false,trace:{entryGroups:morningGroups,preFinaleGroups:morningGroups,postFinaleGroups:morningGroups},results:[result('a',1),result('p',2),result('m',3)]};
  assert.deepEqual(settleBreakawaySurvivedEvents([attack,survived],{...input,physicalDescentOutcomes:true}),settleBreakawaySurvivedEvents([attack,survived],input));
 });
+test('#6912: the place the finale reached the break belongs to a catch and never to a break that held',()=>{
+ const withPlace:TimelineEvent={km:175,type:'breakaway_survived',params:{group_id:'descent',rider_ids:['a'],exact_km:175,exact_time:900,finish_catch_6912:{exact_km:171.2,exact_time:880}}};
+ const [caught]=settleBreakawaySurvivedEvents([withPlace],args());
+ assert.equal(caught.type,'breakaway_caught');
+ assert.equal(caught.params.exact_km,171.2);
+ assert.equal(caught.params.exact_time,880);
+ const [held]=settleBreakawaySurvivedEvents([withPlace],physical());
+ assert.deepEqual(held,{km:175,type:'breakaway_survived',params:{group_id:'descent',rider_ids:['a'],exact_km:175,exact_time:900}});
+});

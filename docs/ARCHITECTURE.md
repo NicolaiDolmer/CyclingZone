@@ -345,11 +345,18 @@ Season flow notes:
   | Limiter | Limit | Routes |
   |---------|-------|--------|
   | `bidLimiter` | 60/min | `POST /api/auctions/:id/bid`, `PATCH /api/auctions/:id/proxy` |
+  | `apiBackgroundLimiter` / `apiNonActionLimiter` / `apiBaselineLimiter` | se `backend/lib/apiQuotaShares.ts` | hele `/api`, pr. IP, før login. Baggrundskald og hentninger har hvert sit loft inden for den samlede grænse, så de ikke kan bruge pladsen til handlinger og de opslag, handlinger kræver (#9369). Undtagelse: prisen for at forlænge hentes af sig selv i hver fane med en egen rytter |
+  | `trainingWriteLimiter` | se koden | træningsvalg: celler, programmer, grupper, træthedsregler, ugeplaner |
+  | `pageLimiter` | se koden | det, den viste side selv skal bruge |
+  | `actionLookupLimiter` | se koden | opslag, en handling kræver (pris før forlæng, løb ved flytning), og notifikation læst |
+  | `forumActionLimiter` | se koden | private forumkontakter: kategori til/fra, markér alt læst |
   | `marketWriteLimiter` | 30/min | auctions create, transfers (create/cancel/offer/swaps), loans, finance/loans, team profile, discord-DM-toggle |
   | `boardWriteLimiter` | 15/min | board proposal/sign/request/renew/dna-choose, bonus accept/decline |
   | `adminWriteLimiter` | 120/min | alle `/api/admin/*` writes inkl. season-start/end, beta-reset |
-  | `presencePulseLimiter` | 120/min | presence, login-streak, achievements/check, rider/:id/view, notifications read/read-all |
+  | `presencePulseLimiter` | 120/min | kald, siden selv laver: presence, login-streak, achievements/check, rider/:id/view, seen-markers, påmindelser |
 
+- **Ny rute, der kun henter, men er POST, eller som siden kalder af sig selv:** skriv den ind i `apiQuotaShares.ts`. Ellers tæller den som handling og bruger den plads, der er holdt fri til spilleren.
+- **Log:** alle grænser logger via `backend/lib/rateLimitLog.ts`, én linje pr. minut pr. grænse, metode og rutemønster. Aldrig token, IP, bruger-id eller rigtige id'er.
 - 429-response: JSON `{ error, code:"rate_limited", limiter, retry_after_seconds }` + `Retry-After` header. Frontend skal vise `error`-strengen som toast.
 - Cron/internal flows kalder lib-funktioner direkte (`auctionFinalization.js`, `prizePayoutEngine.js`, etc.) — de rammer IKKE HTTP-routes og blokeres derfor IKKE af limiters.
 - Proxy auto-bidding resolveres in-process via `resolveProxyBids` — også uden for limiter-pathen.
@@ -375,13 +382,13 @@ Season flow notes:
 | `boardArchetypes.js` | 9 arketyper (Sponsoraten, Traditionalisten, Talentspejderen, Resultatjægeren, Pragmatikeren, Ungdoms-idealisten, Nationalist-purist, Klassiker-purist, GC-elsker) — 30 reactions/arketype = 270 templates (S-02c) |
 | `boardMembers.js` | `selectBoardMembers`, `assignBoardMembersForTeam`, `regenerateBoardMembersForTeam`, `repairBoardMembersAfterDna`, `selectDominantMember`, `sampleReactionForFeedback`, `sampleReactionForGoal`, `processReplacementTrigger` (S-02c) |
 | `boardClubDna.js` | 5 DNA-arketyper + `computeDnaSuggestions`, `buildDnaTraditionGoal`, `applyDnaWeightingToGoals` (S-02f) |
-| `boardConsequences.js` | `evaluateAndApplyConsequences`, `assertSigningAllowed`, `selectForcedListingRider`, `getActiveSponsorPulloutFactor`, `expireSeasonScopedConsequences`, `acceptBonusOffer`, `declineBonusOffer`, `getActiveConsequencesForTeam` (S-02e) |
+| `boardConsequences.js` | `evaluateAndApplyConsequences`, `assertSigningAllowed`, `getActiveSponsorPulloutFactor`, `expireSeasonScopedConsequences`, `acceptBonusOffer`, `declineBonusOffer`, `getActiveConsequencesForTeam` (S-02e) |
 | `boardAutoAccept.js` | `processBoardAutoAcceptCron` — T-3/T-1/auto-sign ved race_days_completed (S-02b) |
 | `boardMidSeason.js` | `processMidSeasonReviewCron`, `evaluateMidSeasonTrigger` — mid-season banner + tradeoff-låsninger (S-02g) |
 | `notificationService.js` | `notifyUser`, `notifyTeamOwner` |
 | `auctionFinalization.js` | `finalizeAuctionById`, `finalizeExpiredAuctions`, `sellerOwnsAuctionRider` |
 | `economyEngine.js` | `processSeasonStart`, `processSeasonEnd`, `updateStandings` |
-| `loanEngine.js` | `getLoanConfig`, `getTotalDebt`, `createLoan`, `createEmergencyLoan`, `repayLoan`, `processLoanInterest` |
+| `loanEngine.js` | `getLoanConfig`, `getTotalDebt`, `createLoan`, `repayLoan`, `processLoanInterest` |
 | `marketUtils.js` | `getTeamMarketState`, `getIncomingSquadViolation`, `getOutgoingSquadViolation`, `getTransferWindowOpen` |
 | `raceResultsEngine.js` | `buildRacePrizeLookup`, `buildRaceResultsFromPending`, `applyRaceResults` |
 | `teamProfileEngine.js` | `upsertOwnTeamProfile` |

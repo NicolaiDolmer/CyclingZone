@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ridersExpiringAtTransition,
   contractExpiryDismissKey,
   shouldShowContractExpiryNotice,
 } from "./contractExpiryNotice.js";
@@ -38,4 +39,16 @@ test("shouldShowContractExpiryNotice: id-typer (number vs string) sammenlignes e
 test("shouldShowContractExpiryNotice: empty current list -> nothing to show", () => {
   assert.equal(shouldShowContractExpiryNotice([], ["r1"]), false);
   assert.equal(shouldShowContractExpiryNotice(null, ["r1"]), false);
+});
+
+test("#9785: alle trupper tæller, for skiftet slipper også U23, juniorer og akademiryttere fri", () => {
+  const rider = (id, over = {}) => ({ id, squad: "senior", is_academy: false, pending_team_id: null, contract_end_season: 6, ...over });
+  const roster = [
+    rider("senior"), rider("u23", { squad: "u23", is_academy: true }), rider("junior", { squad: "junior", is_academy: true }),
+    rider("sprang en sæson over", { contract_end_season: 5 }),
+    rider("lang", { contract_end_season: 7 }), rider("uden kontrakt", { contract_end_season: null }),
+    rider("solgt, venter på levering", { pending_team_id: "køber" }),
+  ];
+  assert.deepEqual(ridersExpiringAtTransition(roster, 6).map((r) => r.id), ["senior", "u23", "junior", "sprang en sæson over"]);
+  assert.deepEqual(ridersExpiringAtTransition(roster, undefined), [], "før sæsonen er hentet, vises intet tal");
 });

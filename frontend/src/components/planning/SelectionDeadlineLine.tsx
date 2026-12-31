@@ -4,7 +4,7 @@ import { deadlineCountdown, hasHeaderDeadline, pickHeaderRace, REMINDER_TEXT_TON
 
 // #8069 T01 (TASTE F3): fristen paa Planlaegning er EN linje i sidehovedet
 // ("Trup mangler · om 12 t"), ikke en boks mellem hovedet og fanerne. Samme
-// server-tal og toner som SelectionDeadlineReminder (#4983); linjen viser den
+// server-tal og toner som fristen paa planlaegningssiden (#4983); linjen viser den
 // naermeste frist, og loebene staar i fanen lige under. Komponenten regner intet
 // selv ud over at vaelge den tidligste frist blandt serverens loeb (ved roed tone:
 // blandt de roede).

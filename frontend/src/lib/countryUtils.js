@@ -42,8 +42,10 @@ export function getCountryName(code, locale) {
   const normalizedCode = normalizeCountryCode(code);
   if (!normalizedCode) return "";
 
+  // Hongkongs lange navn er "SAR Hongkong". For andre lande er det korte navn en forkortelse ("US").
+  const style = normalizedCode === "HK" ? "short" : "long";
   try {
-    return new Intl.DisplayNames([currentLocale(locale), "en"], { type: "region" }).of(normalizedCode) || normalizedCode;
+    return new Intl.DisplayNames([currentLocale(locale), "en"], { type: "region", style }).of(normalizedCode) || normalizedCode;
   } catch {
     return normalizedCode;
   }

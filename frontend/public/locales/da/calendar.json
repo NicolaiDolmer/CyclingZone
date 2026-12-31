@@ -9,7 +9,8 @@
   },
   "seasonMenu": {
     "label": "Sæson",
-    "option": "S{number}"
+    "option": "S{number}",
+    "optionLong": "Sæson {number}"
   },
   "notGenerated": {
     "title": "Sæson {number}s kalender er ikke klar endnu",
@@ -46,13 +47,13 @@
     "cancelled": "Aflyst"
   },
   "weekday": {
-    "mon": "MAN",
-    "tue": "TIR",
-    "wed": "ONS",
-    "thu": "TOR",
-    "fri": "FRE",
-    "sat": "LØR",
-    "sun": "SØN"
+    "mon": "Man",
+    "tue": "Tir",
+    "wed": "Ons",
+    "thu": "Tor",
+    "fri": "Fre",
+    "sat": "Lør",
+    "sun": "Søn"
   },
   "today": "I dag",
   "legend": {

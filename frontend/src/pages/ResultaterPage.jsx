@@ -286,7 +286,9 @@ export default function ResultaterPage() {
     if (racesWithResultsRes.error) throw racesWithResultsRes.error;
 
     const matchingTeams = filterByDivisionPool(standingsRes.data || [], s => s.team?.league_division_id, selection, divisionsById);
-    setTopTeams(matchingTeams.filter(s => !s.team?.is_ai).slice(0, 3));
+    setTopTeams(matchingTeams
+      .filter(s => !s.team?.is_ai && (selection.tier == null || s.team?.league_division_id != null))
+      .slice(0, 3));
 
     // #3102 etape 2 / #3197 / #3333: de faktiske resultater, nu filtreret til den
     // valgte sæson+division+pulje (default = egen kontekst) OG til "har resultater

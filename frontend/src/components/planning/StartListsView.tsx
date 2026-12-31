@@ -48,7 +48,7 @@ export default function StartListsView(list: StartListsProps) {
 function StartList({ raceId, day, ownRiderIds }: StartListsProps): ReactNode {
   const { t } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
-  const [state, setState] = useState<"loading" | "error" | "ready">("loading");
+  const [state, setState] = useState<"loading" | "error" | "session" | "ready">("loading");
   const [column, setColumn] = useState<StartColumn | null>(null);
 
   const load = useCallback(async () => {
@@ -56,7 +56,7 @@ function StartList({ raceId, day, ownRiderIds }: StartListsProps): ReactNode {
     try {
       const headers = await authHeaders();
       if (!headers) {
-        setState("error");
+        setState("session"); // udloebet login: samme besked som den gamle startliste
         return;
       }
       const qs = day != null ? `?day=${day}` : "";
@@ -83,12 +83,12 @@ function StartList({ raceId, day, ownRiderIds }: StartListsProps): ReactNode {
       </div>
     );
   }
-  if (state === "error") {
+  if (state === "error" || state === "session") {
     return (
       <div className="border-t border-cz-border p-4" data-testid="planning-startlists">
         <ErrorState
           title={tr("browse.error.title")}
-          description={tr("browse.error.body")}
+          description={tr(state === "session" ? "browse.error.session" : "browse.error.body")}
           action={
             <Button variant="secondary" size="sm" onClick={load}>
               {t("error.retry")}

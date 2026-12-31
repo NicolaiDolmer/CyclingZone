@@ -65,8 +65,9 @@ export function TopAbilities({ rider, count = 5 }: { rider: Rider | null | undef
 }
 
 // Potentialets celle. Touch-mål på 44 px for Scout-knappen på telefon, som i
-// rytterdatabasen. `compact`: telefonens "78 + lup" i stedet for "Scout igen".
-export function PotentialCell({ rider, scouting, compact = false }: { rider: Rider | null | undefined; scouting: Scouting; compact?: boolean }) {
+// rytterdatabasen. `compact`: telefonens "78 + lup" i stedet for "Scout igen"; "row" er samme
+// celle i den fælles tabels lave rækker på computer.
+export function PotentialCell({ rider, scouting, compact = false }: { rider: Rider | null | undefined; scouting: Scouting; compact?: boolean | "row" }) {
   if (!rider) return <span className="text-cz-3">—</span>;
   return (
     // Telefon (#9011): 44 px høj trykflade; Scout-knappen er smal (px-1.5), og
@@ -75,8 +76,11 @@ export function PotentialCell({ rider, scouting, compact = false }: { rider: Rid
     compact ? (
       // Ejer 4/12 (lave rækker): telefonens stablede celle. Knappen er synligt
       // lav (24 px); trykfladen er stadig 44 px via et usynligt ::after, som den
-      // kompakte lup allerede bruger i bredden (MOBILE_TASTE: 44 × 44 trykflade).
-      <span className="contents [&_button]:relative [&_button]:min-h-6 [&_button]:px-1.5 [&_button]:after:absolute [&_button]:after:-inset-y-2.5 [&_button]:after:content-[''] [&_button:not([data-compact])]:after:inset-x-0 [&_button:not([data-potential-value]):not([data-compact])]:min-w-11">
+      // kompakte lup allerede bruger i bredden (MOBILE_TASTE: 44 × 44 trykflade). I "row"
+      // er fladen med mus knappen selv: rækken er 33 px, så en højere flade ville ramme naboens Scout.
+      <span className={compact === "row"
+        ? "contents [&_button]:relative [&_button]:min-h-6 [&_button]:px-1.5 [&_button]:after:absolute [&_button]:after:inset-y-0 [@media(max-width:640px),(pointer:coarse)]:[&_button]:after:-inset-y-2.5 [&_button]:after:content-[''] [@media(min-width:641px)_and_(pointer:fine)]:[&_[data-compact]]:after:inset-x-0 [&_button:not([data-compact])]:after:inset-x-0 [&_button:not([data-potential-value]):not([data-compact])]:min-w-11"
+        : "contents [&_button]:relative [&_button]:min-h-6 [&_button]:px-1.5 [&_button]:after:absolute [&_button]:after:-inset-y-2.5 [&_button]:after:content-[''] [&_button:not([data-compact])]:after:inset-x-0 [&_button:not([data-potential-value]):not([data-compact])]:min-w-11"}>
         <ScoutablePotentiale rider={rider} scouting={scouting} showScout compactRescout />
       </span>
     ) : (

@@ -110,7 +110,8 @@ export function pickFallbackCaptain({ riderIds = [], sprintId = null, hunterId =
 // Præcis tre ting blokerer:
 //   selection_wrong_size       → flere ryttere end feltstørrelsen (size.max)
 //   selection_captain_required → ingen kaptajn blandt de udtagne (i v3-loeb maa
-//                                spurtkaptajnen vaere eneste leder, #6321)
+//                                spurtkaptajnen vaere eneste leder, #6321, og
+//                                koden er selection_captain_or_sprinter_required)
 //   selection_role_overlap     → samme rytter i to roller
 // ANTAL blokerer aldrig nedad. En DELVIS TRUP ER ALTID LOVLIG (ejer 28/6): er truppen
 // ikke fuld ved race-tid, top-fylder raceEntryGenerator gabet fra holdets ledige ryttere.
@@ -144,7 +145,7 @@ export function validateSelectionClient({ riderIds, captainId, sprintCaptainId, 
   // scope: det er en ejer-beslutning, ikke en overset fejl.
   // #6321: i loeb paa s5_profiles_v3+ maa spurtkaptajnen vaere eneste leder; serveren
   // sender `sprint_leader_allowed` (samme gate som raceSelection.validateSelection).
-  if (!captainId && !(sprintCaptainId && sprintLeaderAllowed)) errors.push("selection_captain_required");
+  if (!captainId && !(sprintCaptainId && sprintLeaderAllowed)) errors.push(sprintLeaderAllowed ? "selection_captain_or_sprinter_required" : "selection_captain_required");
   // #7239: delt kaptajn (#5981), samme regler og samme v3-gate som serveren.
   if (coCaptainId && !sprintLeaderAllowed) errors.push("selection_co_captain_not_available");
   else if (coCaptainId && !captainId) errors.push("selection_co_captain_requires_captain");
@@ -168,9 +169,11 @@ export const MIN_RACE_ENTRIES = 6;
 //
 //   "willNotStart"             — under gulvet, og assistenten kan ikke nå det med de frie
 //                                ryttere holdet har tilbage. Holdet stiller ikke op.
-//   "assistantFills"           — pladser åbne, og der er frie ryttere nok til dem alle.
-//   "assistantFillsWhatItCan"  — pladser åbne, færre frie ryttere end pladser, men gulvet
-//                                nås stadig, så holdet stiller op.
+//   "assistantFills"           — under gulvet, og feltet er seks: assistenten fylder alle pladser.
+//   "assistantFillsToMin"      — under gulvet i et felt på syv eller otte: assistenten fylder
+//                                op til seks, resten af pladserne forbliver tomme (#9791).
+//   "startsAsPicked"           — seks eller flere valgt, pladser åbne: assistenten gør intet,
+//                                holdet starter med { starters } ryttere (#9791).
 //   null                       — intet at sige (fuld trup, urørt panel, eller et løb der
 //                                allerede er i gang).
 //
@@ -222,8 +225,13 @@ export function partialSquadOutlook({ selected, injured = 0, free = 0, fieldMax,
     return { kind: "willNotStart", open, free: freeLeft, min: MIN_RACE_ENTRIES };
   }
   if (open === 0) return null;
+  // #9791: motoren fylder kun op til gulvet (raceRunner.fillMissingTeamEntries), aldrig til feltets
+  // loft. Med seks eller flere sker der intet, og holdet starter med dem, der er valgt.
+  if (picked >= MIN_RACE_ENTRIES) {
+    return { kind: "startsAsPicked", open, free: freeLeft, starters: picked, min: MIN_RACE_ENTRIES };
+  }
   return {
-    kind: freeLeft >= open ? "assistantFills" : "assistantFillsWhatItCan",
+    kind: picked + open > MIN_RACE_ENTRIES ? "assistantFillsToMin" : "assistantFills",
     open, free: freeLeft, min: MIN_RACE_ENTRIES,
   };
 }

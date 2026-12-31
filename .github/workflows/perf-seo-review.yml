@@ -19,17 +19,69 @@ permissions:
   issues: write
   actions: read # hent sidste uges seo-scores artifact (#7440)
 
+env:
+  SEO_LAB_URLS: |
+    https://cyclingzone.org/
+    https://cyclingzone.org/how-it-works
+    https://cyclingzone.org/pro-cycling-manager-alternative
+    https://cyclingzone.org/da
+    https://cyclingzone.org/da/saadan-fungerer-det
+    https://cyclingzone.org/da/pro-cycling-manager-alternativ
+
 jobs:
-  review:
+  # Samme sider som nedenfor, men maalt som telefon (#9021). Eget job, saa
+  # resultaterne aldrig blandes med desktop/SEO-maalingen i .lighthouseci.
+  phone:
     runs-on: ubuntu-latest
-    env:
-      SEO_LAB_URLS: |
-        https://cyclingzone.org/
-        https://cyclingzone.org/how-it-works
-        https://cyclingzone.org/pro-cycling-manager-alternative
-        https://cyclingzone.org/da
-        https://cyclingzone.org/da/saadan-fungerer-det
-        https://cyclingzone.org/da/pro-cycling-manager-alternativ
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Lighthouse som telefon mod prod
+        continue-on-error: true
+        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        with:
+          configPath: ./lighthouserc.phone.json
+          urls: ${{ env.SEO_LAB_URLS }}
+
+      - name: Hent sidste uges telefonmaaling
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT_RUN: ${{ github.run_id }}
+        run: |
+          for RUN in $(gh run list --workflow perf-seo-review.yml --limit 20 --json databaseId -q '.[].databaseId'); do
+            [ "$RUN" = "$CURRENT_RUN" ] && continue
+            gh run download "$RUN" -n phone-speed -D prev-phone 2>/dev/null && [ -f prev-phone/phone-speed.json ] && break
+          done
+          true
+
+      - name: Skriv telefonrapport
+        run: |
+          node scripts/phone-speed-report.mjs .lighthouseci prev-phone/phone-speed.json phone-speed.json phone-speed.md
+          cat phone-speed.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload telefonmaaling
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: phone-speed
+          path: |
+            phone-speed.json
+            phone-speed.md
+
+  review:
+    needs: phone
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -103,8 +155,15 @@ jobs:
           path: seo-scores.json
 
       - name: Byg audit-rapport
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node scripts/audit-perf-seo.mjs .lighthouseci > perf-seo-report.md
+          gh run download "$GITHUB_RUN_ID" -n phone-speed -D phone || true
+          if [ -f phone/phone-speed.md ]; then
+            echo "" >> perf-seo-report.md
+            cat phone/phone-speed.md >> perf-seo-report.md
+          fi
           cat perf-seo-report.md
 
       - name: Sikr inbox-label findes

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Trans, useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
@@ -9,6 +9,7 @@ import { resolveApiError } from "../lib/apiError";
 import { TERMS_VERSION } from "../lib/termsVersion.js";
 import { playAppHeaders } from "../pwa/playApp.ts"; // #6584
 import { useDocumentHead } from "../hooks/useDocumentHead.js";
+import { startPageVisit } from "../lib/pageVisit.ts";
 import {
   PageHeader,
   PageLoader,
@@ -112,13 +113,30 @@ export default function ProUpgradePage() {
   // valutaen herfra.
   const currency = i18n.language?.startsWith("da") ? "DKK" : "EUR";
 
+  // #10048: et sent svar må ikke sende spilleren til betaling, når siden er forladt.
+  const visitRef = useRef(/** @type {import("../lib/pageVisit.ts").PageVisit | null} */ (null));
+  useEffect(() => {
+    // Tilbage fra betaling: browseren viser siden, som den blev forladt, med knappen låst.
+    const onPageShow = (event) => { if (event.persisted) setBusy(false); };
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      visitRef.current?.leave();
+    };
+  }, []);
+
   async function startCheckout(selectedInterval) {
+    visitRef.current?.leave();
+    const visit = startPageVisit();
+    visitRef.current = visit;
     setBusy(true);
     setErr(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
+      if (!visit.isHere()) { setBusy(false); return; }
       const res = await fetch(`${API}/api/billing/checkout`, {
         method: "POST",
+        signal: visit.signal,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}`, ...playAppHeaders() },
         body: JSON.stringify({
           interval: selectedInterval,
@@ -140,9 +158,10 @@ export default function ProUpgradePage() {
       // Navigér ALDRIG til en tom/undefined URL — det bliver en relativ SPA-route
       // (/undefined -> dashboard-redirect) og ligner "der skete ingenting" (#1903).
       if (!checkout_url || !/^https:\/\//.test(checkout_url)) throw new Error("missing checkout_url");
+      if (!visit.isHere()) { setBusy(false); return; }
       window.location.href = checkout_url; // redirect til Aluntas hostede betalingsside
     } catch {
-      setErr(t("error"));
+      if (visit.isHere()) setErr(t("error"));
       setBusy(false);
     }
   }

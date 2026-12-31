@@ -7,7 +7,7 @@
 // `database/proposals/` er BEVIDST uden for auto-migrate-globben
 // (`find database -maxdepth 1`). Mappen findes efter hændelsen 18/7-2026, hvor
 // en backfill markeret "IKKE KØRT — forberedt til ejer-review" blev committet
-// som `database/2026-*.sql` og auto-applied ~3 min efter merge. Den beskyttelse
+// som `database/YYYY-*.sql` og auto-applied ~3 min efter merge. Den beskyttelse
 // skal bevares — dette script ændrer den ikke.
 //
 // Reglen i `database/proposals/README.md` er klar: **når ejeren godkender,

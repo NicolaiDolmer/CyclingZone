@@ -1,0 +1,24 @@
+{
+  "version": "7.785",
+  "date": "2026-12-31",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "The physiology tab is on pause",
+        "body": "The watt figures did not follow a rider's training and were not used in races, so I have taken them down. They may come back in a new and better fitted version. A rider's abilities show what he can do today."
+      },
+      "da": {
+        "title": "Fysiologi-fanen er på pause",
+        "body": "Watt-tallene fulgte ikke rytterens træning og blev ikke brugt i løbene, så jeg har taget dem ned. De kommer måske tilbage i en ny og tilpasset version. Rytterens evner viser, hvad han kan i dag."
+      },
+      "refs": [
+        10081
+      ]
+    }
+  ]
+}

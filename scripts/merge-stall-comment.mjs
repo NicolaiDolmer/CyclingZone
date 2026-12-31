@@ -31,7 +31,9 @@ export function dueStallComments(evaluations, { seen = {}, now } = {}) {
   const next = {};
   const notices = [];
   for (const evaluation of evaluations) {
-    const { number, headSha, ownerMarkerSha, eligible, waveBlocked } = evaluation;
+    const { number, headSha, ownerMarkerSha, eligible, waveBlocked, hold } = evaluation;
+    // Paa hold med vilje er ikke stilstand; merge-vagten melder selv, naar den kan fortsaette (#8331).
+    if (hold) continue;
     if (!Number.isSafeInteger(number) || number <= 0 || !HEAD.test(headSha) || !ownerMarkerSha || (eligible && !waveBlocked)) continue;
     const prior = seen[number];
     const since = prior?.headSha === headSha && Number.isFinite(Date.parse(prior.since))

@@ -55,6 +55,7 @@ import { isMandateSeasonEnded } from "./boardMandateEngine.js";
 import { boardFullRiderSelectFor, isBoardProfileAbilitiesEnabled } from "./boardProfileAbilities9545.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
+import { resolveGoalBasis } from "./boardGoalBasis.js";
 
 export class MandateSignConflictError extends Error {
   constructor(message, { errorCode = "board_mandate_sign_conflict" } = {}) {
@@ -72,16 +73,19 @@ function ensureSupabase(supabase) {
 /**
  * @param {any} supabase
  * @param {string} teamId
+ * @param {any} mandate planen, målene regnes om for (`resolveGoalBasis`)
  */
-async function loadMeetingContext(supabase, teamId) {
+async function loadMeetingContext(supabase, teamId, mandate) {
   // #9545 · Tændt følger evnerne med, så årsmødet ser samme holdtype som resten af
   // bestyrelsen. Slukket er forespørgslen uændret.
   const abilitiesOn = await isBoardProfileAbilitiesEnabled(supabase);
   const [teamRes, ridersRes, standingRes, membersRes, relationRes] = await Promise.all([
     supabase.from("teams")
-      .select("id, balance, sponsor_income, team_dna_key, season_1_identity_basis")
+      .select("id, division, balance, sponsor_income, team_dna_key, season_1_identity_basis")
       .eq("id", teamId).maybeSingle(),
     supabase.from("riders").select(boardFullRiderSelectFor(abilitiesOn)).eq("team_id", teamId),
+    // Den igangværende sæson: afgør kun, hvordan det går nu, når bestyrelsen svarer på
+    // en anmodning. Mål regnes aldrig på den (#9950), se `goalStanding` nedenfor.
     supabase.from("season_standings").select("*").eq("team_id", teamId)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("team_board_members")
@@ -96,10 +100,13 @@ async function loadMeetingContext(supabase, teamId) {
 
   const riders = ridersRes.error ? [] : (ridersRes.data ?? []);
   const team = teamRes.data ?? null;
+  const { goalTeam, goalStanding } = await resolveGoalBasis(supabase, { mandate, teamId, team });
   return {
     // Anmodningerne læser rytterne fra holdet (som POST /board/request). Slukket mangler
     // de som før, så svarene først ændrer sig, når kontakten tændes.
     team: abilitiesOn && team ? { ...team, riders } : team,
+    goalTeam: abilitiesOn ? { ...goalTeam, riders } : goalTeam,
+    goalStanding,
     riders,
     standing: standingRes.error ? null : (standingRes.data ?? null),
     assignedMembers: membersRes.error ? [] : (membersRes.data ?? []),
@@ -334,7 +341,7 @@ export async function buildBoardMeetingPayload({ supabase, teamId } = {}) {
     return { available: false, reason };
   }
 
-  const { team, riders, standing, assignedMembers, relation } = await loadMeetingContext(supabase, teamId);
+  const { team, riders, standing, goalTeam, goalStanding, assignedMembers, relation } = await loadMeetingContext(supabase, teamId, mandate);
   const reputationEnabled = isReputationReadEnabled(await readReputationStage(supabase));
   const dnaKey = team?.team_dna_key ?? null;
   const fallbackChairmanKey = assignedMembers.find((m) => m.is_chairman)?.archetype_key
@@ -381,7 +388,7 @@ export async function buildBoardMeetingPayload({ supabase, teamId } = {}) {
   const openSlot = await loadOpenVisionSlot(supabase, teamId);
   const visionSlot = openSlot
     ? buildVisionSlotProposal({
-      openSlot, focus: mandate.focus, team, riders, standing, currentSeasonNumber: mandate.season_number, reputationEnabled,
+      openSlot, focus: mandate.focus, team: goalTeam, riders, standing: goalStanding, currentSeasonNumber: mandate.season_number, reputationEnabled,
       existingMilestones: await loadTeamMilestones(supabase, teamId),
     })
     : null;
@@ -417,9 +424,9 @@ export async function regenerateMandateFocus(supabase, { teamId, focus, isBetaTe
   const mandate = await loadProposedMandate(supabase, teamId, await loadActiveSeasonNumber(supabase));
   if (!mandate) return { available: false };
 
-  const { team, riders, standing, assignedMembers } = await loadMeetingContext(supabase, teamId);
+  const { riders, goalTeam, goalStanding, assignedMembers } = await loadMeetingContext(supabase, teamId, mandate);
   const reputationEnabled = isReputationReadEnabled(await readReputationStage(supabase));
-  const goals = generateBoardGoals({ focus, planType: "1yr", team, riders, standing, assignedMembers, reputationEnabled });
+  const goals = generateBoardGoals({ focus, planType: "1yr", team: goalTeam, riders, standing: goalStanding, assignedMembers, reputationEnabled });
 
   const { error } = await supabase
     .from("board_mandates")
@@ -564,7 +571,7 @@ export async function signMandate(supabase, {
     );
   }
 
-  const { team, riders, standing, assignedMembers, relation } = await loadMeetingContext(supabase, teamId);
+  const { team, riders, standing, goalTeam, goalStanding, assignedMembers, relation } = await loadMeetingContext(supabase, teamId, mandate);
   const reputationEnabled = isReputationReadEnabled(await readReputationStage(supabase));
 
   // #4557 §9 spørgsmål 4 (frit fokus-skift): et sign med et andet fokus end
@@ -572,7 +579,7 @@ export async function signMandate(supabase, {
   // ikke kaldte /board/meeting/focus først stadig får et korrekt mandat.
   const finalFocus = focus || mandate.focus;
   const baseGoals = finalFocus !== mandate.focus
-    ? generateBoardGoals({ focus: finalFocus, planType: "1yr", team, riders, standing, assignedMembers, reputationEnabled })
+    ? generateBoardGoals({ focus: finalFocus, planType: "1yr", team: goalTeam, riders, standing: goalStanding, assignedMembers, reputationEnabled })
     : (Array.isArray(mandate.goals) ? mandate.goals : []);
 
   const generosity = mandate.source?.negotiation_power?.counteroffer_generosity ?? 1.0;
@@ -611,7 +618,7 @@ export async function signMandate(supabase, {
       requestType: request.type,
       team,
       standing,
-      context: { team, standing, requestUsedThisSeason: false, reputationEnabled },
+      context: { team, standing, goalTeam, goalStanding, requestUsedThisSeason: false, reputationEnabled },
     });
     if (requestOutcome?.updated_board?.current_goals) {
       goalsAfterRequest = requestOutcome.updated_board.current_goals;
@@ -638,7 +645,7 @@ export async function signMandate(supabase, {
     if (openSlot) {
       openVisionSlotId = openSlot.id;
       const proposal = buildVisionSlotProposal({
-        openSlot, focus: finalFocus, team, riders, standing, currentSeasonNumber: mandate.season_number, reputationEnabled,
+        openSlot, focus: finalFocus, team: goalTeam, riders, standing: goalStanding, currentSeasonNumber: mandate.season_number, reputationEnabled,
         existingMilestones: await loadTeamMilestones(supabase, teamId),
       });
       // #5840 (CodeRabbit) · Luk slottet BETINGET først: kun det kald der

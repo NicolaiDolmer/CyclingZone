@@ -149,6 +149,8 @@ export type StagePlanRuntime = {
   missedBreakHunt7855?: MissedBreakHunt7855;
   /** #8828 (KUN kontakten): "Angrib paa"-angrebene. Udeladt = ingen saadan plan (bit-identisk). */
   longAttack7884?: LongAttack7884State;
+  /** #5574 (KUN kontakten): ryttere, hvis plan staar stille, fordi de koerer deres eget loeb. Udeladt = ingen. */
+  paused?: ReadonlySet<string>;
 };
 
 /**
@@ -443,7 +445,7 @@ export function observeGroups7635(f: Front7635State, groups: readonly RaceGroup[
   f.prevGroupOf = groupOfNow;
 }
 
-function isAttackGroup7635(group: RaceGroup, attackGroups: ReadonlySet<string>): boolean {
+export function isAttackGroup7635(group: RaceGroup, attackGroups: ReadonlySet<string>): boolean {
   return group.origin === "breakaway" || group.origin === "descent" || attackGroups.has(group.id);
 }
 
@@ -534,12 +536,6 @@ export function advanceStagePlan(
     if (state.riders[riderId]?.status !== "racing") continue;
     const legs = rt.legs.get(riderId)!;
     const cur = rt.current.get(riderId) ?? 0;
-    const group = groupOf(state.groups, riderId);
-    const inEscape = group !== undefined && isEscape(group);
-    if (missed && sprints.length > 0) {
-      noteHuntFromField7855(missed, riderId, { legDuringSegment: legs[cur], sprints, wasInEscape: rt.everInEscape.has(riderId), inEscapeNow: inEscape });
-    }
-    if (inEscape) rt.everInEscape.add(riderId);
     // #8828 (KUN kontakten): ét forsoeg. Er han hentet i segmentet der lige er koert, er angrebet slut,
     // og resten af leddet koeres som "Foelg med" (ejerens valg 4 A).
     if (la && la.active.get(riderId) === cur && la.entryGroups && longAttackCaught7884(la.entryGroups, state.groups, riderId)) {
@@ -552,7 +548,14 @@ export function advanceStagePlan(
       la.active.delete(riderId);
       la.caught.set(riderId, cur);
     }
-
+    // #5574: planen staar stille, men et angreb i gang er sluttet ovenfor, saa tillaeg og pris ikke loeber videre.
+    if (rt.paused?.has(riderId)) continue;
+    const group = groupOf(state.groups, riderId);
+    const inEscape = group !== undefined && isEscape(group);
+    if (missed && sprints.length > 0) {
+      noteHuntFromField7855(missed, riderId, { legDuringSegment: legs[cur], sprints, wasInEscape: rt.everInEscape.has(riderId), inEscapeNow: inEscape });
+    }
+    if (inEscape) rt.everInEscape.add(riderId);
     const droppedIdx = legs.findIndex((l) => l.fromDropped);
     const breakawayLeg = legs[cur].task === "breakaway";
     // #7635 (KUN kontakten): "sat" kun bag en rigtig front, og kun naar afstanden har holdt.
@@ -634,7 +637,7 @@ export function advanceStagePlanAtFinish(
   const missed = rt.missedBreakHunt7855;
   const sprints = missed ? takeNewSprints7855(missed, state) : [];
   for (const riderId of rt.riderIds) {
-    if (state.riders[riderId]?.status !== "racing") continue;
+    if (state.riders[riderId]?.status !== "racing" || rt.paused?.has(riderId)) continue;
     const legs = rt.legs.get(riderId)!;
     const cur = rt.current.get(riderId) ?? 0;
     if (missed && sprints.length > 0) {
@@ -802,6 +805,7 @@ export function stagePlanHuntWindows7855(rt: StagePlanRuntime): Record<string, {
   if (!rt.huntRoute7855) return undefined;
   let out: Record<string, { fromKm: number; toKm: number; inBreakOnly?: true }> | undefined;
   for (const riderId of rt.riderIds) {
+    if (rt.paused?.has(riderId)) continue;
     const legs = rt.legs.get(riderId)!;
     const cur = rt.current.get(riderId) ?? 0;
     if (legs[cur].hunt) {
@@ -831,6 +835,7 @@ export function stagePlanHuntTasks7855(rt: StagePlanRuntime): Record<string, Sta
   if (!rt.huntRoute7855) return undefined;
   let out: Record<string, StagePlanTask> | undefined;
   for (const riderId of rt.riderIds) {
+    if (rt.paused?.has(riderId)) continue;
     const legs = rt.legs.get(riderId)!;
     const cur = rt.current.get(riderId) ?? 0;
     const hunt = legs[cur].hunt ?? breakHunt7855(legs, cur);
@@ -841,7 +846,7 @@ export function stagePlanHuntTasks7855(rt: StagePlanRuntime): Record<string, Sta
   return out;
 }
 
-const EFFORT_RANK: Readonly<Record<EffortLevel, number>> = { grupetto: 0, save: 1, normal: 2, protect: 3, all_out: 4 };
+export const EFFORT_RANK: Readonly<Record<EffortLevel, number>> = { grupetto: 0, save: 1, normal: 2, protect: 3, all_out: 4 };
 
 /**
  * Etapens belastning (traethed bagefter, model C) kender kun EN indsats pr. rytter.

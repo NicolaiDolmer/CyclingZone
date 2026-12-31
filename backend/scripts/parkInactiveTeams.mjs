@@ -11,19 +11,22 @@
  * når `season_signup_enabled='on'`) kører ved sæsonskiftet:
  *   1. parkér inaktive hold (aldrig et hold med beskyttende abonnement)
  *   2. genindplacér parkerede hold hvis manager har tilmeldt sig igen
- *   3. nulstil next_season_signup_at
+ *   3. opsig de ansatte på de hold, der er taget ud (#7136), også dem der var
+ *      taget ud i forvejen
+ *   4. nulstil next_season_signup_at
  * Det erstatter IKKE cutover-flowet og skal ikke wires ind i nogen automatisk
  * sweep — det er til ejerens manuelle "vis mig hvad der ville ske / gør det
  * nu"-brug, f.eks. hvis cutoveren skal køres manuelt uden for den normale
- * flow-timing. Trin 3 gør --apply til en SÆSONSKIFTE-handling: kør den ikke
- * midt i en sæson, så tabes spillernes tilmeldinger.
+ * flow-timing. Trin 3 og 4 gør --apply til en SÆSONSKIFTE-handling: kør den ikke
+ * midt i en sæson, så tabes spillernes tilmeldinger, og ansatte opsiges for tidligt.
  *
  * Sikkerhed:
  *   - default (ingen flag): READ-ONLY. Lister kandidaterne, skriver INTET.
  *     Den fulde rapport (pr. division, puljestørrelser) er scripts/parkingDryRun.js.
  *   - `--apply`: udfører sweepen via `runParkingSweep`. Kræver UDTRYKKELIG
  *     bekræftelse (`--yes-i-am-sure`) oveni, ellers exit 1 med forklaring —
- *     to separate flag forhindrer et enkelt copy-paste-uheld.
+ *     to separate flag forhindrer et enkelt copy-paste-uheld. Stopper også, når
+ *     `season_signup_enabled` ikke er 'on', ligesom sæsonskiftet.
  *
  *   node backend/scripts/parkInactiveTeams.mjs                        # dry-run, markdown
  *   node backend/scripts/parkInactiveTeams.mjs --json                 # dry-run, maskinlæsbart
@@ -32,19 +35,21 @@
  * Kræver SUPABASE_URL + SUPABASE_SERVICE_KEY i miljøet (som øvrige backend/scripts).
  * Kør IKKE --apply mod prod uden ejerens eksplicitte go til netop dette
  * kørselstidspunkt (jf. "ejer ser live-tilstand før store destruktive
- * prod-indgreb" — parkeringen er reversibel/ikke-destruktiv for selve
- * holdet, men rammer stadig en produktions-tilstand mange spillere ser).
+ * prod-indgreb"). Selve parkeringen kan rulles tilbage; de opsagte ansatte
+ * kommer ikke igen af sig selv.
  */
 import 'dotenv/config';
 import { createClient } from '@supabase/supabase-js';
 import {
   loadParkingInputs,
+  loadStaffLeavingAtSwitch,
   runParkingSweep,
   selectActiveSubscriptionTeamIds,
   selectTeamsToPark,
   selectTeamsToUnpark,
 } from '../lib/managerParking.js';
 import { daysSinceLastSeen } from '../lib/managerActivity.js';
+import { isSeasonSignupEnabled } from '../lib/seasonSignupFlag.js';
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
@@ -66,6 +71,9 @@ async function runDryRun() {
   const candidateIds = new Set(candidates.map((t) => t.id));
   const subscriptionSkipped = selectTeamsToPark({ teams, users, now }).filter((t) => !candidateIds.has(t.id));
   const toUnpark = selectTeamsToUnpark({ teams });
+  const leavingStaff = await loadStaffLeavingAtSwitch({ supabase, teams, parkTeamIds: [...candidateIds] });
+  const staffByTeam = new Map();
+  for (const { team_id } of leavingStaff) staffByTeam.set(team_id, (staffByTeam.get(team_id) ?? 0) + 1);
 
   const toRow = (t) => {
     const user = t.user_id ? userById.get(t.user_id) ?? null : null;
@@ -80,6 +88,7 @@ async function runDryRun() {
   const rows = candidates.map(toRow).sort(byDays);
   const skippedRows = subscriptionSkipped.map(toRow).sort(byDays);
   const unparkRows = toUnpark.map(toRow);
+  const staffRows = teams.filter((t) => staffByTeam.has(t.id)).map((t) => ({ ...toRow(t), staff: staffByTeam.get(t.id) }));
 
   if (wantJson) {
     console.log(JSON.stringify({
@@ -89,6 +98,8 @@ async function runDryRun() {
       teams: rows,
       subscription_skipped: skippedRows,
       unpark_candidates: unparkRows,
+      staff_released: leavingStaff.length,
+      staff_teams: staffRows,
     }, null, 2));
     return;
   }
@@ -106,12 +117,21 @@ async function runDryRun() {
   for (const r of unparkRows) {
     console.log(`  ${r.name} (${r.team_id})`);
   }
+  console.log(`\nVille opsige ${leavingStaff.length} ansatte på ${staffRows.length} hold, der er eller bliver taget ud (uden udgift for holdet).`);
+  for (const r of staffRows) {
+    console.log(`  ${r.staff} ansatte  ${r.name} (${r.team_id})`);
+  }
   console.log('\nIngen writes udført. Puljer og placeringer: scripts/parkingDryRun.js. Kør med --apply --yes-i-am-sure for at køre sweepen.');
 }
 
 async function runApply() {
   if (!confirmed) {
     console.error('--apply kræver også --yes-i-am-sure (to separate flag, forhindrer copy-paste-uheld). Ingen writes udført.');
+    process.exit(1);
+  }
+  // Samme kontakt som sæsonskiftet: er den ikke 'on', tages ingen hold ud, og ingen ansatte opsiges (#7136).
+  if (!await isSeasonSignupEnabled(supabase)) {
+    console.error("Tilmeldingen til næste sæson er ikke tændt for alle (season_signup_enabled er ikke 'on', eller opslaget fejlede). Ingen writes udført.");
     process.exit(1);
   }
   const now = new Date();
@@ -124,7 +144,8 @@ async function runApply() {
     console.error(`Kunne ikke finde den aktive sæson (${seasonError?.message ?? 'ingen aktiv sæson'}). Ingen writes udført.`);
     process.exit(1);
   }
-  const result = await runParkingSweep({ supabase, seasonId: activeSeason.id, now });
+  // Samme vej som sæsonskiftet: comeback-truppen, mandatet for næste sæson og den låste afslutning (#7136).
+  const result = await runParkingSweep({ supabase, seasonId: activeSeason.id, mandateSeasonNumber: activeSeason.number + 1, now });
   if (wantJson) {
     console.log(JSON.stringify({ mode: 'apply', generated_at: now.toISOString(), ...result }, null, 2));
     return;
@@ -139,12 +160,13 @@ async function runApply() {
   if (park.parkedTeamIds.length) {
     console.log(`Parkerede hold-id'er: ${park.parkedTeamIds.join(', ')}`);
   }
+  console.log(`Ansatte opsagt på udtagne hold: ${result.staffReleased}.`);
   console.log(`Genindplacering: kandidater ${unpark.candidates}, genindplaceret ${unpark.unparked}, fejlet ${unpark.failedTeamIds.length}.`);
   for (const pl of unpark.placements) {
     console.log(`  ${pl.teamId} → division ${pl.division}, pulje ${pl.leagueDivisionId ?? '—'}`);
   }
   console.log(result.signupsResetError
-    ? `Nulstilling af tilmeldinger FEJLEDE: ${result.signupsResetError}`
+    ? `Afslutningen FEJLEDE (ingen ansatte opsagt, ingen tilmeldinger nulstillet; kør igen): ${result.signupsResetError}`
     : `Tilmeldinger nulstillet: ${result.signupsReset}.`);
 }
 

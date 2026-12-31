@@ -1,0 +1,24 @@
+{
+  "version": "7.784",
+  "date": "2026-12-31",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Less waiting on the planning page",
+        "body": "You wait less when you open your planning, switch day or look at your form peaks. Everything on the page is the same as before."
+      },
+      "da": {
+        "title": "Mindre ventetid på planlægningssiden",
+        "body": "Du venter mindre, når du åbner din planlægning, skifter dag eller ser på dine formtoppe. Alt på siden er det samme som før."
+      },
+      "refs": [
+        8389
+      ]
+    }
+  ]
+}

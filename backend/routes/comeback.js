@@ -11,6 +11,7 @@
 // endpointet ikke findes for spilleren, før knappen gør.
 import express from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { logRateLimited } from "../lib/rateLimitLog.ts";
 import { AUTH_FAILURE_RESPONSES, verifyBearerToken } from "../lib/authTokenVerification.js";
 import { isSeasonSignupEnabled } from "../lib/seasonSignupFlag.js";
 import { returnParkedTeam, ComebackError } from "../lib/comebackService.js";
@@ -110,7 +111,8 @@ export function createComebackRouter({
     legacyHeaders: false,
     keyGenerator: (req) => `season-comeback:${ipKeyGenerator(req.ip)}`,
     skip: () => process.env.RATE_LIMIT_DISABLED === "1",
-    handler: (_req, res) => {
+    handler: (req, res) => {
+      logRateLimited("season-comeback", req);
       res.set("Retry-After", "60");
       res.status(429).json({
         error: "Too many requests in a short time. Wait a moment.",
@@ -147,6 +149,7 @@ export function createComebackRouter({
       });
     } catch (err) {
       if (err instanceof ComebackError) {
+        // route-500-ok: the comeback service uses this type for 404 and 409.
         return res.status(err.status).json({ error: err.code });
       }
       captureExceptionFn(err, { tags: { flow: "season_comeback", stage: "route" } });

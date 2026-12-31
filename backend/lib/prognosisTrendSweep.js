@@ -13,6 +13,7 @@ import { readDevelopmentXpFromDate } from "./developmentXpFlag.ts";
 import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { ageForSeason } from "./riderSeasonAge.js";
+import { FULL_SEASON, loadSeasonCourse } from "./seasonCourse8810.ts";
 import { copenhagenDateString, copenhagenHour } from "./copenhagenTime.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { captureException } from "./sentry.js";
@@ -44,10 +45,11 @@ export function supabaseTrendIo(supabase) {
   return {
     async activeSeason() {
       const { data, error } = await supabase.from("seasons")
-        .select("id, number, race_days_completed, race_days_total").eq("status", "active").maybeSingle();
+        .select("id, number, start_date, race_days_completed, race_days_total").eq("status", "active").maybeSingle();
       if (error) throw new Error(`seasons: ${error.message}`);
       return data ?? null;
     },
+    seasonCourse: (season, now) => loadSeasonCourse(supabase, season, now),
     seasons: () => fetchAllRows(() => supabase.from("seasons")
       .select("id, number, status, start_date, end_date").order("number")),
     xpFromDate: () => readDevelopmentXpFromDate(supabase),
@@ -69,7 +71,7 @@ export function supabaseTrendIo(supabase) {
       .select("rider_id, input_hash, model_version").eq("team_id", teamId).order("rider_id")),
     // schema-columns-ok: types kommer fra 2026-12-17-9230-prognosis-types.sql
     // #9230: skøn under det lavest mulige løftes, før de læses til prognosen.
-    raiseEstimates: ({ params, seasonNumber, now }) => raiseEstimatesToLowest({ supabase, developmentXp: params, seasonNumber, now }),
+    raiseEstimates: ({ params, seasonNumber, course, now }) => raiseEstimatesToLowest({ supabase, developmentXp: params, seasonNumber, course, now }),
     audit: () => fetchAllRows(() => supabase.from(PROGNOSIS_TREND_TABLE)
       .select("rider_id, team_id, value, types").eq("model_version", PROGNOSIS_TREND_VERSION)
       .order("rider_id").order("team_id")),
@@ -92,7 +94,7 @@ export function supabaseTrendIo(supabase) {
  * at skrive. Opsummeringen er lille, så hele kørslen kan måle "normal træning" på tværs af
  * hold, før noget skrives.
  */
-export async function summarizeTeam({ io, teamId, season, seasons, params, today, since, onlyMissing = false }) {
+export async function summarizeTeam({ io, teamId, season, seasons, params, today, since, course = FULL_SEASON, onlyMissing = false }) {
   const riders = (await io.riders(teamId)).filter((rider) => rider.is_retired !== true);
   const publishedRows = await io.published(teamId);
   const published = new Map(publishedRows.map((row) => [row.rider_id, row.input_hash]));
@@ -124,7 +126,7 @@ export async function summarizeTeam({ io, teamId, season, seasons, params, today
     // (priorFactorFromSamples) bruger den for alle med nok datoer (Fable 28/11).
     const potentiale = priorPotentialFromEstimate({
       id: rider.id, abilities: abilitiesBy.get(rider.id) ?? null,
-      seasonAge: ageForSeason(rider.birthdate, Number(season.number)), primaryType, secondaryType,
+      seasonAge: ageForSeason(rider.birthdate, Number(season.number)), primaryType, secondaryType, ...course,
     }, visibleEstimate, params);
     const riderInput = { id: rider.id, potentiale, visibleEstimate, birthdate: rider.birthdate, primaryType, secondaryType };
     const recentDates = dates.filter((entry) => daysBetween(entry.date, today) < TREND_RECENT_DAYS).length;
@@ -144,10 +146,12 @@ export async function summarizeTeam({ io, teamId, season, seasons, params, today
 }
 
 /** Andet trin for ét hold: regn og publicer idempotent. Returnerer tællingen. */
-export async function publishTeam({ io, summary, season, params, factor, persistence = DEFAULT_PERSISTENCE, today, now, onlyMissing = false }) {
+export async function publishTeam({ io, summary, season, params, factor, persistence = DEFAULT_PERSISTENCE, course = FULL_SEASON, today, now, onlyMissing = false }) {
   const counts = { riders: summary.riders.length, written: 0, unchanged: 0, skipped: 0, removed: onlyMissing ? 0 : summary.gone.length };
   if (!onlyMissing) await io.remove(summary.teamId, summary.gone);
-  const seasonProgress = Number(season.race_days_total) > 0
+  // Med gradvis aldring skal fremdriften følge datoerne, som faldet gør; ellers som før.
+  const { gradualAging } = course;
+  const seasonProgress = gradualAging ? course.seasonProgress : Number(season.race_days_total) > 0
     ? clamp(Number(season.race_days_completed) / Number(season.race_days_total), 0, 1) : 0;
   const paramsVersion = privateConfigHash(params);
   const rows = [];
@@ -161,11 +165,13 @@ export async function publishTeam({ io, summary, season, params, factor, persist
       s.rider.primaryType, s.rider.secondaryType, s.rider.visibleEstimate ?? null, visible, bars, roundPace(s.trend),
       Math.round(factor * 1000), Math.round(priorDatesAt(persistence, seasonAge) * 1000), persistence.carryPerDate, s.dates.length, s.dates.filter((entry) => entry.teams.includes(summary.teamId)).length,
       s.dates.length ? s.dates.at(-1).date : null, s.recentDates,
+      // Sæsonens forløb ændrer tallet, når det ændrer sig, og kræver derfor ingen ny model_version.
+      Math.round(course.seasonProgress * 1000), gradualAging,
     ]);
     if (summary.published.get(s.rider.id) === hash) { counts.unchanged += 1; continue; }
     const result = computeTrendPrognosis({
       rider: { ...s.rider, abilities: visible, bars },
-      dates: s.dates, teamId: summary.teamId, factor, persistence, today, seasonAge, seasonProgress,
+      dates: s.dates, teamId: summary.teamId, factor, persistence, today, seasonAge, seasonProgress, gradualAging,
     }, params);
     // En rytters fremtid er ren CPU: giv event-loopet fri mellem rytterne, så batchen aldrig
     // holder anmodninger hen.
@@ -268,6 +274,7 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
   const [season, seasons, since] = await Promise.all([dataIo.activeSeason(), dataIo.seasons(), dataIo.xpFromDate()]);
   if (!season?.id || !Number.isFinite(Number(season.number))) return stop("no_season");
   if (!since) return stop("xp_off");
+  const course = dataIo.seasonCourse ? await dataIo.seasonCourse(season, now) : FULL_SEASON;
   const today = copenhagenDateString(now);
   const sameModel = remembered.modelVersion === PROGNOSIS_TREND_VERSION;
   const full = (remembered.fullRunDate !== today || !sameModel) && copenhagenHour(now) >= TREND_DAILY_FROM_HOUR;
@@ -286,7 +293,7 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
   let raised = 0;
   if (full && dataIo.raiseEstimates) {
     try {
-      ({ raised } = await dataIo.raiseEstimates({ params, seasonNumber: Number(season.number), now }));
+      ({ raised } = await dataIo.raiseEstimates({ params, seasonNumber: Number(season.number), course, now }));
     } catch (err) {
       // best-effort: prognosen regner ens med og uden løftet; skønnene tages igen ved næste fulde kørsel og om søndagen.
       log?.error?.(`  raising estimates to the lowest possible failed: ${err.message}`);
@@ -298,7 +305,7 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
   const fullFor = (teamId) => full || retry.has(teamId);
   for (const teamId of teamIds) {
     try {
-      summaries.push(await summarizeTeam({ io: dataIo, teamId, season, seasons, params, today, since, onlyMissing: !fullFor(teamId) }));
+      summaries.push(await summarizeTeam({ io: dataIo, teamId, season, seasons, params, today, since, course, onlyMissing: !fullFor(teamId) }));
     } catch (err) {
       // best-effort: holdet tages igen ved næste kørsel; fail() samler ét Sentry-event pr. kørsel.
       fail(teamId, err);
@@ -315,7 +322,7 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
     : remembered.persistence;
   for (const summary of summaries) {
     try {
-      const counts = await publishTeam({ io: dataIo, summary, season, params, factor, persistence, today, now, onlyMissing: !fullFor(summary.teamId) });
+      const counts = await publishTeam({ io: dataIo, summary, season, params, factor, persistence, course, today, now, onlyMissing: !fullFor(summary.teamId) });
       totals.teams += 1;
       for (const key of Object.keys(counts)) totals[key] += counts[key];
     } catch (err) {

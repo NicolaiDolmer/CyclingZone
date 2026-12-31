@@ -74,6 +74,10 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       lte(key, value) { return filter(key, " <= ", value); },
       is(key, value) { assert.equal(value, null); where.push("t." + identifier(key) + " IS NULL"); return this; },
       not(key, op, value) {
+        if (op === "in") { // PostgREST's "(a,b)"
+          where.push("t." + identifier(key) + " <> ALL(" + param(value.slice(1, -1).split(",")) + ")");
+          return this;
+        }
         assert.equal(op, "is");
         assert.equal(value, null);
         where.push("t." + identifier(key) + " IS NOT NULL");
@@ -82,7 +86,10 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       in(key, values) { where.push("t." + identifier(key) + " = ANY(" + param(values) + ")"); return this; },
       or(value) {
         const nullOrNot = /^(\w+)\.is\.null,\1\.neq\.(.+)$/u.exec(value);
-        if (value === "squad.is.null,squad.eq.senior") {
+        const seasonLoans = /^status\.eq\.active,last_interest_season_id\.eq\.([\da-f-]+)$/u.exec(value);
+        if (table === "loans" && seasonLoans) {
+          where.push("(t.status = 'active' OR t.last_interest_season_id = " + param(seasonLoans[1]) + ")");
+        } else if (value === "squad.is.null,squad.eq.senior") {
           where.push("(t.squad IS NULL OR t.squad = 'senior')");
         } else if (value === "squad.neq.senior,is_academy.eq.true") {
           where.push("(t.squad <> 'senior' OR t.is_academy IS TRUE)");
@@ -106,6 +113,13 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       single() { cardinality = "one"; return this; },
       update(values) { operation = "update"; payload = values; return this; },
       insert(values) { operation = "insert"; payload = values; return this; },
+      upsert(values, options) {
+        assert.equal(table, "notifications");
+        assert.deepEqual(options, { onConflict: "user_id,season_cutover_key", ignoreDuplicates: true });
+        operation = "upsert";
+        payload = values;
+        return this;
+      },
       async then(resolve, reject) {
         calls.push({ operation, table, columns, params: [...params] });
         try {
@@ -129,13 +143,16 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
           }
           let sql;
           switch (operation) {
+            case "upsert":
             case "insert": {
               const records = Array.isArray(payload) ? payload : [payload];
               const fields = Object.keys(records[0]);
               const values = records.map((row) => "(" + fields.map((key) =>
                 param(Array.isArray(row[key]) ? JSON.stringify(row[key]) : row[key] ?? null)).join(", ") + ")");
               sql = "INSERT INTO " + tableSql + " (" + fields.map(identifier).join(", ")
-                + ") VALUES " + values.join(", ") + (returning ? " RETURNING " + projection() : "");
+                + ") VALUES " + values.join(", ")
+                + (operation === "upsert" ? " ON CONFLICT (user_id, season_cutover_key) DO NOTHING" : "")
+                + (returning ? " RETURNING " + projection() : "");
               break;
             }
             case "update":

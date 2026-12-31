@@ -1,3 +1,4 @@
+import { holdInputDuringReload } from "../lib/reloadLock.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { getRelease } from "../lib/release.js";
@@ -173,6 +174,7 @@ export default function useReleaseWatch() {
       // ellers er den manuelle udvej et doedt klik. Et fuldt dokument-load er
       // praecis den reparation lag 2 ville have lavet af sig selv.
       if (!recoveryDeferredRef.current || typeof window === "undefined") return;
+      holdInputDuringReload(window);
       window.location.reload();
     }).catch(() => {});
   }, []);

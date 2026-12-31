@@ -5,11 +5,14 @@
 //   --part=stop    writes until --kill stops it
 //   --part=stopped exactly the writes before the stop are there
 //   --part=clean   a fresh copy has none of them
-import { appendFileSync } from 'node:fs';
+//   --part=mess    the round began at the clean start; leaves rows and a file behind for the next round
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import { argument, openDatabase, openGame, result, run } from './lib.mjs';
 
 // outer/run.mjs looks for this word in the raw file (it must be there) and in the log (it must not).
 const PLANTED = { name: 'PLANTET-9302 Falsk Rytter', id: '9302feed-0000-4000-8000-00000009302a', amount: 987654321, word: 'PLANTET-9302 hemmeligt ord' };
+
+const LEFT = '/out/p0-left';
 
 const parts = {
   async seed(db) {
@@ -54,6 +57,13 @@ const parts = {
   },
   async stopped(db) { result('L04', await db.count('SELECT count(*) FROM public.p0_writes') === 3 ? 0 : 1); },
   async clean(db) { result('L05', await db.count('SELECT count(*) FROM public.p0_writes')); },
+  async mess(db) {
+    // The steps move the clock ten hours ahead after this, so a clock that was not set back is late here.
+    const late = Date.now() > Date.parse('2026-12-26T17:00:00Z');
+    result('L06', Number(existsSync(LEFT)) + Number(late) + await db.count('SELECT count(*) FROM public.p0_writes'));
+    writeFileSync(LEFT, 'left');
+    await db.query('INSERT INTO public.p0_writes SELECT generate_series(1, 7)');
+  },
 };
 
 const part = argument('part');

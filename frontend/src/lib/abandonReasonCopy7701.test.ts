@@ -21,6 +21,10 @@ function selectArm(message: string, arm: string): string {
 }
 
 const TIRED = /exhaust|tired|worn|udkørt|udmattet|træt|épuis|fatigu|agotad|cansad|uitgeput|moe\b/i;
+const HELP_END: Record<string, string> = {
+  en: "the grupetto saved.", da: "grupettoen reddet.", fr: "autobus sauvé.", es: "grupeto salvado.", nl: "de grupetto gered.",
+};
+const INJURED = /^(Injured|Skadet|Blessé|Lesionado|Geblesseerd), /;
 const INCIDENT = /incident|uheld|crash|styrt|chute|caída|valpartij/i;
 // Ejeren 5/11: "no job left" lyder som en manglende ordre fra spilleren.
 const JOB = /\bjobs?\b|opgave|\btasks?\b|mission|tâche|tarea|\btaak\b|\btaken\b/i;
@@ -74,6 +78,18 @@ for (const { code } of LANGUAGES) {
     const text: string = load(code, "help").sections.raceDay.timeLimitAndGrupetto.text;
     assert.ok(!text.includes(HELP_START[code]), text);
     assert.ok(!text.includes(load(code, "races").detail.incidents.withdrawal), text);
+  });
+
+  test(`#7715 ${code}: hjaelpen slutter ved det synlige resultat og lover intet varsel om traethed`, () => {
+    const text: string = load(code, "help").sections.raceDay.timeLimitAndGrupetto.text;
+    assert.ok(text.endsWith(HELP_END[code]), text);
+  });
+
+  test(`#7701 ${code}: en skadet rytter, der ikke starter, faar aarsagen at se`, () => {
+    const { injury, illness, dnsTitle } = load(code, "races").detail.incidents;
+    assert.match(injury, INJURED);
+    assert.equal(injury.split(", ")[1], illness.split(", ")[1], "samme ord som for sygdom");
+    assert.notEqual(injury, dnsTitle);
   });
 
   test(`#7701 ${code}: dashboardet kender hver vej ud og paastaar intet uheld uden aarsag`, () => {

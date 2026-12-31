@@ -17,7 +17,7 @@ import { Section, SectionHeader, Button, ClipboardIcon } from "./ui";
 // Sekundær (ikke gold) med vilje: kortet konkurrerer ikke med dashboardets
 // eksisterende gold-CTA-prioritetskæde (dashboardGoldCta.js) — aarsmødet sker
 // højst 1x/sæson og har sin egen gold-CTA i selve Boardroom, to klik væk.
-export default function AnnualMeetingNudgeCard({ daysLeft }) {
+export default function AnnualMeetingNudgeCard({ daysLeft, seasonNumber }) {
   const { t } = useTranslation("dashboard");
   const navigate = useNavigate();
 
@@ -34,7 +34,9 @@ export default function AnnualMeetingNudgeCard({ daysLeft }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-[13px] text-cz-2">
           <ClipboardIcon size={16} aria-hidden="true" className="shrink-0 text-cz-3" />
-          {t("cards.board.meetingNudge.subtitle")}
+          {seasonNumber
+            ? t("cards.board.meetingNudge.subtitle", { season: seasonNumber })
+            : t("cards.board.meetingNudge.subtitleNoSeason")}
         </p>
         <Button variant="secondary" size="sm" onClick={() => navigate("/board/meeting")}>
           {t("cards.board.meetingNudge.cta")}

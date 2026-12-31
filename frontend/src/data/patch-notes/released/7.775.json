@@ -1,0 +1,24 @@
+{
+  "version": "7.775",
+  "date": "2026-12-30",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "interface",
+      "en": {
+        "title": "Up and Down only show in the standings",
+        "body": "When you view the league by squad strength, teams are no longer marked Up or Down, because those marks follow points. Top teams under Results now only shows teams from the division you picked."
+      },
+      "da": {
+        "title": "Op og Ned vises kun i ranglisten",
+        "body": "Når du ser ligaen efter holdstyrke, er holdene ikke længere mærket Op eller Ned, for mærkerne følger point. Tophold under Resultater viser nu kun hold fra den division, du har valgt."
+      },
+      "refs": [
+        9958
+      ]
+    }
+  ]
+}

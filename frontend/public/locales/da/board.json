@@ -6,6 +6,10 @@
   },
   "loadError": "Bestyrelsen kunne ikke indlæses. Prøv igen.",
   "retry": "Prøv igen",
+  "teamPaused": {
+    "title": "Dit hold er sat på pause.",
+    "body": "Bestyrelsen er lukket, mens jeg gennemgår holdets handler."
+  },
   "tour": {
     "plans": {
       "title": "Tre planer kører parallelt",
@@ -13,7 +17,7 @@
     },
     "satisfaction": {
       "title": "Tilfredshed driver sponsor og konsekvenser",
-      "body": "Høj tilfredshed (over 70%) øger sponsor-indkomsten. Lav tilfredshed (under 40%) kan udløse lønloft, signing-restriktioner og i sidste ende tvunget ryttersalg. Forløbet er gradvist og forudsigeligt."
+      "body": "Høj tilfredshed (over 70%) øger sponsor-indkomsten. Lav tilfredshed (under 40%) kan udløse lønloft, signing-restriktioner og i sidste ende få en sponsor til at trække sig. Forløbet er gradvist og forudsigeligt."
     },
     "kpis": {
       "title": "Hvad de vurderer på",
@@ -347,11 +351,6 @@
       "label": "Underskriv-restriktion",
       "describe": "Bestyrelsen blokerer alle køb over {cash} indtil tilfredsheden stiger."
     },
-    "layer4": {
-      "label": "Tvunget salg",
-      "describe": "Bestyrelsen har tvangs-listet {rider} til {cash}. Kontakt evt. en køber for at lukke handlen hurtigt."
-    },
-    "layer4DefaultRider": "en rytter",
     "layer5": {
       "label": "Sponsor-pull-out",
       "describe": "En hovedsponsor har trukket sig. Sponsorindtægten er reduceret med 10% i den næste sæson."

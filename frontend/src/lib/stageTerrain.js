@@ -32,6 +32,14 @@ export function bucketCounts(stages) {
     .sort((a, b) => b.count - a.count || TERRAIN_BUCKETS.indexOf(a.bucket) - TERRAIN_BUCKETS.indexOf(b.bucket));
 }
 
+// Terrænet, der fylder mest i løbet. Står to lige, er der ikke ét svar: null, så ingen får en
+// forklaring, der kun passer til halvdelen af etaperne (#8419).
+/** @param {any} stages @returns {string | null} */
+export function leadingTerrain(stages) {
+  const [first, second] = bucketCounts((Array.isArray(stages) ? stages : []).filter((s) => s?.profile_type));
+  return first && first.count !== second?.count ? first.bucket : null;
+}
+
 // Top-N evner ruten belønner, ekskl. randomness. [{ability, weight}] vægt desc.
 export function topDemands(demandVector, n = 5) {
   if (!demandVector || typeof demandVector !== "object") return [];

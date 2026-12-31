@@ -1,0 +1,24 @@
+{
+  "version": "7.756",
+  "date": "2026-12-28",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Academy",
+      "area": "academy",
+      "en": {
+        "title": "New talents fit their type from the start",
+        "body": "New academy talents no longer start with an ability higher than the ones that matter most for their type. For a new sprinter, that means sprint, acceleration and positioning. Riders already in the game do not change."
+      },
+      "da": {
+        "title": "Nye talenter passer til deres type fra start",
+        "body": "Nye talenter i akademiet starter ikke længere med en evne, der er højere end dem, der betyder mest for deres type. For en ny sprinter er det sprint, acceleration og positionering. Ryttere, der allerede er i spillet, ændrer sig ikke."
+      },
+      "refs": [
+        9868
+      ]
+    }
+  ]
+}

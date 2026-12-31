@@ -129,6 +129,7 @@ export const DISCORD_RACE_DIGEST_WALL_CLOCK = Object.freeze({ hour: 20, minute: 
 export const ACADEMY_REMINDER_WALL_CLOCK = Object.freeze({ weekdays: ["sun", "sat"], hour: 10, minute: 0, repeatHourly: true }); // #7177: REMINDER_READY_HOUR; loerdagens kl. 18 er modulets egen gate
 export const SEASON_TRANSITION_REMINDER_WALL_CLOCK = Object.freeze({ hour: 10, minute: 0, repeatHourly: true }); // #7250: REMINDER_FROM_HOUR; aftengrænsen er modulets egen gate
 export const POTENTIAL_ESTIMATE_SUNDAY_WALL_CLOCK = Object.freeze({ weekdays: ["sun"], hour: SUNDAY_VALUE_FROM_HOUR, minute: 30, repeatHourly: true }); // #7685: efter vaerdierne, ikke oven i dem
+export const RIDER_HISTORY_CHECK_WALL_CLOCK = Object.freeze({ hour: 6, minute: 10 }); // #2490: efter nattens træning (senest kl. 06) og prognoserne kl. 05
 
 // Sentry-crontab-monitor for et vaegur-skema. Udebliver det faste tidspunkt, fyrer
 // Sentry MISSED efter checkinMargin (ejer-krav #6858: lille margin, 15 min).
@@ -154,6 +155,7 @@ export const CRON_MONITOR_DISCORD_RACE_DIGEST = wallClockMonitorConfig(DISCORD_R
 export const CRON_MONITOR_ACADEMY_REMINDER = wallClockMonitorConfig(ACADEMY_REMINDER_WALL_CLOCK); // "0 10 * * 0,6", kun skema (ingen Sentry-monitor, se UNMONITORED_CRON_TICKS)
 export const CRON_MONITOR_SEASON_TRANSITION_REMINDER = wallClockMonitorConfig(SEASON_TRANSITION_REMINDER_WALL_CLOCK); // kun skema (ingen Sentry-monitor, se UNMONITORED_CRON_TICKS)
 export const CRON_MONITOR_POTENTIAL_ESTIMATE_SUNDAY = wallClockMonitorConfig(POTENTIAL_ESTIMATE_SUNDAY_WALL_CLOCK); // kun skema (ingen Sentry-monitor, se UNMONITORED_CRON_TICKS)
+export const CRON_MONITOR_RIDER_HISTORY_CHECK = wallClockMonitorConfig(RIDER_HISTORY_CHECK_WALL_CLOCK); // kun skema (ingen Sentry-monitor, se UNMONITORED_CRON_TICKS)
 
 // ─── ALL_CRON_MONITORS ─────────────────────────────────────────────────────
 // Deploy-grace: boot-priming af cron-monitors (#2440). Rod-årsag: hver Railway-
@@ -318,6 +320,8 @@ export const UNMONITORED_CRON_TICKS = [
   // #7824: mestertitlerne er flag-gated (startstadie off) og idempotente pr. sæson.
   // Samme begrundelse; fejl når Sentry via captureException i tick-funktionen.
   "champion-titles",
+  // #8931: køen til ungdomspladser er flag-gated (startstadie off) og idempotent; fejl når Sentry pr. tilmelding og via trackedTick.
+  "youth-seat-queue",
   // #7685: skrivningen af potentiale-skøn er flag-gated (startstadie off) og
   // idempotent. Samme begrundelse som ovenfor; fejl når Sentry via trackedTick og
   // det samlede event i modulernes tick-funktioner.
@@ -328,6 +332,9 @@ export const UNMONITORED_CRON_TICKS = [
   // #7879: talentmærkerne er flag-gated (startstadie off) og idempotente pr. dato.
   // Samme begrundelse; fejl når Sentry via captureException i tick-funktionen.
   "talent-marks-daily",
+  // #8931: vagten over ledige ungdomspladser læser kun og er dedupet pr. trup og grænse. En ny
+  // Sentry-cron-monitor er en ny løbende udgift; fejl når Sentry via trackedTick.
+  "youth-places-watch",
   // #9081: kerne-rejse-milepaelene er ren analytics, idempotente via
   // user_milestones. En ny Sentry-cron-monitor er en ny loebende udgift; fejl naar
   // Sentry via sweepens egen captureException.
@@ -339,4 +346,7 @@ export const UNMONITORED_CRON_TICKS = [
   // indhentes. Samme begrundelse; fejl når Sentry via trackedTick, og jobbet alarmerer selv, når
   // et point er mere end et døgn over tiden.
   "gradual aging",
+  // #2490: kontrollen af rytterens gemte historie er flag-gated (startstadie off) og idempotent; en
+  // mistet dag indhentes af den næste. Samme begrundelse; fejl og fundne huller når Sentry.
+  "rider history check",
 ];

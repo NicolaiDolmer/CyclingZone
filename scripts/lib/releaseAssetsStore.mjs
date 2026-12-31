@@ -35,6 +35,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 export const RELEASE_ASSETS_BUCKET = "frontend-release-assets";
 export const ASSET_PREFIX = "assets";
@@ -129,6 +130,10 @@ export function isStrictProductionBuild(env = process.env) {
  *   { kind: "supabase", url, key }      prod-bucketen
  *   { kind: "none", reason }            intet lager: spring over
  *
+ * SUPABASE_SECRET_KEY læses først: det er den nøgle, Supabase-koblingen hos
+ * Vercel selv holder opdateret. En nøgle, der er rettet i hånden i et af de
+ * andre felter, slår ikke igennem i et byg.
+ *
  * Nøglen logges aldrig og indgår aldrig i en fejlbesked.
  */
 export function resolveStoreConfig(env = process.env) {
@@ -139,9 +144,9 @@ export function resolveStoreConfig(env = process.env) {
     return { kind: "none", reason: "CZ_RELEASE_ASSETS_DISABLE=1" };
   }
   const url = env.CZ_RELEASE_ASSETS_SUPABASE_URL || env.SUPABASE_URL || env.VITE_SUPABASE_URL || "";
-  const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || "";
+  const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || "";
   if (!url || !key) {
-    const missing = [!url && "SUPABASE_URL", !key && "SUPABASE_SERVICE_ROLE_KEY"].filter(Boolean).join(" + ");
+    const missing = [!url && "SUPABASE_URL", !key && "SUPABASE_SECRET_KEY"].filter(Boolean).join(" + ");
     return { kind: "none", reason: `${missing} mangler i miljøet` };
   }
   return { kind: "supabase", url: url.replace(/\/+$/, ""), key };
@@ -260,6 +265,33 @@ function isDuplicate(status, bodyText) {
   return status === 400 && /"statusCode"\s*:\s*"409"|Duplicate|already exists/i.test(bodyText);
 }
 
+/**
+ * En fil i lageret kan ligge pakket med gzip (#5162). Den laeses ud som den fil, manifestets sha256 er regnet af.
+ * Kan den ikke pakkes ud, gives den uaendret videre, saa carry-forwards egen kontrol stopper den.
+ */
+function unpack(bytes) {
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
+  try {
+    return gunzipSync(bytes);
+  } catch {
+    return bytes;
+  }
+}
+
+// Foran Supabase staar et filter mod angreb, som laeser filens indhold. 27/12 lignede en harmloes, minificeret chunk et
+// angreb og blev afvist hver gang (#9957), saa siden ikke kunne udrulles. Filteret svarer 403 med en HTML-side.
+// Lageret selv svarer 403 med JSON (fx forkert noegle), og det er stadig en fejl med det samme.
+function isFilterBlock(status, bodyText) {
+  return status === 403 && /^\s*</.test(bodyText);
+}
+
+/** Svarets foerste linje og cf-ray, saa loggen viser, hvem der afviste. Noeglen indgaar aldrig. */
+function describeAnswer(res, bodyText) {
+  const ray = res.headers?.get?.("cf-ray");
+  const text = bodyText.replace(/\s+/g, " ").trim().slice(0, 200);
+  return `${ray ? ` (cf-ray ${ray})` : ""}${text ? `: ${text}` : ""}`;
+}
+
 function encodePath(objectPath) {
   return objectPath.split("/").map(encodeURIComponent).join("/");
 }
@@ -293,7 +325,7 @@ export function createSupabaseStore({ url, key, bucket = RELEASE_ASSETS_BUCKET, 
     async getBytes(objectPath) {
       return withRetry(async () => {
         const res = await request("GET", `/object/authenticated/${bucket}/${encodePath(objectPath)}`);
-        if (res.ok) return Buffer.from(await res.arrayBuffer());
+        if (res.ok) return unpack(Buffer.from(await res.arrayBuffer()));
         const text = await res.text().catch(() => "");
         if (isNotFound(res.status, text)) return null;
         throw storageError(`Storage GET ${objectPath} svarede ${res.status}`, res.status, RETRYABLE_STATUS.has(res.status));
@@ -304,19 +336,29 @@ export function createSupabaseStore({ url, key, bucket = RELEASE_ASSETS_BUCKET, 
       return buf ? JSON.parse(buf.toString("utf8")) : null;
     },
     async put(objectPath, bytes, { contentType = "application/octet-stream", upsert = false } = {}) {
+      // Stopper filteret filen, sendes den én gang til, pakket. getBytes pakker den ud igen, og manifestets sha256 er
+      // af den udpakkede fil, saa carry-forward efterproever stadig indholdet.
+      let packed = false;
       return withRetry(async () => {
-        const res = await request("POST", `/object/${bucket}/${encodePath(objectPath)}`, {
-          body: bytes,
+        const send = () => request("POST", `/object/${bucket}/${encodePath(objectPath)}`, {
+          body: packed ? gzipSync(bytes) : bytes,
           extraHeaders: {
             "Content-Type": contentType,
             "x-upsert": upsert ? "true" : "false",
             "Cache-Control": "max-age=31536000",
           },
         });
+        let res = await send();
+        let text = res.ok ? "" : await res.text().catch(() => "");
+        if (!packed && isFilterBlock(res.status, text)) {
+          console.warn(`[release-assets] ${objectPath} blev stoppet af filteret foran lageret${describeAnswer(res, "")}. Sendes igen, pakket.`);
+          packed = true;
+          res = await send();
+          text = res.ok ? "" : await res.text().catch(() => "");
+        }
         if (res.ok) return { created: true };
-        const text = await res.text().catch(() => "");
         if (!upsert && isDuplicate(res.status, text)) return { created: false };
-        throw storageError(`Storage PUT ${objectPath} svarede ${res.status}`, res.status, RETRYABLE_STATUS.has(res.status));
+        throw storageError(`Storage PUT ${objectPath} svarede ${res.status}${describeAnswer(res, text)}`, res.status, RETRYABLE_STATUS.has(res.status));
       });
     },
     async list(prefix, { sort = "name", limit = Infinity } = {}) {

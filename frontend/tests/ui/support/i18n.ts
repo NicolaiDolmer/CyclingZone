@@ -5,12 +5,17 @@
 import { createInstance, type i18n as I18n } from "i18next";
 import ICU from "i18next-icu";
 import { initReactI18next } from "react-i18next";
+import board from "../../../public/locales/en/board.json";
 import common from "../../../public/locales/en/common.json";
 import errors from "../../../public/locales/en/errors.json";
 import pro from "../../../public/locales/en/pro.json";
+import rider from "../../../public/locales/en/rider.json";
+import riderTypes from "../../../public/locales/en/riderTypes.json";
 import squad from "../../../public/locales/en/squad.json";
+import training from "../../../public/locales/en/training.json";
+import trainingR5 from "../../../public/locales/en/trainingR5.json";
 
-export const en = { common, errors, pro, squad };
+export const en = { board, common, errors, pro, rider, riderTypes, squad, training, trainingR5 };
 
 export function createTestI18n(): I18n {
   const instance = createInstance();

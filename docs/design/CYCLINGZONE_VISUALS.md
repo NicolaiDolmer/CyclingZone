@@ -55,9 +55,10 @@ Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbesl
 |---|---|
 | Spilleren vælger **2-3 farver og ét af 6-8 faste mønstre**. | #5113/#8737 20/12 nr. 5 |
 | **6 enkle mønstre:** ensfarvet, brystbånd, skulderbånd, diagonal, halveret og kontrastærmer. Ejeren valgte "B: 6 enkle". | [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å2) |
-| **Farverne vælges kun fra en fast palet med 24 farver**, uden kontrastvagt. Ejeren valgte "B: kun fast palet". De 24 konkrete farver er ikke godkendt endnu: paletten vises ejeren som billede, før den bygges. | [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å3) |
+| **Farverne vælges kun fra en fast palet med 24 farver.** Ejeren valgte "A: Ny palet" 22/12: Hvid `#ffffff`, Sand `#e3cf9f`, Sølv `#bcc3cc`, Grå `#6b7280`, Sort `#101216`, Gul `#ffe03a`, Rav `#f5a800`, Orange `#f26a1b`, Rød `#e0202f`, Vinrød `#7a1626`, Koral `#ff8a7a`, Lyserød `#f9b4d3`, Pink `#f0389a`, Lilla `#6a2c9c`, Lavendel `#ab95ee`, Lyseblå `#5cc0f7`, Blå `#1767e0`, Marineblå `#14285c`, Petrol `#0b7f8c`, Mint `#8fe3c8`, Lime `#b4e02f`, Grøn `#1fa650`, Skovgrøn `#0c4f38`, Brun `#82502a`. Samme palet bruges til logo. Farver til navnet, der ikke kan læses på hovedfarven (kontrast under 3,5), vises ikke. | [#5115](https://github.com/NicolaiDolmer/CyclingZone/issues/5115) 22/12. Fast palet: [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å3) |
 | **Sponsorer på bryst og ærmer.** Ejeren valgte "B: bryst og ærmer". | [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å4) |
 | **Trøjen på portrættet tegnes altid fra holdets livery.** Billedmodellen laver kun ansigt og hår. Ejeren valgte "A: altid holdets farver". | [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å12) |
+| **Holdlogo bygges i spillet:** holdets navn som ordmærke (holdside og løb) og et stramt bogstavmærke på 1 til 3 bogstaver (lister). Ingen dyr, hjerter eller skjolde, og aldrig en kopi af et rigtigt logo. Ejeren valgte "A og B sammen" og godkendte siden "Holdets udseende" med fanerne Farver, Navn, Bogstavmærke, Trøje og Land. | [#5115](https://github.com/NicolaiDolmer/CyclingZone/issues/5115) 22/12 |
 | **Ingen logo-upload.** (11/9 nævnte upload som en mulig Pro-funktion senere. Det er ikke besluttet igen.) | 20/12 nr. 5, 11/9 nr. 5 |
 | **Samme trøje til hele holdet**, med sponsorer og hjelm fra holdets livery. Den tegnes aldrig pr. rytter. | #5113 8/12 krav 2 |
 | Rigtig cykeltrøje med lynlås, krave, holdfarver, mønster og sponsorfelt. | #5113 25/11 |
@@ -87,15 +88,17 @@ Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbesl
 
 | Regel | Kilde |
 |---|---|
-| **2,5D-trackeren er standard** i løbsvisningen og bygges først. | #8737 25/11 nr. 10, 20/12 nr. 4 |
-| **3D kun i løbsfilmen**, og den hentes først, når den skal bruges (lazy). 3D-filmen kommer, når motordata og portrætter er klar. "3d kan nok godt være fint på sigt." | #8737 25/11 nr. 10, 20/12 nr. 3-4 |
+| **Én løbsvisning, der vokser** trin for trin, i three.js. Der bygges ikke en særskilt 2,5D-udgave. Afløser "2,5D først" (25/11, 20/12). | Ejer 22/12, #5120 |
+| **Helikopter er den rolige vinkel.** Kameraet går tæt på ved højdepunkter. | Ejer 22/12, #5120 |
+| **Rækkefølge:** ny kerne i løbsmotoren, derefter filmen, begge efter udgivelsen. En enklere udgave vælges automatisk på svage telefoner. | Ejer 22/12, #9614, #5120 |
+| **3D kun i løbsvisningen**, og den hentes først, når den skal bruges (lazy). | #8737 25/11 nr. 10, 20/12 nr. 3, 22/12 |
 | **Løbsfilmen er kun til at se på.** Spilleren styrer intet i løbet, fordi managerspillet er kernen. | 20/12 nr. 1 |
 | UI, ikoner og flader er fortsat 2D efter TASTE. TASTE's anti-reference "3D-render" handler om UI-krom, ikke om portrætter eller løbsfilm. | TASTE, 20/12 |
 | Profilen er live 3D. Lister bruger altid billeder. | #5113 8/12 krav 5, epic-tekst |
 
 ## 6. Motorens løbsdata er kilden
 
-- Alt, der vises i 2,5D og 3D, kommer fra motorens tidslinje, ikke fra en selvstændig animation (#5113 epic-tekst, #4916).
+- Alt, der vises i løbsvisningen, kommer fra motorens tidslinje, ikke fra en selvstændig animation (#5113 epic-tekst, #4916).
 - Motoren gemmer hver rytters position i finalen, fx hver 100 m de sidste 10 km. Det sker bag en slukket kontakt og med design og en målt baseline før første PR, og Opus dømmer (20/12 nr. 2).
 - Visningen må aldrig afsløre skjulte tal (fog of war) (#5113 epic-tekst).
 
@@ -135,8 +138,7 @@ Her må du ikke vælge selv. Hvert punkt afgøres med TASTE-metoden: 2-4 rigtige
 | # | Punkt | Det, der står i dag |
 |---|---|---|
 | Å1 | Hjelm på portrættet | 8/12 "uden hjelm" (indtil der findes et aktiv) mod 25/11 "altid hjelm eller cykelkasket" |
-| Å5 | 2,5D-trackerens vinkel og udseende | Kun "2,5D som standard" er besluttet. Mulighederne A/B/C blev vist 20/12, og ejeren svarede "Spørg mig senere til denne" |
-| Å6 | Kamera og omgivelser i 3D-løbsfilmen | Kun "kun til at se på" er besluttet |
+| Å6 | Omgivelser i løbsfilmen: landskab, lys og vejr | Kameraet er valgt (afsnit 5). Resten vises på en stilprøve |
 | Å7 | Bevægelser på cyklen | Ingen konkrete krav besluttet |
 | Å8 | Hjelmtyper i løbsfilmen | Fire 2D-typer a-d fra 10/9. Om de samme skal findes i 3D, er ikke besluttet |
 | Å9 | Polygonniveau mod A2 | 3/12 sagde lav-poly, og 8/12/16/12 sagde "præcis A2" (blød). Ikke afstemt |

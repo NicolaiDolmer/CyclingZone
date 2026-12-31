@@ -1,13 +1,19 @@
-import { apiFetch } from "./apiFetch.ts";
+import { sharedApiFetch, TAB_SHARE_MS } from "./tabShare.ts"; // #9369: faner deler svaret
 
 type PlayerFlags = Record<string, boolean>;
 
 type Headers = Record<string, string>;
 
 let generation = 0;
+let roleChangedAt = 0;
 
-export function invalidatePlayerReads() {
+/**
+ * @param roleChanged #9369: spillerens rolle er ændret, så et svar, en anden fane hentede før, gælder
+ *   heller ikke. Et kontoskift behøver det ikke: svarene ligger pr. konto, og hver sideindlæsning melder et.
+ */
+export function invalidatePlayerReads(roleChanged = false) {
   generation += 1;
+  if (roleChanged) roleChangedAt = Date.now();
 }
 
 function authorizationScope(authorization: string): string {
@@ -36,7 +42,7 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
   let entries = new Map<string, Promise<T | null>>();
   const startedAt = new Map<string, number>();
   // #9504: det seneste svar, der er kommet, for det login, der laeste sidst. peek() giver det uden at vente.
-  let settled: { authorization: string; value: T; generation: number } | null = null;
+  let settled: { authorization: string; value: T; generation: number; startedAt: number } | null = null;
   let entriesGeneration = -1;
   let previousAuthorization = "";
   const readNow = (headers: Headers): Promise<T | null> => {
@@ -53,14 +59,17 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
     const existing = cache.get(authorization);
     const age = now() - (startedAt.get(authorization) ?? -Infinity);
     if (existing && age < SESSION_READ_TTL_MS) return existing;
-    startedAt.set(authorization, now());
+    const started = now();
+    startedAt.set(authorization, started);
 
     // catch-ok: a failed network read is unknown and is removed from the cache.
     const request = read(headers).catch(() => null).then((result) => {
       if (result === null && cache.get(authorization) === request) cache.delete(authorization);
       // A role or account switch can leave a request for the old viewer in flight.
       const current = cache === entries && entriesGeneration === generation ? result : null;
-      if (current !== null) settled = { authorization, value: current, generation };
+      // Kun et svar til den spiller, der laeste sidst: et svar uden login eller fra et tidligere login maa hverken
+      // styre hans side eller goere hans eget svar ukendt. Layout laeser ogsaa uden login, og det svar kommer tit sidst.
+      if (current !== null && authorization && authorization === previousAuthorization) settled = { authorization, value: current, generation, startedAt: started };
       return current;
     });
     cache.set(authorization, request);
@@ -68,20 +77,27 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
   };
   /**
    * Svaret uden at vente: kun det seneste viewers svar, inden for samme TTL og generation som laesningen selv.
-   * null = ukendt (kalderen opfoerer sig som foer svaret kom).
+   * null = ukendt (kalderen opfoerer sig som foer svaret kom). En laengere `maxAge` giver ogsaa et aeldre svar; det
+   * maa kun bruges, mens det nye svar hentes, eller naar det ikke kunne hentes, og kun hvis alle sider, der kan sende
+   * spilleren til hinanden, bruger det ens (#8419).
    */
-  const peek = (): T | null => {
-    // Kun et logget ind svar: et anonymt svar fra foer login maa aldrig styre en spillers side.
-    if (!settled || !settled.authorization || settled.generation !== generation || settled.authorization !== previousAuthorization) return null;
-    const age = now() - (startedAt.get(settled.authorization) ?? -Infinity);
-    return age < SESSION_READ_TTL_MS ? settled.value : null;
+  const peek = (maxAge = SESSION_READ_TTL_MS): T | null => {
+    if (!settled || settled.generation !== generation || settled.authorization !== previousAuthorization) return null;
+    // Alderen er svarets egen. Regnet fra den sidst startede laesning saa et gammelt svar nyt ud, naar en senere
+    // laesning fejlede, og saa sendte de to planlaegningssider spilleren frem og tilbage uden stop.
+    return now() - settled.startedAt < maxAge ? settled.value : null;
   };
   return Object.assign(readNow, { peek });
 }
 
 async function requestFlags(headers: Record<string, string>): Promise<PlayerFlags | null> {
   try {
-    const response = await apiFetch("/api/feature-flags", { headers });
+    // Uden login er svaret ens for alle og har sin egen nøgle.
+    const anonymous = !(headers.Authorization ?? headers.authorization);
+    const response = await sharedApiFetch("/api/feature-flags", { headers }, {
+      name: "feature-flags", maxAgeMs: TAB_SHARE_MS.flags, notBefore: anonymous ? 0 : roleChangedAt, anonymous,
+      usable: (data) => (data as { degraded?: boolean } | null)?.degraded !== true,
+    });
     const body = response.data as { flags?: PlayerFlags; degraded?: boolean } | null;
     if (!response.ok || !body?.flags || body.degraded === true) return null;
     if (typeof body.flags !== "object" || Array.isArray(body.flags)) return null;
@@ -96,7 +112,9 @@ async function requestFlags(headers: Record<string, string>): Promise<PlayerFlag
 export const readPlayerFeatureFlags = sessionRead(requestFlags);
 
 export const readAcademyMenuVisibility = sessionRead(async (headers) => {
-  const response = await apiFetch("/api/academy/visibility", { headers }, { source: "academy-visibility" });
+  const response = await sharedApiFetch("/api/academy/visibility", { headers }, {
+    name: "academy-visibility", maxAgeMs: TAB_SHARE_MS.flags, notBefore: roleChangedAt,
+  }, { source: "academy-visibility" });
   const body = response.data as { visible?: boolean } | null;
   return response.status === 200 && typeof body?.visible === "boolean" ? body.visible : null;
 });

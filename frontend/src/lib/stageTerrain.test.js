@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { terrainBucket, bucketCounts, topDemands, remainderWeight, TERRAIN_BUCKETS } from "./stageTerrain.js";
+import { terrainBucket, bucketCounts, topDemands, remainderWeight, TERRAIN_BUCKETS, leadingTerrain } from "./stageTerrain.js";
 import { PROFILE_TYPE_KEYS } from "./stageProfileConfig.js";
 
 test("terrainBucket: 9 profiltyper → 5 buckets (mirror af backend raceTerrain.js)", () => {
@@ -96,4 +96,14 @@ test("remainderWeight: top-N afskærer også ikke-randomness-evner — resten d�
 test("remainderWeight: intet at afrunde → 0", () => {
   assert.equal(remainderWeight(null, []), 0);
   assert.equal(remainderWeight({ climbing: 1 }, [{ ability: "climbing", weight: 1 }]), 0);
+});
+
+test("leadingTerrain: det terræn, der fylder mest, og null ved lighed eller uden etaper", () => {
+  const of = (...types) => types.map((profile_type) => ({ profile_type }));
+  assert.equal(leadingTerrain(of("flat")), "flat");
+  assert.equal(leadingTerrain(of("flat", "mountain", "high_mountain", "itt")), "mountain");
+  assert.equal(leadingTerrain(of("flat", "mountain")), null);
+  assert.equal(leadingTerrain([{ profile_type: null }]), null);
+  assert.equal(leadingTerrain([]), null);
+  assert.equal(leadingTerrain(undefined), null);
 });

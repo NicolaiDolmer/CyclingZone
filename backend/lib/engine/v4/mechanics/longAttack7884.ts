@@ -13,9 +13,9 @@
 // Tilsluttet via stagePlanEngine.ts (afsaet, hentet, hold til toppen) og segmentLoop.ts (tillaegget
 // og reservens pris), kun for et loeb stemplet til kontakten ved foerste etape (longAttack7884Flag.js).
 
-import type { RaceGroup, RouteV2 } from "../types.ts";
+import type { RaceGroup, RouteV2, StageInput } from "../types.ts";
 import { splitGroup } from "../groups.ts";
-import { LONG_ATTACK_7884_TUNING } from "../tuning.ts";
+import { ATTACK_ENERGY_7884_TUNING, LONG_ATTACK_7884_TUNING, PHYSIOLOGY_WPRIME_DRAIN_TUNING } from "../tuning.ts";
 
 export type LongAttack7884Tuning = { cpBonus: number; reserveSharePerHour: number };
 
@@ -23,6 +23,12 @@ export type LongAttack7884Tuning = { cpBonus: number; reserveSharePerHour: numbe
 export function longAttackGroupId7884(riderId: string, segmentIndex: number): string {
   return `long-attack-7884-${segmentIndex}-${riderId}`;
 }
+
+/** Er gruppen begyndt som et angreb fra et valgt sted? */
+export const isLongAttackGroup7884 = (groupId: string): boolean => groupId.startsWith("long-attack-7884-");
+
+/** Rytteren, der angreb. Gruppen kan have faaet flere med, og feltet kan have arvet navnet, da det hentede ham. Null = intet angreb. */
+export const longAttacker7884 = (groupId: string): string | null => /^long-attack-7884-\d+-(.+)$/.exec(groupId)?.[1] ?? null;
 
 /**
  * M1: afsaettet. Rytteren flyttes ud af sin gruppe til en solo-gruppe med SAMME hul (ingen flytning
@@ -57,6 +63,38 @@ export function longAttackStep7884(
     wprimeAfter: bonusSeconds < dtSeconds ? 0 : Math.max(0, wprime - bonusSeconds * costPerSecond), // tom = praecis 0
     bonusSeconds,
   };
+}
+
+/** Ejer 28/12: prisen foelger rytterens niveau, feltets fart og de kraefter, der er tilbage. */
+export type AttackEnergy7884 = { gain: number; cap: number; drain: number };
+
+/** Etapens tal for angrebet: motorens egne, eller proevens. Null naar kontakten er slukket. */
+export function attackEnergyOf(input: Pick<StageInput, "attack_energy_7884">): AttackEnergy7884 | null {
+  return input.attack_energy_7884 === true ? ATTACK_ENERGY_7884_TUNING : input.attack_energy_7884 ?? null;
+}
+
+/** Feltet, han skal vaek fra: den stoerste gruppe, der ikke er foran ham (ved lige den naermeste), saa en lille gruppe lige bag ham ikke taeller som feltet. */
+export function attackField7884(groups: readonly RaceGroup[], own: RaceGroup): RaceGroup | undefined {
+  return groups.filter((g) => g.id !== own.id && g.gap_seconds >= own.gap_seconds).sort((a, b) => b.rider_ids.length - a.rider_ids.length || a.gap_seconds - b.gap_seconds)[0];
+}
+
+/**
+ * Hvor haardt han maa koere for at komme vaek fra feltet paa stykket, og hvad det koster af reserven. Han vil
+ * koere `gain` hurtigere end feltet. Kan han det paa sit eget niveau, koster det intet ekstra. Ellers betaler han for
+ * alt over sin egen graense, og er reserven brugt, foer stykket er slut, holder det kun saa laenge.
+ */
+export function attackEffort7884(
+  args: { cp: number; reserve: number; fieldSeconds: number; secondsAt: (multiplier: number) => number },
+  tuning: AttackEnergy7884,
+): { multiplier: number; cost: number } {
+  const { cp, reserve, fieldSeconds, secondsAt } = args, wanted = fieldSeconds / (1 + tuning.gain);
+  if (!(cp > 0) || !(fieldSeconds > 0) || secondsAt(1) <= wanted) return { multiplier: 1, cost: 0 };
+  let lo = 1, hi = 1 + tuning.cap;
+  if (secondsAt(hi) < wanted) for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (secondsAt(mid) > wanted) lo = mid; else hi = mid; }
+  const cost = (cp * (hi - 1) * secondsAt(hi) * tuning.drain) / PHYSIOLOGY_WPRIME_DRAIN_TUNING.timeConstantSeconds;
+  if (!(cost > 0) || !(reserve > 0)) return { multiplier: 1, cost: 0 };
+  const held = Math.min(1, reserve / cost);
+  return { multiplier: 1 + (hi - 1) * held, cost: cost * held };
 }
 
 /**

@@ -1,0 +1,61 @@
+{
+  "version": "7.700",
+  "date": "2026-12-23",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Your next deadline on the new planning page",
+        "body": "The line under the page title now shows how many races need a squad and how long you have until the next deadline. It turns yellow with less than a day to go."
+      },
+      "da": {
+        "title": "Din næste frist på den nye planlægningsside",
+        "body": "Linjen under sidens navn viser nu, hvor mange løb der mangler en trup, og hvor længe der er til den næste frist. Den bliver gul, når der er under et døgn."
+      },
+      "refs": [
+        8339,
+        8419
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Your next race first on your phone",
+        "body": "On a phone, the new planning page opens on your next race. Use the arrows to move between races, or pick List, Week, Season or Month at the top. The page remembers your last choice."
+      },
+      "da": {
+        "title": "Dit næste løb først på telefonen",
+        "body": "På telefonen åbner den nye planlægningsside på dit næste løb. Brug pilene til at skifte løb, eller vælg Liste, Uge, Sæson eller Måned øverst. Siden husker dit sidste valg."
+      },
+      "refs": [
+        8419
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "More riders in view, and race names in Season",
+        "body": "On a computer, the riders now sit right under the stage profile when you pick a squad. The climb numbers are under Tactics. In Season, one-day races show their name above the column."
+      },
+      "da": {
+        "title": "Flere ryttere på skærmen, og løbsnavne i Sæson",
+        "body": "På computeren står rytterne nu lige under etapens profil, når du vælger trup. Tallene om stigningerne står under Taktik. I Sæson står navnet på endagsløb over kolonnen."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

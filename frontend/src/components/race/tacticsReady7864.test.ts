@@ -47,6 +47,17 @@ test('stage win uses the existing named decisive point rather than always waitin
   const flat=buildTeamPlan('stage',{riders,route:{...route,profile_type:'flat',summit_finish:false,climbs:[]},order});assert.ok(flat);
   assert.deepEqual(flat.order.riders.find(r=>r.rider_id===flat.target?.rider_id)?.plan?.find(leg=>leg.task==='attack')?.from,{at:'final_km'});
 });
+test('#9895: with the captain rule open, the overall plan lets the rule decide the bunch sprint',()=>{
+  const flat:StagePlanRoute={...route,profile_type:'flat',summit_finish:false,climbs:[],bunch_finish:true};
+  const captainLegs=(r:StagePlanRoute,captainBunchSprint?:boolean)=>{
+    const plan=buildTeamPlan('gc',{riders,route:r,order,captainBunchSprint});assert.ok(plan);
+    return (plan.order.riders.find(x=>x.rider_id==='a')!.plan as Array<{task:string}>).map(l=>l.task);
+  };
+  assert.deepEqual(captainLegs(flat),['stay_sheltered','ride_for_result'],'as today');
+  assert.deepEqual(captainLegs(flat,true),['stay_sheltered'],'no order to sprint: a captain riding for the overall rolls in');
+  assert.deepEqual(captainLegs(route,true),captainLegs(route),'only bunch finishes');
+  const {bunch_finish:_bunch,...uphill}=flat;assert.deepEqual(captainLegs(uphill,true),['stay_sheltered','ride_for_result'],'a flat stage with an uphill sprint is as today');
+});
 test('captain assignment changes only the current stage and preserves effort',()=>{
   const matrix={1:{a:{race_role:'captain',effort:'protect'},c:{race_role:'helper',effort:'save'}},2:{a:{race_role:'captain',effort:'normal'},c:{race_role:'helper',effort:'normal'}}};
   const next=applyTeamPlanRoles(matrix,1,[{riderId:'c',role:'captain'}]);
@@ -202,4 +213,21 @@ test('switching presets can restore the nominated sprinter after GC temporarily 
   const sprint=buildTeamPlan('sprint',{riders:changed,route,order,sourceRoles});
   assert.ok(sprint);assert.equal(sprint.target?.rider_id,'b');
   assert.ok(sprint.roleChanges.some(change=>change.riderId==='b'&&change.role==='sprint_captain'));
+});
+
+test('#7884: with attack places open, the stage-win attack starts at the foot of the last climb, never at a top',()=>{
+  const place=(key:string,kind:string,trigger:object,foot:number)=>({key,kind,trigger,label:{key:'finale',from_km:foot},facts:{foot_km:foot,climbs_after:0,summit_finish:false},foot_km:foot});
+  const places={fingerprint:'f',places:[place('climb:0','climb',{at:'climb_start',kom_index:0},80.5),place('finale','finale',{at:'finale'},140)]} as unknown as Parameters<typeof buildTeamPlan>[1]['places'];
+  const rowOf=(input:Parameters<typeof buildTeamPlan>[1])=>{const plan=buildTeamPlan('stage',input);assert.ok(plan);return plan.order.riders.find(r=>r.rider_id===plan.target?.rider_id);};
+  const row=rowOf({riders,route,order,places});
+  assert.deepEqual(row?.plan,[{task:'stay_sheltered'},{task:'attack',from:{at:'climb_start',kom_index:0}}]);
+  assert.equal(row?.long_attack_route_7884,'f');
+  const two={...route,summit_finish:false,climbs:[...route.climbs,{index:1,km:130,name:'Last',category:'1'}]};
+  const both={...places,places:[places!.places[0],place('climb:1','climb',{at:'climb_start',kom_index:1},121),places!.places[1]]} as typeof places;
+  assert.deepEqual(rowOf({riders,route:two,order,places:both})?.plan?.[1],{task:'attack',from:{at:'climb_start',kom_index:1}});
+  const flat=rowOf({riders,route:{...route,profile_type:'flat',summit_finish:false,climbs:[]},order,places});
+  assert.deepEqual(flat?.plan,[{task:'stay_sheltered'},{task:'attack',from:{at:'finale'}}]);
+  const closed=rowOf({riders,route,order});
+  assert.deepEqual(closed?.plan?.[1].from,{at:'kom',kom_index:0});
+  assert.equal(closed&&'long_attack_route_7884' in closed,false);
 });

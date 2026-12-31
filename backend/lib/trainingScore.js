@@ -56,7 +56,7 @@
 
 import { TRAINING_CONFIG, TRAINING_FOCUSES, programAbilityWeight } from "./training.js";
 import { ROLE_CLASS_RATE, roleRateFactor, youthRateForPotential } from "./riderProgression.js";
-import { youthMultiplier } from "./academyFlag.js";
+import { youthMultiplier } from "./academyFlag.ts";
 import { staffTrainingBonus, facilityTrainingMultiplier } from "./staffTrainingBonus.js";
 import { dayTypeForProgram, sessionForProgram } from "./trainingDayTypes.js";
 

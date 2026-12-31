@@ -5,7 +5,7 @@ import { isTrainingConditionPerDateEnabled } from './trainingDateConditionFlag.j
 import { recomputeSeasonRaceDays } from './seasonRaceDays.js';
 import { refreshRankingMatviewsSafe } from './refreshRankingMatviews.js';
 import { flushDeferredTransfersForRace } from './stageRaceTransferDefer.js';
-import { flushDeferredAcademySigningsForRace } from './academySigningDefer.js';
+import { flushDeferredAcademySigningsForRace } from './academySigningDefer.ts';
 import { notifyTeamOwner as notifyOwner } from './notificationService.js';
 
 /** Dry-run by default. Never calls a simulator or a condition/injury writer. */

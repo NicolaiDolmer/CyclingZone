@@ -44,6 +44,12 @@ valgte sponsor før første løb fik 1,00, mens nøjagtig samme valg en uge sene
 `start_season − 1`, bruges nu `start_season − 2`s SLUTSTILLING; findes heller ikke den, 1,00 som før.
 Prisen låses fortsat ved underskrift, og en underskrevet aftale prissættes aldrig om.
 
+**#9987 (ejer 28/12), gælder nu og afløser rækkefølgen ovenfor:** tilbud til sæson N regnes altid ud fra
+slutstillingen i sæson N−2, altså den sidst afsluttede, hele vejen gennem den igangværende sæson N−1. Den
+igangværende stilling bruges aldrig. Mangler holdet en række i N−2, bruges N−3, ellers 1,00.
+`getUpcomingOffers` er den ene kilde til det viste tilbud, det valgte, default-'safe' og prognosen. Et hold uden
+aftale, der vælger til den igangværende sæson N, bruger N−1. Reglen gælder, til den nye økonomi er designet (#9479).
+
 **Renown-multiplieren** (`renownEngine.js`): `clamp(1 + W_RESULTS × resultsScore, 1.00, MAX_MULTIPLIER)`
 med `W_RESULTS = 0,45` og `MAX_MULTIPLIER = 1,40`, harness-kalibreret 21/6
 (`audits/2026-06-21-renown-sponsor-calibration.md`). `resultsScore ∈ [0,1]` = sidste sæsons point mod
@@ -94,13 +100,9 @@ Der findes ingen CI-gate eller prod-vagt der fanger det i dag — se §8.
 | **Udløb** | `status = 'expired'` | Nye tilbud genereres mod da-aktuel division + renown |
 
 **Default-'safe' ved et ikke-valg prissættes til vindues-prisen (#4860 D, ejer 17/9).**
-Auto-tildelingen kaldte `getOffers` på selve skiftedagen og ramte dermed den netop afsluttede sæsons
-SLUTSTILLING — tavshed gav altså mere end et tidligt manuelt valg af samme variant. Den prissættes nu
-til den pris safe-tilbuddet blev VIST til da tilbudsvinduet åbnede (starten af `start_season − 1`, hvor
-standings var tom og fallbacken i §1 derfor gælder), via `loadDefaultRenewTargetValue`. Ejerens
-invariant står over frysningen: der tages `min` af vindues-prisen og slutstillings-prisen, så et hold
-i tilbagegang ikke kan vinde på at tie. **Tavshed må aldrig give mere end handling samme dag.**
-Manuelle valg er uændrede: de prissættes stadig mod dagens stilling og fryses ved underskrift.
+Prisen er den, safe-tilbuddet blev VIST til, da tilbudsvinduet åbnede (starten af `start_season − 1`).
+Siden #9987 giver et manuelt valg samme pris hele sæsonen, så `min` med slutstillingen er fjernet.
+**Tavshed må aldrig give mere end handling samme dag.**
 
 Højst **én** `active` og højst **én** `pending` pr. hold — håndhævet af to delvise UNIQUE-indekser.
 Flip altid den eksisterende væk FØR insert af en ny af samme status.
@@ -308,9 +310,12 @@ Klausul-typen `top_half` (før 3/8) og `top_40pct` (efter) lever side om side i
 |---|---|---|
 | Delvise UNIQUE-indekser | Højst én `active` og én `pending` pr. hold | `sponsor_contracts` |
 | Idempotency-nøgler | Race-day og resultat-bonus dobbeltbetales ikke ved cron-retry | `sponsor_race_day:<raceId>:<teamId>` |
-| Pre-filter + DB-constraint | To lag på samme idempotens (#3123) | `fetchPaidSponsorKeys` |
+| Pre-filter + DB-constraint | To lag på samme idempotens (#3123) | `fetchPaidSponsorLedger` |
+| Aftalens egne sæsoner | En aftale udbetaler kun løbspenge og resultat-bonus for løb i `start_season` til `expires_after_season`. Et løb fra den gamle sæson følger den aftale, der gjaldt dengang, også når den er `expired` midt i skiftet (#3316) | `loadContractsForSeason` |
+| Eftertjek af udløbne aftaler | Et hold, som skiftets fornyelse ikke nåede (valgte midt i skiftet, eller var frosset), får en aftale for den aktive sæson: sit eget valg, ellers standardaftalen. Løbspenge fra da af, intet bagud og intet garantibeløb. Et hold, der aldrig har haft en aftale, vælger stadig selv, men et frosset hold får en, når det tøs op (#3316) | `renewOutdatedSponsorContracts` (hver udbetalingskørsel), `thawTeam` (optøning: aftalen først, så holdet; ved fejl er holdet stadig frosset og kan prøves igen) |
+| Eftertjek af underskriftsbonus | Blev en aftale aktiv, uden at bonussen nåede at blive udbetalt, udbetales den ved næste kørsel. Kun aftaler, der gælder den aktive sæson, aldrig frosne hold, og aldrig to gange (`sponsor_signing:<aftale-id>`, #10011) | `payMissingSigningBonuses` (hver udbetalingskørsel) |
 | `resolveContractForNewSeason` | Preview og udførelse kan ikke drive fra hinanden (#2926) | ren funktion, delt af begge |
-| `results_bonus_paid` | Resultat-klausulernes loft kan ikke overskrides | `sponsorRaceDayIncome` |
+| `results_bonus_paid` + sæsonens posteringer | Resultat-klausulernes loft pr. sæson kan ikke overskrides. Når skiftet er begyndt, tæller posteringerne alene, så gamle løb ikke bruger af det nye loft | `sponsorRaceDayIncome` |
 | Delt scorecard | Arketype-EV kan måles mod ægte population før ship. **Manuel praksis, ikke en gate** — intet i CI kræver at den er kørt | `scripts/sponsorChoiceScorecard.js` |
 | **Intet i dag** | At et holds `renownTarget` ligger uden for `[base[div] ; base[div] × 1,40]` | §8.1 |
 | **Intet i dag** | At `per_race_day_rate`s divisor matcher sæsonens faktiske etapetal | §8.2 |

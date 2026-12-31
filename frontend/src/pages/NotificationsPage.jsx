@@ -140,8 +140,8 @@ const TYPE_CONFIG = {
   emergency_loan:            { Icon: AlertTriangleIcon, color: "text-cz-danger",   bg: "bg-cz-danger/8 border-cz-danger/15",    link: "/finance" },
   loan_paid_off:             { Icon: CheckIcon,        color: "text-cz-success",  bg: "bg-cz-success/8 border-cz-success/15", link: "/finance" },
   board_update:              { Icon: ClipboardIcon,    color: "text-cz-info",     bg: "bg-cz-info/8 border-cz-info/15",     link: "/board" },
-  // #3505: mest handlingskrævende bestyrelses-hændelse (tvangssalg, bonus-mål,
-  // lag 4-6-konsekvenser fra boardConsequences.js) — danger-styling, samme
+  // #3505: mest handlingskrævende bestyrelses-hændelse (sponsor-exit, bonus-mål,
+  // lag 5-6-konsekvenser fra boardConsequences.js) — danger-styling, samme
   // link som board_update, men manglede sit eget TYPE_CONFIG-entry.
   board_critical:            { Icon: AlertTriangleIcon, color: "text-cz-danger",   bg: "bg-cz-danger/8 border-cz-danger/15",    link: "/board" },
   // #2945: mission-fund har intet riderId → falder tilbage til /scouting.
@@ -348,9 +348,9 @@ function renderNotificationTitle(notification, tBackend) {
   return notification.title;
 }
 
-// #7337: kun kontraktvarsler (liste med én rytter pr. linje) har linjeskift i
-// beskeden. Øvrige typer, fx squadEnforced, vises som før uden pre-line.
-const LINE_BREAK_MESSAGE_TYPES = new Set(["contract_expiring", "contract_expired_release"]);
+// #7337: kontraktvarsler (liste med én rytter pr. linje) og beskeder fra spillet
+// (#8931, afsnit) har linjeskift. Øvrige typer, fx squadEnforced, vises uden pre-line.
+const LINE_BREAK_MESSAGE_TYPES = new Set(["contract_expiring", "contract_expired_release", "admin_notice"]);
 function messageBreaksLines(notification) {
   return LINE_BREAK_MESSAGE_TYPES.has(notification?.type);
 }

@@ -1,4 +1,6 @@
 import { SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
+import { countAuctionsBlockingSeasonChange } from "./auctionSeasonBlockers8875.ts";
+import { isAuctionsCrossSeasonOn } from "./auctionSeasonChange8875.ts";
 import { loadProtectedSeniorRiderIds } from "./seasonSquadPromotion.js";
 
 /**
@@ -70,6 +72,8 @@ import { countActivePendingReleases } from "./riderReleaseDefer8153.js"; // #815
  * getSquadLimits(division) — begge retninger, ligesom håndhævelsen.
  * Returnerer antal hold uden for grænserne og hvilke (#6784: violating_teams =
  * {teamId, teamName, count, min, max}). Kaster ved læsefejl (fail-closed).
+ *
+ * @param {{ supabase?: any }} [args]
  */
 export async function countSquadLimitViolations({ supabase } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
@@ -86,7 +90,7 @@ export async function countSquadLimitViolations({ supabase } = {}) {
       .not("user_id", "is", null)
       .order("id", { ascending: true }));
     const teamIds = (teams || []).map((t) => t.id);
-    riders = teamIds.length === 0 ? [] : await fetchAllRowsChunkedIn(teamIds, (chunk) =>
+    riders = teamIds.length === 0 ? [] : await fetchAllRowsChunkedIn(teamIds, (/** @type {string[]} */ chunk) =>
       applySeniorSquadFilter(supabase
         .from("riders")
         .select("id, team_id, pending_team_id")
@@ -95,7 +99,7 @@ export async function countSquadLimitViolations({ supabase } = {}) {
         .order("id", { ascending: true }));
     // #5855 (Codex): udskudte indgående transfers tæller paa KOEBERENS trup
     // (getTeamMarketState.future_count), ikke paa saelgerens.
-    incoming = teamIds.length === 0 ? [] : await fetchAllRowsChunkedIn(teamIds, (chunk) =>
+    incoming = teamIds.length === 0 ? [] : await fetchAllRowsChunkedIn(teamIds, (/** @type {string[]} */ chunk) =>
       applySeniorSquadFilter(supabase
         .from("riders")
         .select("id, pending_team_id, team_id")
@@ -103,7 +107,7 @@ export async function countSquadLimitViolations({ supabase } = {}) {
         .eq("is_retired", false)
         .order("id", { ascending: true }));
   } catch (e) {
-    throw new Error(`Kunne ikke måle trup-grænser: ${e.message || e}`, { cause: e });
+    throw new Error(`Kunne ikke måle trup-grænser: ${/** @type {any} */ (e).message || e}`, { cause: e });
   }
 
   const effectiveTeamById = new Map();
@@ -133,6 +137,7 @@ export async function countSquadLimitViolations({ supabase } = {}) {
   return { teams_checked: (teams || []).length, violations: violatingTeams.length, violating_teams: violatingTeams };
 }
 
+/** @param {{ supabase?: any, fromSeasonId?: string }} [args] */
 export async function assessTransitionReadiness({ supabase, fromSeasonId } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!fromSeasonId) throw new Error("fromSeasonId required");
@@ -144,10 +149,9 @@ export async function assessTransitionReadiness({ supabase, fromSeasonId } = {})
       .not("pending_team_id", "is", null)
       .order("id", { ascending: true }))
       .then((rows) => ({ data: rows, error: null }), (e) => ({ data: null, error: e })),
-    supabase
-      .from("auctions")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["active", "extended"]),
+    // #8875: samme regel som skiftets egen startkontrol (seasonCutoverStart9435.js).
+    countAuctionsBlockingSeasonChange({ supabase, seasonId: fromSeasonId })
+      .then((count) => ({ count, error: null }), (e) => ({ count: null, error: e })),
     // #3038-hul lukket 24/8: HEAD-tællingen så bort fra empty-pool-undtagelsen,
     // så et løb i en pulje uden hold blokerede transitionen selvom season-end
     // (assessSeasonEndBlockers) korrekt undtog det. Samme filter nu — og
@@ -190,8 +194,9 @@ export async function assessTransitionReadiness({ supabase, fromSeasonId } = {})
   const pendingReleases = await countActivePendingReleases(supabase); // #8153: samme regel som laaste salg
   const stuckSaleEscrows = heldEscrowRows.filter((e) => e.action === "stuck").length;
   const activeAuctions = auctionsRes.count || 0;
-  const { inEmptyPool } = poolFilterRes.data;
-  const unfinishedRaces = (racesRes.data || []).filter((r) => !inEmptyPool(r)).length;
+  const auctionsCross = await isAuctionsCrossSeasonOn(supabase);
+  const { inEmptyPool } = /** @type {any} */ (poolFilterRes.data);
+  const unfinishedRaces = (racesRes.data || []).filter((/** @type {any} */ r) => !inEmptyPool(r)).length;
   const season = seasonRes.data;
   // #2361: for sæson 0 er der intet season-end-skridt at vente på (0→1-transitionen
   // kræver status='active' — den bliver aldrig 'completed' inden transition).
@@ -244,6 +249,8 @@ export async function assessTransitionReadiness({ supabase, fromSeasonId } = {})
       ok: activeAuctions === 0,
       critical: true,
       detail: activeAuctions === 0 ? null : `${activeAuctions} aktive/forlængede auktioner`,
+      // #8875: med kontakten tændt må der gerne være åbne auktioner, og så passer den faste tekst ikke.
+      ...(auctionsCross ? { label: "Ingen auktioner, der skal slutte før skiftet" } : {}),
     },
     all_races_completed: {
       ok: unfinishedRaces === 0,
@@ -290,6 +297,8 @@ export async function assessTransitionReadiness({ supabase, fromSeasonId } = {})
  * korrekt) og må derfor IKKE tælle som spærre — ellers blokerer de "Afslut
  * sæson" for evigt. Løbene BEVARES i kalenderen (en pulje kan aktiveres af
  * nye signups) — kun tællingen her undtager dem.
+ *
+ * @param {{ supabase?: any, seasonId?: string }} [args]
  */
 export async function assessSeasonEndBlockers({ supabase, seasonId } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
@@ -306,7 +315,7 @@ export async function assessSeasonEndBlockers({ supabase, seasonId } = {}) {
       .neq("status", "completed")
       .order("id", { ascending: true }));
   } catch (e) {
-    throw new Error(`Kunne ikke tælle uafviklede løb: ${e.message || e}`, { cause: e });
+    throw new Error(`Kunne ikke tælle uafviklede løb: ${/** @type {any} */ (e).message || e}`, { cause: e });
   }
 
   // #3038: fælles "puljer uden hold"-diskriminator (emptyPoolPolicy.js) — samme
@@ -361,6 +370,7 @@ export async function assessSeasonEndBlockers({ supabase, seasonId } = {}) {
 // admin-UI er DA-only-konvention (ikke player-facing), og admin_log er internt.
 export const TRANSITION_BLOCKED_ERROR = "Sæson-transition blokeret: readiness-gaten er rød";
 
+/** @param {string[]} failedCritical */
 export function formatForceOverrideDescription(failedCritical) {
   return `Sæson-transition FORCED med rød readiness-gate (${failedCritical.join(", ")})`;
 }
@@ -376,6 +386,8 @@ export const TRAINING_DATE_SETTLEMENT_HOUR = 20;
  * end_date is null while a season is active and is also written at cutover.
  * The scheduled season calendar is the training axis's date authority.
  * Returns null when the calendar has no valid stage; a read failure throws.
+ *
+ * @param {{ supabase: any, seasonId: string }} args
  */
 export async function loadFinalTrainingDate({ supabase, seasonId }) {
   // pagination-safe: one maximum timestamp, scoped by the season through races.
@@ -421,6 +433,7 @@ export const SEASON_START_RESET_KEYS = Object.freeze({
 });
 // #9435: is the final date settled at midnight? A failed read answers no, so the gate
 // stays closed after 20 instead of deferring on a guess.
+/** @param {any} supabase @param {string} tickDate */
 async function finalDateSettlesAtMidnight(supabase, tickDate) {
   try {
     return isMidnightSettledDate(tickDate, await readTrainingMidnightFrom(supabase));
@@ -429,13 +442,14 @@ async function finalDateSettlesAtMidnight(supabase, tickDate) {
   }
 }
 
+/** @param {any} supabase */
 export async function seasonStartResetsDeferred(supabase) {
   try {
     const { data, error } = await supabase.from('app_config').select('key,value')
       .in('key', Object.values(SEASON_START_RESET_KEYS));
     if (error || !Array.isArray(data)) return false;
     const byKey = Object.fromEntries(data.map(row => [row.key, row.value]));
-    const off = value => value === undefined || value === null || value === false || value === 'off';
+    const off = (/** @type {unknown} */ value) => value === undefined || value === null || value === false || value === 'off';
     return off(byKey[SEASON_START_RESET_KEYS.fatigue]) && off(byKey[SEASON_START_RESET_KEYS.injury]) &&
       off(byKey[SEASON_START_RESET_KEYS.form]);
   } catch {
@@ -444,6 +458,7 @@ export async function seasonStartResetsDeferred(supabase) {
   }
 }
 
+/** @param {{ supabase?: any, season?: any, now?: Date, strictCutover?: boolean }} [args] */
 export async function assessFinalTrainingDateSettlement({ supabase, season, now, strictCutover = Number(season?.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!season?.id) throw new Error("season required");
@@ -482,7 +497,7 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now,
   // #6110 ejer 19/11 (training_calendar_tick_ai_only): et menneskehold uden division træner ikke,
   // så det skal ikke have en kvittering for at sæsonen kan slutte. Registreret arbejde tjekkes stadig
   // (det står i work ovenfor). Kontakten læses kun, når sådan et hold findes; slukket = som før.
-  const humanNoDivision = team => !team.league_division_id && team.is_ai !== true;
+  const humanNoDivision = (/** @type {any} */ team) => !team.league_division_id && team.is_ai !== true;
   const aiOnly = candidateTeams.some(humanNoDivision) ? await isCalendarTickAiOnly(supabase) : false;
   const missingBefore8614 = aiOnly ? candidateTeams.filter(team => !humanNoDivision(team)) : candidateTeams;
   // #8614: med ai_team_frozen_state_8614 on træner et AI-hold ikke, så det skal ikke have en kvittering.
@@ -493,7 +508,7 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now,
   // A reservation (including writing) is never proof. This legacy key has no
   // season_id; date + team + game_day IS NULL is the writer's canonical key.
   const legacyTeams = missingTeams.filter(team => !team.league_division_id);
-  const legacyRuns = legacyTeams.length ? await fetchAllRowsChunkedIn(legacyTeams.map(team => team.id), chunk =>
+  const legacyRuns = legacyTeams.length ? await fetchAllRowsChunkedIn(legacyTeams.map(team => team.id), (/** @type {string[]} */ chunk) =>
     supabase.from('training_day_runs').select('id,team_id,report').in('team_id', chunk)
       .eq('tick_date', tickDate).is('game_day', null).order('id')) : [];
   const legacySettled = new Set(legacyRuns.filter(row => row.report?.pending !== true &&
@@ -531,6 +546,7 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now,
       (blockers.length > 5 ? ` (+${blockers.length - 5} hold)` : '') : null };
 }
 
+/** @param {any} supabaseClient @param {string[]} raceIds @param {{ chunkSize?: number }} [options] */
 export async function countPendingRaceResults(supabaseClient, raceIds, { chunkSize = SUPABASE_IN_CHUNK_SIZE } = {}) {
   let pendingCount = 0;
   for (let i = 0; i < raceIds.length; i += chunkSize) {

@@ -17,12 +17,16 @@
 //   5. #9516: en tekst sendes med den vaerdi, aendringen bygger paa. Har en anden enhed gemt
 //      noget andet imens, afviser serveren den og sender kontoens aktuelle tekst; de
 //      ventende aendringer laegges saa oven paa den, og der gemmes igen.
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { TABLE_PREF_KEYS, type TablePrefKey } from "./tableRegistry.ts";
 
 /** Spejler backend/lib/userUiPrefs.js UI_PREF_SCHEMA. */
 export const UI_PREF_SCHEMA = {
   race_route_hidden: "boolean",
+  // #8501: "Vis alle" i løbssidens resultatliste.
+  race_results_all: "boolean",
+  // #9723: divisionerne, spilleren følger i Løbscenteret, kommasepareret ("" = ingen).
+  race_centre_divisions: "string",
   // #9074/#9466: hver tabels skjulte kolonner og rækkefølge, kommasepareret ("" = standarden).
   ...(Object.fromEntries(TABLE_PREF_KEYS.map((key) => [key, "string"])) as Record<TablePrefKey, "string">),
 } as const;
@@ -107,8 +111,8 @@ export interface UiPrefsBackend {
 
 export type UiPrefPutResult = "saved" | "local" | "failed" | { conflict: unknown };
 
-/** Én aendring af en tekst: får det gemte (undefined = aldrig gemt) og giver den nye tekst. */
-export type UiPrefChange = (stored: string | undefined) => string;
+/** Én aendring af en tekst: får det gemte (undefined = aldrig gemt) og de andre valg, og giver den nye tekst. */
+export type UiPrefChange = (stored: string | undefined, all: UiPrefs) => string;
 /** Noegler, hvis vaerdi er en tekst med flere valg i. */
 export type UiPrefTextKey = { [K in UiPrefKey]: UiPrefValue<K> extends string ? K : never }[UiPrefKey];
 /** Ventetiden foer hvert nyt forsoeg paa at hente og gemme. */
@@ -117,11 +121,11 @@ const RETRY_AFTER_MS: readonly number[] = [1000, 3000];
 const MAX_CONFLICTS = 5;
 
 /** Aendringerne lagt oven paa en tekst; en aendring, der goer teksten for lang, springes over. */
-function applyChanges(text: string | undefined, changes: readonly UiPrefChange[]): { text: string | undefined; kept: UiPrefChange[]; tooLong: boolean } {
+function applyChanges(text: string | undefined, changes: readonly UiPrefChange[], all: UiPrefs): { text: string | undefined; kept: UiPrefChange[]; tooLong: boolean } {
   const kept: UiPrefChange[] = [];
   let tooLong = false;
   for (const change of changes) {
-    const next = change(text);
+    const next = change(text, all);
     if (next.length > UI_PREF_STRING_MAX) {
       tooLong = true;
       continue;
@@ -148,6 +152,8 @@ export interface UiPrefsStore {
   update(key: UiPrefTextKey, change: UiPrefChange): Promise<UiPrefSaveState>;
   /** Proev igen med alt, der ikke blev gemt. */
   retry(): Promise<void>;
+  /** Har serveren svaret for den indloggede bruger? */
+  isLoaded(): boolean;
 }
 
 export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly number[] = RETRY_AFTER_MS): UiPrefsStore {
@@ -162,6 +168,9 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
   let writeChain: Promise<unknown> = Promise.resolve();
   // Aendringer, der endnu ikke er gemt (regel 4 og 5), og de igangvaerende forsoeg.
   let pending = new Map<UiPrefTextKey, UiPrefChange[]>();
+  // Teksten, som de ventende aendringer blev lagt oven paa: svarer kontoen, at den intet har for
+  // noeglen, regnes de om derfra med kontoens andre valg.
+  let baseText = new Map<UiPrefTextKey, string | undefined>();
   const persisting = new Map<UiPrefTextKey, Promise<UiPrefSaveState>>();
   // Regel 5: det, serveren senest har sagt, den har for hver tekst (undefined = intet gemt).
   let serverText = new Map<UiPrefTextKey, string | undefined>();
@@ -185,10 +194,12 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
         if (loadedFor !== null) {
           owner += 1;
           pending = new Map();
+          baseText = new Map();
           serverText = new Map();
         }
         // Foer den foerste hentning er kun KOPIEN en andens; trykkene paa skaermen er brugerens egne.
-        for (const [key, changes] of pending) prefs[key] = applyChanges(undefined, changes).text;
+        for (const [key, changes] of pending) prefs[key] = applyChanges(undefined, changes, prefs).text;
+        baseText = new Map();
         setState({ userId, prefs, saveState: {} });
         writeLocalUiPrefs({ userId, prefs }, backend.storage);
       } else if (state.userId !== userId) {
@@ -201,7 +212,7 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
       if (state.userId !== userId || nowUser !== userId) return;
       if (!res || !res.ok) return; // proeves igen ved naeste visning
       loadedFor = userId;
-      if (!res.available) return;
+      if (!res.available) return setState({ ...state }); // hentet, men uden valg: sig det til dem, der venter
       const server = parseUiPrefs(res.prefs);
       for (const key of editedSinceLoad) delete server[key];
       serverText = new Map();
@@ -211,9 +222,10 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
       const prefs = mergeServerPrefs(state.prefs, server);
       const saveState = { ...state.saveState };
       // Regel 4: kontoens tekst er udgangspunktet, og de ventende aendringer laegges ovenpaa.
+      // Alle udgangspunkter foerst: en aendring kan laese de andre valg og maa ikke se en foreloebig tekst.
+      for (const key of pending.keys()) prefs[key] = server[key] ?? baseText.get(key);
       for (const [key, changes] of pending) {
-        if (server[key] === undefined) continue;
-        const applied = applyChanges(server[key], changes);
+        const applied = applyChanges(prefs[key], changes, prefs);
         pending.set(key, applied.kept);
         if (applied.tooLong) saveState[key] = "too_long";
         prefs[key] = applied.text;
@@ -282,9 +294,10 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
             // Regel 5: en anden enhed har gemt noget andet. Laeg aendringerne oven paa det.
             conflicts += 1;
             if (conflicts > MAX_CONFLICTS) return mark(key, "failed");
-            const now = parseUiPrefs(answer.conflict)[key];
+            const theirs = parseUiPrefs(answer.conflict);
+            const now = theirs[key];
             serverText.set(key, now);
-            const applied = applyChanges(now, pending.get(key) ?? []);
+            const applied = applyChanges(now, pending.get(key) ?? [], { ...state.prefs, ...theirs });
             pending.set(key, applied.kept);
             const prefs = { ...state.prefs, [key]: applied.text };
             writeLocalUiPrefs({ userId: state.userId, prefs }, backend.storage);
@@ -316,8 +329,9 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
 
   function update(key: UiPrefTextKey, change: UiPrefChange): Promise<UiPrefSaveState> {
     const stored = state.prefs[key];
-    const value = change(stored);
+    const value = change(stored, state.prefs);
     if (value.length > UI_PREF_STRING_MAX) return Promise.resolve(mark(key, "too_long"));
+    if (!pending.get(key)?.length) baseText.set(key, stored);
     pending.set(key, [...(pending.get(key) ?? []), change]);
     const prefs = { ...state.prefs, [key]: value };
     writeLocalUiPrefs({ userId: state.userId, prefs }, backend.storage);
@@ -343,6 +357,7 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
     set,
     update,
     retry,
+    isLoaded: () => loadedFor !== null && loadedFor === state.userId,
   };
 }
 
@@ -402,6 +417,20 @@ export function useUiPref<K extends UiPrefKey>(key: K, fallback: UiPrefValue<K>,
   const set = useCallback((value: UiPrefValue<K>) => { void appStore.set(key, value); }, [key]);
   const value = snapshot.prefs[key];
   return [typeof value === UI_PREF_SCHEMA[key] ? (value as UiPrefValue<K>) : fallback, set, snapshot.saveState[key] ?? "idle"];
+}
+
+/** Er kontoens valg hentet? "failed" = intet svar; `reload` proever igen. */
+export function useUiPrefsLoad(): { status: "loading" | "ready" | "failed"; reload: () => void } {
+  // Lageret kan ogsaa blive hentet ad en anden vej (et gem, eller naar nettet er tilbage).
+  const loaded = useSyncExternalStore(appStore.subscribe, appStore.isLoaded, appStore.isLoaded);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    void appStore.ensureLoaded().then(() => { if (!gone) setFailed(!appStore.isLoaded()); });
+    return () => { gone = true; };
+  }, [attempt]);
+  return { status: loaded ? "ready" : failed ? "failed" : "loading", reload: () => setAttempt((n) => n + 1) };
 }
 
 /** Er valget for nøglen endnu ikke kendt (hverken lokal kopi eller server)? */

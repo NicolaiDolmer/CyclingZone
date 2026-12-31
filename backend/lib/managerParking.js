@@ -5,18 +5,21 @@
 // 30+ dage (managerActivity.isDormantManager) OG som ikke selv har meldt sig
 // tilbage via "Tilmeld dig næste sæson"-knappen (#452,
 // teams.next_season_signup_at). Holdet er URØRT ud over parked_at +
-// league_division_id — ingen ryttere/balance/andet nulstilles eller slettes,
+// league_division_id og de ansatte (#7136) — ingen ryttere/balance/andet nulstilles eller slettes,
 // jf. epic-beslutningen "det giver D3 plads til nye spillere" (frigør kun
 // puljepladsen, rører intet andet).
 //
-// Sweepen ved sæsonskiftet (runParkingSweep) har tre trin, i denne rækkefølge:
+// Sweepen ved sæsonskiftet (runParkingSweep) har fire trin, i denne rækkefølge:
 //   1. parkér inaktive hold (parkDormantTeams) — aldrig et hold med et aktivt
 //      abonnement (#4592-audit 3/9: en betalende kunde må ikke parkeres)
 //   2. genindplacér parkerede hold hvis manager har tilmeldt sig igen
 //      (unparkSignedUpTeams) — #8967: samme regel som straks-comeback
 //      (returningPlacement.resolveReturningPlacement), ingen kopi
-//   3. nulstil next_season_signup_at (resetSeasonSignups): tilmeldingen gælder
-//      ÉN sæson, og sweepen har nu brugt den
+//   3. opsig de ansatte på de hold, der er taget ud (#7136), uden udgift
+//   4. nulstil next_season_signup_at: tilmeldingen gælder ÉN sæson, og sweepen
+//      har nu brugt den
+// Trin 3 og 4 sker i én låst databasetransaktion (finish_parking_sweep_7136), så
+// en manager, der tilmelder sig imens, kommer ind og beholder sine ansatte.
 //
 // ØKONOMI MENS PARKERET (ejer-valg (b) = A med løn, 23/9, #4592): et parkeret
 // hold står økonomisk stille. isParkedTeam er den ene definition, og
@@ -46,6 +49,7 @@ import { fillComebackSquad } from "./comebackSquad.js";
 import { isMissingBoardComebackColumn } from "./boardComebackSchema.js";
 import { isDormantManager } from "./managerActivity.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { readAll } from "./readAll.ts";
 import { captureException } from "./sentry.js";
 import { computeIsPro } from "./entitlement.js";
 import { resolveReturningPlacement } from "./returningPlacement.js";
@@ -207,7 +211,8 @@ export async function loadParkingInputs({ supabase }) {
  *
  * Idempotent via .is("parked_at", null)-betingelsen: et allerede parkeret
  * hold rammes ikke igen (ingen overskrivning af det oprindelige
- * parkeringstidspunkt).
+ * parkeringstidspunkt). Har manageren tilmeldt sig, siden listen blev hentet,
+ * parkeres holdet heller ikke (#7136).
  *
  * @param {{ supabase: object, teamId: string, now?: Date }} args
  * @returns {Promise<boolean>} true hvis rækken blev opdateret
@@ -219,6 +224,7 @@ export async function parkTeam({ supabase, teamId, now = new Date() }) {
     .update({ parked_at: now.toISOString(), league_division_id: null })
     .eq("id", teamId)
     .is("parked_at", null)
+    .is("next_season_signup_at", null)
     .select("id");
   if (error && error.code !== "42703") throw new Error(`teams (parkTeam ${teamId}): ${error.message}`);
   return Array.isArray(data) && data.length > 0;
@@ -361,7 +367,7 @@ export async function unparkTeam({
 
   if (unparked && leagueDivisionId != null) {
     try {
-      await reconcileAiTeams({ supabase, poolId: leagueDivisionId });
+      await reconcileAiTeams({ supabase, poolId: leagueDivisionId, openingSeasonNumber: mandateSeasonNumber });
     } catch (err) {
       console.error(`  ⚠️  managerParking: AI-reconcile efter genindplacering af ${teamId} i pulje ${leagueDivisionId} fejlede (ikke-fatal):`, err?.message || err);
       captureException(err, { tags: { flow: "manager_parking", stage: "unpark_reconcile" }, extra: { teamId, poolId: leagueDivisionId } });
@@ -495,26 +501,83 @@ async function writeSweepMarker(supabase, seasonId, now) {
 }
 
 /**
+ * #7136 (ejer 29/12): forlader de ansatte holdet ved næste sæsonskifte? Et hold, der er taget
+ * ud, fordi manageren er stoppet, har ingen ansatte; vender manageren tilbage, ansætter holdet
+ * nye. Frosne hold er på pause, og et tilmeldt hold er på vej tilbage: begge beholder deres.
+ *
+ * Samme regel som i finish_parking_sweep_7136, som gør det. Sweepen kører kun, når
+ * season_signup_enabled er 'on', så ellers bliver de ansatte, og lønnen trækkes.
+ * @param {{ parked_at?: string|null, is_frozen?: boolean|null, next_season_signup_at?: string|null }} team
+ * @param {{ signupEnabled: boolean }} flags
+ */
+export function staffLeavesAtSwitch(team, { signupEnabled }) {
+  return signupEnabled && isParkedTeam(team) && !team.is_frozen && !team.next_season_signup_at;
+}
+
+/**
+ * De ansatte, sweepen ville opsige lige nu (til prøvekørslen; skriver intet).
+ * @param {{ supabase: any, teams: any[], parkTeamIds: string[] }} args
+ *   `teams` fra loadParkingInputs, `parkTeamIds` de hold, sweepen ville tage ud.
+ * @returns {Promise<Array<{ id: string, team_id: string }>>}
+ */
+export async function loadStaffLeavingAtSwitch({ supabase, teams, parkTeamIds }) {
+  const parking = new Set(parkTeamIds);
+  const leaving = new Set(teams
+    .filter((team) => isHumanTeam(team) && (parking.has(team.id) || staffLeavesAtSwitch(team, { signupEnabled: true })))
+    .map((team) => team.id));
+  const staff = await readAll(() => supabase.from("team_staff").select("id, team_id").eq("status", "active"));
+  return /** @type {any[]} */ (staff).filter((row) => leaving.has(row.team_id));
+}
+
+/**
+ * Trin 3 og 4 (#7136): opsig, nulstil og sæt markøren i én låst transaktion. Har en manager
+ * tilmeldt sig, siden listen blev hentet, skriver databasen intet og giver holdet tilbage; så
+ * sættes det ind, og vi prøver igen. Hvert hold prøves én gang, så det ender altid.
+ * @param {{ supabase: any, seasonId: string, now: Date, unpark: any, triedTeamIds: string[],
+ *           unparkTeams: (teams: any[]) => Promise<any> }} args
+ */
+async function finishParkingSweep({ supabase, seasonId, now, unpark, triedTeamIds, unparkTeams }) {
+  if (!supabase.rpc) throw new Error("Season parking finalization requires an RPC client");
+  const tried = new Set(triedTeamIds);
+  for (;;) {
+    const { data, error } = await supabase.rpc("finish_parking_sweep_7136", {
+      p_season_id: seasonId, p_tried_team_ids: [...tried], p_now: now.toISOString(),
+    });
+    if (error) throw new Error("Could not finalize season parking: " + error.message);
+    if (!data.waiting_team_ids.length) return data;
+    const waiting = new Set(data.waiting_team_ids);
+    const { teams } = await loadParkingInputs({ supabase });
+    const more = await unparkTeams(teams.filter((/** @type {any} */ team) => waiting.has(team.id)));
+    for (const id of waiting) tried.add(id);
+    unpark.candidates += more.candidates;
+    unpark.unparked += more.unparked;
+    unpark.skipped += more.skipped;
+    unpark.failedTeamIds.push(...more.failedTeamIds);
+    unpark.placements.push(...more.placements);
+  }
+}
+
+/**
  * Hele sweepen ved sæsonskiftet: parkér → genindplacér → nulstil tilmeldinger.
  * Kaldes fra processSeasonEnd KUN når season_signup_enabled er 'on', og fra
  * scripts/parkInactiveTeams.mjs --apply. Ingen egen flag-kontrol.
  *
  * En parkering afsluttes kun én gang pr. afgående sæson. Fra S7 committes
- * markør og brugte tilmeldinger sammen. Tidligere sæsoner bruger den gamle
- * markør først, så en fejlet skrivning ikke nulstiller tilmeldingerne.
+ * opsigelser, markør og brugte tilmeldinger sammen (finishParkingSweep). Tidligere
+ * sæsoner bruger den gamle markør først, så en fejlet skrivning ikke nulstiller
+ * tilmeldingerne, og opsiger ingen.
  *
  * Grundlaget hentes ÉN gang før parkeringen. Et hold der parkeres i denne
  * kørsel, har ingen tilmelding (ellers var det ikke valgt), så det kan ikke
- * samtidig være en genindplaceringskandidat.
+ * samtidig være en genindplaceringskandidat. Tilmelder manageren sig imens, fanger
+ * finishParkingSweep det.
  *
- * @param {{ supabase: object & {rpc?: (name: string, parameters: {
- *             p_season_id: string, p_keep_team_ids: string[], p_now: string
- *           }) => Promise<{data: number|null, error: {message: string}|null}>},
+ * @param {{ supabase: any,
  *           seasonId: string, now?: Date, days?: number,
  *           teams?: object[], users?: object[], subscriptions?: object[],
  *           pickDivision?: Function, reconcileAiTeams?: Function,
  *           mandateSeasonNumber?: number|null, ensureReturningMandate?: Function,
- *           abilitiesOn?: boolean }} args
+ *           fill?: typeof fillComebackSquad, abilitiesOn?: boolean }} args
  *   `abilitiesOn` (#9545): bestyrelsens kontakt, som processSeasonEnd allerede har læst.
  *   Mangler den (det manuelle script), læses den strengt her, før noget er skrevet.
  */
@@ -530,6 +593,7 @@ export async function runParkingSweep({
   reconcileAiTeams,
   mandateSeasonNumber = null,
   ensureReturningMandate,
+  fill,
   abilitiesOn: knownAbilitiesOn,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
@@ -538,7 +602,7 @@ export async function runParkingSweep({
   // Kan vi ikke læse markøren, ved vi ikke om sweepen allerede har kørt — så
   // kaster vi hellere (kalderen logger) end at risikere en dobbelt-sweep.
   if (await readSweepMarker(supabase) === String(seasonId)) {
-    return { alreadySwept: true, seasonId, park: null, unpark: null, signupsReset: null, signupsResetError: null };
+    return { alreadySwept: true, seasonId, park: null, unpark: null, staffReleased: 0, signupsReset: null, signupsResetError: null };
   }
 
   const abilitiesOn = knownAbilitiesOn ?? await readBoardProfileAbilitiesForSeasonEnd(supabase);
@@ -547,19 +611,23 @@ export async function runParkingSweep({
     : await loadParkingInputs({ supabase });
 
   const park = await parkDormantTeams({ supabase, ...inputs, now, days });
-  const unpark = await unparkSignedUpTeams({ supabase, teams: inputs.teams, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate, now, abilitiesOn });
+  const unparkTeams = (/** @type {any[]} */ list) => unparkSignedUpTeams({
+    supabase, teams: list, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate, now, fill, abilitiesOn,
+  });
+  const unpark = await unparkTeams(inputs.teams);
 
+  let staffReleased = 0;
   /** @type {number|null} */
   let signupsReset = null;
   let signupsResetError = null;
   try {
     if (Number(mandateSeasonNumber) >= SUNDAY_TRANSITION_FROM_SEASON) {
-      if (!supabase.rpc) throw new Error('Season parking finalization requires an RPC client');
-      const { data, error } = await supabase.rpc('finish_cutover_parking_sweep', {
-        p_season_id: seasonId, p_keep_team_ids: unpark.failedTeamIds, p_now: now.toISOString(),
+      const finished = await finishParkingSweep({
+        supabase, seasonId, now, unpark, unparkTeams,
+        triedTeamIds: selectTeamsToUnpark(inputs).map((team) => team.id),
       });
-      if (error) throw new Error('Could not finalize season parking: ' + error.message);
-      signupsReset = data;
+      staffReleased = finished.staff_released;
+      signupsReset = finished.signups_reset;
     } else {
       await writeSweepMarker(supabase, seasonId, now);
       signupsReset = await resetSeasonSignups({ supabase, keepTeamIds: unpark.failedTeamIds });
@@ -567,10 +635,11 @@ export async function runParkingSweep({
   } catch (err) {
     // Parkering og genindplacering ER sket; en hængende tilmelding beskytter
     // blot holdet ét skifte mere. Synlig, men ikke en grund til at vælte sweepen.
+    // Fra S7 er heller ingen opsagt, og markøren mangler, så en ny kørsel gør det færdigt.
     signupsResetError = err?.message || String(err);
     console.error("  ❌ managerParking: nulstilling af tilmeldinger fejlede:", signupsResetError);
     captureException(err, { tags: { flow: "manager_parking", stage: "reset_signups" }, extra: { seasonId } });
   }
 
-  return { alreadySwept: false, seasonId, park, unpark, signupsReset, signupsResetError };
+  return { alreadySwept: false, seasonId, park, unpark, staffReleased, signupsReset, signupsResetError };
 }

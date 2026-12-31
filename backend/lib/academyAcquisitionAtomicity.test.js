@@ -71,6 +71,7 @@ function makeAcademyWorld({
   const supabase = {
     rpc(name, params) {
       if (name === "auction_promotion_allowance_7323") return { data: 0, error: null };
+      if (name === "begin_auction_settlement_8875") return Promise.resolve({ data: "off", error: null }); // #8875 slukket
       if (name === "finalize_academy_acquisition") {
         const next = chain.then(async () => {
           state.rpcCalls += 1;

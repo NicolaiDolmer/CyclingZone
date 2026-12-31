@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { commitMessage } from './patch-notes-number.mjs';
 
 const HOOK = fileURLToPath(new URL('./check-now-md.sh', import.meta.url));
 // Fast klokke (AGENTS.md regel 16): hooken og markoer-laeseren faar den via
@@ -64,10 +65,22 @@ function writeMarker(dir, marker) {
   writeFileSync(join(dir, '.claude', 'run', 'merge-queue-active.json'), JSON.stringify(marker));
 }
 
-function runHook(repo) {
+// Koeens egen commit efter et tog (scripts/patch-notes-number.mjs commitMessage).
+function queueCommit(repo) {
+  git(repo.dir, ['commit', '-q', '--allow-empty', '-m', commitMessage([{ version: '7.694', date: '2027-01-15', path: 'frontend/src/data/patch-notes/pending/x.json' }])], NOW_S - 30);
+  git(repo.dir, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+}
+
+function session(repo, { id, name, pid = process.pid }) {
+  const dir = join(repo.dir, '.claude', 'sessions');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, '1.json'), JSON.stringify({ pid, sessionId: id, name }));
+}
+
+function runHook(repo, sessionId) {
   const env = { ...process.env, HOME: repo.dir, USERPROFILE: repo.dir, PATH: `${repo.bin}${delimiter}${process.env.PATH}`, CHECK_NOW_MD_NOW_EPOCH: String(NOW_S) };
   delete env.MERGE_QUEUE_MARKER_FILE;
-  const res = spawnSync('bash', [HOOK.replaceAll('\\', '/')], { cwd: repo.dir, input: '', encoding: 'utf8', env, timeout: 60_000 });
+  const res = spawnSync('bash', [HOOK.replaceAll('\\', '/')], { cwd: repo.dir, input: sessionId ? JSON.stringify({ session_id: sessionId }) : '', encoding: 'utf8', env, timeout: 60_000 });
   assert.ifError(res.error);
   assert.equal(res.status, 0, res.stderr);
   return res.stdout;
@@ -133,5 +146,51 @@ test('the SHA reminder stays quiet once the SHA comment exists (written right af
     const out = runHook(repo);
     assert.doesNotMatch(out, new RegExp(REFS_WARNING));
     assert.match(out, new RegExp(NOW_WARNING), 'no marker: the NOW reminder is unchanged');
+  } finally { repo.cleanup(); }
+});
+
+// Ejer 23/12: linjerne gik til alle sessioner om merge-koeens arbejde.
+test('koeens egen commit giver aldrig linjerne; den rigtige aendring under den goer', () => {
+  const repo = setupRepo();
+  try {
+    queueCommit(repo);
+    const out = runHook(repo, 'primaer');
+    assert.doesNotMatch(out, /nummerer/);
+    assert.match(out, /main blev opdateret \\"feat: noget \(#42\)/, 'koeens commit maa ikke skjule en manglende close-out');
+    assert.match(out, new RegExp(REFS_WARNING));
+    assert.match(out, new RegExp(repo.sha.slice(0, 7)));
+  } finally { repo.cleanup(); }
+});
+
+test('kun koeens commit er ny: ingen linjer', () => {
+  const repo = setupRepo();
+  try {
+    git(repo.dir, ['reset', '-q', '--hard', 'HEAD~1']);
+    queueCommit(repo);
+    assert.equal(runHook(repo, 'primaer'), '');
+  } finally { repo.cleanup(); }
+});
+
+test('mens merge-sessionen koerer, faar kun den linjerne', () => {
+  const repo = setupRepo();
+  try {
+    session(repo, { id: 'merge-1', name: 'Merge og til dørs' });
+    assert.equal(runHook(repo, 'primaer'), '');
+    const own = runHook(repo, 'merge-1');
+    assert.match(own, new RegExp(NOW_WARNING));
+    assert.match(own, new RegExp(REFS_WARNING));
+  } finally { repo.cleanup(); }
+});
+
+test('uden merge-session, eller naar sessionen er ukendt, faar Claude linjerne i alle sessioner', () => {
+  const repo = setupRepo();
+  try {
+    session(repo, { id: 'merge-1', name: 'Merge og til dørs' });
+    assert.match(runHook(repo), new RegExp(NOW_WARNING), 'ukendt session');
+    assert.equal(runHook(repo, 'primaer'), '');
+    session(repo, { id: 'merge-1', name: 'Merge og til dørs', pid: deadPid() });
+    const out = runHook(repo, 'primaer');
+    assert.match(out, new RegExp(NOW_WARNING), 'en skjult linje maa ikke vaere husket som vist');
+    assert.match(out, new RegExp(REFS_WARNING));
   } finally { repo.cleanup(); }
 });

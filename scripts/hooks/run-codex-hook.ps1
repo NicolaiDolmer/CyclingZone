@@ -37,6 +37,7 @@ try {
   $start.ArgumentList.Add('--noprofile')
   $start.ArgumentList.Add('--norc')
   $start.ArgumentList.Add($scriptPath.Replace('\', '/'))
+  $start.Environment['CZ_HOOK_RUNTIME'] = 'codex' # lib/tell-agent.sh: Codex' format ved Stop
   if ($IsWindows) {
     $runtimeRoot = Split-Path (Split-Path $bashPath -Parent) -Parent
     if ((Split-Path $runtimeRoot -Leaf) -eq 'usr') { $runtimeRoot = Split-Path $runtimeRoot -Parent }

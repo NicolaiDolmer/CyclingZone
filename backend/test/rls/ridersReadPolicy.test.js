@@ -28,6 +28,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { isMigrationName } from "../../../scripts/lib/migration-files.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..", "..", "..");
@@ -43,7 +44,7 @@ const stripComments = (sql) => sql.replace(/--[^\n]*/g, "");
 const squash = (s) => s.replace(/\s+/g, " ").trim();
 
 const migrations = readdirSync(dbDir)
-  .filter((f) => /^2026-.*\.sql$/.test(f))
+  .filter(isMigrationName)
   .sort();
 
 const POLICY_RE = /ALTER POLICY "Public read riders" ON public\.riders\s+USING\s*\(([\s\S]*?)\);/g;
@@ -54,7 +55,7 @@ function latestPolicy() {
     const sql = stripComments(readLf(join(dbDir, file)));
     for (const m of sql.matchAll(POLICY_RE)) found = { file, using: squash(m[1]) };
   }
-  assert.ok(found, "fandt ingen ALTER POLICY \"Public read riders\" i database/2026-*.sql");
+  assert.ok(found, "fandt ingen ALTER POLICY \"Public read riders\" i database/YYYY-*.sql");
   return found;
 }
 

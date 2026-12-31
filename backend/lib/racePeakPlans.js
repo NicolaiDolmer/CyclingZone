@@ -413,12 +413,17 @@ export async function loadStageDayOrdinals({ supabase, raceId }) {
  * filter bliver derefter en vagt uden arbejde, hvilket er den rigtige tilstand:
  * det er motorens fail-safe, ikke oprydningen.
  *
- * @param {{supabase, seasonId: string, riderIds: string[]}} args
+ * @param {{supabase, seasonId: string, riderIds: string[], rows?: any[]}} args
+ *   `rows` kan genbruges fra formtopbrættets opslag med samme sæson og ryttere.
  * @returns {Promise<Map<string, Array<{start:number,end:number,targetRaceId:string}>>>}
  */
-export async function loadPeakPlans({ supabase, seasonId, riderIds }) {
+export async function loadPeakPlans({ supabase, seasonId, riderIds, rows }) {
   const out = new Map();
   if (!seasonId || !riderIds?.length) return out;
+  if (rows !== undefined) {
+    addPeakPlanWindows(out, rows);
+    return out;
+  }
   const ids = [...new Set(riderIds)];
   for (let i = 0; i < ids.length; i += IN_CHUNK) {
     const slice = ids.slice(i, i + IN_CHUNK);
@@ -428,21 +433,20 @@ export async function loadPeakPlans({ supabase, seasonId, riderIds }) {
       .eq("season_id", seasonId)
       .in("rider_id", slice);
     if (error) throw new Error(`rider_peak_plans: ${error.message}`);
-    for (const row of data || []) {
-      // Filteret ligger paa RAEKKEN, ikke i queryen. En .not("target_race_id",
-      // "is", null) i kaeden ville vaere billigere, men supabase-mocken i
-      // backend/lib/raceRunner.test.js implementerer ikke .not() efter .in(),
-      // saa den vaelter syv afviklings-tests. Forskellen er nogle faa hentede
-      // raekker, og efter migrationen findes de slet ikke.
-      if (!row.target_race_id) continue;
-      const start = dateStringToOrdinal(row.window_start);
-      const end = dateStringToOrdinal(row.window_end);
-      if (start == null || end == null) continue;
-      if (!out.has(row.rider_id)) out.set(row.rider_id, []);
-      out.get(row.rider_id).push({ start, end, targetRaceId: row.target_race_id });
-    }
+    addPeakPlanWindows(out, data || []);
   }
   return out;
+}
+
+function addPeakPlanWindows(out, rows) {
+  for (const row of rows) {
+    if (!row.target_race_id) continue;
+    const start = dateStringToOrdinal(row.window_start);
+    const end = dateStringToOrdinal(row.window_end);
+    if (start == null || end == null) continue;
+    if (!out.has(row.rider_id)) out.set(row.rider_id, []);
+    out.get(row.rider_id).push({ start, end, targetRaceId: row.target_race_id });
+  }
 }
 
 /**

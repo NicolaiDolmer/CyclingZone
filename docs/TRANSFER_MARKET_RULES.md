@@ -195,6 +195,22 @@ klokkeslæt der ikke er sandt bryder doktrinen om at spilleren kan stole på det
 `seasonTransitionBoundary.js` - **ikke** `transfer_windows.closes_at`, som blev målt til at
 være død data 21/8 og derfor aldrig ville have fyret.
 
+**Auktioner hen over sæsonskiftet (#8875, kontakt `auctions_cross_season_8875`, tændt 25/12):**
+når kontakten er tændt, må en auktion slutte efter skiftet. Undtaget er kun ryttere, der stopper
+karrieren ved skiftet (40+ og ryttere med karrierestop meldt ud). Deres auktion skal være færdig før
+skiftet, og et sent bud forlænger den ikke forbi det (`auctionSeasonChange8875.ts`).
+- **Pause:** fra skiftets start til den nye sæson er åben kan ingen byde, sætte autobud eller starte
+  en auktion, og intet afregnes. Databasen afviser det selv (`auctions_paused_8875()`). En auktion,
+  der løb ud i pausen, slutter 10 minutter efter åbningen. De andre beholder deres sluttid.
+- **Penge:** bud ført ved skiftets start gælder, og sælgeren får pengene. Lønnen trækkes ved skiftet,
+  og saldoen kan gå under nul med den almindelige rente. Det gælder med og uden kontakten (#9670). Holdet kan købe igen, når
+  saldoen er over nul (ejer 22/12). Spillet sender ingen besked om det før skiftet (ejer 23/12).
+  Udækket løn spærrer aldrig holdets transfers (ejer 23/12). Gældsloftets spærring er uændret.
+- **Kontrakt:** en rytter, hvis kontrakt udløber ved skiftet, følger auktionen. Køberen får en ny
+  kontrakt. Bliver han ikke solgt, er han kontraktfri og får ingen løn i den nye sæson.
+- **Siderne** får pausen fra `GET /api/auctions/window` (`season_change`) og grænsen fra
+  `GET /api/riders/:id/retirement-status` (`auction_must_end_before`). Slukket kontakt: felterne mangler.
+
 **Finalisering i skiftevinduet (#5847):** en allerede startet auktion kan alligevel
 blive finaliseret efter den gamle sæson er afsluttet og før den nye er aktiv.
 `auctionFinalization.js` beregner da en *ny* erhvervelseskontrakt fra den tidligste
@@ -543,7 +559,9 @@ migration `database/2026-11-03-4211-auction-transfer-list-pause.sql`.
 **Ejerskifte-loggen dækker alle udgange fra et hold (#6504).** Overgangen hold → intet hold
 (frigivelse, akademi-frigivelse, kontraktudløb, pension, graduering, beta-reset) logges af
 DB-triggeren `trg_record_rider_team_exit` (`database/2026-10-19-6504-release-ownership-trigger.sql`)
-med `reason = retirement` for en pensioneret rytter, ellers `release`, og `actor_type = system`.
+med `reason = retirement` for en pensioneret rytter, ellers `release`, og `actor_type = system`,
+medmindre transaktionen har sat aktøren i `cz.ownership_actor_type`/`cz.ownership_actor_id` (#9988): managerens egen
+frigivelse under holdlåsen (`auto_accept_release_paid_2176`) og hans bestilling midt i et etapeløb står som `api` med hans id.
 Efter #7246-migrationen gemmer samme trigger kontrakten fra rækken **før** holdskiftet
 i `rider_ownership_events.meta.contract_end_season` og `.contract_length`, også når
 `contractExpiryRelease.js` nulstiller felterne i samme UPDATE. Manglende kontraktfelter
@@ -768,14 +786,14 @@ selv i Discord (#3330, `deferredTransferHealSweep.js:1-22`).
 
 ### 10.1 Frigivelse midt i et etapeløb venter (#8153, bag kontakten `release_defer_8153`, tændt for alle 19/11)
 
-Slukket (seed `off`; kun `on` tænder, `beta` tæller som slukket) frigives en rytter straks som i dag. Tændt: fyrer holdet en seniorrytter, der kører et aktivt etapeløb (samme afgrænsning som tabellen ovenfor, og holdet er ikke afmeldt løbet), bestilles frigivelsen i stedet. Rytteren kører løbet færdigt og forlader holdet efter sidste etape.
+Slukket (seed `off`; kun `on` tænder, `beta` tæller som slukket) frigives en rytter straks som i dag. Tændt: fyrer holdet en rytter, senior eller ungdom (#9988), der kører et aktivt etapeløb (samme afgrænsning som tabellen ovenfor, og holdet er ikke afmeldt løbet), bestilles frigivelsen i stedet. Rytteren kører løbet færdigt og forlader holdet efter sidste etape.
 
 | Element | Regel | Fil |
 |---|---|---|
-| Bestilling | `POST /riders/:id/release` opretter én aktiv række i `pending_rider_releases`; `team_id` rører sig ikke. Prisoverslaget (`release-quote`) viser `pendingRace` | `riderReleaseDefer8153.js` `orderPendingRelease`, RPC `order_rider_release_8153` |
+| Bestilling | `POST /riders/:id/release` (senior) og `POST /riders/:id/academy-release` (ungdom, #9988) opretter én aktiv række i `pending_rider_releases`; `team_id` rører sig ikke. Prisoverslaget (`release-quote`, `academy-release-quote`) viser `pendingRace` | `riderReleaseDefer8153.js` `orderPendingRelease`, RPC `order_rider_release_8153` |
 | Gebyr | samme buyout-gebyr som en almindelig frigivelse trækkes straks, i samme transaktion som rækken, med nøglen `rider_release_pending:<række-id>`. Saldo minus bundne penge skal kunne bære det | `order_rider_release_8153` |
 | Endelig | en bestilling kan ikke fortrydes, og gebyret refunderes ikke. En ny bestilling på samme rytter afvises (409 `rider_release_already_pending`) | samme |
-| Truppen | rytteren tæller i truppen, til han er væk. I gulvtjekket ved næste frigivelse tæller holdets ventende frigivelser som afgående | `countPendingReleasesForTeam`, `order_rider_release_8153` |
+| Truppen | rytteren tæller i truppen, til han er væk. I gulvtjekket ved næste frigivelse tæller holdets ventende frigivelser som afgående. Gulvet gælder seniortruppen: en ungdomsrytter er ikke bundet af det og tæller ikke som senior-afgang (#9988) | `countPendingReleasesForTeam`, `order_rider_release_8153` |
 | Udførelse | ved løbets finalisering frigives rytteren som ved en almindelig frigivelse (hold og kontrakt ryddes, han står som senior uden akademi), åbne salgsopslag lukkes, fremtidige løbstilmeldinger ryddes, og holdet får besked. Kører han et andet aktivt etapeløb, venter den til også det er slut | `executePendingReleasesForRace` (`raceRunner.js`), RPC `execute_pending_rider_release_8153` |
 | Sikkerhedsnet | heal-sweepet (hvert 300. sekund) udfører enhver bestilling, hvis løb er slut, også med kontakten slukket. Har rytteren forladt holdet ad en anden vej, lukkes rækken som `cancelled_by_system` uden at røre ham | `runPendingReleaseHealSweep` |
 | Låst af "Træn nu" (#9499, ejer 17/12) | har rytteren en plads i et løb, der ikke er startet, på låsens dato, venter frigivelsen, til løbet er kørt; heal-sweepet udfører den derefter. Det samme gælder et parkeret holdskifte, både når etapeløbet afsluttes og i heal-sweepet. Kan låsen ikke læses, sker intet for ham i den kørsel. Afvisningerne og mærket på Mit hold nævner det løb, han faktisk forlader holdet efter | `findTrainNowHoldRace` (`lockedRiderRace9499.js`), `flushDeferredTransfersForRace`, `raceNameHeLeavesAfter` |
@@ -861,8 +879,14 @@ En tredje gate (auktions-adgang for nye konti, #3134) er fjernet i #7336; dens
 
 ### 11.5 Gæld og pause
 
-- **`transfer_frozen`**: et hold hvis gæld overstiger divisionens loft kan ikke handle
-  overhovedet (`api.js:903-912`).
+- **Dækkede køb (#9670).** Et hold kan byde, ændre sit autobud og købe en rytter,
+  også ved gæld over loftet eller gentagne nødlån. Det gælder ligeledes ved en
+  eksisterende `transfer_frozen`-markering. Dækning efter reservationer, markedspause og
+  øvrige uafhængige krav gælder fortsat. Holdet kan også sælge på auktion og sætte ryttere
+  på transferlisten (ejer 23/12). Er kontoen også spærret (`is_frozen`), kan holdet stadig
+  hverken købe eller oprette salgsopslag. Ruterne tjekker ikke `is_frozen` alene.
+  Bytte er åbent, også uden egen betaling (ejer 23/12). `transfer_frozen` lukker kun
+  for nye lån.
 - **Markeds-pause** (`marketPause.js`): tre niveauer `none`/`auctions`/`all`. Ved genstart
   skubbes alle auktioners `calculated_end` frem med pausens varighed, så budgivere beholder
   deres resttid (`shiftCalculatedEnd`, `:31-36`). Målt 30/8: `market_pause_level = 'none'`.
@@ -920,8 +944,8 @@ Issuet er stadig åbent med `needs-decision`. Der findes ingen gebyr-kode i
 droppet (#1994, `betaResetService.js:435`, `exportPopulationSnapshot.js:246`). Verificeret
 mod prod 30/8: de eneste lån-tabeller er `loans` og `loan_config`.
 
-Pengelånenes eneste kobling til markedet: de fastsætter købekraft, og
-`transfer_frozen` (§11.5) spærrer handel når gælden overstiger divisionens loft. Satser og
+Lån påvirker holdets købekraft. Gældsmarkeringen lukker stadig for nye
+lån (§11.5). Satser og
 lofter hører til [`ECONOMY_RULES.md`](ECONOMY_RULES.md); de er læst i `loan_config` og
 gentages ikke her.
 

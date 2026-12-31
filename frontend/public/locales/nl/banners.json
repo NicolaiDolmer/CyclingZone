@@ -67,5 +67,11 @@
   "previousDateSettling": {
     "text": "De training van gisteren wordt geteld. Je kunt weer opslaan zodra dat klaar is.",
     "dismissAriaLabel": "Bericht sluiten"
+  },
+  "seasonChangeLine": {
+    "day": "De seizoenswissel is {day} om {time}",
+    "today": "De seizoenswissel is vandaag om {time}",
+    "started": "De seizoenswissel is bezig",
+    "link": "Bekijk wat er gebeurt"
   }
 }

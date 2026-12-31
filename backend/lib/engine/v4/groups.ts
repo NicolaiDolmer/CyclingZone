@@ -460,8 +460,10 @@ export function settleBreakawaySurvivedEvents(
     if (!escapeRiderIds.has(result.rider_id)) bestOutsideEscape = Math.min(bestOutsideEscape, result.rank);
   }
 
-  return events.flatMap((event): TimelineEvent[] => {
-    if (event.type !== "breakaway_survived") return [event];
+  return events.flatMap((raw): TimelineEvent[] => {
+    if (raw.type !== "breakaway_survived") return [raw];
+    // #6912 (KUN kontakten): stedet, hvor afslutningen naaede dem, hoerer kun til en hentning (exactPlace.ts).
+    const { finish_catch_6912: catchPlace, ...params } = raw.params, event = catchPlace === undefined ? raw : { ...raw, params };
     if (args.physicalDescentOutcomes && actualCaught.has(event.params.group_id)) return [];
     const riderIds = Array.isArray(event.params.rider_ids)
       ? event.params.rider_ids.filter((id): id is string => typeof id === "string")
@@ -491,6 +493,7 @@ export function settleBreakawaySurvivedEvents(
     // #6199 (KUN official_times_v2): the exact place travels with the outcome.
     const exact = Object.fromEntries((["exact_km", "exact_time"] as const)
       .filter((key) => typeof event.params[key] === "number").map((key) => [key, event.params[key]]));
+    if (catchPlace !== undefined) Object.assign(exact, catchPlace);
     return [{
       km: event.km,
       type: "breakaway_caught",

@@ -16,7 +16,7 @@ type State = Record<string, Row[]> & { __missing?: string[] };
 // Generisk thenable fake over `state`: eq/in/is-filtre, order/range/limit, maybeSingle,
 // delete og upsert. En tabel i `__missing` svarer som en ikke-migreret tabel (42P01).
 function fakeSupabase(state: State) {
-  function builder(table: string, op = "select", filters: Array<(r: Row) => boolean> = [], payload: unknown = null) {
+  function builder(table: string, op = "select", filters: Array<(r: Row) => boolean> = [], payload: unknown = null, options: { ignoreDuplicates?: boolean } = {}) {
     const missing = () => (state.__missing ?? []).includes(table);
     const run = (slice?: [number, number]) => {
       if (missing()) return { data: null, error: { code: "42P01", message: `relation ${table} does not exist` } };
@@ -25,8 +25,9 @@ function fakeSupabase(state: State) {
       if (op === "delete") { state[table] = state[table].filter((r) => !match(r)); return { data: null, error: null }; }
       if (op === "upsert") {
         for (const row of [payload].flat() as Row[]) {
-          const exists = state[table].some((r) => r.team_id === row.team_id && r.squad === row.squad);
-          if (!exists) state[table].push({ ...row });
+          const existing = state[table].find((r) => r.team_id === row.team_id && r.squad === row.squad);
+          if (!existing) state[table].push({ ...row });
+          else if (!options.ignoreDuplicates) Object.assign(existing, row);
         }
         return { data: null, error: null };
       }
@@ -46,7 +47,7 @@ function fakeSupabase(state: State) {
       range(from: number, to: number) { return Promise.resolve(run([from, to])); },
       maybeSingle() { const r = run(); return Promise.resolve({ data: (r.data as Row[] | null)?.[0] ?? null, error: r.error }); },
       delete() { return builder(table, "delete", filters); },
-      upsert(p: unknown) { return Promise.resolve(builder(table, "upsert", filters, p).__run()); },
+      upsert(p: unknown, o?: { ignoreDuplicates?: boolean }) { return Promise.resolve(builder(table, "upsert", filters, p, o).__run()); },
       __run: () => run(),
       then(resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) { return Promise.resolve(run()).then(resolve, reject); },
     };
@@ -116,7 +117,7 @@ test("#5944 skift til Train only: rydder kun truppens ulaaste loeb, laaste dage 
   assert.deepEqual(entered(state), ["j-open", "s-open", "u-done", "u-locked", "u-started"],
     "startede, Train now-laaste og afsluttede loeb beholder feltet; junior og senior roeres ikke");
   assert.deepEqual(entered(state, "team-b"), ["u-open-1"], "andre hold roeres aldrig");
-  assert.deepEqual(state[YOUTH_RACE_OPT_OUT_TABLE], [{ team_id: "team-a", squad: "u23" }]);
+  assert.deepEqual(state[YOUTH_RACE_OPT_OUT_TABLE], [{ team_id: "team-a", squad: "u23", created_at: NOW.toISOString() }]);
   assert.equal(result.effectiveFromDay, 22, "foerste ulaaste loebsdag (dag 21 er Train now-laast)");
 });
 
@@ -135,6 +136,15 @@ test("#5944 skift til Train only to gange er idempotent (én raekke)", async () 
   await setTeamSquadTrainOnly(sb, { team: TEAM, squad: "u23", trainOnly: true, clock: () => NOW });
   await setTeamSquadTrainOnly(sb, { team: TEAM, squad: "u23", trainOnly: true, clock: () => NOW });
   assert.equal(state[YOUTH_RACE_OPT_OUT_TABLE].length, 1);
+});
+
+test("#8931 Train only igen er et nyt valg: raekken faar tidspunktet for det seneste", async () => {
+  const state = seasonState();
+  const sb = fakeSupabase(state);
+  const later = new Date(NOW.getTime() + 60_000);
+  await setTeamSquadTrainOnly(sb, { team: TEAM, squad: "u23", trainOnly: true, clock: () => NOW });
+  await setTeamSquadTrainOnly(sb, { team: TEAM, squad: "u23", trainOnly: true, clock: () => later });
+  assert.deepEqual(state[YOUTH_RACE_OPT_OUT_TABLE], [{ team_id: "team-a", squad: "u23", created_at: later.toISOString() }]);
 });
 
 test("#5944 skift tilbage til Enter races: raekken slettes, intet felt aendres", async () => {

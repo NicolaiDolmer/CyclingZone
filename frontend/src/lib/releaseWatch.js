@@ -43,7 +43,9 @@ import {
   hasRecoveryBudget,
   spendRecoverySlot,
 } from "./chunkErrors.js";
+import { isPageGone } from "./pageOwner.ts";
 import { isReloadAllowed, onReloadAllowed, getReloadBlockReasons } from "./reloadGate.js";
+import { holdInputDuringReload } from "./reloadLock.ts";
 
 export const RELEASE_ENDPOINT = "/version.json";
 
@@ -246,6 +248,7 @@ export function takePendingTelemetry(storage, actualFrontendId = "") {
 export function hardReload(win) {
   const href = win?.location?.href;
   if (!href) return;
+  holdInputDuringReload(win);
   if (href.includes("#")) {
     win.location.reload?.();
     return;
@@ -295,6 +298,7 @@ export function createReleaseReloader({
   onUpdateGone,
   now = () => Date.now(),
   settleMs = RELOAD_SETTLE_MS,
+  pageGone = isPageGone,
 } = {}) {
   const state = {
     /** mål-frontend vi venter på et sikkert punkt for, eller null */
@@ -374,6 +378,8 @@ export function createReleaseReloader({
     // Verden kan have ændret sig mens proben løb.
     clearStaleReloading();
     if (state.reloading) return false;
+    // En forladt sides kode må hverken genindlæse den nye side eller bruge dens forsøg.
+    if (!manual && pageGone()) return false;
     if (!manual && (!isAllowed() || !isSafeToReload(doc))) return false;
     if (!manual) {
       if (!claimReloadSlot(storage, target)) {

@@ -31,7 +31,7 @@ import "dotenv/config";
 import { simulateStage } from "../lib/raceSimulator.js";
 import { seasonResetFatigue } from "../lib/seasonFatigueReset.js";
 import { planSeasonAcademyIntake } from "../lib/seasonAcademyIntake.js";
-import { ACADEMY } from "../lib/academyFlag.js";
+import { ACADEMY } from "../lib/academyFlag.ts";
 import { POTENTIALE_TIERS } from "../lib/academyGenerator.js";
 import { makeRng, gaussian } from "../lib/fictionalRiderGenerator.js";
 import { ABILITY_KEYS } from "../lib/riderTypes.js";

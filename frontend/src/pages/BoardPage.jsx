@@ -16,6 +16,7 @@ import OnboardingTour from "../components/OnboardingTour";
 import { startTour } from "../lib/onboardingTour";
 import { logEvent } from "../lib/logEvent";
 import { resolveApiError } from "../lib/apiError";
+import { isTeamPausedResponse } from "../lib/boardReadError";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
 import { renderBackendMessage } from "../lib/backendMessage";
 import { useModalA11y } from "../hooks/useModalA11y";
@@ -25,6 +26,7 @@ import Modal from "../components/ui/Modal";
 // (frontend/src/components/board/). Flyttet UAENDRET; denne side er visuelt
 // identisk med foer og forbliver fallback naar kill-switchen er slaaet fra.
 import { ClubDnaSelectionCard, ClubDnaRechoosePanel } from "../components/board/ClubDnaSelectionCard.jsx";
+import BoardPausedPage from "../components/board/BoardPausedPage";
 import BonusOfferCard from "../components/board/BonusOfferCard.jsx";
 import { getDnaCopy } from "../components/board/dnaCopy.js";
 import { postBonusOfferAction } from "../components/board/bonusOfferApi.js";
@@ -42,7 +44,6 @@ import {
 import {
   LockIcon,
   XIcon,
-  BellIcon,
   CoinIcon,
   ClockIcon,
   EditIcon,
@@ -1345,14 +1346,13 @@ function BoardRequestPanel({ requestOptions, requestStatus, requestError, reques
 // S-02b · "Bestyrelse"-feed (Q-batch 1C Q21).
 // Info-only board-relaterede notifs (board_update + board_critical) vises her
 // så manageren har én samlet oversigt over bestyrelsens seneste reaktioner.
-// S-02e · Konsekvens-tier (lag 2-5).
+// S-02e · Konsekvens-tier (lag 2, 3 og 5; lag 4 er fjernet, #9930).
 // Q-batch 1C Q21 låser routing: lag 1 (passive_modifier) vises kun via tilfredshed.
-// Lag 2-3 = warning på BoardPage (ingen notif). Lag 4-5 = røde events i Bestyrelse-feed
+// Lag 2-3 = warning på BoardPage (ingen notif). Lag 5 = rødt event i Bestyrelse-feed
 // + 'Skal handles' notif. Lag 6 (bonus_offer) har egen card-komponent (BonusOfferCard).
 const CONSEQUENCE_LAYER_STYLE = {
   2: { Icon: LockIcon, severity: "warning"  },
   3: { Icon: XIcon,    severity: "warning"  },
-  4: { Icon: BellIcon, severity: "critical" },
   5: { Icon: CoinIcon, severity: "critical" },
 };
 
@@ -1361,7 +1361,6 @@ function describeConsequence(t, c) {
   switch (c.layer) {
     case 2: return t("consequence.layer2.describe", { cash });
     case 3: return t("consequence.layer3.describe", { cash });
-    case 4: return t("consequence.layer4.describe", { rider: c.payload?.rider_name || t("consequence.layer4DefaultRider"), cash });
     case 5: return t("consequence.layer5.describe");
     default: return "";
   }
@@ -2153,7 +2152,7 @@ function WizardStep3({ finalGoals, planType, onSign, saving, onBack, hasExisting
 export default function BoardPage() {
   const { t } = useTranslation("board");
   // #1663 · separat sponsor-namespace til CTA + tilbuds-modal (forhandling for kommende sæson)
-  const { t: tSponsor } = useTranslation("sponsor");
+  const { t: tSponsor, ready: sponsorReady } = useTranslation("sponsor");
   // Plandata
   const [plans, setPlans] = useState({ "5yr": null, "3yr": null, "1yr": null });
   // #955 · aktiv plan-fane (5/3/1-år vises én ad gangen, fuld bredde)
@@ -2168,6 +2167,9 @@ export default function BoardPage() {
   // #2307 · eksplicit fejl-tilstand med retry frem for stille tom side ved fejl
   // (samme mønster som StandingsPage #2175).
   const [loadError, setLoadError] = useState(false);
+  const [teamPaused, setTeamPaused] = useState(false);
+  // Stop genhentning med det samme, også før realtime-hooket har fået den næste render.
+  const teamPausedRef = useRef(false);
   // S-02a: sæson 1 = baseline observation. Window-state låser wizard.
   const [isBaselinePhase, setIsBaselinePhase] = useState(false);
   // S-02b: auto-accept countdown + board-feed
@@ -2238,7 +2240,7 @@ export default function BoardPage() {
   useRealtimeRefetch("board-live", BOARD_REALTIME_TABLES, loadAll);
 
   useEffect(() => {
-    if (!wizardPlanType) return;
+    if (!wizardPlanType || teamPaused) return;
     let ignore = false;
 
     async function loadPreview() {
@@ -2261,12 +2263,14 @@ export default function BoardPage() {
 
     loadPreview();
     return () => { ignore = true; };
-  }, [wizardPlanType, wizardFocus, loading]); // eslint-disable-line react-hooks/exhaustive-deps -- fetchBoardProposal/t bruges kun i fetch- og fejlstien — kun wizard-valget skal udløse refetch
+  }, [wizardPlanType, wizardFocus, loading, teamPaused]); // eslint-disable-line react-hooks/exhaustive-deps -- fetchBoardProposal/t bruges kun i fetch- og fejlstien — kun wizard-valget skal udløse refetch
 
   async function loadAll() {
+    if (teamPausedRef.current) return;
     setLoading(true);
     setLoadError(false);
     const { data: { session } } = await supabase.auth.getSession();
+    if (teamPausedRef.current) return;
     const token = session?.access_token;
     if (!token) { setLoading(false); return; }
 
@@ -2280,7 +2284,16 @@ export default function BoardPage() {
       setLoadError(true);
       return;
     }
-    if (!res.ok) { setLoading(false); setLoadError(true); return; }
+    if (!res.ok) {
+      if (await isTeamPausedResponse(res)) {
+        teamPausedRef.current = true;
+        setTeamPaused(true);
+      } else {
+        setLoadError(true);
+      }
+      setLoading(false);
+      return;
+    }
     const data = await res.json().catch(() => null);
     if (!data) { setLoading(false); setLoadError(true); return; }
 
@@ -2726,9 +2739,11 @@ export default function BoardPage() {
   // spilleren stå fanget i setup-wizarden med en fejlbesked og ingen knap ud.
   const wizardClosable = (!wizardIsSetup || !teamDna || Boolean(previewError))
     && !(renewalQueue.length > 1 && renewalQueueIdx > 0);
-  const wizardDialogRef = useModalA11y(wizardClosable ? closeWizard : null, Boolean(wizardPlanType));
+  const wizardDialogRef = useModalA11y(wizardClosable ? closeWizard : null, Boolean(wizardPlanType) && !teamPaused);
 
-  if (loading) return (
+  if (teamPaused) return <BoardPausedPage />;
+
+  if (loading || !sponsorReady) return (
     <PageLoader />
   );
 

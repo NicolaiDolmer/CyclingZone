@@ -97,7 +97,7 @@
       "backend/lib/starterSquadHealSweep.js"
     ],
     "academy-heal": [
-      "backend/lib/academyHealSweep.js"
+      "backend/lib/academyHealSweep.ts"
     ],
     "rider-derive-heal": [
       "backend/lib/opsAlertDedupe.js",

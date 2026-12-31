@@ -67,5 +67,11 @@
   "previousDateSettling": {
     "text": "Gårsdagens træning tælles op. Du kan gemme igen, når den er færdig.",
     "dismissAriaLabel": "Luk beskeden"
+  },
+  "seasonChangeLine": {
+    "day": "Sæsonskiftet er {day} kl. {time}",
+    "today": "Sæsonskiftet er i dag kl. {time}",
+    "started": "Sæsonskiftet er i gang",
+    "link": "Se, hvad der sker"
   }
 }

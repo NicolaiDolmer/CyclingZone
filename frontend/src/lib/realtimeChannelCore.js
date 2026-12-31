@@ -43,9 +43,11 @@ export async function currentRealtimeToken(client) {
  * @param {any} client                       Supabase-klient.
  * @param {string} channelName               Unikt kanalnavn.
  * @param {(channel: any) => any} configure  Påfør `.on()`-handlers, returnér kanalen.
- * @returns {() => void}                     Cleanup — kald fra useEffect.
+ * @param {() => void} [onPostgresReady]      Kaldes ved bekræftet join/rejoin af Postgres-abonnementet.
+ * @param {(status: "TIMED_OUT" | "CHANNEL_ERROR" | "CLOSED" | "SIGNED_OUT") => void} [onUnavailable]
+ * @returns {(() => void) & {armed: Promise<void>}} Cleanup — kald fra useEffect.
  */
-export function subscribeAuthedChannelWith(client, channelName, configure) {
+export function subscribeAuthedChannelWith(client, channelName, configure, onPostgresReady, onUnavailable) {
   let channel = null;
   let cancelled = false;
 
@@ -65,9 +67,20 @@ export function subscribeAuthedChannelWith(client, channelName, configure) {
     // stadig "returnér kanalen"; `?? fresh` gør bare at en glemt return koster
     // læsbarhed frem for et brud. `.on()` returnerer selv kanalen, så begge
     // kaldstils-varianter ender med samme objekt.
-    const fresh = client.channel(channelName);
-    channel = configure(fresh) ?? fresh;
-    channel.subscribe();
+    const fresh = onPostgresReady
+      ? client.channel(channelName, { config: { postgres_changes_options: { wait: true } } })
+      : client.channel(channelName);
+    const configured = configure(fresh) ?? fresh;
+    channel = configured;
+    if (!onPostgresReady && !onUnavailable) {
+      configured.subscribe();
+      return;
+    }
+    configured.subscribe(status => {
+      if (cancelled || channel !== configured) return;
+      if (status === "SUBSCRIBED") onPostgresReady?.();
+      if (status === "TIMED_OUT" || status === "CHANNEL_ERROR" || status === "CLOSED") onUnavailable?.(status);
+    });
   }
 
   const armed = arm();
@@ -79,9 +92,11 @@ export function subscribeAuthedChannelWith(client, channelName, configure) {
     if (cancelled) return;
     if (event === "SIGNED_OUT") {
       if (channel) {
-        client.removeChannel(channel);
+        const signedOut = channel;
         channel = null;
+        client.removeChannel(signedOut);
       }
+      onUnavailable?.("SIGNED_OUT");
       return;
     }
     arm();

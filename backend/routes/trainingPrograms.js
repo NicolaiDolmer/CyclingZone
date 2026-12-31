@@ -42,7 +42,7 @@ import { isTrainingRotationEnabled } from "../lib/trainingRotationFlag.js"; // #
 import { rotationWriteInput, rotationView } from "../lib/trainingRotationInput.js"; // #8548
 import { applyRotationWrite, rotationRevFloor } from "../lib/trainingRotation.js"; // #8548
 import { isWeekPriorityEditorEnabled, loadWeekPrioritySettled, setWeekBlockDay, weekBlockDayWrite } from "../lib/trainingWeekEditor.js";
-import { attachDayOverrides, createDayOverrideRouter, fatigueRuleMarksAhead, isDayOverrideEnabledForRequest, loadWeekDateOverrides } from "../lib/trainingDayOverride8592.js"; // #8592
+import { attachDayOverrides, createDayOverrideRouter, fatigueRuleMarksAhead, isDayOverrideEnabledForRequest, loadWeekDateOverrides, ridersLimitedToday } from "../lib/trainingDayOverride8592.js"; // #8592
 import { loadTeamFatigueRules } from "../lib/trainingFatigueRules.ts"; // #8819 DO-10
 import { copenhagenDateString } from "../lib/copenhagenTime.js";
 
@@ -104,15 +104,24 @@ export function createTrainingProgramsRouter({
     if (!today?.available) return new Map();
     return fatigueRuleMarksAhead({ today, rules: await loadTeamFatigueRules(supabase, req.team.id) });
   }
+  // Dagens valg til prognosen. null = kontakten er slukket; et tomt Map = ingen valg i dag (#9173).
+  const choicesToday = (dayOverrides, now) => dayOverrides && (dayOverrides.get(copenhagenDateString(now)) ?? new Map());
+  // Dagens prognose med dagens valg, præcis som GET /forecast viser den. Lukkede felter = null.
+  async function todayForecast(req, now) {
+    if (!(await cellsOn(req))) return null;
+    const seasonId = await activeSeasonId();
+    const dateOverrideByRider = choicesToday(await dayOverridesFor(req, now), now);
+    return loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider });
+  }
   async function fatigueRuleAhead(req) {
     const now = clock();
-    const todayStr = copenhagenDateString(now);
-    if (!(await cellsOn(req))) return new Map();
-    const seasonId = await activeSeasonId();
-    const dateOverrideByRider = (await dayOverridesFor(req, now))?.get(todayStr) ?? null;
-    return fatigueRuleMarksFor(req, now, await loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider }));
+    return fatigueRuleMarksFor(req, now, await todayForecast(req, now));
   }
-  router.use("/day-overrides", createDayOverrideRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter, readLimiter, captureExceptionFn, clock, fatigueRuleAhead, saveGuard }));
+  // #9173 ID-30/ID-31: rytterne, hvor I dag lige nu viser, at grænsen har taget noget af dagens valg.
+  async function fatigueRuleToday(req) {
+    return ridersLimitedToday(await todayForecast(req, clock()));
+  }
+  router.use("/day-overrides", createDayOverrideRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter, readLimiter, captureExceptionFn, clock, fatigueRuleAhead, fatigueRuleToday, saveGuard, planLock }));
   async function dayOverridesFor(req, now) {
     if (!(await isDayOverrideEnabledForRequest(supabase, req, isViewerBetaTester))) return null; // #8834 Fable 4: ejer som motoren
     return loadWeekDateOverrides({ supabase, teamId: req.team.id, today: copenhagenDateString(now) });
@@ -497,7 +506,7 @@ export function createTrainingProgramsRouter({
       if (!(await cellsOn(req))) return res.json({ available: false, reason: "disabled", riders: {} });
       const seasonId = await activeSeasonId();
       const now = clock();
-      const dateOverrideByRider = (await dayOverridesFor(req, now))?.get(copenhagenDateString(now)) ?? null; // #8592
+      const dateOverrideByRider = choicesToday(await dayOverridesFor(req, now), now); // #8592
       const forecast = await loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider });
       if (forecast.available && await isWeekPriorityEditorEnabled(supabase, await isViewerBetaTester(req))) {
         forecast.weekPrioritySettled = await loadWeekPrioritySettled({ supabase, teamId: req.team.id, seasonId, tickDate: forecast.tickDate });
@@ -525,7 +534,7 @@ export function createTrainingProgramsRouter({
       const week = await loadTeamWeekForecast({
         supabase, team: req.team, seasonId, now, dayOverrides,
         loadToday: async () => ((await cellsOn(req))
-          ? loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider: dayOverrides?.get(copenhagenDateString(now)) ?? null })
+          ? loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider: choicesToday(dayOverrides, now) })
           : { available: false, reason: "disabled", riders: {} }),
       });
       // #8819 DO-10: kun med kontakten (dayOverrides != null) faar i morgen graensens markering.

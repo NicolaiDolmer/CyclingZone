@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const fullWorkflow = readFileSync(new URL('../.github/workflows/lighthouse-ci.yml', import.meta.url), 'utf8');
-// #9079: the advisory speed-limits job lives in the same file. Everything below
+// #9079/#9021: the speed-limits job lives in the same file. Everything below
 // is about the perf-gate job, so cut the source at the next job.
 const [workflow, speedLimitsJob = ''] = fullWorkflow.split(/^(?=  speed-limits:)/m);
 const coreNames = ['Check out repository', 'Set up Node.js', 'Install frontend dependencies', 'Build frontend', 'Bundle-size budget (hard gate)', 'Run bundle gate regression tests'];
@@ -76,13 +76,14 @@ test('a deferred Lighthouse run only executes the filter and green stub', () => 
   assert.deepEqual(executed.map(step => step.name), ['Decide whether to build', 'Bundle unaffected or audit deferred']);
 });
 
-test('the speed-limits job stays advisory and never touches the perf-gate', () => {
+test('the speed-limits job really fails on a confirmed breach and never touches the perf-gate', () => {
   assert.match(speedLimitsJob, /^  speed-limits:/m, 'speed-limits job missing');
-  const measure = speedLimitsJob.split('- name: Speed limits (advisory)')[1]?.split('- name:')[0] ?? '';
-  assert.match(measure, /continue-on-error: true/);
+  const measure = speedLimitsJob.split(/- name: Speed limits\r?\n/)[1]?.split('- name:')[0] ?? '';
+  assert.match(measure, /perf-budget\.mjs --confirm/, 'a single bad measurement must not stop a change');
+  assert.doesNotMatch(measure, /continue-on-error/);
   const jobHeader = speedLimitsJob.split(/^    steps:/m)[0];
-  assert.match(jobHeader, /^    continue-on-error: true/m, 'npm ci or build failing must not turn the run red either');
-  assert.match(measure, /exit 0\s*$/);
+  assert.doesNotMatch(jobHeader, /continue-on-error/, 'a breach must show as a red job');
+  assert.match(measure, /exit "\$code"\s*$/);
   assert.doesNotMatch(speedLimitsJob, /\$\{\{\s*secrets\./);
   assert.doesNotMatch(speedLimitsJob, /needs:/, 'must run beside perf-gate, not after it');
   assert.match(speedLimitsJob, /^    if: .*!github\.event\.pull_request\.draft/m, 'drafts skip the job (draft guard, #8802)');

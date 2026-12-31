@@ -14,7 +14,9 @@ import {
   parkDormantTeams,
   parkTeam,
   resetSeasonSignups,
+  loadStaffLeavingAtSwitch,
   runParkingSweep,
+  staffLeavesAtSwitch,
   selectActiveSubscriptionTeamIds,
   selectTeamsToPark,
   selectTeamsToUnpark,
@@ -71,12 +73,13 @@ function subscription(teamId, overrides = {}) {
 // Understøtter præcis de kæder managerParking bruger: select/eq/in/is/not/
 // order/range (læsning via fetchAllRows) og update/eq/is/not/select (skrivning).
 
-function makeFakeDb({ teams = [], users = [], subscriptions = [], appConfig = [] } = {}) {
+function makeFakeDb({ teams = [], users = [], subscriptions = [], appConfig = [], staff = [] } = {}) {
   const tables = {
     teams: teams.map((t) => ({ ...t })),
     users: users.map((u) => ({ ...u })),
     subscriptions: subscriptions.map((s) => ({ ...s })),
     app_config: appConfig.map((c) => ({ ...c })),
+    team_staff: staff.map((s) => ({ ...s })),
   };
   const writes = [];
 
@@ -111,6 +114,11 @@ function makeFakeDb({ teams = [], users = [], subscriptions = [], appConfig = []
         return chain;
       },
       order() { return chain; },
+      gt(col, val) { filters.push((row) => row[col] > val); return chain; },
+      limit(count) {
+        const result = run();
+        return Promise.resolve({ ...result, data: result.data.sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, count) });
+      },
       maybeSingle() {
         const result = run();
         return Promise.resolve({ data: result.data[0] ?? null, error: null });
@@ -375,7 +383,7 @@ test("unparkTeam: genindplacerer via placeringsreglen og reconciler AI i puljen"
       assert.deepEqual(args, { teamId: "t1", seasonNumber: null, clearSignup: true });
       return { division: 3, leagueDivisionId: "pool-d3a" };
     },
-    reconcileAiTeams: async ({ supabase, poolId }) => { assert.equal(supabase, db); reconciled.push(poolId); },
+    reconcileAiTeams: async ({ supabase, poolId, openingSeasonNumber }) => { assert.equal(supabase, db); assert.equal(openingSeasonNumber, null); reconciled.push(poolId); },
   });
   assert.deepEqual(result, { unparked: true, division: 3, leagueDivisionId: "pool-d3a" });
   const row = db.row("t1");
@@ -383,6 +391,18 @@ test("unparkTeam: genindplacerer via placeringsreglen og reconciler AI i puljen"
   assert.equal(row.division, 3);
   assert.equal(row.league_division_id, "pool-d3a");
   assert.deepEqual(reconciled, ["pool-d3a"]);
+});
+
+test("#9808 unparkTeam ved skiftet: nye computerryttere får alder efter den sæson, der åbner", async () => {
+  const db = makeFakeDb({ teams: [team({ id: "t1", parked_at: daysAgo(90), league_division_id: null, division: 2 })] });
+  const seasons = [];
+  await unparkTeam({
+    supabase: db, teamId: "t1", mandateSeasonNumber: 7,
+    pickDivision: async () => ({ division: 3, leagueDivisionId: "pool-d3a" }),
+    reconcileAiTeams: async ({ openingSeasonNumber }) => { seasons.push(openingSeasonNumber); },
+    ensureReturningMandate: async () => {},
+  });
+  assert.deepEqual(seasons, [7]);
 });
 
 test("unparkTeam: idempotent — et hold der ikke er parkeret, flyttes ikke og reconciler intet", async () => {
@@ -544,6 +564,35 @@ test("runParkingSweep: parkerer, genindplacerer og nulstiller tilmeldinger i ét
   }
 });
 
+// #7136 (ejer 29/12): tages et hold ud, fordi manageren er stoppet, opsiges de ansatte uden udgift.
+const employee = (id, teamId, extra = {}) => ({ id, team_id: teamId, status: "active", salary: 1000, fired_season: null, ...extra });
+
+// Selve opsigelsen, låsen og samtidigheden prøves på en rigtig database: parkedStaffRace7136.pglite.test.js.
+test("#7136 staffLeavesAtSwitch: kun et udtaget hold, der hverken er på pause eller tilmeldt igen, og kun når skiftet tager hold ud", () => {
+  const on = { signupEnabled: true };
+  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), is_frozen: false, next_season_signup_at: null }, on), true);
+  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), is_frozen: false, next_season_signup_at: null }, { signupEnabled: false }), false);
+  assert.equal(staffLeavesAtSwitch({ parked_at: null }, on), false);
+  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), is_frozen: true }, on), false);
+  assert.equal(staffLeavesAtSwitch({ parked_at: daysAgo(1), next_season_signup_at: daysAgo(1) }, on), false);
+});
+
+test("#7136 loadStaffLeavingAtSwitch: prøvekørslen viser de ansatte, sweepen ville opsige", async () => {
+  const teams = [
+    team({ id: "dormant", user_id: "u1" }), team({ id: "active", user_id: "u2" }),
+    team({ id: "parked-before", user_id: "u1", parked_at: daysAgo(40) }),
+    team({ id: "frozen-parked", user_id: "u1", is_frozen: true, parked_at: daysAgo(40) }),
+    team({ id: "coming-back", user_id: "u2", parked_at: daysAgo(40), next_season_signup_at: daysAgo(1) }),
+  ];
+  const db = makeFakeDb({ teams, staff: [
+    employee("s1", "dormant"), employee("s2", "dormant", { status: "fired" }), employee("s3", "active"),
+    employee("s4", "parked-before"), employee("s5", "frozen-parked"), employee("s6", "coming-back"),
+  ] });
+  const staff = await loadStaffLeavingAtSwitch({ supabase: db, teams, parkTeamIds: ["dormant"] });
+  assert.deepEqual(staff.map((row) => row.id), ["s1", "s4"]);
+  assert.equal(db.writes.length, 0);
+});
+
 test("S7 parking finalization sends failed returning teams to the atomic RPC", async () => {
   const db = makeFakeDb({
     teams: [team({ id: "returning", user_id: "u", parked_at: daysAgo(90), next_season_signup_at: daysAgo(1) })],
@@ -553,7 +602,7 @@ test("S7 parking finalization sends failed returning teams to the atomic RPC", a
   const calls = [];
   db.rpc = async (name, args) => {
     calls.push({ name, args });
-    return { data: 0, error: null };
+    return { data: { waiting_team_ids: [], staff_released: 0, signups_reset: 0 }, error: null };
   };
   const result = await runParkingSweep({
     supabase: db, seasonId: "season-6", mandateSeasonNumber: 7, now: NOW,
@@ -562,8 +611,8 @@ test("S7 parking finalization sends failed returning teams to the atomic RPC", a
   assert.equal(result.signupsReset, 0);
   assert.equal(result.signupsResetError, null);
   assert.deepEqual(calls, [{
-    name: "finish_cutover_parking_sweep",
-    args: { p_season_id: "season-6", p_keep_team_ids: ["returning"], p_now: NOW.toISOString() },
+    name: "finish_parking_sweep_7136",
+    args: { p_season_id: "season-6", p_tried_team_ids: ["returning"], p_now: NOW.toISOString() },
   }]);
   assert.equal(db.row("returning").next_season_signup_at, daysAgo(1));
 });

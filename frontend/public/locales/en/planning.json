@@ -3,10 +3,16 @@
   "subtitle": {
     "season": "Season {number}",
     "needSquad": "{count, plural, one {# race needs a squad in the next 8 days} other {# races need a squad in the next 8 days}}",
-    "allReady": "Every race in the next 8 days has a full squad"
+    "allReady": "Every race in the next 8 days has a full squad",
+    "noRaces": "No races in the next 8 days",
+    "needSquadShort": "{count, plural, one {# race needs a squad} other {# races need a squad}}",
+    "needSquadSeason": "{count, plural, one {# race this season needs a squad} other {# races this season need a squad}}",
+    "nextDeadline": "next deadline {when}"
   },
   "mode": {
     "label": "Show",
+    "race": "Race",
+    "list": "List",
     "week": "Week",
     "season": "Season",
     "month": "Month"
@@ -35,6 +41,11 @@
     "raceList": "Race list"
   },
   "monthCalendar": "Month calendar",
+  "today": {
+    "title": "Today · {count, plural, one {# race} other {# races}}",
+    "pick": "Pick riders",
+    "allReady": "All squads are ready"
+  },
   "weekBoard": {
     "title": "Week board",
     "prev": "Previous week",
@@ -68,12 +79,21 @@
   "status": {
     "ready": "Ready",
     "missing": "{count, plural, one {# missing} other {# missing}}",
+    "injured": "{count, plural, one {# injured} other {# injured}}",
     "locked": "Locked",
     "withdrawn": "Withdrawn",
     "busy": "In {race}",
     "busyTitle": "Picked for {race}, which shares race days",
+    "moves": "Moves from {race}",
+    "busyShort": "Racing",
+    "movesShort": "Moves from",
+    "movesTitle": "The assistant picked this rider for {race}. Pick the rider here and save to move them.",
     "overAge": "Over age",
-    "trainNow": "Trained today"
+    "trainNow": "Trained today",
+    "peakHere": "Peaking here",
+    "dipHere": "Form dip here",
+    "dipTitle": "Form dip after a peak",
+    "dipTitlePoints": "Form dip after a peak ({points} form)"
   },
   "race": {
     "unsaved": "Unsaved",
@@ -82,6 +102,7 @@
     "copyFrom": "Copy squad from…",
     "suggest": "Suggest squad",
     "discard": "Discard changes",
+    "discardSquad": "Discard squad",
     "save": "Save squad",
     "saved": "Squad saved.",
     "suggested": "Suggested squad. Review it and save when you are happy.",
@@ -100,6 +121,7 @@
     "riders": "{count, plural, one {# rider} other {# riders}}"
   },
   "squad": {
+    "sprinterLeads": "The Sprinter leads your team. You don't need a captain.",
     "pick": "Pick",
     "rider": "Rider",
     "status": "Status",
@@ -142,24 +164,25 @@
     },
     "helpAria": "What does {column} mean?",
     "help": {
-      "status": "Why a rider cannot be picked right now: injured, too old, in another race on the same days or locked by Train now.",
+      "status": "Why a rider cannot be picked right now: injured, too old, in another race on the same days or locked by Train now. It also shows if the rider is peaking or in a form dip at this race.",
       "role": "The rider's job in this race. Only picked riders have a role.",
       "type": "The rider's natural type.",
       "rating": "The rider's rating in his best role right now.",
-      "form": "Form today. A date under it shows when his next peak form is.",
+      "form": "Form today, not a forecast. A date under it shows when his next peak form is.",
       "fatigue": "How tired the rider is. Higher is more tired.",
       "load": "How hard the race is expected to be at normal effort: light, medium or hard.",
-      "routeMatch": "How well the rider suits the route. In a stage race you can choose the whole race or one stage."
-    }
+      "routeMatch": "How well the rider suits the route. In a stage race you can choose the whole race or one stage. For the whole race it is the average across the stages. A dash means unknown."
+    },
+    "seasonLoad": "{days, plural, one {# race day} other {# race days}}"
   },
   "role": {
     "captain": "Captain",
     "co_captain": "Shared captain",
-    "sprint_captain": "Sprint captain",
+    "sprint_captain": "Sprinter",
     "hunter": "Breakaway hunter",
     "free_role": "Free role",
     "luxury_helper": "Luxury helper",
-    "rider": "Rider only"
+    "rider": "Domestique"
   },
   "profile": {
     "title": "Route profile",
@@ -182,7 +205,8 @@
     "stay": "Stay here",
     "discard": "Discard",
     "saveAndOpen": "Save and open",
-    "saveAndClose": "Save and close"
+    "saveAndClose": "Save and close",
+    "tooMany": "{picked} picked, room for {max}. {count, plural, one {Remove # rider} other {Remove # riders}} to save."
   },
   "bulk": {
     "menu": "Actions",
@@ -190,6 +214,7 @@
     "scope": {
       "next": "Next race",
       "nextNamed": "Next race: {race}",
+      "missingNamed": "Next race without a full squad: {race}",
       "checked": "{count, plural, one {Ticked race (#)} other {Ticked races (#)}}",
       "shown": "Shown races ({count})",
       "season": "Whole season ({count})",
@@ -218,15 +243,17 @@
       "save": "Save",
       "mark": "Draft",
       "open": {
-        "auto": "The assistant's squad for this race is in the draft. The squad below is the saved one until you save.",
-        "clear": "This race's squad is removed in the draft. The squad below is the saved one until you save.",
-        "withdraw": "This race is withdrawn in the draft. Nothing changes until you save."
+        "auto": "The assistant's squad for this race is a draft. Nothing changes until you save.",
+        "clear": "This race's squad is removed in the draft. Nothing changes until you save.",
+        "withdraw": "This race is withdrawn in the draft. Nothing changes until you save.",
+        "own": "This race is also in the draft. Below are your own changes, which aren't saved."
       },
       "error": "Nothing was saved. {error}",
       "errorIn": "Nothing was saved because of {race}: {error}",
       "errorWithdraw": "The squads were saved. The withdrawals were not saved: {error}",
       "errorWithdrawUnsure": "The squads were saved. No answer came back about the withdrawals, so the list now shows whether they were saved.",
-      "errorWithdrawUnknown": "The squads were saved. No answer came back about the withdrawals, so it is unclear whether they were saved. Reload the page to check."
+      "errorWithdrawUnknown": "The squads were saved. No answer came back about the withdrawals, so it is unclear whether they were saved. Reload the page to check.",
+      "saved": "{count, plural, one {Changes to 1 race saved.} other {Changes to # races saved.}}"
     }
   },
   "error": {
@@ -235,7 +262,6 @@
     "retry": "Try again"
   },
   "notOpen": {
-    "title": "Open the planning page",
     "description": "Race planning opens when the season has started.",
     "action": "Back to planning"
   },
@@ -270,7 +296,7 @@
     "saveFirst": "You have unsaved tactics. Save them with \"Save tactics\" before saving the squad, or they are lost."
   },
   "peak": {
-    "target": "Peak target: {race}, starts {date}. Tick riders and apply.",
+    "target": "Peak target: {race} ({date}). Tick riders and apply.",
     "targetClosed": "{race} can no longer be a peak target (it has started or is not in your calendar).",
     "selected": "{count, plural, =0 {None selected} other {# selected}}",
     "col": {
@@ -292,7 +318,9 @@
       "outside": "Not picked · {count}"
     },
     "notPicked": "{name} peaks for {race}, but is not picked. Without the race the peak is wasted.",
-    "pickForRace": "Pick for the race"
+    "pickForRace": "Pick for the race",
+    "dipRisk": "Form dip risk",
+    "locksNow": "Locks immediately"
   },
   "sheet": {
     "prev": "Previous race",
@@ -302,7 +330,12 @@
   },
   "seasonMatrix": {
     "legendLabel": "Cells:",
-    "legendEmpty": "Not selected. Tap to select"
+    "legendEmpty": "Not selected. Tap to select",
+    "noProblems": {
+      "title": "No riders to show.",
+      "description": "“Problems only” shows riders picked for two races on the same days and squads that are too big.",
+      "showAll": "Show all riders"
+    }
   },
   "climbList": {
     "title": "The climbs",
@@ -328,5 +361,19 @@
     "showOnProfile": "Show on the profile: {text}",
     "mobileFacts": "Km {from}-{to} · {length} km · {toFinish} km to the finish",
     "full": "{kind} · {name} · {length} km · km {from}-{to} · {toFinish} km to the finish"
+  },
+  "tour": {
+    "pickRace": {
+      "title": "Pick a race",
+      "body": "The label shows if the squad is ready or how many riders are missing. Tap the race to choose riders, captain and tactics. If riders are missing at the start, the assistant fills up to six with those who are free."
+    },
+    "assistant": {
+      "title": "Let the assistant fill up",
+      "body": "Under Actions, the assistant fills the empty places in one race or in many. Your own picks stay. Nothing counts until you save."
+    },
+    "ahead": {
+      "title": "Look further ahead",
+      "body": "Season shows every rider in every race, and Month is the calendar. In Team strategy you choose your captains for each terrain once, and the assistant uses them every time it picks."
+    }
   }
 }

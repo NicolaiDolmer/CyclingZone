@@ -14,7 +14,7 @@
 // gamle model står urørt bagved, og kill-switchen `board_mandate_model_enabled`
 // afgør hvilken der læses. Rollback er derfor et flag, ikke en datareparation.
 //
-// HVORFOR DEN IKKE ER EN .sql-FIL. `database/2026-*.sql` auto-applies ved merge.
+// HVORFOR DEN IKKE ER EN .sql-FIL. `database/YYYY-*.sql` auto-applies ved merge.
 // En population-mutation må aldrig auto-applies (hard rule 9 + 27/6-reglen). DDL'en
 // ligger i database/2026-08-18-3514-mandate-model.sql og er inert; DENNE fil er
 // den ejer-gatede del.

@@ -5,6 +5,10 @@
     "financeLink": "Finances"
   },
   "loadError": "Impossible de charger la direction. Réessaie.",
+  "teamPaused": {
+    "title": "Ton équipe est en pause.",
+    "body": "La direction est fermée pendant que j'examine les transferts de l'équipe."
+  },
   "retry": "Réessayer",
   "tour": {
     "plans": {
@@ -13,7 +17,7 @@
     },
     "satisfaction": {
       "title": "La satisfaction pilote le sponsor et les conséquences",
-      "body": "Une satisfaction élevée (plus de 70 %) augmente le revenu de sponsor. Une satisfaction faible (moins de 40 %) peut déclencher des plafonds salariaux, des restrictions de signature et, au bout du compte, des ventes forcées de coureurs. La progression est graduelle et prévisible."
+      "body": "Une satisfaction élevée (plus de 70 %) augmente le revenu de sponsor. Une satisfaction faible (moins de 40 %) peut déclencher des plafonds salariaux, des restrictions de signature et, au bout du compte, le retrait d'un sponsor. La progression est graduelle et prévisible."
     },
     "kpis": {
       "title": "Sur quoi ils évaluent",
@@ -347,11 +351,6 @@
       "label": "Restriction de signature",
       "describe": "La direction bloque toutes les signatures au-dessus de {cash} tant que la satisfaction n'est pas remontée."
     },
-    "layer4": {
-      "label": "Vente forcée",
-      "describe": "La direction a mis {rider} en vente d'office pour {cash}. Contacte un acheteur pour conclure vite."
-    },
-    "layer4DefaultRider": "un coureur",
     "layer5": {
       "label": "Retrait du sponsor",
       "describe": "Un sponsor principal s'est retiré. Le revenu de sponsor baisse de 10 % la saison prochaine."

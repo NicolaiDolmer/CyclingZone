@@ -11,9 +11,11 @@ import {
   planningModeFrom,
   racesOnDate,
   startColumnFor,
+  tacticsStartIndex,
   PLANNING_MODES,
   PLANNING_VIEWS,
 } from "./planningViews.ts";
+import { PHONE_VIEWS, moveConfirmKey, paramsForPhoneView, phoneViewFrom, phoneViewOf, planningPlaceFrom, shownMode } from "./planningViews.ts";
 import type { SeasonRace } from "../../lib/planningWorkbench.ts";
 
 const race = (id: string, start: number, end: number, extra: Partial<SeasonRace> = {}): SeasonRace => ({
@@ -102,4 +104,60 @@ test("TASTE: ingen smaa versaler paa sidens egne flader", () => {
     const src = readFileSync(new URL(file, import.meta.url), "utf8");
     assert.doesNotMatch(src, /\buppercase\b/, file);
   }
+});
+
+// #8419 (ejer 23/12): telefonens ene vaelger, Loeb · Liste · Uge · Saeson · Maaned.
+const phone = (query: string, last = "race") => phoneViewFrom(new URLSearchParams(query), phoneViewOf(last));
+
+test("telefonen: uden noget i adressen aabner den huskede visning, foerste gang Loeb", () => {
+  assert.equal(phone("", "ukendt"), "race");
+  for (const v of PHONE_VIEWS) assert.equal(phone("", v), v);
+});
+
+test("telefonen: et link til et loeb eller en visning vinder over den huskede visning", () => {
+  assert.equal(phone("race=r1", "season"), "race");
+  assert.equal(phone("race=r1&show=list", "month"), "list");
+  assert.equal(phone("mode=month", "list"), "month");
+  assert.equal(phone("race=r1&mode=season&show=week"), "season");
+});
+
+test("telefonen: et skift af visning beholder loebet og rydder de andre visningers parametre", () => {
+  const prev = new URLSearchParams("race=r1&mode=season&view=form&day=4");
+  assert.equal(paramsForPhoneView(prev, "list").toString(), "race=r1&show=list");
+  for (const v of PHONE_VIEWS) assert.equal(phoneViewFrom(paramsForPhoneView(prev, v), "race"), v);
+});
+
+test("shownMode: en husket Sæson eller Måned tæller, også før adressen siger det, men kun på telefonen", () => {
+  const bare = new URLSearchParams("");
+  assert.equal(shownMode(bare, "season"), "season");
+  assert.equal(shownMode(bare, "month"), "month");
+  assert.equal(shownMode(bare, "list"), "week");
+  assert.equal(shownMode(bare, null), "week");
+  assert.equal(shownMode(new URLSearchParams("race=r1"), "season"), "week", "et link til et løb vinder");
+  assert.equal(shownMode(new URLSearchParams("mode=season"), null), "season");
+});
+
+test("vagten for ugemt arbejde kender en husket Sæson på telefonen, før adressen siger det", () => {
+  const place = (query: string, remembered: Parameters<typeof planningPlaceFrom>[1]) =>
+    planningPlaceFrom(new URLSearchParams(query), remembered, (asked) => asked ?? "næste");
+  const season = place("", "season");
+  assert.deepEqual(season, { surface: "season", day: null, scope: "mine", raceId: "næste", week: false });
+  assert.deepEqual(place("race=r1", "season"), { surface: null, day: null, scope: "mine", raceId: "r1", week: true });
+  assert.equal(place("day=4&scope=others", null).surface, "distribute");
+  // ?day=auto er ogsaa dags-tavlen: serveren vaelger dagen.
+  const auto = place("day=auto", null);
+  assert.deepEqual(auto, { surface: "distribute", day: null, scope: "mine", raceId: "næste", week: false });
+  assert.equal(moveConfirmKey(auto, place("race=r1", null), { season: false, board: true, race: false, draft: false }), "racehub.leaveUnsaved", "tavlens kladde går ikke tabt uden spørgsmål");
+  const dirty = { season: true, board: false, race: false, draft: false };
+  assert.equal(moveConfirmKey(season, place("race=r1", "season"), dirty), "matrix.leaveUnsaved", "en ugemt sæsonplan går ikke tabt uden spørgsmål");
+});
+
+test("Taktik aabner paa den naeste etape, der kan faa taktik, ikke paa en koert", () => {
+  const at = (stagesCompleted: number, extra = {}) => tacticsStartIndex({ total: 4, stagesCompleted, raceFinished: false, nowMs: 0, ...extra });
+  assert.equal(at(0), 0);
+  assert.equal(at(2), 2);
+  // Etape 3 er paa vejen: den er laast, saa etape 4 er den naeste.
+  const schedule = [{ stage_number: 3, scheduled_at: "2026-10-03T12:00:00Z" }, { stage_number: 4, scheduled_at: "2026-10-04T12:00:00Z" }];
+  assert.equal(at(2, { schedule, nowMs: Date.parse("2026-10-03T13:00:00Z") }), 3);
+  assert.equal(at(4, { raceFinished: true }), 3, "et koert loeb viser sidste etape");
 });

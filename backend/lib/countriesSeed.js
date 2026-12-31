@@ -15,7 +15,7 @@
 //   • "No silent caps": ISO2_SOURCE er de faktiske nationer i prod-riders
 //     (2026-05-31). buildCountryRows() flagger enhver kode uden continent/ioc.
 
-// ── Kildeliste: distinct riders.nationality_code i prod (2026-05-31, 136 nationer)
+// ── Kildeliste: distinct riders.nationality_code i prod (2026-05-31, 136 nationer) + Færøerne (#9835)
 export const ISO2_SOURCE = [
   "FR","IT","BE","ES","NL","CO","CN","GB","US","DE","DK","AU","JP","NO","PT","PL",
   "AR","CZ","KR","NZ","CA","TR","CH","AT","RU","PH","MX","SE","VE","EC","SI","DZ",
@@ -25,7 +25,7 @@ export const ISO2_SOURCE = [
   "BF","CM","MU","ML","RS","GH","IQ","AL","SN","NA","CI","SG","BZ","NG","CY","PY",
   "LK","XK","KE","HR","CU","HN","ME","GE","TN","JM","CD","PR","ZW","KH","SY","IS",
   "PK","UG","MT","GU","TT","QA","BH","GY","KW","GA","LI","GD","LA","MD","CW","BA",
-  "AD","LS","BM","AM","BS","PS","SM","BN","TL","MC",
+  "AD","LS","BM","AM","BS","PS","SM","BN","TL","MC","FO",
 ];
 
 // ── IOC 3-bogstavskoder (cykling/UCI). Basis = frontend countryCodes.js,
@@ -34,7 +34,7 @@ export const ISO2_TO_IOC = {
   // Europa
   AD:"AND", AL:"ALB", AM:"ARM", AT:"AUT", AZ:"AZE", BA:"BIH", BE:"BEL",
   BG:"BUL", BY:"BLR", CH:"SUI", CY:"CYP", CZ:"CZE", DE:"GER", DK:"DEN",
-  EE:"EST", ES:"ESP", FI:"FIN", FR:"FRA", GB:"GBR", GE:"GEO", GR:"GRE",
+  EE:"EST", ES:"ESP", FI:"FIN", FO:"FRO", FR:"FRA", GB:"GBR", GE:"GEO", GR:"GRE",
   HR:"CRO", HU:"HUN", IE:"IRL", IS:"ISL", IT:"ITA", LI:"LIE", LT:"LTU",
   LU:"LUX", LV:"LAT", MC:"MON", MD:"MDA", ME:"MNE", MK:"MKD", MT:"MLT",
   NL:"NED", NO:"NOR", PL:"POL", PT:"POR", RO:"ROU", RS:"SRB", RU:"RUS",
@@ -67,7 +67,7 @@ export const ISO2_TO_CONTINENT = {
   CH:"Europe", AT:"Europe", RU:"Europe", SE:"Europe", SI:"Europe", EE:"Europe",
   GR:"Europe", BG:"Europe", UA:"Europe", LT:"Europe", LU:"Europe", LV:"Europe",
   FI:"Europe", IE:"Europe", HU:"Europe", RO:"Europe", SK:"Europe", MK:"Europe",
-  HR:"Europe", ME:"Europe", GE:"Europe", IS:"Europe", MT:"Europe", CY:"Europe",
+  HR:"Europe", ME:"Europe", GE:"Europe", IS:"Europe", FO:"Europe", MT:"Europe", CY:"Europe",
   XK:"Europe", BA:"Europe", AD:"Europe", SM:"Europe", MC:"Europe", LI:"Europe",
   BY:"Europe", MD:"Europe", AL:"Europe", RS:"Europe", AM:"Europe", AZ:"Europe",
   TR:"Europe",
@@ -117,7 +117,7 @@ export const PRESTIGE_TIER_OF = {
   // C
   AR:"C", BR:"C", MX:"C", VE:"C", EC:"C", CL:"C", CR:"C", GT:"C", JP:"C", CN:"C",
   KR:"C", ZA:"C", MA:"C", DZ:"C", TR:"C", GR:"C", HU:"C", RO:"C", BG:"C", HR:"C",
-  RS:"C", IL:"C", UY:"C", PE:"C", BO:"C", CU:"C", CY:"C", IS:"C", MK:"C", GE:"C",
+  RS:"C", IL:"C", UY:"C", PE:"C", BO:"C", CU:"C", CY:"C", IS:"C", FO:"C", MK:"C", GE:"C",
   AL:"C", ME:"C", MD:"C", AM:"C", AZ:"C", IR:"C",
 };
 

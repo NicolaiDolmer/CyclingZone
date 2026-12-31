@@ -4,7 +4,7 @@ import type { Comeback } from "../components/ComebackGuideCard.tsx";
 import { supabase } from "../lib/supabase.ts";
 import { apiFetch } from "../lib/apiFetch.ts";
 import { timeoutSignal } from "../lib/timeoutSignal.ts";
-import { fetchSquadCountInputs } from "../lib/dashboardSquadStats.js";
+import { fetchSquadCountInputs, ridersTowardsCap } from "../lib/dashboardSquadStats.js";
 import { mergeStandings } from "../lib/standingsMerge.js";
 import { computeOverallBoardSatisfaction } from "../lib/boardUtils.js";
 import { hasSignedBoardPlan } from "../lib/boardCopy.js";
@@ -13,7 +13,7 @@ import { poolStageTotals, deriveRaceStatus } from "../lib/raceHubLogic.js";
 import { withActiveSeniorPools } from "../lib/seniorScope.ts";
 import { teamNudgeCandidates } from "../lib/dashboardNextRace.ts";
 import { isSquadSelectionMissing } from "../lib/raceSquadSelectionStatus.js";
-import { resolveSeasonMovement } from "../lib/seasonRecapData.js";
+import { finishedGroupName, resolveSeasonMovement } from "../lib/seasonRecapData.js";
 import { fetchBoardMeeting } from "../pages/annualMeeting/meetingApi.js";
 import { privateKey, viewerKey, type DataRuntime, type DataScope } from "./queryRuntime.ts";
 import { useDataScope, scopedHeaders } from "./useDataScope.ts";
@@ -60,6 +60,8 @@ export interface DashboardCore {
   pools: Row[];
   poolStages: ReturnType<typeof poolStageTotals>;
   riders: Row[];
+  /** Every squad, for the contract deadline; `riders` is the squad that counts towards the cap. */
+  roster: Row[];
   seniorRosterReady: boolean;
   pendingIncomingCount: number;
   nextRaces: Row[];
@@ -107,9 +109,9 @@ async function readCore(runtime: DataRuntime, scope: DataScope, team: Row, activ
     // #2182/#3506: same "real team" scope as the standings page (AI teams count).
     supabase.from("teams").select("id, name, division, is_ai, league_division_id")
       .eq("is_test_account", false).eq("is_frozen", false).order("division").order("name").abortSignal(signal),
-    // #1308/#2748/#1150: academy and retired riders excluded; contract_end_season drives the expiry notice.
+    // #2748/#1150: retired riders excluded. Every squad: a youth contract runs out at the season change too (#9785).
     supabase.from("riders").select("id, salary, is_u25, pending_team_id, contract_end_season, squad, is_academy, is_retired")
-      .eq("team_id", team.id).eq("is_academy", false).eq("is_retired", false).abortSignal(signal),
+      .eq("team_id", team.id).eq("is_retired", false).abortSignal(signal),
     // #1090: pending-in + incoming loans with the backend's discriminators.
     fetchSquadCountInputs(supabase, team.id),
     // #1906: only the team's own pool, broad enough (~14 races) for client-side date sorting.
@@ -135,12 +137,14 @@ async function readCore(runtime: DataRuntime, scope: DataScope, team: Row, activ
   // #2328: all of the team's coming pool races, sorted by the calendar date.
   const nextRaces = [...(racesRes.data || [])]
     .sort((a: Row, b: Row) => dateTextToDayOfYear(a.pool_race?.date_text) - dateTextToDayOfYear(b.pool_race?.date_text));
+  const roster: Row[] = ridersRes.data || [];
   const standingsMap: Record<string, Row> = {};
   for (const row of standingsRes.data || []) standingsMap[row.team_id] = row;
   return {
     pools: poolsRes.data || [],
     poolStages: poolStageTotals(poolRacesRes.data || []),
-    riders: ridersRes.data || [],
+    riders: ridersTowardsCap(roster),
+    roster,
     seniorRosterReady: !ridersRes.error,
     pendingIncomingCount: squadCountInputs.pendingIncomingCount,
     nextRaces,
@@ -383,13 +387,19 @@ export function useDashboardData(options: DashboardOptions) {
         .eq("status", "completed").order("number", { ascending: false }).limit(1).abortSignal(signal).maybeSingle();
       if (!completedSeason || completedSeason.number !== active.number - 1) return null;
       const { data: standingsRow } = await supabase.from("season_standings")
-        .select("division, rank_in_division, total_points, stage_wins")
+        .select("division, league_division_id, rank_in_division, total_points, stage_wins")
         .eq("team_id", ownTeam.id).eq("season_id", completedSeason.id).abortSignal(signal).maybeSingle();
       if (!standingsRow) return null;
-      const { data: divTeams } = await supabase.from("season_standings")
-        .select("team_id, team:team_id(is_ai, is_test_account, is_frozen)")
-        .eq("season_id", completedSeason.id).eq("division", standingsRow.division).abortSignal(signal);
-      const divisionSize = (divTeams || []).filter((row: Row) => !row.team?.is_ai && !row.team?.is_test_account && !row.team?.is_frozen).length;
+      // #9957: the group the team raced in THAT season (AI teams included, as in the rank).
+      const poolId = standingsRow.league_division_id;
+      const groupTeams = supabase.from("season_standings").select("team_id").eq("season_id", completedSeason.id);
+      const { data: groupRows } = await (poolId != null
+        ? groupTeams.eq("league_division_id", poolId)
+        : groupTeams.eq("division", standingsRow.division).is("league_division_id", null)).abortSignal(signal);
+      const divisionSize = groupRows?.length || null;
+      const { data: pool } = poolId != null
+        ? await supabase.from("league_divisions").select("label").eq("id", poolId).abortSignal(signal).maybeSingle()
+        : { data: null };
       const { data: nextRow } = await supabase.from("season_standings").select("division")
         .eq("team_id", ownTeam.id).eq("season_id", active.id).abortSignal(signal).maybeSingle();
       runtime.assertReadCurrent(scope, revision);
@@ -398,6 +408,7 @@ export function useDashboardData(options: DashboardOptions) {
         seasonNumber: completedSeason.number,
         division: standingsRow.division,
         divisionSize,
+        groupName: finishedGroupName({ pool, division: standingsRow.division }),
         rank: standingsRow.rank_in_division,
         movement: resolveSeasonMovement({
           finishedDivision: standingsRow.division,
@@ -506,6 +517,8 @@ export function useDashboardData(options: DashboardOptions) {
     refreshAfterComeback,
     optionalModulesSettled,
     annualMeeting: meetingQuery.data ?? null,
+    // #9959: the board card waits for the answer before it judges the old plan.
+    annualMeetingSettled: !viewer || meetingQuery.data !== undefined || meetingQuery.isError,
     nextStageByRace,
     squadSelectionMissingRace,
     selectionReady,

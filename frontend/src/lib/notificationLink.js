@@ -69,6 +69,11 @@ export function resolveNotificationLink(notification, fallbackLink) {
     return `/survey/${meta.surveySlug}`;
   }
 
+  // #8931: "du har fået din plads" fører til truppens side.
+  if (n.type === "admin_notice" && (meta.youthSquad === "junior" || meta.youthSquad === "u23")) {
+    return `/squads/${meta.youthSquad}`;
+  }
+
   if ((n.type === "board_update" || n.type === "board_critical") && BOARD_MEETING_TITLE_CODES.has(meta.titleCode)) {
     return "/board/meeting";
   }

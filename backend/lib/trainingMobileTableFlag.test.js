@@ -75,13 +75,12 @@ test("#3643 wiring: /api/training/me laeser flaget med readFlagStage + evaluateF
   );
   const start = apiSource.indexOf('router.get("/training/me"');
   assert.ok(start !== -1, '/training/me skal findes i api.js');
-  // #4847: haevet 9600 → 13000, #6110 S26: 13000 → 16000 (decisionCard + fatigueDays70 i samme handler). dayClose-blokken lagde et flag-opslag og et
-  // betinget responsfelt ind i samme handler, saa res.json faldt uden for vinduet
-  // og `mobileTable,`-matchet gik roedt. Samme fejlklasse som i
-  // apiTrainingMeRaceDay.routes.test.js — se forward-guarden dér, som maaler den
-  // FAKTISKE handler-laengde, saa den her ikke skal gaettes to steder.
-  const block = apiSource.slice(start, start + 16000);
-  assert.match(block, /readFlagStage\(supabase, TRAINING_MOBILE_TABLE_FLAG_KEY\)/);
+  // Hele handleren, maalt til naeste rute. Et fast vindue (9600, 13000, 16000) er knaekket hver gang,
+  // handleren voksede, uden at noget var galt (senest #9173).
+  const next = apiSource.indexOf("\nrouter.", start + 1);
+  assert.ok(next !== -1, "naeste rute efter /training/me skal findes i api.js");
+  const block = apiSource.slice(start, next);
+  assert.match(block, /readFlagStage\(db, TRAINING_MOBILE_TABLE_FLAG_KEY\)/);
   assert.match(block, /const mobileTable = evaluateFlagStage\(mobileTableStage, \{ isBetaTester \}\)/);
   // Feltet skal med i svaret som en BAR boolean — ikke som et betinget spread
   // (klienten skal kunne se "gammel visning" uden at gaette). `[\r\n]` og ikke
@@ -92,11 +91,11 @@ test("#3643 wiring: /api/training/me laeser flaget med readFlagStage + evaluateF
 });
 
 test("#3643 wiring: klienten normaliserer et manglende felt til false", () => {
-  const useTrainingSource = readFileSync(
-    resolve(__dirname, "../../frontend/src/lib/useTraining.js"),
+  const viewSource = readFileSync(
+    resolve(__dirname, "../../frontend/src/lib/trainingView.ts"),
     "utf8",
   );
-  assert.match(useTrainingSource, /setMobileTable\(data\.mobileTable === true\)/);
+  assert.match(viewSource, /\bmobileTable: data\.mobileTable === true\b/);
 });
 
 test("#3643 migration: raekken oprettes idempotent i stadie beta (ejer 19/9)", () => {
