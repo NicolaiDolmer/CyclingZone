@@ -280,8 +280,6 @@ export default function RiderProfileHero({
   const teamName = rider.team?.name ?? t("header.freeAgent");
   // #6110: tal + ord er potentialet, ikke en prognose.
   const heroPrognosis = viewer === "own" ? prognosisViewOf(scouting?.estimateFor?.(rider?.id)) : null;
-  // Felternes plads på telefon, når prognosen gør dem til syv (#8281).
-  const phoneSpot = (spot) => (heroPrognosis ? spot : "");
   const potentialEyebrow = potentialViewOf(scouting?.estimateFor?.(rider?.id))
     ? t("profile.scouting.potentialLabel")
     : viewer === "scouting"
@@ -410,18 +408,16 @@ export default function RiderProfileHero({
         <RiderHeroShortcuts onWatchlist={onWatchlist} onToggleWatchlist={onToggleWatchlist} onCompare={onCompare} className="max-sm:hidden" />
       </div>
 
-      {/* Stat-række: T3's HeroStats. To kolonner på mobil (ingen klippede beløb;
-          med prognose står syv felter på tre rækker: rolle og omdømme, potentiale, prognose
-          og kontrakt, værdi og løn), og fra sm brydes rækken hellere end at scrolle inde i kortet.
-          #3622: værdien i Omdømme/Popularitet er bevidst uden ability-farveplade;
+      {/* Stat-række: T3's HeroStats, ejer 31/12 (#8281, udgave 4): tre store tal om rytteren;
+          værdi, løn, kontrakt og omdømme er stille fakta. Fra sm brydes rækken hellere end at
+          scrolle inde i kortet. #3622: Omdømme/Popularitet er bevidst uden ability-farveplade;
           populationen er ikke evne-kalibreret (statColor.js). */}
-      <HeroStats dense={Boolean(heroPrognosis)}
-        className={`max-sm:mt-3 ${heroPrognosis ? "max-sm:grid-cols-6" : "max-sm:grid-cols-2"} max-sm:gap-x-3 max-sm:pt-3 sm:flex-wrap sm:gap-y-4 sm:overflow-visible`}
+      <HeroStats
+        className="max-sm:mt-3 max-sm:pt-3"
         items={[
           {
             label: t("profile.hero.bestRoleEyebrow"),
             help: hasRating && bestRoleKey ? t("riderTypes:bestRole.title", { role: t("riderTypes:types." + bestRoleKey) }) : undefined,
-            className: phoneSpot("max-sm:order-1 max-sm:col-span-3"),
             /* Farveplade (statColor) + rollenavnet som samme chip som i tabellerne (#5435). */
             value: hasRating ? (
               bestRoleKey ? (
@@ -434,16 +430,10 @@ export default function RiderProfileHero({
           },
           {
             label: potentialEyebrow,
+            // "Spejderens skøn" står kun i forklaringen (ejer 31/12, #8281; før en undertitel, #8523).
             help: potentialViewOf(scouting?.estimateFor?.(rider?.id)) ? t("riders:potentialNumber.potentialTitle") : undefined,
-            className: phoneSpot("max-sm:order-3 max-sm:col-span-2"),
             value: scouting ? (
               <span className="inline-block max-w-56 whitespace-normal text-[15px] font-semibold">
-                {/* Ejer 20/11 (#8523): navnet er Potentiale, undertitlen er "spejderens skøn". */}
-                {potentialViewOf(scouting?.estimateFor?.(rider?.id)) && (
-                  <span className="mb-0.5 block text-2xs font-normal text-cz-3" data-testid="potential-subtitle">
-                    {t("riders:potentialNumber.potentialSubtitle")}
-                  </span>
-                )}
                 <ScoutablePotentiale rider={rider} scouting={scouting} showScout={viewer === "scouting"} labelAsTitle hideLevel estimateSize="hero" showLooks={viewer === "scouting"} />
               </span>
             ) : "—",
@@ -452,7 +442,6 @@ export default function RiderProfileHero({
           ...(heroPrognosis ? [{
             label: t(prognosisLabelKey(heroPrognosis)),
             help: t(prognosisTitleKey(heroPrognosis)),
-            className: phoneSpot("max-sm:order-4 max-sm:col-span-2"),
             value: (
               <span data-testid="rider-hero-prognosis">
                 <PrognosisValue view={heroPrognosis} size="hero" />
@@ -461,23 +450,29 @@ export default function RiderProfileHero({
           }] : []),
           {
             label: t("profile.hero.valueEyebrow"),
-            className: phoneSpot("max-sm:order-6 max-sm:col-span-3"),
+            quiet: true,
             value: <span className="block wrap-break-word" title={valueLabel} data-testid="rider-value-amount">{valueLabel}</span>,
           },
           {
             label: t("profile.hero.salary"),
-            className: phoneSpot("max-sm:order-7 max-sm:col-span-3"),
+            quiet: true,
             value: <span className="block wrap-break-word">{salaryText ?? "—"}</span>,
           },
           {
+            label: t("profile.hero.contract"),
+            quiet: true,
+            value: contractText,
+            sub: contractSub,
+          },
+          {
             label: t(reputationOn ? "profile.hero.reputationEyebrow" : "profile.hero.popularityEyebrow"),
-            className: phoneSpot("max-sm:order-2 max-sm:col-span-3"),
+            quiet: true,
             value: reputationOn ? (
               <>
                 <button
                   type="button"
                   ref={reputationTriggerRef}
-                  className="flex min-h-11 cursor-pointer items-start whitespace-normal rounded-cz text-left transition-colors hover:text-cz-2 hover:underline hover:decoration-cz-border hover:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cz-2"
+                  className="-my-2 flex min-h-11 min-w-11 cursor-pointer items-center whitespace-normal rounded-cz text-left transition-colors hover:text-cz-2 hover:underline hover:decoration-cz-border hover:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cz-2"
                   onClick={() => setReputationOpen((isOpen) => {
                     if (isOpen) setReputationPosition(null);
                     return !isOpen;
@@ -501,12 +496,6 @@ export default function RiderProfileHero({
                 <ReputationEventList events={reputationEvents} open={reputationOpen} onClose={() => { setReputationOpen(false); setReputationPosition(null); }} dialogRef={reputationDetailsRef} position={reputationPosition} />
               </>
             ) : reputationValue == null ? "—" : Math.round(reputationValue),
-          },
-          {
-            label: t("profile.hero.contract"),
-            className: phoneSpot("max-sm:order-5 max-sm:col-span-2"),
-            value: contractText,
-            sub: contractSub,
           },
         ]}
       />

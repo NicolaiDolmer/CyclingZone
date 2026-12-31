@@ -32,6 +32,10 @@ test("feltets navn forklarer tallet ved tryk og lukker med Escape", async ({ pag
   await installNetworkMocks(page);
   await login(page);
   await page.goto("/riders/rider-1");
+  // "Spejderens skøn" står kun i forklaringen, og omdømmet kan rammes med en finger.
+  await expect(page.getByTestId("potential-subtitle")).toHaveCount(0);
+  const reputation = page.locator("button[aria-controls='rider-reputation-details']");
+  if (await reputation.count()) expect((await reputation.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const label = page.getByRole("button", { name: "Bedste rolle nu", exact: true });
   await label.click();
   const bubble = page.getByRole("tooltip");
