@@ -79,10 +79,10 @@ function singleConfigKey(source, steps) {
 
 /**
  * @param {any} supabase
- * @param {{ page: string, rpcs?: string[] }} opts  `page` = navnet, kontaktlisten huskes under;
+ * @param {{ page: string, rpcs?: string[], batchConfig?: boolean }} opts  `page` = navnet, kontaktlisten huskes under;
  *   `rpcs` = databasefunktioner, der kun læser og derfor må deles i sidevisningen
  */
-export function pageReadsClient(supabase, { page, rpcs = [] }) {
+export function pageReadsClient(supabase, { page, rpcs = [], batchConfig = true }) {
   const readOnlyRpcs = new Set(rpcs);
   /** @type {Map<string, Promise<any>>} */
   const answered = new Map();
@@ -125,6 +125,7 @@ export function pageReadsClient(supabase, { page, rpcs = [] }) {
 
   function run(source, steps) {
     if (steps.some(([method]) => MUTATIONS.has(method))) return send(source, steps);
+    if (!batchConfig && source === "app_config") return send(source, steps);
     const configKey = singleConfigKey(source, steps);
     const cacheKey = JSON.stringify([source, steps.map(normalizeStep), configKey == null ? 0 : flagCacheClears()], keyPart);
     if (!answered.has(cacheKey)) {
@@ -158,6 +159,16 @@ export function pageReadsClient(supabase, { page, rpcs = [] }) {
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
+}
+
+/** Start et nødvendigt opslag nu, og læs svaret (eller kast fejlen) på dets hidtidige plads. */
+export function startPageRead(load) {
+  const pending = Promise.resolve().then(load);
+  void pending.catch(() => {
+    // best-effort: ruten får selv fejlen, når den afventer svaret. En tidligere læsning kan
+    // fejle først, og så må denne ikke stå som en ubehandlet fejl.
+  });
+  return pending;
 }
 
 /**

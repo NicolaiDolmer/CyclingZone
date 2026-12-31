@@ -221,5 +221,5 @@ test("assignTeamAcrossRaces: løbets egen træthed afgør udtagelsen; uden den e
 test("api.js: de tre auto-udtagelsesruter bruger fatigueByRiderForRaces, ikke uret", () => {
   const src = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8");
   assert.equal(src.match(/fatigueByRiderForRaces\(/g)?.length, 3);
-  assert.equal(src.match(/await fatigueByRiderNow\(/g)?.length, 1, "kun træningssidens visning bruger uret");
+  assert.equal(src.match(/\bfatigueByRiderNow\(/g)?.length, 1, "kun træningssidens visning bruger uret");
 });
