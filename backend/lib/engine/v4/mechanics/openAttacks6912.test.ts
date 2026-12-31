@@ -37,6 +37,16 @@ test("hentet i samme stykke, som han satte af: angrebet er slut med det samme", 
   assert.deepEqual(track(undefined, [field(60, "a")], [g(ID, 60, "a"), field()]), { a: "over" });
 });
 
+test("er favoritterne koert fra hinanden, og er han selv en favorit, henter hans egen gruppe ham ikke", () => {
+  const alone = g(ID, 30, "a"), big = field(), own = (...ids: string[]) => trackAttacks6912(OPEN, [g(ID, 30, "a", ...ids), big], [g(ID, 30, "a", ...ids), big], () => g(ID, 30, "a", ...ids), new Set(["e1"]));
+  assert.equal(own(), OPEN, "han er alene");
+  assert.equal(own("e1"), OPEN, "han har kun naaet en rytter fra dagens udbrud");
+  assert.deepEqual(own("b"), { a: "over" }, "en rytter fra feltet er naaet op til ham");
+  assert.deepEqual(trackAttacks6912(undefined, [alone, big], undefined, () => alone), OPEN, "heller ikke i det stykke, hvor han saetter af");
+  const two: LongAttacks6912 = { a: "open", c: "open" }, pair = g(ID, 30, "a", "c");
+  assert.equal(trackAttacks6912(two, [pair, big], [pair, big], () => pair), two, "to angribere sammen har ikke hentet hinanden");
+});
+
 test("uden et angreb bliver intet regnet", () => {
   assert.equal(trackAttacks6912(undefined, [field()], undefined, () => assert.fail("feltet blev regnet")), undefined);
 });

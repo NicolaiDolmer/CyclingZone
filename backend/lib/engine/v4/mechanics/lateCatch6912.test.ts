@@ -1,7 +1,7 @@
 // #6912: feltet holder dagens udbrud paa afstand og henter det sent (lateCatch6912.ts). Runde proevetal, ikke spillets.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { breakForce, breakRoomSeconds, capClosing, catchPlaceKm, chaseForce, easeField, floorCap, followField, holdKm, lateCatchForRace, lateCatchStartKm, lateCatchTarget, paidShare, roomCeiling, tightened, type LateCatchTuning } from "./lateCatch6912.ts";
+import { breakForce, breakRoomSeconds, capClosing, catchPlaceKm, finishCatchPlaces6912, chaseForce, easeField, floorCap, followField, holdKm, lateCatchForRace, lateCatchStartKm, lateCatchTarget, paidShare, roomCeiling, tightened, type LateCatchTuning } from "./lateCatch6912.ts";
 import { LATE_TEST_6912 } from "../testUtils/holdField6912.ts";
 import { finaleHook } from "../finale.ts";
 import { makeHookCtx } from "../testUtils/makeHookCtx.ts";
@@ -162,6 +162,14 @@ test("naar en rytter imellem udbruddet foer feltet, er stedet stadig der, hvor f
     const after = splitFinish(160, 20, ability).finish_catch_km_6912!;
     assert.ok(Math.abs(after.front - alone.front) < 1 && Math.abs(after.back - alone.back) < 1, JSON.stringify({ ability, alone, after }));
   }
+});
+
+test("var feltet allerede foran udbruddet, da stykket begyndte, er stedet dér, og et felt, der intet henter, giver intet sted", () => {
+  const groups = [{ id: "front", kind: "breakaway", rider_ids: ["a"], gap_seconds: 7, cohesion: 1 }, { id: "field", kind: "peloton", rider_ids: ["f"], gap_seconds: 0, cohesion: 1 }] as RaceGroup[];
+  const move = (gap: number) => ({ front: { fromKm: 155, toKm: 165, entryGap: gap, ownPaceGap: gap, letGoKm: 0, growth: 0, closing: 0, hold: null, chasers: ["f"] } });
+  assert.deepEqual(finishCatchPlaces6912(move(-7), groups, new Map(), T), { front: 155 });
+  assert.deepEqual(finishCatchPlaces6912(move(0), groups, new Map(), T), { front: 155 });
+  assert.equal(finishCatchPlaces6912(move(20), groups, new Map([["field", 0]]), T), null);
 });
 
 test("naar feltet kun den bagerste del af udbruddet, faar den stadig sit sted", () => {

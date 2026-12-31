@@ -3105,7 +3105,7 @@ function withAttacks6912(state: EngineState, ctx: BreakawayHookContext): EngineS
   const known = state.long_attacks_6912, attacks = trackAttacks6912(known, state.groups, ctx.sharedGroupTime?.entryGroups, () => {
     const gc = ctx.s5ProfilesV2 === true ? normalizeGcContext(ctx.gcContext) : null;
     return favouriteGroup6912(state.groups, favourites6912({ gc, entrants: ctx.entrants, abilityOf: (gc ? raceGcAbilityModel(gc) : null) ?? ((e) => e.abilities.climbing ?? 0) }));
-  });
+  }, new Set(state.s5_last_break_rider_ids ?? []));
   return attacks === known ? state : { ...state, long_attacks_6912: attacks };
 }
 

@@ -407,6 +407,21 @@ test("#6912 + #7884: er angriberen hentet, er angrebet slut, ogsaa naar gruppen 
   }
 });
 
+test("#6912 + #7884: motoren husker, om angrebet er i gang eller hentet, ud fra stillingen og fra stykkets begyndelse", () => {
+  const c = caughtThenApart(longAttackGroupId7884("solo", 1)), { f } = c, [escape] = f.state.groups;
+  const group = (id: string, gap_seconds: number, ...rider_ids: string[]): RaceGroup => ({ id, kind: "chase", rider_ids, gap_seconds, cohesion: 1 });
+  const status = (standing: Record<string, number>, groups: RaceGroup[], entry = groups) => { f.ctx.gcContext = standings(standing); return c.ride({ ...f.state, s5_last_break_rider_ids: ["e1", "e2"], long_attacks_6912: { solo: "open" } }, groups, entry).long_attacks_6912?.solo; };
+  const leads = { solo: 0, spr: 10, h1: 20 };
+  const apart = [escape, group(c.id, 30, "solo"), group("p1", 40, "spr"), group("p2", 50, "h1"), group("felt", 90, "h2", "h3", "h4", "other")];
+  assert.equal(status(leads, apart), "open", "han er selv favorit og koerer alene: ingen har hentet ham");
+  const bridged = [group("escape", 0, "e2"), group(c.id, 30, "solo", "e1"), ...apart.slice(2)];
+  assert.equal(status(leads, bridged), "open", "han har kun naaet en rytter, der sad i dagens udbrud");
+  assert.equal(status(leads, [escape, group(c.id, 30, "solo", "spr", "h1"), apart.at(-1)!]), "over", "favoritterne i loebet har hentet ham, og resten sidder bagved");
+  const chased = [escape, group(c.id, 30, "solo"), group("felt", 60, "spr", "h1", "h2", "h3", "h4", "other")];
+  assert.equal(status(leads, chased), "open");
+  assert.equal(status(leads, chased, [escape, group("felt", 60, "solo", "spr", "h1", "h2", "h3", "h4", "other")]), "over", "feltet hentede ham i stykket foer");
+});
+
 test("#6912 + #7884: en hentet angriber, der skilles fra feltet igen, jages ikke som et angreb", () => {
   const c = caughtThenApart(longAttackGroupId7884("solo", 1)), { f } = c;
   f.entrants.solo = { ...f.entrants.solo, team_id: "rival" };
@@ -430,7 +445,7 @@ test("#6912 + #7884: holdets rytter, som feltet henter paa samme stykke, taeller
 
 test("#6912 + #7884: en egen rytter, der selv har angrebet, er ikke sat af; Jag jager ham aldrig", () => {
   // Rytteren er faa sekunder foran feltet, og de forreste er langt vaek. Kun hvis han er sat af, gaelder Jag igen.
-  const paid = (attacking: boolean, front: "escape" | "attack") => {
+  const paid = (attacking: boolean, front: "escape" | "attack", caught = false) => {
     const f = fixture("flat"), { state, ctx, entrants } = f, field = state.groups.at(-1)!, near = LATE_TEST_6912.nearlyCaughtSeconds - 5;
     for (const [id, team] of [["b1", "sprint-team"], ["r1", "rival"]]) { entrants[id] = { ...entrants.h1, rider_id: id, team_id: team }; state.riders[id] = { ...state.riders.h1, rider_id: id }; }
     const own: RaceGroup = { id: attacking ? longAttackGroupId7884("b1", 1) : "b", kind: "solo", rider_ids: ["b1"], gap_seconds: field.gap_seconds - near, cohesion: 1 };
@@ -439,9 +454,10 @@ test("#6912 + #7884: en egen rytter, der selv har angrebet, er ikke sat af; Jag 
     ctx.sharedGroupTime = { ...ctx.sharedGroupTime!, entryGroups: state.groups };
     ctx.lateCatch6912 = LATE_TEST_6912;
     ctx.orders = [{ team_id: "sprint-team", kind: TEAM_TACTICS_ORDER_KIND, params: { breakaway_stance: "chase", riders: [], [OWN_STANCE_6912_PARAM]: true } }] as unknown as typeof ctx.orders;
-    return helpersPaid(state, ctx);
+    return helpersPaid(caught ? { ...state, long_attacks_6912: { b1: "over", r1: "open" } } : state, ctx);
   };
   for (const front of ["escape", "attack"] as const) {
+    assert.equal(paid(true, front, true), true, `er angrebet hentet, taeller navnet ikke (${front})`);
     assert.equal(paid(true, front), false, `angriber selv (${front})`);
     assert.equal(paid(false, front), true, `sat af og naesten hentet (${front})`);
   }

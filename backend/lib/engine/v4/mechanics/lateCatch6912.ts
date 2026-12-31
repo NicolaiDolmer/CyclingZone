@@ -223,12 +223,14 @@ export function catchPlaceKm(m: CatchMoves6912, t: Pick<LateCatchTuning, "maxClo
 
 /**
  * Stederne, naar feltet foerst naar udbruddet i afslutningen. `closedBy` er det, hver gruppe henter i afslutningen oven i
- * jagten. Kun feltets egen fart taeller: en rytter imellem kan naa udbruddet foerst, men flytter ikke feltet. Null, naar feltet ikke henter noget.
+ * jagten. Kun feltets egen fart taeller: en rytter imellem kan naa udbruddet foerst, men flytter ikke feltet. Var feltet
+ * allerede forbi, da stykket begyndte, er stedet dér. Null, naar feltet ikke henter noget.
  */
 export function finishCatchPlaces6912(moves: Readonly<Record<string, CatchMoves6912>> | undefined, groups: readonly RaceGroup[], closedBy: ReadonlyMap<string, number>, t: LateCatchTuning | undefined): Record<string, number> | null {
   if (!moves || !t) return null;
   const places = groups.flatMap((g) => {
     const m = moves[g.id], closing = m ? closedBy.get(groupOf(groups, m.chasers ?? [])?.id ?? "") ?? 0 : 0;
+    if (m && m.entryGap <= 0) return [[g.id, m.fromKm] as const];
     return closing > 0 ? [[g.id, catchPlaceKm({ ...m, closing: m.closing + closing }, t)] as const] : [];
   });
   return places.length > 0 ? Object.fromEntries(places) : null;
