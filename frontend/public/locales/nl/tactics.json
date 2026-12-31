@@ -214,6 +214,11 @@
     "noLeader": "De ploeg heeft in deze etappe geen kopman en geen Sprinter, dus de keuze maakt geen verschil."
   },
   "when7417": {
+    "from": "Vanaf {name}, nog {distance} tot de finish",
+    "toGo": "nog {distance} tot de finish",
+    "toLast": "Naar de laatste {distance}",
+    "last": "Laatste {distance}",
+    "inFinale": "De wissel komt pas in de finale. \"{tempo}\" en \"{leader}\" beginnen bij km {km}.",
     "highest": "Buitencategorie",
     "copy": "Kopieer naar etappe {number} zonder de plannen van de renners",
     "build": "Maak een ploegplan voor elke etappe ({numbers})",

@@ -113,8 +113,8 @@ it.each([
 ] as const)("uses local distances and category names in %s", async (language, words) => {
   const { user } = await open(true, language);
   await user.click(node("[data-tactics-orders=r1] [data-when-toggle]"));
-  expect(place(1)).toHaveTextContent("80,11 km");
-  expect(place(1)).toHaveAccessibleName(/80,11\s+km/);
+  expect(place(1)).toHaveTextContent(/km 80,11 · .*69,89\s+km/);
+  expect(place(1)).toHaveAccessibleName(/69,89\s+km/);
   expect(place(3)).toHaveTextContent(words.when7417.highest);
   const list = node("[data-when-place]").closest("ul");
   expect(list).not.toHaveTextContent(/\bHC\b|[–—]/);
@@ -163,7 +163,7 @@ it("shows shared phone headings once and keeps each rider's exception", async ()
   expect(phone.getAllByText(tactics.orders.toLastTen, visible)).toHaveLength(1);
   expect(phone.getAllByText("To Mont A", visible)).toHaveLength(1);
   expect(node("[data-tactics-phone-orders=r1] .sr-only")).toHaveTextContent("To Mont A");
-  expect(node("[data-tactics-phone-orders=r3]")).toHaveTextContent(/highest category.*110 km/i);
+  expect(node("[data-tactics-phone-orders=r3]")).toHaveTextContent(/highest category, 40 km to go/i);
 });
 
 it("keeps the small category numbers above 4.5:1 in both themes", async () => {
@@ -192,13 +192,13 @@ it("keeps the small category numbers above 4.5:1 in both themes", async () => {
 it("keeps precise accessible names both in the list and after the choice", async () => {
   const { user } = await open();
   await user.click(toggle());
-  expect(place(1)).toHaveAccessibleName(/Col B.*80\.11 km/);
-  expect(place(2)).toHaveAccessibleName(/Col B.*80\.12 km/);
-  expect(place(3)).toHaveAccessibleName(/highest category.*110 km/i);
+  expect(place(1)).toHaveAccessibleName(/Col B.*km 80\.11 · 69\.89 km to go/);
+  expect(place(2)).toHaveAccessibleName(/Col B.*km 80\.12 · 69\.88 km to go/);
+  expect(place(3)).toHaveAccessibleName(/highest category.*km 110 · 40 km to go/i);
   expect(place(3)).not.toHaveTextContent(/\bHC\b/);
   await user.click(place(2));
   await waitFor(() => expect(toggle()).toHaveFocus());
-  expect(toggle()).toHaveAccessibleName(/Col B.*80\.12 km/);
+  expect(toggle()).toHaveAccessibleName(/Col B, 69\.88 km to go/);
 });
 
 async function changeTaskAfterPlace(user: ReturnType<typeof userEvent.setup>) {
@@ -211,7 +211,7 @@ it("keeps an equal-task place local and saves it when the task changes", async (
   expect(save()).toBeDisabled();
   await user.click(toggle());
   await user.click(place(1));
-  expect(toggle()).toHaveAccessibleName(/80\.11 km/);
+  expect(toggle()).toHaveAccessibleName(/69\.89 km to go/);
   expect(save()).toBeDisabled();
   expect(dirty).toHaveBeenLastCalledWith(false);
   expect(orders().getByText(tactics.when7417.local)).toBeVisible();
@@ -248,7 +248,7 @@ it("discards the task and its chosen place together", async () => {
   expect(writes).toEqual([]);
   clock.mockReturnValue(2000);
   await user.click(within(screen.getByTestId("tactics-discard")).getByRole("button", { name: "Undo" }));
-  expect(toggle()).toHaveAccessibleName(/80\.11 km/);
+  expect(toggle()).toHaveAccessibleName(/69\.89 km to go/);
   expect(save()).toBeEnabled();
 });
 

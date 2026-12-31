@@ -214,8 +214,13 @@
     "noLeader": "El equipo no tiene ni jefe de filas ni Sprinter en esta etapa, así que la elección no cambia nada."
   },
   "when7417": {
+    "from": "Desde {name}, a {distance} de meta",
+    "toGo": "a {distance} de meta",
+    "toLast": "Hasta los últimos {distance}",
+    "last": "Últimos {distance}",
+    "inFinale": "El cambio solo llega en el final de la etapa. \"{tempo}\" y \"{leader}\" empiezan en el km {km}.",
     "highest": "Categoría especial",
-    "copy": "Copiar a la etapa {number} sin los planes de los ciclistas",
+    "copy": "Copiar a la etapa {number} sin los planes de los corredores",
     "build": "Crear un plan de equipo para cada etapa ({numbers})",
     "local": "Elige una tarea distinta después de este punto para que haya algo que guardar.",
     "button": "Elegir cuándo",

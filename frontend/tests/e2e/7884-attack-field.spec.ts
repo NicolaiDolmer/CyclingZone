@@ -172,7 +172,7 @@ test("#7884: et sted til angrebet afløser \"Bliv i feltet\", viser prisen og bl
   await shot(page, "sted", phone);
   // Opgavens eget skift flyttes; angrebet bliver.
   await orders.getByRole("button", { name: /^Vælg hvornår: Til Col de la Colombière/ }).click();
-  await page.getByRole("button", { name: /Col du Granier.*89 km$/ }).click();
+  await page.getByRole("button", { name: /Col du Granier.*km 89 / }).click();
   await expect(opener(orders, phone)).toHaveAccessibleDescription(phone ? "Mont Salève, fra km 128 Meget hård" : "Mont Salève Meget hård");
   await saveButton(panel, orders, phone).click();
   await expect.poll(() => saved.length).toBeGreaterThan(0);

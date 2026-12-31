@@ -21,6 +21,10 @@ const PLAN: Order = { breakaway_stance: "let_go", riders: [
   { rider_id: "r2", plan: [{ task: "stay_sheltered" }, { task: "tempo", from: { at: "kom", kom_index: 0 } }, { task: "ride_in", from: { at: "final_km" } }] },
 ] };
 
+// Som serveren sender dem: stederne, hvor motoren skifter på ruten herunder.
+const STAGE_PLACES = [{ at: "kom", kom_index: 0, km: 66 }, { at: "kom", kom_index: 1, km: 89 }, { at: "kom", kom_index: 2, km: 113 }, { at: "final_km", km: 140 }];
+const PLACES = { 1: STAGE_PLACES, 2: STAGE_PLACES, 3: STAGE_PLACES };
+
 async function openTactics(page: Page, on: boolean, language = "da", plan: Order = PLAN) {
   const race = {
     id: RACE_ID, name: "Tour des Alpes", race_type: "stage_race", race_class: "OtherWorldTourA", stages: 3, stages_completed: 1,
@@ -52,7 +56,7 @@ async function openTactics(page: Page, on: boolean, language = "da", plan: Order
       return json(route, { ok: true });
     }
     return json(route, {
-      stages_completed: 1, stage_count: 3, riders, stage_plan_enabled: true,
+      stages_completed: 1, stage_count: 3, riders, stage_plan_enabled: true, choose_when_7417: on && PLACES,
       stages: [1, 2, 3].map((n) => ({ stage_number: n, locked: n === 1, scheduled_at: new Date(NOW.getTime() + (n - 1) * 86_400_000).toISOString() })),
       orders: [{ stage_number: STAGE, ...order }],
     });
@@ -98,7 +102,7 @@ test("#7417: tændt vælger spilleren stigningen, og netop det bliver gemt", asy
   const places = page.locator("[data-when-place]");
   await expect(places).toHaveCount(4);
   await expect(places.nth(0)).toHaveAttribute("aria-pressed", "true");
-  await expect(places.nth(2)).toHaveAccessibleName(/Kategori 3\s*113 km$/);
+  await expect(places.nth(2)).toHaveAccessibleName(/Kategori 3\s*km 113 · 37\s+km til mål$/);
   if (shots) await page.screenshot({ path: evidenceShotPath(`pr-screens/7417/efter-${phone ? "telefon" : "computer"}.png`), scale: "css" });
   await places.nth(1).click();
   await expect(places).toHaveCount(0);
@@ -134,7 +138,7 @@ test("#7417: med Alle ordrer står hver rytters egne steder hos ham selv", async
   } else {
     await expect(of("r1").getByText("Til Col de la Colombière", { exact: true })).toBeVisible();
   }
-  await expect(of("r3").getByText("Til kategori 3, 113 km", { exact: true })).toBeVisible();
+  await expect(of("r3").getByText("Til kategori 3, 37 km til mål", { exact: true })).toBeVisible();
   await expect(of("r3").getByText("Til Col de la Colombière", { exact: true })).toHaveCount(0);
   if (shots) {
     await of("r2").evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -165,7 +169,7 @@ test("#7417: listen kan åbnes og lukkes fra tastaturet, og den er stor nok til 
   const tooWide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const before = await tooWide(); // på en smal computerskærm er taktiktabellen selv for bred, også slukket
   const orders = await openRider(page, panel, phone, "r3");
-  await expect(orders.getByText("To category 3, 113 km", { exact: true })).toBeVisible();
+  await expect(orders.getByText("To category 3, 37 km to go", { exact: true })).toBeVisible();
   const first = when(orders).first();
   await first.focus();
   const geometry = () => first.evaluate(button => {

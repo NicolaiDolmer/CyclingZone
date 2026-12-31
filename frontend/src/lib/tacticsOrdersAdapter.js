@@ -67,6 +67,8 @@ export async function fetchTeamOrders({ raceId }) {
     jerseyHunt7855: body.jersey_hunt_7855 === true, // #7855: troejejagtens opgaver kan vaelges
     // #8828: "Angrib paa"-stederne pr. etape ({ [stage]: { fingerprint, places } }), kun naar loebet tager imod dem.
     longAttack7884: body.long_attack_7884 && typeof body.long_attack_7884 === "object" ? /** @type {Record<string, unknown>} */ (body.long_attack_7884) : null,
+    // #7417: stederne, hvor motoren skifter opgave, pr. etape. Udeladt i et ældre svar; null = ingen steder at vælge.
+    ...("choose_when_7417" in body ? { chooseWhen7417: body.choose_when_7417 && typeof body.choose_when_7417 === "object" ? /** @type {Record<string, unknown>} */ (body.choose_when_7417) : null } : {}),
     breakawayHold6912: body.breakaway_hold_6912 === true, // #6912: løbet kører med udbrudsreglerne
     helperIfCaptainDropped5574: body.helper_if_captain_dropped_5574 === true, // #5574: ordren "Hvis kaptajnen er sat" kan vælges
     // #7884: etaperne, hvor en rytter kan finde på at angribe selv, eller null, når løbet ikke har reglen.

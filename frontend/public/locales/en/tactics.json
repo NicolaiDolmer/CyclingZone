@@ -214,6 +214,11 @@
     "noLeader": "The team has neither a captain nor a Sprinter on this stage, so the choice makes no difference."
   },
   "when7417": {
+    "from": "From {name}, {distance} to go",
+    "toGo": "{distance} to go",
+    "toLast": "To the last {distance}",
+    "last": "Last {distance}",
+    "inFinale": "The switch only comes in the finale. \"{tempo}\" and \"{leader}\" start at km {km}.",
     "highest": "Highest category",
     "copy": "Copy to stage {number} without rider plans",
     "build": "Build a team plan for each stage ({numbers})",

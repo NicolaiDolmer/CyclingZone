@@ -214,10 +214,15 @@
     "noLeader": "L'équipe n'a ni leader ni Sprinteur sur cette étape, donc ce choix ne change rien."
   },
   "when7417": {
+    "from": "Depuis {name}, à {distance} de l'arrivée",
+    "toGo": "à {distance} de l'arrivée",
+    "toLast": "Jusqu'aux derniers {distance}",
+    "last": "Derniers {distance}",
+    "inFinale": "Le changement n'arrive que dans le final. \"{tempo}\" et \"{leader}\" commencent au km {km}.",
     "highest": "Hors catégorie",
-    "copy": "Copier sur l’étape {number} sans les plans des coureurs",
-    "build": "Créer un plan d’équipe pour chaque étape ({numbers})",
-    "local": "Choisissez une autre tâche après ce point pour avoir quelque chose à enregistrer.",
+    "copy": "Copier sur l'étape {number} sans les plans des coureurs",
+    "build": "Créer un plan d'équipe pour chaque étape ({numbers})",
+    "local": "Choisis une autre tâche après ce point pour avoir quelque chose à enregistrer.",
     "button": "Choisir quand",
     "aria": "Choisir quand : {part}, {name}",
     "list": "Où change-t-il de tâche ?",

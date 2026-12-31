@@ -214,6 +214,11 @@
     "noLeader": "Holdet har hverken en kaptajn eller en Sprinter på etapen, så valget gør ingen forskel."
   },
   "when7417": {
+    "from": "Fra {name}, {distance} til mål",
+    "toGo": "{distance} til mål",
+    "toLast": "Til de sidste {distance}",
+    "last": "De sidste {distance}",
+    "inFinale": "Skiftet kommer først i finalen. \"{tempo}\" og \"{leader}\" begynder ved km {km}.",
     "highest": "Højeste kategori",
     "copy": "Kopiér til etape {number} uden rytternes planer",
     "build": "Lav en holdplan for hver etape ({numbers})",
