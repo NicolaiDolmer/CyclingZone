@@ -2223,7 +2223,7 @@
     },
     "multipleStagesTrainingFaq": {
       "q": "Do several stages on the same day give more training?",
-      "a": "No. Each stage is ridden on its own race day, and on a race day your rider races or trains, never both. A rider who rides three stages in one day races three race days and trains on none of them. Each stage adds its own fatigue and its own race-day development, and each race day gives its own recovery. Teammates who aren't racing train on each of that day's race days. Training per race day is scaled to a season of 140 race days, so a day with many race days doesn't speed up development over the season."
+      "a": "Yes, more stages give more race development: each stage counts as its own race day, so three stages develop your rider more than one. But each stage takes the place of a training session, so the gain over a rider who stays home and trains is smaller. Each stage is ridden on its own race day, and on a race day your rider races or trains, never both. A rider who rides three stages in one day races three race days and trains on none of them. Each stage adds its own fatigue and its own race-day development, and each race day gives its own recovery. Teammates who aren't racing train on each of that day's race days."
     },
     "stageRaceRestDayFaq": {
       "q": "What happens on a rest day in a stage race?",

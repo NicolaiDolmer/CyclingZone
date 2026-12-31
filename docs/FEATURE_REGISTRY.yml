@@ -2297,3 +2297,15 @@ features:
     note: 'On for alle 17/11 efter ejer-go (#7741), læst tilbage i prod. Beta 16/11 (migration #8268). Svartid målt før tændingen; måling efter tændingen og fejlrate mangler.'
     roadmap_en: "Press Train now yourself and get 15% extra development that day."
     roadmap_da: "Tryk selv på Træn nu, og få 15 % ekstra udvikling den dag."
+
+  - id: team-identity
+    area: club
+    title_en: Your team's look - logo, jersey and country
+    title_da: Holdets udseende - logo, trøje og land
+    state: building
+    ssot: docs/design/CYCLINGZONE_VISUALS.md
+    epic: 5115
+    verified: 2026-12-22
+    decision: goer-faerdigt
+    decide_by: 2027-01-31
+    note: "Del 1 (data og server) bag team_identity_5115, som migrationen opretter slukket. Siden, mærket i lister og trøjen pr. løb mangler. Ejer 22/12: byg nu, slukket; merge efter sæsonskiftet 26/12."

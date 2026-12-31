@@ -61,8 +61,8 @@ test("#3502 forward-guard: sæson-1-slut → sæsonskifte → auto-accept-cron v
       is_ai: false, is_bank: false, is_frozen: false, is_test_account: false, parked_at: null,
     }],
     riders: [
-      { team_id: "team-1", is_u25: true, ...RIDER_STAT_FIELDS },
-      { team_id: "team-1", is_u25: false, ...RIDER_STAT_FIELDS },
+      { id: "rider-1", team_id: "team-1", is_u25: true, ...RIDER_STAT_FIELDS },
+      { id: "rider-2", team_id: "team-1", is_u25: false, ...RIDER_STAT_FIELDS },
     ],
     board_profiles: [
       {

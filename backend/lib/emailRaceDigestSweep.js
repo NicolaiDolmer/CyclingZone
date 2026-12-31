@@ -55,7 +55,8 @@
 // buildRaceDigestEmail; emailTemplates.js owns the actual copy selection
 // ('da' -> Danish, anything else -> English).
 
-import { fetchAllRows } from "./supabasePagination.js";
+import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { readAllIn } from "./readAll.ts";
 import { readEmailLoopStage } from "./emailLoopFlag.js";
 import { sendLoopEmail } from "./emailService.js";
 import { isEmailTypeEnabled } from "./emailPrefs.js";
@@ -92,12 +93,13 @@ async function defaultFetchCandidateTeams({ supabase }) {
 // happens in JS below, once per candidate.
 async function defaultFetchDigestLogRows({ supabase, userIds }) {
   if (!userIds.length) return [];
-  return fetchAllRows(() =>
+  // #10080: chunked -- one .in() with every manager fails at around 400 ids.
+  return fetchAllRowsChunkedIn(userIds, (chunk) =>
     supabase
       .from("email_log")
       .select("user_id, created_at")
       .eq("email_type", "race_digest")
-      .in("user_id", userIds)
+      .in("user_id", chunk)
       .order("id")
   );
 }
@@ -152,9 +154,14 @@ export async function runEmailRaceDigestSweep({
   const teamByUser = new Map(teams.map((t) => [t.user_id, t]));
   const userIds = [...teamByUser.keys()];
 
-  const { data: userRows, error: usersErr } = await supabase
-    .from("users").select("id, email, last_seen, email_prefs, consent_preferences, language").in("id", userIds);
-  if (usersErr) throw new Error(`race-digest users lookup: ${usersErr.message}`);
+  // #10080: chunked, same reason as defaultFetchDigestLogRows.
+  let userRows;
+  try {
+    userRows = await readAllIn(userIds, "id", () => supabase
+      .from("users").select("id, email, last_seen, email_prefs, consent_preferences, language"));
+  } catch (error) {
+    throw new Error(`race-digest users lookup: ${error.message}`, { cause: error });
+  }
 
   // #4650: absence + opt-out filter, reusing the existing isEmailTypeEnabled
   // rule (same one sendLoopEmail already enforces per-send) instead of
@@ -186,7 +193,7 @@ export async function runEmailRaceDigestSweep({
   // transactional email does not depend on this choice -- there is no
   // separate marketing-classification question to resolve for them here.
   const absenceCutoffIso = new Date(now.getTime() - DIGEST_ABSENCE_WINDOW_MS).toISOString();
-  const absentees = (userRows || []).filter(
+  const absentees = userRows.filter(
     (u) =>
       u.email &&
       u.last_seen &&
