@@ -1,6 +1,6 @@
 // #6912: Serveren afgør, om løbet kører med udbrudsreglerne.
 const MOUNTAIN: readonly unknown[] = ["mountain", "high_mountain"];
-const ROAD: readonly unknown[] = ["flat", "rolling", "hilly", "medium_mountain", ...MOUNTAIN, "cobbles", "gravel", "classic"];
+const ROAD: readonly unknown[] = ["flat", "rolling", "hilly", "medium_mountain", ...MOUNTAIN, "cobbles", "gravel"];
 
 export function mountainStanceNote6912({ stance, profileType, isOneDay, breakawayRules, leaderName }: {
   stance: string;

@@ -4,8 +4,8 @@ import test from "node:test";
 import { mountainStanceNote6912 } from "./stanceNote6912.ts";
 
 const STANCES = ["chase", "neutral", "let_go"];
-const ROAD = ["flat", "rolling", "hilly", "medium_mountain", "mountain", "high_mountain", "classic", "cobbles", "gravel"];
-const OTHER = ["itt", "itt_hilly", "ttt", undefined];
+const ROAD = ["flat", "rolling", "hilly", "medium_mountain", "mountain", "high_mountain", "cobbles", "gravel"];
+const OTHER = ["itt", "itt_hilly", "ttt", "classic", undefined]; // motoren holder ikke udbruddet på en klassiker
 type Input = Parameters<typeof mountainStanceNote6912>[0];
 const note = (over: Partial<Input> = {}) => mountainStanceNote6912({ stance: "chase", profileType: "mountain", isOneDay: false, breakawayRules: true, leaderName: "Pedersen", ...over });
 const words = (lang: string) => JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/tactics.json`, import.meta.url), "utf8"));
