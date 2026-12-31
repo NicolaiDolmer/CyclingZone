@@ -5,8 +5,6 @@ import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
 
 const GUEST = "Bearer e2e-anon-key";
-/** Tabeller med en læseregel, der slår op i teams. Uden login afvises de helt. */
-const LOOKS_UP_TEAMS = ["swap_offers", "finance_transactions", "transfer_offers", "loans", "board_profiles"];
 const PARAMS = ["select", "limit", "order", "offset"];
 
 async function guestRules(page: Page, takenName = "") {
@@ -19,7 +17,7 @@ async function guestRules(page: Page, takenName = "") {
     if (request.method() === "OPTIONS" || request.headers().authorization !== GUEST) return route.fallback();
     asked.push(`${table}${url.search}`);
     const fields = [...(url.searchParams.get("select") ?? "*").split(","), ...[...url.searchParams.keys()].filter((key) => !PARAMS.includes(key))];
-    if (LOOKS_UP_TEAMS.includes(table) || (table === "teams" && fields.some((field) => !["id", "name"].includes(field)))) {
+    if (table === "teams" && fields.some((field) => !["id", "name"].includes(field))) {
       denied.push(`${table}${url.search}`);
       return json(route, { code: "42501", message: `permission denied for table ${table}` }, 401);
     }

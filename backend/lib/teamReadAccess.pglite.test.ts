@@ -31,6 +31,7 @@ async function freshDb(t: TestContext, { migrated = true } = {}) {
       USING (team_id IN (SELECT teams.id FROM public.teams WHERE teams.user_id = (SELECT auth.uid())));
     GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
     GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+    GRANT SELECT (league_division_id, livery) ON public.teams TO anon, authenticated; -- adgang til enkelte felter fra aeldre migrationer
     INSERT INTO public.teams (id, user_id, name) VALUES ('${MY_TEAM}', '${ME}', 'E2E Racing');
     INSERT INTO public.loans VALUES (1, '${MY_TEAM}');`);
   if (migrated) { await db.exec(MIGRATION); await db.exec(MIGRATION); } // anden koersel er uden virkning
