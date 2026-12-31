@@ -54,10 +54,10 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  -- Same lock order as the other multi-rider writers, so a trade can't deadlock with this.
+  -- Same lock order as the other multi-rider writers. NO KEY: rows pointing at a rider can still be added.
   PERFORM 1 FROM public.riders
     WHERE id IN (SELECT (entry ->> 'id')::uuid FROM jsonb_array_elements(p_updates) AS updates(entry))
-    ORDER BY id FOR UPDATE;
+    ORDER BY id FOR NO KEY UPDATE;
 
   MERGE INTO public.riders AS rider
   USING (
