@@ -1,0 +1,8 @@
+{
+  "trustedLogins": ["NicolaiDolmer"],
+  "expectations": [
+    { "name": "morgenkort", "time": "08:45", "check": "morning", "activeFrom": "2026-12-31", "enabled": false },
+    { "name": "til-doers-kort", "time": "16:00", "check": "afternoon", "activeFrom": "2026-12-31" },
+    { "name": "mandagskort", "time": "09:30", "check": "morning", "weekday": 1, "activeFrom": "2027-01-04" }
+  ]
+}
