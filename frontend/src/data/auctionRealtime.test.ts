@@ -134,6 +134,29 @@ for (const previousLeader of ["mine", "rival"]) {
   });
 }
 
+test("a failed list neither keeps an old balance nor ends the recovery", async t => {
+  t.mock.method(Math, "random", () => 0);
+  const s = setup(t);
+  const channel = await auctionChannel(t, s.owner);
+  const recovery = queryKeys.market.auctionRecovery(s.scope);
+  s.runtime.client.setQueryData(queryKeys.market.reservation(s.scope), 100);
+  channel("SUBSCRIBED");
+  await s.runtime.client.fetchQuery({ queryKey: s.key, staleTime: 0 });
+  s.load(async () => { throw new Error("list down"); });
+  s.teamLoad(async () => ({ id: "mine", balance: 865 }));
+  channel("CHANNEL_ERROR");
+  assert.deepEqual(s.runtime.client.getQueryData(recovery), { balance: 1000, reserved: 100 });
+  channel("SUBSCRIBED");
+  t.mock.timers.tick(500);
+  await flush();
+  assert.equal(s.runtime.client.getQueryData(recovery), false);
+  assert.deepEqual(s.runtime.client.getQueryData(s.teamKey), { id: "mine", balance: 865 });
+  s.load(async () => priced(135));
+  t.mock.timers.tick(13_000);
+  await flush();
+  assert.equal(s.data()?.auctions[0]?.current_price, 135);
+});
+
 test("leaving the page mid-recovery releases the balance and reads it again for the other pages", async t => {
   t.mock.method(Math, "random", () => 0);
   const s = setup(t);

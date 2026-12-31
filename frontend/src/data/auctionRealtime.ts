@@ -40,7 +40,10 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam, readReserva
     const balance = object(runtime.client.getQueryData(teamKey)).balance;
     const reservationKey = queryKeys.market.reservation(scope);
     const reserved = runtime.client.getQueryData(reservationKey);
-    const confirmed = !runtime.client.getQueryState(reservationKey)?.isInvalidated && !runtime.client.getQueryState(teamKey)?.isInvalidated;
+    const confirmed = [teamKey, reservationKey].every(queryKey => {
+      const state = runtime.client.getQueryState(queryKey);
+      return state?.fetchStatus === "idle" && !state.isInvalidated;
+    });
     const held = confirmed && typeof balance === "number" && typeof reserved === "number" ? { balance, reserved } : true;
     runtime.client.setQueryData<AuctionRecovery>(recoveryKey, held);
   };
@@ -65,10 +68,15 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam, readReserva
       holdCatchUpMoney();
       const previousAuctionRead = data()?._serverRead ?? 0;
       const readList = () => runtime.client.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { throwOnError: true, cancelRefetch: false });
-      await readList();
-      // A bid can restart the list and cancel this read. Join the newer one instead of waiting for a retry.
-      if (stillCurrent() && (data()?._serverRead ?? 0) <= previousAuctionRead) await readList();
-      if (!stillCurrent() || (data()?._serverRead ?? 0) <= previousAuctionRead) return false;
+      // The balance does not depend on the list, so a failed list must not keep an old balance.
+      let listFailed = false;
+      const listStale = () => (data()?._serverRead ?? 0) <= previousAuctionRead;
+      try {
+        await readList();
+        // A write can cancel this read. Join its newer read instead of waiting for a retry.
+        if (stillCurrent() && listStale() && runtime.client.getQueryState(key)?.fetchStatus !== "idle") await readList();
+      } catch { listFailed = true; }
+      if (!stillCurrent()) return false;
       // Only a change between the reservation and the cash read can break the pair.
       const revision = await runtime.beforeRead();
       if (!stillCurrent()) return false;
@@ -82,6 +90,7 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam, readReserva
       if (!stillCurrent() || (runtime.client.getQueryState(teamKey)?.dataUpdateCount ?? 0) <= previousTeamRead) return false;
       runtime.assertReadCurrent(scope, revision);
       runtime.client.setQueryData(recoveryKey, false);
+      if (listFailed || listStale()) return false;
       catchUp.completeRead(join);
     },
   });
