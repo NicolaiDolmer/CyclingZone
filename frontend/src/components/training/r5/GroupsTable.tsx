@@ -28,7 +28,7 @@ const textButton = (form: TableForm) => (form === "phone" ? "min-h-11 leading-ti
 // Under denne bredde af rammen bruges telefonens form, så knapperne aldrig ligger uden for den.
 const TABLE_MIN_PX = 680;
 // Et hak mindre tekst, før en kolonne må vige.
-const phoneText = (fit: number) => (fit > 0 ? "text-[11px]" : "text-xs");
+const phoneText = (fit: number) => (fit > 0 ? "text-2xs" : "text-xs");
 const FOLLOW = "inline-flex items-center text-start font-medium text-cz-accent-t hover:underline disabled:opacity-50";
 
 export interface GroupsTableProps {
@@ -128,7 +128,7 @@ export default function GroupsTable({
         const add = r.groupId == null;
         const full = tR5(add ? "programR5.manage.addToGroup" : "programR5.manage.moveToGroup");
         return (
-          <Button variant="secondary" size="sm" className={`${buttonSize(form)} ${fit === 3 ? "px-1! text-[11px]" : fit > 0 ? "px-1.5!" : ""}`} disabled={busy} onClick={() => onMove(r.id, add)}
+          <Button variant="secondary" size="sm" className={`${buttonSize(form)} ${fit === 3 ? "px-1! text-2xs!" : fit > 0 ? "px-1.5!" : ""}`} disabled={busy} onClick={() => onMove(r.id, add)}
             aria-label={`${full}: ${r.name}`} data-testid="groups-v2-move">
             {form === "phone" ? tR5(add ? "programW1.groups.add" : "programW1.groups.move") : full}
           </Button>

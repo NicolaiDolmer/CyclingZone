@@ -8,7 +8,7 @@
 //   - foelg gruppen igen (en rytter eller alle med egen plan);
 //   - aabn en gruppes eller rytters uge i Program.
 // Kun de eksisterende API'er (useTrainingGroups) og de samme dialoger som R5.
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../ui/Button.jsx";
 import EmptyState from "../../ui/EmptyState.jsx";
@@ -33,7 +33,7 @@ import {
 import { MoveRiderDialog } from "./ProgramR5.tsx";
 import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 import type { GroupSaveResult } from "../groups/TrainingGroupDialog.tsx";
-import { useTableEngine } from "../../ui/dataTable/EngineDataTable.tsx";
+import { useRowsShownLock, useTableEngine } from "../../ui/dataTable/EngineDataTable.tsx";
 import GroupsTable from "./GroupsTable.tsx"; // #9253
 import { isPreviousDateSettlingError, unlessSettling } from "../../../lib/previousDateSettling.ts"; // #9435
 
@@ -88,9 +88,7 @@ export default function GroupsTabV2({
   const tableEngine = useTableEngine("training_groups");
   const oldListShown = tableEngine.ready && !tableEngine.standard && groups.status !== "loading" && groups.status !== "error";
   // Står den gamle liste på skærmen, kommer tabellen først ved næste indlæsning (TABLE_STANDARD §7).
-  useLayoutEffect(() => {
-    if (oldListShown) tableEngine.rowsShown.current = true; // eslint-disable-line react-hooks/immutability -- samme lås som i EngineDataTable
-  }, [oldListShown, tableEngine.rowsShown]);
+  useRowsShownLock(tableEngine, oldListShown);
   const tableRiders = useMemo(() => rawRiders.map((r) => ({
     id: r.id, firstname: r.firstname ?? "", lastname: r.lastname ?? "", name: `${r.firstname ?? ""} ${r.lastname ?? ""}`.trim(),
     nation: r.nationality_code ?? null, type: r.primary_type ?? null,
