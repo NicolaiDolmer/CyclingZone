@@ -59,16 +59,15 @@ function viewerTeamQuery(runtime: DataRuntime, scope: DataScope) {
 
 /** #9021: the viewer's team for a page that is not migrated yet. On a direct visit the frame
  * reads the same row at the same moment; `join` shares that read instead of sending a second
- * one. A known team is never refetched through the cache here, because that shows the raw
- * balance until the answer lands (#8357, #9785): then, and after an action (`join: false`),
- * the row is read directly and is always fresh. */
+ * one. A known team is never read through the cache here, because a refetch shows the raw
+ * balance until the answer lands (#8357, #9785), and a refetch in flight can be older than
+ * the player's last action: then, and after an action (`join: false`), the row is read directly. */
 export async function readViewerTeam(viewerId: string, { join }: { join: boolean }) {
   const runtime = appRuntime();
   const scope = runtime.scope();
   if (join && scope.ready && scope.viewerId === viewerId) {
     const query = viewerTeamQuery(runtime, scope);
-    const state = runtime.client.getQueryState(query.queryKey);
-    if (state?.data === undefined || state.fetchStatus === "fetching") {
+    if (runtime.client.getQueryData(query.queryKey) === undefined) {
       try {
         return await runtime.client.fetchQuery({ ...query, staleTime: 0 });
       } catch { /* the direct read below decides, as before */ }

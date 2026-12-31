@@ -13,7 +13,8 @@ test("#9021 Mit hold: intet brugeropslag, ét holdopslag, og bud før trup", asy
     const url = decodeURIComponent(request.url());
     if (url.includes("/auth/v1/user")) calls.push("bruger");
     else if (url.includes("/rest/v1/teams?select=*&user_id=")) calls.push("hold");
-    else if (url.includes(`current_bidder_id=eq.${TEST_TEAM.id}`)) calls.push("bud");
+    // Sidens egen læsning af bud; rammen har et opslag med samme filter til saldoen.
+    else if (url.includes("reservation_squad") && url.includes(`current_bidder_id=eq.${TEST_TEAM.id}`)) calls.push("bud");
     else if (url.includes("/rest/v1/riders?") && url.includes(`team_id=eq.${TEST_TEAM.id}`)) calls.push("trup");
   });
   await page.goto("/team");

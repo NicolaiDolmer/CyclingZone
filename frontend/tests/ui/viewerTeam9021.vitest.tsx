@@ -46,12 +46,25 @@ describe("readViewerTeam", () => {
     const frame = renderHook(() => useDataScope());
     await waitFor(() => expect(frame.result.current.team).toMatchObject({ balance: 100 }));
     balance = 40;
-    const seen: boolean[] = [];
-    const stop = appRuntime().client.getQueryCache().subscribe(() => { seen.push(frame.result.current.teamRefreshing); });
+    const shared = () => appRuntime().client.getQueryCache().getAll().find((query) => query.state.data !== undefined);
+    const fetches: string[] = [];
+    const stop = appRuntime().client.getQueryCache().subscribe(() => { fetches.push(shared()?.state.fetchStatus ?? "idle"); });
     expect(await readViewerTeam(id, { join: true })).toMatchObject({ balance: 40 });
     stop();
-    expect(seen).not.toContain(true);
-    expect(frame.result.current.teamRefreshing).toBe(false);
+    expect(fetches).not.toContain("fetching");
+    expect(shared()?.state.data).toMatchObject({ balance: 100 });
+    frame.unmount();
+  });
+
+  it("er rammen ved at hente et kendt hold igen, bruges det ældre opslag ikke", async () => {
+    const id = await viewer();
+    const frame = renderHook(() => useDataScope());
+    await waitFor(() => expect(frame.result.current.team).toMatchObject({ balance: 100 }));
+    const before = reads;
+    const refetch = appRuntime().client.refetchQueries();
+    await readViewerTeam(id, { join: true });
+    await refetch;
+    expect(reads).toBe(before + 2);
     frame.unmount();
   });
 
