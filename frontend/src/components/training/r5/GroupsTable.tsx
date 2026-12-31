@@ -104,7 +104,7 @@ export default function GroupsTable({
       ),
     },
     {
-      key: "program", sheetLabel: tR5("programW1.col.program"), header: tR5("programW1.col.program"), sortKey: "program", phoneAlways: true,
+      key: "program", sheetLabel: tR5("programW1.col.program"), header: tR5("programW1.col.program"), sortKey: "program", phoneAlways: true, locked: true, // herfra åbnes ugen, og rytteren følger gruppen igen
       render: (r: GroupsTableRow, _index, { form, fit }) => (
         <span lang={lang} className={form === "phone" ? `flex flex-col items-start ${fit === 3 ? "w-[46px] hyphens-auto wrap-anywhere" : fit === 0 ? "min-w-[76px]" : fit === 1 ? "min-w-[66px]" : ""}` : "inline-flex flex-col items-start @min-[760px]:min-w-60 @min-[840px]:flex-row @min-[840px]:items-center @min-[840px]:gap-3"}>
           <button type="button" onClick={() => onOpenWeek({ kind: "rider", id: r.id })} title={tR5("programW1.openWeek", { name: r.name })}
