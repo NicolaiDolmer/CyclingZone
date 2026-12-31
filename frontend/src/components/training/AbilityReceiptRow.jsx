@@ -34,16 +34,20 @@
 
 import { useTranslation } from "react-i18next";
 import { abilityReceiptGainPct, receiptGainKeys, RECEIPT_GAIN_DAY_OLDER } from "../../lib/trainingReport.js";
-import { formatDate } from "../../lib/intl.js";
+import { formatDate, formatNumber } from "../../lib/intl.js";
 import { XpBar } from "./reportXp/XpBar.tsx";
 
-// Bredder er faste, så de fire kolonner flugter linje for linje (tabular-nums på
-// al numerik, jf. docs/design/PAGE_TEMPLATES.md).
-//
 // #7947 (ejer 20/11, 390 px): under XP står hver overskrift lige over sin kolonne.
 // Bredderne bor i XP_COL, som række og overskrift deler, og en sæson uden tal
 // (`season={false}`) er ingen kolonne, ikke en tom kolonne under "Sæson".
-export const XP_COL = { gap: "gap-1.5", now: "w-[28px]", season: "w-[44px]", progress: "w-[100px]", day: "w-[64px]" };
+// XP-kolonnerne kan blive smallere i en smal ramme. Tal og bjælke kan stadig læses.
+export const XP_COL = {
+  gap: "gap-1.5",
+  now: "flex-none w-[28px]",
+  season: "flex-none w-[44px]",
+  progress: "w-[100px] min-w-[48px] shrink",
+  day: "w-[64px] min-w-[40px] shrink",
+};
 
 export default function AbilityReceiptRow({ row, inFocus = false, season = true }) {
   const { t } = useTranslation("training");
@@ -53,6 +57,7 @@ export default function AbilityReceiptRow({ row, inFocus = false, season = true 
   // only then, so without XP the row below is exactly today's.
   const xpMode = Object.hasOwn(row, "xpLine");
   const showSeason = !xpMode || season;
+  const xpValues = row.xpLine && { xp: formatNumber(row.xpLine.xp), price: formatNumber(row.xpLine.price) };
   const label = tRider(`racePreview.derived.${ability}`);
   const yesterdayGainPct = abilityReceiptGainPct(row);
   const { gainKey, contributionKey } = receiptGainKeys(gainDay);
@@ -89,7 +94,7 @@ export default function AbilityReceiptRow({ row, inFocus = false, season = true 
           selve tallet, kun når evnen IKKE er låst — er den låst, er "færdig"-mærket
           allerede den entydige besked, og en "ikke loftet"-tooltip ville modsige det. */}
       <span
-        className={`flex-none ${xpMode ? XP_COL.now : "w-[24px]"} text-right font-mono tabular-nums text-2xs text-cz-1 cursor-help`}
+        className={`${xpMode ? XP_COL.now : "flex-none w-[24px]"} text-right font-mono tabular-nums text-2xs text-cz-1 cursor-help`}
         title={locked ? undefined : t(xpMode ? "receipt.nowTooltipXp" : "receipt.nowTooltip")}
       >
         {value ?? "—"}
@@ -99,7 +104,7 @@ export default function AbilityReceiptRow({ row, inFocus = false, season = true 
           → "—", aldrig et opfundet "+0". */}
       {showSeason && (
         <span
-          className={`flex-none ${xpMode ? XP_COL.season : "w-[28px]"} text-right font-mono tabular-nums text-2xs ${
+          className={`${xpMode ? XP_COL.season : "flex-none w-[28px]"} text-right font-mono tabular-nums text-2xs ${
             gained > 0 ? "text-cz-success" : "text-cz-3"
           }`}
         >
@@ -114,20 +119,20 @@ export default function AbilityReceiptRow({ row, inFocus = false, season = true 
       {xpMode ? (
         row.xpLine ? (
           <span
-            className={`flex-none ${XP_COL.progress} flex items-center gap-1.5`}
-            title={t("receipt.xpTitle", { xp: row.xpLine.xp, price: row.xpLine.price })}
+            className={`${XP_COL.progress} flex items-center gap-1.5`}
+            title={t("receipt.xpTitle", xpValues)}
             data-testid="ability-receipt-xp"
           >
             <span className="block min-w-[16px] flex-1">
               <XpBar training={row.xpLine.pct / 100} race={0} height={4}
-                label={t("receipt.xpTitle", { xp: row.xpLine.xp, price: row.xpLine.price })} />
+                label={t("receipt.xpTitle", xpValues)} />
             </span>
-            <span className="flex-none whitespace-nowrap text-right font-data tabular-nums text-2xs text-cz-2">
-              {t("receipt.xpLine", { xp: row.xpLine.xp, price: row.xpLine.price })}
+            <span className="min-w-0 [overflow-wrap:anywhere] text-right font-data tabular-nums text-2xs text-cz-2">
+              {t("receipt.xpLine", xpValues)}
             </span>
           </span>
         ) : (
-          <span className={`flex-none ${XP_COL.progress}`} aria-hidden="true" />
+          <span className={XP_COL.progress} aria-hidden="true" />
         )
       ) : locked ? (
         <span
@@ -172,8 +177,8 @@ export default function AbilityReceiptRow({ row, inFocus = false, season = true 
           aldrig teksten "0 %" (den skal ikke læses som en fejl). #7947: under XP
           vises ingen procent; dagens XP står i Rapport-fanen. */}
       {xpMode ? (
-        <span className={`flex-none ${XP_COL.day} whitespace-nowrap text-right font-data tabular-nums text-3xs text-cz-3`} data-testid="ability-receipt-xp-day">
-          {row.xpDay != null ? t(`${gainKey}Xp`, { ...gainVars, xp: row.xpDay }) : null}
+        <span className={`${XP_COL.day} [overflow-wrap:anywhere] text-right font-data tabular-nums text-3xs text-cz-3`} data-testid="ability-receipt-xp-day">
+          {row.xpDay != null ? t(`${gainKey}Xp`, { ...gainVars, xp: formatNumber(row.xpDay) }) : null}
         </span>
       ) : (
         <span className="flex-none w-[92px] text-right font-mono tabular-nums text-3xs text-cz-3">
@@ -184,7 +189,7 @@ export default function AbilityReceiptRow({ row, inFocus = false, season = true 
   );
 }
 
-// Kolonne-overskrift til en blok af AbilityReceiptRow. Samme faste bredder, så
+// Kolonne-overskrift til en blok af AbilityReceiptRow. Samme bredder, så
 // overskriften står præcis over sin kolonne.
 // #7947 (ejer 20/11): under XP har hver kolonne sin overskrift, også dagens
 // ("Seneste"); en overskrift der er bredere end kolonnen afkortes (fuld tekst i
@@ -207,7 +212,7 @@ export function AbilityReceiptHeader({ xp = false, season = true }) {
     );
   }
   const head = (key, width, align) => (
-    <span className={`flex-none ${width} truncate ${align}`} title={t(key)}>{t(key)}</span>
+    <span className={`${width} truncate ${align}`} title={t(key)}>{t(key)}</span>
   );
   return (
     <div className={`flex items-center ${XP_COL.gap} pb-1 border-b border-cz-border font-data text-3xs uppercase tracking-[.08em] text-cz-3`} data-testid="ability-receipt-head-xp">

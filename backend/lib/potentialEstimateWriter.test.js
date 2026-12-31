@@ -526,6 +526,43 @@ test("XP tændt: konfigurationen bærer XP-params", async () => {
   assert.deepEqual(config.developmentXp, XP);
 });
 
+test("#9322 en manglende, ukendt eller ulæselig XP-talfil lader skønnet stå og alarmerer", async () => {
+  const initial = xpClient();
+  const look = (supabase) => recordScoutLooks({ supabase, teamId: "t1", riderIds: ["r1"], now: new Date(NOW) });
+  await look(initial);
+  const stored = initial.state[POTENTIAL_ESTIMATES_TABLE];
+  assert.equal(stored.length, 1);
+  for (const [label, xpParams] of [
+    ["missing", null], ["unknown field", { ...XP_RAW, inventedField: true }],
+    ["unknown curve field", { ...XP_RAW, potentialXp: XP_RAW.potentialXp.map((point) => ({ ...point, inventedField: 7 })) }],
+    ["unreadable", XP_RAW],
+  ]) {
+    for (const estimates of [[], stored]) {
+      const db = xpClient({
+        xpParams, riders: [{ ...XP_RIDER, talent_ceiling: 67 }],
+        [POTENTIAL_ESTIMATES_TABLE]: structuredClone(estimates),
+      });
+      const supabase = label !== "unreadable" ? db : {
+        ...db,
+        from(table) {
+          if (table !== "private_config") return db.from(table);
+          const query = db.from(table).select("value");
+          return { select: () => ({ eq: (column, key) => key === "development_xp_params"
+            ? { maybeSingle: async () => ({ error: { message: "synthetic private detail" } }) }
+            : query.eq(column, key) }) };
+        },
+      };
+      db.state.scout_actions.push({ id: "a2", team_id: "t1", rider_id: "r1" });
+      const { result, warned } = await quiet(() => look(supabase));
+      assert.deepEqual(result, { skipped: "xp_config_unavailable" }, label);
+      assert.deepEqual(db.state[POTENTIAL_ESTIMATES_TABLE], estimates, label);
+      assert.equal(warned.length, 1, label);
+      assert.match(warned[0], /skipping estimate writes/);
+      assert.doesNotMatch(warned[0], /synthetic private detail|inventedField/);
+    }
+  }
+});
+
 test("plan: det sande tal pr. rytter afløser talent_ceiling, og uden tal springes rytteren over", () => {
   const base = { teamId: "t1", storedByRider: new Map(), looksByRider: new Map([["r1", 1]]), datesByRider: new Map(), scoutTier: 3, trigger: "new_knowledge", params: PARAMS, paramsVersion: "v1", now: NOW };
   const withTruth = planTeamEstimates({ ...base, riders: [{ ...foreign, talent_ceiling: null }], truthByRider: new Map([["r1", 74]]) });

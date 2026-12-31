@@ -78,7 +78,10 @@ export async function resolveBackfillConfig(supabase, {
   if (apply) {
     if (params || developmentXp || assumeXp) return { ok: false, reason: "private_files_not_allowed_with_apply" };
     const config = await loadEstimateWriteConfig(supabase, { now });
-    if (!config.enabled) return { ok: false, reason: config.reason };
+    if (!config.enabled) {
+      // The writer has already raised an alert. Keep the apply result stable for unusable XP.
+      return { ok: false, reason: config.reason === "xp_config_unavailable" ? "xp_not_live" : config.reason };
+    }
     if (!config.developmentXp) return { ok: false, reason: "xp_not_live" };
     return { ok: true, truth: "expected_top", config: { ...config, truthCache: new Map() } };
   }

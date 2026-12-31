@@ -9,16 +9,27 @@
 //           procent). Der findes intet loft under XP, så capped er tom. Uden XP er
 //           xpBar null, og progress og capped er præcis som før.
 import { cappedVisibleAbilities } from "./training.js";
-import { xpBarsFor } from "./developmentXp.ts";
+import { xpBarsFor, xpParamsForPotential } from "./developmentXp.ts";
 
 export function trainingProgressView(rows, xpParams = null) {
   const progress = {};
   const capped = {};
   const xpBar = xpParams ? {} : null;
+  const referenceParams = xpParams && xpParamsForPotential(xpParams);
   for (const row of rows ?? []) {
     progress[row.rider_id] = row.ability_progress ?? {};
     if (xpBar) {
-      xpBar[row.rider_id] = xpBarsFor(row, row.ability_progress ?? {}, xpParams);
+      /** @type {Record<string, {xp: number, price: number, fill?: number}>} */
+      const bars = xpBarsFor(row, progress[row.rider_id], xpParams);
+      if (xpParams.price.knee && referenceParams !== xpParams) {
+        // Keep the fill at the reference price's display precision. Deriving it
+        // from the two newly rounded XP amounts can move it on a price change.
+        const reference = xpBarsFor(row, progress[row.rider_id], referenceParams);
+        for (const [ability, { xp, price }] of Object.entries(reference)) {
+          if (price > 0) bars[ability] = { ...bars[ability], fill: xp / price };
+        }
+      }
+      xpBar[row.rider_id] = bars;
       continue;
     }
     const cappedForRider = cappedVisibleAbilities(row);

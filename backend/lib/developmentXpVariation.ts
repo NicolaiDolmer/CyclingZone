@@ -65,6 +65,7 @@ export function validateXpVariation(raw: unknown): XpVariation | null | undefine
   if (raw === undefined) return undefined;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const v = raw as Record<string, unknown>;
+  if (!Object.keys(v).every((key) => key === "key" || key === "span" || key === "memory")) return null;
   if (typeof v.key !== "string" || v.key.length < MIN_KEY_LENGTH) return null;
   if (!isNum(v.span) || !(v.span > 0 && v.span < 1)) return null;
   if (!isNum(v.memory) || !(v.memory >= 0 && v.memory < 1)) return null;

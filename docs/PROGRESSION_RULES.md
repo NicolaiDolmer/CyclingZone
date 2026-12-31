@@ -313,3 +313,69 @@ XP-modellen ([spec 6/11](superpowers/specs/2026-11-06-6110-xp-udvikling-design.m
 
 Prøvekørslen (`backend/scripts/dev/tenSeasonSim6110.mjs`, #7757) læser dagsvariationen samme sted som motoren (`xp.variation`) og regner løbsdage som motoren, inklusive R15b, så R16 også måles på løbsdatoer og enkeltstart, før der tændes.
 
+### Dyrere evnepoint mod toppen (#9322, forberedt)
+
+XP-indtjeningen følger stadig rytterens medfødte potentiale. Hvert evnepoint
+koster mere end det forrige. Talfilen kan lægge en jævnt voksende stigning oven
+i grundprisen over et knæk. Udvikling, udviklingsscore, XP-teksten på bjælken
+og prognosens fremskrivning bruger udviklingsprisen.
+
+Potentialeskønnet, dets bund, potentialet pr. type, akademiets bånd og
+oversættelsen fra vist potentiale til prognosens startfart bruger
+`potentialPrice` i den private `development_xp_params`. Et prisknæk kræver en
+gyldig referencepris. Ældre talfiler bruger deres hidtidige `price`.
+Rytterens medfødte potentiale står fast. Skønnet kan fortsat flytte sig med
+rytterens evner og spejderens viden. En fejl i XP-konfigurationen for en dato,
+hvor den skal bruges, udløser en alarm og lader det gemte potentialeskøn stå.
+
+Bjælken gemmes som en andel af næste point. Ved et filskift bliver de viste
+XP-beløb beregnet til den aktuelle udviklingspris, og bjælkens fyld følger den
+gemte andel med den hidtidige visningsafrunding. Ved tilbagerulning gendannes
+den hidtidige talfil, før koden eventuelt rulles tilbage. I begge retninger
+beholdes evner og gemte andele. Der køres ingen omregning, efterbetaling eller
+genafregning.
+
+Det valgfrie felt `raceDayXpMultiplier` skalerer løbsdagens samlede XP efter
+begge løbsdagsgulve og rolletillægget. Samme faktor gælder alle roller og
+etapetyper. Udelades feltet, gælder det hidtidige udbytte. Indstillingen
+gælder kun løbsdage med XP-udvikling og ændrer hverken potentiale eller skøn.
+
+#### Skal være løst før tænding
+
+- **Potentialet må ikke synke af den nye pris.** Skønnets sande tal regnes i dag
+  forfra ud fra evnerne nu og med den gamle pris resten af karrieren. En rytter,
+  der har udviklet sig til den nye pris, er bagud på den beregning, så tallet kan
+  falde år for år hos de største talenter. Det skal rettes og prøves over flere
+  sæsoner. Prøven med potentialet på selve skiftedagen er ikke nok.
+- **Spillerteksterne skal rettes i samme skridt.** `rider.json` og `help.json`
+  (alle sprog) siger, at potentialet er det, han når ved fuld udvikling. Med den
+  nye pris når nogle ryttere det ikke.
+- **Klassementets opskrift (#9006) skal være slået igennem og målt først.**
+
+#### Tænding og tilbagerulning
+
+1. Deploy koden med den hidtidige talfil, og bekræft at alle instanser kører
+   den nye udgave. Gem den hidtidige fil til tilbagerulning.
+2. Afstem de forventede hold mod `training_date_work` for datoen. Hvert hold
+   skal stå som `complete`, også efter genoptagelser og forsinkelser. Afklar
+   efterslæb før skiftet, og skift inden næste dato begynder at afregne.
+3. Valider den private fil med `backend/scripts/ops/setPrivateConfig.mjs` i
+   dry-run. Brug den hidtidige pris som `potentialPrice` og den nye pris med
+   knæk som `price`. Medtag løbsdagsfaktoren, hvis den skal tændes samtidig.
+   Efter ejerens go skiftes filen. Bekræft tilbagelæsningens hash.
+4. Indstillingen bliver i processernes hukommelse i op til 60 sekunder.
+   Vent mindst én hel cacheperiode og bekræft, at de relevante processer har
+   læst den nye konfiguration, før næste afregning.
+5. Kontrollér næste dato efter skiftet. Sammenhold kvitteringer for træning og
+   løb, de aktuelle XP-bjælker og potentialet. Kontrollér prognosen efter næste
+   fulde prognosekørsel. Bekræft, at alle hold igen afregnes, og kontrollér
+   loggen for konfigurationsfejl og oversprungne potentialeskøn.
+6. Ved tilbagerulning skiftes den private talfil tilbage først. Vent igen på
+   cacheudløb og bekræft den hidtidige fil på de relevante processer. Efter
+   filskiftet må koden aldrig rulles tilbage forbi denne udgave, før
+   talfilen er skiftet tilbage. Allerede afregnede datoer genafregnes ikke.
+
+En godkendt kompensation, der endnu ikke er kørt, skal beregnes igen med den
+gældende talfil og godkendes på ny før udførelse. Det gælder ved både tænding
+og tilbagerulning.
+

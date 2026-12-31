@@ -438,6 +438,17 @@ test("expectedTopRating: aldrig under nuværende rating, højere potentiale når
   assert.ok(old >= 29, "uden år tilbage er toppen dagens niveau");
 });
 
+test("#9322 simulatorens potentialeskøn bruger den hidtidige pris", () => {
+  const rider = { id: "r", abilities: flatAbilities(62), age: 20, potentiale: 6, primary_type: "climber", secondary_type: null };
+  const price = { ...XP_RAW.price, knee: { level: 23, extraGrowth: 0.6, power: 3 } };
+  const repriced = validateDevelopmentXpParams({ ...XP_RAW, price, potentialPrice: XP_RAW.price });
+  const dearerReference = validateDevelopmentXpParams({ ...XP_RAW, price, potentialPrice: { ...XP_RAW.price, base: 80 } });
+  const career = { datesPerSeason: 8 };
+  const original = expectedTopRating(rider, XP, career);
+  assert.equal(expectedTopRating(rider, repriced, career), original);
+  assert.ok(expectedTopRating(rider, dearerReference, career) < original, "the reference price actually drives the estimate");
+});
+
 test("typeCareer: signaturen når højere end en svaghed, samme session, samme potentiale", () => {
   const spec = { session: "vo2max_climb", potentiale: 6, startLevel: 20, seasons: 12, ability: "climbing" };
   const climber = typeCareer({ ...spec, primaryType: "climber", secondaryType: null }, XP, SIM_DEFAULTS);
