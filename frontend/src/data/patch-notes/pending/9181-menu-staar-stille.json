@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Menu",
+      "area": "interface",
+      "en": {
+        "title": "The menu stands still while a page loads",
+        "body": "The menu items used to slide down when your balance and division arrived, so a quick click could open the wrong page. Now the menu keeps room for them from the start."
+      },
+      "da": {
+        "title": "Menuen står stille, mens siden henter",
+        "body": "Menupunkterne rykkede ned, når din saldo og division dukkede op, så et hurtigt klik kunne åbne den forkerte side. Nu holder menuen pladsen fri fra start."
+      },
+      "refs": [9181]
+    }
+  ]
+}

@@ -31,14 +31,14 @@ import BetaBadge from "../ui/BetaBadge.tsx";
 import ProBadge from "../ProBadge";
 import DiscordJoinLink from "../DiscordJoinLink";
 import LanguageSwitcherFlag from "../LanguageSwitcherFlag.jsx";
-import { LockedSalesLine } from "../finance/LockedSaleEscrows.tsx";
+import { LockedSalesAmount } from "../finance/LockedSaleEscrows.tsx";
 import SidebarSearch from "./SidebarSearch.tsx";
 import NavGroupSignal from "./NavGroupSignal.tsx";
 import { PhoneNavBar, type PhoneNavBarProps } from "./PhoneQuickNav.tsx";
 import type { MarketBalance } from "../../data/marketBalance.ts";
 import { LANGUAGES } from "../../i18n/languages.js";
 import { useLanguage } from "../../lib/language";
-import { useSubscription } from "../../lib/useSubscription";
+import { useMenuHeader } from "../../lib/menuHeader.ts";
 import { formatNumber } from "../../lib/intl";
 import { financeLinkState } from "../../lib/financeTelemetry.ts";
 import { pathMatchesNavItem } from "../../lib/navMatching.js";
@@ -61,10 +61,13 @@ export interface PhoneMenuItem {
   dotLabelUrgent?: string;
   exact?: boolean;
   excludeQuery?: string;
+  /** Venter på data: pladsen holdes fri, men punktet kan ikke ses eller bruges (#9181). */
+  waiting?: boolean;
 }
 export interface PhoneMenuGroup { key: string; label: string; items: PhoneMenuItem[] }
 
 export interface PhoneMenuSheetProps {
+  viewerId?: string;
   onClose: () => void;
   navBar: Pick<PhoneNavBarProps, "unread" | "planningCount" | "planningUrgent" | "planningLabel" | "menuNews" | "menuNewsLabel">;
   /** Computerens grupper, urørte: intet punkt udelades, fordi det også står i bunden. */
@@ -114,7 +117,7 @@ function MenuLink({ item, signals, onNavigate }: { item: PhoneMenuItem; signals:
       state={item.to === "/finance" ? financeLinkState("menu") : undefined}
       onClick={onNavigate}
       aria-current={isCurrent ? "page" : undefined}
-      className={`${ROW} ${isCurrent ? "bg-cz-accent/12 font-medium text-cz-accent" : ROW_IDLE}`}
+      className={`${item.waiting ? "invisible " : ""}${ROW} ${isCurrent ? "bg-cz-accent/12 font-medium text-cz-accent" : ROW_IDLE}`}
     >
       <span className="min-w-0 wrap-break-word">
         {item.label}
@@ -195,13 +198,19 @@ function LanguageRow() {
   );
 }
 
-function BalanceHeader({ team, balance, marketBalance }: Pick<PhoneMenuSheetProps, "team" | "balance" | "marketBalance">) {
+// #9181: linjer, der ikke er hentet endnu, holder deres plads, så punkterne under toppen står
+// stille. Indtil saldoen er her, står der "Menu" på dens linje, som før.
+function BalanceHeader({ viewerId, team, balance, marketBalance }: Pick<PhoneMenuSheetProps, "viewerId" | "team" | "balance" | "marketBalance">) {
   const { t } = useTranslation(["common", "finance"]);
-  const { isPro, isFounder } = useSubscription(team?.id);
-  if (!marketBalance) return <p className="text-base font-semibold text-cz-sidebar-1">{t("nav.item.menu")}</p>;
+  const header = useMenuHeader({ viewerId, team, balance, marketBalance });
+  if (!marketBalance && !header.reservedBalance) return <p className="text-base font-semibold text-cz-sidebar-1">{t("nav.item.menu")}</p>;
+  const locked = marketBalance?.locked ?? 0;
+  const pro = header.pro ?? header.reservedPro;
   return (
     <>
-      {marketBalance.mode === "pending" ? (
+      {!marketBalance ? (
+        <p className="text-base font-semibold leading-6 text-cz-sidebar-1">{t("nav.item.menu")}</p>
+      ) : marketBalance.mode === "pending" ? (
         <Skeleton className="my-1 h-4 w-28 opacity-40" />
       ) : (
         <p className="font-mono text-base font-bold leading-6 tabular-nums text-cz-accent">
@@ -210,15 +219,18 @@ function BalanceHeader({ team, balance, marketBalance }: Pick<PhoneMenuSheetProp
             : <><span className="sr-only">{t("sidebar.balance")} </span>{formatNumber(marketBalance.value)} CZ$</>}
         </p>
       )}
-      {marketBalance.locked > 0 && (
+      {locked > 0 && (
         <p className="font-mono text-2xs tabular-nums text-cz-sidebar-2">
-          {t("finance:balance.lockedInBids", { value: formatNumber(marketBalance.locked) })}
+          {t("finance:balance.lockedInBids", { value: formatNumber(locked) })}
         </p>
       )}
-      <LockedSalesLine refreshKey={balance} className="text-2xs text-cz-sidebar-2" />
+      {locked === 0 && header.reservedBalance === "available" && <p aria-hidden="true" className="invisible font-mono text-2xs">{"\u00a0"}</p>}
+      <LockedSalesAmount total={header.salesTotal} className="text-2xs text-cz-sidebar-2" />
+      {header.reservedSales && <p aria-hidden="true" className="invisible font-mono text-2xs">{"\u00a0"}</p>}
       <p className="flex flex-wrap items-center gap-2 text-[13px] leading-5 text-cz-sidebar-1">
         {team?.division != null && t("sidebar.division", { division: team.division })}
-        {(isPro || isFounder) && <ProBadge isFounder={isFounder} />}
+        {header.reservedDivision && <span aria-hidden="true" className="invisible">{"\u00a0"}</span>}
+        {pro && <span className={header.pro ? "contents" : "invisible inline-flex"}><ProBadge isFounder={pro === "founder"} /></span>}
       </p>
     </>
   );
@@ -227,7 +239,7 @@ function BalanceHeader({ team, balance, marketBalance }: Pick<PhoneMenuSheetProp
 export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
   const {
     onClose, navBar, navGroups, bottomItems, accountGroupKey, badgeCounts, dotFlags, dotTones,
-    team, balance, marketBalance, onlineCount, isAnonymous, signOut, onOpenFeedback, contactLabel, logoutLabel, loginLabel,
+    viewerId, team, balance, marketBalance, onlineCount, isAnonymous, signOut, onOpenFeedback, contactLabel, logoutLabel, loginLabel,
   } = props;
   const { t } = useTranslation("common");
   const signals: Signals = { badgeCounts, dotFlags, dotTones };
@@ -297,7 +309,7 @@ export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
             >
               <div className="flex shrink-0 items-start gap-1 border-b border-cz-sidebar-border py-2 pe-2 ps-4">
                 <div className="min-w-0 flex-1">
-                  <BalanceHeader team={team} balance={balance} marketBalance={marketBalance} />
+                  <BalanceHeader viewerId={viewerId} team={team} balance={balance} marketBalance={marketBalance} />
                 </div>
                 {!isAnonymous && (
                   <button
