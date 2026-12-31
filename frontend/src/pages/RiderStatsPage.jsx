@@ -65,8 +65,6 @@ import RiderSwitcherBar from "../components/rider/profile/RiderSwitcherBar.jsx";
 import RiderProfileTabs from "../components/rider/profile/RiderProfileTabs.jsx";
 import RiderAbilityColumns from "../components/rider/profile/RiderAbilityColumns.jsx";
 import RiderTypeRadar from "../components/rider/profile/RiderTypeRadar.jsx";
-import RiderOverviewPhysiology from "../components/rider/profile/RiderOverviewPhysiology.jsx";
-import RiderPhysiologyTab from "../components/rider/profile/RiderPhysiologyTab.jsx";
 import I18nReadyGate from "../components/I18nReadyGate.jsx";
 import RiderTrainingTab from "../components/rider/profile/RiderTrainingTab.jsx";
 import RiderDevelopmentTab from "../components/rider/profile/RiderDevelopmentTab.jsx";
@@ -91,7 +89,7 @@ const API = import.meta.env.VITE_API_URL;
 const HERO_MARKS_MAX_WAIT_MS = 1000;
 
 const VALID_RIDER_TABS = [
-  "overview", "physiology", "training", "development",
+  "overview", "training", "development",
   "scouting", "history", "results", "palmares", "interest",
 ];
 
@@ -133,11 +131,6 @@ const triggerClass = (open, variant = "secondary") =>
 // lægger sig i FULD bredde UNDER hele trigger-rækken (order-2) i stedet for at
 // splitte rækken. Den tintede trigger viser hvilken knap panelet hører til.
 const ACTION_PANEL = "order-2 w-full";
-
-// Evne-rækker, power-stat-grid og race-physiology-preview er flyttet til de
-// dedikerede Overblik-komponenter under components/rider/profile/ (#2000 stykke 2):
-// RiderAbilityColumns (3-kort evne-grid), RiderTypeRadar (ryttertype-spider) og
-// RiderOverviewPhysiology (compact fysiologi-teaser).
 
 function SwapOfferButton({ rider, myTeamId }) {
   const { t } = useTranslation("rider");
@@ -1155,7 +1148,6 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   const [history, setHistory]               = useState(null);
   const [statHistory, setStatHistory]       = useState(/** @type {any} */ (null)); // null = loader, array = data, { error } = fejl
   const [projection, setProjection]         = useState(null); // #2100 fuzzy loft-projektion
-  const [physBenchmark, setPhysBenchmark]   = useState(null);
   const [ddActive, setDdActive]             = useState(false);
   // #195: live bud-timeline for seneste auktion (aktiv eller completed).
   // Privacy-låst: backend lækker aldrig proxy_max — frontend respekterer samme kontrakt.
@@ -1249,26 +1241,6 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     })();
     return () => { cancelled = true; };
   }, [rider?.team_id, riderLoaded, onRoster]);
-
-  // #2000 stykke 3: divisions-fysiologi-snit til Fysiologi-fanens benchmarks.
-  // Hentes lazily når fanen åbnes (backend cacher pr. division). Fri agent/ingen
-  // division → intet snit (fanen viser egne tal uden sammenligning). Non-kritisk.
-  useEffect(() => {
-    if (tab !== "physiology") return;
-    const division = rider?.team?.division;
-    if (!division) { setPhysBenchmark(null); return; }
-    if (physBenchmark?.division === division) return; // allerede hentet
-    let cancelled = false;
-    (async () => {
-      try {
-        const h = await authHeaders();
-        if (!h) return; // #4347/#4348: ingen session — fanen falder tilbage til egne tal
-        const res = await apiFetch(`${API}/api/physiology/division-benchmark?division=${division}`, { headers: h });
-        if (res.ok && !cancelled) setPhysBenchmark(res.data);
-      } catch { /* non-kritisk: fanen falder tilbage til egne tal uden sammenligning */ }
-    })();
-    return () => { cancelled = true; };
-  }, [tab, rider?.team?.division, physBenchmark?.division]);
 
   const loadWatchlistStatus = useCallback(async () => {
     const user = await getAuthedUser();
@@ -1651,9 +1623,6 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   }, [id]);
 
   const loadRider = useCallback(async () => {
-    // Race-engine-fundamentet (#676) hentes fejl-tolerant ved siden af rytteren, så
-    // en manglende tabel/profil (fx i deploy-vinduet før migrationen er kørt, eller
-    // for ryttere uden backfill) aldrig brækker rytter-siden — preview vises bare ikke.
     // Stale-guard (review-fund): hurtig prev/next må ikke lade forrige rytters
     // sene svar overskrive rider/seasonRows for den nye.
     // #9213: ét token pr. kald, ikke rytter-id'et. loadRider kører igen for
@@ -1678,7 +1647,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     // realtime-kald, der starter imens, vinder med den nyere række.
     const marketSeq = auctionGateRef.current.take();
     const marketPrefetch = Promise.all([Promise.resolve(fetchActiveAuctionRow(signal)).catch(error => ({ data: null, error })), loadTransferListing()]);
-    const [riderRes, physRes, abilRes, progressRes, reputationEventsRes] = await Promise.all([
+    const [riderRes, abilRes, progressRes, reputationEventsRes] = await Promise.all([
       // #1162: eksplicit kolonneliste — `select=*` på riders afvises efter
       // column-privilege-migrationen (potentiale er server-skjult; klienter får
       // kun det maskerede estimat via POST /api/scouting/estimates).
@@ -1694,7 +1663,6 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
         nationality_code, primary_type, secondary_type, team_id, acquired_at, popularity, reputation,
         team:team_id(id, name, is_ai, is_bank, division),
         pending_team:pending_team_id(id, name)`).eq("id", id).single(),
-      safe(supabase.from("rider_physiology_profiles").select("*").eq("rider_id", id).maybeSingle()),
       // #1162: eksplicit kolonneliste — hidden_potential er server-skjult (eksakt
       // invertérbar til potentiale: ungdom + seeded støj kan begge beregnes i
       // klienten), og select=* afvises efter column-privilege-migrationen.
@@ -1724,7 +1692,6 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     const loadedRider = riderRes.data
       ? {
           ...riderRes.data,
-          physiology: physRes.data || null,
           abilities: abilRes.data || null,
           // ability_progress: { <evne>: 0..1 } | null. Manglende rad/kolonne →
           // null → tomme/neutrale progress-bjælker (StatRow håndterer null).
@@ -2535,7 +2502,6 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
         <RiderProfileTabs
           tabs={[
             { key: "overview",    label: t("profile.tabs.overview") },
-            { key: "physiology",  label: t("profile.tabs.physiology") },
             { key: "training",    label: t("profile.tabs.training") },
             { key: "development", label: t("profile.tabs.development") },
             // Scouting-fanen bygges i egen slice (#2000) — viser indtil da en
@@ -2561,27 +2527,18 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       </div>
 
       <div className="max-w-5xl mx-auto pt-5 px-4 md:px-8 pb-24 md:pb-16">
-      {/* #2000 stykke 2 — Overblik: objektivt snapshot. Evne-kolonner (3 kort) +
-          ryttertype-radar (ægte type-ratings) + compact fysiologi-teaser. Intet
-          scout-verdikt her (det lever i Scouting). */}
+      {/* #2000 stykke 2 — Overblik: evne-kolonner (3 kort) og ryttertype-radar. */}
       {tab === "overview" && (
         rider.abilities ? (
           <div className="flex flex-col gap-[13px]">
             <RiderAbilityColumns
               abilities={rider.abilities}
             />
-            <div className={`grid grid-cols-1 ${rider.physiology ? "lg:grid-cols-2" : ""} gap-[13px] items-start`}>
+            <div className="grid grid-cols-1 gap-[13px] items-start">
               <RiderTypeRadar
                 rider={rider}
                 onGoScouting={() => setTab("scouting")}
               />
-              {rider.physiology && (
-                <RiderOverviewPhysiology
-                  physiology={rider.physiology}
-                  weight={rider.weight}
-                  onGoFysiologi={() => setTab("physiology")}
-                />
-              )}
             </div>
           </div>
         ) : (
@@ -2650,10 +2607,6 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
         <div className="mt-[13px]">
           <RiderAbilityHistoryPro riderId={rider.id} myTeamId={myTeamId} />
         </div>
-      )}
-
-      {tab === "physiology" && (
-        <RiderPhysiologyTab physiology={rider.physiology} benchmark={physBenchmark} />
       )}
 
       {/* Scouting bygges i egen slice — "på vej"-flade med roadmap-link +
