@@ -64,6 +64,7 @@ function Group({ title, hint, className, children }: { title: string; hint?: str
 const CHECK_ON = (color: TeamColor) => (colorContrast("white", color) > colorContrast("black", color) ? TEAM_COLORS.white : TEAM_COLORS.black);
 // The colour is the content here, so high-contrast mode must not repaint it.
 const swatchStyle = (background: string, color: string): CSSProperties => ({ background, color, forcedColorAdjust: "none" });
+const LENS_SHINE = "polygon(66% 0, 95.3% 0, 48.7% 100%, 19.4% 100%)"; // the slanted reflection on a square swatch
 const SWATCHES = "grid-cols-[repeat(auto-fill,minmax(44px,1fr))]";
 
 function ColourGroup({ part, colours, value, onChoose, t, hint }: {
@@ -191,11 +192,12 @@ function JerseyTab({ look, setLook, t }: TabProps) {
             <Choice
               key={lens} group="look-lens" label={t(`lens.${lens}`)} checked={look.lens === lens} onChoose={() => setLook({ ...look, lens })}
               className="aspect-square"
-              style={swatchStyle(`linear-gradient(115deg, ${base} 45%, ${shine} 45% 65%, ${base} 65%)`, TEAM_COLORS.black)}
+              style={swatchStyle(base, TEAM_COLORS.black)}
             >
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: shine, clipPath: LENS_SHINE }} />
               {/* On its own disc: the shine in the middle is too light for a white check. */}
               {look.lens === lens && (
-                <span className="grid size-6 place-items-center rounded-full" style={{ background: TEAM_COLORS.black, color: TEAM_COLORS.white }}>
+                <span className="relative grid size-6 place-items-center rounded-full" style={{ background: TEAM_COLORS.black, color: TEAM_COLORS.white }}>
                   <CheckIcon size={16} strokeWidth={3} />
                 </span>
               )}

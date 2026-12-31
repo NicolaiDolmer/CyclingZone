@@ -1509,7 +1509,7 @@ export function TeamPage() {
         // On a phone the button is a jersey alone, so a long team name keeps its one line.
         actionsInTitleRow={teamLookEnabled}
         className={teamLookEnabled ? "-mt-[7px] !mb-[17px]" : ""}
-        actions={team?.id && teamLookEnabled && (
+        actions={team && teamLookEnabled && (
           <Link to="/team/look" aria-label={t("page.look")} className={`${buttonClass({ variant: "secondary", size: "sm" })} no-underline max-sm:w-11 max-sm:!px-0`}>
             <JerseyIcon size={20} aria-hidden="true" className="sm:hidden" />
             <span className="max-sm:hidden">{t("page.look")}</span>

@@ -23,7 +23,7 @@ async function readStandings(poolId: number, signal: AbortSignal): Promise<Stand
     .eq("is_test_account", false).eq("is_frozen", false).order("name").limit(100).abortSignal(signal);
   if (teams.error) throw teams.error;
   const { data, error } = await supabase.from("season_standings").select("team_id, total_points, penalty_points")
-    .eq("season_id", season.data.id).in("team_id", teams.data.map((team) => team.id)).abortSignal(signal);
+    .eq("season_id", season.data.id).in("team_id", teams.data.map((team) => team.id)).limit(100).abortSignal(signal);
   if (error) throw error;
   // The same order as the standings page: penalty points taken off, a team without a row has 0, and
   // teams with the same points stand by name.
