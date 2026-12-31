@@ -1,4 +1,6 @@
 {
+  "version": "7.784",
+  "date": "2026-12-31",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Mindre ventetid på planlægningssiden",
         "body": "Du venter mindre, når du åbner din planlægning, skifter dag eller ser på dine formtoppe. Alt på siden er det samme som før."
       },
-      "refs": [8389]
+      "refs": [
+        8389
+      ]
     }
   ]
 }

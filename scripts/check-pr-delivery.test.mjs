@@ -43,6 +43,9 @@ test('visible UI needs an independent comparison with today, on computer and pho
   const picture = '[Før/efter](pr-screens/transfers.png)';
   const run = (line) => findings({ files, body: `${picture}\n${line}` });
   assert.match(run('')[0], /Sammenlignet med i dag/);
+  const dark = 'UI-bevis: ingen synlig ændring, før kontakten tændes.';
+  assert.match(findings({ files, body: dark })[0], /slukket kontakt/, 'UI bag en slukket kontakt sammenlignes også');
+  assert.deepEqual(findings({ files, body: `${dark}\n${COMPARED}` }), []);
   assert.match(run('Sammenlignet med i dag:')[0], /Sammenlignet med i dag/);
   assert.match(run('Sammenlignet med i dag: computer. Dårligere: ingen.')[0], /AGENTS 47/, 'telefonen mangler');
   assert.match(run('Sammenlignet med i dag: computer og telefon.')[0], /AGENTS 47/, 'svaret mangler');
