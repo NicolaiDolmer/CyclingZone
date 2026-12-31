@@ -144,3 +144,12 @@ test("begynder den sidste del senere end 10 km før mål, tager angrebet stadig 
   assert.deepEqual(planWithAttack7884(legs, place, route), [{ task: "stay_sheltered" }, { task: "attack", from: { at: "finale" } }]);
   assert.deepEqual(planAsLastTask7884(legs, place, route), [{ task: "stay_sheltered" }, { task: "attack", from: { at: "final_km" } }]);
 });
+
+test("begynder den sidste del tidligere, tager angrebet alle opgaver derfra: både skiftet på toppen og de sidste 10 km", () => {
+  const route = { profile_type: "mountain", distance_km: 140, climbs: [{ index: 0, km: 121 }], sprints: [] } as unknown as StagePlanRoute;
+  const place = { key: "finale", kind: "finale", trigger: { at: "finale" }, label: { key: "finale", from_km: 121, to_go_km: 19, name: "A" }, foot_km: 121, facts: { foot_km: 121, climbs_after: 0, summit_finish: false } } as AttackPlace7884;
+  const legs = [{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }, { task: "ride_for_result", from: { at: "final_km" } }] as StagePlanLeg[];
+  assert.deepEqual(planWithAttack7884(legs, place, route), [{ task: "stay_sheltered" }, { task: "attack", from: { at: "finale" } }]);
+  const own = { task: "ride_for_result", from: { at: "dropped" } } as unknown as StagePlanLeg;
+  assert.deepEqual(planWithAttack7884([...legs, own], place, route), [{ task: "stay_sheltered" }, { task: "attack", from: { at: "finale" } }, own], "opgaven, hvis han bliver sat, bliver stående");
+});

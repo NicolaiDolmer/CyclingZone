@@ -77,9 +77,9 @@ export function planWithAttack7884(legs: readonly StagePlanLeg[], place: AttackP
     if (!placed && i > 0 && (leg.from?.at === "dropped" || (km !== null && km >= foot))) {
       out.push({ task: "attack", from: place.trigger });
       placed = true;
-      // Angrebet på de sidste 10 km holder til mål og tager opgaven dér. Et andet sted slutter før, så opgaven kører bagefter.
-      if (place.kind === "finale" && km !== null && km >= foot - 1e-9) return;
     }
+    // Angrebet på den sidste del holder til mål og tager alle opgaver derfra. Et andet sted slutter før, så opgaven kører bagefter.
+    if (placed && place.kind === "finale" && km !== null) return;
     out.push(leg);
   });
   if (!placed) out.push({ task: "attack", from: place.trigger });
