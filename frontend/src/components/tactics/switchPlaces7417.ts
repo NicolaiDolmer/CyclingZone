@@ -37,8 +37,17 @@ export function skipsMore7417(next: readonly StagePlanLeg[], before: readonly St
 
 /** Gemte opgaver, motoren aldrig når til, fordi den næste begynder samme sted. Siden siger det ved rytteren. */
 export function skippedTasks7417(legs: readonly StagePlanLeg[], route: WhenRoute): StagePlanLeg["task"][] {
-  if (!route.switch_places_7417) return [];
-  return passedOver(legs, (leg) => legSwitchKm(leg, route)).filter((leg) => legHuntTask(leg) === null).map(({ task }) => task);
+  return skippedLegs(legs, route).map(({ task }) => task);
+}
+
+function skippedLegs(legs: readonly StagePlanLeg[], route: WhenRoute): StagePlanLeg[] {
+  return route.switch_places_7417 ? passedOver(legs, (leg) => legSwitchKm(leg, route)).filter((leg) => legHuntTask(leg) === null) : [];
+}
+
+/** Planen, som den bliver kørt: "I dag" og dagens belastning tæller ikke en opgave, han aldrig når til. */
+export function riddenLegs7417(legs: readonly StagePlanLeg[], route: WhenRoute): readonly StagePlanLeg[] {
+  const skipped = skippedLegs(legs, route);
+  return skipped.length ? legs.filter((leg) => !skipped.includes(leg)) : legs;
 }
 
 /** Skifter en af planens opgaver først i finalen? Holdarbejde gør ikke. */

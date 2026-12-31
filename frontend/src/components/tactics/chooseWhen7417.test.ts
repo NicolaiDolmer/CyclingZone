@@ -4,7 +4,7 @@ import type { StagePlanLeg, StagePlanRoute } from "../race/StagePlanModel.ts";
 import { validateStagePlanLegs } from "../race/StagePlanModel.ts";
 import { changeWhen, keysOf, legsAtRealPlace7417, NO_ROOM, partsOfRider, samePlan, spotFor7417, whenKeyOf, whenOptions, withSwitchPlaces7417, type WhenChange } from "./chooseWhen7417.ts";
 import { legsFromParts, partChoices, partTaskChoices, partTasks, routeParts, setPartTask } from "./tacticsV6cModel.ts";
-import { skippedTasks7417, skipsMore7417, switchesInFinale7417, withoutSharedSwitch7417 } from "./switchPlaces7417.ts";
+import { riddenLegs7417, skippedTasks7417, skipsMore7417, switchesInFinale7417, withoutSharedSwitch7417 } from "./switchPlaces7417.ts";
 import { planFromStart7884 } from "./attackFromStart7884.ts";
 
 // Etapen fra ejerens billede (23/12): tre stigninger og de sidste 10 km.
@@ -343,6 +343,7 @@ test("#7417: \"I dag\" siger toppen, når de sidste 10 km skifter dér, og er u�
 // Uafhængig læser 31/12, tredje runde: en gemt opgave må ikke forsvinde fra siden uden forklaring.
 test("#7417: siden kender de gemte opgaver, motoren aldrig når til, og skift, der først kommer i finalen", () => {
   assert.deepEqual(skippedTasks7417([{ task: "stay_sheltered" }, { task: "follow_moves", from: kom(1) }, { task: "ride_for_result", from: FINAL }], DOWNHILL), ["follow_moves"]);
+  assert.deepEqual(riddenLegs7417([{ task: "stay_sheltered" }, { task: "follow_moves", from: kom(1) }, { task: "ride_for_result", from: FINAL }], DOWNHILL).map((l) => l.task), ["stay_sheltered", "ride_for_result"], "\"I dag\" lover ikke en opgave, han aldrig når til");
   assert.deepEqual(skippedTasks7417([{ task: "stay_sheltered" }, { task: "follow_moves", from: kom(0) }, { task: "ride_for_result", from: FINAL }], DOWNHILL), []);
   assert.deepEqual(skippedTasks7417([{ task: "stay_sheltered" }, { task: "attack", from: FINAL }], ROUTE), [], "uden steder fra serveren: som i dag");
   const late = withSwitchPlaces7417({ distance_km: 165, profile_type: "mountain", climbs: [] }, { 1: [{ at: "final_km", km: 155, in_finale: true, work_km: 143 }] }, 1);

@@ -38,7 +38,10 @@ async function openOrders(page: Page, places: unknown, plan: Leg[]) {
   await page.goto(`/races/${RACE_ID}?stage=1&tab=tactics`);
   const panel = page.locator('[data-race-page-version="v6"]').getByTestId("race-tactics-tab");
   await expect(panel).toBeVisible({ timeout: 15_000 });
-  if (phone) await panel.locator("[data-tactics-phone-rider=r1] button[aria-haspopup=dialog]").click();
+  if (phone) await expect(async () => { // Siden kan stadig hente, når rytteren står der første gang.
+    if (!(await page.getByTestId("tactics-phone-rider-sheet").isVisible())) await panel.locator("[data-tactics-phone-rider=r1] button[aria-haspopup=dialog]").click({ timeout: 2_000 });
+    await expect(page.getByTestId("tactics-phone-rider-sheet")).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   else await panel.locator("[data-tactics-rider=r1]").filter({ visible: true }).getByRole("button", { name: /Ordrer/ }).first().click();
   const orders = phone ? page.getByTestId("tactics-phone-rider-sheet") : panel.locator("[data-tactics-orders=r1]").filter({ visible: true });
   return { orders, saved, save: (phone ? orders : panel).getByRole("button", { name: /^Gem/ }).filter({ visible: true }).first() };
