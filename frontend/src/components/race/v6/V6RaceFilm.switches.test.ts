@@ -128,6 +128,18 @@ test("#8045: tændt beholder filmen kun linjen om vundet tid, når loggen viser 
   }
 });
 
+// Ejer 31/12: en linje, der står efter vinderen, siger, at det sker længere tilbage. r0 vinder kl. 2:30:00, feltet er ved toppen to minutter efter.
+test("#6350: vinder han tid efter vinderens målgang, siger linjen, at det er længere tilbage i løbet", () => {
+  const split = { ...at(92, 92 * 90, "peloton_splits", { source_group_id: "peloton-0", group_id: "g-r5", rider_ids: ["r5"], cause: "climb_deficit", gap_seconds: 30 }), km: 100 };
+  const log = logOf([events[0], split, at(100, 9120, "all_out_gain", { rider_id: "r1" }), events.at(-1)]);
+  const climbs = [{ name: "Muur", crest_km: 100, length_km: 10, category: "1" }];
+  for (const attack of [false, true]) {
+    assert.match(text(attack, 100, true, log, climbs), /0 wins .*Further back in the race, 1 gains time on Muur\./);
+    assert.match(text(attack, 100, false, log, climbs), /[^,] 1 gains time on Muur\./, "slukket er linjen som i dag");
+    assert.doesNotMatch(text(attack, 100, false, log, climbs), /Further back/);
+  }
+});
+
 // r3 kører i feltet, to minutter bag udbruddet, og prøver at angribe på Col Test uden at komme fri.
 test("#8045: et mislykket forsøg står først, når rytteren selv er ved stedet, aldrig når de forreste er der", () => {
   const log = logOf([...events.slice(0, 5), at(62, 5700, "stage_plan_leg", { rider_id: "r3", leg: 1, task: "attack" }), at(68, 6240, "all_out_gain", { rider_id: "r3" }), events.at(-1)]);

@@ -534,14 +534,14 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
             <p className="m-0 border-t border-cz-border py-3 text-sm text-cz-2">{t("raceFilm:report.empty")}</p>
           ) : (
             <ol className="m-0 list-none p-0">
-              {visible.map((l) => (isChaseLine(l)
+              {visible.map((l, i) => (isChaseLine(l)
                 ? <ChaseReportLine key={l.id} line={l} current={current?.id === l.id} onJump={() => jumpToLine(l)} />
                 : isAttackStoryLine(l)
                 ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jumpToLine(l)} />
                 : isSplitTimeLine(l)
                 ? <SplitTimeReportLine key={l.id} line={l} showOwnGap={ownGapShown(l)} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l, ownGapShown(l))} />
                 : isClimbAttackLine(l)
-                ? <ClimbAttackReportLine key={l.id} ownMark={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
+                ? <ClimbAttackReportLine key={l.id} afterWinner={report != null && visible.slice(0, i).some((before) => before.kind === "finish")} ownMark={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
                 : <ReportLine key={l.id} attackStoryOn={attackStoryOn} ownTime={report != null} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />))}
             </ol>
           )}
@@ -608,8 +608,9 @@ function FilmRoute({ profile, km, groups, marked }: { profile: StageProfile; km:
 const OWN_MARK_TODAY = "rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body";
 
 /** #7965: angrebet ved foden og dets udfald (to linjer), eller én linje uden topankomst. */
-function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark }: {
+function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark, afterWinner }: {
   ownMark: string;
+  afterWinner: boolean;
   line: V6ClimbAttackLine;
   current: boolean;
   cast: ReturnType<typeof castFrom>;
@@ -630,7 +631,7 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark }: {
       >
         <FilmStamp line={line} label={t("stagePageV2.story.kmAt", { km: text.km(line.km) })} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1">
-          {t(v6ClimbAttackCopyKey(line), { rider, climb: line.climbName ?? "" })}
+          {t(v6ClimbAttackCopyKey(line, afterWinner), { rider, climb: line.climbName ?? "" })}
           {line.mineIds.length > 0 && (
             <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">
               <span className={ownMark}>{t("stagePageV2.story.you")}</span>
