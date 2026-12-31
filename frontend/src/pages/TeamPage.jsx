@@ -1492,7 +1492,7 @@ export function TeamPage() {
         // ikke bare en affordance at fjerne. Samme <TeamLink>-mønster som
         // RiderProfileHero (#3068/#2227).
         title={team?.id
-          ? <TeamLink id={team.id} className="hover:text-cz-accent-t transition-colors">{team.name || t("page.fallbackTitle")}</TeamLink>
+          ? <TeamLink id={team.id} className="hover:text-cz-accent-t transition-colors [overflow-wrap:anywhere]">{team.name || t("page.fallbackTitle")}</TeamLink>
           : (team?.name || t("page.fallbackTitle"))}
         // #9447: divisionen flyttede herop, da rækken med store tal udgik. Saldoen står kun i menuen.
         subtitle={[
@@ -1500,9 +1500,10 @@ export function TeamPage() {
           team?.division && t("manager.division", { n: team.division }),
           team && t("page.clubCount", { count: clubCount, cap: CLUB_RIDER_CAP }),
         ].filter(Boolean).join(" · ") || undefined}
-        // #5115: only while the page behind it is open for this player. Beside the name, also on a phone,
-        // so the squad below stays as high up as it can.
-        className={teamLookEnabled ? "max-sm:flex-nowrap max-sm:items-start [&>:last-child]:flex-none" : ""}
+        // #5115: only while the page behind it is open for this player. The taller title row takes its 14 px
+        // from the space around it, so the squad stands where it did, also if the button arrives late.
+        actionsInTitleRow={teamLookEnabled}
+        className={teamLookEnabled ? "-mt-[7px] !mb-[17px]" : ""}
         actions={team?.id && teamLookEnabled && (
           <Link to="/team/look" className={`${buttonClass({ variant: "secondary", size: "sm" })} no-underline`}>{t("page.look")}</Link>
         )}

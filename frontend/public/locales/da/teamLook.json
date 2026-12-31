@@ -3,6 +3,7 @@
   "save": "Gem",
   "saving": "Gemmer",
   "saved": "Gemt",
+  "undo": "Fortryd",
   "leave": "Du har ikke gemt holdets nye udseende. Vil du forlade siden alligevel?",
   "division": "Division {division}",
   "standings": "I ranglisten",
@@ -57,7 +58,7 @@
   },
   "name": {
     "style": "Skriftstil",
-    "hint": "Holdets navn på holdsiden og i løbet"
+    "hint": "Holdets navn på holdsiden og i løbet. Selve navnet ændrer du i Indstillinger."
   },
   "wordmark": {
     "italic": "Kursiv",
@@ -124,6 +125,7 @@
     "manager": "Dit eget land",
     "managerHint": "Det kan du altid skifte",
     "choose": "Vælg et land",
-    "none": "Intet land passer"
+    "none": "Intet land passer",
+    "failed": "Landene kunne ikke hentes"
   }
 }

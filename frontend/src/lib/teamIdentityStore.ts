@@ -2,7 +2,7 @@
 // tested on its own.
 
 export type TeamIdentity = { livery: unknown; country: string | null };
-export type TeamIdentities = { enabled: boolean; loading: boolean; byTeam: ReadonlyMap<string, TeamIdentity> };
+export type TeamIdentities = { enabled: boolean; loading: boolean; failed?: true; byTeam: ReadonlyMap<string, TeamIdentity> };
 
 const LOADING: TeamIdentities = { enabled: false, loading: true, byTeam: new Map() };
 const UNAVAILABLE: TeamIdentities = { enabled: false, loading: false, byTeam: new Map() };
@@ -39,7 +39,7 @@ export function createTeamIdentityStore(read: () => Promise<TeamIdentities>) {
       // best-effort: marks are decoration. Lists work without them, and the next page tries again.
       if (request !== latest) return;
       started = false;
-      if (state.loading) set(UNAVAILABLE);
+      if (state.loading) set({ ...UNAVAILABLE, failed: true });
     }
   }
 

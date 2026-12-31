@@ -3,6 +3,7 @@
   "save": "Guardar",
   "saving": "Guardando",
   "saved": "Guardado",
+  "undo": "Deshacer",
   "leave": "No has guardado el nuevo aspecto de tu equipo. ¿Salir de todos modos?",
   "division": "División {division}",
   "standings": "En la clasificación",
@@ -57,7 +58,7 @@
   },
   "name": {
     "style": "Tipo de letra",
-    "hint": "El nombre de tu equipo en su página y en la carrera"
+    "hint": "El nombre de tu equipo en su página y en la carrera. El nombre en sí se cambia en Ajustes."
   },
   "wordmark": {
     "italic": "Cursiva",
@@ -124,6 +125,7 @@
     "manager": "Tu propio país",
     "managerHint": "Puedes cambiarlo siempre",
     "choose": "Elige un país",
-    "none": "Ningún país coincide"
+    "none": "Ningún país coincide",
+    "failed": "No se pudieron cargar los países"
   }
 }

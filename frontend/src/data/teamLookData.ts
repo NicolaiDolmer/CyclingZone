@@ -87,6 +87,8 @@ export function useTeamLookData(enabled: boolean) {
     division: team?.division ?? null,
     neighbours: team ? rowsAround(standings.data ?? [], team.id) : [],
     countries: countries.data ?? [],
+    countriesFailed: countries.isError,
+    reloadCountries: () => { void countries.refetch(); },
     save,
   };
 }

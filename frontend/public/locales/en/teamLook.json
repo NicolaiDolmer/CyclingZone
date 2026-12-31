@@ -3,6 +3,7 @@
   "save": "Save",
   "saving": "Saving",
   "saved": "Saved",
+  "undo": "Undo",
   "leave": "You have not saved your team's new look. Leave anyway?",
   "division": "Division {division}",
   "standings": "In the standings",
@@ -57,7 +58,7 @@
   },
   "name": {
     "style": "Lettering",
-    "hint": "Your team's name on the team page and in the race"
+    "hint": "Your team's name on the team page and in the race. Change the name itself in Settings."
   },
   "wordmark": {
     "italic": "Italic",
@@ -124,6 +125,7 @@
     "manager": "Your own country",
     "managerHint": "You can always change it",
     "choose": "Choose a country",
-    "none": "No country matches"
+    "none": "No country matches",
+    "failed": "Could not load the countries"
   }
 }

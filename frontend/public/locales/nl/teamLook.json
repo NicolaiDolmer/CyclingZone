@@ -3,6 +3,7 @@
   "save": "Opslaan",
   "saving": "Bezig met opslaan",
   "saved": "Opgeslagen",
+  "undo": "Ongedaan maken",
   "leave": "Je hebt de nieuwe look van je team niet opgeslagen. Toch weggaan?",
   "division": "Divisie {division}",
   "standings": "In het klassement",
@@ -57,7 +58,7 @@
   },
   "name": {
     "style": "Letterstijl",
-    "hint": "De naam van je team op de teampagina en in de koers"
+    "hint": "De naam van je team op de teampagina en in de koers. De naam zelf wijzig je bij Instellingen."
   },
   "wordmark": {
     "italic": "Cursief",
@@ -124,6 +125,7 @@
     "manager": "Je eigen land",
     "managerHint": "Dat kun je altijd veranderen",
     "choose": "Kies een land",
-    "none": "Geen land gevonden"
+    "none": "Geen land gevonden",
+    "failed": "De landen konden niet worden geladen"
   }
 }

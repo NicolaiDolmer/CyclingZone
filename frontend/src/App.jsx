@@ -177,7 +177,7 @@ const StaffProfilePage = lazy(() => import("./pages/StaffProfilePage"));
 const PRELOAD_TABLE = [
   ["/dashboard", DashboardPage], ["/riders", RidersPage], ["/riders/:id", RiderStatsPage],
   ["/staff/:id", StaffProfilePage], ["/auctions", AuctionsPage], ["/auctions/history", AuctionHistoryPage],
-  ["/transfers", TransfersPage], ["/team", TeamPage], ["/teams/:id", TeamProfilePage],
+  ["/transfers", TransfersPage], ["/team", TeamPage], ["/team/look", TeamLookPage], ["/teams/:id", TeamProfilePage],
   ["/standings", RankingsHubPage], ["/board", BoardroomRoute], ["/board/meeting", AnnualMeetingRoute],
   ["/sponsors", SponsorsPage], ["/notifications", NotificationsPage], ["/forum", ForumPage],
   ["/forum/:postId", ForumPostPage], ["/compare", RiderComparePage], ["/profile", ProfilePage],

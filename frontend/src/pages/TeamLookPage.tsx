@@ -3,8 +3,8 @@
 // preview, three ready-made looks). T1, one gold button (docs/design/PAGE_TEMPLATES.md).
 //
 // Behind the switch team_identity_5115; while it is off the page sends the player back to Settings.
-import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
-import { Navigate, useNavigate } from "react-router";
+import { useEffect, useId, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { Link, Navigate, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Flag } from "../components/Flag.jsx";
 import { TeamGlasses, TeamJersey, TeamMark, TeamWordmark } from "../components/teamArt/TeamArt.tsx";
@@ -20,7 +20,7 @@ import {
   accentColorsFor, colorContrast, GLASSES_MODELS, KIT_ORDERS, KIT_PATTERNS, LENS_KEYS, LENSES, letterOptions, MARK_STYLES,
   nameColorsFor, resolveLivery, TEAM_COLOR_KEYS, TEAM_COLORS, WORDMARK_STYLES, type Livery, type TeamColor,
 } from "../lib/teamIdentity.ts";
-import { useTeamIdentities } from "../lib/teamIdentities.ts";
+import { refreshTeamIdentities, useTeamIdentities } from "../lib/teamIdentities.ts";
 import {
   changes, lettersToChoose, lettersToStore, savedLook, SUGGESTIONS, withColor, type LookDraft,
 } from "../lib/teamLook.ts";
@@ -51,10 +51,11 @@ function Choice({ group, label, checked, onChoose, className = "", style, childr
 }
 
 function Group({ title, hint, className, children }: { title: string; hint?: string; className: string; children: ReactNode }) {
+  const hintId = useId();
   return (
-    <fieldset className="mb-5 min-w-0 last:mb-0">
+    <fieldset className="mb-5 min-w-0 last:mb-0" aria-describedby={hint ? hintId : undefined}>
       <legend className="text-sm font-semibold text-cz-1">{title}</legend>
-      {hint && <p className="text-[13px] text-cz-2">{hint}</p>}
+      {hint && <p id={hintId} className="text-[13px] text-cz-2">{hint}</p>}
       <div className={`mt-2 grid gap-2 ${className}`}>{children}</div>
     </fieldset>
   );
@@ -160,18 +161,18 @@ function JerseyTab({ look, setLook, t }: TabProps) {
       <Group title={t("jersey.pattern")} className="grid-cols-3">
         {KIT_PATTERNS.map((kit) => (
           <Choice key={kit} group="look-kit" checked={look.kit === kit} onChoose={() => setLook({ ...look, kit })} className="px-1 py-2">
-            <TeamJersey livery={{ ...look, kit }} className="w-[62px] md:w-[72px]" />
+            <TeamJersey livery={{ ...look, kit }} className="w-[62px] lg:w-[72px]" />
             {t(`kit.${kit}`)}
           </Choice>
         ))}
       </Group>
       <Group title={t("jersey.order")} className="grid-cols-3">
-        {KIT_ORDERS.map((_, order) => (
+        {KIT_ORDERS.map((parts, order) => (
           <Choice
-            key={order} group="look-kit-order" label={t("jersey.orderOne", { n: order + 1 })} checked={look.kit_order === order}
+            key={order} group="look-kit-order" label={`${t("jersey.orderOne", { n: order + 1 })}: ${parts.map((part) => t(`colour.${look[part]}`)).join(", ")}`} checked={look.kit_order === order}
             onChoose={() => setLook({ ...look, kit_order: order })} className="px-1 py-2"
           >
-            <TeamJersey livery={{ ...look, kit_order: order }} className="w-[62px] md:w-[72px]" />
+            <TeamJersey livery={{ ...look, kit_order: order }} className="w-[62px] lg:w-[72px]" />
           </Choice>
         ))}
       </Group>
@@ -259,7 +260,7 @@ export default function TeamLookPage() {
   const { t: translate, i18n } = useTranslation(["teamLook", "common", "errors"]);
   const t = translate as unknown as T;
   const navigate = useNavigate();
-  const { enabled, loading } = useTeamIdentities();
+  const { enabled, loading, failed } = useTeamIdentities();
   const data = useTeamLookData(enabled);
   const [tab, setTab] = useState<TabKey>("colours");
   const [edits, setEdits] = useState<Partial<LookDraft>>({});
@@ -271,20 +272,22 @@ export default function TeamLookPage() {
   const saved = identity && savedLook(identity);
   const draft = saved && { ...saved, ...edits };
   const change = saved && draft && changes(saved, draft);
+  // The look a team has from the start is worked out, not stored; the player can keep it as it is.
+  const toSave = change || (identity && draft && !identity.livery ? { livery: draft.livery } : null);
   useLeaveGuard(() => !change || window.confirm(t("leave")), () => true);
   // Closing or reloading is the browser's own question.
   const unsaved = Boolean(change);
   useEffect(() => guardUnload(window, unsaved), [unsaved]);
 
   if (loading) return <PageLoader />;
-  if (!enabled) return <Navigate to="/profile" replace />;
-  if (data.error && !data.answer) {
+  if (!enabled && !failed) return <Navigate to="/profile" replace />;
+  if (failed || (data.error && !data.answer)) {
     return (
       <ErrorState
         title={t("loadFailed")} description={t("loadFailedText")}
         action={(
           <>
-            <Button variant="secondary" size="sm" onClick={data.reload}>{t("tryAgain")}</Button>
+            <Button variant="secondary" size="sm" onClick={failed ? () => { void refreshTeamIdentities(); } : data.reload}>{t("tryAgain")}</Button>
             <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>{t("goBack")}</Button>
           </>
         )}
@@ -299,10 +302,10 @@ export default function TeamLookPage() {
     setAnnounce("");
   };
   const save = async () => {
-    if (!change) return;
+    if (!toSave) return;
     setSaving(true);
     setProblem("");
-    const failure = await data.save(change).catch(() => ({}));
+    const failure = await data.save(toSave).catch(() => ({}));
     setSaving(false);
     if (failure) {
       setProblem(resolveApiError(failure, t, t("errors:api.team_identity_save_failed")));
@@ -320,39 +323,53 @@ export default function TeamLookPage() {
   const tabProps: TabProps = { look: draft.livery, setLook: (livery) => edit({ livery }), teamName: name, t };
   const standings = <Standings rows={data.neighbours} own={{ id: identity.team_id, look }} teamName={name} title={t("standings")} />;
 
-  const saveButton = (
-    <Button variant={change ? "primary" : "secondary"} disabled={!change} loading={saving} onClick={save}>
-      {t(saving ? "saving" : change ? "save" : "saved")}
-    </Button>
+  const undo = () => { setEdits({}); setProblem(""); };
+  const saveButtons = (size: "sm" | "md") => (
+    <>
+      {announce && !change && (
+        <span aria-hidden="true" className="flex items-center gap-1.5 text-sm font-semibold text-cz-1"><CheckIcon size={16} strokeWidth={3} />{announce}</span>
+      )}
+      {change && !saving && <Button variant="ghost" size={size} onClick={undo}>{t("undo")}</Button>}
+      <Button variant={toSave ? "primary" : "secondary"} size={size} disabled={!toSave} loading={saving} onClick={save}>
+        {t(saving ? "saving" : "save")}
+      </Button>
+    </>
   );
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader ownTitle title={t("title")} subtitle={name} className="!mb-4 flex-nowrap" actions={<div className="max-md:hidden">{saveButton}</div>} />
-      {problem && <p role="alert" className="mb-3 text-[13px] text-cz-danger max-md:hidden">{problem}</p>}
+      {/* On a computer the header stays, so Save and what went wrong are in view while choosing. */}
+      <div data-testid="look-header" className="bg-cz-body pb-4 lg:sticky lg:top-0 lg:z-20 lg:-mt-3.5 lg:pt-3.5">
+        <PageHeader
+          ownTitle title={t("title")} className="!mb-0 flex-nowrap"
+          subtitle={<Link to="/team" className="inline-flex min-h-11 items-center -my-3 text-cz-2 hover:text-cz-1 [overflow-wrap:anywhere]">{name}</Link>}
+          actions={<div className="flex items-center gap-2 max-lg:hidden">{saveButtons("sm")}</div>}
+        />
+        {problem && <p role="alert" className="mt-2 text-[13px] text-cz-danger max-lg:hidden">{problem}</p>}
+      </div>
       <p role="status" className="sr-only">{announce}</p>
 
-      <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-[minmax(0,4fr)_minmax(0,5fr)] xl:grid-cols-2">
-        <div data-testid="look-preview" className="z-10 grid min-w-0 grid-cols-1 gap-2.5 bg-cz-body max-md:-mt-2 max-md:pt-2 max-md:pb-2 max-md:[@media(min-height:600px)]:sticky max-md:top-0 md:sticky md:top-3.5">
+      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)] xl:grid-cols-2">
+        <div data-testid="look-preview" className="z-10 grid min-w-0 grid-cols-1 gap-2.5 bg-cz-body max-lg:-mt-2 max-lg:pt-2 max-lg:pb-2 max-lg:[@media(min-height:600px)]:sticky max-lg:top-0 lg:sticky lg:top-[84px]">
           <div
-            className="grid h-[98px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-cz border border-cz-border px-3.5 md:h-[148px] md:gap-4.5 md:px-4.5"
+            className="grid h-[98px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-cz border border-cz-border px-3.5 lg:h-[148px] lg:gap-4.5 lg:px-4.5"
             style={{ background: TEAM_COLORS[look.main] }}
           >
-            <TeamWordmark livery={look} name={name} className="h-12 w-full md:h-[74px]" />
-            <TeamJersey livery={look} sponsors={data.answer?.sponsors} className="w-[72px] md:w-[104px]" />
+            <TeamWordmark livery={look} name={name} className="h-12 w-full lg:h-[74px]" />
+            <TeamJersey livery={look} sponsors={data.answer?.sponsors} className="w-[72px] lg:w-[104px]" />
           </div>
           <Card className="flex items-center gap-3.5 p-3.5">
-            <TeamMark livery={look} className="size-11 md:size-[60px]" />
+            <TeamMark livery={look} className="size-11 lg:size-[60px]" />
             <div className="min-w-0">
-              <p className="truncate text-base font-semibold text-cz-1 md:text-lg">{name}</p>
+              <p className="truncate text-base font-semibold text-cz-1 lg:text-lg">{name}</p>
               <p className="flex items-center gap-1.5 text-[13px] text-cz-2">
                 {country && <span aria-hidden="true"><CountryFlag code={country} /></span>}
                 {facts.join(" · ")}
               </p>
             </div>
-            <TeamGlasses livery={look} className="ms-auto w-[72px] flex-none md:w-[92px]" />
+            <TeamGlasses livery={look} className="ms-auto w-[72px] flex-none lg:w-[92px]" />
           </Card>
-          <div className="max-md:hidden">{standings}</div>
+          <div className="max-lg:hidden">{standings}</div>
         </div>
 
         <Card className="min-w-0 p-3.5">
@@ -367,6 +384,12 @@ export default function TeamLookPage() {
               <TabPanel value="mark"><MarkTab {...tabProps} /></TabPanel>
               <TabPanel value="jersey"><JerseyTab {...tabProps} /></TabPanel>
               <TabPanel value="country">
+                {data.countriesFailed && (
+                  <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-[13px] text-cz-1">
+                    {t("country.failed")}
+                    <Button variant="secondary" size="sm" onClick={data.reloadCountries}>{t("tryAgain")}</Button>
+                  </div>
+                )}
                 <CountryField
                   who="team" value={draft.team_country} onChoose={(code) => edit({ team_country: code })} countries={data.countries} t={t} language={i18n.language}
                   hint={identity.team_country_next && identity.team_country_next_season
@@ -381,12 +404,12 @@ export default function TeamLookPage() {
             </fieldset>
           </Tabs>
         </Card>
-        <div className="md:hidden">{standings}</div>
+        <div className="lg:hidden">{standings}</div>
       </div>
-      {/* On a phone Save stays in view just above the menu, with what went wrong next to it (owner 23/12). */}
-      <div data-testid="look-save-bar" className="sticky bottom-[var(--cz-mobile-nav-offset,0px)] z-sticky -mx-4 mt-3 flex items-center justify-end gap-3 border-t border-cz-border bg-cz-card px-4 py-2 md:hidden">
+      {/* On a phone and a tablet Save stays in view just above the menu, with what went wrong next to it (owner 23/12). */}
+      <div data-testid="look-save-bar" className="sticky bottom-[var(--cz-mobile-nav-offset,0px)] z-sticky -mx-4 mt-3 flex items-center justify-end gap-3 border-t border-cz-border bg-cz-card px-4 py-2 md:-mx-8 md:px-8 lg:hidden">
         {problem && <p role="alert" className="min-w-0 flex-1 text-[13px] text-cz-danger">{problem}</p>}
-        {saveButton}
+        {saveButtons("md")}
       </div>
     </div>
   );

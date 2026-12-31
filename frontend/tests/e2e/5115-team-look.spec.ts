@@ -73,7 +73,7 @@ const noSideways = async (page: Page) =>
 
 test("choose, see it at once, save only what changed", async ({ page }) => {
   const { puts } = await open(page);
-  const saveButton = page.getByRole("button", { name: /^(Gem|Gemt)$/ });
+  const saveButton = page.getByRole("button", { name: "Gem", exact: true });
   await expect(saveButton).toBeDisabled();
   const preview = page.getByTestId("look-preview");
   await expect(preview.getByText("RACING", { exact: true })).toBeVisible();
@@ -98,7 +98,8 @@ test("choose, see it at once, save only what changed", async ({ page }) => {
   await expect(preview.getByText(/Norge · Division 2/)).toBeVisible();
 
   await saveButton.click();
-  await expect(page.getByRole("button", { name: "Gemt" })).toBeDisabled();
+  await expect(page.getByRole("status").filter({ hasText: "Gemt" })).toHaveCount(1);
+  await expect(saveButton).toBeDisabled();
   expect(puts).toHaveLength(1);
   expect(puts[0]).toMatchObject({ version: 1, team_country: "NO", manager_country: "PT", livery: { main: "yellow", name: "black", kit: "chest_band", glasses: "half_frame", lens: "blue", letters: null } });
 });
@@ -123,10 +124,65 @@ test("leaving with unsaved choices asks first, and nothing is asked when all is 
   expect(asked[0]).toContain("ikke gemt");
   await expect(page).toHaveURL(/\/team\/look$/);
   await page.getByRole("button", { name: "Gem", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Gemt" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Gemt" })).toHaveCount(1);
   await page.getByRole("link", { name: "Dashboard" }).first().click();
   await expect(page).toHaveURL(/\/dashboard$/);
   expect(asked).toHaveLength(1);
+});
+
+test("undo takes every choice back, and a look never stored can be kept as it is", async ({ page }) => {
+  const { puts } = await open(page, { identity: { livery: null } });
+  const saveButton = page.getByRole("button", { name: "Gem", exact: true });
+  await expect(saveButton).toBeEnabled();
+  await page.getByRole("tab", { name: "Bogstavmærke" }).click();
+  const ring = page.getByRole("radio", { name: "Ring" });
+  const wasRing = await ring.isChecked();
+  await choose(page, "Stil", wasRing ? "Felt" : "Ring");
+  await page.getByRole("button", { name: "Fortryd" }).click();
+  await expect(ring).toBeChecked({ checked: wasRing });
+  await expect(page.getByRole("button", { name: "Fortryd" })).toHaveCount(0);
+  await saveButton.click();
+  await expect(saveButton).toBeDisabled();
+  expect(Object.keys(puts[0]).sort()).toEqual(["livery", "version"]);
+});
+
+test("what cannot be loaded says so and can be tried again", async ({ page }) => {
+  await open(page);
+  let down = true;
+  await page.route("**/rest/v1/countries**", (route) => (down ? json(route, { message: "x" }, 400) : json(route, [{ iso2: "NO" }])));
+  await page.route("**/api/teams/identities", (route) => (down ? json(route, { error: "x" }, 400) : json(route, { enabled: true, teams: [] })));
+  await page.reload();
+  await expect(page.getByText("Holdets udseende kunne ikke hentes")).toBeVisible({ timeout: 20_000 });
+  await page.unroute("**/api/teams/identities");
+  await page.route("**/api/teams/identities", (route) => json(route, { enabled: true, teams: [] }));
+  await page.getByRole("button", { name: "Prøv igen" }).click();
+  await page.getByRole("tab", { name: "Land" }).click();
+  await expect(page.getByText("Landene kunne ikke hentes")).toBeVisible({ timeout: 20_000 });
+  down = false;
+  await page.getByRole("button", { name: "Prøv igen" }).click();
+  await expect(page.getByText("Landene kunne ikke hentes")).toHaveCount(0);
+  await chooseCountry(page, "Holdets land", "nor", "Norge");
+});
+
+test("the button on My team leaves the squad where it was", async ({ page }) => {
+  const top = async () => {
+    await page.goto("/team");
+    await expect(page.getByRole("tablist").first()).toBeVisible();
+    await page.waitForTimeout(500);
+    return (await page.getByRole("tablist").first().boundingBox())!.y;
+  };
+  await open(page);
+  let enabled = false;
+  await page.route("**/api/teams/identities", (route) => json(route, { enabled, teams: [] }));
+  for (const width of [360, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    enabled = false;
+    const before = await top();
+    enabled = true;
+    const after = await top();
+    await expect(page.getByRole("link", { name: "Holdets udseende" })).toBeVisible();
+    expect(Math.abs(after - before), String(width)).toBeLessThanOrEqual(1);
+  }
 });
 
 test("switched off: no page and no way in", async ({ page }) => {
@@ -148,8 +204,8 @@ test("switched on: the way in is on My team and in Settings", async ({ page }) =
   }
 });
 
-test("on a phone Save stays in view from top to bottom, above the menu", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+for (const [size, width, height] of [["a phone", 390, 844], ["a tablet", 768, 1024], ["a low laptop", 1280, 620]] as const) test(`on ${size} Save stays in view from top to bottom`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
   await open(page);
   await choose(page, "Hovedfarve", "Rød");
   const saveButton = page.getByRole("button", { name: "Gem", exact: true });
@@ -160,7 +216,7 @@ test("on a phone Save stays in view from top to bottom, above the menu", async (
   }
 });
 
-for (const [size, width, height] of [["1440", 1440, 900], ["1024", 1024, 768], ["390", 390, 844]] as const) {
+for (const [size, width, height] of [["1440", 1440, 900], ["1024", 1024, 768], ["768", 768, 1024], ["390", 390, 844]] as const) {
   test(`fits ${size}: no sideways scroll, targets of 44 px, the preview stays in view on every tab`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, { name: "Sønderjyllands Allerlængste Racing" });
