@@ -9,5 +9,8 @@
   "dependencies": {
     "appium": "4.1.0",
     "appium-xcuitest-driver": "13.11.2"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }
