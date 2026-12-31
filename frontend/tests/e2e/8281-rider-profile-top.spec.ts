@@ -1,0 +1,27 @@
+import { expect, test } from "./e2e-base.js";
+import { installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
+
+// #8281: toppen af rytterprofilen er kortere på telefon. Fanerne skal kunne ses uden
+// at rulle, og Ønskeliste og Sammenlign findes præcis ét synligt sted på hver skærm.
+for (const view of [{ name: "telefon", width: 390, height: 844 }, { name: "computer", width: 1440, height: 900 }]) {
+  test(`fanerne ses uden at rulle, og genvejene står ét sted (${view.name})`, async ({ page }) => {
+    await page.setViewportSize({ width: view.width, height: view.height });
+    await stabilizePage(page);
+    await installNetworkMocks(page);
+    // Fixturens rytter er på auktion; budpanelet er bevidst højere end almindelige handlinger.
+    await page.route((url) => url.pathname === "/rest/v1/auctions" && url.searchParams.has("rider_id"), (route) =>
+      route.request().method() === "GET" ? json(route, []) : route.fallback());
+    await login(page);
+    await page.goto("/riders/rider-1");
+    await expect(page.getByRole("heading", { name: "Ada Pedersen" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sammenlign", exact: true })).toHaveCount(1);
+    const tab = page.getByRole("tab").first();
+    await expect(tab).toBeVisible();
+    // Den faste menu nederst på telefon er 56 px høj.
+    await expect.poll(async () => {
+      const box = await tab.boundingBox();
+      return box ? box.y + box.height : Infinity;
+    }).toBeLessThanOrEqual(view.height - (view.width < 640 ? 56 : 0));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(view.width);
+  });
+}

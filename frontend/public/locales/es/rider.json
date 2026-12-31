@@ -60,7 +60,7 @@
     "watchlistAdd": "Añadir a la lista de seguimiento",
     "watchlistRemove": "Quitar de la lista de seguimiento",
     "watchlistToggleFailed": "No se pudo actualizar tu lista de seguimiento. Inténtalo de nuevo.",
-    "compare": "⇄ Comparar",
+    "compare": "Comparar",
     "compareTitle": "Comparar con otros ciclistas",
     "watchlistCount": "{count, plural, one {1 mánager sigue a este ciclista} other {# mánagers siguen a este ciclista}}",
     "visitors": "{count, plural, one {1 visitante único} other {# visitantes únicos}} (7 d)",
@@ -232,7 +232,6 @@
     },
     "reputation": {
       "whyTitle": "Por qué se ha movido su reputación",
-      "progressTo": "{value} / {target} para {band}",
       "weighting": "Las victorias y las grandes carreras cuentan más",
       "help": "Cómo funciona la reputación",
       "close": "Cerrar",

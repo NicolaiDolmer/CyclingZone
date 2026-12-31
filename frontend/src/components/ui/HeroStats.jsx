@@ -29,11 +29,12 @@
 // løbshovedet selv tegner hairlines mellem sine rækker. Uden `flush` er alt uændret.
 //
 // props:
-//   items — [{ label, value, sub? }]
+//   items — [{ label, value, sub?, className? }] (className: feltets plads i gitteret)
 //   flush — uden mt-5/border-t/pt-4 (default false)
+//   dense — mindre luft mellem felterne fra sm, så syv tal kan stå på én række (#8281)
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./sentenceCase.ts";
 
-export function HeroStats({ items, className = "", flush = false }) {
+export function HeroStats({ items, className = "", flush = false, dense = false }) {
   const frame = flush ? "" : "mt-5 border-t border-cz-border pt-4 ";
   const gridBase = items.length >= 5
     ? `cz-field-rules ${frame}grid grid-cols-3 gap-x-4 gap-y-4 sm:flex sm:gap-0 sm:overflow-x-auto`
@@ -45,7 +46,7 @@ export function HeroStats({ items, className = "", flush = false }) {
       {items.map((item) => (
         <div
           key={item.label}
-          className="min-w-0 sm:me-6 sm:shrink-0 sm:border-e sm:border-cz-border sm:pe-6 sm:last:me-0 sm:last:border-e-0 sm:last:pe-0"
+          className={`min-w-0 ${dense ? "sm:me-3.5 sm:pe-3.5" : "sm:me-6 sm:pe-6"} sm:shrink-0 sm:border-e sm:border-cz-border sm:last:me-0 sm:last:border-e-0 sm:last:pe-0 ${item.className ?? ""}`.trimEnd()}
         >
           <div className={`mb-1 font-data text-3xs font-semibold uppercase tracking-widest text-cz-3 ${SENTENCE_CASE} ${STAT_LABEL_SENTENCE_SIZE} sentence:text-cz-2`}>
             {item.label}

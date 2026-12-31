@@ -31,7 +31,9 @@ test("rider reputation is a tappable summary with all fetched events", async ({ 
   const reputation = page.getByRole("button", { name: "Ukendt" });
   await expect(reputation).toBeVisible();
   await expect(reputation.locator("svg")).toBeVisible();
-  await expect(page.getByText("3 / 20 til Kendt")).toBeVisible();
+  // Ejer 31/12 (#8281): kun ordet. Hverken tal, bjælke eller point må vises.
+  await expect(reputation).toHaveText("Ukendt");
+  await expect(page.getByText(/\d+ \/ \d+ til/)).toHaveCount(0);
   await expect(page.getByText("Hvorfor omdømmet flyttede sig")).toHaveCount(0);
 
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -43,9 +45,8 @@ test("rider reputation is a tappable summary with all fetched events", async ({ 
   await expect(details).toHaveAttribute("aria-modal", "true");
   await expect(details).toHaveAttribute("aria-labelledby", "rider-reputation-dialog-title");
   expect(await details.evaluate((element) => element.parentElement === document.body)).toBe(true);
-  await expect(details.getByText("+0,6")).toBeVisible();
+  await expect(details.getByText(/[+]?\d+,\d/)).toHaveCount(0);
   await expect(details.getByText("Preview Tour").first()).toBeVisible();
-  await expect(details.getByText("+0,1")).toBeVisible();
   await expect(details.locator("li")).toHaveCount(5);
   await expect(details.getByText("Sejre og store løb tæller mest")).toBeVisible();
   const helpLink = details.getByRole("link", { name: "Sådan virker omdømme" });
@@ -86,7 +87,6 @@ test("rider reputation is a tappable summary with all fetched events", async ({ 
   expect(mobileBounds!.x + mobileBounds!.width).toBeLessThanOrEqual(375);
   expect(mobileBounds!.y + mobileBounds!.height).toBeLessThanOrEqual(756);
   await page.screenshot({ path: "test-results/rider-reputation-mobile.png" });
-  await expect(details.getByText("+0,1")).toBeVisible();
   await details.getByRole("button", { name: "Luk" }).click();
   await expect(details).toHaveCount(0);
   await page.screenshot({ path: "test-results/rider-reputation-mobile-closed.png" });

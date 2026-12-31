@@ -60,7 +60,7 @@
     "watchlistAdd": "Tilføj til ønskeliste",
     "watchlistRemove": "Fjern fra ønskeliste",
     "watchlistToggleFailed": "Kunne ikke opdatere din ønskeliste. Prøv igen.",
-    "compare": "⇄ Sammenlign",
+    "compare": "Sammenlign",
     "compareTitle": "Sammenlign med andre ryttere",
     "watchlistCount": "{count, plural, one {1 manager følger denne rytter} other {# managere følger denne rytter}}",
     "visitors": "{count, plural, one {1 unik besøgende} other {# unikke besøgende}} (7d)",
@@ -232,7 +232,6 @@
     },
     "reputation": {
       "whyTitle": "Hvorfor omdømmet flyttede sig",
-      "progressTo": "{value} / {target} til {band}",
       "weighting": "Sejre og store løb tæller mest",
       "help": "Sådan virker omdømme",
       "close": "Luk",

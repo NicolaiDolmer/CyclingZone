@@ -60,7 +60,7 @@ import { AmountInput, BlockedNote, Button, Card, CheckIcon, ChevronLeftIcon, Err
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import { useChampionTitlesLoaded } from "../components/rider/ChampionJersey.tsx"; // #9181
 import { useTalentMarksLoaded } from "../components/rider/TalentMark.tsx"; // #9181
-import RiderProfileHero from "../components/rider/profile/RiderProfileHero.jsx";
+import RiderProfileHero, { RiderHeroShortcuts } from "../components/rider/profile/RiderProfileHero.jsx";
 import RiderSwitcherBar from "../components/rider/profile/RiderSwitcherBar.jsx";
 import RiderProfileTabs from "../components/rider/profile/RiderProfileTabs.jsx";
 import RiderAbilityColumns from "../components/rider/profile/RiderAbilityColumns.jsx";
@@ -2352,13 +2352,16 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
           Back ligger over, og tabs står under kortet på sidens baggrund.
           Layout-ruten er stadig full-bleed — siden ejer selv sine containere. */}
       <div className="max-w-5xl mx-auto pt-4 md:pt-6 px-4 md:px-8">
-        <button
-          onClick={() => navigate(-1)}
-          className="cz-profile-back-target inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors"
-        >
-          <ChevronLeftIcon size={13} aria-hidden="true" />
-          {t("page.back")}
-        </button>
+        <div className="flex items-start justify-between max-sm:mb-2 max-sm:items-center">
+          <button
+            onClick={() => navigate(-1)}
+            className="cz-profile-back-target max-sm:my-0! inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors"
+          >
+            <ChevronLeftIcon size={13} aria-hidden="true" />
+            {t("page.back")}
+          </button>
+          <RiderHeroShortcuts onWatchlist={onWatchlist} onToggleWatchlist={toggleWatchlist} onCompare={() => navigate(`/compare?ids=${rider.id}`)} className="sm:hidden" />
+        </div>
 
         {(hasSwitcher || switcherPending) && (
           <RiderSwitcherBar
@@ -2372,7 +2375,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
           />
         )}
 
-        <section className="bg-cz-card border border-cz-border border-t-2 border-t-cz-accent rounded-cz overflow-hidden px-4 md:px-6 pt-5 pb-5">
+        <section className="bg-cz-card border border-cz-border border-t-2 border-t-cz-accent rounded-cz overflow-hidden px-4 md:px-6 pt-5 pb-3.5 sm:pb-5">
           <RiderProfileHero
             rider={rider}
             viewer={isMyRider ? "own" : "scouting"}
