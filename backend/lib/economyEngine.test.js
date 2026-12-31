@@ -373,35 +373,9 @@ function createSeasonEndSupabase({
         return {
           select(columns) {
             assert.equal(columns.includes("team_id"), true);
-            assert.equal(columns.includes("salary"), true);
-            return {
-              in(column, values) {
-                assert.equal(column, "team_id");
-                assert.deepEqual(values, [state.team.id]);
-                // #2907: loadHumanSeasonEndTeams paginerer nu riders (fetchAllRows →
-                // .order("id").range()), samme mønster som race_results i updateStandings.
-                return {
-                  order(orderColumn, orderOptions) {
-                    assert.equal(orderColumn, "id");
-                    assert.deepEqual(orderOptions, { ascending: true });
-                    return {
-                      range(from, to) {
-                        if (ridersError) {
-                          return Promise.resolve({
-                            data: null,
-                            error: ridersError,
-                          });
-                        }
-                        return Promise.resolve({
-                          data: clone(state.riders).slice(from, to + 1),
-                          error: null,
-                        });
-                      },
-                    };
-                  },
-                };
-              },
-            };
+            // Kontrollæsningen bagefter henter kun id og hold.
+            assert.equal(columns.includes("salary") || columns === "id, team_id", true);
+            return ridersOnTeamsQuery(clone(state.riders), [state.team.id], { error: ridersError });
           },
         };
       }
@@ -1104,6 +1078,35 @@ function createRiderValuesSupabase({ seasons, races, results, riders }) {
   };
 }
 
+// #10080: ryttere læses side for side efter id (readRidersOnTeams). `teamIds`: de hold, opslaget skal spørge på.
+// `rows` skal stå i id-orden.
+function ridersOnTeamsQuery(rows, teamIds, { error = null, onPage = () => {} } = {}) {
+  let after = null;
+  const query = {
+    in(column, values) {
+      assert.equal(column, "team_id");
+      if (teamIds) assert.deepEqual(values, teamIds);
+      return query;
+    },
+    gt(column, value) {
+      assert.equal(column, "id");
+      after = value;
+      return query;
+    },
+    order(column) {
+      assert.equal(column, "id");
+      return query;
+    },
+    limit(count) {
+      onPage();
+      if (error) return Promise.resolve({ data: null, error });
+      const start = after === null ? 0 : rows.findIndex((row) => row.id === after) + 1;
+      return Promise.resolve({ data: rows.slice(start, start + count), error: null });
+    },
+  };
+  return query;
+}
+
 const FIXED_SEASON_END_NOW = new Date("2026-04-23T08:00:00.000Z");
 
 test("#2907: loadHumanSeasonEndTeams paginerer riders forbi 1000-row-loftet", async () => {
@@ -1170,27 +1173,7 @@ test("#2907: loadHumanSeasonEndTeams paginerer riders forbi 1000-row-loftet", as
       if (table === "riders") {
         return {
           select() {
-            return {
-              in(column, values) {
-                assert.equal(column, "team_id");
-                assert.deepEqual(values, ["team-a", "team-b"]);
-                return {
-                  order(orderColumn, orderOptions) {
-                    assert.equal(orderColumn, "id");
-                    assert.deepEqual(orderOptions, { ascending: true });
-                    return {
-                      range(from, to) {
-                        rangeCallCounts.riders += 1;
-                        return Promise.resolve({
-                          data: allRiders.slice(from, to + 1),
-                          error: null,
-                        });
-                      },
-                    };
-                  },
-                };
-              },
-            };
+            return ridersOnTeamsQuery(allRiders, ["team-a", "team-b"], { onPage: () => { rangeCallCounts.riders += 1; } });
           },
         };
       }
@@ -7251,7 +7234,7 @@ function createMultiTeamPayrollSupabase({ teams, failNotificationForUserIds = []
             if (opts && opts.count === "exact" && opts.head === true) {
               return { eq: () => ({ eq: () => Promise.resolve({ count: 0, error: null }) }) };
             }
-            return { in: () => ({ order: () => page([]) }) };
+            return ridersOnTeamsQuery([], null);
           },
           update: () => ({ eq: () => Promise.resolve({ error: null }) }),
         };

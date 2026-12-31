@@ -1,0 +1,38 @@
+name: Routine run watch
+
+# scheduled-red-twice tjekker GitHub-job, mens denne vagt læser Claude-projektets kørselsmærker.
+on:
+  schedule:
+    - cron: '20 9 * * *' # 10:20 CET / 11:20 CEST
+    - cron: '35 16 * * *' # 17:35 CET / 18:35 CEST
+  workflow_dispatch:
+    inputs:
+      simulate_missing:
+        description: Simulér et manglende mærke og skriv i indbakken #9056
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write # kun kommentarer i indbakken #9056
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Tjek kørselsmærker på issue 10085
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROUTINE_WATCH_SCHEDULE: ${{ github.event.schedule }}
+          ROUTINE_WATCH_SIMULATE_MISSING: ${{ inputs.simulate_missing }}
+        run: node scripts/routine-run-watch.mjs

@@ -77,6 +77,19 @@ export function useMarketBalance(fallbackBalance?: number | null): MarketBalance
   return resolveBalanceDisplay(balance, reservation.data ?? null, { failed, timedOut, balanceUnconfirmed });
 }
 
+/**
+ * #9181: whether the form of the balance is final. The raw balance is shown while the
+ * leading bids are read, and it may still turn into "available" plus a locked line.
+ */
+export function useMarketBalanceSettled(shown: MarketBalance | null): boolean {
+  const { runtime, scope } = useDataScope();
+  // Reads along only. The real queryFn stays: the last rendered observer sets the query's options,
+  // and without it the refetch after a bid fails and the menu shows the raw balance.
+  const reservation = useQuery({ ...reservationOptions(runtime, scope), enabled: false }, runtime.client);
+  if (!shown || shown.mode === "pending") return false;
+  return shown.mode === "available" || reservation.data === 0 || reservation.isError;
+}
+
 export function refreshMarketBalance(): void {
   const runtime = appRuntime();
   const scope = runtime.scope();

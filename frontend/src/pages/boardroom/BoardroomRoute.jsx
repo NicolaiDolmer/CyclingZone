@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../../lib/supabase";
 import { PageHeader, Section, SectionStack, Skeleton, SkeletonLines } from "../../components/ui";
+import BoardPausedPage from "../../components/board/BoardPausedPage";
+import { isTeamPausedResponse } from "../../lib/boardReadError";
 import BoardroomPage from "./BoardroomPage";
 
 const API = import.meta.env.VITE_API_URL;
@@ -10,6 +12,7 @@ const API = import.meta.env.VITE_API_URL;
 // GET /api/board/room afgør retningen:
 //   enabled: true  → BoardroomPage, fodret med den payload wrapperen ALLEREDE
 //                     har hentet (ingen dobbelt-fetch af /api/board/room).
+//   team_paused    → BoardPausedPage, uden kald til fallback.
 //   enabled: false / fejl / netvaerksfejl → den eksisterende BoardPage
 //                     uaendret (kill-switch = sikker fallback til legacy,
 //                     ikke en fejlflade — BoardPage laver derefter sit eget
@@ -18,7 +21,7 @@ const API = import.meta.env.VITE_API_URL;
 // saa BoardPage kun defineres ét sted (ingen duplikeret lazy-split).
 export default function BoardroomRoute({ LegacyBoardPage }) {
   const { t } = useTranslation("board");
-  const [status, setStatus] = useState("loading"); // "loading" | "boardroom" | "legacy"
+  const [status, setStatus] = useState("loading"); // "loading" | "boardroom" | "legacy" | "paused"
   const [roomData, setRoomData] = useState(null);
 
   // #4557 (overblik + faner) · Samme kald bruges baade til foerste load og til
@@ -42,6 +45,10 @@ export default function BoardroomRoute({ LegacyBoardPage }) {
       return;
     }
 
+    if (await isTeamPausedResponse(res)) {
+      setStatus("paused");
+      return;
+    }
     if (!res.ok) { if (!isReload) setStatus("legacy"); return; }
 
     const data = await res.json().catch(() => null);
@@ -56,6 +63,7 @@ export default function BoardroomRoute({ LegacyBoardPage }) {
   useEffect(() => { loadRoom(); }, [loadRoom]);
 
   if (status === "loading") return <BoardroomSkeleton title={t("boardroom.header.title")} label={t("boardroom.route.loading")} />;
+  if (status === "paused") return <BoardPausedPage />;
   if (status === "boardroom") return <BoardroomPage data={roomData} onReload={() => loadRoom({ isReload: true })} />;
   return <LegacyBoardPage />;
 }
