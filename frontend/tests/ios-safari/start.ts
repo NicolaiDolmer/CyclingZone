@@ -18,7 +18,7 @@ export async function startSafari<T>({ start, stop, attempts = 2, attemptMs = ST
     const tooLong = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`ikke i gang efter ${Math.round(attemptMs / 60_000)} minutter`)), attemptMs); });
     try { return { safari: await Promise.race([start(attempt), tooLong]), attempt }; }
     catch (error) {
-      log(`Safari kom ikke i gang i forsøg ${attempt} af ${attempts}: ${(error as Error).message.split("\n")[0]}`);
+      log(`Safari kom ikke i gang i forsøg ${attempt} af ${attempts}: ${(error as Error).stack ?? error}`);
       await stop(attempt).catch((problem: Error) => log(`Oprydning efter forsøg ${attempt}: ${problem.message.split("\n")[0]}`));
     } finally { clearTimeout(timer); }
   }

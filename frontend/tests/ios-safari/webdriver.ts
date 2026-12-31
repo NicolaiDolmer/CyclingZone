@@ -69,5 +69,4 @@ export class AppiumSafari implements Browser {
       catch (error) { if (attempt === 3 || !/calibration overlay/.test((error as Error).message)) throw error; }
     }
   }
-  async stop() { await this.send("DELETE", ""); }
 }

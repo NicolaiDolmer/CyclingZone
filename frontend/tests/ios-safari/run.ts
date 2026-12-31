@@ -6,6 +6,7 @@
 // og `npm ci` i denne mappe.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { checkPages, NOT_STARTED, passed, report, status, waitUntilResponsive, type PageResult } from "./check-pages.ts";
 import { blocksStart, parseFault } from "./faults.ts";
@@ -38,7 +39,7 @@ const fault = parseFault(arg("--fault"));
 // Resultatet skrives fra starten og efter hver side, så det også er rigtigt, hvis kørslen bliver stoppet.
 mkdirSync(OUT, { recursive: true });
 const write = (line: string, text: string) => { writeFileSync(path.join(OUT, "status.txt"), `${line}\n`); writeFileSync(path.join(OUT, "resultat.md"), text); };
-write(NOT_STARTED, `**${NOT_STARTED[0].toUpperCase()}${NOT_STARTED.slice(1)}.** Det er GitHubs maskine eller styreprogrammet, ikke spillet. Se appium.log.\n`);
+write(NOT_STARTED, `**${NOT_STARTED[0].toUpperCase()}${NOT_STARTED.slice(1)}.** Det er maskinen, styreprogrammet eller prøvedataene, ikke en side i spillet. Se appium.log.\n`);
 
 const server = await startServer({ port: PORT, fault });
 const appiumLog = createWriteStream(path.join(OUT, "appium.log"));
@@ -54,10 +55,11 @@ async function start(attempt: number): Promise<{ browser: AppiumSafari; device: 
   console.log(`Starter ${device} (forsøg ${attempt})`);
   simctl(["bootstatus", own, "-b"], 8 * 60_000);
 
-  // Egne porte til hvert forsøg, så intet fra det første kan svare i stedet for det andet.
+  // Egne porte og egen byggemappe til hvert forsøg. Appium efterlader byggeprogrammet, når det bliver
+  // stoppet midt i en start, og det må hverken svare i stedet for det andet forsøg eller låse dets byg.
   const port = 4722 + attempt;
   const address = `http://127.0.0.1:${port}`;
-  appium = spawn(process.execPath, [path.join(HERE, "node_modules/appium/index.js"), "--address", "127.0.0.1", "--port", String(port), "--log-no-colors"], { cwd: HERE, env: { ...process.env, APPIUM_HOME: HERE } });
+  appium = spawn(process.execPath, [path.join(HERE, "node_modules/appium/index.js"), "--address", "127.0.0.1", "--port", String(port), "--keep-alive-timeout", String(START_MS / 1000), "--log-no-colors"], { cwd: HERE, env: { ...process.env, APPIUM_HOME: HERE } });
   appium.stdout?.pipe(appiumLog, { end: false });
   appium.stderr?.pipe(appiumLog, { end: false });
   await waitForAppium(address);
@@ -78,10 +80,11 @@ async function start(attempt: number): Promise<{ browser: AppiumSafari; device: 
     "appium:autoFillPasswords": false,
     "appium:safariInitialUrl": `http://127.0.0.1:${PORT}/robots.txt`,
     "appium:wdaLocalPort": 8099 + attempt,
+    "appium:derivedDataPath": path.join(tmpdir(), `cz-ios-safari-${attempt}`),
     "appium:wdaLaunchTimeout": 10 * 60_000,
     "appium:webviewConnectTimeout": 60_000,
     "appium:newCommandTimeout": 300,
-  }, blocksStart(fault, attempt) ? 5_000 : START_MS);
+  }, blocksStart(fault, attempt) ? 60_000 : START_MS);
   await waitUntilResponsive(browser, `http://127.0.0.1:${PORT}/login`);
   return { browser, device, udid: own };
 }
@@ -89,7 +92,7 @@ async function start(attempt: number): Promise<{ browser: AppiumSafari; device: 
 async function stopAppium(): Promise<void> {
   const running = appium;
   appium = null;
-  if (!running || running.exitCode !== null) return;
+  if (!running || running.exitCode !== null || running.signalCode !== null) return;
   const gone = new Promise<void>((resolve) => running.once("exit", () => resolve()));
   running.kill();
   const force = setTimeout(() => running.kill("SIGKILL"), 15_000);
@@ -114,7 +117,6 @@ if (ready) {
   const screenshot = async (name: string) => { simctl(["io", phone, "screenshot", path.join(OUT, `${name}.png`)], 60_000); };
   const results = await checkPages({ browser, base: `http://127.0.0.1:${PORT}`, pages, screenshot, save, endsAt: fault === "out-of-time" ? Date.now() + 10_000 : endsAt });
   green = passed(results, pages);
-  await browser.stop().catch(() => {});
 }
 await stopAppium();
 server.closeAllConnections();
