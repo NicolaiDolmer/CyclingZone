@@ -1,4 +1,6 @@
 {
+  "version": "7.782",
+  "date": "2026-12-31",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Kun hold, der var med, i slutstillingen",
         "body": "Siden for en afsluttet sæson viser ikke længere hold uden gruppe og uden point. Dit eget hold vises altid."
       },
-      "refs": [9978]
+      "refs": [
+        9978
+      ]
     }
   ]
 }
