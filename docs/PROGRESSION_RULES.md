@@ -184,7 +184,7 @@ Ejer-beslutning 13/8, "tredje vej" (**historisk: potentialet vises nu altid som 
 
 ## 6. Rating og scouting
 
-**Klassementsrating (#9006, ejer 31/12):** Nedkørsel udgår af den viste klassementsrating. Bedste rolle, prognosen og værdimodellen følger den nye opskrift. Rytterens evner, talent og potentiale følger de hidtidige regler. Værdien stiger lidt for nogle ryttere.
+**Klassementsrating (#9006, ejer 31/12):** Nedkørsel udgår af den viste klassementsrating. Bedste rolle, prognosen og værdimodellen følger den nye opskrift. Rytterens evner, talent og potentiale følger de hidtidige regler. Værdien kan flytte sig lidt, når ratingen gør det.
 
 Potentialets faste målestok bruger den hidtidige klassementsopskrift til det sande topniveau, den lavest mulige top, potentiale pr. type og omregningen fra gemt skøn til prognosens startfart. Det gælder skøn ved ny viden, holdskifte, første visning, søndagskørsel og det daglige løft. Visning og sortering bevarer det hidtidige potentialetal og løfter det, hvis den bedste aktuelle rating efter den nye opskrift er højere. Visningsgulvet ændrer aldrig det gemte skøn.
 

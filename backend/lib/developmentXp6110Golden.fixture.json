@@ -1,6 +1,6 @@
 {
   "kilde": "merge-base b1afa36bd6adec7988b157a456d5e354d3ecdab7 (origin/main, 13/11), genereret i en separat read-only checkout; tal afrundet til 12 betydende cifre foer hash",
-  "justering": "#9006, ejer 31/12-2026: kun GC-prognosen og akademiets afledte visning",
+  "justering": "#9006, ejer 31/12-2026: kun GC-prognosen",
   "tick": {
     "antal": 480,
     "hash": "68fd400952bf8b03979a0b694d8eca762d9842848bd8580c2ddc62e3d8087398"
@@ -13,6 +13,6 @@
   },
   "roster": {
     "antal": 80,
-    "hash": "6be35aecf9244c72a06a51f6ba4ddedc9cc0ce0f1efb193ef922ed8f2acdf133"
+    "hash": "4ef869e118ec92cc77c2259efdbabb652798e4747b089fc95aa1502c71b26395"
   }
 }
