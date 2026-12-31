@@ -164,8 +164,10 @@ export function pageReadsClient(supabase, { page, rpcs = [], batchConfig = true 
 /** Start et nødvendigt opslag nu, og læs svaret (eller kast fejlen) på dets hidtidige plads. */
 export function startPageRead(load) {
   const pending = Promise.resolve().then(load);
-  // En tidligere læsning kan fejle, før ruten når til at afvente denne.
-  void pending.catch(() => {});
+  void pending.catch(() => {
+    // best-effort: ruten får selv fejlen, når den afventer svaret. En tidligere læsning kan
+    // fejle først, og så må denne ikke stå som en ubehandlet fejl.
+  });
   return pending;
 }
 
