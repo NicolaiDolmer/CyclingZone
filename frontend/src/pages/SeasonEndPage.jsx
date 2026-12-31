@@ -696,7 +696,12 @@ export default function SeasonEndPage() {
     /** @type {Map<string, StandingsGroup>} */
     const groups = new Map();
     let ownGroupKey;
+    // #9978: hold uden gruppe kørte ikke med. Eget hold og hold med point bliver stående,
+    // og fandtes der slet ingen grupper den sæson, vises alle.
+    const hideUngrouped = selectedSeason?.status === "completed"
+      && standings.rows.some(row => row.league_division_id != null);
     for (const row of standings.rows) {
+      if (hideUngrouped && row.league_division_id == null && row.team_id !== myTeamId && !row.total_points) continue;
       const key = finishedGroupKey(row);
       if (row.team_id === myTeamId && row.league_division_id != null) ownGroupKey = key;
       let group = groups.get(key);
@@ -715,7 +720,7 @@ export default function SeasonEndPage() {
       const ownGroupFirst = Number(b.key === ownGroupKey) - Number(a.key === ownGroupKey);
       return ownGroupFirst || a.div - b.div || (a.pool?.pool_index ?? Infinity) - (b.pool?.pool_index ?? Infinity);
     });
-  }, [standings, myTeamId]);
+  }, [standings, myTeamId, selectedSeason?.status]);
 
   if (loading) return (
     <PageLoader />
