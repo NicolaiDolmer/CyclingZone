@@ -13,8 +13,8 @@ export type AttackPlaceLabel7884 =
   | { key: "sector"; name: string; surface: "cobbles" | "gravel" }
   | { key: "finale"; from_km: number };
 export type AttackPlaceFacts7884 = { foot_km: number; climbs_after: number; summit_finish: boolean; valley_after_km?: number | null; category?: string | null; length_km?: number; stars?: number | null; climb_name?: string | null; surface?: "cobbles" | "gravel" | null };
-/** `foot_km` er den nøjagtige fod, planen bygges med; `facts.foot_km` er hele kilometer til siden. */
-export type AttackPlace7884 = { key: string; kind: "climb" | "sector" | "finale"; trigger: AttackPlaceTrigger7884; label: AttackPlaceLabel7884; facts: AttackPlaceFacts7884; foot_km?: number };
+/** `climb_indexes`: bakkerne i et stykke brosten eller grus. `foot_km` er den nøjagtige fod, planen bygges med; `facts.foot_km` er hele kilometer til siden. */
+export type AttackPlace7884 = { key: string; kind: "climb" | "sector" | "finale"; trigger: AttackPlaceTrigger7884; label: AttackPlaceLabel7884; facts: AttackPlaceFacts7884; foot_km?: number; climb_indexes?: number[] };
 export type StagePlaces7884 = { fingerprint: string; places: AttackPlace7884[] };
 
 /** Stederne for én etape fra serverens svar, eller null (løbet tager ikke imod dem). */
@@ -59,8 +59,8 @@ export function attackPlaceKey7884(legs: readonly LegWithPlace[] | null | undefi
 }
 
 /**
- * Planen med det valgte sted: angrebsleddet sættes ind ved foden i rutens orden; et gammelt punkt på
- * samme km (finalen og "de sidste km") giver plads til angrebet. `place` null = planen uden sted.
+ * Planen med det valgte sted: angrebsleddet sættes ind ved foden i rutens orden. Angrebet på
+ * de sidste 10 km tager opgaven dér; begynder et andet sted samme sted, bliver opgaven stående efter angrebet. `place` null = planen uden sted.
  * Returnerer null, når stedet ikke kan ligge i planen (kronologien, fx foden før forrige punkt).
  */
 export function planWithAttack7884(legs: readonly StagePlanLeg[], place: AttackPlace7884 | null, route: StagePlanRoute): LegWithPlace[] | null {
@@ -76,19 +76,22 @@ export function planWithAttack7884(legs: readonly StagePlanLeg[], place: AttackP
     if (!placed && i > 0 && (leg.from?.at === "dropped" || (km !== null && km >= foot))) {
       out.push({ task: "attack", from: place.trigger });
       placed = true;
-      if (km !== null && Math.abs(km - foot) < 1e-9) return; // samme punkt: angrebet tager det
+      // Angrebet på de sidste 10 km holder til mål og tager opgaven dér. Et andet sted slutter før, så opgaven kører bagefter.
+      if (place.kind === "finale" && km !== null && Math.abs(km - foot) < 1e-9) return;
     }
     out.push(leg);
   });
   if (!placed) out.push({ task: "attack", from: place.trigger });
   // Kronologi: strengt stigende km på tværs af gamle og nye punkter (sat-led tæller ikke).
+  // Undtagelsen er serverens: de sidste 10 km lige efter et angreb, der begynder samme sted.
   let last = -Infinity;
   for (let i = 1; i < out.length; i++) {
     const from = out[i].from;
     if (!from || (from as { at: string }).at === "dropped") continue;
     const km = isPlaceTrigger7884(from) ? foot : triggerKm(from as StagePlanLeg["from"], route);
     if (km === null) continue;
-    if (!(km > last)) return null;
+    const afterAttack = from.at === "final_km" && Math.abs(km - last) < 1e-9 && place.kind !== "finale" && isPlaceTrigger7884(out[i - 1].from);
+    if (!(km > last) && !afterAttack) return null;
     last = km;
   }
   return out;
@@ -137,7 +140,7 @@ export function attackFromFoot7884(legs: readonly StagePlanLeg[], places: readon
   const at = legs.findIndex((leg, i) => i > 0 && leg.task === "attack" && leg.from?.at === "kom");
   if (at < 0) return null;
   const komIndex = (legs[at].from as { kom_index?: number }).kom_index;
-  const place = places.find((p) => p.trigger.at === "climb_start" && p.trigger.kom_index === komIndex) ?? null;
+  const place = places.find((p) => (p.trigger.at === "climb_start" && p.trigger.kom_index === komIndex) || (komIndex !== undefined && p.climb_indexes?.includes(komIndex) === true)) ?? null;
   const foot = place && footKm7884(place, route);
   const before = at === 1 ? 0 : triggerKm(legs[at - 1].from, route);
   if (!place || foot === null || before === null || !(foot > before)) return { legs: planWithoutOldAttack7884(legs as LegWithPlace[], "stay_sheltered"), place: null };

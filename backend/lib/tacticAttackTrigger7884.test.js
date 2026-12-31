@@ -581,3 +581,61 @@ test("D33: API'et henter stykkerne og segmenterne, saa stederne naar frem", asyn
   assert.match(selects[0], /sectors/);
   assert.match(selects[0], /segments/);
 });
+
+test("D34: en bakke, hvis fod ligger i et stykke, der ikke er et sted, er heller ikke et sted (motoren har den ikke)", () => {
+  // Stykket begynder inde i den foerste bakke, saa resten af det er skjult. Den naeste bakke begynder i den rest.
+  const raw = {
+    distance_km: 100, profile_type: "cobbles",
+    climbs: [{ name: "Foerste", category: "4", crest_km: 50, length_km: 2.1 }, { name: "Anden", category: "4", crest_km: 53, length_km: 1.5 }],
+    sectors: [{ kind: "cobbles", name: "Stenvej", start_km: 49, length_km: 4.1 }],
+    segments: [
+      { kind: "flat", from_km: 0, to_km: 47.9 }, { kind: "climb", from_km: 47.9, to_km: 50, category: "4", avg_gradient: 6, top_elevation_m: 90 },
+      { kind: "cobbles", from_km: 50, to_km: 53.1, sector_name: "Stenvej", stars: 3 }, { kind: "flat", from_km: 53.1, to_km: 100 },
+    ],
+  };
+  assert.deepEqual(keys(attackPlaces7884(raw)), ["climb:0", "finale"]);
+});
+
+test("D35: et stykke fra km 0 eller uden raekke i `sectors` er ikke et sted", () => {
+  const raw = (from, name) => ({
+    distance_km: 100, profile_type: "cobbles", climbs: [], sectors: [{ kind: "cobbles", name: "Stenvej", start_km: from, length_km: 2 }],
+    segments: [...(from > 0 ? [{ kind: "flat", from_km: 0, to_km: from }] : []), { kind: "cobbles", from_km: from, to_km: from + 2, sector_name: name, stars: 3 }, { kind: "flat", from_km: from + 2, to_km: 100 }],
+  });
+  assert.deepEqual(keys(attackPlaces7884(raw(40, "Stenvej"))), ["sector:0", "finale"]);
+  assert.deepEqual(keys(attackPlaces7884(raw(0, "Stenvej"))), ["finale"]);
+  assert.deepEqual(keys(attackPlaces7884(raw(40, "En anden vej"))), ["finale"]);
+});
+
+test("D36: underlaget er med i fingeraftrykket, og nummeret paa et stykke er et helt tal", () => {
+  const places = attackPlaces7884(COBBLES), other = structuredClone(COBBLES);
+  other.sectors[2].kind = "cobbles";
+  assert.notEqual(attackRouteFingerprint7884(places), attackRouteFingerprint7884(attackPlaces7884(other)));
+  for (const sector_index of ["0", 0.5, null]) {
+    const legs = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "sector_start", sector_index } }];
+    assert.equal(validateStagePlan7884(legs, "captain", route(COBBLES), places), "long_attack_unknown_place");
+  }
+});
+
+test("D37: flere bakker i et stykke: den laengste giver navnet, og alle kan genkendes; underlaget naevnes kun ved mindst halvdelen", () => {
+  const raw = structuredClone(COBBLES);
+  raw.climbs.splice(2, 1, { name: "Kort", category: "4", crest_km: 148.6, length_km: 0.3 }, { name: "Lang", category: "4", crest_km: 150, length_km: 0.8 });
+  const sector = attackPlacesView7884(raw).places.find((p) => p.key === "sector:2");
+  assert.equal(sector.facts.climb_name, "Lang");
+  assert.deepEqual(sector.climb_indexes, [2, 3]);
+  const half = structuredClone(COBBLES);
+  half.sectors[3] = { ...half.sectors[3], start_km: 185.6, length_km: 0.5 };
+  assert.equal("surface" in attackPlacesView7884(half).places.find((p) => p.key === "climb:3").facts, false);
+});
+
+test("D38: begynder et stykke eller en stigning praecis ved de sidste 10 km, bliver opgaven der staaende og koeres bagefter", () => {
+  const raw = {
+    distance_km: 100, profile_type: "cobbles", climbs: [], sectors: [{ kind: "cobbles", name: "Stenvej", start_km: 90, length_km: 2 }],
+    segments: [{ kind: "flat", from_km: 0, to_km: 90 }, { kind: "cobbles", from_km: 90, to_km: 92, sector_name: "Stenvej", stars: 3 }, { kind: "flat", from_km: 92, to_km: 100 }],
+  };
+  const places = attackPlaces7884(raw), attack = { task: "attack", from: { at: "sector_start", sector_index: 0 } }, last = { task: "ride_for_result", from: { at: "final_km" } };
+  const check = (legs) => validateStagePlan7884([{ task: "stay_sheltered" }, ...legs], "captain", route(raw), places);
+  assert.equal(check([attack, last]), null);
+  assert.equal(check([last, attack]), "stage_plan_not_chronological", "opgaven kommer efter angrebet, aldrig foer");
+  assert.equal(check([{ task: "attack", from: { at: "finale" } }, last]), "stage_plan_not_chronological", "angrebet paa de sidste 10 km holder til maal");
+  assert.equal(check([attack, { task: "attack", from: { at: "finale" } }]), "stage_plan_not_chronological", "et forsoeg pr. sted");
+});

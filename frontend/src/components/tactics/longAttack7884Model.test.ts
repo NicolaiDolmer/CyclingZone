@@ -89,6 +89,18 @@ test("det gamle angreb findes og fjernes; et sted er ikke et gammelt angreb", ()
   assert.equal(planWithoutOldAttack7884(BASE, "stay_sheltered"), BASE);
 });
 
+test("et gammelt angreb fra toppen af en bakke, der ligger i et stykke, flyttes til stykket", () => {
+  const from = { at: "sector_start", sector_index: 0 } as const;
+  const pave: AttackPlace7884 = { ...place("sector:0", "climb", 98, from), kind: "sector", climb_indexes: [0, 1] };
+  assert.deepEqual(attackFromFoot7884(FROM_TOP, [pave, FIN], ROUTE), { legs: [FROM_TOP[0], { task: "attack", from }, FROM_TOP[2]], place: "sector:0" });
+});
+
+test("begynder stedet præcis ved de sidste 10 km, bliver opgaven dér stående; kun angrebet på de sidste 10 km tager den", () => {
+  const same: AttackPlace7884 = { ...place("climb:2", "climb", 0, { at: "climb_start", kom_index: 2 }), foot_km: ROUTE.distance_km - 10 };
+  assert.deepEqual(planWithAttack7884(BASE, same, ROUTE), [...BASE.slice(0, 2), { task: "attack", from: same.trigger }, BASE[2]]);
+  assert.deepEqual(planWithAttack7884(BASE, FIN, ROUTE), [...BASE.slice(0, 2), { task: "attack", from: FIN.trigger }]);
+});
+
 test("stederne for én etape fra serverens svar", () => {
   assert.equal(stagePlaces7884(false, 1), null);
   assert.equal(stagePlaces7884({ 2: { fingerprint: "x", places: [B] } }, 1), null);
