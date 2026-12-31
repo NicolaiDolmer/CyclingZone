@@ -152,7 +152,7 @@ export async function startServer({ port, fault = "none" }: { port: number; faul
       }
       files(req, res, () => { res.writeHead(404); res.end(); });
     } catch (error) {
-      console.error(`prøveserver: ${req.method} ${req.url}:`, error);
+      console.error("prøveserver: %s %s:", req.method, req.url, error);
       if (!res.headersSent) res.writeHead(500);
       res.end();
     }
