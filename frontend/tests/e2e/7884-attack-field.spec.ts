@@ -809,7 +809,7 @@ const DESCENT = {
 };
 
 test("#7884: et stykke brosten eller grus er et sted med navn, underlag og længde, og angrebet bliver gemt dér", async ({ page }) => {
-  const { panel, phone, saved } = await openTactics(page, { profile: PAVED });
+  const { panel, phone, saved } = await openTactics(page, { own: false, profile: PAVED }); // som ved tænding: egne sene angreb er en anden kontakt
   const orders = await openRider(page, panel, phone, "r1");
   await opener(orders, phone).click();
   for (const [key, text] of [
@@ -823,12 +823,13 @@ test("#7884: et stykke brosten eller grus er et sted med navn, underlag og læng
   await choice(orders, "sector:1").click();
   await expect(opener(orders, phone)).toHaveAccessibleDescription(phone ? "Paddestraat, fra km 148 Meget hård" : "Paddestraat Meget hård");
   await expect(today(panel, orders, phone)).toContainText("Angriber på Paddestraat");
+  await shot(page, "brosten-valgt", phone, opener(orders, phone));
   await saveButton(panel, orders, phone).click();
   await expect.poll(() => saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan?.find((l) => l.task === "attack")?.from).toEqual({ at: "sector_start", sector_index: 1 });
 });
 
 test("#7884: begynder den sidste del på en top, siger siden toppen og afstanden, ikke 10 km", async ({ page }) => {
-  const { panel, phone, saved } = await openTactics(page, { profile: DESCENT });
+  const { panel, phone, saved } = await openTactics(page, { own: false, profile: DESCENT });
   const orders = await openRider(page, panel, phone, "r1");
   await opener(orders, phone).click();
   await expect(choice(orders, "finale")).toHaveText(/Toppen af Côte de Portet\s*19 km til mål\s*km 121/);
