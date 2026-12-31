@@ -37,7 +37,7 @@ import { buildKeyedNotification } from "./notificationKeys.js";
 // #1237 · wageBillPerSeason-input til no_outstanding_debt (scoreFinanceHealthGoal).
 import { sumRiderSalaries } from "./boardUtils.js";
 import { unlockExtraordinaryRequestForTeam as unlockExtraordinaryRequestForTeamShared } from "./boardMandateEngine.js";
-import { fetchAllRows } from "./supabasePagination.js";
+import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { boardJudgmentHold } from "./boardComeback.js";
 
 export const MID_SEASON_TITLE_PREFIX = "Mid-season check";
@@ -125,11 +125,12 @@ export async function processMidSeasonReviewCron({
   // #1237 · aktiv gæld pr. hold (batch), samme mønster som boardWeekendFinalization.js.
   // fetchAllRows: PostgREST's 1000-rækker-loft kan ellers stille miste lån på
   // store hold-populationer og undervurdere nettostillingen (CodeRabbit, PR #4779).
-  const activeLoansAll = await fetchAllRows(() => supabase
+  // #10080: holdene deles op, så opslaget ikke fejler ved ca. 400 hold.
+  const activeLoansAll = await fetchAllRowsChunkedIn(teams.map((t) => t.id), (chunk) => supabase
     .from("loans")
     .select("id, team_id, amount_remaining")
     .eq("status", "active")
-    .in("team_id", teams.map((t) => t.id))
+    .in("team_id", chunk)
     .order("id", { ascending: true }));
   const debtByTeam = new Map();
   const loanCountByTeam = new Map();

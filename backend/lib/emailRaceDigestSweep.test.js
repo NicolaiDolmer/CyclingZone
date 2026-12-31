@@ -44,9 +44,12 @@ function makeSupabase({ teamRows = [], userRows = [], emailLogRows = [], raceRes
       // -- accepter skrivningen og kassér den.
       if (table === "email_sweep_runs") return { insert: async () => ({ error: null }) };
       if (table === "users") {
+        let userIds = [];
         return {
           select() { return this; },
-          in: async (_col, ids) => ({ data: userRows.filter((u) => ids.includes(u.id)), error: null }),
+          in(_col, ids) { userIds = ids; return this; },
+          order() { return this; },
+          limit: async () => ({ data: userRows.filter((u) => userIds.includes(u.id)), error: null }),
         };
       }
       if (table === "email_log") {
