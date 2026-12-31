@@ -9,6 +9,9 @@
 // hvortil, og hvor langt der er til udbruddet. De siger aldrig, om holdet havde en ordre, eller hvorfor et hold
 // ikke koerte: alle managere kan laese dem, og de andres ordrer er skjulte (ejer 21/12).
 //
+// Paa de andre etaper, og naar et hold paa Jag jager et angreb, skriver motoren ingen haendelse. Dér staar kilometrene i
+// et regnskab uden for loggen (bookJagKm6912), saa ingen kan laese en ordre ud af det.
+//
 // REN: ingen IO, ingen rng, muterer intet input. Al uafgjorthed ender i compareIds.
 
 import type { TimelineEvent } from "../types.ts";
@@ -125,12 +128,43 @@ export function noteFrontWork6912<S extends FrontState6912>(input: {
   return { state: { ...state, span, front_chases: chases }, events };
 }
 
+/** De km af et stykke, rytterne ikke allerede koerte forrest: jager de et angreb samtidig med udbruddet, koster hver km én gang. */
+export function kmLeft6912(input: { riderIds: readonly string[]; km: number; before: FrontKmState6912; after: FrontKmState6912; events: Parameters<typeof pulledKm6912>[0] }): Map<string, number> {
+  const before = frontKmSoFar6912(input.before), after = frontKmSoFar6912(input.after, input.events);
+  return new Map(input.riderIds.map((id) => [id, Math.max(0, input.km - ((after.get(id) ?? 0) - (before.get(id) ?? 0)))]));
+}
+
 /** Kilometer forrest pr. rytter paa hele etapen, laest fra haendelserne (raceFatigue.js). Tomt uden reglerne. */
 export function pulledKm6912(events: ReadonlyArray<{ type: string; params?: Record<string, unknown> }> | null | undefined): Map<string, number> {
   const out = new Map<string, number>();
   for (const e of events ?? []) {
     if (e?.type !== "front_chase_6912" && e?.type !== "breakaway_hold_6912") continue;
     for (const [id, km] of Object.entries((e.params?.front_km ?? {}) as Record<string, number>)) out.set(id, (out.get(id) ?? 0) + km);
+  }
+  return out;
+}
+
+/**
+ * Et stykke arbejde for et hold paa managerens Jag, hvor haendelserne ikke skriver det (alt andet end bjerg, og jagten
+ * paa et angreb). `parts` er km pr. rytter fra hver del af stykket: foerst holder de udbruddet kort, saa jager de. De
+ * laegges sammen, men aldrig til flere km, end stykket er langt. Uaendret, naar ingen paa Jag koerte.
+ * Kun motorens eget regnskab (StageOutput.jag_front_km_6912): loggen siger aldrig, hvem der havde en ordre.
+ */
+export function bookJagKm6912(input: { km: FrontKm6912 | undefined; parts: ReadonlyArray<ReadonlyMap<string, number>>; maxKm: number; onJag: (riderId: string) => boolean }): FrontKm6912 | undefined {
+  const piece = new Map<string, number>();
+  for (const part of input.parts) for (const [id, km] of part) if (km > 0 && input.onJag(id)) piece.set(id, Math.min(input.maxKm, (piece.get(id) ?? 0) + km));
+  let out = input.km;
+  for (const id of [...piece.keys()].sort(compareIds)) if (piece.get(id)! > 0) out = addKm(out, id, piece.get(id)!);
+  return out;
+}
+
+type FrontKmState6912 = { breakaway_hold_6912?: FrontState6912; jag_front_km_6912?: FrontKm6912 };
+
+/** Kilometer forrest indtil nu, i regnskabet og i haendelserne, ogsaa dem der endnu er aabne. */
+function frontKmSoFar6912(state: FrontKmState6912, events: Parameters<typeof pulledKm6912>[0] = []): Map<string, number> {
+  const out = pulledKm6912(events), hold = state.breakaway_hold_6912;
+  for (const km of [state.jag_front_km_6912, hold?.span?.front_km, ...Object.values(hold?.front_chases ?? {}).map((c) => c.front_km)]) {
+    for (const [id, n] of Object.entries(km ?? {})) out.set(id, (out.get(id) ?? 0) + n);
   }
   return out;
 }

@@ -22,6 +22,7 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 | `G11` | Gradvis aldring tændt og slukket (kræver #9740) |
 | `G12` | Åbne auktioner hen over skiftet: slukket venter skiftet på dem; tændt kører det, helt igennem og stoppet halvvejs, med gradvis aldring tændt samtidig (kræver #8875) |
 | `RT` | `rider_track_8737` tændt og slukket giver samme skifte og samme løb: en flad etape, en bjergetape, en enkeltstart og et endagsløb |
+| `RS` | En etape stoppes lige efter, at resultatet er gemt, og spillet gør den færdig: midt i et etapeløb og på sidste etape (`race_stage_atomic_resume_9615`, #9615). Ingen skifter; se [Afbrudt etape](#afbrudt-etape-rs) |
 | `S1` | `G12`, `G11`, `G10`, `G5` og `G8` på én kopi |
 | `S2` | `K1`, `G6` og `G6B` på én kopi |
 | `S3` | Alle otte prøver fra `S1` og `S2` på én kopi, med auktioner hen over skiftet og gradvis aldring tændt samtidig |
@@ -147,6 +148,7 @@ Nye computerryttere får tilfældige id'er i skiftet, og id'et afgør, om de sto
 | `B14` | Afregningen en gang til ændrede noget |
 | `B15` | Mindst én rytter, der ikke var på auktion, skiftede hold, blev fri eller fik ny kontrakt, mens auktionerne blev gjort op, eller da 10-minutters-oprydningen kørte bagefter (ja eller nej, ikke hvor mange) |
 | `T14` | Hvor længe auktionerne var lukket |
+| `L11`-`L22` i forberedelsen (`S1`, `S2`, `S3`) | Hvor en holdsession fejlede, da træningen fra dagens løb blev givet. Rækkefølgen står i `PLACES` i `inner/raceday.mjs`; `L22` er et ukendt sted. `S01`-`S12` ved siden af er fejlens slags. Antallet er sessioner |
 
 ### Løb (`RT`)
 
@@ -160,6 +162,34 @@ Nye computerryttere får tilfældige id'er i skiftet, og id'et afgør, om de sto
 | `J16`, `J17` | Kontakten tændt: etaper, hvor tidslinjen er over 0,1 s langsommere at skrive pr. gang; etaper, hvor sporet ikke når mål eller ikke kan læses |
 | `M30`-`M35` | Rækker, der er anderledes med kontakten tændt: resultater, tidslinje, uheld og form, startlister og stilling, løbet selv og motorens input, øjeblikke, passager, løbsdage, træningsbelastning, karriere og omdømme. Er tallet ikke 0, køres den slukkede prøve to gange, før sporet får skylden |
 
+### Afbrudt etape (`RS`)
+
+Prøven bruger løb og intet skifte. Den har derfor sin egen klargøring (`prepares.RS` i `make-scenarios.mjs`) og kan køre på en kopi fra enhver løbsdag i sæson 7. Uret går kun frem: 1 minut fra start og 16 minutter efter hvert stop, for en død servers greb om etapen gælder i 15 minutter. Start den ikke, mens der køres løb, og ikke sent på aftenen: en etape kan ikke køres, når dens dato er ved at blive lukket.
+
+Løbet er et seniorløb med mindst tre etaper og mindst to tilbage. Et løb, produktionen selv er begyndt på, vælges først. Etapen køres først uden stop. Derefter køres den samme etape fra det samme udgangspunkt og stoppes hårdt i det øjeblik, databasen har svaret, at resultatet er gemt. Spillets egen løbsplanlægger spørges så to gange: den skal gøre etapen færdig første gang og intet gøre anden gang.
+
+| Trin | Situation |
+|---|---|
+| `J10`, `J11` | Uden stop: en etape midt i løbet; den sidste etape, hvor løbet også afsluttes |
+| `L11`-`U11`, `R11` | Midt i løbet, kontakten tændt: stoppet, kontrolleret, genoptaget, sammenlignet med `J10` |
+| `L12`-`U12` | Modprøve, kontakten slukket: tidslinjen skal mangle bagefter. Ellers kan prøven ikke se fejlen |
+| `L14`-`U14`, `R14` | Sidste etape, kontakten tændt, sammenlignet med `J11` |
+
+| Nummer | Betydning i `RS` |
+|---|---|
+| `J01` | Etapen uden stop blev ikke kørt helt færdig, eller løbet kunne ikke bringes frem til den |
+| `J02` | Efter stoppet: resultatet er ikke gemt |
+| `J03` | Efter genoptagelsen: tidslinjen mangler |
+| `J12` | Efter stoppet: markøren er ikke, som kontakten siger, eller tidslinjen var der allerede, så stoppet kom for sent |
+| `J13` | Planlæggeren gjorde ikke etapen færdig præcis én gang, markøren blev stående, eller løbets status er forkert |
+| `J16` | Løb på kopien, der allerede har en markør. Skal være 0, før kontakten tændes i produktionen |
+| `J17` | Modprøven: tidslinjen manglede ikke, eller planlæggeren tog etapen op alligevel |
+| `I10` | Beskederne til managerne er ikke præcis de samme som uden stop (en mangler, eller en er sendt to gange). "Ikke prøvet", hvis ingen fik besked |
+| `M30`-`M35` | Rækker, der er anderledes end uden stop, som i `RT` |
+| `X02` | Kontakter, spillet ikke læser, som prøven kræver: `race_stage_atomic_resume_9615`, `race_finalize_resumable_enabled` og `race_stage_timeline` |
+
+Beskeden til Discord er ikke med. Et stop andre steder i etapen og ungdomsløb er ikke prøvet her. Motorens gemte input til fejlsøgning (`race_stage_engine_inputs`) skrives ikke ved en genoptagelse og sammenlignes ikke.
+
 ### Natten i `G8`
 
 `K25` stiller ét krav til hvert hold med en manager, der var aktiv, da sæsonen sluttede. Hold, som skiftet selv parkerer, er med: de skal også have sæsonens sidste træning.
@@ -168,7 +198,7 @@ Nye computerryttere får tilfældige id'er i skiftet, og id'et afgør, om de sto
 |---|---|---|
 | `V11`, `V16` | Normal nat kl. 00.05, alle startlister er gemt | Alle hold med ryttere er helt færdige |
 | `V12`, `V20` | Hold uden ryttere efter skiftet | Hver rytter er væk, fordi kontrakten udløb, eller rytteren stoppede. Ingen træning står åben for holdet |
-| `V17` | Kl. 00.05, én division mangler startlister | Et hold venter, hvis en af dets ryttere er udtaget til et af løbene, også når holdet er rykket ud af divisionen i skiftet, eller hvis assistenten kunne have udtaget en. Alle andre er færdige, også de parkerede |
+| `V17` | Kl. 00.05, én division mangler startlister | Et hold venter, hvis en af dets ryttere er udtaget til et af løbene, også når holdet er rykket ud af divisionen i skiftet, eller hvis assistenten kunne have udtaget en. Det gælder kun ryttere, hvis belastning fra etapen ikke er bogført endnu. Alle andre er færdige, også de parkerede |
 | `V18` | Kl. 02.05, samme nat | Alle har trænet, og ingen to gange |
 | `V19` | Samme nat | Netop de hold, der ventede, skal gennemgås, og kun af den grund. Ingen andre |
 
@@ -185,5 +215,6 @@ Et tryk på "Træn nu" før kl. 17 regnes fra formen før nulstillingen, og natt
 - Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke mellem to skifter. I `RT` starter løbene fra det samme åbnede skifte, så dér sammenlignes alle. `K02`-`K04` er uden computerhold.
 - `RT` kører kun første etape af fire seniorløb, og uden beskeder til spillerne. Følger databasens ur ikke med (`U01`), er spærringerne for dagens startliste ikke prøvet.
 - Ældning, der falder om natten (tidligst 28/12), og træning samme nat er ikke prøvet sammen. Aldringens egne regler (`I12`, `I14`-`I16`) prøves kun i `G11` og `G12`.
+- `RS` prøver ét løb, to etaper og ét sted at stoppe.
 - `G8` prøver ni hold på knappen og alle hold om natten.
 - `G12` byder gennem databasen og ikke gennem knappen på siden. De ryttere, spillet pensionerer ved skiftet, er ikke på auktion i prøven. Garantisalg til banken lægges ikke til, for spillet opretter dem ikke længere; har produktionen en åben, kontrolleres betalingen.

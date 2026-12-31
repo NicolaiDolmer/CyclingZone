@@ -1258,6 +1258,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
         entryGroups: new Map(entryGroupsForPlace.map((g) => [g.id, g.rider_ids])),
         exitGroups: new Map(mergedGroups.map((g) => [g.id, g.rider_ids])),
         visibleGapSeconds: tuning.groups.mergeThresholdSeconds,
+        ...(state.finish_catch_km_6912 ? { finishCatchKm: state.finish_catch_km_6912 } : {}),
       }));
     };
 

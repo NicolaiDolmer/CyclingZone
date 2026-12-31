@@ -239,9 +239,6 @@
     "TS2339": 10,
     "TS8024": 5
   },
-  "../backend/lib/raceAutopick.js": {
-    "TS2339": 1
-  },
   "../backend/lib/raceBinding.js": {
     "TS18046": 2,
     "TS2322": 1,
@@ -1521,12 +1518,8 @@
     "TS2531": 2,
     "TS2790": 1
   },
-  "src/lib/realtimeChannelCore.js": {
-    "TS18047": 1
-  },
   "src/lib/realtimeChannelCore.test.js": {
-    "TS2322": 7,
-    "TS2339": 10,
+    "TS2339": 2,
     "TS2345": 5,
     "TS2349": 1
   },
@@ -2189,10 +2182,10 @@
   },
   "src/pages/RiderStatsPage.jsx": {
     "TS18047": 9,
-    "TS2322": 20,
-    "TS2339": 109,
-    "TS2345": 38,
-    "TS2353": 18,
+    "TS2322": 19,
+    "TS2339": 96,
+    "TS2345": 35,
+    "TS2353": 15,
     "TS2362": 2,
     "TS2363": 2,
     "TS2739": 3,
@@ -2200,8 +2193,8 @@
   },
   "src/pages/RidersPage.jsx": {
     "TS18046": 1,
-    "TS2339": 3,
-    "TS2345": 8,
+    "TS2339": 1,
+    "TS2345": 7,
     "TS2741": 1
   },
   "src/pages/RoadmapPage.jsx": {
@@ -2220,10 +2213,10 @@
   },
   "src/pages/SeasonEndPage.jsx": {
     "TS18047": 1,
-    "TS2322": 9,
-    "TS2339": 88,
-    "TS2345": 11,
-    "TS2353": 4
+    "TS2322": 4,
+    "TS2339": 15,
+    "TS2345": 5,
+    "TS2353": 3
   },
   "src/pages/SeasonExperiencePreviewPage.jsx": {
     "TS2322": 1,

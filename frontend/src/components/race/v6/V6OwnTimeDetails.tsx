@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { fetchPlayerFeatureFlags } from "../../../lib/playerFeatureFlags.js";
 import type { Cast, StoryLine } from "../stagePageV2/raceStoryModel.ts";
+import { FilmPlace } from "./V6FilmStamp.tsx";
 import type { V6OwnTimeLine } from "./v6OwnTimeReport.ts";
 
 export const FILM_OWN_TIME_6350_FLAG_KEY = "film_own_time_6350";
@@ -39,22 +40,17 @@ export function splitReasonText(line: Pick<V6OwnTimeLine<StoryLine>, "reason" | 
   return t(`detail.film.split.reason.${line.reason}`, { count: line.riderIds.length });
 }
 
-/** Det under hændelsens sætning. note: dine ryttere ("" = sætningen nævner dem allerede, null = ingen med). */
+/** Det efter hændelsens sætning. Mærket har ét sted: lige efter sætningen. note: dine ryttere ("" = sætningen nævner dem allerede, null = ingen med). */
 export default function V6OwnTimeDetails({ line, note: names, ownMark }: { line: V6OwnTimeLine<StoryLine>; note: string | null; ownMark: string }) {
   const { t } = useTranslation(["races", "raceFilm"]);
   const told = [splitReasonText(line, t), ...(line.narratives ?? []).map((n) => t("detail.film.event." + n.key, n.params))];
   const note = names && line.alone ? "" : names;
-  const mark = <span className={ownMark}>{t("stagePageV2.story.you")}</span>;
   return (
     <>
-      {note === "" && <span className="ms-1.5 inline-flex align-middle">{mark}</span>}
+      {note !== null && <span className="ms-1.5 inline-flex align-middle"><span className={ownMark}>{t("stagePageV2.story.you")}</span></span>}
+      <FilmPlace line={line} />
       {[...new Set(told)].map((message) => message && <span key={message} className="mt-1 block text-sm text-cz-2">{message}</span>)}
-      {note && (
-        <span data-own-riders className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          {mark}
-          <span className="text-xs font-semibold text-cz-1">{note}</span>
-        </span>
-      )}
+      {note && <span data-own-riders className="mt-1 block text-xs font-semibold text-cz-1">{note}</span>}
     </>
   );
 }

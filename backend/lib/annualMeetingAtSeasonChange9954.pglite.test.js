@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CHANGE, S6, S7, quietly, world } from "./__fixtures__/seasonCutoverWorld.js";
+import { AUTO_ACCEPT_THRESHOLDS, DAY_MS } from "./boardNegotiationThresholds.js";
 
 const { advanceSeasonCutover } = await import("./seasonTransition.js");
 const { processMandateAutoAcceptCron } = await import("./boardMandateAutoAccept.js");
@@ -47,6 +48,10 @@ test("#9954: the meeting opens once, after the season is open, also when the cha
   await assert.rejects(advance(cutOffAt("finalization")), /cut off/);
   const opened = await mandate();
   assert.ok(opened.proposed_at && opened.opened_notified_at);
+  // The start and the deadline follow the change's own clock, not the machine's.
+  const start = new Date(opened.proposed_at).getTime();
+  assert.ok(start > Date.parse(CHANGE) && start <= clock, `opened at ${new Date(start).toISOString()}`);
+  assert.equal(new Date(opened.auto_accept_deadline).getTime() - start, AUTO_ACCEPT_THRESHOLDS.AUTO_ACCEPT * DAY_MS);
   assert.deepEqual(await messages(), [{ season_status: "active" }]);
   const finished = async () => (await db.query("SELECT finalization_completed_at AS at FROM season_cutover_readiness WHERE to_season_id=$1", [S7])).rows[0].at;
   assert.equal(await finished(), null);

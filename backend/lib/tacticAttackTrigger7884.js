@@ -266,7 +266,8 @@ export function attackPlacesView7884(raw) {
   const places = attackPlaces7884(raw);
   return {
     fingerprint: attackRouteFingerprint7884(places),
-    places: places.map((p) => ({ key: p.key, kind: p.kind, trigger: p.trigger, label: placeLabel7884(p), facts: placeFacts7884(p, places) })),
+    // foot_km: den noejagtige fod, fladen bygger planen med. Fakta er i hele kilometer til visning.
+    places: places.map((p) => ({ key: p.key, kind: p.kind, trigger: p.trigger, label: placeLabel7884(p), facts: placeFacts7884(p, places), foot_km: p.foot_km })),
   };
 }
 

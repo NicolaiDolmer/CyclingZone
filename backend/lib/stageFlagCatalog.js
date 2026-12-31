@@ -132,9 +132,13 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "youth_squad_pages", area: "squad", label: "U23 team- og Junior team-sider" },
   // #8931: "Deltag" i ungdomsløb: tilmelding, køen hvert 5. minut og nye holds ungdomsplads. Seedet off.
   { key: "youth_join", area: "squad", label: "Deltag i ungdomsløb" },
+  // #7880: gemt startopstilling, faste og åbne pladser. Kun hent og gem på serveren endnu. Seedet off.
+  { key: "saved_lineup_7880", area: "squad", label: "Gemt startopstilling" },
   // #7824: mestertrøjer ved rytternavne. Kun visning, seedet off.
   { key: "champion_jerseys_7824", area: "squad", label: "Mestertrøjer ved rytternavne (verden, U23, kontinent, national)" },
   { key: "facilities_enabled", area: "club", label: "Faciliteter" },
+  // #5115: siden "Holdets udseende" og holdmaerker i lister. Ren visning. Seedet off; ejer-only flip.
+  { key: "team_identity_5115", area: "club", label: "Holdets udseende: logo, trøje og land" },
   // Kill-switch for job-modellen (#2244). Semantisk binaer (on/off), men den
   // GAAR gennem evaluateFlagStage, og saa hoerer den hjemme her: bliver den
   // sat til `beta`, ser beta-testere job-modellen mens spillerne ser slots —
@@ -265,6 +269,9 @@ export const STAGE_FLAGS = Object.freeze([
   // #8828: "Angrib på <sted>" i etapeplanen (langt angreb fra foden), kun s5_profiles_v3 og kun løb der ikke er startet.
   // Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (longAttack7884Flag.js). Ejer-only flip.
   { key: "long_attack_7884", area: "race-engine", label: "Taktik — Angrib på <sted>" },
+  // #7884: en rytter kan selv angribe sent i et etapeløb, og manageren kan bede ham blive i feltet. Kun s5_profiles_v3 og kun løb
+  // der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop (ownLateAttack7884Flag.js, låst til motorens del er bygget). Ejer-only flip.
+  { key: "own_late_attack_7884", area: "race-engine", label: "Løbet — ryttere, der selv angriber sent" },
   // #8737: positionssporet (race_stage_timelines.rider_track) til 2,5D-trackeren. Ren observation, aendrer aldrig
   // et resultat. Seedet off; kun "on" skriver sporet (riderTrack8737Flag.js). Ejer-only flip.
   { key: "rider_track_8737", area: "race-engine", label: "Løbsfilm — gem hver rytters position (til 2,5D-trackeren)" },

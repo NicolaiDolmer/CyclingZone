@@ -112,7 +112,7 @@ import { cancelAuctionByAdmin } from "../lib/auctionCancellation.js";
 import { deleteRiderWithCleanup } from "../lib/riderCleanupDeletion.js";
 import { fetchAllRows, fetchAllRowsChunkedIn, SUPABASE_IN_CHUNK_SIZE } from "../lib/supabasePagination.js";
 import { amountTooLargeBody, isMoneyAmountTooLarge, MAX_MONEY_AMOUNT, readMoneyAmount } from "../lib/moneyAmount.js";
-import { isTrainingHistoryFromTicksEnabled } from "../lib/trainingHistoryFromTicks6490.js"; // #6490
+import { isTrainingHistoryFromTicksEnabled, TRAINING_RUNS_FROM_TICKS_RPC } from "../lib/trainingHistoryFromTicks6490.js"; // #6490
 // #5330 — seniorlæserne af race_pool. Se backend/lib/racePoolCatalog.js.
 import {
   fetchRacePoolWithSquad,
@@ -309,6 +309,7 @@ import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR }
 import { isConfirmedClear, isConfirmedDbRejection, isRaceClearedForTeam, saveWithClearMarks } from "../lib/raceEntryClears.js"; // #9504
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
 import { createYouthSeatsRouter } from "./youthSeats.js"; // #8931
+import { createSavedLineupRouter } from "./savedLineup.ts"; // #7880
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from "../lib/trainingDateConditionFlag.js";
 import { RACE_DAY_DEVELOPMENT_FLAG_KEY } from "../lib/raceDayDevelopmentFlag.js";
@@ -319,6 +320,7 @@ import { createFirstRaceCardRouter } from "./firstRaceCard.js"; // #1140
 import { createRaceLibraryV2Router } from "../lib/raceLibraryV2Flag.js"; // #6514
 import { createPushRouter } from "./pushRoutes.ts"; // #6590
 import { createSeasonChangeRouter } from "./seasonChange.ts";
+import { createTeamIdentityRouter } from "./teamIdentityRoutes.ts"; // #5115
 import { createSpoilerShieldRouter } from "../lib/spoilerShield7859.ts"; // #7859
 import { TRAINING_MOBILE_TABLE_FLAG_KEY } from "../lib/trainingMobileTableFlag.js";
 import { TRAINING_DECISION_FLAG_KEY } from "../lib/trainingDecisionFlag.js"; // #6110 S26
@@ -345,6 +347,8 @@ import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #78
 import { breakawayHold6912OpenForRace } from "../lib/breakawayHold6912Flag.js"; // #6912
 import { helperIfCaptainDropped5574Rule } from "../lib/helperIfCaptainDropped5574Flag.js"; // #5574
 import { anyOwnRace5574, ifCaptainDropped5574Open, takeIfCaptainDropped5574 } from "../lib/ifCaptainDropped5574Api.js"; // #5574
+import { ownLateAttack7884OpenForRace } from "../lib/ownLateAttack7884Flag.js"; // #7884
+import { anyStayInBunch7884, loadOwnLateAttackStages7884, stayInBunch7884Open, takeStayInBunch7884 } from "../lib/stayInBunch7884Api.js"; // #7884
 import { captainBunchSprint9895Rule } from "../lib/captainBunchSprint9895Flag.js"; // #9895
 import { isRaceLineupLocked, isRaceLineupLockedNow, firstStageStartsFromSchedule, loadLockedRaceIds } from "../lib/raceStartLock.js";
 import { loadTeamBindingContext, findRiderBindingConflicts, mapRiderBindingDetails, resolveBindingConflictDetails, teamInRacePool, teamInRaceSquadPool, raceTimeWindow, raceBindingWindow, raceGameDaySpan, isRiderDayInvariantViolation } from "../lib/raceBinding.js";
@@ -415,6 +419,7 @@ import {
   loadForecastRetiringRiderIds,
   loadSeasonSwitchState,
 } from "../lib/seasonSwitchState.ts";
+import { staffLeavesAtSwitch } from "../lib/managerParking.js";
 import { groupCronRuns } from "../lib/cronRunCorrelation.js";
 import { getSeasonPrizePreview, paySeasonPrizesToDate } from "../lib/prizePayoutEngine.js";
 import { payRaceDaySponsorsToDate } from "../lib/sponsorRaceDayIncome.js";
@@ -508,6 +513,7 @@ import {
   loadGoalContextForBoard,
   loadSeasonEndRecentSnapshots,
   preserveExternalGoals,
+  withoutExpiredBonusGoals,
   chooseDnaForTeam,
   isWithinFirstSeasonForTeam,
   resolveBoardRequest,
@@ -584,7 +590,7 @@ import { captureException, setSentryUser } from "../lib/sentry.js";
 import { recordFirstLineupSet } from "../lib/journeyMilestones.ts"; // #9081
 import { summarizeBoardSponsorEffect } from "../lib/sponsorBoardEffect.js";
 import { computeBoardBaseModifier } from "../lib/sponsorEngine.js";
-import { upsertOwnTeamProfile } from "../lib/teamProfileEngine.js";
+import { upsertOwnTeamProfile, wasTeamProfileErrorReported } from "../lib/teamProfileEngine.js";
 import { markActionTiming } from "../lib/actionTimingMonitor8101.js"; // #8101
 import { buildSignupAttributionRow } from "../lib/signupAttribution.js";
 import { recordIdentityEvent } from "../lib/identityTelemetry.js";
@@ -662,7 +668,7 @@ import {
 } from "../lib/selectionDeadlineReminder.js";
 import { selectionSizeForRace, MIN_RACE_ENTRIES } from "../lib/raceAutopick.js";
 import { ABILITY_KEYS as RACE_SIM_ABILITY_KEYS } from "../lib/raceSimulator.js";
-import { pageReadsClient } from "../lib/pageReads8389.js"; // #8389
+import { pageReadsClient, startPageRead } from "../lib/pageReads8389.js"; // #8389
 import { readRaceNames, readSelectionRace, readWithdrawal, SELECTION_PAGE_RPCS, warmSelectionPage } from "../lib/selectionPageReads8389.js"; // #9392
 import { loadTrainingScoreRows, readActiveSeason, readTrainingAbilities, readTrainingCondition, readTrainingRiders, todaysTrainingRunsQuery, TRAINING_PAGE_RPCS, warmTrainingPage } from "../lib/trainingPageReads8389.js"; // #8389
 import { fatigueByRiderNow, fatigueByRiderForRaces, fatigueOutlookForTeam, openingFatigueMap } from "../lib/riderFatigueNow.js"; // #7801
@@ -1127,6 +1133,7 @@ router.use("/season-change", createSeasonChangeRouter({ supabase, requireAuth, i
 router.use(createRaceLibraryV2Router({ supabase, requireAuth, isViewerBetaTester, readLimiter: pageLimiter, reportError: captureException })); // #6514
 router.use("/push", createPushRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: pageLimiter, writeLimiter: marketWriteLimiter, reportError: captureException })); // #6590
 router.use("/me/spoiler-shield", createSpoilerShieldRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: pageLimiter, writeLimiter: marketWriteLimiter, reportError: captureException })); // #7859
+router.use("/teams", createTeamIdentityRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: pageLimiter, writeLimiter: marketWriteLimiter, reportError: captureException })); // #5115, foer /teams/:id
 // #4629: traeningsprogrammer (beta). Monteret HER, foer `/training/:riderId`, saa
 // "programs" aldrig matches som et rytter-id.
 // #4847: efter et "Train now"-tryk er dagens traeningsfelter laast til aftenopgoerelsen.
@@ -1153,6 +1160,7 @@ router.use("/youth-race-opt-out", createYouthRaceOptOutRouter({
   supabase, requireAuth, writeLimiter: marketWriteLimiter, readLimiter: pageLimiter, captureExceptionFn: captureException,
 }));
 router.use("/youth-seat", createYouthSeatsRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: pageLimiter, captureExceptionFn: captureException })); // #8931
+router.use("/saved-lineup", createSavedLineupRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: pageLimiter, captureExceptionFn: captureException })); // #7880
 // #6000: traeningsgrupper (beta). Ogsaa foer `/training/:riderId`.
 router.use("/training/groups", createTrainingGroupsRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter: trainingWriteLimiter, readLimiter: pageLimiter,
@@ -1209,7 +1217,8 @@ router.post("/billing/portal", requireAuth, billingLimiter, (req, res) => billin
 router.get("/billing/founder-seats", async (req, res) => {
   try {
     res.json(await getFounderSeats(supabase));
-  } catch {
+  } catch (err) {
+    captureApiRouteError(err, req);
     res.sendStatus(500);
   }
 });
@@ -1693,6 +1702,7 @@ router.get("/riders/:id/history", requireAuth, async (req, res) => {
     const events = await buildRiderHistory(supabase, req.params.id);
     res.json(events);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1746,6 +1756,7 @@ router.get("/riders/:id/interest", requireAuth, async (req, res) => {
       viewerTeamId: req.team?.id ?? null, viewerUserId: req.user?.id ?? null,
     }));
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1759,6 +1770,7 @@ router.get("/teams/:id/transfer-history", requireAuth, async (req, res) => {
     const events = await buildTeamTransferHistory(supabase, req.params.id);
     res.json(events);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1771,6 +1783,7 @@ router.get("/riders/:id/bid-timeline", requireAuth, async (req, res) => {
     const payload = await buildRiderBidTimeline(supabase, req.params.id);
     res.json(payload);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1791,6 +1804,7 @@ router.get("/riders/:id/development", requireAuth, async (req, res) => {
     });
     res.json(await withAgingFalls(supabase, req.params.id, history)); // #8531: kun fald, der er sket
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1836,6 +1850,7 @@ router.get("/riders/:id/value-trend", requireAuth, async (req, res) => {
     });
     res.json({ windows });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1912,6 +1927,7 @@ router.get("/physiology/division-benchmark", requireAuth, cached({ namespace: "p
 
     res.json({ division, sampleSize: rows.length, mean: meanPhysiology(rows) });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 }));
@@ -2690,6 +2706,7 @@ router.get("/scouting/me", requireAuth, async (req, res) => {
     // "lær dem at kende"-linjen i stedet for kig og "x of 3".
     res.json({ ...state, teamId: req.team.id, scoutSystemEnabled, ownRidersLearnOnly: boughtSwitch.on, ...(jobModel ? { jobModel } : {}) });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2833,6 +2850,7 @@ router.post("/scouting/estimates", requireAuth, pageLimiter, async (req, res) =>
     }
     res.json({ teamId: req.team.id, maxLevel: state.maxLevel, estimates });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2881,6 +2899,7 @@ router.get("/scouting/central", requireAuth, async (req, res) => {
       : [[], 0];
     res.json({ teamId: req.team.id, ...state, queueEnabled, queue, queueMax });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2929,6 +2948,7 @@ router.post("/scouting/assignments", requireAuth, marketWriteLimiter, async (req
     if (!result.ok) return res.status(409).json(result);
     res.json(result);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2973,6 +2993,7 @@ router.post("/scouting/assignments/:id/cancel", requireAuth, marketWriteLimiter,
     if (!result.ok) return res.status(404).json(result);
     res.json(result);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3031,6 +3052,7 @@ router.post("/scouting/:riderId", requireAuth, marketWriteLimiter, async (req, r
       estimate: buildScoutEstimate(rider, nextLevel, req.team.id, SCOUTING_CONFIG, currentYear, scout),
     });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3191,6 +3213,7 @@ router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
       scout: scoutMeta, generatedAt,
     });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3265,6 +3288,7 @@ router.get("/riders/:id/development-projection", requireAuth, async (req, res) =
       pastPeak: pastPeakFromAging(age, await loadPastPeakAging(supabase)), // #7947: som motoren
     });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3575,6 +3599,7 @@ router.get("/training/me", requireAuth, async (req, res) => {
         : {}),
     });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3816,6 +3841,7 @@ router.post("/training/bulk", requireAuth, trainingWriteLimiter, trainNowPlanLoc
       slots: next.slots,
     });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3861,6 +3887,7 @@ router.put("/training/week-plan", requireAuth, trainingWriteLimiter, trainNowPla
     }
     res.json({ ok: true, weekPlan: days });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3879,6 +3906,7 @@ router.delete("/training/week-plan", requireAuth, trainingWriteLimiter, trainNow
     if (delErr) throw new Error(delErr.message);
     res.json({ ok: true, weekPlan: null });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3942,6 +3970,7 @@ router.put("/training/week-plan/:riderId", requireAuth, trainingWriteLimiter, tr
     }
     res.json({ ok: true, riderId, days });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -3966,6 +3995,7 @@ router.delete("/training/week-plan/:riderId", requireAuth, trainingWriteLimiter,
     if (delErr) throw new Error(delErr.message);
     res.json({ ok: true, riderId, days: null });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -4014,6 +4044,7 @@ router.post("/training/:riderId", requireAuth, trainingWriteLimiter, trainNowPla
     const { state: next } = await loadTrainingState(req.team.id);
     res.json({ ok: true, riderId, plan: next.plans[riderId] ?? null, slots: next.slots });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -4033,6 +4064,7 @@ router.delete("/training/:riderId", requireAuth, trainingWriteLimiter, trainNowP
     const { state: next } = await loadTrainingState(req.team.id);
     res.json({ ok: true, riderId, plan: null, slots: next.slots });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -4112,11 +4144,11 @@ async function lockGuardForWrite(plan, nowOrd) {
 // Returnerer { divisionId, pending }. divisionId=null betyder "intet løb i denne
 // sæson er holdets" (fx et hold der ikke eksisterede i en afsluttet sæson) —
 // ærligere end at låne den nuværende division og markere de forkerte løb.
-async function resolveTeamDivisionForSeason({ teamId, season, currentDivisionId }) {
+async function resolveTeamDivisionForSeason({ teamId, season, currentDivisionId, db = supabase }) {
   if (!teamDivisionKnownForSeason(season?.status)) return { divisionId: null, pending: true };
   if (season?.status === "active") return { divisionId: currentDivisionId ?? null, pending: false };
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("season_standings").select("league_division_id")
     .eq("season_id", season.id).eq("team_id", teamId).maybeSingle();
   if (error) throw new Error(`season_standings (planner division): ${error.message}`);
@@ -4125,9 +4157,9 @@ async function resolveTeamDivisionForSeason({ teamId, season, currentDivisionId 
 
 // #8419: sæsonmatrixens pulje. En tidligere sæson følger divisionen dengang, som kalenderen (#6875).
 // En kommende sæson viser fortsat løbene i den nuværende division, som siden selv kalder "forventet".
-async function resolveSeasonMatrixPoolId({ team, season }) {
+async function resolveSeasonMatrixPoolId({ team, season, db = supabase }) {
   const currentDivisionId = team?.league_division_id ?? null;
-  const { divisionId, pending } = await resolveTeamDivisionForSeason({ teamId: team.id, season, currentDivisionId });
+  const { divisionId, pending } = await resolveTeamDivisionForSeason({ teamId: team.id, season, currentDivisionId, db });
   return pending ? currentDivisionId : divisionId;
 }
 
@@ -4175,8 +4207,8 @@ async function suggestedBlockForRace(targetRaceId) {
 
 // #3018: status + start_date hentes med, så kalderen kan afgøre om holdets
 // division overhovedet er afgjort for sæsonen (teamDivisionKnownForSeason).
-async function activePeakSeason() {
-  const { data } = await supabase
+async function activePeakSeason(db = supabase) {
+  const { data } = await db
     .from("seasons").select("id, number, status, start_date").eq("status", "active").maybeSingle();
   return data ?? null;
 }
@@ -4188,15 +4220,15 @@ async function activePeakSeason() {
 // spiller-vendte nummer (uanset status — 'upcoming' inkl., så S2's kalender kan
 // ses/planlægges FØR den starter, jf. #2449). Uden parameteren er adfærden
 // UÆNDRET (aktiv sæson), så gamle klienter/tests ikke brydes.
-async function resolvePlannerSeason(seasonNumberRaw) {
+async function resolvePlannerSeason(seasonNumberRaw, db = supabase) {
   const n = Number(seasonNumberRaw);
   if (Number.isFinite(n) && n >= 0) {
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("seasons").select("id, number, status, start_date").eq("number", n).maybeSingle();
     if (error) throw new Error(`seasons (by number): ${error.message}`);
     return data ?? null;
   }
-  return activePeakSeason();
+  return activePeakSeason(db);
 }
 
 // ── Assistent-forslag (#2455) + payback/belastning (#3102 PR 2) ──────────────
@@ -4208,7 +4240,7 @@ async function resolvePlannerSeason(seasonNumberRaw) {
 // manager der lader auto-fill styre programmet fik ingen advarsel). Derfor
 // hentes begge sæt i ét opslag: `manual` (forslags-diskriminatoren) og `all`
 // (payback + sæson-belastning, #2772).
-async function loadRegisteredRaceIds(riderIds, raceIds) {
+async function loadRegisteredRaceIds(riderIds, raceIds, db = supabase) {
   const empty = () => ({ manual: new Map(), all: new Map() });
   if (!riderIds.length || !raceIds.length) return empty();
   // #2516: én samlet .in("race_id", allRaceIds) med hele sæsonens 423 løb gav en
@@ -4226,7 +4258,7 @@ async function loadRegisteredRaceIds(riderIds, raceIds) {
   };
   for (let i = 0; i < raceIds.length; i += ID_CHUNK) {
     const chunk = raceIds.slice(i, i + ID_CHUNK);
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("race_entries")
       .select("race_id, rider_id, is_auto_filled")
       .in("rider_id", riderIds)
@@ -4246,9 +4278,9 @@ async function loadRegisteredRaceIds(riderIds, raceIds) {
 // anvender manuelt post-merge (feedback_migrations_never_auto_apply_via_mcp)
 // — indtil da svarer Postgres 42703 (ukendt kolonne), og vi behandler det som
 // "intet er nulstillet endnu" i stedet for en hård fejl.
-async function loadPeakSuggestionDismissals(riderIds, seasonId) {
+async function loadPeakSuggestionDismissals(riderIds, seasonId, db = supabase) {
   if (!riderIds.length) return new Set();
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("riders")
     .select("id, peak_suggestions_dismissed_season_id")
     .in("id", riderIds);
@@ -4267,8 +4299,8 @@ async function loadPeakSuggestionDismissals(riderIds, seasonId) {
 // flag 'on' → alle; flag 'beta' → kun beta-testere/admins (ejeren) — så Planneren
 // kan previewes med ÆGTE data FØR den flippes 'on' for alle; off/fravær → ingen.
 // Uden dette kunne ejeren kun se featuren via den lokale mock, ikke sit rigtige hold.
-async function peakPlannerEnabledFor(req) {
-  return isPeakPlannerEnabled(supabase, { isBetaTester: await isViewerBetaTester(req) });
+async function peakPlannerEnabledFor(req, db = supabase) {
+  return isPeakPlannerEnabled(db, { isBetaTester: await isViewerBetaTester(req, { db }) });
 }
 
 // GET /api/peak-plans — holdets peak-planer for EGNE ryttere i sæsonen.
@@ -4629,9 +4661,14 @@ router.post("/peak-plans/dismiss-suggestions", requireAuth, marketWriteLimiter, 
 router.get("/peak-plans/board", requireAuth, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   try {
-    if (!(await peakPlannerEnabledFor(req))) return res.json({ enabled: false });
+    const db = pageReadsClient(supabase, {
+      page: "planning-peaks", batchConfig: false, rpcs: [TRAINING_RUNS_FROM_TICKS_RPC],
+    });
+    if (!(await peakPlannerEnabledFor(req, db))) return res.json({ enabled: false });
     // #2518: ?season_number= vælger S1/S2/... — default aktiv sæson (uændret).
-    const season = await resolvePlannerSeason(req.query?.season_number);
+    const availableSeasonsRead = startPageRead(() => db
+      .from("seasons").select("id, number, status").gt("number", 0).order("number", { ascending: true }));
+    const season = await resolvePlannerSeason(req.query?.season_number, db);
     const today = copenhagenDateString(new Date());
     const leadup = RACE_V3_TUNING.PEAK_LEADUP_DAYS;
     // #2518: sæson-vælgeren i UI'et bygges fra denne liste (alle oprettede
@@ -4644,8 +4681,7 @@ router.get("/peak-plans/board", requireAuth, async (req, res) => {
     // sæson-vælgeren HELT (kun rendret ved length > 1) uden en eneste Sentry-
     // linje. Symptomet ville være ikke-til-at-skelne fra "planneren er låst til
     // den aktive sæson" (tre testere, 25/7).
-    const { data: allSeasonsRows, error: seasonsErr } = await supabase
-      .from("seasons").select("id, number, status").gt("number", 0).order("number", { ascending: true });
+    const { data: allSeasonsRows, error: seasonsErr } = await availableSeasonsRead;
     if (seasonsErr) throw new Error(`seasons (available list): ${seasonsErr.message}`);
     const availableSeasons = (allSeasonsRows || []).map((s) => ({ id: s.id, number: s.number, status: s.status }));
     if (!season) return res.json({ enabled: true, season: null, availableSeasons, maxPerRider: MAX_PEAK_PLANS_PER_SEASON, today, leadupDays: leadup, riders: [], races: [] });
@@ -4654,35 +4690,63 @@ router.get("/peak-plans/board", requireAuth, async (req, res) => {
     // sæson → ukendt (afgøres ved sæsonskiftet); aktiv → holdets nuværende;
     // afsluttet → den det faktisk kørte i (season_standings). Samme resolver som
     // skrive-stien, så det man kan se og det man kan skrive er samme kalender.
-    const { divisionId: seasonDivisionId, pending: divisionPending } = await resolveTeamDivisionForSeason({
-      teamId: req.team.id, season, currentDivisionId: req.team.league_division_id ?? null,
-    });
-    const divisionSettled = !divisionPending;
-
-    const nowOrd = peakNowOrdinal();
+    const divisionRead = startPageRead(() => resolveTeamDivisionForSeason({
+      teamId: req.team.id, season, currentDivisionId: req.team.league_division_id ?? null, db,
+    }));
 
     // ── Holdets ryttere + evner + condition + peaks ───────────────────────────
     // birthdate: kun til assistent-forslagets alders-modulering (#2455) —
     // ALDRIG eksponeret i ridersOut (samme skjul som resten af rytter-fladen).
-    const { data: riders, error: ridErr } = await supabase
+    const ridersRead = startPageRead(() => db
       .from("riders")
       .select("id, firstname, lastname, nationality_code, primary_type, secondary_type, is_academy, squad, birthdate")
       .eq("team_id", req.team.id)
-      .eq("is_retired", false);
+      .eq("is_retired", false));
+    const { divisionId: seasonDivisionId, pending: divisionPending } = await divisionRead;
+    const divisionSettled = !divisionPending;
+    const nowOrd = peakNowOrdinal();
+    const { data: riders, error: ridErr } = await ridersRead;
     if (ridErr) throw new Error(`riders (planner board): ${ridErr.message}`);
     const riderIds = (riders || []).map((r) => r.id);
     if (!riderIds.length) {
       return res.json({ enabled: true, season, availableSeasons, divisionPending: !divisionSettled, maxPerRider: MAX_PEAK_PLANS_PER_SEASON, today, leadupDays: leadup, riders: [], races: [] });
     }
 
+    // #5517: kalenderen og rivalernes formtoppe afhænger af sæsonen, ikke af holdets form.
+    const calendarRacesRead = startPageRead(async () => {
+      const [racesRes, divisionsRes] = await Promise.all([
+        withSeniorSquadScope((senior) => senior(db.from("races")
+          .select("id, name, race_type, race_class, stages, status, stages_completed, league_division_id, game_day_start, engine_rules_revision"))
+          .eq("season_id", season.id)),
+        withSeniorSquadScope((senior) => senior(db.from("league_divisions").select("id, tier, pool_index, label")).order("tier").order("pool_index")),
+      ]);
+      if (racesRes.error) throw new Error(`races (planner board): ${racesRes.error.message}`);
+      if (divisionsRes.error) throw new Error(`league_divisions (planner board): ${divisionsRes.error.message}`);
+      const raceList = racesRes.data || [];
+      return { raceList, allRaceIds: raceList.map((r) => r.id), divisions: divisionsRes.data || [] };
+    });
+    const calendarStagesRead = startPageRead(async () => {
+      const { allRaceIds } = await calendarRacesRead;
+      return Promise.all([
+        fetchAllScheduleRowsWithGameDay(db, allRaceIds),
+        fetchAllStageProfiles(db, allRaceIds, ROUTE_MATCH_STAGE_COLUMNS), // #6207
+      ]);
+    });
+    const rivalsRead = startPageRead(() => db.from("rider_peak_plans")
+      .select("target_race_id, rider:rider_id(team_id)").eq("season_id", season.id));
+    const registeredRead = startPageRead(async () => {
+      const { allRaceIds } = await calendarRacesRead;
+      return loadRegisteredRaceIds(riderIds, allRaceIds, db);
+    });
+
     // #5321: planlæggeren VISER en rating og skal derfor have hele evne-rækken,
     // ikke kun de evner løbsmotoren bruger. Motoren og visningen deler
     // udtrækket; de bruger hver sin projektion af det (se nedenfor).
     const abilityCols = ["rider_id", ...new Set([...RACE_SIM_ABILITY_KEYS, ...REGISTRY_ABILITY_KEYS])].join(", ");
     const [abilitiesRes, condRes, plansRes] = await Promise.all([
-      supabase.from("rider_derived_abilities").select(abilityCols).in("rider_id", riderIds),
-      supabase.from("rider_condition").select("rider_id, form, fatigue, injured_until").in("rider_id", riderIds),
-      supabase.from("rider_peak_plans")
+      db.from("rider_derived_abilities").select(abilityCols).in("rider_id", riderIds),
+      db.from("rider_condition").select("rider_id, form, fatigue, injured_until").in("rider_id", riderIds),
+      db.from("rider_peak_plans")
         .select("id, rider_id, season_id, target_race_id, window_start, window_end, locked_at, created_at")
         .eq("season_id", season.id).in("rider_id", riderIds),
     ]);
@@ -4702,19 +4766,24 @@ router.get("/peak-plans/board", requireAuth, async (req, res) => {
       ratingRowByRider.set(row.rider_id, row);
     }
     const condByRider = new Map((condRes.data || []).map((c) => [c.rider_id, c]));
-    const fatigueNowByRider = await fatigueByRiderNow({ supabase, conditions: condRes.data, teamId: req.team.id }); // #7801
+    // Send recovery som tal, så fatigueByRiderNow bevarer sit fallback for null.
+    const recoveryByRider = new Map((abilitiesRes.data || []).map((row) => [row.rider_id, row.recovery]));
+    const fatigueRead = startPageRead(() => fatigueByRiderNow({
+      supabase: db, conditions: condRes.data, abilityByRider: recoveryByRider, teamId: req.team.id,
+    })); // #7801
 
     // Trænings-kvalitets-prognose pr. peak-vindue: samme kobling motoren bruger.
     // loadPeakPlans → ordinaler; resolvePeakTrainingQualities muterer vinduerne
     // in-place med .trainingQuality ud fra de fire optakts-signaler (spec §2).
-    const peakPlansByRider = await loadPeakPlans({ supabase, seasonId: season.id, riderIds });
-    if (peakPlansByRider.size) {
-      await resolvePeakTrainingQualities({
-        supabase,
-        entrants: riderIds.map((id) => ({ rider_id: id, team_id: req.team.id })),
-        peakPlansByRider,
-      });
-    }
+    const peakPlansByRider = await loadPeakPlans({ supabase: db, seasonId: season.id, riderIds, rows: plansRes.data || [] });
+    const qualityRead = startPageRead(() => resolvePeakTrainingQualities({
+      supabase: db,
+      entrants: riderIds.map((id) => ({ rider_id: id, team_id: req.team.id })),
+      peakPlansByRider,
+      loadRiderConditions: ({ riderIds: ids }) => new Map(ids.map((id) => [id, condByRider.get(id)])),
+    }));
+    const fatigueNowByRider = await fatigueRead;
+    await qualityRead;
     const tqByRiderRace = new Map();
     for (const [rid, windows] of peakPlansByRider) {
       for (const w of windows) {
@@ -4723,26 +4792,10 @@ router.get("/peak-plans/board", requireAuth, async (req, res) => {
     }
 
     const targetRaceIds = [...new Set((plansRes.data || []).map((p) => p.target_race_id).filter(Boolean))];
-    const demandForTargets = await loadTargetRaceDemands({ supabase, raceIds: targetRaceIds });
+    const demandForTargets = await loadTargetRaceDemands({ supabase: db, raceIds: targetRaceIds });
 
-    // ── Sæson-kalender (genbrug buildCalendarModel) + fulde etape-profiler ─────
-    // #5517: seniorkalenderen — ungdomspuljer og ungdomsløb holdes ude (squads.withSeniorSquadScope).
-    const [racesRes, divisionsRes] = await Promise.all([
-      withSeniorSquadScope((senior) => senior(supabase.from("races")
-        .select("id, name, race_type, race_class, stages, status, stages_completed, league_division_id, game_day_start, engine_rules_revision"))
-        .eq("season_id", season.id)),
-      withSeniorSquadScope((senior) => senior(supabase.from("league_divisions").select("id, tier, pool_index, label")).order("tier").order("pool_index")),
-    ]);
-    if (racesRes.error) throw new Error(`races (planner board): ${racesRes.error.message}`);
-    if (divisionsRes.error) throw new Error(`league_divisions (planner board): ${divisionsRes.error.message}`);
-    const raceList = racesRes.data || [];
-    const allRaceIds = raceList.map((r) => r.id);
-
-    const [scheduleRows, fullProfiles] = await Promise.all([
-      fetchAllScheduleRowsWithGameDay(supabase, allRaceIds),
-      // #6207: rute-match-kolonnerne (motorens rute) — demandVector nedenfor er motorens løbsvektor.
-      fetchAllStageProfiles(supabase, allRaceIds, ROUTE_MATCH_STAGE_COLUMNS),
-    ]);
+    const { raceList, divisions } = await calendarRacesRead;
+    const [scheduleRows, fullProfiles] = await calendarStagesRead;
     // #4245: løbsdage pr. løb = distinkte game_day. Afledt af de allerede hentede
     // scheduleRows, intet ekstra DB-kald. Går med i racesOut nedenfor, så
     // formplanens belastnings-chip læser samme tal som Race Hub'ens — SAMME
@@ -4757,7 +4810,7 @@ router.get("/peak-plans/board", requireAuth, async (req, res) => {
       races: raceList,
       scheduleRows,
       profileRows: fullProfiles.map((r) => ({ race_id: r.race_id, stage_number: r.stage_number, profile_type: r.profile_type })),
-      divisions: divisionsRes.data || [],
+      divisions,
       // #3018: den sæson-opløste division, ikke holdets nuværende. null → intet
       // løb markeres isMine, i stedet for at markere den GAMLE divisions løb som
       // "mine" i en kommende sæson (thelamba 26/7: "planlæggeren viser Division
@@ -4782,10 +4835,7 @@ router.get("/peak-plans/board", requireAuth, async (req, res) => {
 
     // Rival-neutralisering: alle sæsonens peak-planer m. holds-tilhør → distinkte
     // rival-hold pr. løb (service_role ser alle holds planer).
-    const { data: allSeasonPlans, error: rpErr } = await supabase
-      .from("rider_peak_plans")
-      .select("target_race_id, rider:rider_id(team_id)")
-      .eq("season_id", season.id);
+    const { data: allSeasonPlans, error: rpErr } = await rivalsRead;
     if (rpErr) throw new Error(`rider_peak_plans (rivals): ${rpErr.message}`);
     const rivalCounts = countRivalPeaks(
       (allSeasonPlans || []).map((p) => ({ target_race_id: p.target_race_id, team_id: p.rider?.team_id ?? null })),
@@ -4923,7 +4973,7 @@ router.get("/peak-plans/board", requireAuth, async (req, res) => {
     // for en rytter der allerede har begge sine peaks sat. Samme ét-hold-scopede
     // query som før, bare med hele rider-listen. #3102 PR 2: `manual` driver
     // forslagene (uændret diskriminator), `all` driver payback + belastning.
-    const { manual: registeredByRider, all: allEntriesByRider } = await loadRegisteredRaceIds(riderIds, allRaceIds);
+    const { manual: registeredByRider, all: allEntriesByRider } = await registeredRead;
 
     // #3102 PR 2 (hul 2 + #2772): rytterens fulde løbsprogram (alle entries, auto
     // som manuelle) eksponeres pr. rytter, så klienten kan (a) vise payback-
@@ -4940,7 +4990,7 @@ router.get("/peak-plans/board", requireAuth, async (req, res) => {
     );
     if (suggestRiderIdSet.size) {
       const suggestRiderIds = [...suggestRiderIdSet];
-      const dismissedSet = await loadPeakSuggestionDismissals(suggestRiderIds, season.id);
+      const dismissedSet = await loadPeakSuggestionDismissals(suggestRiderIds, season.id, db);
       const riderById = new Map((riders || []).map((r) => [r.id, r]));
 
       for (const rd of ridersOut) {
@@ -5064,7 +5114,7 @@ router.get("/peak-plans/board", requireAuth, async (req, res) => {
       // stedet for et tomt bræt (mine-filteret ville ellers matche nul løb).
       divisionPending: !divisionSettled,
       // #5841: samme "forventet"-division som kalenderen (holdets nuværende), kun mens divisionen er uafgjort.
-      expectedDivision: divisionPending ? (divisionsRes.data || []).find((d) => d.id === req.team.league_division_id)?.tier ?? null : null,
+      expectedDivision: divisionPending ? divisions.find((d) => d.id === req.team.league_division_id)?.tier ?? null : null,
       maxPerRider: MAX_PEAK_PLANS_PER_SEASON,
       today,
       leadupDays: leadup,
@@ -5524,38 +5574,63 @@ async function fetchTeamRaceEntriesWithRider(supabase, teamId, raceIds) {
 router.get("/races/selection/season", requireAuth, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   try {
-    const isBetaTester = await isViewerBetaTester(req);
-    const enabled = await isRaceEngineV2Enabled(supabase, { isBetaTester });
+    const db = pageReadsClient(supabase, { page: "planning-season", batchConfig: false });
+    const isBetaTester = await isViewerBetaTester(req, { db });
+    const enabled = await isRaceEngineV2Enabled(db, { isBetaTester });
     if (!enabled) return res.json({ enabled: false });
 
     const seasonNumberRaw = req.query?.season_number;
     const seasonNumber = Number(seasonNumberRaw);
     const wantsExplicitSeason =
       Number.isFinite(seasonNumber) && seasonNumberRaw !== undefined && seasonNumberRaw !== "";
-    const seasonQuery = supabase.from("seasons").select("id, number, status");
+    const seasonQuery = db.from("seasons").select("id, number, status");
     const [{ data: season, error: seasonErr }, { data: activeSeasonRow, error: activeErr }] = await Promise.all([
       wantsExplicitSeason ? seasonQuery.eq("number", seasonNumber).maybeSingle() : seasonQuery.eq("status", "active").maybeSingle(),
-      supabase.from("seasons").select("number").eq("status", "active").maybeSingle(),
+      wantsExplicitSeason ? db.from("seasons").select("number").eq("status", "active").maybeSingle() : { data: null, error: null },
     ]);
     if (seasonErr) throw new Error(`seasons (selection/season): ${seasonErr.message}`);
     if (activeErr) throw new Error(`seasons (active check, selection/season): ${activeErr.message}`);
     if (!season) {
       return res.json({ enabled: true, season: null, ownPoolId: req.team.league_division_id ?? null, readOnly: false, races: [], riders: [], entries: [], withdrawnRaceIds: [], dayDates: [] });
     }
-    const ownPoolId = await resolveSeasonMatrixPoolId({ team: req.team, season });
+    const poolRead = startPageRead(() => resolveSeasonMatrixPoolId({ team: req.team, season, db }));
     const readOnly = activeSeasonRow != null && season.number !== activeSeasonRow.number;
 
     // #5517: seniorløbene (squads.withSeniorSquadScope).
-    const { data: raceRows, error: racesErr } = await withSeniorSquadScope((senior) => senior(supabase
-      .from("races")
-      .select("id, name, race_type, race_class, stages, status, stages_completed, league_division_id, engine_rules_revision"))
-      .eq("season_id", season.id));
-    if (racesErr) throw new Error(`races (selection/season): ${racesErr.message}`);
-    const allRaceIds = (raceRows || []).map((r) => r.id);
-
-    // ALLE puljers schedule (som kalenderen) — kun sådan kan en hviledag i egen pulje
-    // få en dato, når det er en ANDEN puljes løb der kører netop den game_day.
-    const scheduleRows = await fetchAllScheduleRowsWithGameDay(supabase, allRaceIds);
+    const raceRead = startPageRead(async () => {
+      const { data, error } = await withSeniorSquadScope((senior) => senior(db
+        .from("races")
+        .select("id, name, race_type, race_class, stages, status, stages_completed, league_division_id, engine_rules_revision"))
+        .eq("season_id", season.id));
+      if (error) throw new Error(`races (selection/season): ${error.message}`);
+      return data || [];
+    });
+    // ALLE puljers schedule: en anden puljes løb kan datere en hviledag i egen pulje.
+    const scheduleRead = startPageRead(async () => {
+      const allRaceIds = (await raceRead).map((r) => r.id);
+      return fetchAllScheduleRowsWithGameDay(db, allRaceIds);
+    });
+    // #4119: matrixen viser også solgte ryttere med parkeret holdskifte.
+    // pagination-safe: ét holds ryttere, langt under PostgRESTs rækkeloft.
+    const rosterRead = startPageRead(async () => {
+      const { data, error } = await applyRosterVisibilityFilter(
+        db.from("riders").select("id, firstname, lastname, primary_type, secondary_type, pending_team_id").eq("team_id", req.team.id)
+      );
+      if (error) throw new Error(`riders (selection/season): ${error.message}`);
+      return data || [];
+    });
+    const riderDetailsRead = startPageRead(async () => {
+      const riderIds = (await rosterRead).map((r) => r.id);
+      if (!riderIds.length) return [{ data: [] }, { data: [] }];
+      const abilityCols = ["rider_id", ...RACE_SIM_ABILITY_KEYS].join(", ");
+      return Promise.all([
+        db.from("rider_derived_abilities").select(abilityCols).in("rider_id", riderIds),
+        db.from("rider_condition").select("rider_id, injured_until").in("rider_id", riderIds),
+      ]);
+    });
+    const ownPoolId = await poolRead;
+    const raceRows = await raceRead;
+    const scheduleRows = await scheduleRead;
     const dayDateMap = buildGameDayDateMap(scheduleRows);
     const scheduleByRace = new Map();
     for (const row of scheduleRows) {
@@ -5563,7 +5638,7 @@ router.get("/races/selection/season", requireAuth, async (req, res) => {
       scheduleByRace.get(row.race_id).push(row);
     }
 
-    const ownRaceRows = (raceRows || []).filter((r) => ownPoolId != null && r.league_division_id === ownPoolId);
+    const ownRaceRows = raceRows.filter((r) => ownPoolId != null && r.league_division_id === ownPoolId);
     const races = [];
     for (const race of ownRaceRows) {
       const rows = scheduleByRace.get(race.id) || [];
@@ -5591,30 +5666,25 @@ router.get("/races/selection/season", requireAuth, async (req, res) => {
     races.sort((a, b) => a.gameDayStart - b.gameDayStart || a.name.localeCompare(b.name));
     const ownRaceIds = races.map((r) => r.id);
 
-    // Roster + evner (samme kilder som getSelectionContext, raceSelection.js) +
-    // rute-match-demand pr. løb (aggregateDemandVector — delt med peak-plans/board).
-    // pagination-safe: ét holds ryttere er maks ~30 (samme grænse som getSelectionContext
-    // dokumenterer), langt under PostgREST's 1000-rækkers cap.
-    // #4119: synligheds-filteret — sæson-matrixen VISER truppen, den udtager ikke.
-    // En solgt rytter med parkeret holdskifte skal blive stående (markeret udgående),
-    // ikke forsvinde mens han stadig kører løbet færdigt for dette hold.
-    const { data: teamRidersRaw, error: ridersErr } = await applyRosterVisibilityFilter(
-      supabase.from("riders").select("id, firstname, lastname, primary_type, secondary_type, pending_team_id").eq("team_id", req.team.id)
-    );
-    if (ridersErr) throw new Error(`riders (selection/season): ${ridersErr.message}`);
-    const teamRiders = teamRidersRaw || [];
+    const entriesRead = startPageRead(() => fetchTeamRaceEntriesWithRider(db, req.team.id, ownRaceIds));
+    const withdrawalsRead = startPageRead(() => loadWithdrawnRaceIdsForTeam({
+      supabase: db, teamId: req.team.id, raceIds: ownRaceIds,
+    }));
+    const teamRiders = await rosterRead;
     const riderIds = teamRiders.map((r) => r.id);
-    const abilityCols = ["rider_id", ...RACE_SIM_ABILITY_KEYS].join(", ");
-    const [abilitiesRes, conditionRes, profileRows] = await Promise.all([
-      riderIds.length ? supabase.from("rider_derived_abilities").select(abilityCols).in("rider_id", riderIds) : Promise.resolve({ data: [] }),
-      riderIds.length ? supabase.from("rider_condition").select("rider_id, injured_until").in("rider_id", riderIds) : Promise.resolve({ data: [] }),
-      fetchAllStageProfiles(supabase, ownRaceIds, ROUTE_MATCH_STAGE_COLUMNS), // #6207
+    const [[abilitiesRes, conditionRes], profileRows] = await Promise.all([
+      riderDetailsRead, fetchAllStageProfiles(db, ownRaceIds, ROUTE_MATCH_STAGE_COLUMNS), // #6207
     ]);
     if (abilitiesRes.error) throw new Error(`rider_derived_abilities (selection/season): ${abilitiesRes.error.message}`);
     if (conditionRes.error) throw new Error(`rider_condition (selection/season): ${conditionRes.error.message}`);
     const abilityByRider = new Map((abilitiesRes.data || []).map((a) => [a.rider_id, a]));
     const conditionByRider = new Map((conditionRes.data || []).map((c) => [c.rider_id, c]));
     const todayStr = copenhagenDateString();
+    const lockableRaceIds = readOnly || !riderIds.length ? [] : ownRaceIds.filter((id) =>
+      raceStageDates(scheduleByRace.get(id)).some((date) => date >= todayStr));
+    const trainNowLocksRead = startPageRead(() => loadTrainNowLocksForRaces({
+      supabase: db, raceIds: lockableRaceIds, riderIds, teamId: req.team.id, withRejoin: true,
+    }));
 
     const profByRace = new Map();
     for (const row of profileRows) {
@@ -5643,34 +5713,34 @@ router.get("/races/selection/season", requireAuth, async (req, res) => {
       };
     });
 
-    const entries = await fetchTeamRaceEntriesWithRider(supabase, req.team.id, ownRaceIds);
+    const entries = await entriesRead;
     // #5301: matrixen SKAL kende holdets afmeldinger. Entries bevares bevidst ved
     // afmelding (#4306), så uden denne liste udleder matrixen "deltager" af entries
     // alene — og conflictingEntryForRace (seasonMatrix.js) låser så rytterne ude af
     // overlappende løb de faktisk MÅ køre, mens Race Hub-tavlen tillader netop det
     // træk. To flader kan ikke svare forskelligt på samme spørgsmål; entries sendes
     // stadig med, så kolonnen kan VISE den bevarede opstilling som afmeldt.
-    const withdrawnRaceIds = await loadWithdrawnRaceIdsForTeam({
-      supabase, teamId: req.team.id, raceIds: ownRaceIds,
-    });
+    const withdrawnRaceIds = await withdrawalsRead;
     // #6740: løb hvor holdet blev fjernet ved start (did_not_start-afmelding). De står
     // også i withdrawnRaceIds (rytterne binder ikke), men matrixen viser "Did not start".
-    const didNotStartRaceIds = [];
-    if (withdrawnRaceIds.size) {
-      const { data: dnsRows, error: dnsErr } = await supabase.from("race_withdrawals")
+    const didNotStartRead = startPageRead(async () => {
+      if (!withdrawnRaceIds.size) return [];
+      const { data: dnsRows, error: dnsErr } = await db.from("race_withdrawals")
         .select("race_id").eq("team_id", req.team.id).eq("withdrawn_reason", DID_NOT_START_REASON)
         // pagination-safe: ét holds afmeldinger i egne løb (få pr. sæson).
         .in("race_id", [...withdrawnRaceIds]);
       if (dnsErr) throw new Error(`race_withdrawals (did not start): ${dnsErr.message}`);
-      for (const row of dnsRows ?? []) didNotStartRaceIds.push(row.race_id);
-    }
+      return (dnsRows ?? []).map((row) => row.race_id);
+    });
     // #8419: loeb koert, foer did_not_start blev registreret, afgoeres af det faktiske startfelt.
-    const unregistered = await seasonDidNotStartIds({
+    const unregisteredRead = startPageRead(() => seasonDidNotStartIds({
       races, entries, withdrawnIds: withdrawnRaceIds, pastSeason: readOnly, teamCreatedAt: req.team.created_at,
       startOf: (raceId) => scheduleByRace.get(raceId)?.find((r) => r.stage_number === 1)?.scheduled_at,
-      loadInField: (raceIds) => loadTeamsInStartedField({ supabase, raceIds, teamId: req.team.id }),
+      loadInField: (raceIds) => loadTeamsInStartedField({ supabase: db, raceIds, teamId: req.team.id }),
       onError: captureException,
-    });
+    }));
+    const didNotStartRaceIds = await didNotStartRead;
+    const unregistered = await unregisteredRead;
     for (const raceId of unregistered) {
       withdrawnRaceIds.add(raceId);
       didNotStartRaceIds.push(raceId);
@@ -5680,15 +5750,10 @@ router.get("/races/selection/season", requireAuth, async (req, res) => {
     // (samme regel som udtagelsespanelet, #6139). Kun loeb der endnu har en etape
     // i dag eller senere, og aldrig i en anden saesons read-only-visning.
     const trainNowLockByRace = {};
-    const lockableRaceIds = readOnly || !riderIds.length ? [] : ownRaceIds.filter((id) =>
-      raceStageDates(scheduleByRace.get(id)).some((date) => date >= todayStr));
-    if (lockableRaceIds.length) {
-      const locks = await loadTrainNowLocksForRaces({ supabase, raceIds: lockableRaceIds, riderIds, teamId: req.team.id, withRejoin: true });
-      for (const [raceId, lock] of locks) {
-        // #9499: samme undtagelse som udtagelsen (en mistet plads kan tages igen).
-        const lockedIds = lockedRidersForSelection({ lock, enteredRiderIds: entries.filter((e) => e.race_id === raceId).map((e) => e.rider_id) });
-        if (lockedIds.length) trainNowLockByRace[raceId] = { riderIds: lockedIds, pressedAt: lock.pressedAt };
-      }
+    for (const [raceId, lock] of await trainNowLocksRead) {
+      // #9499: samme undtagelse som udtagelsen (en mistet plads kan tages igen).
+      const lockedIds = lockedRidersForSelection({ lock, enteredRiderIds: entries.filter((e) => e.race_id === raceId).map((e) => e.rider_id) });
+      if (lockedIds.length) trainNowLockByRace[raceId] = { riderIds: lockedIds, pressedAt: lock.pressedAt };
     }
 
     res.json({
@@ -5710,6 +5775,42 @@ router.get("/races/selection/season", requireAuth, async (req, res) => {
   }
 });
 
+// #3102: holdets peak-planer til løbskortenes overlay.
+// #3953: behold læse-retry og normalisér først den endelige fejl.
+async function loadDistributionPeakPlans(db, teamId, seasonId) {
+  let teamRiderRows;
+  try {
+    teamRiderRows = await withSupabaseRetry(async () => {
+      const { data, error } = await db
+        .from("riders").select("id").eq("team_id", teamId).eq("is_retired", false);
+      if (error) throw error;
+      return data;
+    });
+  } catch (error) {
+    throw new Error(`riders (peak overlay): ${normalizeSupabaseErrorMessage(error.message)}`, { cause: error });
+  }
+  const teamRiderIds = (teamRiderRows || []).map((r) => r.id);
+  if (!teamRiderIds.length) return [];
+  let planRows;
+  try {
+    planRows = await withSupabaseRetry(async () => {
+      const { data, error } = await db.from("rider_peak_plans")
+        .select("rider_id, target_race_id, window_end")
+        .eq("season_id", seasonId)
+        .in("rider_id", teamRiderIds);
+      if (error) throw error;
+      return data;
+    });
+  } catch (error) {
+    throw new Error(`rider_peak_plans (peak overlay): ${normalizeSupabaseErrorMessage(error.message)}`, { cause: error });
+  }
+  return (planRows || []).map((p) => ({
+    riderId: p.rider_id,
+    targetRaceId: p.target_race_id ?? null,
+    windowEndOrd: dateStringToOrdinal(p.window_end),
+  }));
+}
+
 // Race Hub Fase 1 — GET /api/races/distribution?day=N
 // Aggregat-læsning til trup-fordeling-board'et: dagens egne-pulje overlap-løb som
 // kolonner + holdets trup + binding-map + sæson-tidslinje. Saves går stadig via
@@ -5725,20 +5826,35 @@ router.get("/races/distribution", requireAuth, async (req, res) => {
     return res.status(400).json({ error: "No team found" });
   }
   try {
-    const isBetaTester = await isViewerBetaTester(req);
-    const enabled = await isRaceEngineV2Enabled(supabase, { isBetaTester });
+    const db = pageReadsClient(supabase, { page: "planning-day", batchConfig: false });
+    const isBetaTester = await isViewerBetaTester(req, { db });
     // #2376: v3-scoring-flaget eksponeres uafhængigt af v2 — board'et gater free_role-
     // rollekortet på DETTE felt (dukker automatisk op når ejeren flipper flaget).
-    const raceV3Enabled = await isRaceEngineV3ScoringEnabled(supabase, { isBetaTester });
+    const [enabled, raceV3Enabled] = await Promise.all([
+      isRaceEngineV2Enabled(db, { isBetaTester }), isRaceEngineV3ScoringEnabled(db, { isBetaTester }),
+    ]);
     if (!enabled) return res.json({ enabled: false, race_v3_enabled: raceV3Enabled });
 
-    const { data: season } = await supabase
+    const { data: season } = await db
       .from("seasons").select("id, number, start_date").eq("status", "active").maybeSingle();
     if (!season) return res.json({ enabled: true, season: null, columns: [], timeline: null, race_v3_enabled: raceV3Enabled });
 
+    const withdrawalsRead = startPageRead(() => db
+      .from("race_withdrawals").select("race_id, withdrawn_reason").eq("team_id", req.team.id));
+    const teamPeakPlansRead = startPageRead(() => loadDistributionPeakPlans(db, req.team.id, season.id));
+    // #2256: holds entries dækker også bindinger uden for dagens kolonner.
+    const teamEntriesRead = startPageRead(() => loadEligibleEntries({
+      supabase: db,
+      squad: ANY_SQUAD, // #5645: en U23-/juniorentry binder også rytterens løbsdag.
+      paged: true, // #8797 pagination-safe: paged → fetchAllPaged; holdets entries passerer 1.000 rækker
+      baseQuery: () => db
+        .from("race_entries").select("race_id, rider_id, team_id, is_auto_filled").eq("team_id", req.team.id)
+        .order("race_id").order("rider_id"),
+    }));
+
     // #5517: seniorløbene (squads.withSeniorSquadScope).
     // CodeRabbit (#5517): en læsefejl skal være en 500, ikke en tom matrix.
-    const { data: races, error: racesErr } = await withSeniorSquadScope((senior) => senior(supabase
+    const { data: races, error: racesErr } = await withSeniorSquadScope((senior) => senior(db
       .from("races")
       // #4701: scheduled_for skal med — getSelectionContext (kaldt pr. kolonne nedenfor)
       // vurderer skadesstatus mod LØBETS startdato, ikke "nu".
@@ -5750,7 +5866,7 @@ router.get("/races/distribution", requireAuth, async (req, res) => {
     // SAMME nøgle-rum som save-guarden (loadTeamBindingContext). Loades det uden game_day (som før),
     // falder raceBindingWindow til CET-kalenderdag-ordinaler, og to løb på samme CET-dato men
     // FORSKELLIGE spil-dage vises fejlagtigt som gensidigt låsende, selv om gem tillader genbrug.
-    const schedRows = await fetchAllScheduleRowsWithGameDay(supabase, raceIds);
+    const schedRows = await fetchAllScheduleRowsWithGameDay(db, raceIds);
     const schedByRace = new Map();
     for (const s of schedRows || []) {
       if (!schedByRace.has(s.race_id)) schedByRace.set(s.race_id, []);
@@ -5791,91 +5907,53 @@ router.get("/races/distribution", requireAuth, async (req, res) => {
 
     const dayCols = buildColumnSet({ races: withWindow, teamDivisionId: req.team.league_division_id, dayWindow });
 
-    const { data: withdrawals } = await supabase
-      .from("race_withdrawals").select("race_id, withdrawn_reason").eq("team_id", req.team.id);
+    const timelineRead = startPageRead(() => buildTimeline({
+      supabase: db, races: withWindow, schedByRace,
+      teamDivisionId: req.team.league_division_id, currentDay, totalDays, firstOrdinal,
+    }));
+    const { data: withdrawals } = await withdrawalsRead;
     // #6740: en "did_not_start"-afmelding (holdet blev fjernet ved start) frigiver rytterne
     // som enhver afmelding (bindingMap nedenfor), men kolonnen viser "Did not start".
     const { withdrawn: voluntaryWithdrawnSet, didNotStart: didNotStartSet } = splitWithdrawals(withdrawals);
     const withdrawnSet = new Set([...voluntaryWithdrawnSet, ...didNotStartSet]);
     // #7553: et laast loeb uden holdets entries og uden afmelding er ikke holdets kolonne.
-    const cols = await teamDistributionColumns({ supabase, teamId: req.team.id, columns: dayCols, withdrawnIds: withdrawnSet });
+    const cols = await teamDistributionColumns({ supabase: db, teamId: req.team.id, columns: dayCols, withdrawnIds: withdrawnSet });
 
     // S5 (Lag 3): dominerende terræn pr. kolonne-løb → profil-bevidste rolle-hints
     // (RoleCard). Kun dagens overlap-løb (cols) — lille sæt, genbruger timeline-profilernes
     // fetchAllStageProfiles-mønster. finale_type følger med så jæger-chippen kan vise
     // finale-bevidst udbruds-styrke når der kun er én etape (ellers profilens _default).
     const colRaceIds = cols.map((r) => r.id);
-    const colProfiles = await fetchAllStageProfiles(supabase, colRaceIds, "race_id, profile_type, finale_type");
+    const colProfilesRead = startPageRead(() => fetchAllStageProfiles(db, colRaceIds, "race_id, profile_type, finale_type"));
+    // #6740: kontrollér det faktiske startfelt. Hvis opslaget fejler, vises kolonnen som før (låst).
+    const startedColIds = cols.filter((r) => (r.stages_completed ?? 0) > 0 && !withdrawnSet.has(r.id)).map((r) => r.id);
+    const inFieldRead = startPageRead(() => startedColIds.length
+      ? loadTeamsInStartedField({ supabase: db, raceIds: startedColIds, teamId: req.team.id }) : new Map());
+    // #7801: den fælles træthed beregnes stadig samlet for alle kolonner.
+    const contextsRead = startPageRead(async () => {
+      const contexts = await getSelectionContextsForRaces({ supabase: db, races: cols, teamId: req.team.id, parallel: true });
+      await Promise.all(cols.map((race, i) => unlockLeavingRiders({ supabase: db, race, ctx: contexts[i] }))); // #9499
+      return contexts;
+    });
     const profTypesByRace = new Map();
     const finaleByRace = new Map();
-    for (const p of colProfiles || []) {
+    for (const p of await colProfilesRead) {
       if (!profTypesByRace.has(p.race_id)) profTypesByRace.set(p.race_id, []);
       profTypesByRace.get(p.race_id).push(p.profile_type);
       // finale_type bruges kun ved 1-etape-løb (én profil) — sæt den fra første profil.
       if (!finaleByRace.has(p.race_id)) finaleByRace.set(p.race_id, p.finale_type ?? null);
     }
 
-    // #3102 PR 2: holdets peak-planer for sæsonen → peaks/payback-overlay pr.
-    // løbskort (hvem topper her, hvem betaler payback her). Samme deterministiske
-    // dag-enhed som planneren (CET-dag-ordinal), så de to flader aldrig divergerer.
-    // #3953: begge kald wrappet i withSupabaseRetry — rene SELECTs, samme
-    // request/fejlklasse (peak overlay-hentning ramt af Cloudflare 525-blip
-    // 18/8, CYCLINGZONE-4J). Den rå fejl kastes ind i retry-laget (samme mønster
-    // som fetchAllRows/achievementEngine); kontekst-præfikset og normaliseringen
-    // sker først på den ENDELIGE fejl, så Sentry-grupperingen er uændret.
-    let teamRiderRows;
-    try {
-      teamRiderRows = await withSupabaseRetry(async () => {
-        const { data, error } = await supabase
-          .from("riders").select("id").eq("team_id", req.team.id).eq("is_retired", false);
-        if (error) throw error;
-        return data;
-      });
-    } catch (error) {
-      throw new Error(`riders (peak overlay): ${normalizeSupabaseErrorMessage(error.message)}`, { cause: error });
-    }
-    const teamRiderIds = (teamRiderRows || []).map((r) => r.id);
-    let teamPeakPlans = [];
-    if (teamRiderIds.length) {
-      let planRows;
-      try {
-        planRows = await withSupabaseRetry(async () => {
-          const { data, error } = await supabase
-            .from("rider_peak_plans")
-            .select("rider_id, target_race_id, window_end")
-            .eq("season_id", season.id)
-            .in("rider_id", teamRiderIds);
-          if (error) throw error;
-          return data;
-        });
-      } catch (error) {
-        throw new Error(`rider_peak_plans (peak overlay): ${normalizeSupabaseErrorMessage(error.message)}`, { cause: error });
-      }
-      teamPeakPlans = (planRows || []).map((p) => ({
-        riderId: p.rider_id,
-        targetRaceId: p.target_race_id ?? null,
-        windowEndOrd: dateStringToOrdinal(p.window_end),
-      }));
-    }
-
-    // #6740: et startet løb hvor holdet ikke kom med i feltet (fjernet ved start, under
-    // gulvet) viste "Lineup locked" med rytterne, som om holdet kørte (Friis 16/10).
-    // Best-effort: svigter opslaget, vises kolonnen som før (låst).
+    const teamPeakPlans = await teamPeakPlansRead;
     let inFieldByRace = new Map();
-    const startedColIds = cols.filter((r) => (r.stages_completed ?? 0) > 0 && !voluntaryWithdrawnSet.has(r.id)
-      && !didNotStartSet.has(r.id)).map((r) => r.id);
-    if (startedColIds.length) {
-      try {
-        inFieldByRace = await loadTeamsInStartedField({ supabase, raceIds: startedColIds, teamId: req.team.id });
-      } catch (err) {
-        captureException(err);
-      }
+    try {
+      inFieldByRace = await inFieldRead;
+    } catch (err) {
+      captureException(err);
     }
 
     const columns = [];
-    // #7801: alle kolonner i ét kald, saa trætheden lige nu ikke koster en række opslag pr. kolonne.
-    const ctxByCol = await getSelectionContextsForRaces({ supabase, races: cols, teamId: req.team.id });
-    await Promise.all(cols.map((race, i) => unlockLeavingRiders({ supabase, race, ctx: ctxByCol[i] }))); // #9499
+    const ctxByCol = await contextsRead;
     for (const [colIndex, race] of cols.entries()) {
       const ctx = ctxByCol[colIndex];
       const profTypes = profTypesByRace.get(race.id) || [];
@@ -5940,15 +6018,7 @@ router.get("/races/distribution", requireAuth, async (req, res) => {
     // gråne ryttere der er optaget uden for brættet. Samme eligibility-datavej som save-
     // guarden (loadEligibleEntries: ghosts/udlånte binder ikke, #1906). Vinduerne er de
     // allerede beregnede in-game-dag-binding-vinduer (bindingWindowByRace).
-    const { data: teamEntries, error: teamEntriesErr } = await loadEligibleEntries({
-      supabase,
-      // ANY_SQUAD: en U23-/juniorentry binder også rytterens løbsdag (#5645).
-      squad: ANY_SQUAD,
-      paged: true, // #8797 pagination-safe: paged → fetchAllPaged; holdets entries passerer 1.000 rækker
-      baseQuery: () => supabase
-        .from("race_entries").select("race_id, rider_id, team_id, is_auto_filled").eq("team_id", req.team.id)
-        .order("race_id").order("rider_id"),
-    });
+    const { data: teamEntries, error: teamEntriesErr } = await teamEntriesRead;
     if (teamEntriesErr) throw new Error(`race_entries (external bindings): ${teamEntriesErr.message}`);
     // #3041: samme regel som ovenfor for kolonnerne — en auto-udtaget entry i et løb der
     // ikke er startet endnu binder ikke (den viger automatisk ved gem, #2637); kun manuelle
@@ -5986,10 +6056,7 @@ router.get("/races/distribution", requireAuth, async (req, res) => {
       seasonRaceIds: new Set(raceIds),
     });
 
-    const timeline = await buildTimeline({
-      supabase, races: withWindow, schedByRace,
-      teamDivisionId: req.team.league_division_id, currentDay, totalDays, firstOrdinal,
-    });
+    const timeline = await timelineRead;
 
     // #3041: bindingRiderIds er kun et internt hjælpefelt til at bygge bindingMap ovenfor —
     // ikke en del af wire-kontrakten, så det strippes fra hver kolonne før respons.
@@ -6870,7 +6937,7 @@ router.put("/races/:raceId/stage-roles", requireAuth, marketWriteLimiter, async 
     const now = new Date();
     const { data: race, error } = await supabase
       .from("races")
-      .select("id, status, stages, stages_completed, engine_rules_revision, season_id")
+      .select("id, status, stages, stages_completed, engine_rules_revision, season_id, race_type")
       .eq("id", req.params.raceId)
       .maybeSingle();
     if (error) throw error;
@@ -6925,7 +6992,7 @@ router.put("/races/:raceId/stage-roles", requireAuth, marketWriteLimiter, async 
     }));
     if (capability.available && prepared?.plans.length) {
       const saved = await writeTacticsPlan9993({ supabase, teamId: req.team.id, raceId: race.id, rolePlans, orderPlans: prepared.plans, now: null });
-      if (saved) return res.json({ ok: true, orders_saved: saved.orders, ...(prepared.omittedIfCaptainDropped ? { omitted_if_captain_dropped: prepared.omittedIfCaptainDropped } : {}) }); // #5574
+      if (saved) return res.json({ ok: true, orders_saved: saved.orders, ...(prepared.omittedIfCaptainDropped ? { omitted_if_captain_dropped: prepared.omittedIfCaptainDropped } : {}), ...(prepared.omittedStayInBunch ? { omitted_stay_in_bunch: prepared.omittedStayInBunch } : {}) }); // #5574, #7884
     }
     if (capability.available && scope.stages.length) {
       await writeTacticsStages7864({ supabase, teamId: req.team.id, raceId: race.id, mode: "roles", now: null, plans: rolePlans });
@@ -7010,6 +7077,8 @@ router.get("/races/:raceId/team-orders", requireAuth, async (req, res) => {
       // Har holdet valget gemt, kaster en opslagsfejl: ellers ville siden slette det ved naeste gem.
       helper_if_captain_dropped_5574: stagePlanRevisionOk(race) && await helperIfCaptainDropped5574Rule.openForRace({ supabase, race, strict: anyOwnRace5574(ctx.orders) }),
       captain_bunch_sprint_9895: stagePlanRevisionOk(race) && await captainBunchSprint9895Rule.openForRace({ supabase, race }),
+      // #7884: etaperne, hvor en rytter kan angribe selv, naar loebet koerer med reglen. Ellers false. Kun etapenumre.
+      own_late_attack_7884: await ownLateAttack7884OpenForRace({ supabase, race, strict: anyStayInBunch7884(ctx.orders) }) ? await loadOwnLateAttackStages7884({ supabase, raceId: race.id }) : false,
     });
   } catch (err) {
     captureException(err);
@@ -7025,7 +7094,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     const stageNumber = Number(req.params.stageNumber);
     const { data: race, error } = await supabase
       .from("races")
-      .select("id, status, stages, stages_completed, engine_rules_revision")
+      .select("id, status, stages, stages_completed, engine_rules_revision, race_type")
       .eq("id", req.params.raceId)
       .maybeSingle();
     if (error) throw error;
@@ -7042,7 +7111,9 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
       : null;
     const roleByRider = await loadStageRoleByRider({ supabase, raceId: race.id, stageNumber, baseRoleByRider: ctx.baseRoleByRider, overrideRows }); // #7003
     // #5574: koerer loebet ikke med "Hvis kaptajnen er sat", gemmes resten, og svaret naevner hvem valget mangler for.
-    const { order, omitted } = takeIfCaptainDropped5574(req.body || {}, await ifCaptainDropped5574Open({ supabase, race, orders: [req.body] }));
+    const { order: ownRaceOrder, omitted } = takeIfCaptainDropped5574(req.body || {}, await ifCaptainDropped5574Open({ supabase, race, orders: [req.body] }));
+    // #7884: det samme for "Bliv i feltet".
+    const { order, omitted: omittedStay } = takeStayInBunch7884(ownRaceOrder, await stayInBunch7884Open({ supabase, race, orders: [req.body] }), roleByRider);
     const result = validateTeamOrder({
       order,
       stagePlan,
@@ -7073,7 +7144,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     } else {
       saved = await saveTeamOrder({ supabase, teamId: req.team.id, raceId: race.id, stageNumber, order, now });
     }
-    res.json({ ok: true, order: saved, ...(omitted.length ? { omitted_if_captain_dropped: omitted } : {}) });
+    res.json({ ok: true, order: saved, ...(omitted.length ? { omitted_if_captain_dropped: omitted } : {}), ...(omittedStay.length ? { omitted_stay_in_bunch: omittedStay } : {}) });
   } catch (err) {
     const failure = tacticsSaveFailure7864(err, captureException);
     res.status(failure.status).json(failure.body);
@@ -7086,7 +7157,7 @@ router.post("/races/:raceId/tactics-fill", requireAuth, marketWriteLimiter, asyn
   try {
     const now = new Date();
     const { data: race, error } = await supabase.from("races")
-      .select("id, status, stages, stages_completed, engine_rules_revision, season_id").eq("id", req.params.raceId).maybeSingle();
+      .select("id, status, stages, stages_completed, engine_rules_revision, season_id, race_type").eq("id", req.params.raceId).maybeSingle();
     if (error) throw error;
     if (!race) return res.status(404).json({ error: "race_not_found" });
     const receipt = await fillRaceTactics7864({ supabase, race, teamId: req.team.id, body: req.body,
@@ -10470,6 +10541,7 @@ router.get("/inbox/pending", requireAuth, async (req, res) => {
     } catch { /* best-effort: next_updates er kun pynt paa kortet; pending-listen skal altid svare */ }
     res.json({ ...result, next_updates });
   } catch (error) {
+    captureApiRouteError(error, req);
     res.status(500).json({ error: error.message });
   }
 });
@@ -10591,7 +10663,10 @@ router.put("/teams/my", requireAuth, marketWriteLimiter, async (req, res) => {
 
     res.status(result.created ? 201 : 200).json(result);
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message || "Kunne ikke gemme holdprofil" });
+    const status = error.statusCode || 500;
+    // Smart signup can report the original error before wrapping it for HTTP.
+    if (status === 500 && !wasTeamProfileErrorReported(error)) captureApiRouteError(error, req);
+    res.status(status).json({ error: error.message || "Kunne ikke gemme holdprofil" });
   }
 });
 
@@ -10661,6 +10736,7 @@ router.get("/admin/metrics", requireAdmin, async (req, res) => {
     });
   } catch (e) {
     console.error("[admin/metrics] fejl:", e?.message);
+    captureApiRouteError(e, req);
     res.status(500).json({ error: "metrics_failed" });
   }
 });
@@ -10717,6 +10793,7 @@ router.get("/admin/attribution", requireAdmin, async (req, res) => {
 
     res.json({ rows: detail, total: aggregates.total, limit, offset, aggregates });
   } catch (error) {
+    captureApiRouteError(error, req);
     res.status(500).json({ error: error.message || "Kunne ikke hente attribution-data" });
   }
 });
@@ -10747,6 +10824,7 @@ router.get("/admin/retention", requireAdmin, async (req, res) => {
     const result = computeRetentionCohorts(users, new Map(), { now, weeks });
     res.json(result);
   } catch (error) {
+    captureApiRouteError(error, req);
     res.status(500).json({ error: error.message || "Kunne ikke hente retention-data" });
   }
 });
@@ -11163,6 +11241,7 @@ router.get("/admin/balance-drift", requireAdmin, async (req, res) => {
       tierBreaches,
     });
   } catch (error) {
+    captureApiRouteError(error, req);
     res.status(500).json({ error: error.message || "Kunne ikke hente balance-drift-data" });
   }
 });
@@ -11848,11 +11927,13 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       staffRes,
       facilitiesEnabledStage,
       academyRiderCount,
+      signupEnabled,
     ] = await Promise.all([
       supabase
         .from("teams")
         // #4592: parked_at, fordi et parkeret hold ingen sponsor får ved skiftet.
-        .select("id, division, balance, sponsor_income, parked_at")
+        // #7136: og de ansatte er opsagt, før lønnen trækkes.
+        .select("id, division, balance, sponsor_income, parked_at, is_frozen, next_season_signup_at")
         .eq("id", teamId)
         .single(),
       supabase
@@ -11898,6 +11979,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
         .eq("status", "active"),
       readFlagStage(supabase, "facilities_enabled"),
       getTeamAcademyCount(supabase, teamId),
+      isSeasonSignupEnabled(supabase),
     ]);
 
     if (teamRes.error) throw teamRes.error;
@@ -11909,7 +11991,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
     if (facilitiesRes.error) throw facilitiesRes.error;
     if (staffRes.error) throw staffRes.error;
     const facilityTracks = facilitiesRes.data || [];
-    const activeStaffSalaries = staffRes.data || [];
+    const activeStaffSalaries = staffLeavesAtSwitch(team, { signupEnabled }) ? [] : staffRes.data || [];
     // #2357: samme runtime-gate (app_config "facilities_enabled") som
     // køb/ansæt-routerne + economyEngine's sæson-start-opkrævning
     // (defaultRunSeasonPayroll). Fail-safe null → false via evaluateFlagStage.
@@ -15621,7 +15703,6 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
         error: e.message,
       });
     }
-    captureApiRouteError(e, req);
     res.status(500).json({ error: e.message });
   }
 });
@@ -15997,6 +16078,7 @@ router.post("/admin/discord/sync-division-roles", requireAdmin, adminWriteLimite
     const result = await syncAllDivisionRoles({ supabase, botToken });
     res.json({ ok: true, ...result });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -16014,6 +16096,7 @@ router.get("/admin/race-engine-status", requireAdmin, async (req, res) => {
   try {
     res.json(await getRaceEngineStatus({ supabase }));
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -16040,7 +16123,9 @@ router.post("/admin/simulate-race", requireAdmin, adminWriteLimiter, async (req,
     });
     res.json(result);
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message });
+    const status = err.status || 500;
+    if (status === 500) captureApiRouteError(err, req);
+    res.status(status).json({ error: err.message });
   }
 });
 
@@ -16066,7 +16151,9 @@ router.post("/admin/races/:id/simulate-stage", requireAdmin, adminWriteLimiter, 
     });
     res.json(result);
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message });
+    const status = err.status || 500;
+    if (status === 500) captureApiRouteError(err, req);
+    res.status(status).json({ error: err.message });
   }
 });
 
@@ -16078,6 +16165,7 @@ router.get("/admin/prize-payout-preview", requireAdmin, async (req, res) => {
     const preview = await getSeasonPrizePreview(season_id, supabase);
     res.json(preview);
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -16095,6 +16183,7 @@ router.post("/admin/pay-prizes-to-date", requireAdmin, adminWriteLimiter, async 
     });
     res.json({ ...result, sponsor_credited: sponsor.credited });
   } catch (err) {
+    captureApiRouteError(err, req);
     res.status(500).json({ error: err.message });
   }
 });
@@ -18358,7 +18447,7 @@ router.get("/board/status", requireAuth, async (req, res) => {
       const renegotiationLock = getBoardRenegotiationLock({ board, activeSeason });
 
       const planEntry = {
-        board,
+        board: { ...board, current_goals: withoutExpiredBonusGoals(board.current_goals, activeSeason?.number ?? null) },
         plan_duration: planDuration,
         seasons_remaining: seasonsRemaining,
         seasons_completed: seasonsCompleted,
@@ -18626,6 +18715,7 @@ router.post("/board/meeting/sign", requireAuth, boardWriteLimiter, async (req, r
         });
       }
       if (signError instanceof MandateSignConflictError) {
+        // route-500-ok: MandateSignConflictError supplies status 409.
         return res.status(signError.status || 409).json({ error: signError.message, errorCode: signError.errorCode });
       }
       throw signError;
@@ -18768,7 +18858,9 @@ router.post("/board/dna-choose", requireAuth, boardWriteLimiter, async (req, res
       if (e.code) body.code = e.code;
       if (e.errorCode) body.errorCode = e.errorCode;
       if (e.errorParams) body.errorParams = e.errorParams;
-      return res.status(e.status || 500).json(body);
+      const status = e.status || 500;
+      if (status === 500) captureApiRouteError(e, req);
+      return res.status(status).json(body);
     }
 
     const dna = getDnaByKey(result.dnaKey);
@@ -20044,6 +20136,7 @@ router.post("/academy/promote", requireAuth, marketWriteLimiter, async (req, res
     if (["not_academy", "squad_cap_violation"].includes(msg)) return res.status(409).json({ error: msg });
     if (msg === PENDING_RELEASE_SQUAD_CODE) { // #8153: vagten paa riders afviste trupskiftet
       const issue = await pendingReleaseSquadResponse(supabase, req.body?.riderId);
+      // route-500-ok: pendingReleaseSquadResponse always returns status 409.
       return res.status(issue.status).json(issue.body);
     }
     captureException(err);
@@ -20089,6 +20182,7 @@ router.post("/academy/demote", requireAuth, marketWriteLimiter, async (req, res)
     }
     if (msg === PENDING_RELEASE_SQUAD_CODE) { // #8153: vagten paa riders afviste nedrykningen
       const issue = await pendingReleaseSquadResponse(supabase, req.body?.riderId);
+      // route-500-ok: pendingReleaseSquadResponse always returns status 409.
       return res.status(issue.status).json(issue.body);
     }
     captureException(err);

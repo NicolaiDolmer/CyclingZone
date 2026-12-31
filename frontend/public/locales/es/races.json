@@ -1285,7 +1285,7 @@
       "luxury_helper": "gregario de lujo"
     },
     "errors": {
-      "stage_roles_invalid_body": "No se pudieron guardar las intenciones. Inténtalo de nuevo.",
+      "stage_roles_invalid_body": "No se pudieron guardar tus tácticas. Tus elecciones siguen aquí, así que inténtalo de nuevo.",
       "stage_roles_stage_locked": "Uno de los cambios es de una etapa que ya ha empezado, así que no se puede guardar.",
       "stage_roles_rider_not_entered": "Uno de los ciclistas no está inscrito en esta carrera.",
       "stage_roles_invalid_role": "Uno de los roles no es válido.",
@@ -1295,7 +1295,7 @@
       "stage_roles_duplicate": "El mismo ciclista aparece dos veces para la misma etapa.",
       "stage_roles_rider_abandoned": "Uno de los ciclistas está fuera de la carrera y ya no se le puede dar una intención.",
       "stage_roles_race_completed": "Esta carrera ha terminado, así que las intenciones ya no se pueden cambiar.",
-      "generic": "No se pudieron guardar las intenciones. Inténtalo de nuevo.",
+      "generic": "No se pudieron guardar tus tácticas. Tus elecciones siguen aquí, así que inténtalo de nuevo.",
       "stage_roles_conflict": "Tus tácticas se cambiaron en otra ventana. Se ha cargado la última versión. Compruébala y vuelve a guardar.",
       "team_orders_grupetto_with_break": "Un corredor en la grupeta no puede intentar la fuga.",
       "team_orders_grupetto_with_train": "Un corredor en la grupeta no puede ir en el tren de sprint.",
@@ -1520,46 +1520,6 @@
       "jerseyShortcutAction": "Hacerlo jefe de filas",
       "jerseyShortcutSaving": "Guardando…",
       "jerseyShortcutError": "No se pudo guardar. Inténtalo de nuevo."
-    },
-    "overview": {
-      "gap": "Diferencia",
-      "latest": "Lo último desde la carretera",
-      "whereYouStand": "Dónde estás",
-      "whereYouStandHelp": "Clasificación general tras la etapa {done}. La etapa {running} sigue en carretera.",
-      "whereYouStandHelpOneDay": "La carrera está en carretera.",
-      "noStandingsYet": "Aún no hay clasificación. Aparece cuando llegue la primera etapa.",
-      "topOf": "Los 6 primeros de {count}",
-      "today": "Hoy · etapa {number}",
-      "howItEnded": "Cómo terminó",
-      "howItEndedHelp": "Clasificación general final.",
-      "otherClassifications": "Las clasificaciones por puntos, de la montaña y por equipos están en Resultados.",
-      "openResults": "Abrir resultados",
-      "latestStageResultHint": "Mira quién ganó la etapa {number} y cómo se desarrolló.",
-      "latestStageResultCta": "Resultado de la etapa {number}",
-      "raceIsDone": "No queda nada por fijar. La carrera ha terminado.",
-      "beforeFlag": "Antes de la salida",
-      "beforeFlagHelp": "Lo que sigue abierto en esta carrera.",
-      "nextDecision": "Tu próxima decisión",
-      "nextDecisionHelp": "Las etapas para las que todavía puedes fijar tácticas.",
-      "stageTactics": "Tácticas de la etapa {number}",
-      "raceDayTactics": "Tácticas del día de carrera",
-      "somethingSet": "Fijado",
-      "nothingSet": "Nada fijado",
-      "nothingLeft": "No queda nada por fijar en esta carrera.",
-      "nothingSetNote": "Nada fijado significa que corren con sus roles.",
-      "setStageTactics": "Fijar tácticas de la etapa {number}",
-      "setRaceDayTactics": "Fijar tácticas del día de carrera",
-      "check": {
-        "teamPicked": "Equipo elegido",
-        "rolesSet": "Roles fijados para la carrera",
-        "firstStage": "Tácticas para la etapa 1",
-        "laterStages": "Etapas {from}–{to}"
-      },
-      "checkValue": {
-        "picked": "{count, plural, one {# ciclista} other {# ciclistas}}",
-        "rolesDone": "Jefe de filas fijado",
-        "laterStages": "Abierto hasta que se bloquee cada etapa"
-      }
     }
   },
   "strategy": {

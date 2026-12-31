@@ -51,23 +51,30 @@ test("en ekstra rytterfane bruger de svar, de andre faner allerede har", async (
   await page.goto("/riders/rider-2");
   await settle(page);
 
-  const calls: string[] = [];
+  const perTab: string[][] = [];
   const extra = 4;
   for (let i = 0; i < extra; i += 1) {
     const tab = await context.newPage();
     await prepare(tab);
+    const calls: string[] = [];
+    perTab.push(calls);
     countCalls(tab, calls);
     await tab.goto("/riders/rider-2");
     await settle(tab);
   }
+  const calls = perTab.flat();
   const shared = ["POST /api/presence", "POST /api/achievements/check"];
   for (const call of shared) expect(calls.filter((c) => c === call), call).toHaveLength(0);
   // 15 sekunders svar: højst ét nyt på vejen, aldrig ét pr. fane.
   for (const call of ["GET /api/deadline-day/status", "GET /api/display-flags", "GET /api/academy/visibility", "GET /api/me/seen-markers"]) {
     expect(calls.filter((c) => c === call).length, call).toBeLessThanOrEqual(extra - 2);
   }
+  // Layout og rytterprofil deler fanens igangværende indbakkehentning.
+  for (const [i, calls] of perTab.entries()) {
+    expect(calls.filter(c => c === "GET /api/inbox/pending"), `fane ${i + 1}`).toHaveLength(1);
+  }
   // Tal, spillerens egne handlinger ændrer, hentes friskt i hver ny fane, men kun én gang.
-  for (const call of ["GET /api/inbox/pending", "GET /api/forum/unread-status", "GET /api/me/selection-reminder"]) {
+  for (const call of ["GET /api/forum/unread-status", "GET /api/me/selection-reminder"]) {
     expect(calls.filter((c) => c === call), call).toHaveLength(extra);
   }
 });

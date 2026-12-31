@@ -24,9 +24,9 @@ const OTHER = "other";
 /** Ord fra router.use("/…")-monteringer; Express gemmer dem ikke læsbart. Prøven vogter, at listen er fuld. */
 export const MOUNT_WORDS = [
   "api", "admin", "rankings", "feature-flags", "academy", "v2", "season-change", "push", "me", "spoiler-shield",
-  "training", "programs", "day-overrides", "train-now", "youth-race-opt-out", "youth-seat", "groups", "fatigue-rules", "roadmap",
+  "training", "programs", "day-overrides", "train-now", "youth-race-opt-out", "youth-seat", "saved-lineup", "never-pick", "groups", "fatigue-rules", "roadmap",
   "sale-escrows", "season", "comeback", "board", "verdict", "public", "stage-route", "billing", "alunta-webhook",
-  "email", "resend-webhook",
+  "email", "resend-webhook", "teams",
 ];
 const words = new Set<string>(MOUNT_WORDS);
 const counts = new Map<string, number>();

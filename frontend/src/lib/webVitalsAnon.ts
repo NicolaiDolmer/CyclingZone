@@ -14,6 +14,8 @@
 //            (routeNotFound.ts: allowlist; id'er bliver :id, alt andet ukendt
 //            bliver :text). Læses fra dokumentets navigation, ikke fra den
 //            aktuelle adresse, så et sideskift før samtykke ikke flytter ruten.
+//   shift_route (kun CLS) rute-skabelonen ved det største hop i metrikkens
+//            entries. Udelades, hvis hoppet falder uden for den kendte historik.
 //   device   "mobile" | "desktop" (groft: berøringsskærm eller smal skærm)
 //   load     "first_load", når ruten kendes fra dokumentets navigation. Uden
 //            Navigation Timing er det ukendt, om ruten er indgangssiden, og
@@ -38,12 +40,14 @@
 // (analytics-ja + prod), og reporteren spørger igen ved HVER afsendelse
 // (isAllowed), så en tilbagetrækning i samme fane stopper næste måletal.
 import { normalizeUnknownPath } from "./routeNotFound.ts";
+import { vitalRouteHistory } from "./webVitalsRouteHistory.ts";
 
 export const ANON_VITAL_EVENT = "web_vital_sample";
 export const ANON_VITAL_METRICS: readonly string[] = Object.freeze(["LCP", "INP", "CLS"]);
 export const ANON_VITAL_CAPTURE_PATH = "/ingest/i/v0/e/";
 
-type Metric = { name: string; value: number; rating?: string };
+type ShiftEntry = { startTime: number; value?: number };
+type Metric = { name: string; value: number; rating?: string; entries?: readonly ShiftEntry[] };
 type Device = "mobile" | "desktop";
 type MediaWindow = { matchMedia?: (query: string) => { matches: boolean } };
 
@@ -57,6 +61,7 @@ export type AnonVitalPayload = {
     value: number;
     rating: string | null;
     route: string;
+    shift_route?: string;
     device: Device;
     load?: "first_load";
     $process_person_profile: false;
@@ -81,6 +86,18 @@ export function deviceClass(win: MediaWindow | undefined): Device {
   return "desktop";
 }
 
+function largestShiftTime(entries: readonly ShiftEntry[] | undefined): number | undefined {
+  let largestValue = 0;
+  let startTime: number | undefined;
+  for (const entry of entries ?? []) {
+    if (entry.value !== undefined && Number.isFinite(entry.value) && entry.value > largestValue) {
+      largestValue = entry.value;
+      startTime = entry.startTime;
+    }
+  }
+  return startTime;
+}
+
 /**
  * Bygger beskeden for ét måletal. Returnerer null for alt andet end LCP/INP/CLS
  * eller uden projektnøgle. Ren funktion; id og tidspunkt injiceres i test.
@@ -94,10 +111,22 @@ export function buildAnonVitalPayload(
     device,
     uuid,
     now,
-  }: { apiKey: string; landingPath: string | null; currentPath?: string; device: Device; uuid: string | null; now: Date },
+    routeHistory,
+  }: {
+    apiKey: string;
+    landingPath: string | null;
+    currentPath?: string;
+    device: Device;
+    uuid: string | null;
+    now: Date;
+    routeHistory?: Pick<typeof vitalRouteHistory, "routeAt">;
+  },
 ): AnonVitalPayload | null {
   if (!apiKey || !uuid || !ANON_VITAL_METRICS.includes(metric?.name)) return null;
   const rating = metric.rating === "good" || metric.rating === "needs-improvement" || metric.rating === "poor" ? metric.rating : null;
+  const value = roundVital(metric.name, metric.value);
+  const shiftTime = metric.name === "CLS" && value > 0 ? largestShiftTime(metric.entries) : undefined;
+  const shiftRoute = shiftTime === undefined ? undefined : routeHistory?.routeAt(shiftTime);
   return {
     api_key: apiKey,
     event: ANON_VITAL_EVENT,
@@ -105,9 +134,10 @@ export function buildAnonVitalPayload(
     timestamp: now.toISOString(),
     properties: {
       metric: metric.name,
-      value: roundVital(metric.name, metric.value),
+      value,
       rating,
       route: normalizeUnknownPath(landingPath ?? currentPath),
+      ...(shiftRoute === undefined ? {} : { shift_route: shiftRoute }),
       device,
       ...(landingPath !== null ? { load: "first_load" as const } : {}),
       $process_person_profile: false,
@@ -211,6 +241,7 @@ export function makeAnonVitalReporter({
       device,
       uuid: randomId(win),
       now: now(),
+      routeHistory: vitalRouteHistory,
     });
     return sendAnonVital(payload, fetcher);
   };

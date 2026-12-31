@@ -38,6 +38,7 @@ import { isStageLocked } from "./raceStartLock.js";
 import { isOfficialTimesV5OrLater, surfaceRulesRevision } from "./raceEngineRulesRevision.ts";
 import { validateRiderPlans, withStagePlan } from "./stagePlanApi.js"; // #7003
 import { IF_CAPTAIN_DROPPED_FIELD, IF_CAPTAIN_DROPPED_OWN_RACE } from "./engine/v4/mechanics/helperOwnRace5574.ts"; // #5574
+import { STAY_IN_BUNCH_7884_FIELD, stayInBunch7884Saved } from "./stayInBunch7884.js"; // #7884
 
 export const VALID_BREAKAWAY_STANCES = [...BREAKAWAY_STANCE_VALUES];
 
@@ -203,6 +204,7 @@ export function validateTeamOrder({
     const unknown = Object.keys(r ?? {}).some(
       (k) => !VALID_RIDER_ORDER_FIELDS.includes(k) && !REJECTED_RIDER_ORDER_FIELDS.includes(k) && !(stagePlan && (k === "plan" || k === "locked"))
         && k !== IF_CAPTAIN_DROPPED_FIELD // #5574: tages af i ruten, naar loebet ikke har reglen (takeIfCaptainDropped5574)
+        && k !== STAY_IN_BUNCH_7884_FIELD // #7884: som #5574 (takeStayInBunch7884)
         && !(stagePlan?.places7884 && k === "long_attack_route_7884"), // #8828: kun naar loebet tager imod "Angrib paa"-stederne
     );
     if (unknown) { errors.push("team_orders_unknown_field"); break; }
@@ -215,6 +217,10 @@ export function validateTeamOrder({
   // #5574: "Hvis kaptajnen er sat". null = foelg planen (standarden). Kraever ingen etapeplan.
   for (const r of riders) {
     if (![undefined, null, IF_CAPTAIN_DROPPED_OWN_RACE].includes(r?.[IF_CAPTAIN_DROPPED_FIELD])) { errors.push("team_orders_invalid_if_captain_dropped"); break; }
+  }
+  // #7884: "Bliv i feltet". null = rytteren vaelger selv (standarden). Kraever ingen etapeplan.
+  for (const r of riders) {
+    if (![undefined, null, true].includes(r?.[STAY_IN_BUNCH_7884_FIELD])) { errors.push("team_orders_invalid_stay_in_bunch"); break; }
   }
   const planError = stagePlan ? validateRiderPlans(riders, stagePlan, abandonedRiderIds) : null; // #7003
   if (planError) errors.push(planError);
@@ -272,6 +278,7 @@ export function normalizeTeamOrder(order) {
       leadout: r.leadout === true,
       ...(r.locked === true ? { locked: true } : {}), // #8298: kun gemt naar den er sat (validateTeamOrder tog kun imod den med etapeplanen)
       ...(r[IF_CAPTAIN_DROPPED_FIELD] === IF_CAPTAIN_DROPPED_OWN_RACE ? { [IF_CAPTAIN_DROPPED_FIELD]: IF_CAPTAIN_DROPPED_OWN_RACE } : {}), // #5574: kun gemt, naar den er valgt
+      ...stayInBunch7884Saved(r), // #7884: "Bliv i feltet", kun gemt, naar det er valgt, og aldrig sammen med et angreb i planen
     }, r)), // #7003: planens felter udledes af kaeden (kun naar validateTeamOrder tog imod en plan)
   };
 }

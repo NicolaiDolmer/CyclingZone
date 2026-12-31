@@ -1,12 +1,12 @@
 // Fejler en kodefil et øjeblik, henter appen den selv igen (lazyWithRetry.js).
 // Lykkes det, må siden ikke genindlæses bagefter. Mangler filen helt, som efter
 // et deploy, genindlæses siden præcis én gang.
-// TrafficBeacon bruges, fordi den hentes på login-siden, men aldrig kan ses.
+// Login-sidens egen fil bruges: uden den er der ingen side at vise.
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, stabilizePage } from "./fixtures.js";
 
-const SIDE_FILE = "**/assets/TrafficBeacon-*.js";
+const PAGE_FILE = "**/assets/LoginPage-*.js";
 // Godt over de 250 ms, chunkErrors.js venter, plus sidens eget tjek af nettet.
 const AFTER_RECOVERY_MS = 1500;
 
@@ -31,7 +31,7 @@ test("en fil, der lykkes i nyt forsøg, genindlæser ikke siden", async ({ page 
   await page.addInitScript(() => {
     window.addEventListener("vite:preloadError", () => console.log("cz-preload-error"));
   });
-  await page.route(SIDE_FILE, (route: Route) => {
+  await page.route(PAGE_FILE, (route: Route) => {
     requests += 1;
     return requests === 1 ? route.abort() : route.continue();
   });
@@ -43,11 +43,13 @@ test("en fil, der lykkes i nyt forsøg, genindlæser ikke siden", async ({ page 
   expect(errors.length, "importen fejlede virkelig").toBeGreaterThan(0);
   expect(documents.value).toBe(1);
   expect(await page.evaluate(() => sessionStorage.getItem("cz:recovery-budget"))).toBeNull();
+  await expect(page.locator("input[type=email]")).toBeEditable();
 });
 
-test("en fil, der mangler helt, genindlæser siden præcis én gang", async ({ page }) => {
+test("en fil, der er skiftet ud ved et deploy, genindlæser siden præcis én gang, og så virker den", async ({ page }) => {
   const documents = countDocuments(page);
-  await page.route(SIDE_FILE, (route: Route) => route.fulfill({ status: 404, body: "" }));
+  // Den nye side kender den nye fil.
+  await page.route(PAGE_FILE, (route: Route) => (documents.value > 1 ? route.continue() : route.fulfill({ status: 404, body: "" })));
 
   await page.goto("/login");
   await expect.poll(() => documents.value).toBe(2);
@@ -55,4 +57,15 @@ test("en fil, der mangler helt, genindlæser siden præcis én gang", async ({ p
 
   expect(documents.value).toBe(2);
   await expect(page.locator("input[type=email]")).toBeEditable();
+});
+
+test("mangler filen også bagefter, genindlæses siden ikke i ring", async ({ page }) => {
+  const documents = countDocuments(page);
+  await page.route(PAGE_FILE, (route: Route) => route.fulfill({ status: 404, body: "" }));
+
+  await page.goto("/login");
+  await expect.poll(() => documents.value).toBe(2);
+  await page.waitForTimeout(AFTER_RECOVERY_MS * 2);
+
+  expect(documents.value).toBe(2);
 });

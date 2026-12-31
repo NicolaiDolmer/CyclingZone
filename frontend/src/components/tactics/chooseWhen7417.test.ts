@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import type { StagePlanLeg, StagePlanRoute } from "../race/StagePlanModel.ts";
 import { validateStagePlanLegs } from "../race/StagePlanModel.ts";
 import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions, type WhenChange } from "./chooseWhen7417.ts";
-import { legsFromParts, partTaskChoices, partTasks, routeParts, setPartTask } from "./tacticsV6cModel.ts";
+import { legsFromParts, partChoices, partTaskChoices, partTasks, routeParts, setPartTask } from "./tacticsV6cModel.ts";
+import { planFromStart7884 } from "./attackFromStart7884.ts";
 
 // Etapen fra ejerens billede (23/12): tre stigninger og de sidste 10 km.
 const ROUTE: StagePlanRoute = { distance_km: 170, profile_type: "high_mountain", summit_finish: true, climbs: [
@@ -73,6 +74,60 @@ test("#7417: et sted, der ville slette eller flytte en anden opgave, kan ikke v�
   assert.equal(changeWhen(burst, 0, "final_km", "captain", ROUTE)!.error, NO_ROOM, "angrebet imellem ville forsvinde");
   assert.equal(changeWhen(burst, 0, "kom:2", "captain", ROUTE)!.error, null);
   assert.equal(changeWhen(legs, 1, "kom:0", "captain", ROUTE), null, "andet skift kan ikke ligge før det første");
+});
+
+// Codex 30/12: første felt kunne flyttes forbi et gemt skift og tage det med sig uden varsel. Alle planer og steder prøves.
+test("#7417: et nyt sted flytter kun feltets eget skift, aldrig et andet, der er gemt", () => {
+  const late: StagePlanRoute = { ...ROUTE, climbs: [ROUTE.climbs[0], ROUTE.climbs[1], { index: 2, km: 165, name: "Mur", category: "4" }] };
+  const saved: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "ride_for_result", from: FINAL }];
+  assert.equal(changeWhen(saved, 0, "kom:2", "captain", late), null, "opgaven på de sidste 10 km må ikke flytte med");
+  assert.deepEqual(changeWhen(saved, 1, "kom:2", "captain", late)!.legs, [{ task: "stay_sheltered" }, { task: "ride_for_result", from: kom(2) }], "den kan stadig flyttes i sit eget felt");
+
+  const tasks = ["stay_sheltered", "follow_moves", "attack"] as const;
+  let tried = 0;
+  for (const route of [ROUTE, late, FLAT]) {
+    const options = whenOptions(route);
+    const plans: StagePlanLeg[][] = tasks.flatMap((a) => options.flatMap((x, i) => tasks.flatMap((b): StagePlanLeg[][] => [
+      [{ task: a }, { task: b, from: x.from }],
+      ...options.slice(i + 1).flatMap((y) => tasks.map((c): StagePlanLeg[] => [{ task: a }, { task: b, from: x.from }, { task: c, from: y.from }])),
+    ])));
+    for (const plan of plans) for (const boundary of [0, 1]) for (const { key } of options) {
+      if (validateStagePlanLegs(plan, "captain", route) !== null) continue;
+      const own = whenKeyOf(plan, route, null, boundary), next = changeWhen(plan, boundary, key, "captain", route);
+      if (!next || next.error) continue;
+      tried += 1;
+      const keyOf = (leg: StagePlanLeg) => options.find((o) => JSON.stringify(o.from) === JSON.stringify(leg.from))?.key;
+      for (const leg of plan.slice(1)) if (keyOf(leg) !== own) assert.ok(next.legs.some((l) => l.task === leg.task && keyOf(l) === keyOf(leg)), `${JSON.stringify(plan)} felt ${boundary} til ${key} gav ${JSON.stringify(next.legs)}`);
+    }
+  }
+  assert.ok(tried > 500, `kun ${tried} valg prøvet`);
+});
+
+// 29/12: angriber rytteren fra start, og flyttes et felt, gav det næste valg af opgave nogle gange et angreb mere, end spilleren havde valgt.
+test("#7417 #7884: angriber rytteren fra start, giver et nyt sted og derefter en ny opgave aldrig et ekstra angreb", () => {
+  let tried = 0;
+  for (const role of ["captain", "hunter"] as const) for (const route of [ROUTE, FLAT]) {
+    const options = whenOptions(route);
+    const bases = (["stay_sheltered", "follow_moves", "breakaway"] as const).flatMap((a) => options.flatMap((x, i): StagePlanLeg[][] => [
+      [{ task: a }], [{ task: a }, { task: "ride_for_result", from: x.from }],
+      ...options.slice(i + 1).map((y): StagePlanLeg[] => [{ task: a }, { task: "tempo", from: x.from }, { task: "ride_for_result", from: y.from }]),
+    ]));
+    for (const base of bases) {
+      const plan = validateStagePlanLegs(base, role, route) === null ? planFromStart7884(base, role, route, partsOfRider(base, route, null)) : null;
+      if (!plan) continue;
+      for (const boundary of [0, 1]) for (const { key } of options) {
+        const moved = changeWhen(plan, boundary, key, role, route);
+        if (!moved || moved.error) continue;
+        const parts = partsOfRider(moved.legs, route, moved.wanted), tasks = partChoices(moved.legs, route, parts)!.map((c) => c.task);
+        for (const part of parts.keys()) for (const option of partTaskChoices(tasks, part, parts, role, route, moved.legs, { explain: true, oneAttack: true })) {
+          if (option.error || option.choice.task === "attack") continue;
+          tried += 1;
+          assert.ok(!option.legs.slice(1).some((l) => l.task === "attack"), `${JSON.stringify(plan)} felt ${boundary} til ${key}, så ${option.choice.task} i del ${part} gav ${JSON.stringify(option.legs)}`);
+        }
+      }
+    }
+  }
+  assert.ok(tried > 500, `kun ${tried} valg prøvet`);
 });
 
 test("#7417: ordren, hvis han bliver sat, bliver stående, ellers kan stedet ikke vælges", () => {

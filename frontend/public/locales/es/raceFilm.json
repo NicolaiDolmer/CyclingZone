@@ -3,6 +3,12 @@
   "meta": "Un reproductor · la ruta es la línea de tiempo",
   "play": "Reproducir",
   "notTimed": "Sin medir",
+  "restNotTimed": "{groups, plural, one {# grupo más} other {# grupos más}} · {riders, plural, one {# ciclista} other {# ciclistas}} · Sin medir",
+  "restPartlyTimed": "{groups, plural, one {# grupo más} other {# grupos más}} · {riders, plural, one {# ciclista} other {# ciclistas}} · {same, select, yes {+{min}} other {+{min} a +{max}}}{unmeasured, plural, =0 {} one { · # grupo sin medir} other { · # grupos sin medir}}",
+  "gapPeloton": "el pelotón",
+  "gapBehind": "tras {group}",
+  "gapAhead": "{gap} tras {group}, el grupo justo delante",
+  "showGapAhead": "Muestra la diferencia con el grupo justo delante",
   "chaptersAria": "Capítulos",
   "chapter": {
     "start": "Salida",
@@ -30,6 +36,11 @@
     "empty": "Pulsa Reproducir o elige un capítulo. El relato sigue a la película, así que nada se desvela antes de llegar.",
     "ahead": "El resto de la etapa llega mientras avanza la película.",
     "climbPace": "El ritmo en la subida era demasiado alto.",
+    "happenedAt": "en el km {at}",
+    "measuredAt": "medido en el km {at}",
+    "measuredBehindFront": "medido en el km {at} · a {km} km de la cabeza de carrera",
+    "behindFront": "en el km {at} · a {km} km de la cabeza de carrera",
+    "beforeFinish": "en el km {at} · a {km} km de meta",
     "riderDropped": "{name} se descuelga"
   },
   "climb": {
@@ -39,11 +50,12 @@
     "crackedNamed": "{rider} se rompe en {climb} y se descuelga."
   },
   "attackStory": {
-    "aRider": "Un corredor",
+    "aRider": "Un ciclista",
     "lastClimb": "la última subida",
+    "climb": "la subida",
     "names": {
       "list": "{list} y {last}",
-      "more": "{list} y {count} más"
+      "more": "{list} y {count, plural, one {# más} other {# más}}"
     },
     "gap": {
       "second": "1 segundo",
@@ -58,8 +70,8 @@
         "many": "el pelotón"
       },
       "breakaway": {
-        "one": "la fuga",
-        "many": "la fuga"
+        "one": "la escapada",
+        "many": "la escapada"
       },
       "group": {
         "one": "su grupo",
@@ -68,11 +80,40 @@
       "chasers": {
         "one": "los primeros perseguidores",
         "many": "los primeros perseguidores"
-      }
+      },
+      "named": "el grupo de {names}"
     },
     "started": {
       "one": "¡{rider} ataca en {climb}!",
       "many": "¡{riders} atacan en {climb}!"
+    },
+    "failed": {
+      "climb": {
+        "one": "{rider} intenta atacar en {climb}, pero no consigue irse.",
+        "many": "{riders} intentan atacar en {climb}, pero no consiguen irse."
+      },
+      "road": {
+        "one": "{rider} intenta atacar, pero no consigue irse.",
+        "many": "{riders} intentan atacar, pero no consiguen irse."
+      }
+    },
+    "partly": {
+      "one": "{rider} deja atrás a la mayoría del grupo en {climb}, pero no a todos.",
+      "many": "{riders} dejan atrás a la mayoría del grupo en {climb}, pero no a todos."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} se rompe en {climb} y se descuelga.",
+        "many": "{riders} se rompen en {climb} y se descuelgan."
+      },
+      "only": {
+        "one": "{rider} se rompe en {climb}.",
+        "many": "{riders} se rompen en {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} ha ganado {gap} en el descenso.",
+      "many": "{riders} han ganado {gap} en el descenso."
     },
     "away": {
       "one": "{rider} ha abierto hueco con {group}.",
@@ -110,7 +151,7 @@
     },
     "caughtWhy": {
       "alone": "Iba solo contra un grupo grande.",
-      "few": "El grupo de delante solo tenía {count} corredores contra un grupo grande."
+      "few": "El grupo de delante solo tenía {count} ciclistas contra un grupo grande."
     },
     "dropped": {
       "cracked": {
@@ -146,6 +187,19 @@
         "many": "{riders} no consiguen irse y coronan con {group}."
       }
     }
+  },
+  "tactics": {
+    "attackOn": "Ataca en la subida",
+    "attackOnNamed": "Ataca en {climb}",
+    "attackPartly": "Deja atrás a la mayoría del grupo, pero no a todos",
+    "attackCrackedOnly": "Se vacía tras el ataque",
+    "attackFailed": "Intenta atacar, pero no consigue irse",
+    "attackFailedNamed": "Intenta atacar en {climb}, pero no consigue irse",
+    "attackCaught": "Es alcanzado tras el ataque"
+  },
+  "why": {
+    "attackFailed": "Intentó atacar{where}, pero no consiguió irse",
+    "attackPartly": "Atacó{where} y dejó atrás a la mayoría del grupo, pero no a todos"
   },
   "none": "Esta etapa no tiene película de la carrera. El resultado completo está en Resultados.",
   "error": "No se pudo cargar la película de la carrera. El resultado completo está en Resultados."

@@ -6,6 +6,11 @@
 // adskillelse som seasonHonours.js (data) vs. dets forbrugere (tekst i komponenten).
 import { divisionLabel } from "./divisionLabel.ts";
 
+/** @param {{division?:number|null, league_division_id?:number|null}|null|undefined} row */
+export function finishedGroupKey(row) {
+  return row?.league_division_id == null ? `tier:${row?.division}` : `pool:${row.league_division_id}`;
+}
+
 /**
  * #9957 · Holdene i samme gruppe som ét hold i DEN sæson, rækkerne er fra
  * (season_standings, aldrig holdets nuværende pulje efter op-/nedrykning).
@@ -16,10 +21,8 @@ import { divisionLabel } from "./divisionLabel.ts";
  * @param {{division?:number|null, league_division_id?:number|null}} own
  */
 export function finishedGroupRows(rows, own) {
-  const pool = own?.league_division_id ?? null;
-  return (rows || []).filter((row) => (pool === null
-    ? row.league_division_id == null && row.division === own?.division
-    : row.league_division_id === pool));
+  const key = finishedGroupKey(own);
+  return (rows || []).filter((row) => finishedGroupKey(row) === key);
 }
 
 /**
@@ -173,12 +176,12 @@ export function isBoardVerdictShowable(v) {
  *
  * @param {object} p
  * @param {number|null} [p.rank]
- * @param {number} [p.points]
- * @param {number} [p.stageWins]
+ * @param {number|null} [p.points]
+ * @param {number|null} [p.stageWins]
  * @param {number} [p.prizeWon]
  * @param {number} [p.classicWins]  #5390 · vises KUN som en 5. tile når > 0
  *   (TASTE P11, docs/design/TASTE.md: intet tal for noget der ikke findes).
- * @returns {Array<{key:"rank"|"points"|"stageWins"|"prize"|"classicWins", value:*}>}
+ * @returns {Array<{key:"rank"|"points"|"stageWins"|"prize"|"classicWins", value:number|null}>}
  */
 export function buildRecapStatKeys({ rank = null, points = 0, stageWins = 0, prizeWon = 0, classicWins = 0 } = {}) {
   const keys = [

@@ -328,8 +328,12 @@ for (const width of [1280, 1440]) {
   test(`endagsløb ${width} px: Din dag står øverst i højre spalte, og listen har kun top 10`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openStageResults(page, { oneDay: true, mine: [3, 17, 102], mineOut: true });
-    const day = page.locator('[data-race-section="your_day"]');
-    await expect(day).toHaveCount(1);
+    const container = page.locator("#race-results-anchor");
+    const widthInRem = () => container.evaluate(el =>
+      el.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize));
+    await expect.poll(widthInRem, "bredden på resultatets container i rem").toBeGreaterThanOrEqual(56);
+    const day = container.locator('[data-race-section="your_day"]').filter({ has: yourDay(page) });
+    await expect(day).toBeVisible();
     await expect(day.getByRole("listitem")).toHaveCount(5);
     await expect(list(page).locator(TOP)).toHaveCount(10);
     await expect(list(page).locator("[data-own-rows]")).toHaveCount(0);

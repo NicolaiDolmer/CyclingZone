@@ -301,7 +301,10 @@ export function stageWorkExposure(v4Output, profileType = null) {
   }
   // #6912 (kun kontakten breakaway_hold_6912): andelen af etapen rytteren koerte forrest i feltet for sit
   // hold (`pull6912`). Feltet selv giver intet tillaeg ovenfor. Uden reglerne er feltet udeladt.
-  for (const [key, km] of pulledKm6912(v4Output?.timeline?.events)) {
+  // Paa bjerg staar kilometrene i haendelserne. Resten staar i motorens eget regnskab (ejer 30/12: alle etaper).
+  const pulled = pulledKm6912(v4Output?.timeline?.events);
+  for (const [key, km] of Object.entries(v4Output?.jag_front_km_6912 ?? {})) pulled.set(key, (pulled.get(key) ?? 0) + km);
+  for (const [key, km] of pulled) {
     const e = out.get(key) ?? { front: 0, shelter: 0 };
     e.pull6912 = round3(clamp01(km / total));
     out.set(key, e);

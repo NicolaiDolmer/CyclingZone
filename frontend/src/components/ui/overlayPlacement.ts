@@ -1,8 +1,9 @@
 // #9159: ÉN fælles placeringsregel for alt, der åbner ved et anker: tooltips,
 // popovers, dropdown-menuer og rækkemenuer. Et åbent panel holdes vandret inde
-// på skærmen med mindst EDGE px luft til kanten. Lodret flip er ikke en del af
-// reglen endnu (paneler ruller med siden), og placeringen genberegnes ved
-// åbning, ved ændret panelstørrelse og ved resize, ikke ved scroll.
+// på skærmen med mindst EDGE px luft til kanten. Lodret flip er kun for høje
+// menuer, der beder om det (panelSide), ellers ruller paneler med siden.
+// Placeringen genberegnes ved åbning, ved ændret panelstørrelse og ved resize,
+// ikke ved scroll.
 //
 // Hvorfor JS og ikke CSS anchor positioning (`position-try-fallbacks`): den er
 // kun "Limited availability" (Chrome/Edge 157 fra nov. 2026, Safari 27, ingen
@@ -47,4 +48,14 @@ export function fitPanelShift(panel: Rect, anchor: Rect | null, viewport: Size):
     if (fits(flipped)) return flipped - panel.left;
   }
   return clampLeft(panel.left, w, viewport.width) - panel.left;
+}
+
+// Skal en høj menu åbne under eller over sin knap, og hvor høj må den være? Under,
+// når den kan være der, ellers den side med mest plads. Er der for lidt plads på
+// begge, ruller menuen indeni.
+export function panelSide(panelHeight: number, anchor: Pick<Rect, "top" | "bottom">, viewportHeight: number): { up: boolean; maxHeight: number } {
+  const below = viewportHeight - anchor.bottom - EDGE * 2;
+  const above = anchor.top - EDGE * 2;
+  const up = panelHeight > below && above > below;
+  return { up, maxHeight: Math.max(0, Math.floor(up ? above : below)) };
 }

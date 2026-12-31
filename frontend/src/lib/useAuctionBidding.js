@@ -56,7 +56,10 @@ export function useAuctionBidding({
   // #4004: kort note i bud-bekræftelsen når auktionen slutter EFTER søndagens
   // værdi-refresh — ren visning, blokerer intet (bud er bindende uanset).
   const settlesAfterValueUpdate = auctionSettlesAfterValueUpdate(auction.calculated_end);
-  const [bidAmount, setBidAmountValue] = useState(minBid);
+  // Untouched fields follow the live minimum. An entered amount stays local
+  // until submission, and is still validated against the latest minimum.
+  const [bidDraft, setBidDraft] = useState(/** @type {number | null} */ (null));
+  const bidAmount = bidDraft ?? minBid;
   // #9409: et ugyldigt felt (bogstaver, eller et beløb over grænsen) gemmes som
   // 0. På en egen auktion med startpris 0 og ingen bud er minimum også 0, så
   // knappen var åben, mens feltet viste ét tal og kaldet sendte et andet.
@@ -76,7 +79,7 @@ export function useAuctionBidding({
   const proxyFieldMessageId = useId();
   /** @param {number} value @param {{ isValid: boolean, reason?: string }} [meta] feltets melding; udeladt = sat af koden */
   function setBidAmount(value, meta) {
-    setBidAmountValue(value);
+    setBidDraft(value);
     setBidTextIssue(textIssue(meta));
   }
   // Et felt, der tegnes forfra (fx når bundarket vender tilbage efter en
@@ -160,8 +163,6 @@ export function useAuctionBidding({
   const proxyBlock = blockedByField(useBlockedAction(proxyBlockedReason), !timeExpired && proxyTextIssue && proxyFieldMessageId);
 
   useEffect(() => {
-    setBidAmountValue(minBid);
-    setBidTextIssue(null);
     setErrorText("");
   }, [minBid]);
 
@@ -228,6 +229,7 @@ export function useAuctionBidding({
           });
         }
         if (result.ok) {
+          setBidDraft(null);
           logEvent("auction_bid_placed", { auction_id: auction.id, amount: bidAmount });
           // #1583: aktiverings-funnel — kun brugerens FØRSTE bud (de-dup pr. bruger).
           logFirstEvent("first_bid", { auction_id: auction.id, amount: bidAmount });

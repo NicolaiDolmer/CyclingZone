@@ -5,6 +5,7 @@ import { supabase } from "./supabase";
 import { getAuthedUser } from "./getAuthedUser.js";
 import { getAnonymousId } from "./anonymousId.js";
 import { CLARITY_CONSENT_V2_PAYLOAD } from "./clarityConsent.js";
+import { importWithoutReload } from "./chunkErrors.js";
 import { isLikelyAutomation, isPrerendering, isSelfReferralEntry } from "./clarityBotSignals.js";
 
 // import.meta.env optional-chained så modulet kan importeres i node --test,
@@ -19,7 +20,7 @@ let clarityStarted = false;
 
 function loadClarity() {
   if (!clarityPromise) {
-    clarityPromise = import("@microsoft/clarity").then((m) => m.default);
+    clarityPromise = importWithoutReload(() => import("@microsoft/clarity")).then((m) => m.default);
   }
   return clarityPromise;
 }

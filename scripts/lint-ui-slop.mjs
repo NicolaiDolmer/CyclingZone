@@ -74,6 +74,10 @@ export const EXEMPT_FILES = new Set([
   // og maa hverken theme-skifte eller foelge cz-paletten. Der findes ingen
   // design-token for "korrekt rod i et flag", saa hex'ene er bevidst literale.
   "frontend/src/components/LanguageSwitcherFlag.jsx",
+  // #5115: de 24 holdfarver, som ejeren valgte 22/12. De er spillerens DATA (logo og
+  // troeje), ikke fladens farver: de maa hverken foelge temaet eller cz-paletten, og
+  // samme fil koerer paa serveren, hvor CSS-tokens ikke findes. Filen har ingen UI.
+  "frontend/src/lib/teamIdentity.ts",
 ]);
 
 // --- Detektorer (rene funktioner paa kildestrenge) ------------------------

@@ -15,6 +15,7 @@
 //   3. Kun egne ryttere og ingen samlet dom over dagen.
 // Ingen nye forklaringer fra motoren: teksterne er de kendsgerninger optegnelsen
 // allerede bærer.
+import type { AttackFact } from "../AttackStory8045.tsx"; // #8045
 import {
   isStagePlanTask, planWithoutJerseyHunt, stagePlanOutcomes, stagePlanRecap,
   type StagePlanLeg, type StagePlanRecapItem, type StagePlanTask, type StagePlanTrigger,
@@ -92,6 +93,8 @@ type RawEvent = { type?: string; km?: number; params?: Rec | null } & Rec;
 
 const LEADER_ROLES = ["captain", "co_captain", "sprint_captain"];
 const CLIMB_ATTACKS = new Set(["all_out_gain", "all_out_cracked"]);
+/** Teksterne, der kun bruges med filmens udfald (#8045). De ligger i filmens namespace, så de ikke fylder i første indlæsning. */
+const FILM_LINES = new Set(["attackOn", "attackPartly", "attackCrackedOnly", "attackFailed", "attackCaught"]);
 
 const OUTCOME_TO_MARK: Record<string, StepMark> = {
   done: "seen",
@@ -138,12 +141,18 @@ function teamLeaderFor(riderId: string, roleOf: Map<string, string | null>, name
   return null;
 }
 
+const SAME_PLACE_KM = 0.051;
+
 /**
  * Angrebet på en stigning, som filmen viser det: to linjer ved en topankomst
  * (foden uden resultat, derefter udfaldet), ellers én linje ved toppen.
  * `within` afgør om linjen hører til trinnet (efter motorens eget stempel).
  */
-function climbAttackLines(shown: readonly SpanTimelineEvent[], riderId: string, within: (km: number) => boolean): { lines: StepLine[]; held: boolean } | null {
+function climbAttackLines(shown: readonly SpanTimelineEvent[], riderId: string, within: (km: number) => boolean, facts: readonly AttackFact[] = []): { lines: StepLine[]; held: boolean | null } | null {
+  const line = (key: string, km: number | null, climb?: string | null): StepLine => {
+    const base = FILM_LINES.has(key) ? "raceFilm:tactics" : "racePageV6.tacticsAfter.line";
+    return climb ? { key: `${base}.${key}Named`, params: { climb }, km } : { key: `${base}.${key}`, km };
+  };
   const mine = shown.filter((e) => CLIMB_ATTACKS.has(e.type ?? "") && str(e.params?.rider_id) === riderId);
   const lines: StepLine[] = [];
   let held: boolean | null = null;
@@ -151,17 +160,26 @@ function climbAttackLines(shown: readonly SpanTimelineEvent[], riderId: string, 
     const stamp = finite(e.recorded_km) ?? finite(e.km);
     if (stamp == null || !within(stamp)) continue;
     const km = finite(e.km);
+    // #8045: filmens eget udfald på stigningen. Fanen siger det samme og viser starten, hvor filmen gør.
+    const fact = facts.find((f) => f.rider_id === riderId && [f.top_km, f.log_km ?? f.top_km].some((at) => Math.abs(at - stamp) < SAME_PLACE_KM));
     if (e.climb_phase === "attack") {
-      lines.push(e.climb_name
-        ? { key: "racePageV6.tacticsAfter.line.attackFootNamed", params: { climb: e.climb_name }, km }
-        : { key: "racePageV6.tacticsAfter.line.attackFoot", km });
+      if (!fact) lines.push(line("attackFoot", km, e.climb_name));
+      else if (fact.start_km != null && fact.result !== "failed" && fact.result !== "unknown") lines.push(line(fact.tried ? "attackFailed" : "attackOn", fact.start_km, fact.climb_name));
       continue;
     }
-    const gain = e.type === "all_out_gain";
-    held = gain;
-    lines.push({ key: gain ? "racePageV6.tacticsAfter.line.attackHeld" : "racePageV6.tacticsAfter.line.attackCracked", km });
+    // Filmen viser angrebet, men ikke hvordan det endte. Så gør fanen det samme.
+    if (fact?.result === "unknown") {
+      if (fact.start_km != null) lines.push(line("attackOn", fact.start_km, fact.climb_name));
+      continue;
+    }
+    held = fact ? fact.result === "held" : e.type === "all_out_gain";
+    if (fact?.result === "failed") lines.push(line("attackFailed", fact.km, fact.climb_name));
+    else if (fact?.result === "caught") lines.push(line("attackCaught", fact.km));
+    else if (fact?.result === "partly") lines.push(line("attackPartly", km));
+    else if (fact?.result === "cracked") lines.push(line("attackCrackedOnly", km));
+    else lines.push(line(held ? "attackHeld" : "attackCracked", km));
   }
-  return lines.length && held !== null ? { lines, held } : null;
+  return lines.length && (held !== null || facts.length) ? { lines, held } : null;
 }
 
 /** Kom han i udbruddet? Kun når optegnelsen navngiver ham. */
@@ -192,11 +210,13 @@ export interface PlanVsActualInput {
    * rytterens gruppe i filmen, præcis som Taktik-fanens opsummering. Slukket = som før.
    */
   crossCheck?: boolean;
+  /** #8045 (kontakten attack_story_8045): filmens udfald på stigningerne. Udeladt = som før. */
+  attackFacts?: readonly AttackFact[];
 }
 
 /** Planen mod det der skete for hver egen rytter (kaptajnen først). */
 export function planVsActual(input: PlanVsActualInput): RiderPlanVsActual[] {
-  const { orders, stageRoles = null, stageNumber, nameOf, timelineVersion, climbs = null, rankOf = () => null, crossCheck = false } = input;
+  const { orders, stageRoles = null, stageNumber, nameOf, timelineVersion, climbs = null, rankOf = () => null, crossCheck = false, attackFacts = [] } = input;
   const events = input.events ?? [];
   if (!orders) return [];
   const roster = (orders.riders ?? []).map((r) => String(r.rider_id));
@@ -234,7 +254,7 @@ export function planVsActual(input: PlanVsActualInput): RiderPlanVsActual[] {
       const dayLines: StepLine[] = [];
       const brk = breakLine(events, riderId);
       if (brk) dayLines.push(brk);
-      const attack = climbAttackLines(shown, riderId, () => true);
+      const attack = climbAttackLines(shown, riderId, () => true, attackFacts);
       if (attack) dayLines.push(...attack.lines);
       if (rank != null) dayLines.push({ key: "stagePlan.recap.outcome.rank", params: { rank } });
       return { riderId, name, role, planned: false, steps: [], dayLines, ranWithoutHunt, ownRace };
@@ -259,10 +279,10 @@ export function planVsActual(input: PlanVsActualInput): RiderPlanVsActual[] {
       if (ran && item.task === "attack") {
         const from = item.fromKm ?? 0;
         const to = item.endKm ?? Infinity;
-        const attack = climbAttackLines(shown, riderId, (km) => km > from && km <= to);
+        const attack = climbAttackLines(shown, riderId, (km) => km > from && km <= to, attackFacts);
         if (attack) {
           lines = attack.lines;
-          mark = attack.held ? "seen" : "differs";
+          if (attack.held !== null) mark = attack.held ? "seen" : "differs";
         }
       }
       const endFrom = item.endLeg == null ? undefined : legs[item.endLeg]?.from;

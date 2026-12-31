@@ -231,7 +231,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 6912
     verified: 2026-12-23
-    # Fuld note: Slukket. Mangler: film, hjælp og skjul af rytternavne. Tændes kun sammen med long_attack_7884.
+    # Fuld note: Slukket. Hjælpere på managerens Jag bliver trætte dagen efter på alle etaper (ejer 30/12). Mangler: film, hjælp og skjul af rytternavne. Kræver ny måling og ejerens ja til de nye tal. Tændes kun sammen med long_attack_7884.
     note: "Slukket."
     decision: goer-faerdigt
     decide_by: 2027-01-05
@@ -257,6 +257,20 @@ features:
     epic: 5574
     verified: 2026-12-29
     note: "On for alle 29/12 kl. 14.14 (ejer-ja). Gælder løb, der starter bagefter."
+
+  - id: race-own-late-attack-7884
+    area: race-engine
+    title_en: Riders can attack late on their own
+    title_da: Ryttere kan selv angribe sent
+    state: building
+    flag: own_late_attack_7884
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 7884
+    verified: 2026-12-29
+    # Fuld note: Slukket og låst i koden. Siden er bygget; motorens del, filmen og Hjælp mangler.
+    note: "Slukket."
+    decision: goer-faerdigt
+    decide_by: 2027-01-05
 
   - id: race-time-limit-fatigue-7715
     area: race-engine
@@ -1082,6 +1096,18 @@ features:
     epic: 8931
     verified: 2026-12-27
     note: 'On for alle 27/12 (ejer-ja).'
+
+  - id: saved-lineup-7880
+    area: squad
+    title_en: Saved lineup
+    title_da: Gemt startopstilling
+    state: building
+    ssot: docs/ASSISTANT_RULES.md
+    epic: 7880
+    decision: goer-faerdigt
+    decide_by: 2027-01-26
+    verified: 2026-12-29
+    note: "Slukket (app_config-nøgle saved_lineup_7880). Startopstilling og udtag aldrig kan kun hentes og gemmes på serveren."
 
   - id: rider-primary-type-from-distribution
     area: squad
@@ -2271,3 +2297,15 @@ features:
     note: 'On for alle 17/11 efter ejer-go (#7741), læst tilbage i prod. Beta 16/11 (migration #8268). Svartid målt før tændingen; måling efter tændingen og fejlrate mangler.'
     roadmap_en: "Press Train now yourself and get 15% extra development that day."
     roadmap_da: "Tryk selv på Træn nu, og få 15 % ekstra udvikling den dag."
+
+  - id: team-identity
+    area: club
+    title_en: Your team's look - logo, jersey and country
+    title_da: Holdets udseende - logo, trøje og land
+    state: building
+    ssot: docs/design/CYCLINGZONE_VISUALS.md
+    epic: 5115
+    verified: 2026-12-22
+    decision: goer-faerdigt
+    decide_by: 2027-01-31
+    note: "Del 1 (data og server) bag team_identity_5115, som migrationen opretter slukket. Siden, mærket i lister og trøjen pr. løb mangler. Ejer 22/12: byg nu, slukket; merge efter sæsonskiftet 26/12."

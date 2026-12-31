@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { parseAuthErrorHash, isExpiredOrDeniedAuthError } from "./lib/authErrorHash.js";
 // #881: lazyWithRetry erstatter React.lazy så stale-chunk-fejl efter deploy bliver
 // recoverable (retry + genkendelig ChunkLoadError -> auto-reload via SentryBoundary).
-import { lazyWithRetry as lazy } from "./lib/lazyWithRetry.js";
+import { lazyOptional, lazyWithRetry as lazy } from "./lib/lazyWithRetry.js";
 import { supabase } from "./lib/supabase";
 import DeferredCookieBanner from "./components/DeferredCookieBanner.tsx";
 // #5033/#5159: opdag et nyt frontend-deploy mens fanen er aaben, og genindlaes
@@ -25,6 +25,7 @@ import { sharedRequestCache } from "./lib/sharedRequestCache.js";
 import { safeNextPath } from "./lib/safeNextPath.js";
 import AuthLoading from "./components/ui/AuthLoading.tsx";
 import UnknownRoute from "./components/routing/UnknownRoute.tsx"; // #9081
+import WebVitalsRouteTracker from "./components/routing/WebVitalsRouteTracker.tsx";
 import { installRouteCodePreload } from "./lib/routeCodePreload.ts"; // #8009
 
 // Layout + analytics integrations lazy-loaded for #479: public routes
@@ -57,16 +58,16 @@ function ManagerShell({ session }) {
     </TeamReadyGate>
   );
 }
-const ClarityIntegration = lazy(() => import("./lib/clarityIntegration.jsx"));
-const WebVitalsIntegration = lazy(() => import("./lib/webVitalsIntegration.jsx"));
-const VercelAnalyticsIntegration = lazy(() => import("./lib/vercelAnalyticsIntegration.jsx"));
-const GaIntegration = lazy(() => import("./lib/gaIntegration.jsx"));
+const ClarityIntegration = lazyOptional(() => import("./lib/clarityIntegration.jsx"));
+const WebVitalsIntegration = lazyOptional(() => import("./lib/webVitalsIntegration.jsx"));
+const VercelAnalyticsIntegration = lazyOptional(() => import("./lib/vercelAnalyticsIntegration.jsx"));
+const GaIntegration = lazyOptional(() => import("./lib/gaIntegration.jsx"));
 // #4321: PostHog (EU) — produkt-funnels, retention og kanal-attribution.
 // Additivt lag ved siden af GA4/Clarity; player_events bliver i Postgres.
-const PosthogIntegration = lazy(() => import("./lib/posthogIntegration.jsx"));
+const PosthogIntegration = lazyOptional(() => import("./lib/posthogIntegration.jsx"));
 // #2040: anonym, storage-less engagement-beacon for den logget-UD cold-population
 // (logget-ind måles via player_events). Consent-uafhængig, ingen storage på enheden.
-const TrafficBeacon = lazy(() => import("./components/TrafficBeacon.jsx"));
+const TrafficBeacon = lazyOptional(() => import("./components/TrafficBeacon.jsx"));
 
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
@@ -350,18 +351,20 @@ export default function App({ initialSession = undefined }) {
           — en lazy Suspense-boundary kan ikke fuldføres på serveren → React #419.
           AnalyticsBoundary (CYCLINGZONE-5B): telemetri må aldrig tage spillet ned.
           Uden den bar SentryBoundary fejlen, og et deploy-skew i ClarityIntegration
-          gav 4 spillere fuldskærms-fejlside i stedet for spillet. */}
+          gav 4 spillere fuldskærms-fejlside i stedet for spillet. Hver del har sin egen
+          grænse, så én fejl ikke slukker de andre. Den fælles Suspense er med vilje: alle
+          starter først, når alle er hentet eller opgivet, præcis som før. */}
       {mounted && (
-        <AnalyticsBoundary>
-          <Suspense fallback={null}>
+        <Suspense fallback={null}>
+          <AnalyticsBoundary>
             <ClarityIntegration />
             <WebVitalsIntegration />
             <VercelAnalyticsIntegration />
             <GaIntegration />
             <PosthogIntegration />
             <TrafficBeacon session={session} />
-          </Suspense>
-        </AnalyticsBoundary>
+          </AnalyticsBoundary>
+        </Suspense>
       )}
       <Suspense fallback={<RouteFallback />}>
         <Routes>
@@ -569,6 +572,12 @@ export default function App({ initialSession = undefined }) {
             EN-prerendrede landing til dansk. Se lib/prerenderHydration.ts. */}
         <PrerenderHydrationMarker />
       </Suspense>
+      {/* Følg rutens commit fra første render, også før de lazy analytics-komponenter og samtykke. */}
+      {((import.meta.env.PROD && import.meta.env.VITE_POSTHOG_KEY) || import.meta.env.VITE_E2E === "1") && (
+        <AnalyticsBoundary>
+          <WebVitalsRouteTracker />
+        </AnalyticsBoundary>
+      )}
       {mounted && <DeferredCookieBanner />}
       {/* #5159 (review-fund 5): de to stacking-gates — cookie-banneret og "anonym
           paa forsiden" — ligger inde i banneret selv, ikke her. App er roden, og

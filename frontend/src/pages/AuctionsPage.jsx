@@ -698,7 +698,7 @@ export default function AuctionsPage() {
   const scouting = useScouting();
   // #3071: sæson-referenceår til alders-visning/badges (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
-  const { auctions, myTeamId, userId, watchlist, myBalance, currentRiderCount, academySquadCounts, loading, loadError, loadAll, request: apiFetch, getHeaders, setWatchlist, saveWatchlist, recentBids, teamNamesById, moneyPending, realtime } = useAuctionData();
+  const { auctions, myTeamId, userId, watchlist, myBalance, currentRiderCount, academySquadCounts, loading, loadError, loadAll, request: apiFetch, getHeaders, setWatchlist, saveWatchlist, recentBids, teamNamesById, moneyPending, recovering, realtime } = useAuctionData();
   const hideSavedFilters = useHideSavedFilters(myTeamId); // #6584
   // #1351: lokaliseret feedback når en optimistisk watchlist-toggle rulles tilbage
   // efter en fejlet Supabase-write. { text } | null, auto-dismisses.
@@ -1156,7 +1156,7 @@ export default function AuctionsPage() {
   // formel (auctionLogic.js / auctionRules.js). Reserveret staar i sidehovedets
   // meta-linje (#4628); selve bid-gaten beregner pr.-auktion-available i
   // useAuctionBidding (#1184).
-  const reservedBalance = computeWorstCaseReservation(auctions, myTeamId);
+  const reservedBalance = recovering ? null : computeWorstCaseReservation(auctions, myTeamId);
   const incomingCount    = winningAuctions.filter(a => a.rider?.team_id !== myTeamId).length;
   const outgoingCount    = auctions.filter(a => {
     if (a.rider?.team_id !== myTeamId) return false;
@@ -1277,6 +1277,7 @@ export default function AuctionsPage() {
           (budstaten bor i AuctionSheet og overlever), og det vender tilbage bagefter. */}
       {sheetAuction && (
         <AuctionSheet
+          key={sheetAuction.id}
           auction={sheetAuction}
           ctx={bidCtx}
           covered={!!bidConfirm || !!raceConfirm}

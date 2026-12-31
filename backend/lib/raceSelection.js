@@ -20,6 +20,7 @@ import { isS5ProfilesV3OrLater, surfaceRulesRevision } from "./raceEngineRulesRe
 import { firstStageNumber, raceFatigueNowForSurface } from "./riderFatigueNow.js"; // #7801
 import { isFatigueNow7801Enabled } from "./riderFatigueNowFlag.js"; // #7801
 import { getPendingReleaseSelectionIssue, loadRidersLeavingBeforeRace } from "./riderReleaseDefer8153.js"; // #8153, #9499
+import { startPageRead } from "./pageReads8389.js";
 
 // ── #7801: trætheden lige nu på Udtagelsen og Holdfanen ─────────────────────────────
 // Træningssiden, assistenten og motoren regner allerede på samme tal (riderFatigueNow.js).
@@ -582,17 +583,21 @@ export async function getSelectionContext({ supabase, race, teamId, fatigueNow =
 
 /**
  * #7801 rest-byg: Race Hubs kolonner i én visning. Én kontekst pr. løb, i samme rækkefølge,
- * hver præcis som getSelectionContext for løbet. Kolonnerne læses efter hinanden som før, med
- * kontakten læst pr. kolonne på samme sted; slukket er kaldene derfor præcis som i dag. Tændt
- * regnes trætheden for alle kolonner bagefter i ét samlet opslag, ikke én række pr. kolonne.
+ * hver præcis som getSelectionContext for løbet. Brug kun parallel=true med en læseklient med loft.
+ * Kontakten læses stadig pr. kolonne, og fejl afventes i kolonnernes rækkefølge. Tændt regnes
+ * trætheden for alle kolonner bagefter i ét kald.
  */
-export async function getSelectionContextsForRaces({ supabase, races, teamId, now = new Date() }) {
-  const columns = [];
-  for (const race of races ?? []) {
+export async function getSelectionContextsForRaces({ supabase, races = [], teamId, now = new Date(), parallel = false }) {
+  const loadColumn = async (race) => {
     const parts = await loadSelectionParts({ supabase, race, teamId, now });
     // Samme betingelse og samme sted som surfaceFatigueNow7801 læser kontakten.
     const on = parts.conditions.length > 0 && await isFatigueNow7801Enabled(supabase);
-    columns.push({ race, parts, on });
+    return { race, parts, on };
+  };
+  const reads = parallel ? (races ?? []).map((race) => startPageRead(() => loadColumn(race))) : null;
+  const columns = [];
+  for (const [i, race] of (races ?? []).entries()) {
+    columns.push(await (reads ? reads[i] : loadColumn(race)));
   }
   const live = columns.filter((col) => col.on);
   const liveByRace = new Map();
