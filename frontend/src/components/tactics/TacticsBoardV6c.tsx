@@ -20,6 +20,7 @@ import type { WhenOption } from "./chooseWhen7417.ts"; // #7417
 import type { UndoState } from "./UndoControl.tsx"; // #8419
 import { FOLLOW_PLAN, OWN_RACE } from "./ifCaptainDropped5574.ts"; // #5574
 import type { AttackPlace7884 } from "./longAttack7884Model.ts"; // #8828
+import { placeChosen7884, placeSub7884, placeTitle7884 } from "./attackPlaceText7884.ts"; // #7884
 import { ATTACK_START } from "./attackFromStart7884.ts"; // #7884
 import { ATTACK_OLD, ATTACK_REMOVE, ATTACK_SELF, ATTACK_STAY } from "./stayInBunch7884.ts"; // #7884
 
@@ -125,13 +126,7 @@ const quickEffortFor = (step: string): QuickEffort => step === "save" ? "easy" :
 
 export default function TacticsBoardV6c({ riders, partLabels, allOrders, followsRole = false, reset = null, question = null, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onWhen, onStep, onExtra, onLock, onFollowTeam, onIfCaptain, onAttack }: TacticsBoardV6cProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
-  const placeTitle = (place: AttackPlace7884): string => {
-    const l = place.label;
-    if (l.key === "finale") return t("orders.lastTen");
-    if (l.key === "sector") return l.name;
-    const base = l.key === "climb" ? l.name : t("attack7884.unnamed", { category: l.category, km: l.km });
-    return l.summit_finish ? t("attack7884.summit", { name: base }) : base;
-  };
+  const placeTitle = (place: AttackPlace7884): string => placeTitle7884(t, place);
   const attackPrice = costLabel(taskCostWord("attack"));
   const report = useV6TacticsSummary();
   const summaryStage = summary?.stage ?? null;
@@ -173,7 +168,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
     if (!a || !onAttack) return null;
     const place = attackPlaceOf(r), stay = a.value === ATTACK_STAY, start = a.value === ATTACK_START;
     const self = t(a.self ? "attack7884.self" : "attack7884.none");
-    const placeLabel = (p: AttackPlace7884) => (p.kind === "finale" ? placeTitle(p) : t("attack7884.from", { place: placeTitle(p), km: p.facts.foot_km }));
+    const placeLabel = (p: AttackPlace7884) => placeChosen7884(t, p);
     // To angreb i en gammel plan: feltet nævner begge, og sætningen om ét forsøg står der ikke.
     const later = a.later ? a.places.find((p) => p.key === a.later) ?? null : null;
     const first = later && place && place.key !== later.key ? place : null; // to steder; ellers er det første fra start
@@ -185,7 +180,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, follows
       name: r.name || "—",
       chosen: { key: a.value, also: later ? (first || start ? later.key : ATTACK_START) : null, label, short: both ?? (place ? placeTitle(place) : label), price: place || start || a.value === ATTACK_OLD ? attackPrice : null, note: place && !later ? t("attack7884.rule") : first ? null : start || later ? t("attack7884.startNote") : stay ? `${t("attack7884.stayNote")}.` : null, cleared: a.value === ATTACK_SELF },
       top: [...(a.value === ATTACK_OLD ? [{ key: ATTACK_OLD, label, sub: null }] : []), { key: a.self || a.value === ATTACK_SELF ? ATTACK_SELF : ATTACK_REMOVE, label: self, sub: a.self ? t("attack7884.selfNote") : null }, ...(a.self ? [{ key: ATTACK_STAY, label: t("attack7884.stay"), sub: t("attack7884.stayNote") }] : [])],
-      places: [...(a.start ? [{ key: ATTACK_START, label: t("attack7884.start"), sub: t("attack7884.startNote"), category: null, km: t("when7417.km", { km: 0 }), reason: !a.start.blocked ? null : a.start.error ? choiceReason(a.start.error) : t("attack7884.blocked") }] : []), ...a.places.map((p) => ({ key: p.key, label: placeTitle(p), category: p.facts.category ?? null, km: t(p.kind === "finale" ? "when7417.km" : "attack7884.factFoot", { km: p.facts.foot_km }), reason: a.blocked.has(p.key) ? t("attack7884.blocked") : null }))],
+      places: [...(a.start ? [{ key: ATTACK_START, label: t("attack7884.start"), sub: t("attack7884.startNote"), ownRule: true, category: null, km: t("when7417.km", { km: 0 }), reason: !a.start.blocked ? null : a.start.error ? choiceReason(a.start.error) : t("attack7884.blocked") }] : []), ...a.places.map((p) => ({ key: p.key, label: placeTitle(p), sub: placeSub7884(t, p) ?? undefined, ground: p.label.key === "sector" ? p.label.surface : undefined, category: p.facts.category ?? null, km: t(p.kind === "climb" ? "attack7884.factFoot" : "when7417.km", { km: p.facts.foot_km }), reason: a.blocked.has(p.key) ? t("attack7884.blocked") : null }))],
       placesLabel: t("attack7884.fromPlace"),
       price: attackPrice,
       rule: later ? null : t("attack7884.rule"),
