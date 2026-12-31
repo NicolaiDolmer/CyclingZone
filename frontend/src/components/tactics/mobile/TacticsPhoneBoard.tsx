@@ -260,7 +260,7 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders, reset =
         <div className="shrink-0"><SortMenu value={sort} onPick={setSort} /></div>
       </div>
       {allOrders && headings.length > 0 && (
-        <div aria-hidden={ownLabels || undefined} className={ownLabels ? "grid gap-x-2 px-2 text-2xs font-medium text-cz-2" : `grid gap-x-2 px-0.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
+        <div aria-hidden={ownLabels || undefined} className={`grid gap-x-2 ${ownLabels ? "px-2" : "px-0.5"} text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
           {headings.map((label, index) => <span key={index} className="min-w-0 break-words leading-tight">{label}</span>)}
         </div>
       )}

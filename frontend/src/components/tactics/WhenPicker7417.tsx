@@ -1,13 +1,14 @@
 // #7417: rytterens steder i et panel ved knappen eller et ark over rytterens ark.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckIcon as CheckIconJs } from "../ui/index.js";
+import { CheckIcon as CheckIconJs, MountainIcon as MountainIconJs } from "../ui/index.js";
 import { OverlayButton, Popover, Sheet } from "../ui/overlay/index.ts";
 import { registerDialogLayer } from "../../hooks/useModalA11y.js";
 
 type TFn = (key: string, opts?: Record<string, unknown>) => string;
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
 const CheckIcon = CheckIconJs as unknown as (props: IconProps) => ReactNode;
+const MountainIcon = MountainIconJs as unknown as (props: IconProps) => ReactNode;
 
 export interface WhenPlace {
   key: string;
@@ -129,11 +130,11 @@ function PlaceList({ places, value, onPick, close }: Pick<PickerProps, "places" 
               }}
               className={placeRowClass(on, !!reason)}
             >
-              {category && category !== "HC" ? (
+              {category ? (
                 <span aria-hidden="true" className={`inline-flex h-[18px] w-6 shrink-0 items-center justify-center rounded-cz font-data text-3xs font-bold ${hard ? "text-white" : "text-cz-on-accent"}`}
-                  style={{ background: hard ? "rgb(var(--climb-grad-4))" : "rgb(var(--climb-grad-3))" }}>{category}</span>
+                  style={{ background: hard ? "rgb(var(--climb-grad-4))" : "rgb(var(--climb-grad-3))" }}>{category === "HC" ? <MountainIcon size={12} /> : category}</span>
               ) : (
-                <span aria-hidden="true" className="inline-block h-0.5 w-6 shrink-0 bg-cz-2" style={hard ? { background: "rgb(var(--climb-grad-4))" } : undefined} />
+                <span aria-hidden="true" className="inline-block h-0.5 w-6 shrink-0 bg-cz-2" />
               )}
               <span className="flex min-w-0 flex-1 flex-col wrap-anywhere">
                 <span>{label}</span>
@@ -172,7 +173,7 @@ export default function WhenPicker7417({ label, name, phone, places, value, onPi
       <span data-when-label="" className="min-w-0 wrap-anywhere text-2xs text-cz-3">{label}</span>
       {phone
         ? <Sheet trigger={trigger} title={title} description={name}>{content}</Sheet>
-        : <Popover trigger={trigger} aria-label={title} placement="bottom end" scrollable>{content}</Popover>}
+        : <Popover trigger={trigger} aria-label={title} placement="bottom start" scrollable>{content}</Popover>}
     </div>
   );
 }
