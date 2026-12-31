@@ -67,7 +67,7 @@ test("Trup: flere end pladserne er en kladde, og grunden står ved Gem", async (
   const bench = page.getByTestId("planning-workbench");
   const free = bench.getByRole("checkbox", { name: /^Vælg / }).locator("visible=true").and(bench.locator("input:not(:checked):not(:disabled)"));
   await free.first().check();
-  await expect(bench.getByText(/højst udtage 8/).locator("visible=true").first()).toBeVisible();
+  await expect(bench.getByText(/9 valgt, plads til 8\. Fjern 1 rytter/).locator("visible=true").first()).toBeVisible();
   await expect(bench.getByRole("button", { name: "Kassér ændringer" }).locator("visible=true").first()).toBeVisible();
   await bench.getByTestId("planning-squad-row").last().scrollIntoViewIfNeeded();
   if (!isPhone()) {

@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "mobile",
+      "en": {
+        "title": "See your rider count on the save button",
+        "body": "On your phone, the save button now shows how many riders you have picked, for example 5 of 6. If you have picked too many, both phone and computer tell you how many to remove before you can save."
+      },
+      "da": {
+        "title": "Se antallet af ryttere på Gem",
+        "body": "På telefonen viser Gem-knappen nu, hvor mange ryttere du har valgt, for eksempel 5 af 6. Har du valgt for mange, står der både på telefon og computer, hvor mange du skal fjerne, før du kan gemme."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}
