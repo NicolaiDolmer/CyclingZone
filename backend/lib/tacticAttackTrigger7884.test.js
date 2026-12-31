@@ -670,3 +670,19 @@ test("D40: foden har én decimal som paa ruten, saa en bakke praecis ved de sids
   }
   assert.ok(floats > 0, "proeven rammer mindst en afrundingsfejl");
 });
+
+test("D41: begynder den sidste del senere end 10 km foer maal, tager angrebet stadig opgaven dér (motoren regner planen fra 10 km)", () => {
+  const raw = { distance_km: 165, profile_type: "mountain", climbs: [{ name: "A", category: "1", crest_km: 140, length_km: 10 }], sectors: [],
+    segments: [{ kind: "flat", from_km: 0, to_km: 130 }, { kind: "climb", from_km: 130, to_km: 140, category: "1" }, { kind: "descent", from_km: 140, to_km: 156 }, { kind: "flat", from_km: 156, to_km: 165 }] };
+  const places = attackPlaces7884(raw), attack = { task: "attack", from: { at: "finale" } }, last = { task: "ride_for_result", from: { at: "final_km" } };
+  assert.equal(places.at(-1).foot_km, 156, "stedet er dér, hvor motoren skifter");
+  assert.equal(validateStagePlan7884([{ task: "stay_sheltered" }, attack], "captain", route(raw), places), null);
+  assert.equal(validateStagePlan7884([{ task: "stay_sheltered" }, last, attack], "captain", route(raw), places), "stage_plan_not_chronological");
+});
+
+test("D42: gaar en nedkoersel saa langt mod maal, at motoren foerst skifter i maal, er den sidste del ikke et sted", () => {
+  const raw = { distance_km: 165, profile_type: "mountain", climbs: [{ name: "A", category: "1", crest_km: 140, length_km: 10 }], sectors: [],
+    segments: [{ kind: "flat", from_km: 0, to_km: 130 }, { kind: "climb", from_km: 130, to_km: 140, category: "1" }, { kind: "descent", from_km: 140, to_km: 165 }] };
+  assert.deepEqual(attackPlaces7884(raw).map((p) => p.key), ["climb:0"]);
+  assert.deepEqual(attackPlaces7884({ ...raw, segments: null }).map((p) => p.key), ["climb:0", "finale"], "uden gemte segmenter som foer");
+});

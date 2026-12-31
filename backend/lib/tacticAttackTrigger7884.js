@@ -88,14 +88,18 @@ function sectors7884(raw, climbs) {
 /**
  * Hvor angrebet paa den sidste del af etapen begynder. Motoren deler ruten praecis 10 km foer maal, undtagen paa en
  * nedkoersel; dér skifter han ved den naermeste graense, tit toppen af sidste stigning. Uden gemte `segments`: 10 km.
+ * Null = han skifter foerst i maal og saetter ikke af, saa den sidste del er ikke et sted. `plan_km`: stedet i planens
+ * raekkefoelge. Motoren regner den fra 10 km foer maal, saa angrebet tager altid opgaven dér, ogsaa naar det begynder senere.
  */
 function finaleStart7884(raw, distanceKm, climbs) {
   const at = Math.max(0, distanceKm - STAGE_PLAN_FINAL_KM);
   const segments = Array.isArray(raw?.segments) ? splitAtFinalKm7383(raw.segments, distanceKm) : [];
-  const start = segments.slice(1).find((s) => at <= s.from_km + (s.to_km - s.from_km) / 2)?.from_km ?? at;
-  if (Math.abs(start - at) <= EDGE_KM) return { foot_km: at };
+  const start = segments.length > 0 ? segments.slice(1).find((s) => at <= s.from_km + (s.to_km - s.from_km) / 2)?.from_km : at;
+  if (start === undefined) return null;
+  const plan_km = Math.min(at, start);
+  if (Math.abs(start - at) <= EDGE_KM) return { foot_km: at, plan_km };
   const top = climbs.find((c) => Math.abs(c.crest_km - start) <= TOP_KM);
-  return top ? { foot_km: top.crest_km, name: top.name } : { foot_km: start };
+  return top ? { foot_km: top.crest_km, plan_km, name: top.name } : { foot_km: start, plan_km };
 }
 
 /** Ligger bakkens fod i stykket? En bakke med stykkets navn lige efter er den samme bakke. */
@@ -181,7 +185,8 @@ export function attackPlaces7884(raw) {
       climb_indexes: climbIndexes.get(run.index),
     });
   }
-  places.push({
+  const finale = finaleStart7884(raw, distanceKm, climbPlaces);
+  if (finale) places.push({
     key: "finale",
     kind: "finale",
     trigger: { at: "finale" },
@@ -190,7 +195,7 @@ export function attackPlaces7884(raw) {
     crest_km: null,
     summit_finish: false,
     end_km: distanceKm,
-    ...finaleStart7884(raw, distanceKm, climbPlaces),
+    ...finale,
   });
   // Samme fod: stigningerne i rutens index-orden, saa stykkerne, finalen sidst.
   const order = (p) => (p.key === "finale" ? Number.MAX_SAFE_INTEGER : p.kind === "sector" ? 1e6 + p.trigger.sector_index : p.trigger.kom_index);
@@ -229,7 +234,10 @@ export function placeForTrigger7884(trigger, places) {
 
 /** Et leds rutepunkt i km: et sted = foden; de gamle punkter som i dag; "sat" = null. */
 function legKm7884(leg, route, places) {
-  if (isPlaceTrigger7884(leg.from)) return placeForTrigger7884(leg.from, places)?.foot_km ?? null;
+  if (isPlaceTrigger7884(leg.from)) {
+    const place = placeForTrigger7884(leg.from, places);
+    return place?.plan_km ?? place?.foot_km ?? null;
+  }
   return triggerKm(leg.from, route);
 }
 

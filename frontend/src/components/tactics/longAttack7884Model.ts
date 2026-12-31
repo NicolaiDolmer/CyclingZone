@@ -148,9 +148,9 @@ export function attackFromFoot7884(legs: readonly StagePlanLeg[], places: readon
   return { legs: legs.map((leg, i): LegWithPlace => (i === at ? { ...leg, from: place.trigger } : leg)), place: place.key };
 }
 
-/** Hvor angrebet begynder, i km: en stigning ved sin fod, et stykke, hvor det begynder, og den sidste del, hvor motoren skifter (serverens fakta). */
+/** Hvor angrebet står i planen, i km: en stigning ved sin fod, et stykke, hvor det begynder, og den sidste del senest 10 km før mål, som motoren regner den. */
 export function footKm7884(place: AttackPlace7884, route: StagePlanRoute): number | null {
-  if (place.kind === "finale") return place.foot_km ?? Math.max(0, route.distance_km - STAGE_PLAN_FINAL_KM);
+  if (place.kind === "finale") return Math.min(place.foot_km ?? Infinity, Math.max(0, route.distance_km - STAGE_PLAN_FINAL_KM));
   const foot = place.foot_km ?? place.facts?.foot_km;
   return Number.isFinite(foot) ? foot : null;
 }
