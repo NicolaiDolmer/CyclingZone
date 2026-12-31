@@ -75,7 +75,7 @@ import { loadS5Benchmark } from "../lib/s5BenchmarkGate.js";
 // Samme evne-liste som generatorens niveau-mål (bestAbility over de synlige evner).
 import { VISIBLE_ABILITIES as LEVEL_ABILITIES } from "../lib/abilityDerivation.js";
 import { ageForSeason } from "../lib/riderSeasonAge.js";
-import { ACADEMY } from "../lib/academyFlag.js";
+import { ACADEMY } from "../lib/academyFlag.ts";
 import { SQUAD_MAX_AGE, SQUAD_CAPS, isYouthSquad, squadForSeasonAge } from "../lib/squads.js";
 import { MIN_RACE_ENTRIES, selectionSizeForRace } from "../lib/raceAutopick.js";
 import { makeRng } from "../lib/fictionalRiderGenerator.js";

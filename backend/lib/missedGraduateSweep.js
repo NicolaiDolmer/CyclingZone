@@ -11,7 +11,7 @@
 // ham igen:
 //   - detectGraduates kører KUN ved sæson-transitionen (riderProgressionEngine).
 //     Misser du den, er næste chance næste sæsonskifte — op mod fem uger.
-//   - Graduerings-sweepet (academyGraduationSweep.js) selekterer kun
+//   - Graduerings-sweepet (academyGraduationSweep.ts) selekterer kun
 //     EKSISTERENDE status='pending'-rækker. Uden en række gør det intet.
 //   - Ownership-vagten (invariant G) er READ-ONLY pr. kontrakt: den råber, den
 //     reparerer ikke.
@@ -39,7 +39,7 @@
 // det eksisterende sweep over med default-kæden. Ejer-beslutning i #5133:
 // manageren skal have sit valg frem for at få udfaldet trukket ned over hovedet.
 
-import { isAcademyEnabled } from "./academyFlag.js";
+import { isAcademyEnabled } from "./academyFlag.ts";
 import { notifyTeamOwner } from "./notificationService.js";
 import {
   GRADUATION_READY_TYPE,

@@ -13,11 +13,11 @@ const mobile = () => test.info().project.name.startsWith("mobile");
 // Fast ur (Codex P1): samme dato som prøvedataens "i dag" (København), kl. 12, både i svaret og i browseren.
 const FIXED_NOW = new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`);
 
-async function setup(page: Page, flags: Record<string, boolean>, flagDelay = 0) {
-  const answer = (pattern: string, body: (url: URL) => unknown, delay = 0) => page.route(pattern, async (route: Route) => {
+async function setup(page: Page, flags: Record<string, boolean>, flagDelay: number | Promise<void> = 0) {
+  const answer = (pattern: string, body: (url: URL) => unknown, delay: number | Promise<void> = 0) => page.route(pattern, async (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (typeof delay === "number") { if (delay) await new Promise((resolve) => setTimeout(resolve, delay)); } else await delay;
     return json(route, body(new URL(request.url())));
   });
   await answer("**/api/races/*/selection", (url) => ({
@@ -123,7 +123,8 @@ test("en låst rytter har en synlig grund, og Træn nu-beskeden vises (#9504)", 
   await shot(page, "laast", [lockedRow, busyRow]);
   await expect(banner).toContainText("Låst i dag.");
   await expect(lockedRow.getByText("Trænede i dag").locator("visible=true")).toBeVisible();
-  await expect(busyRow.getByText("I Omloop van de Denderstreek").locator("visible=true")).toBeVisible();
+  if (mobile()) await expect(busyRow.getByText("I Omloop van de Denderstreek").locator("visible=true")).toBeVisible();
+  else await expect(busyRow.getByTestId("planning-busy-race")).toHaveText("KørerOmloop van de Denderstreek"); // to linjer (#8419)
   // Hele ord, ingen forkortelser (ejerregel), og grunden gør ikke rækken højere: 33 px på computer.
   const injuredRow = bench.getByTestId("planning-squad-row").filter({ hasText: "Joaquin Ibarra" });
   await expect(injuredRow.getByText("Skadet", { exact: true }).locator("visible=true")).toBeVisible();
@@ -206,6 +207,8 @@ test("ugemte ændringer: Andre divisioner spørger først, og nej bliver på fan
   await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
   await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
   await bench.getByText("Startlister", { exact: true }).click();
+  // Listen hentes først nu; linket flytter sig, når den kommer.
+  await expect(bench.getByTestId("planning-startlists")).toContainText("Equipo Ejemplo");
   const asked = refuseToLeave(page);
   await bench.getByTestId("planning-other-divisions").click();
   await expect.poll(() => asked).toEqual(["Du har ugemte ændringer. Forlad uden at gemme?"]);
@@ -223,6 +226,7 @@ test("ugemte ændringer: alle veje væk fra siden spørger først: Holdstrategi,
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await expect(page.getByTestId("planning-bulk-draft")).toBeVisible();
   const asked = refuseToLeave(page);
   const question = "Du har ugemte ændringer. Forlad uden at gemme?";
@@ -253,7 +257,11 @@ test("telefon: fejler \"Gem og åbn\" fra Liste, vises løbet med grunden (#8419
   await page.getByRole("button", { name: "Gem og åbn" }).click();
   // Intet er gemt: løbet kommer frem igen med fejlen, og kladden er der stadig.
   await expect(bench).toBeVisible();
-  await expect(bench).toContainText("Løbet er gået i gang, så truppen er låst.");
+  // Grunden står i spørgsmålet, lige over knapperne, og kun ét sted (#8419).
+  const reason = page.getByRole("alert").filter({ hasText: "Løbet er gået i gang, så truppen er låst." });
+  await expect(reason).toHaveCount(1);
+  await expect(reason).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Gem og åbn" })).toBeInViewport();
   await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
 });
 
@@ -281,6 +289,7 @@ test("en kladde fra Handlinger: linket væk spørger også først (#9504)", asyn
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await expect(page.getByTestId("planning-bulk-draft")).toBeVisible();
   await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click();
   const asked = refuseToLeave(page);
@@ -304,6 +313,7 @@ test("ugemte ændringer: Log ud spørger, før der logges ud; nej bliver logget 
     await page.getByTestId("planning-bulk-menu").click();
     await page.getByTestId("planning-bulk-scope-season").click();
     await page.getByTestId("planning-bulk-clear").click();
+    await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
     await page.getByRole("button", { name: "Åbn menu" }).click();
   }
   const asked: string[] = [];
@@ -360,7 +370,9 @@ test("en ugemt taktik-kladde: linket væk spørger først, og nej bliver på sid
 });
 
 test("ventetiden viser sidens skelet i stedet for et tomt felt (#9504)", async ({ page }) => {
-  await setup(page, { planning_workbench: true, planning_v2_default_8419: true }, 1500);
+  // Svaret holdes tilbage, til skelettet er målt. En fast ventetid var for kort på en travl CI-maskine.
+  let answerFlags = () => {};
+  await setup(page, { planning_workbench: true, planning_v2_default_8419: true }, new Promise<void>((resolve) => { answerFlags = resolve; }));
   // Den nye side venter selv paa sin kontakt; /planning venter ikke (fund 6: aldrig langsommere end foer).
   await page.goto("/planning/workbench");
   // Suspense kan holde en skjult kopi af skelettet i DOM'en; vi maaler den synlige.
@@ -373,6 +385,7 @@ test("ventetiden viser sidens skelet i stedet for et tomt felt (#9504)", async (
   let before = await skeleton.getByRole("heading", { level: 1 }).boundingBox();
   await expect.poll(async () => (before ??= await skeleton.getByRole("heading", { level: 1 }).boundingBox()) !== null).toBe(true);
   await shot(page, "vent", [skeleton]);
+  answerFlags();
   await expect(page.getByTestId("planning-workbench-page")).toBeVisible();
   await expect(skeleton).toHaveCount(0);
   // Overskriften skifter element, naar siden afloeser skelettet. boundingBox() svarer null, hvis det gamle
@@ -518,6 +531,7 @@ for (const failure of ["500", "afbrudt"]) {
     await page.getByTestId("planning-bulk-menu").click();
     await page.getByTestId("planning-bulk-scope-season").click();
     await page.getByTestId("planning-bulk-clear").click();
+    await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
     if (mobile()) await page.getByRole("button", { name: "Åbn menu" }).click();
     const asked: string[] = [];
     page.on("dialog", (dialog) => {
@@ -580,6 +594,7 @@ test("Log ud: overlever sessionen, ser spilleren en fejl, og næste Log ud spør
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   const asked: string[] = [];
   page.on("dialog", (dialog) => {
     asked.push(dialog.message());

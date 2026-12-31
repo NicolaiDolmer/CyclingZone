@@ -31,7 +31,7 @@ test("refresh() returnerer TIDLIGT ved networkError, uden at røre roster/error-
   assert.ok(start >= 0 && end > start, "fandt ikke refresh()'s body");
   const body = src.slice(start, end);
 
-  const networkBranchIdx = body.indexOf("if (res.networkError) { setLoading(false); return; }");
+  const networkBranchIdx = body.indexOf("if (res.networkError) { setUnreachable(true); setLoading(false); return; }");
   assert.ok(networkBranchIdx >= 0, "refresh() skal tjekke res.networkError eksplicit");
 
   // Grenen skal ligge FØR body læses og FØR nogen af de andre setX-kald, så et

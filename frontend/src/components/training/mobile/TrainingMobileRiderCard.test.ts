@@ -26,7 +26,7 @@ await i18n.init({ lng: 'en', initAsync: false, fallbackLng: false, resources: { 
 
 const render = (extra: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(I18nextProvider, { i18n },
   createElement(TrainingMobileRiderCard, { id: 'rider-card', name: 'Rider A', meta: '', form: 50, fatigue: 12,
-    dayLabel: '', receiptRows: null, countsFor: [], roleLabel: null, pacePerWeek: null, seasonPoints: null,
+    dayLabel: '', changeLabel: 'Change day', receiptRows: null, countsFor: [], roleLabel: null, pacePerWeek: null, seasonPoints: null,
     onChangeDay: () => {}, ...extra } as never)));
 
 test('#7801 phone card shows only the current fatigue number, no next-start line', () => {
@@ -38,6 +38,11 @@ test('#7801 phone card shows only the current fatigue number, no next-start line
 
 test('#7801 a missing fatigue number stays a dash', () => {
   assert.match(render({ fatigue: null }), />\u2014<\/div>/);
+});
+
+test('#9173 ID-43: kan dagen ikke ændres, er der ingen knap', () => {
+  assert.match(render(), /<button[^>]*>Change day<\/button>/);
+  assert.doesNotMatch(render({ onChangeDay: null }), /Change day/);
 });
 
 test('#7801 the training page no longer forwards a next-start estimate', () => {

@@ -261,11 +261,11 @@ test("#7737 API projection: OFF mixed roster keeps unstamped field absence", asy
   assert.ok(start > 0 && end > start);
   // Execute the route's condition projection verbatim, with the real reader and fixed clock.
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const project = new AsyncFunction("supabase", "req", "activeSeasonId", "conditionResult", "progressResult", "state",
+  const project = new AsyncFunction("db", "now", "req", "activeSeasonId", "conditionResult", "progressResult", "state",
     "primaryTypeByRider", "fatigueOutlookForTeam", "resolveProgram", "injuryRisk",
     source.slice(start, end) + "return condition;");
-  const result = await project(f.supabase, { team: s.teams[0] }, SEASON.id, { data: s.rider_condition }, { data: [] },
-    { plans: {} }, new Map(), input => fatigueOutlookForTeam({ ...input, now: STAGE_AT }),
+  const result = await project(f.supabase, STAGE_AT, { team: s.teams[0] }, SEASON.id, { data: s.rider_condition }, { data: [] },
+    { plans: {} }, new Map(), fatigueOutlookForTeam,
     () => ({ intensity: "normal" }), () => 0);
   assert.equal(Object.hasOwn(result.r1, "fatigue_at_start"), true);
   assert.equal(Object.hasOwn(result.newcomer, "fatigue_at_start"), false);

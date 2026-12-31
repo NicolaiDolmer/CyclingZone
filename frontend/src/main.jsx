@@ -21,6 +21,7 @@ import {
   safeSessionStorage,
 } from "./lib/chunkErrors.js";
 import { getRelease } from "./lib/release.js";
+import { holdInputDuringReload } from "./lib/reloadLock.ts";
 import { installTranslationResilience } from "./lib/translationResilience.js";
 import { captureFirstTouch } from "./lib/attribution.js";
 import { installLeaveGuard } from "./lib/leaveGuard.ts"; // #9504
@@ -88,7 +89,10 @@ installChunkReloadHandlers({
   target: window,
   release: _release,
   storage: _storage,
-  reload: () => window.location.reload(),
+  reload: () => {
+    holdInputDuringReload(window);
+    window.location.reload();
+  },
 });
 
 // #2039: gør DOM-mutation fra browser-oversættelse non-fatal (belt-and-suspenders

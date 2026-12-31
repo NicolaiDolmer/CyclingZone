@@ -3,12 +3,17 @@
 // grænsens markering for i morgen, prognosen for i dag har `dateOverride.outcome`, og GET har
 // `recent` (hvordan valgene gik). Dommer-scenarier: docs/audits/8592-kun-denne-dag-dommer-scenarier.md.
 import type { WeekDay, WeekRiderFields } from "./dayPickerModel.ts";
+import type { EffortLevel } from "./todayR5Model.ts";
 
 export type DayOverride = { session: string; beatsRule?: boolean };
 export type OverrideOutcome = "trained" | "race" | "bound_rest" | "injured" | "fatigue_rule" | "unavailable" | "unknown";
 export type RuleMark = { kind: "fatigue" | "after_stage"; fallback: "light" | "recovery" | "rest" };
-export type TodayOverride = DayOverride & { outcome?: OverrideOutcome; some?: boolean };
-export type RecentOverride = { date: string; riderId: string; session: string; outcome: OverrideOutcome; some?: boolean; beatsRule?: boolean };
+/** Dagens valg i prognosen. #9173: `session` null = programmets egne pas på den valgte indsats. */
+export type TodayOverride = {
+  session: string | null; effort?: EffortLevel; beatsRule?: boolean; outcome?: OverrideOutcome; some?: boolean;
+  limited?: boolean; limitSlots?: Partial<Record<number, { session: string; intensity: string }>>;
+};
+export type RecentOverride = { date: string; riderId: string; session: string | null; effort?: EffortLevel; outcome: OverrideOutcome; some?: boolean; beatsRule?: boolean };
 export const OVERRIDE_FIELDS = 5;
 
 const OUTCOMES: readonly OverrideOutcome[] = ["trained", "race", "bound_rest", "injured", "fatigue_rule", "unavailable", "unknown"];
@@ -58,7 +63,7 @@ type ForecastRiders = Record<string, { dateOverride?: TodayOverride | null } | u
 export function todayOverrides(riders: ForecastRiders, roster: ReadonlyArray<{ id: string }>): Array<{ riderId: string } & TodayOverride> {
   return roster.flatMap((r) => {
     const o = riders?.[r.id]?.dateOverride;
-    return o?.session ? [{ riderId: r.id, ...o }] : [];
+    return o ? [{ riderId: r.id, ...o }] : [];
   });
 }
 

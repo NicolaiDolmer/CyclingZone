@@ -158,6 +158,8 @@ Målt 10-17/11: flaskehalsen er GitHubs kø (gratis-kontoen: 20 samtidige jobs),
 PR'er med ejerens markør gik i stå i stilhed. Auto-toget kører derfor `scripts/merge-guard.mjs` efter hver vurdering:
 - Hver åben PR med ejer-markør, der ikke er klar, får en årsag: markør på gammelt commit, CI ikke startet (ingen `ci.yml`-kørsel på hovedet, der er over 15 min gammelt), review mangler, konflikt, røde checks (navne), kladde, eller checks afventer (giver aldrig alarm).
 - `.claude/run/merge-guard.json` tæller kørsler i træk pr. PR og årsag; tælleren nulstilles, når PR'en er klar, merget eller lukket. Efter 2 kørsler med samme årsag kommer PR'en i `alerts` med forslag, loggen får `MERGE-VAGT: #N ...`, og Stop-hooken (`scripts/check-now-md.sh`) beder Claude spørge ejeren med det samme.
+- **Mærket `hold`** (ejer 23/12): en PR på hold er ikke gået i stå, og vagten beder aldrig om at spørge ejeren om den. Den, der sætter mærket, skriver hvorfor i en kommentar eller i PR-teksten: `<!-- hold: venter paa #N -->` (PR eller issue; flere numre = alle). Skriv en ny linje, hver gang mærket sættes; den seneste gælder. Når #N er færdig, melder vagten "kan fortsaette nu"; er den lukket uden merge, melder den det. Uden begrundelse melder den efter 24 timer.
+- **Hvem ser advarslen:** kun merge-sessionen (navnet begynder med "Merge") og sessionen på PR'ens egen gren. Kører der ingen merge-session, vises den for alle. PR'ens status slås op lige før visning, kun for nye linjer og højst 5 sekunder; er den merget, lukket eller er mærket ændret, vises intet. Fejler opslaget, vises linjen.
 - Eneste automatiske handling: ved "CI ikke startet" lukkes og genåbnes PR'en én gang pr. hoved-SHA. En markør flyttes aldrig; ejerens go gælder kun den SHA, ejeren har set.
 
 ### Ejer-go bundet til version (#9289 pkt. 11, ejer 8/12)
@@ -460,7 +462,8 @@ af en faktisk deployment-/probe-fejl.
 - Kører på hvert push til `main` og ugentligt (mandag 04:00 UTC); uploader til Code scanning (kun dette job har `security-events: write`)
 - Sprog: `javascript-typescript` (backend og frontend), `actions` og `python`
 - **PR'er mod `main` (#9079):** analyseres uden upload og med kun læseadgang, så det virker for Dependabot og forks. Kun sprog hvis filer er ændret (`javascript-typescript` altid); kladder springes over. Samlejobbet **`CodeQL PR gate`** rapporterer altid (også på docs-PR'er) og fejler kun ved NYE high/critical-fund (security-severity ≥ 7). "Nyt" = findes ikke i base, hvor base er merge-commit'ens første forælder. Står alle fund allerede som åbne/afviste alarmer på main (samme regel, fil og linje, uden `fixed_at`), springes base-analysen over.
-- **Varighed og status (målt 17/12):** kode-PR ca. 14 min (#9510: analyse 10 min, baseline 33 s, fordi alle fund var kendt på main); ren docs-PR ca. 1½ min (#9525: ingen analyse, gaten grøn efter 1 min 18 s). `CodeQL PR gate` bliver påkrævet på `main`, når beviset er samlet (docs-, kode- og Dependabot-PR; tabel på #9079).
+- **Tre dele (#8505):** på PR'er køres `javascript-typescript` i tre samtidige job (`.github/codeql/pr-javascript-{a,b,c}.yml`). Del a og c tager hver sit mønster af regler, del b alle andre, så en ny regel altid lander i præcis én del. Gaten kræver en fund-fil fra alle tre. Main og den ugentlige kørsel er stadig samlet.
+- **Varighed og status:** kode-PR ca. 11 min (målt 28/12 på #9982: 10,7 min, længste del 8,5; før 13,8 i median); ren docs-PR ca. 1½ min (#9525: ingen analyse, gaten grøn efter 1 min 18 s). `CodeQL PR gate` bliver påkrævet på `main`, når beviset er samlet (docs-, kode- og Dependabot-PR; tabel på #9079).
 
 #### Falske positiver i PR-gaten (forslag, ikke bygget — afventer ejer-svar, #9079)
 

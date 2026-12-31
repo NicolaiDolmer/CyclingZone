@@ -2,7 +2,8 @@
 //   1. The clock: Date runs /clock/offset seconds away from the machine's clock.
 //   2. The API: the game asks SUPABASE_URL/rest/v1/..., and the local PostgREST answers on /...
 //   3. The network: every attempt to reach anything but 127.0.0.1 is counted and refused.
-//   4. Stop points: --kill=phase:movement or --kill=write:1500 ends the process the hard way,
+//   4. Stop points: --kill=phase:movement, --kill=write:1500 or --kill=rpc:apply_stage_result (when that
+//      database function has answered, so what it did is saved) ends the process the hard way,
 //      as a deploy or an out-of-memory kill would.
 import { appendFileSync, readFileSync } from 'node:fs';
 import net from 'node:net';
@@ -73,6 +74,7 @@ globalThis.fetch = async function rehearsalFetch(input, init) {
       stats.phases.push({ phase, at: performance.now(), writes: stats.writes });
       if (kill?.[0] === 'phase' && kill[1] === phase) stopNow();
     }
+    if (name && response.ok && kill?.[0] === 'rpc' && kill[1] === name) stopNow();
     if (isWrite && kill?.[0] === 'write' && stats.writes >= Number(kill[1])) stopNow();
     return response;
   } finally {

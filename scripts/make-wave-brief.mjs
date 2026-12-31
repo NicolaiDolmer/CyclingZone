@@ -249,7 +249,7 @@ function verifikationsBlok(tier, verifyCommands, wd) {
 export const CI_GUARDS = [
   { name: "ts-core-ratchet", when: "backend/ roert", cmd: "node scripts/check-ts-core-ratchet.mjs", heavy: true },
   { name: "frontend-typecheck-baseline", when: "frontend/ eller backend/ roert", cmd: "node scripts/ci/typecheck-baseline.mjs", heavy: true },
-  { name: "feature-registry-check", when: "docs/FEATURE_REGISTRY.yml, docs/FEATURE_STATUS.md eller database/2026-*.sql roert", cmd: "node scripts/generate-feature-status.mjs --check", heavy: false },
+  { name: "feature-registry-check", when: "docs/FEATURE_REGISTRY.yml, docs/FEATURE_STATUS.md eller database/YYYY-*.sql roert", cmd: "node scripts/generate-feature-status.mjs --check", heavy: false },
 ];
 
 function ciVagterLinjer(lock) {

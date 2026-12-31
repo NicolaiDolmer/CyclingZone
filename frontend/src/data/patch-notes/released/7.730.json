@@ -1,0 +1,24 @@
+{
+  "version": "7.730",
+  "date": "2026-12-25",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "topic": "Team profile",
+      "area": "interface",
+      "en": {
+        "title": "See more abilities without scrolling",
+        "body": "On a computer, a team's profile now shows more of each rider's abilities at once. On a wide screen, you see all 17."
+      },
+      "da": {
+        "title": "Se flere evner uden at rulle",
+        "body": "På en computer viser et holds profil nu flere af hver rytters evner på én gang. På en bred skærm ser du alle 17."
+      },
+      "refs": [
+        9329
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
-  "_note": "Fartloft for kernesiderne (#9079, #9073 punkt 6). Gate: scripts/perf-budget.mjs (eget ikke-blokerende job speed-limits i lighthouse-ci.yml, ved siden af perf-gate). baseline = dag ét, ceiling = dagens loft. Et loft maa kun saenkes (--update, og kun med mere end tolerancen; nyt loft = maalt + tolerance); validateBudget afviser et loft over baseline. Profil = Lighthouse' mobilprofil (Moto G Power, Slow 4G, 4x CPU); CPU-bremsen kalibreres mod reference_score, saa forskellige maskiner maaler samme telefon. Data er e2e-mocks; intet kald forlader den lokale server. Dag eet (17/12-2026) er median af 3 koersler i CI (GitHub ubuntu-latest, run 50042635950, CPU-score 4265 = reference_score).",
-  "baseline_measured_at": "2026-12-17",
+  "_note": "Fartloft for kernesiderne (#9021, #9079, #9073 punkt 6). Gate: scripts/perf-budget.mjs (jobbet speed-limits i lighthouse-ci.yml, ved siden af perf-gate). baseline = dag et, ceiling = dagens loft, goal = tallene fra 17/12-2026, som siderne mindst skal tilbage til. Et loft maa kun saenkes (--update; nyt loft = maalt + stoej, vaegten med 0,5 KB); validateBudget afviser et loft over baseline. Profil = Lighthouse' mobilprofil (Moto G Power, Slow 4G, 4x CPU); CPU-bremsen kalibreres mod reference_score, saa forskellige maskiner maaler samme telefon. Data er e2e-mocks; intet kald forlader den lokale server. Dag et er sat forfra 30/12-2026 med ejerens ja (#9021): medianen af tre maalinger af main c14340c813 i CI (runs 52743154866, 52743165365, 52743175966). Ryttere: tryk og hop er sat igen 31/12-2026 med ejerens ja, maalt med en fuld side paa 50 ryttere mod en tom liste foer: medianen af tre maalinger af main dead23b1d6 i CI (runs 52950068572, 52950071838, 52950075491).",
+  "baseline_measured_at": "2026-12-30",
   "runs": 3,
   "targets": {
     "lcp_ms": 2500,
@@ -9,7 +9,7 @@
   },
   "tolerance": {
     "lcp_ms": {
-      "pct": 15,
+      "pct": 8,
       "abs": 150
     },
     "inp_ms": {
@@ -23,6 +23,12 @@
     "transfer_kb": {
       "pct": 2,
       "abs": 5
+    }
+  },
+  "noise": {
+    "transfer_kb": {
+      "pct": 0,
+      "abs": 0.5
     }
   },
   "profile": {
@@ -58,12 +64,18 @@
         }
       ],
       "baseline": {
-        "lcp_ms": 8780,
-        "inp_ms": 40,
-        "cls": 0.135,
-        "transfer_kb": 682
+        "lcp_ms": 9240,
+        "inp_ms": 32,
+        "cls": 0.004,
+        "transfer_kb": 788.1
       },
       "ceiling": {
+        "lcp_ms": 9240,
+        "inp_ms": 32,
+        "cls": 0.004,
+        "transfer_kb": 788.1
+      },
+      "goal": {
         "lcp_ms": 8780,
         "inp_ms": 40,
         "cls": 0.135,
@@ -84,12 +96,18 @@
         }
       ],
       "baseline": {
-        "lcp_ms": 9520,
-        "inp_ms": 48,
+        "lcp_ms": 9900,
+        "inp_ms": 40,
         "cls": 0.223,
-        "transfer_kb": 821
+        "transfer_kb": 916
       },
       "ceiling": {
+        "lcp_ms": 9900,
+        "inp_ms": 40,
+        "cls": 0.223,
+        "transfer_kb": 916
+      },
+      "goal": {
         "lcp_ms": 9520,
         "inp_ms": 48,
         "cls": 0.223,
@@ -110,12 +128,18 @@
         }
       ],
       "baseline": {
-        "lcp_ms": 9950,
+        "lcp_ms": 11080,
         "inp_ms": 32,
         "cls": 0,
-        "transfer_kb": 703
+        "transfer_kb": 817.3
       },
       "ceiling": {
+        "lcp_ms": 11080,
+        "inp_ms": 32,
+        "cls": 0,
+        "transfer_kb": 817.3
+      },
+      "goal": {
         "lcp_ms": 9950,
         "inp_ms": 32,
         "cls": 0,
@@ -136,12 +160,18 @@
         }
       ],
       "baseline": {
-        "lcp_ms": 8220,
+        "lcp_ms": 8550,
         "inp_ms": 32,
-        "cls": 0,
-        "transfer_kb": 830
+        "cls": 0.001,
+        "transfer_kb": 941.9
       },
       "ceiling": {
+        "lcp_ms": 8550,
+        "inp_ms": 32,
+        "cls": 0.001,
+        "transfer_kb": 941.9
+      },
+      "goal": {
         "lcp_ms": 8220,
         "inp_ms": 32,
         "cls": 0,
@@ -152,6 +182,7 @@
       "id": "riders",
       "label": "Ryttere",
       "path": "/riders",
+      "riders": 50,
       "ready": "main h1",
       "interactions": [
         {
@@ -162,12 +193,18 @@
         }
       ],
       "baseline": {
-        "lcp_ms": 7430,
-        "inp_ms": 48,
-        "cls": 0.03,
-        "transfer_kb": 691
+        "lcp_ms": 7980,
+        "inp_ms": 96,
+        "cls": 0.001,
+        "transfer_kb": 800.4
       },
       "ceiling": {
+        "lcp_ms": 7980,
+        "inp_ms": 96,
+        "cls": 0.001,
+        "transfer_kb": 800.4
+      },
+      "goal": {
         "lcp_ms": 7430,
         "inp_ms": 48,
         "cls": 0.03,

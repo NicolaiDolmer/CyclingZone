@@ -7,6 +7,8 @@ import { useDashboardData } from "../data/dashboardData.ts"; // #6494
 import { useDashboardCardEvents } from "../lib/dashboardCardEvents.ts";
 import { useTodayStagesData } from "../data/todayStagesData.ts"; // #6494
 import { useCareerFirstsData, useFirstRaceCardData, useSurveyInviteData } from "../data/dashboardCards.ts"; // #1140/#6494/#8939
+import { useSeasonChangeStatus } from "../data/useSeasonChange.ts"; // #9785
+import SeasonChangeLine from "../components/SeasonChangeLine.tsx"; // #9785
 import { useTranslation } from "react-i18next";
 import ReservedBody from "../components/ui/ReservedBody.tsx";
 import AuthLoading from "../components/ui/AuthLoading.tsx";
@@ -79,6 +81,7 @@ import {
 import DashboardCustomizeMenu from "../components/DashboardCustomizeMenu";
 import AnnualMeetingNudgeCard from "../components/AnnualMeetingNudgeCard"; // #4557 S-M2d
 import { daysUntil } from "./annualMeeting/meetingFormat";
+import { resolveBoardAwaitingSignature } from "../lib/boardAwaitingSignature.ts"; // #9959
 import GlobalRankWidget from "../components/GlobalRankWidget";
 import SeasonStartGuideCard from "../components/SeasonStartGuideCard";
 import {
@@ -220,7 +223,7 @@ export default function DashboardPage() {
   useDashboardCardEvents(cardTrackingRoot, dashboard.scope.viewerId);
   const {
     team, loading, error, allAuctions, activeOffers, cardReady, teamRaceIds, teamRaceIdsLoaded,
-    forecast, onboardingProgress, seasonSignupStatus, dashboardComeback, optionalModulesSettled, annualMeeting,
+    forecast, onboardingProgress, seasonSignupStatus, dashboardComeback, optionalModulesSettled, annualMeeting, annualMeetingSettled,
     nextStageByRace, squadSelectionMissingRace, selectionReady, notTrainedToday,
     seasonStartCounts, completedSeasonRecap, recentResults, riderRanking, myLatestResult,
   } = dashboard;
@@ -283,6 +286,7 @@ export default function DashboardPage() {
   const todayStages = withoutPausedUpcoming(useTodayStagesData(), Boolean(racePause)); // #6970
   const lockWarnings = useLockWarnings7866(todayStages.cards, nowMs); // #7866
   const surveyInvite = useSurveyInviteData();
+  const seasonChange = useSeasonChangeStatus(); // #9785
   // #8019: bestyrelsen hentes for sig selv og holder ikke siden tilbage. Kun i
   // saesonstart-vinduet venter vi paa den inden for samme budget, fordi guiden
   // ellers ville faa sit bestyrelses-flueben efter foerste visning.
@@ -294,7 +298,7 @@ export default function DashboardPage() {
   // normalt er der ved foerste visning. Det er et valgfrit modul og holder bevidst
   // IKKE siden tilbage (DASHBOARD_RULES #8019/#8022).
   useCareerFirstsData();
-  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && (!myLatestResultVisible || myLatestResultSettled)));
+  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && seasonChange.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && (!myLatestResultVisible || myLatestResultSettled)));
   useEffect(() => {
     if (initialDataReady) setInitialWaitExpired(true);
   }, [initialDataReady]);
@@ -681,6 +685,7 @@ export default function DashboardPage() {
     : null;
   // #7507: backend saetter feedback.expired kun for en plan der har vaeret i kraft.
   const boardPlanExpired = /** @type {any} */ (boardOutlook)?.feedback?.headline_key === "feedback.expired.headline";
+  const boardAwaitingSignature = resolveBoardAwaitingSignature({ annualMeeting, boardPlanMissing, boardPlanExpired, nowMs }); // #9959
   // The standalone selection card yields to the first-race and comeback guides.
   const showTeamSelectionCta = Boolean(squadSelectionMissingRace) && !firstRaceCardModel && !dashboardComeback;
   // #9181: kontrollen kom efter visning og skubbede alt under sig ned. Manglede
@@ -783,6 +788,9 @@ export default function DashboardPage() {
         </>
       ))}
       {balanceLine}
+      {/* #9785 (ejer 23/12): én linje til siden "Sæsonskiftet", kun til skiftet er færdigt. En frist er en tekstlinje
+          ved sidehovedet, ikke et modul (docs/DASHBOARD_RULES.md §2). Fejler opslaget, er linjen der ikke. */}
+      <SeasonChangeLine status={seasonChange.status} expected={seasonChange.expected} nowMs={nowMs} className="mb-4 max-md:-mt-5 md:-mt-2" />
 
       {/* #4943 (ejer-bestilling 8/9): flyttet til TOPPEN af dashboardet, som
           første element under sidehovedet — over squad-/kontrakt-advarslerne.
@@ -1037,6 +1045,7 @@ export default function DashboardPage() {
             nextSeasonNumber={seasonInfo?.number}
             division={completedSeasonRecap.division}
             divisionSize={completedSeasonRecap.divisionSize}
+            groupName={completedSeasonRecap.groupName}
             rank={completedSeasonRecap.rank}
             movement={completedSeasonRecap.movement}
             points={completedSeasonRecap.points}
@@ -1134,7 +1143,10 @@ export default function DashboardPage() {
           automatisk skjult for alle uden for beta. */}
       {annualMeeting?.mandate && (
         <div data-dashboard-card="annualMeeting" className="mb-4">
-          <AnnualMeetingNudgeCard daysLeft={daysUntil(annualMeeting.mandate.deadlineAt)} />
+          <AnnualMeetingNudgeCard
+            daysLeft={daysUntil(annualMeeting.mandate.deadlineAt)}
+            seasonNumber={annualMeeting.mandate.seasonNumber}
+          />
         </div>
       )}
 
@@ -1604,7 +1616,21 @@ export default function DashboardPage() {
                   <p className="text-cz-2 text-xs">{t("dashboard:nextActions.boardPlanMissing")}</p>
                 </div>
               )}
-              {(!boardPlanMissing || boardPlanExpired) && boardOutlook?.feedback && boardCopyReady && (
+              {/* #9959: mens årsmødet er åbent, venter planen på underskrift; den gamle plans
+                  dom og de fire kategorier vises igen, når der er skrevet under. */}
+              {boardAwaitingSignature && (
+                <div className="mt-4 pt-4 border-t border-cz-border" data-board-awaiting-signature>
+                  <p className="text-cz-1 text-sm font-medium">{t("dashboard:cards.board.awaiting.title", { season: boardAwaitingSignature.season })}</p>
+                  <p className="text-cz-2 text-xs mt-1">
+                    {boardAwaitingSignature.underOneDay
+                      ? t("dashboard:cards.board.awaiting.underOneDay")
+                      : boardAwaitingSignature.days != null
+                        ? t("dashboard:cards.board.awaiting.days", { days: boardAwaitingSignature.days })
+                        : t("dashboard:cards.board.awaiting.open")}
+                  </p>
+                </div>
+              )}
+              {annualMeetingSettled && !boardAwaitingSignature && (!boardPlanMissing || boardPlanExpired) && boardOutlook?.feedback && boardCopyReady && (
                 <div className="mt-4 pt-4 border-t border-cz-border">
                   <p className="text-cz-1 text-sm font-medium">{resolveBoardFeedbackHeadline(t, boardOutlook.feedback)}</p>
                   <p className="text-cz-2 text-xs mt-1">{resolveBoardFeedbackSummary(t, boardOutlook.feedback)}</p>

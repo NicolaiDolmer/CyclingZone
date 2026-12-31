@@ -1,0 +1,24 @@
+{
+  "version": "7.736",
+  "date": "2026-12-25",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Today's races at the top of the week",
+        "body": "Today's races now sit at the top of the new planning page, so you can see at once which squads still need riders."
+      },
+      "da": {
+        "title": "Dagens løb øverst i ugen",
+        "body": "Dagens løb står nu øverst på den nye planlægningsside, så du med det samme ser, hvilke trupper der mangler ryttere."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

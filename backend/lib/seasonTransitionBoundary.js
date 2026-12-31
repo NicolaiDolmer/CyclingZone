@@ -121,7 +121,7 @@ export function resolveActiveSeasonTransitionBoundary({
   return null;
 }
 
-async function fetchTransitionPhaseAnchors(supabase) {
+export async function fetchTransitionPhaseAnchors(supabase) {
   try {
     const { data, error } = await supabase
       .from("admin_log")

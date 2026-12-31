@@ -4,7 +4,9 @@
     "season": "Seizoen {number}",
     "needSquad": "{count, plural, one {# koers heeft een selectie nodig in de komende 8 dagen} other {# koersen hebben een selectie nodig in de komende 8 dagen}}",
     "allReady": "Alle koersen in de komende 8 dagen hebben een volledige selectie",
+    "noRaces": "Geen koersen in de komende 8 dagen",
     "needSquadShort": "{count, plural, one {# koers heeft een selectie nodig} other {# koersen hebben een selectie nodig}}",
+    "needSquadSeason": "{count, plural, one {# koers van het seizoen heeft een selectie nodig} other {# koersen van het seizoen hebben een selectie nodig}}",
     "nextDeadline": "volgende deadline {when}"
   },
   "mode": {
@@ -39,8 +41,13 @@
     "raceList": "Koerslijst"
   },
   "monthCalendar": "Maandkalender",
+  "today": {
+    "title": "Vandaag · {count, plural, one {# koers} other {# koersen}}",
+    "pick": "Renners kiezen",
+    "allReady": "Alle selecties zijn klaar"
+  },
   "weekBoard": {
-    "title": "Weekoverzicht",
+    "title": "Week\u00adoverzicht",
     "prev": "Vorige week",
     "next": "Volgende week",
     "week": "Week {week}",
@@ -72,12 +79,21 @@
   "status": {
     "ready": "Klaar",
     "missing": "{count, plural, one {# ontbreekt} other {# ontbreken}}",
+    "injured": "{count, plural, one {# geblesseerd} other {# geblesseerd}}",
     "locked": "Vergrendeld",
     "withdrawn": "Afgemeld",
     "busy": "In {race}",
     "busyTitle": "Geselecteerd voor {race}, die koersdagen deelt",
+    "moves": "Komt uit {race}",
+    "busyShort": "Rijdt",
+    "movesShort": "Komt uit",
+    "movesTitle": "De assistent heeft deze renner geselecteerd voor {race}. Kies de renner hier en sla op om hem te verplaatsen.",
     "overAge": "Te oud",
-    "trainNow": "Vandaag getraind"
+    "trainNow": "Vandaag getraind",
+    "peakHere": "Piekt hier",
+    "dipHere": "Terugvaldip hier",
+    "dipTitle": "Terugvaldip na een piek",
+    "dipTitlePoints": "Terugvaldip na een piek ({points} vorm)"
   },
   "race": {
     "unsaved": "Niet opgeslagen",
@@ -85,7 +101,8 @@
     "picked": "{picked} van {max} gekozen",
     "copyFrom": "Selectie kopiëren van…",
     "suggest": "Selectie voorstellen",
-    "discard": "Wijzigingen negeren",
+    "discard": "Wijzigingen wissen",
+    "discardSquad": "Ploegwijzigingen wissen",
     "save": "Selectie opslaan",
     "saved": "Selectie opgeslagen.",
     "suggested": "Voorgestelde selectie. Bekijk haar en sla op als je tevreden bent.",
@@ -104,6 +121,7 @@
     "riders": "{count, plural, one {# renner} other {# renners}}"
   },
   "squad": {
+    "sprinterLeads": "De Sprinter leidt je team. Je hebt geen kopman nodig.",
     "pick": "Kies",
     "rider": "Renner",
     "status": "Status",
@@ -146,25 +164,25 @@
     },
     "helpAria": "Wat betekent {column}?",
     "help": {
-      "status": "Waarom een renner nu niet gekozen kan worden: geblesseerd, te oud, in een andere koers op dezelfde dagen of vergrendeld door Nu trainen.",
+      "status": "Waarom een renner nu niet gekozen kan worden: geblesseerd, te oud, in een andere koers op dezelfde dagen of vergrendeld door Nu trainen. Hier staat ook of de renner in deze koers piekt of in een terugvaldip zit.",
       "role": "De taak van de renner in deze koers. Alleen gekozen renners hebben een rol.",
       "type": "Het natuurlijke type van de renner.",
       "rating": "De rating van de renner in zijn beste rol op dit moment.",
-      "form": "De vorm van vandaag. Een datum eronder toont wanneer zijn volgende vormpiek is.",
+      "form": "De vorm van vandaag, geen voorspelling. Een datum eronder toont wanneer zijn volgende vormpiek is.",
       "fatigue": "Hoe moe de renner is. Hoger is vermoeider.",
       "load": "Hoe zwaar de koers naar verwachting wordt bij normale inzet: licht, gemiddeld of zwaar.",
-      "routeMatch": "Hoe goed de renner bij het parcours past. In een etappekoers kies je de hele koers of één etappe."
+      "routeMatch": "Hoe goed de renner bij het parcours past. In een etappekoers kies je de hele koers of één etappe. Voor de hele koers is het het gemiddelde van de etappes. Een streepje betekent onbekend."
     },
     "seasonLoad": "{days, plural, one {# koersdag} other {# koersdagen}}"
   },
   "role": {
     "captain": "Kopman",
     "co_captain": "Gedeelde kopman",
-    "sprint_captain": "Sprintkopman",
+    "sprint_captain": "Sprinter",
     "hunter": "Ontsnappingsjager",
     "free_role": "Vrije rol",
     "luxury_helper": "Luxeknecht",
-    "rider": "Alleen renner"
+    "rider": "Knecht"
   },
   "profile": {
     "title": "Parcoursprofiel",
@@ -185,9 +203,10 @@
     "text": "Niet-opgeslagen wijzigingen in {race}.",
     "next": "{race} wordt geopend.",
     "stay": "Blijf hier",
-    "discard": "Negeren",
+    "discard": "Wissen",
     "saveAndOpen": "Opslaan en openen",
-    "saveAndClose": "Opslaan en sluiten"
+    "saveAndClose": "Opslaan en sluiten",
+    "tooMany": "{picked} gekozen, plaats voor {max}. {count, plural, one {Haal # renner weg} other {Haal # renners weg}} om op te slaan."
   },
   "bulk": {
     "menu": "Acties",
@@ -224,9 +243,10 @@
       "save": "Opslaan",
       "mark": "Concept",
       "open": {
-        "auto": "De selectie van de assistent voor deze koers staat in het concept. De selectie hieronder is de opgeslagen tot je opslaat.",
-        "clear": "De selectie van deze koers is verwijderd in het concept. De selectie hieronder is de opgeslagen tot je opslaat.",
-        "withdraw": "Deze koers is afgemeld in het concept. Er verandert niets tot je opslaat."
+        "auto": "De selectie van de assistent voor deze koers is een concept. Er verandert niets tot je opslaat.",
+        "clear": "De selectie van deze koers is verwijderd in het concept. Er verandert niets tot je opslaat.",
+        "withdraw": "Deze koers is afgemeld in het concept. Er verandert niets tot je opslaat.",
+        "own": "Deze koers staat ook in het concept. Hieronder staan je eigen wijzigingen, die niet zijn opgeslagen."
       },
       "error": "Er is niets opgeslagen. {error}",
       "errorIn": "Er is niets opgeslagen door {race}: {error}",
@@ -242,7 +262,6 @@
     "retry": "Opnieuw proberen"
   },
   "notOpen": {
-    "title": "Open de planningspagina",
     "description": "De koersplanning opent zodra het seizoen is gestart.",
     "action": "Terug naar planning"
   },
@@ -299,7 +318,9 @@
       "outside": "Niet geselecteerd · {count}"
     },
     "notPicked": "{name} piekt voor {race}, maar is niet geselecteerd. Zonder de koers gaat de piek verloren.",
-    "pickForRace": "Selecteren voor de koers"
+    "pickForRace": "Selecteren voor de koers",
+    "dipRisk": "Kans op terugval",
+    "locksNow": "Wordt direct vergrendeld"
   },
   "sheet": {
     "prev": "Vorige koers",
@@ -309,7 +330,12 @@
   },
   "seasonMatrix": {
     "legendLabel": "Cellen:",
-    "legendEmpty": "Niet geselecteerd. Tik om te selecteren"
+    "legendEmpty": "Niet geselecteerd. Tik om te selecteren",
+    "noProblems": {
+      "title": "Geen renners om te tonen.",
+      "description": "“Alleen problemen” toont renners die voor twee koersen op dezelfde dagen zijn geselecteerd en selecties die te groot zijn.",
+      "showAll": "Alle renners tonen"
+    }
   },
   "climbList": {
     "title": "De beklimmingen",

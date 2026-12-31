@@ -18,7 +18,7 @@ import { saleEscrowPayment, saleEscrowStatusForDeal, squadRestoreImage } from ".
 import { isSaleLockedForDeal } from "./saleEscrowView6181.js";
 import { computeFrozenSalary, cappedContractTerm } from "./contractSeed.js";
 import { notifyIfContractExpiresThisSeason, buildKeyedNotification, notifyAndClearWatchlistForRiders } from "./notificationService.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { resolvePendingGraduationOnSale } from "./academyGraduation.js";
 import { applySeniorSquadFilter, seniorSquadPatch, youthSquadPatch, academyPlacementSquad, squadCapRpcArgs, isYouthSquad, CLUB_RIDER_CAP, SQUAD_CAPS } from "./squads.js";
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";

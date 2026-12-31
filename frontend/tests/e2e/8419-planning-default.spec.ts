@@ -43,10 +43,20 @@ test("kalenderlinks bliver på den gamle side, når kontakten er slukket", async
   await expect(page.getByRole("link", { name: "Prøv den nye planlægningsside" })).toBeVisible();
 });
 
+test("gamle links til Formplan åbner Sæson med Form, når den nye side er standard", async ({ page }) => {
+  await setup(page, true);
+  for (const link of ["/planner", "/planning?tab=form"]) {
+    await page.goto(link);
+    await expect(page.getByTestId("season-matrix-view")).toHaveAttribute("data-lens", "form");
+    await expect(page.getByRole("tab", { name: "Kalender" })).toHaveCount(0);
+  }
+});
+
 test("knappen til den nye side er væk, når den er standard", async ({ page }) => {
   await setup(page, true);
   await page.goto("/planning?tab=strategy");
-  await expect(page.getByRole("tab", { name: "Strategi" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("planning-strategy-page")).toBeVisible(); // sin egen side, uden de gamle faner
+  await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Prøv den nye planlægningsside" })).toHaveCount(0);
 });
 

@@ -126,7 +126,7 @@ function armTopWatcher() {
  * lukkeknappen, Escape og tryk på laget virker altid (modern-web-guidance:
  * tilbage-gestus er en progressiv forbedring).
  */
-function CloseOnPlatformBack({ close }: { close: () => void }) {
+export function CloseOnPlatformBack({ close }: { close: () => void }) {
   const closeRef = useRef(close);
   useEffect(() => {
     closeRef.current = close;
@@ -146,8 +146,16 @@ function CloseOnPlatformBack({ close }: { close: () => void }) {
   return null;
 }
 
+/**
+ * Et lag, der sagde nej til at lukke (ugemte ændringer), har brugt sin vagt. Uden en
+ * ny ville næste tilbage forlade siden. Lagenes rækkefølge er uændret.
+ */
+export function rearmPlatformBack() {
+  if (!activeWatcher) armTopWatcher();
+}
+
 /** Layout-fasen: mærket skal sidde der, før React Aria gør baggrunden inaktiv. */
-function KeepAboveWindowsUsable() {
+export function KeepAboveWindowsUsable() {
   useLayoutEffect(() => keepAboveWindowsUsable(), []);
   return null;
 }

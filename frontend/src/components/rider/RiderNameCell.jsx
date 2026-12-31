@@ -1,4 +1,5 @@
 import RiderLink from "../RiderLink";
+import TwoLines from "../ui/TwoLines.tsx";
 import RiderTalentMark from "./TalentMark.tsx"; // #7879: efter navnet, før status-mærkerne (TASTE P12)
 import RiderChampionJersey from "./ChampionJersey.tsx"; // #7824: mærke-pladsen efter navnet og ikonet, før status (TASTE P12)
 
@@ -21,8 +22,10 @@ import RiderChampionJersey from "./ChampionJersey.tsx"; // #7824: mærke-pladsen
 // #9329 (ejer 17/12): `nameOnly` er telefonens form i den færdige tabel: hele navnet på én
 // linje med efternavnet fremhævet, og intet andet i feltet. Det brydes kun mellem ord, når
 // der ikke er plads, og forkortes aldrig. Alder, land og rolle er kolonner.
+//
+// #9329 (ejer 23/12): `twoLines` viser hele navnet, på højst to linjer når pladsen ikke rækker.
 /**
- * @param {{ id: any, nameOnly?: boolean, firstname?: any, lastname?: any, name?: string | null,
+ * @param {{ id: any, nameOnly?: boolean, twoLines?: boolean, firstname?: any, lastname?: any, name?: string | null,
  *   stopPropagation?: boolean, className?: string, wrap?: boolean,
  *   children?: import("react").ReactNode }} props
  */
@@ -35,6 +38,7 @@ export default function RiderNameCell({
   className = "text-cz-1 text-sm font-medium hover:text-cz-accent-t transition-colors",
   wrap = false,
   nameOnly = false,
+  twoLines = false,
   children,
 }) {
   const fullName = `${firstname ?? ""} ${lastname ?? ""}`.trim();
@@ -70,11 +74,11 @@ export default function RiderNameCell({
         <RiderLink
           id={id}
           stopPropagation={stopPropagation}
-          className={`${className} inline-flex items-center min-w-0 ${wrap ? "" : "whitespace-nowrap"}`}
+          className={`${className} inline-flex items-center min-w-0 ${twoLines ? "leading-tight" : wrap ? "" : "whitespace-nowrap"}`}
           aria-label={fullName && shown !== fullName ? `${shown} (${fullName})` : undefined}
           title={fullName && shown !== fullName ? fullName : undefined}
         >
-          <span className={wrap ? "" : "min-w-0 truncate"}>{shown}</span>
+          {twoLines ? <TwoLines text={shown} /> : <span className={wrap ? "" : "min-w-0 truncate"}>{shown}</span>}
         </RiderLink>
         <RiderChampionJersey riderId={id} />
         <RiderTalentMark riderId={id} />

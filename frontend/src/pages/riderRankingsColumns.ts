@@ -6,7 +6,7 @@
 // - Kontakten `table_rider_rankings_9329` slukket, eller telefon: som før. Kun de seks
 //   valgfri kolonner kan slås til og fra (loadColumnVisibility).
 // - Kontakten tændt på computer: alle kolonner står i kolonnearket i grupper,
-//   og navneblokken (placering, navn og nation) er låst.
+//   og navneblokken (placering, flag og navn) er låst.
 
 type ColumnDef = { key: string; labelKey: string };
 type OptionalColumnDef = ColumnDef & { defaultVisible: boolean };
@@ -76,8 +76,15 @@ export function usesTableStandard(standard: boolean, isMobile: boolean): boolean
   return standard && !isMobile;
 }
 
-/** Navneblokken: placering, navn og nation. Står fast og kan ikke slås fra. */
+/** Navneblokken: placering, flag og navn (ejer 23/12). Står fast og kan ikke slås fra. */
 export const RIDER_COLUMN_KEY = "rider";
+export const RANK_COLUMN_KEY = "rank";
+
+const LEAD_SLOTS: Record<string, "rank" | "nation" | "name"> = {
+  [RANK_COLUMN_KEY]: "rank",
+  nation: "nation",
+  [RIDER_COLUMN_KEY]: "name",
+};
 
 export const COLUMN_GROUPS = { rider: "rider", results: "results", wins: "wins", jerseys: "jerseys" } as const;
 
@@ -85,8 +92,9 @@ type CatalogColumn = { key: string; labelKey: string; group: string; locked?: bo
 
 /** Alle tabellens kolonner i tabellens rækkefølge. */
 export const STANDARD_COLUMNS: readonly CatalogColumn[] = [
-  { key: RIDER_COLUMN_KEY, labelKey: "rankings.thRider", group: COLUMN_GROUPS.rider, locked: true },
+  { key: RANK_COLUMN_KEY, labelKey: "rankings.thRank", group: COLUMN_GROUPS.rider, locked: true },
   { key: "nation", labelKey: "rankings.thNation", group: COLUMN_GROUPS.rider, locked: true },
+  { key: RIDER_COLUMN_KEY, labelKey: "rankings.thRider", group: COLUMN_GROUPS.rider, locked: true },
   { key: "badges", labelKey: "rankings.thBadges", group: COLUMN_GROUPS.rider },
   { key: "team", labelKey: "rankings.thTeam", group: COLUMN_GROUPS.rider },
   { key: "points", labelKey: "rankings.colPoints", group: COLUMN_GROUPS.results },
@@ -129,8 +137,7 @@ export function rankingStandardColumns(showWins: boolean, label: (labelKey: stri
     // arket ikke sletter Overbliks valg for de samme tal på kontoen.
     key: showWins && WIN_VIEW_KEYS.includes(c.key) ? `wins.${c.key}` : c.key,
     sourceKey: c.key,
-    // Placeringen er en del af navnecellen. Nation beholder pladsen EFTER rytteren.
-    slot: c.key === RIDER_COLUMN_KEY ? "name" as const : undefined,
+    slot: LEAD_SLOTS[c.key],
     sheetLabel: label(c.labelKey),
     group: c.group,
     locked: Boolean(c.locked) || (showWins && WIN_VIEW_KEYS.includes(c.key)),

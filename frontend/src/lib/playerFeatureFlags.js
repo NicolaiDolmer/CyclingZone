@@ -12,10 +12,18 @@ import { authHeaders } from "./supabase";
 
 /** @returns {Promise<Record<string, boolean>>} */
 export async function fetchPlayerFeatureFlags() {
+  return (await fetchKnownPlayerFeatureFlags()) ?? {};
+}
+
+/**
+ * Som ovenfor, men null, naar kontakterne ikke kunne laeses: "ukendt" er ikke det samme som "slukket" (#8419).
+ * @returns {Promise<Record<string, boolean> | null>}
+ */
+export async function fetchKnownPlayerFeatureFlags() {
   try {
-    const headers = (await authHeaders({ json: false })) ?? {};
-    return (await readPlayerFeatureFlags(headers)) ?? {};
+    return await readPlayerFeatureFlags((await authHeaders({ json: false })) ?? {});
   } catch {
-    return {};
+    // catch-ok: uden svar er kontakterne ukendte; kalderen vaelger, hvad det betyder.
+    return null;
   }
 }

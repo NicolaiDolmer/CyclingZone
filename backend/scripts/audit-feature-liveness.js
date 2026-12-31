@@ -330,6 +330,9 @@ const WHITELIST_ORPHANED_ENDPOINTS = new Set([
   // dét man vil kunne køre FØR en omklassificering for at se hvordan værdierne flytter
   // sig. Intentional orphaned, ikke drift. Se #3563.
   "GET /admin/fictional-rider-preview",
+  // Fysiologi-fanen er på pause (#10081): tallene fulgte ikke rytterens evner. Et nyt design
+  // aftales midt i januar. Udløb: fjern linjen, når den nye fane kalder ruten, eller når ruten slettes.
+  "GET /physiology/division-benchmark",
   // Spejder-køen (#9160, PR #9274): backend lander før frontenden, som kommer i
   // Spejder v2 (#9119, PR #9276) bag samme slukkede kontakt. Udløb: fjern begge
   // entries, når #9276 er merget (den kalder endpointsne fra ScoutJobsTable).

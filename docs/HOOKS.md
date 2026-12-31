@@ -236,6 +236,8 @@ Transcript-syncen kører **altid**, uafhængigt af gaten. Den er selve målingen
 
 **Rører aldrig (#8331):** en mappe, som en levende session arbejder i (`~/.claude/sessions/<pid>.json`), eller som er ændret inden for 30 min. En mappe uden `.git` fjernes kun, hvis intet program bruger den, den er lille, uden links og uden filer, der ikke må arkiveres; indholdet lægges først i arkivet og kontrolleres (regel 38). Resten bliver liggende og vises af `scripts/close-out-cleanup.ps1`. Reglerne bor i `scripts/lib/archive-worktree-unversioned.ps1` og gælder alle scripts, der fjerner worktrees.
 
+**Lås (#8331):** en mappe, som en levende session arbejder i, låses med `git worktree lock` (årsagen starter med `cz-session`), og låsen fjernes, når sessionen er slut. Git nægter at fjerne en låst mappe, så også gamle kopier af scriptet i andre arbejdsmapper lader den stå (de kan dog fjerne dens genvej til `node_modules`). Andres låse røres aldrig. Skal en låst mappe væk: afslut sessionen. Næste sessionsstart, eller `scripts/prune-merged-worktrees.ps1 -Execute`, fjerner så låsen, og mappen ryddes, når grenen er flettet.
+
 ### `PreToolUse` (matcher: `Bash`, `PowerShell` — split per #385) → `bash scripts/hooks/protect-claude-process.sh`
 
 **Hvad:** Blokerer kommandoer der ville dræbe Claude's eget process-træ (lært 2026-05-04 efter incident).

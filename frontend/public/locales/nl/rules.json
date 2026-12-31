@@ -6,7 +6,7 @@
   "page": {
     "title": "Regels",
     "subtitle": "Het gezaghebbende naslagwerk voor de limieten, tarieven en formules van Cycling Zone.",
-    "intro": "Deze pagina is de bron van waarheid voor de getallen van het spel. De Helppagina legt uit hoe je dingen doet. Deze pagina laat zien wat de limieten en tarieven echt zijn. Waar een getal door een beheerder wordt ingesteld (veilingtijden, tarieven van noodleningen), kan het tussen seizoenen veranderen. Dat staat er dan bij.",
+    "intro": "Deze pagina is de bron van waarheid voor de getallen van het spel. De Helppagina legt uit hoe je dingen doet. Deze pagina laat zien wat de limieten en tarieven echt zijn. Waar een getal door een beheerder wordt ingesteld (veilingtijden, leentarieven), kan het tussen seizoenen veranderen. Dat staat er dan bij.",
     "faqLinkIntro": "Gerelateerde Help-vragen",
     "lastVerified": "Getallen gecontroleerd aan de hand van de spelcode."
   },
@@ -54,19 +54,11 @@
         },
         "debtCeiling": {
           "title": "Schuldenplafond",
-          "text": "Elke divisie heeft een maximale schuld: Divisie 1 {debtD1} CZ$, Divisie 2 {debtD2} CZ$, Divisie 3 {debtD3} CZ$, Divisie 4 {debtD4} CZ$. Nieuwe leningen worden afgewezen als de lening plus de kosten je boven het plafond zouden brengen. Automatische noodleningen kunnen het overschrijden, maar dan krijg je een waarschuwing en moet je kosten verlagen."
-        },
-        "debtCeilingCrossSeason": {
-          "title": "Schuldenplafond",
           "text": "Elke divisie heeft een maximale schuld: Divisie 1 {debtD1} CZ$, Divisie 2 {debtD2} CZ$, Divisie 3 {debtD3} CZ$, Divisie 4 {debtD4} CZ$. Nieuwe leningen worden afgewezen als de lening plus de kosten je boven het plafond zouden brengen."
         },
-        "emergencyLoan": {
-          "title": "Noodleningen",
-          "text": "Noodleningen hebben kosten en rente die in de leningconfiguratie zijn ingesteld (nu ongeveer 15% elk). Deze tarieven kan een beheerder instellen en ze kunnen veranderen. Het leningformulier op de pagina Financiën toont altijd de huidige getallen."
-        },
-        "emergencyLoanCrossSeason": {
+        "uncoveredWages": {
           "title": "Als je de salarissen niet kunt dekken",
-          "text": "Als je geld de salarissen bij de seizoenswissel niet dekt, zakt je saldo onder nul. Je krijgt geen automatische lening, en je kunt geen renners kopen tot je saldo weer boven nul staat. Een noodlening uit een eerder seizoen loopt door tot je haar hebt terugbetaald."
+          "text": "Als je geld de salarissen bij de seizoenswissel niet dekt, zakt je saldo onder nul. Je krijgt geen automatische lening, en je kunt geen renners kopen tot je saldo weer boven nul staat."
         },
         "divisionBonus": {
           "title": "Divisiebonus (einde seizoen)",
@@ -137,7 +129,7 @@
       "blocks": {
         "contractInherited": {
           "title": "Contracten gaan ongewijzigd mee",
-          "text": "Wanneer een renner van team wisselt (via transfer, ruil of veilingverkoop), neemt de koper het bestaande contract ongewijzigd over. Salaris en contractduur worden bij een deal nooit opnieuw berekend."
+          "text": "Wanneer een renner van team wisselt (via transfer, ruil of veilingverkoop), neemt de koper het bestaande contract ongewijzigd over. Salaris en contractduur worden bij een deal nooit opnieuw berekend. Er is één uitzondering. Als zijn contract bij de seizoenswissel afloopt terwijl hij op de veiling staat, geeft de winnaar hem een nieuw contract."
         },
         "loansCount": {
           "title": "Uitleen telt mee voor de limiet",
@@ -174,8 +166,8 @@
           "text": "Promotie en degradatie zijn actief vanaf seizoen {firstPromotionSeason}. Aan het eind van elk seizoen vanaf dan promoveren de beste teams van elke divisie en degraderen de onderste teams."
         },
         "transition": {
-          "title": "Handmatige seizoenswissel",
-          "text": "De overgang naar een nieuw seizoen is een bewuste handmatige beheerdersactie, nooit een automatische cron. Het sluiten van het venster, het eindsignaal en de selectiecontroles blijven automatisch."
+          "title": "Seizoenswissel",
+          "text": "Bij de seizoenswissel eindigt het ene seizoen en gaat het volgende meteen daarna open. Vanaf zes dagen ervoor zie je de dag en het tijdstip op het Dashboard en in de kalender onder Planning."
         }
       }
     },
@@ -210,10 +202,6 @@
         "aiAutomation": {
           "title": "AI-tools & automatisering",
           "text": "Je mag AI-tools en spreadsheets gebruiken om renners te analyseren en je team te plannen. Biedingen, transfers, tactiek en elke andere actie in het spel moeten door jou worden gedaan. Scripts, bots of AI-agenten die namens jouw account handelen, gelden als valsspelen."
-        },
-        "starProtection": {
-          "title": "Bescherming van sterrenrenners",
-          "text": "Een renner met een marktwaarde van minstens {starValue} CZ$ geldt als ster en is beschermd tegen gedwongen verkoop. Dit is dezelfde waarde die je in het profiel van de renner ziet."
         },
         "noBoardForBots": {
           "title": "AI-, bank- en bevroren teams",

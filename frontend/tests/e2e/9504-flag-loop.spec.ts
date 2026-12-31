@@ -30,7 +30,7 @@ test("kan kontakterne ikke læses, bliver Planlægning stående på én side (#9
   await page.goto("/dashboard");
   await flagsRead;
 
-  // Over et minut senere svarer serveren ikke. Den gamle side vises, som når kontakterne er ukendte.
+  // Over et minut senere svarer serveren ikke. Det seneste svar gælder: den nye side åbnes én gang (#8419).
   online = false;
   await page.clock.setFixedTime(new Date(START.getTime() + 61_000));
   let visited: string[] = [];
@@ -39,20 +39,20 @@ test("kan kontakterne ikke læses, bliver Planlægning stående på én side (#9
     // WebKit melder det samme sideskift to gange, så kun en ny adresse tæller.
     if (frame === page.mainFrame() && path.startsWith("/planning") && path !== visited.at(-1)) visited.push(path);
   });
-  const staysOnOnePage = async (visit: string) => {
+  const staysOnOnePage = async (visit: string, path: string[]) => {
     // Sender de to sider spilleren videre til hinanden, når de det mange gange på et sekund.
     await page.waitForTimeout(1000);
-    expect(visited.slice(0, 6), visit).toEqual(["/planning"]);
-    await expect(page.getByRole("tab", { name: "Holdudtagelse" })).toBeVisible();
+    expect(visited.slice(0, 6), visit).toEqual(path);
+    await expect(page.getByTestId("planning-workbench-page")).toBeVisible();
   };
   const failed = page.waitForResponse((response) => response.url().includes("/api/feature-flags") && response.status() === 500);
   await openPlanning(page);
   await failed;
-  await staysOnOnePage("første besøg");
+  await staysOnOnePage("første besøg", ["/planning", "/planning/workbench"]);
 
   await page.goBack();
   await expect(page).toHaveURL(/\/dashboard/);
   visited = [];
   await page.goForward();
-  await staysOnOnePage("andet besøg");
+  await staysOnOnePage("andet besøg", ["/planning/workbench"]);
 });

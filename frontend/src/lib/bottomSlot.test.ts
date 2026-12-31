@@ -82,6 +82,19 @@ test("samtykke slaar baade release og NPS", () => {
   assert.equal(getBottomSlotHolder(), release);
 });
 
+test("telefonens aabne menu slaar alle fem bjaelker, og de kommer igen, naar den lukkes (#9465)", () => {
+  // install daekker baade installationstilbuddet og tilbuddet om notifikationer.
+  for (const kind of ["consent", "release", "nps", "install"] as const) {
+    const bar = createBottomSlotInstanceId();
+    const releaseBar = claimBottomSlot(bar, kind);
+    const closeMenu = claimBottomSlot(createBottomSlotInstanceId(), "menu");
+    assert.notEqual(getBottomSlotHolder(), bar, kind);
+    closeMenu();
+    assert.equal(getBottomSlotHolder(), bar, kind);
+    releaseBar();
+  }
+});
+
 test("lyttere hoerer kun om aendringer af holderen, og release er idempotent", () => {
   const events: Array<number | null> = [];
   const unsubscribe = subscribeBottomSlot(() => events.push(getBottomSlotHolder()));
@@ -118,7 +131,8 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 test("cookie-banneret goer krav paa kanten mens det staar", () => {
   const src = read("../components/CookieBanner.jsx");
   assert.match(src, /import \{ useBottomSlot \} from "\.\.\/lib\/bottomSlot\.ts";/);
-  assert.match(src, /useBottomSlot\("consent", mounted && bannerOpen\);/);
+  assert.match(src, /const slotGranted = useBottomSlot\("consent", mounted && bannerOpen\);/);
+  assert.match(src, /if \(!mounted \|\| !bannerOpen \|\| !slotGranted\) return null;/);
 });
 
 test("release-banneret tegner kun naar det har kanten", () => {

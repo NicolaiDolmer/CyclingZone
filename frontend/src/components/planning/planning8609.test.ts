@@ -54,7 +54,7 @@ test("#8609 sectorRows: etape uden sektorer = tom liste (listen vises ikke)", ()
 
 test("#8609 RouteProfile viser sektorlisten under begge profiltyper og markerer valgt sektor", () => {
   assert.equal((routeSrc.match(/<StageSectorList /g) ?? []).length, 2);
-  assert.match(routeSrc, /overlay=\{sectorRow \?/);
+  assert.match(routeSrc, /\{sectorRow && <SectorHighlight geo=\{geo\} row=\{sectorRow\} \/>\}/);
   assert.match(listSrc, /title=\{full\}/, "fuld tekst i tooltip");
   assert.doesNotMatch(listSrc, /[\u{1F300}-\u{1FAFF}]/u, "ingen emoji");
 });

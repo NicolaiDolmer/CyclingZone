@@ -86,18 +86,17 @@ export const EXPIRED_ON_AUCTION_RESPONSE = {
  * What open auctions change in the payroll of the season that starts (owner 22/12):
  * `notForSale`: riders on auction are not sold by force. `unpaid`: his contract ran out, so he has
  * no wages for the new season; without the auction he would have been released already.
- * `noEmergencyLoan`: a team that cannot pay the wages goes below zero instead.
  * Read once, before any money moves. Throws on a read error: wages are booked once per season.
  */
 export async function loadAuctionPayrollRules(supabase: Db, seasonNumber: number): Promise<{
-  noEmergencyLoan: boolean; notForSale: Set<string>; unpaid: Set<string>;
+  notForSale: Set<string>; unpaid: Set<string>;
 }> {
-  if (!(await isAuctionsCrossSeasonOn(supabase))) return { noEmergencyLoan: false, notForSale: new Set(), unpaid: new Set() };
+  if (!(await isAuctionsCrossSeasonOn(supabase))) return { notForSale: new Set(), unpaid: new Set() };
   const open = await readAll<{ rider_id: string }>(() => supabase.from("auctions").select("id, rider_id").in("status", OPEN_STATUSES));
   const notForSale = new Set(open.map((auction) => auction.rider_id));
   const riders = await readAllIn<{ id: string; contract_end_season: number | null }>([...notForSale], "id",
     () => supabase.from("riders").select("id, contract_end_season"));
-  return { noEmergencyLoan: true, notForSale, unpaid: new Set(riders.filter((rider) => contractRanOut(rider, seasonNumber)).map((rider) => rider.id)) };
+  return { notForSale, unpaid: new Set(riders.filter((rider) => contractRanOut(rider, seasonNumber)).map((rider) => rider.id)) };
 }
 
 /**

@@ -33,8 +33,9 @@ import {
   LegacyStageProfileCard,
   TerrainTypeGlyph,
   hasRouteData,
+  STEP_ARROW,
 } from "./primitives.ts";
-import StageProfileV2 from "../race/stagePageV2/StageProfileV2.tsx";
+import StageProfileV2, { GradientLegend } from "../race/stagePageV2/StageProfileV2.tsx";
 import { v6RoutePoints } from "../race/v6/v6RouteModel.ts";
 import StageClimbList from "./StageClimbList.tsx"; // #8857
 import StageSectorList, { SectorHighlight } from "./StageSectorList.tsx"; // #8609
@@ -93,7 +94,8 @@ function StageMeta({ profile, className }: { profile: StageProfileRow | null; cl
   if (!profile) return null;
   const km = Number(profile.distance_km);
   const gain = Number(profile.elevation_gain_m);
-  const finaleKey = finaleLabelKey(profile.finale_type ?? null) as string | null;
+  // Alle tre slags tidskoersel har afslutningen solo_tt, ogsaa en holdtidskoersel; terraennavnet siger, hvilken det er.
+  const finaleKey = profile.finale_type === "solo_tt" ? null : (finaleLabelKey(profile.finale_type ?? null) as string | null);
   const parts: Array<[string, ReactNode]> = [];
   if (Number.isFinite(km) && km > 0) parts.push(["km", t("profile.km", { km: formatNumber(Math.round(km)) })]);
   if (Number.isFinite(gain) && gain > 0) parts.push(["gain", t("profile.gain", { gain: formatNumber(Math.round(gain)) })]);
@@ -137,7 +139,10 @@ function BigProfile({ profile, tactics, showClimbs }: { profile: StageProfile; t
   useEffect(() => setSelectedClimb(Math.max(0, climbs.length - 1)), [climbs]);
   const sectors = useMemo(() => sectorRows(profile), [profile]);
   const [selectedSector, setSelectedSector] = useState<number | null>(null);
+  const points = useMemo(() => v6RoutePoints(profile), [profile]);
+  const { t } = useTranslation("races");
   if (!series) return null;
+  const finalKmFrom = tactics ? points.finalKmFrom : null;
   const index = Math.min(selectedClimb, Math.max(0, climbs.length - 1));
   const sectorRow = selectedSector != null ? sectors[selectedSector] ?? null : null;
   return (
@@ -148,8 +153,25 @@ function BigProfile({ profile, tactics, showClimbs }: { profile: StageProfile; t
         climbs={climbs}
         selectedClimb={index}
         onSelectClimb={setSelectedClimb}
-        overlay={sectorRow ? (geo) => <SectorHighlight geo={geo} row={sectorRow} /> : undefined}
+        overlay={sectorRow || finalKmFrom != null ? (geo) => (
+          <>
+            {finalKmFrom != null && (
+              // Etapeplanens "sidste 10 km" under aksen, som paa loebssidens Taktik.
+              <rect data-route-final-km aria-hidden="true" x={geo.X(finalKmFrom)} y={geo.bottom + 13} width={Math.max(1, geo.X(points.finishKm) - geo.X(finalKmFrom))} height={2} fill="var(--text-2)" />
+            )}
+            {sectorRow && <SectorHighlight geo={geo} row={sectorRow} />}
+          </>
+        ) : undefined}
       />
+      <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 [&>div]:contents" data-testid="planning-profile-legend">
+        <GradientLegend profile={profile} />
+        {finalKmFrom != null && (
+          <span className="inline-flex items-center gap-1.5 font-data text-2xs text-cz-2">
+            <span className="inline-block h-0.5 w-4 bg-[var(--text-2)]" aria-hidden="true" />
+            {t("stagePlan.from.final_km")}
+          </span>
+        )}
+      </div>
       {tactics && <IntermediateSprints profile={profile} />}
       {showClimbs && (
         <>
@@ -205,6 +227,7 @@ export default function RouteProfile({
       size="sm"
       onClick={() => setIndex(dir < 0 ? Math.max(0, safe - 1) : Math.min(total - 1, safe + 1))}
       disabled={dir < 0 ? safe === 0 : safe === total - 1}
+      className={STEP_ARROW}
       aria-label={dir < 0 ? t("profile.prevStage") : t("profile.nextStage")}
       iconLeft={dir < 0 ? <ChevronLeftIcon size={14} aria-hidden="true" /> : <ChevronRightIcon size={14} aria-hidden="true" />}
     />
@@ -213,13 +236,19 @@ export default function RouteProfile({
   return (
     <section aria-label={t("profile.title")} data-testid="planning-route-profile" className="border-b border-cz-border">
       {/* Etape-linjen (wireframet): pil, etape og dens tal til venstre; prikker, pil og "Skjul profil" til hoejre. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 py-2 sm:flex-nowrap" data-testid="planning-stage-line">
+      {/* Panelets egen bredde afgoer, om tallene faar deres egen linje: ved siden af menuen og loebslisten er det smalt. */}
+      <div className="@container">
+      <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1.5 px-3.5 @md:gap-x-3 py-2 @2xl:flex-nowrap" data-testid="planning-stage-line">
         <div className="flex min-w-0 items-center gap-2">
           {multi && arrow(-1)}
-          <b className="font-data text-xs font-semibold tabular-nums text-cz-1">
+          {/* #8419: den laengste tekst ("21 af 21") holder pladsen, saa pilene ikke flytter sig fra etape 9 til 10. */}
+          <b
+            data-widest={multi ? t("profile.stageOf", { n: total, total }) : undefined}
+            className="whitespace-nowrap font-data text-xs font-semibold tabular-nums text-cz-1 after:invisible after:block after:h-0 after:overflow-hidden after:content-[attr(data-widest)]"
+          >
             {multi ? t("profile.stageOf", { n: safe + 1, total }) : t("profile.oneDay")}
           </b>
-          <StageMeta profile={profile} className="hidden sm:inline-flex" />
+          <StageMeta profile={profile} className="hidden @2xl:inline-flex" />
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {multi && total <= 12 && (
@@ -250,8 +279,9 @@ export default function RouteProfile({
             {hidden ? t("profile.show") : t("profile.hide")}
           </Button>
         </div>
-        {/* #9245: paa telefonen staar etapens tal paa egen linje, saa pile og prikker bliver paa samme linje. */}
-        <StageMeta profile={profile} className="flex w-full sm:hidden" />
+        {/* #9245: paa telefonen og i et smalt panel staar etapens tal paa egen linje, saa pile og prikker bliver paa samme linje. */}
+        <StageMeta profile={profile} className="flex w-full @2xl:hidden" />
+      </div>
       </div>
 
       {!hidden && (

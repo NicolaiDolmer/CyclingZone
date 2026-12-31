@@ -567,6 +567,55 @@ test("runAdminSimulateStage: manglende raceId → 400; ukendt → 404", async ()
 const CLAIM_RACE = { id: "r1", season_id: "s1", name: "Claim GP", race_type: "stage_race", race_class: "ProSeries", stages: 3, stages_completed: 0, status: "scheduled", league_division_id: 4 };
 const CLAIM_PROFILES = [{ id: "p1" }, { id: "p2" }, { id: "p3" }];
 
+test("#9684: the fenced protocol passes the scoped client and releases only its own attempt", async () => {
+  const supabase = makeSupabase({ app_config: [{ value: true }], races: [CLAIM_RACE], race_stage_profiles: CLAIM_PROFILES });
+  const calls = [];
+  supabase.rpc = async (name, args) => {
+    calls.push([name, args.p_race_id, args.p_stage_index, args.p_lease_ms ?? `${args.p_lease_id} ${args.p_action}`]);
+    return { data: name === "try_stage_claim_9684" ? { lease_id: "one" } : true };
+  };
+  await assert.rejects(runAdminSimulateStage({ supabase, raceId: "r1", claimProtocol: "on",
+    simulateStageByIndex: async args => {
+      assert.equal(args.supabase, args.stageClaim.client);
+      assert.notEqual(args.supabase, supabase);
+      throw new Error("interrupt");
+    } }), /interrupt/);
+  assert.deepEqual(calls, [["try_stage_claim_9684", "r1", 0, STAGE_CLAIM_LEASE_MS], ["stage_claim_write_9684", "r1", 0, "one release"]]);
+  assert.deepEqual(supabase.__writes, [], "nothing outside the claim's own functions");
+});
+
+test("#9684: a claim the database found lost is an expected skip, also when the step wrapped the error", async () => {
+  const supabase = makeSupabase({ app_config: [{ value: true }], races: [CLAIM_RACE], race_stage_profiles: CLAIM_PROFILES });
+  supabase.rpc = async name => ({ data: name === "try_stage_claim_9684" ? { lease_id: "one" } : true });
+  const fail = error => runAdminSimulateStage({ supabase, raceId: "r1", claimProtocol: "on", simulateStageByIndex: async () => { throw error; } });
+  const wrapped = new Error("race_simulation_runs delete failed for race r1 (stages 1) \u2014 Stage ownership changed");
+  await assert.rejects(fail(wrapped), err => err.status === 409 && err.benign && err.stageClaimLost && err.cause === wrapped);
+  await assert.rejects(fail(new Error("race_simulation_runs delete failed")), err => !err.benign && err.message === "race_simulation_runs delete failed");
+});
+
+test("#9684: never fall back to the old claim after an ambiguous error, only when the functions are missing", async t => {
+  t.mock.method(console, "warn", () => {});
+  const run = async (claimProtocol, error) => {
+    const supabase = makeSupabase({ app_config: [{ value: true }], races: [CLAIM_RACE], race_stage_profiles: CLAIM_PROFILES });
+    let calls = 0, args = null;
+    supabase.rpc = async () => { calls += 1; return { error }; };
+    const failure = await runAdminSimulateStage({ supabase, raceId: "r1", claimProtocol, claimNow: CLAIM_NOW, simulateStageByIndex: async a => { args = a; return {}; } }).then(() => null, e => e);
+    return { failure, calls, args, writes: supabase.__writes.map(w => w.table), supabase };
+  };
+  const ambiguous = await run("on", new Error("ambiguous response"));
+  assert.match(ambiguous.failure.message, /ambiguous response/);
+  assert.deepEqual(ambiguous.writes, []);
+  // The switch is on before the migration has run, or it has a typing error: the race runs as today.
+  for (const [value, calls] of [["on", 1], ["ON", 0], ["", 0]]) {
+    const old = await run(value, { code: "PGRST202", message: "no function" });
+    assert.equal(old.failure, null);
+    assert.equal(old.calls, calls);
+    assert.equal(old.args.stageClaim, null);
+    assert.equal(old.args.supabase, old.supabase);
+    assert.deepEqual(old.writes, ["race_stage_claims"]);
+  }
+});
+
 test("#4026: aegte run claimer etapen atomisk foer simulering (upsert paa race_stage_claims)", async () => {
   const supabase = makeSupabase({
     app_config: [{ value: true }],
@@ -584,17 +633,18 @@ test("#4026: aegte run claimer etapen atomisk foer simulering (upsert paa race_s
   assert.equal(claimWrites[0].opts.ignoreDuplicates, true, "konflikt maa ikke kaste — DO NOTHING + data:[]");
 });
 
+const CLAIM_NOW = new Date("2026-03-01T10:00:00Z");
 test("#4026: frisk claim holdt af andet run → benign 409, stub ikke kaldt", async () => {
   const supabase = makeSupabase({
     app_config: [{ value: true }],
     races: [CLAIM_RACE],
     race_stage_profiles: CLAIM_PROFILES,
-    race_stage_claims: [{ race_id: "r1", stage_index: 0, claimed_at: new Date().toISOString(), claimed_by: "anden-instans" }],
+    race_stage_claims: [{ race_id: "r1", stage_index: 0, claimed_at: CLAIM_NOW.toISOString(), claimed_by: "anden-instans" }],
   });
   let stubCalled = false;
   let err = null;
   try {
-    await runAdminSimulateStage({ supabase, raceId: "r1", simulateStageByIndex: async () => { stubCalled = true; return {}; } });
+    await runAdminSimulateStage({ claimNow: CLAIM_NOW, supabase, raceId: "r1", simulateStageByIndex: async () => { stubCalled = true; return {}; } });
   } catch (e) { err = e; }
   assert.ok(err, "skal kaste");
   assert.equal(err.status, 409);
@@ -604,7 +654,7 @@ test("#4026: frisk claim holdt af andet run → benign 409, stub ikke kaldt", as
 });
 
 test("#4026: udloebet lease → CAS-steal og simulering koerer (crashet run laaser ikke for evigt)", async () => {
-  const staleClaim = { race_id: "r1", stage_index: 0, claimed_at: new Date(Date.now() - STAGE_CLAIM_LEASE_MS - 60_000).toISOString(), claimed_by: "doed-instans" };
+  const staleClaim = { race_id: "r1", stage_index: 0, claimed_at: new Date(CLAIM_NOW.getTime() - STAGE_CLAIM_LEASE_MS - 60_000).toISOString(), claimed_by: "doed-instans" };
   const supabase = makeSupabase({
     app_config: [{ value: true }],
     races: [CLAIM_RACE],
@@ -612,7 +662,7 @@ test("#4026: udloebet lease → CAS-steal og simulering koerer (crashet run laas
     race_stage_claims: [staleClaim],
   });
   let captured = null;
-  await runAdminSimulateStage({ supabase, raceId: "r1", simulateStageByIndex: async (args) => { captured = args; return {}; } });
+  await runAdminSimulateStage({ claimNow: CLAIM_NOW, supabase, raceId: "r1", simulateStageByIndex: async (args) => { captured = args; return {}; } });
   assert.ok(captured, "stub SKAL kaldes efter lease-steal");
   const steal = supabase.__writes.find((w) => w.table === "race_stage_claims" && w.op === "update");
   assert.ok(steal, "steal skal ske via update (CAS)");

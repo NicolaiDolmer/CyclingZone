@@ -19,10 +19,10 @@
  * et enkelt kald skulle fejle midtvejs mellem write og notifikation).
  */
 
-import { resolveThresholds, DAY_MS } from "./boardNegotiationThresholds.js";
+import { ACTIVE_PLAYER_THRESHOLDS, resolveThresholds, DAY_MS } from "./boardNegotiationThresholds.js";
 import { MandateSignConflictError, signMandate } from "./boardMandateMeeting.js";
 import { isBoardMandateModelEnabled } from "./boardMandateFlag.js";
-import { MANDATE_OPENED_TITLE_CODE, isMandateSeasonEnded, notifyMandateOpened } from "./boardMandateEngine.js";
+import { MANDATE_OPENED_TITLE_CODE, buildDefaultBoardNotifier, loadMandateSeasonStatus, notifyMandateOpened } from "./boardMandateEngine.js";
 import { isParkedTeam } from "./managerParking.js";
 
 /**
@@ -33,6 +33,7 @@ import { isParkedTeam } from "./managerParking.js";
  * @param {object} args.supabase
  * @param {Function} args.notifyUser
  * @param {Date} [args.now]
+ * @param {string|null} [args.seasonId] - kun denne sæsons forslag (se `openAnnualMeetings`).
  * @returns {Promise<{ mandates_checked: number, reminders_sent: number, auto_accepted: number, lapsed_ended_season: number, errors: number, parked_teams_skipped: number }>}
  */
 export async function processMandateAutoAcceptCron({
@@ -40,6 +41,7 @@ export async function processMandateAutoAcceptCron({
   notifyUser,
   now = new Date(),
   captureExceptionFn,
+  seasonId = /** @type {string|null} */ (null),
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client is required");
   if (typeof notifyUser !== "function") throw new Error("notifyUser is required");
@@ -55,7 +57,8 @@ export async function processMandateAutoAcceptCron({
   // 'off' stopper stadig alt.
   if (!await isBoardMandateModelEnabled(supabase, { engineWrite: true })) return summary;
 
-  const { mandates: proposedMandates, stampsAvailable } = await loadProposedMandates(supabase);
+  const { mandates: allProposed, stampsAvailable } = await loadProposedMandates(supabase);
+  const proposedMandates = seasonId ? allProposed.filter((m) => m.season_id === seasonId) : allProposed;
   if (!proposedMandates?.length) return summary;
 
   const teamIds = [...new Set(proposedMandates.map((m) => m.team_id).filter(Boolean))];
@@ -90,11 +93,11 @@ export async function processMandateAutoAcceptCron({
   });
 
   // #6773 · Ét sæson-opslag pr. sæson pr. kørsel, ikke pr. mandat.
-  const seasonEndedByKey = new Map();
-  const seasonEnded = async (mandate) => {
+  const seasonStatusByKey = new Map();
+  const seasonStatus = async (mandate) => {
     const key = mandate.season_id ?? `n:${mandate.season_number}`;
-    if (!seasonEndedByKey.has(key)) seasonEndedByKey.set(key, await isMandateSeasonEnded(supabase, mandate));
-    return seasonEndedByKey.get(key);
+    if (!seasonStatusByKey.has(key)) seasonStatusByKey.set(key, await loadMandateSeasonStatus(supabase, mandate));
+    return seasonStatusByKey.get(key);
   };
 
   for (const mandate of proposedMandates) {
@@ -105,10 +108,15 @@ export async function processMandateAutoAcceptCron({
       // #6773 · Et forslag for en afsluttet sæson underskrives aldrig og får
       // ingen påmindelser: det udløber ('lapsed'). Før blev det underskrevet
       // efter skiftet og stod aktivt ved siden af næste sæsons mandat.
-      if (await seasonEnded(mandate)) {
+      const status = await seasonStatus(mandate);
+      if (status === "completed") {
         if (await lapseProposedMandate({ supabase, mandateId: mandate.id, now })) summary.lapsed_ended_season += 1;
         continue;
       }
+      // #9954 · Siden viser kun den aktive sæsons forslag. Før sæsonen er åben,
+      // er der intet møde at pege på: ingen besked, frist eller underskrift.
+      if (status === "upcoming") continue;
+      if (!mandate.proposed_at && (status !== "active" || !await openMeeting({ supabase, mandate, team, now, lastSeenByUserId }))) continue;
       const result = await processMandateAutoAccept({ supabase, mandate, team, notifyUser, now, lastSeenByUserId, stampsAvailable });
       if (result.reminder_sent) summary.reminders_sent += 1;
       if (result.auto_accepted) summary.auto_accepted += 1;
@@ -125,6 +133,59 @@ export async function processMandateAutoAcceptCron({
   }
 
   return summary;
+}
+
+/**
+ * #9954 · Åbn årsmødet for den sæson, der lige er åbnet: fristen begynder nu, og
+ * beskeden (indbakke og Discord) sendes. Kaldes af sæsonskiftet efter
+ * offentliggørelsen. Samme gennemløb som cronen, så et genforsøg, eller en cron
+ * der samler op efter et afbrudt skifte, hverken sender igen eller flytter fristen.
+ */
+export async function openAnnualMeetings({ supabase, seasonId, notifyUser, now = new Date(), captureExceptionFn } = {}) {
+  if (!seasonId) throw new Error("seasonId is required");
+  return processMandateAutoAcceptCron({
+    supabase,
+    seasonId,
+    now,
+    captureExceptionFn,
+    // Bygges først, når der er en besked at sende.
+    notifyUser: notifyUser ?? (async (args) => (await buildDefaultBoardNotifier(supabase))(args)),
+  });
+}
+
+/** Sæt mødets start og frist, kun hvis ingen anden kørsel har gjort det. */
+async function openMeeting({ supabase, mandate, team, now, lastSeenByUserId }) {
+  const { AUTO_ACCEPT } = resolveThresholds({ last_seen: lastSeenByUserId.get(team.user_id) ?? null }, now);
+  const opening = {
+    proposed_at: now.toISOString(),
+    auto_accept_deadline: new Date(now.getTime() + AUTO_ACCEPT * DAY_MS).toISOString(),
+  };
+  const { data, error } = await supabase
+    .from("board_mandates")
+    .update({ ...opening, updated_at: now.toISOString() })
+    .eq("id", mandate.id)
+    .eq("status", "proposed")
+    .is("proposed_at", null)
+    .select("id");
+  if (error) throw new Error(`board_mandates opening failed: ${error.message}`);
+  if (!data?.length) return false;
+  Object.assign(mandate, opening);
+  return true;
+}
+
+/** Gem den lange frist, regnet fra mødets start. False, når forslaget er lukket imens. */
+async function extendDeadline({ supabase, mandate, openedAt, now }) {
+  const auto_accept_deadline = new Date(openedAt.getTime() + ACTIVE_PLAYER_THRESHOLDS.AUTO_ACCEPT * DAY_MS).toISOString();
+  const { data, error } = await supabase
+    .from("board_mandates")
+    .update({ auto_accept_deadline, updated_at: now.toISOString() })
+    .eq("id", mandate.id)
+    .eq("status", "proposed")
+    .select("id");
+  if (error) throw new Error(`board_mandates deadline failed: ${error.message}`);
+  if (!data?.length) return false;
+  mandate.auto_accept_deadline = auto_accept_deadline;
+  return true;
 }
 
 const MANDATE_BASE_COLUMNS = "id, team_id, season_id, season_number, proposed_at, auto_accept_deadline";
@@ -205,7 +266,15 @@ async function processMandateAutoAccept({ supabase, mandate, team, notifyUser, n
   const openedAt = new Date(mandate.proposed_at);
   if (Number.isNaN(openedAt.getTime())) return result;
 
-  const thresholds = resolveThresholds({ last_seen: lastSeenByUserId.get(team.user_id) ?? null }, now);
+  // #9954 · Er det lange vindue lovet ved åbningen, gælder det, også hvis spilleren
+  // bliver væk imens: der skrives aldrig under før den frist, siden og beskeden viste.
+  const promisedDays = (new Date(mandate.auto_accept_deadline ?? NaN).getTime() - openedAt.getTime()) / DAY_MS;
+  const thresholds = promisedDays >= ACTIVE_PLAYER_THRESHOLDS.AUTO_ACCEPT
+    ? ACTIVE_PLAYER_THRESHOLDS
+    : resolveThresholds({ last_seen: lastSeenByUserId.get(team.user_id) ?? null }, now);
+  // Siden viser den gemte frist. Den lange gemmes derfor, før en besked lover den.
+  if (thresholds === ACTIVE_PLAYER_THRESHOLDS && !(promisedDays >= thresholds.AUTO_ACCEPT)
+    && !await extendDeadline({ supabase, mandate, openedAt, now })) return result;
   const daysSinceOpen = (now.getTime() - openedAt.getTime()) / DAY_MS;
 
   if (daysSinceOpen >= thresholds.AUTO_ACCEPT) {
@@ -274,14 +343,11 @@ async function processMandateAutoAccept({ supabase, mandate, team, notifyUser, n
 }
 
 /**
- * #5752 · FALLBACK. Sæsonskiftet (`boardMandateEngine.js::
- * advanceMandateAtSeasonEnd`) sender normalt åbnings-notitsen i samme minut
- * som mandatet skrives. Cronen sender den kun når den mangler (fx en
- * notifikations-fejl ved skiftet, eller et nyt hold hvis mandat foreslås ved
- * holddannelsen). notifyUser's 24t-dedup dækker IKKE dette: teksten bærer
- * "{days} dage tilbage", så cronens tekst er en anden end skiftets. Derfor
- * slås notitsen op direkte (manager + board_update + related_id = mandatet +
- * titleCode) i stedet for at stole på tekst-lighed.
+ * #5752/#9954 · Åbnings-notitsen, i mødets første døgn. Sendes normalt af
+ * sæsonskiftet (`openAnnualMeetings`); cronen sender den, når den mangler.
+ * notifyUser's 24t-dedup dækker IKKE dette, for teksten bærer "{days} dage
+ * tilbage". Derfor slås notitsen op direkte (manager + board_update +
+ * related_id = mandatet + titleCode) i stedet for at stole på tekst-lighed.
  *
  * #6946 · Den egentlige dedupe-sandhed er nu stemplet på mandatet
  * (`sendMandateNoticeOnce`). Notits-opslaget er kun BEVIS for at beskeden

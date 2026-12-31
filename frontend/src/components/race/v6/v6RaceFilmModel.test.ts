@@ -278,9 +278,9 @@ test("filmen bruger v6's fælles rute (V6Route) med positionen som overlay, og r
   assert.match(film, /v6ReportLines\(storyLines, attackLines\)/);
 });
 
-test("et kørt endagsløbs Resultater har \"Din dag\" med Hvorfor? for egne ryttere (Codex P2)", () => {
+test("et kørt endagsløbs Resultater har Hvorfor? ved egne ryttere i listen (Codex P2, #8501)", () => {
   const page = read("./RacePageV6.tsx");
-  assert.match(page, /\} else if \(!isStageRace\) \{[\s\S]{0,700}data-race-section="standings"[\s\S]{0,200}phase === "after" && <V6YourDay results=\{oneDayDayResults\} stageNumber=\{selectedStage\}/);
+  assert.match(page, /\} else if \(!isStageRace\) \{[\s\S]{0,700}data-race-section="standings"[\s\S]{0,100}phase === "after" && renderOneDayResults \? renderOneDayResults\(\{ withRowWhy, yourDay \}\)/);
 });
 
 // ── #8343 · mellemtiderne som linjer i referatet ──

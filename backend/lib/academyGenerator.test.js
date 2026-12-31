@@ -255,7 +255,10 @@ test("#5269: ukendt mode afvises haardt", () => {
 // Frossen golden: sha256 af kuldene nedenfor, målt på merge-base-koden (main 77e33c0a5,
 // FØR #8521 rørte generatoren). Uden P-params skal generatoren give præcis det samme,
 // også rng-trækkenes rækkefølge. Ændres hashen, er slukket ikke længere dagens adfærd.
-const GOLDEN_MERGE_BASE_SHA256 = "35ce792bb84a331aaddd1007b48a5c9bb0acf275f445a5051905eda39ee82dff";
+// #9868 vælger et andet fødselstal, når et talent ikke er bedst til sin type. Alt andet i kuldet er uændret, så
+// hashen dækker alt undtagen fødslen: navn, land, alder, potentiale, type, krop og trækkenes rækkefølge.
+const withoutBirth = (cohort) => cohort.map(({ birthAbilities: _abilities, archetypeDraw: { birth: _birth, ...draw }, ...rest }) => ({ ...rest, archetypeDraw: draw }));
+const GOLDEN_MERGE_BASE_SHA256 = "df34262d439e9a1411b9182dfed8eddc6735854ddf4e43b27d4aec5d67df77b2";
 const GOLDEN_CASES = [
   { seed: 1 }, { seed: 7, mode: BIRTH_MODE_PCM }, { seed: 42, countOverride: 40 },
   { seed: 99, countOverride: 12, topTalentIndex: 0, topTalentMin: 4.5, ageBand: { min: 16, max: 18 } },
@@ -271,12 +274,12 @@ const P_FIXTURE = Object.freeze({
   academyDecay: 0.7,
 });
 
-test("#8521 golden: uden P-params er kuldet bit-identisk med merge-base", () => {
+test("#8521 golden: uden P-params er kuldet bit-identisk med merge-base, undtagen fødslen (#9868)", () => {
   for (const potentialP of [undefined, null]) {
     const out = GOLDEN_CASES.map(({ seed, ...o }) => generateAcademyCandidates({
       rng: makeRng(seed), referenceYear: REF_YEAR, existingNames: new Set(), ...o, potentialP,
     }));
-    assert.equal(createHash("sha256").update(JSON.stringify(out)).digest("hex"), GOLDEN_MERGE_BASE_SHA256);
+    assert.equal(createHash("sha256").update(JSON.stringify(out.map(withoutBirth))).digest("hex"), GOLDEN_MERGE_BASE_SHA256);
     for (const kuld of out) for (const c of kuld) {
       assert.equal("base_talent" in c.rider, false);
       assert.equal("talent_ceiling" in c.rider, false);

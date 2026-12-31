@@ -31,6 +31,8 @@ permissions:
 env:
   DOTNET_MultiCoreJitMinNumCpus: '7fffffff'
 
+# Hvert job har en tidsgraense (#8505): et job, der haenger (27/12 tre gange, op til 85 min i checkout),
+# bliver roedt i stedet for at holde PR'en gul. Graensen er mindst 1,6 gange det laengste maalte.
 jobs:
   # Kun en enkelt, verificeret nummerering må undlade den tunge main-CI.
   # Commitbeskeden bruges til at finde kandidater, og selve Git-diffet
@@ -38,6 +40,7 @@ jobs:
   patch-notes-mode:
     if: "${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(patch-notes): nummerer ') }}"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       numbering_only: ${{ steps.classify.outputs.numbering_only }}
     steps:
@@ -66,6 +69,7 @@ jobs:
     needs: patch-notes-mode
     if: needs.patch-notes-mode.outputs.numbering_only == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -80,9 +84,9 @@ jobs:
 
   # #7582 (CI-hastighed del 2, punkt 4+5): backend-tests er delt i tre:
   #   backend-changes     afgoer om PR'en kan paavirke backend-testene
-  #   backend-test-shard  koerer testene i 3 parallelle dele, fordelt efter maalt tid (#6864)
+  #   backend-test-shard  koerer testene i 7 parallelle dele, fordelt efter maalt tid (#6864)
   #   backend-tests       samle-jobbet med det PAAKRAEVEDE check-navn
-  # Samle-jobbet er kun groent naar (a) alle 3 dele er groenne OG hver backend-
+  # Samle-jobbet er kun groent naar (a) alle 7 dele er groenne OG hver backend-
   # testfil koerte i praecis een del (talt mod hele listen, se job-summary),
   # eller (b) backend-changes har afgjort at PR'en ikke kan paavirke testene.
   # Almindelige main-pushes og merge_group koerer fuldt. Afgoerelsen og tallene
@@ -91,6 +95,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       # contents: read til checkout (scanneren laeser backend-koden), og
       # pull-requests: read til PR'ens filliste. Job-level permissions
@@ -151,17 +156,18 @@ jobs:
           record "$RESULT" "diff mod PR #$PR_NUMBER ($FILE_COUNT filer)"
 
   backend-test-shard:
-    name: backend-test-shard ${{ matrix.shard }}/3
+    name: backend-test-shard ${{ matrix.shard }}/7
     needs: backend-changes
     if: ${{ !cancelled() && needs.backend-changes.result == 'success' && needs.backend-changes.outputs.backend == 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     strategy:
       # Alle dele koerer til ende, saa en roed koersel viser alle fejl.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     env:
       SUPABASE_URL: https://example.supabase.co
       SUPABASE_SERVICE_KEY: test-service-key
@@ -192,7 +198,7 @@ jobs:
       # run-tests.js koerer kun denne dels filer, fordelt efter maalt koeretid
       # (scripts/ci/backend-test-durations.json, #6864). Den ekstra reporter skriver
       # hver koert testfil til $BACKEND_TEST_FILE_LOG, som samle-jobbet taeller.
-      - name: Run backend tests (del ${{ matrix.shard }}/3)
+      - name: Run backend tests (del ${{ matrix.shard }}/7)
         # runner.temp findes kun paa step-niveau, ikke i job-env.
         env:
           BACKEND_TEST_FILE_LOG: ${{ runner.temp }}/backend-test-files/shard-${{ matrix.shard }}.txt
@@ -201,7 +207,7 @@ jobs:
           : > "$BACKEND_TEST_FILE_LOG"
           npm test -- --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=../scripts/ci/backend-test-shards.mjs --test-reporter-destination=stdout \
-            --backend-shard=${{ matrix.shard }}/3
+            --backend-shard=${{ matrix.shard }}/7
 
       # #5928: offline recovery replay drives the real training engine; a new
       # engine read without a snapshot table failed unnoticed outside CI (12/10).
@@ -215,6 +221,13 @@ jobs:
       - name: Test cutover preflight pool SQL (#6795)
         if: matrix.shard == 2
         run: node --test --test-reporter=spec ../scripts/preflight-season-cutover.test.mjs
+
+      # #9935/#9615: generalproevens kontroller mod PGlite. Ligger i scripts/ og kraever
+      # backend-deps; rehearsal.test.mjs koerer i ops-script-tests. Listen er en glob,
+      # saa en ny proevefil ikke kan ligge ukoert.
+      - name: Test season rehearsal controls (#9935, #9615)
+        if: matrix.shard == 2
+        run: node --test --test-reporter=spec "../scripts/season-rehearsal/*.test.mjs"
 
       - name: Check out the pre-cutover main reference (#9302)
         if: matrix.shard == 2
@@ -285,7 +298,7 @@ jobs:
             exit 1
           fi
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
-          node --test --test-reporter=spec --test-concurrency=1 lib/trainingRaceSlot9248.pg17.test.js lib/youthSeasonRun8931.pg17.test.js
+          node --test --test-reporter=spec --test-concurrency=1 lib/trainingRaceSlot9248.pg17.test.js lib/youthSeasonRun8931.pg17.test.js lib/youthSeats8931.pg17.test.js
 
       # #8531: aldringens fald mod traening og skifte paa to samtidige forbindelser. Samme opsaetning som ovenfor.
       - name: Test gradual aging with concurrent writers on PostgreSQL 17 (#8531)
@@ -308,6 +321,27 @@ jobs:
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
           node --test --test-reporter=spec lib/gradualAging8531.pg17.test.js
 
+      # #2490: rytterens gemte historie, naar flere gemmer paa samme tid. Samme opsaetning som ovenfor.
+      - name: Test rider history with concurrent writers on PostgreSQL 17 (#2490)
+        if: matrix.shard == 2
+        timeout-minutes: 10
+        env:
+          RIDER_HISTORY_REQUIRE_NATIVE: "1"
+        run: |
+          set -euo pipefail
+          bin=/usr/lib/postgresql/17/bin
+          data=$(mktemp -d)
+          RIDER_HISTORY_PG_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+          export RIDER_HISTORY_PG_PORT
+          "$bin/initdb" -D "$data" -U postgres -A trust -E UTF8 >/dev/null
+          if ! "$bin/pg_ctl" -D "$data" -l "$data/server.log" -w \
+            -o "-p $RIDER_HISTORY_PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$data -c max_connections=160" start; then
+            echo "::group::server.log"; cat "$data/server.log" || true; echo "::endgroup::"
+            exit 1
+          fi
+          trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
+          node --test --test-reporter=spec lib/riderHistory2490.pg17.test.ts
+
       # Bruger PostgreSQL 17 fra #9302-trinnet. Lukning og debitering venter paa et bud under vejs (#9390).
       - name: Run auction no-fall races on PostgreSQL 17 (#9390)
         if: matrix.shard == 2
@@ -323,12 +357,30 @@ jobs:
           CZ9704_PG_BIN: /usr/lib/postgresql/17/bin
         run: node --test --test-reporter=spec lib/cutoverTraining9704.pg17.test.js
 
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Sæsonstarten stoppes efter hvert skrivetrin og køres igen (#9566).
+      - name: Run resumed season start on PostgreSQL 17 (#9566)
+        if: matrix.shard == 2
+        env:
+          CZ9566_PG_BIN: /usr/lib/postgresql/17/bin
+        run: node --test --test-reporter=spec lib/seasonInterest9566.test.js
+
       # Bruger PostgreSQL 17 fra #9302-trinnet. Hele saesonskiftet med aabne auktioner, og bud og afvikling samtidig med det (#8875).
       - name: Run auctions across the season change on PostgreSQL 17 (#8875)
         if: matrix.shard == 2
         env:
           CZ_TEST_PG_BIN: /usr/lib/postgresql/17/bin
-        run: node --test --test-reporter=spec lib/auctionAcrossChange8875.pglite.test.js lib/auctionPause8875.pglite.test.js lib/emergencyLoanPayrollRerun9543.pglite.test.js
+        run: node --test --test-reporter=spec lib/auctionAcrossChange8875.pglite.test.js lib/auctionPause8875.pglite.test.js lib/uncoveredWagesRerun9670.pglite.test.js lib/parkedStaffRace7136.pglite.test.js lib/sponsorContractCatchUp.pglite.test.js lib/savedLineup7880.pglite.test.ts lib/testdb/openTestDb.pg17.test.js
+
+      # Bruger PostgreSQL 17 fra #9302-trinnet. To arbejdere om den samme etape, og laasens header gennem en rigtig PostgREST (#9684).
+      - name: Run the stage claim with concurrent workers on PostgreSQL 17 (#9684)
+        if: matrix.shard == 2
+        timeout-minutes: 8
+        env:
+          CZ_TEST_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9684_REST_IMAGE: postgrest/postgrest:v14.5@sha256:b574528fe109c8343c1247155734d03df8c34b462f342dca0ccc20244fc36ef9
+        run: |
+          docker pull --quiet "$CZ9684_REST_IMAGE"
+          node --test --test-reporter=spec lib/stageClaim9684.pglite.test.js
 
       - name: Lint backend
         if: matrix.shard == 2
@@ -357,6 +409,7 @@ jobs:
     # (#8802), der ikke kan merges og faar en fuld koersel ved ready_for_review.
     if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -426,6 +479,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     env:
@@ -700,6 +754,7 @@ jobs:
     needs: [patch-notes-mode, frontend-build-variants]
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions: {}
     steps:
       - name: Require all frontend build variants
@@ -720,6 +775,7 @@ jobs:
   marketing-changes:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       # contents: read - #5424: push/merge_group-grenen kalder GitHubs
       # compare-API (repos/.../compare/BASE...HEAD), som kraever contents-
@@ -728,8 +784,12 @@ jobs:
       # allerede har `contents: read` globalt.
       contents: read
       pull-requests: read
+      # actions + checks: read - #8505: finder sidste groenne main-koersel og dens bevis.
+      actions: read
+      checks: read
     outputs:
-      marketing: ${{ steps.filter.outputs.marketing }}
+      # #8505: togets afgoerelse bruges KUN naar scripts/ci/train-check.json er "on".
+      marketing: ${{ steps.train.outputs.mode == 'on' && steps.train.outputs.marketing || steps.filter.outputs.marketing }}
     steps:
       # #5424: dette trin koerte foer KUN ved `if: github.event_name ==
       # 'pull_request'`. Ved push til main og i merge queue blev trinnet selv
@@ -818,10 +878,32 @@ jobs:
               ;;
           esac
 
+      # #8505: een faelles hovedkontrol pr. merge-tog. Regner ud, hvad der er aendret siden
+      # sidste groenne main. I skygge (standard) skrives det kun i loggen: trinnet kan
+      # hverken goere jobbet roedt eller aendre dets output.
+      - name: Train coverage since last green main (#8505)
+        id: train
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: node scripts/ci/train-check.mjs ci
+
+      - name: Enforce new-file TypeScript rule for the whole train (#8505)
+        if: ${{ steps.train.outputs.mode == 'on' && steps.train.outputs.ts == 'red' }}
+        run: |
+          echo "::error::Ny .js/.jsx/.mjs/.cjs-fil under frontend/ siden sidste groenne main (AGENTS regel 31). Se trinnet ovenfor."
+          exit 1
+
   marketing-lint-build:
     needs: marketing-changes
     if: needs.marketing-changes.outputs.marketing == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     defaults:
@@ -1032,6 +1114,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -1060,6 +1143,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #4505 (udskilt fra #4330): saml de ti IKKE-required, lette statiske
@@ -1351,7 +1435,8 @@ jobs:
         run: node --test scripts/ops/retirement-notice-freeze-5073.test.mjs
 
       # #6548 "Hvad brænder"-vagten: klassifikationerne (rød/gul/grøn) og rapport-
-      # tilstanden. Scriptet importerer kun node-indbyggede moduler (ingen npm ci).
+      # tilstanden. Kun node-indbyggede moduler og backend/lib/trainingMidnight.js,
+      # som ingen afhaengigheder har (ingen npm ci).
       - name: Test hvad-braender classification
         if: ${{ !cancelled() }}
         run: node --test scripts/ops/hvad-braender.test.mjs
@@ -1394,7 +1479,7 @@ jobs:
 
       - name: Test affected-cron deploy proof + merge-tog (#6318, #6859)
         if: ${{ !cancelled() }}
-        run: node --test scripts/ci/cron-deploy-verification.test.mjs scripts/ci/deploy-verification-state.test.mjs scripts/merge-queue-deploy-pending.test.mjs scripts/merge-queue-train.test.mjs scripts/merge-queue-files.test.mjs scripts/merge-queue-stall.test.mjs scripts/merge-queue-ready-first.test.mjs scripts/ci/deploy-coverage.test.mjs scripts/merge-queue-boot-errors.test.mjs scripts/merge-queue-closeout.test.mjs scripts/merge-queue-review-gate.test.mjs
+        run: node --test scripts/ci/cron-deploy-verification.test.mjs scripts/ci/deploy-verification-state.test.mjs scripts/merge-queue-deploy-pending.test.mjs scripts/merge-queue-train.test.mjs scripts/merge-queue-files.test.mjs scripts/merge-queue-stall.test.mjs scripts/merge-queue-ready-first.test.mjs scripts/ci/deploy-coverage.test.mjs scripts/merge-queue-boot-errors.test.mjs scripts/merge-queue-closeout.test.mjs scripts/merge-queue-review-gate.test.mjs scripts/ci/train-check.test.mjs scripts/merge-queue-train-check.test.mjs
 
       - name: Run workflow-checkout guard (#5441)
         if: ${{ !cancelled() }}
@@ -1422,6 +1507,7 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #5092: scripts/monday-numbers.test.mjs fandtes, men koerte ingen steder i
@@ -1463,6 +1549,9 @@ jobs:
       - name: Test PowerShell startup cache is off (#9764)
         run: node --test scripts/pwsh-startup-cache.test.mjs
 
+      - name: Test tidsgraense paa opslag i prod (#9031)
+        run: node --test scripts/guard-prod-sql-timeout.test.mjs
+
       - name: Test shared wave admission and Codex lifecycle fixtures
         run: |
           node --test scripts/wave-boot-identity.test.mjs scripts/wave-policy.test.mjs scripts/wave-recovery.test.mjs scripts/wave-owner-override.test.mjs scripts/codex-wave.test.mjs scripts/codex-git-write-probe.test.mjs scripts/wave-hook.test.mjs scripts/session-claim.test.mjs scripts/wave-freeze.test.mjs scripts/wave-api-recovery.test.mjs scripts/verify-lock.test.mjs scripts/make-wave-brief.test.mjs
@@ -1495,6 +1584,9 @@ jobs:
       - name: Test worktree archive (#7837)
         shell: pwsh
         run: pwsh -NoProfile -File scripts/test-archive-worktree-unversioned.ps1
+      # #8331: oprydningen ved sessionsstart, herunder laasen paa mapper i brug.
+      - name: Test worktree cleanup hook (#8331)
+        run: node --test scripts/hooks/__tests__/test-cycling-manager-cleanup.mjs
 
       # #5508: merge-queue.ps1 printer hard rule 35's kategori (a)/(b)/(c) pr. PR
       # via scripts/merge-queue-classify.mjs. Ren Node, gh er injiceret vaek i
@@ -1527,18 +1619,22 @@ jobs:
       - name: Test planlagte tjek roede to gange i traek (#8331)
         run: node --test scripts/scheduled-red-twice.test.mjs
 
+      - name: Test koerselsvagt for Claude-projektopgaver (#10085)
+        run: node --test scripts/routine-run-watch.test.mjs
+
       # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
       # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.
       - name: Test Dependabot dev-lockfil-klassifikation (#9188)
-        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs scripts/merge-autotrain.test.mjs
+        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs scripts/merge-autotrain.test.mjs scripts/merge-guard-hold.test.mjs scripts/merge-guard-deploy.test.mjs
 
   migration-idempotency:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
-    # #401 migration-drift guard: NEW database/2026-*.sql migrations must use
+    # #401 migration-drift guard: NEW database/YYYY-*.sql migrations must use
     # idempotent DDL (IF NOT EXISTS / DROP ... IF EXISTS first / DO-block guard)
     # so a re-run (recovery replay, partial-failure re-apply, fresh rebuild from
     # the migration log) is a no-op rather than an error. schema.sql +
@@ -1557,6 +1653,10 @@ jobs:
 
       - name: Test idempotency guard
         run: node --test scripts/lint-migration-idempotency.test.mjs
+
+      # #9836: auto-migrate and every guard must see the same files, whatever the year.
+      - name: Test migration file pattern
+        run: node --test scripts/migration-files.test.mjs
 
       - name: Test merge queue migration gate
         run: node --test scripts/merge-queue-migrations.test.mjs
@@ -1608,6 +1708,7 @@ jobs:
   workflow-output-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #4463 forward-guard: en vagt der gaar GROEN uden at maale noget. Nat-vagten
@@ -1645,6 +1746,7 @@ jobs:
   dependabot-exceptions-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #4551 forward-guard (ejer-direktiv 1/9): "en undtagelse uden udløb er en
@@ -1668,12 +1770,17 @@ jobs:
       - name: Test dependabot-exceptions guard
         run: node --test scripts/check-dependabot-exceptions.test.mjs scripts/dependabot-major-issues.test.mjs
 
+      # #9040: ogsaa vagten for, at de tre laaste Node-steder er enige.
+      - name: Test the Node.js security release check
+        run: node --test scripts/check-node-security-release.test.mjs
+
       - name: Run dependabot-exceptions guard
         run: node scripts/check-dependabot-exceptions.mjs
 
   postgrest-cap-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod PostgREST 1000-rækkers-cap-trunkering. Samme bug
@@ -1702,6 +1809,7 @@ jobs:
   maybesingle-unique-scope-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod .maybeSingle()-kald der ikke daekker tabellens fulde
@@ -1733,6 +1841,7 @@ jobs:
   getuser-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod getUser()→null-deref-crashklassen (#1792, Sentry
@@ -1761,6 +1870,7 @@ jobs:
   rankings-fetch-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod rangliste perf-regressionen (#2196 Del 2). #2175 (Del 1)
@@ -1789,6 +1899,7 @@ jobs:
   riders-column-grant-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod #2238 (rytter-siden tom for alle brugere): riders +
@@ -1817,9 +1928,18 @@ jobs:
       - name: Run riders-column-grant guard
         run: node scripts/lint-riders-column-grant.mjs
 
+      # Samme fejlklasse: siderne maa kun laese de aabne felter paa race_entries,
+      # og ingen migration maa aabne race_entries/race_stage_timelines igen.
+      - name: Test race-read-access guard
+        run: node --test scripts/lint-race-read-access.test.mjs
+
+      - name: Run race-read-access guard
+        run: node scripts/lint-race-read-access.mjs
+
   swallowed-catch-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod NYE svaltede catch-blokke (#2395 del 2). En catch der
@@ -1849,6 +1969,7 @@ jobs:
   silent-mutation-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod NYE tavse fejl fra de 6 feedback-kontrakt-hooks (#2465).
@@ -1876,6 +1997,7 @@ jobs:
   finance-type-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod #2948-bug-klassen (#1463/#1465-twin): en finance_transactions.type
@@ -1911,6 +2033,7 @@ jobs:
   dropped-supabase-error-guard:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # Forward-guard mod NYE droppede Supabase-errors (#2897, rodårsagen bag #2861).
@@ -1949,6 +2072,7 @@ jobs:
   calendar-invariant-ci-gate:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     # #4123 — kalender-invarianterne + den gyldne S3-kalender-diff som eget, synligt

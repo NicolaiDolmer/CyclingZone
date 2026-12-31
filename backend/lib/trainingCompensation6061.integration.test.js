@@ -36,7 +36,7 @@ before(async()=>{
  CREATE TABLE training_groups(id uuid,team_id uuid,name text,days jsonb,program_key text,fatigue_threshold integer,fallback text);
  CREATE TABLE training_group_members(rider_id uuid,group_id uuid,team_id uuid,follows_group boolean);
  CREATE TABLE team_facilities(id uuid,team_id uuid,track text,tier integer);
- CREATE TABLE team_staff(id uuid,team_id uuid,role text,name text,tier integer,status text,salary integer);
+ CREATE TABLE team_staff(id uuid,team_id uuid,role text,name text,tier integer,status text,salary integer,slot integer NOT NULL DEFAULT 1);
  CREATE TABLE staff_derived_abilities(staff_id uuid,overall numeric,dimensions jsonb,levels jsonb,updated_at timestamptz);
  CREATE TABLE races(id uuid PRIMARY KEY,season_id uuid,race_type text,stages_completed integer,status text,finalize_state text);
  CREATE TABLE race_stage_schedule(race_id uuid,stage_number integer,scheduled_at timestamptz,game_day integer,created_at timestamptz);

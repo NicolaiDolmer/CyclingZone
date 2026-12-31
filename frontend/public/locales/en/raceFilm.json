@@ -2,6 +2,13 @@
   "title": "Race film",
   "meta": "One player · the route is the timeline",
   "play": "Play",
+  "notTimed": "Not timed",
+  "restNotTimed": "{groups, plural, one {# more group} other {# more groups}} · {riders, plural, one {# rider} other {# riders}} · Not timed",
+  "restPartlyTimed": "{groups, plural, one {# more group} other {# more groups}} · {riders, plural, one {# rider} other {# riders}} · {same, select, yes {+{min}} other {+{min} to +{max}}}{unmeasured, plural, =0 {} one { · # group not timed} other { · # groups not timed}}",
+  "gapPeloton": "the peloton",
+  "gapBehind": "behind {group}",
+  "gapAhead": "{gap} behind {group}, the group just ahead",
+  "showGapAhead": "Show the gap to the group just ahead",
   "chaptersAria": "Chapters",
   "chapter": {
     "start": "Start",
@@ -10,11 +17,31 @@
     "chase": "The chase",
     "finale": "Finale"
   },
+  "chase8824": {
+    "chaseOne": "{riders} has taken a turn on the front of the chase group.",
+    "chaseMany": "{riders} have taken turns on the front of the chase group.",
+    "defendOne": "{riders} has taken a turn on the front of the group ahead of the chasers.",
+    "defendMany": "{riders} have taken turns on the front of the group ahead of the chasers.",
+    "gapToNext": "The gap to the next group ahead went from {from} to {to}.",
+    "gapStable": "The gap to the nearest group ahead holds steady at {to}.",
+    "gapAt": "Measured at {km} km",
+    "front": "{gap} to the leading group",
+    "threat": "{threats} is a threat in the general classification and {rider}'s team reacts.",
+    "threatMany": "{threats} are threats in the general classification and {rider}'s team reacts.",
+    "evidence": "Show this group's time gaps and turns on the front"
+  },
   "report": {
     "title": "What happened",
     "meta": "Click a line to jump",
     "empty": "Press Play or pick a chapter. The report follows the film, so nothing is given away before you get there.",
-    "ahead": "The rest of the stage follows as the film plays."
+    "ahead": "The rest of the stage follows as the film plays.",
+    "climbPace": "The pace on the climb was too high.",
+    "happenedAt": "at km {at}",
+    "measuredAt": "measured at km {at}",
+    "measuredBehindFront": "measured at km {at} · {km} km behind the front of the race",
+    "behindFront": "at km {at} · {km} km behind the front of the race",
+    "beforeFinish": "at km {at} · {km} km from the finish",
+    "riderDropped": "{name} is dropped"
   },
   "climb": {
     "gained": "{rider} gains time on the climb.",
@@ -25,9 +52,10 @@
   "attackStory": {
     "aRider": "A rider",
     "lastClimb": "the final climb",
+    "climb": "the climb",
     "names": {
       "list": "{list} and {last}",
-      "more": "{list} and {count} others"
+      "more": "{list} and {count, plural, one {# other} other {# others}}"
     },
     "gap": {
       "second": "1 second",
@@ -52,11 +80,40 @@
       "chasers": {
         "one": "the nearest chasers",
         "many": "the nearest chasers"
-      }
+      },
+      "named": "the {names} group"
     },
     "started": {
       "one": "{rider} attacks on {climb}!",
       "many": "{riders} attack on {climb}!"
+    },
+    "failed": {
+      "climb": {
+        "one": "{rider} tries to attack on {climb}, but cannot get clear.",
+        "many": "{riders} try to attack on {climb}, but cannot get clear."
+      },
+      "road": {
+        "one": "{rider} tries to attack, but cannot get clear.",
+        "many": "{riders} try to attack, but cannot get clear."
+      }
+    },
+    "partly": {
+      "one": "{rider} rides away from most of the group on {climb}, but not everyone.",
+      "many": "{riders} ride away from most of the group on {climb}, but not everyone."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} cracks on {climb} and is dropped.",
+        "many": "{riders} crack on {climb} and are dropped."
+      },
+      "only": {
+        "one": "{rider} cracks on {climb}.",
+        "many": "{riders} crack on {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} has gained {gap} on the descent.",
+      "many": "{riders} have gained {gap} on the descent."
     },
     "away": {
       "one": "{rider} has gone clear of {group}.",
@@ -85,8 +142,16 @@
       "many": "{riders} have bridged across to {group}."
     },
     "caught": {
-      "one": "It's over for {rider}. He has been caught by {group}.",
-      "many": "It's over for {riders}. They have been caught by {group}."
+      "one": "{rider} has been caught by {group}.",
+      "many": "{riders} have been caught by {group}."
+    },
+    "caughtFinish": {
+      "one": "{rider} is caught by {group} just before the finish line.",
+      "many": "{riders} are caught by {group} just before the finish line."
+    },
+    "caughtWhy": {
+      "alone": "He was alone against a big group.",
+      "few": "The group in front had only {count} riders against a big group."
     },
     "dropped": {
       "cracked": {
@@ -122,6 +187,19 @@
         "many": "{riders} cannot get away and reach the top with {group}."
       }
     }
+  },
+  "tactics": {
+    "attackOn": "Attacks on the climb",
+    "attackOnNamed": "Attacks on {climb}",
+    "attackPartly": "Rides away from most of the group, but not everyone",
+    "attackCrackedOnly": "Runs empty after the attack",
+    "attackFailed": "Tries to attack, but cannot get clear",
+    "attackFailedNamed": "Tries to attack on {climb}, but cannot get clear",
+    "attackCaught": "The attack is caught"
+  },
+  "why": {
+    "attackFailed": "He tried to attack{where} but could not get clear",
+    "attackPartly": "He attacked{where} and rode away from most of the group, but not everyone"
   },
   "none": "This stage has no race film. The full result is in Results.",
   "error": "The race film could not be loaded. The full result is in Results."

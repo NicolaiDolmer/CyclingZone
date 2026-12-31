@@ -1,6 +1,6 @@
 // Akademi-promotion-flow ved 22 (#932). Akademiryttere der passerer 21 ved
 // sæson-skift sættes i pending-graduering; holdet vælger promover/sælg/slip i et
-// override-vindue, ellers auto-resolverer sweepet (academyGraduationSweep.js) via
+// override-vindue, ellers auto-resolverer sweepet (academyGraduationSweep.ts) via
 // default-kæden. Spec: docs/superpowers/specs/2026-06-18-academy-promotion-flow-design.md
 //
 // Determinisme: detektion er sæson-diskret (ageForSeason), idempotent via

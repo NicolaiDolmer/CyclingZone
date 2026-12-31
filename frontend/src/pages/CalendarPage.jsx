@@ -58,7 +58,8 @@ function copenhagenTodayISO() {
 }
 
 
-export default function CalendarPage({ embedded = false }) {
+/** `waiting` (#9785): linjen over kalenderen hentes endnu. Kalenderen kommer frem sammen med den og rykker derfor ikke. */
+export default function CalendarPage({ embedded = false, waiting = false }) {
   const { t, i18n } = useTranslation(["calendar", "common"]);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(/** @type {any} */ (null));
@@ -260,7 +261,7 @@ export default function CalendarPage({ embedded = false }) {
     return params;
   }, { replace: true });
 
-  if (loading) return <PageLoader label={t("loadingAria")} />;
+  if (loading || waiting) return <PageLoader label={t("loadingAria")} />;
 
   // #4165: sæson-listen overlever en fejlet hentning (seasonsMeta), så vælgeren
   // stadig er der at klikke på når svaret for én sæson fejler.

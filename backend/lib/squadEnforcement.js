@@ -7,7 +7,7 @@
  *
  * Mekanik pr. afvigende manager:
  *   - Under min: auto-køb cheapeste tilgængelige AI-/fri-rytter til 150% market_value
- *     (opretter nødlån via createEmergencyLoan hvis balance utilstrækkelig).
+ *     (saldoen må gå under nul; der oprettes aldrig et lån, #9670).
  *     INERT i prod (min=0); grenen er stadig konfig-/param-styret (limitsOverride)
  *     og dækkes af unit-tests med en injiceret min>0.
  *   - Over max: auto-sælg seneste-erhvervede rytter tilbage til ai_team_id (eller fri agent)
@@ -26,7 +26,6 @@
  * skift til per-team squad_enforcement_records-tabel med in_progress/completed states.
  */
 
-import { createEmergencyLoan, resumeEmergencyLoanCredit } from "./loanEngine.js";
 import {
   closeTransferListingsForRiders,
   ensureNoError,
@@ -180,30 +179,10 @@ async function executeAutoPurchase({
   team,
   rider,
   seasonId,
-  createEmergencyLoanFn,
-  resumeEmergencyLoanCreditFn,
   now,
   notifyTeamOwner,
 }) {
   const price = Math.round((rider.market_value || 0) * SQUAD_PURCHASE_MARKUP);
-
-  // #9543 · Et nødlån fra en nedbrudt kørsel udbetales før saldotjekket, så
-  // gælden aldrig står uden pengene, heller ikke når saldoen siden er steget.
-  // Genoptagelsen hører sammen med den rigtige låneoprettelse (cron.js giver
-  // createEmergencyLoan); en prøve med egen låne-mock får ingen.
-  const resumeFn = resumeEmergencyLoanCreditFn
-    ?? (createEmergencyLoanFn === createEmergencyLoan ? resumeEmergencyLoanCredit : null);
-  if (resumeFn) await resumeFn(team.id, seasonId, supabase);
-
-  // Frisk balance — hvis foregående køb i denne kørsel har drænet kontoen.
-  const freshTeam = await expectSingle(
-    supabase.from("teams").select("balance").eq("id", team.id)
-  );
-
-  const shortfall = price - freshTeam.balance;
-  if (shortfall > 0) {
-    await createEmergencyLoanFn(team.id, shortfall, supabase, seasonId);
-  }
 
   // Slice 07c: balance + finance_transactions atomic via RPC.
   // 07d Fase B: cron-trigger via processSquadEnforcementCron.
@@ -401,8 +380,6 @@ export async function enforceTeamSquadCompliance({
   seasonId = null,
   windowId = null,
   notifyTeamOwner = NOOP,
-  createEmergencyLoanFn,
-  resumeEmergencyLoanCreditFn,
   now = new Date(),
   // Injicerbar limits-override (default = division-konfigurationen). I prod er
   // min=0 (intet trup-floor) → under-min-grenen er inert og kun over-max
@@ -459,8 +436,6 @@ export async function enforceTeamSquadCompliance({
         team,
         rider,
         seasonId,
-        createEmergencyLoanFn,
-        resumeEmergencyLoanCreditFn,
         now,
         notifyTeamOwner,
       });
@@ -566,8 +541,6 @@ export const SQUAD_ENFORCEMENT_STALE_CLAIM_MINUTES = 10;
 export async function processSquadEnforcementCron({
   supabase,
   notifyTeamOwner = NOOP,
-  createEmergencyLoanFn,
-  resumeEmergencyLoanCreditFn,
   now = new Date(),
   onError = () => {},
   captureExceptionFn,
@@ -648,8 +621,6 @@ export async function processSquadEnforcementCron({
         seasonId: window.season_id,
         windowId: window.id,
         notifyTeamOwner,
-        createEmergencyLoanFn,
-        resumeEmergencyLoanCreditFn,
         now,
         limitsOverride,
       });

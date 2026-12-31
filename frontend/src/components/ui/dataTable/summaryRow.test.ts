@@ -15,6 +15,7 @@ const tanstack = read("TanstackDataTable.tsx");
 const classic = read("../DataTable.jsx");
 const row = read("SummaryRow.tsx");
 const frame = read("TableFrame.tsx");
+const standard = read("StandardDataTable.tsx");
 
 const sum = () => 1;
 const COLS = [
@@ -176,4 +177,19 @@ test("kontrakt: linjen er <tfoot>, kalder selv summary med de viste rækker, og 
   // Fokus må ikke lande bag den faste linje (WCAG 2.4.11).
   assert.match(tanstack, /hasSummary \? SUMMARY_FOCUS_ROOM : ""/);
   assert.equal((classic.match(/hasSummary \? SUMMARY_FOCUS_ROOM : undefined/g) ?? []).length, 2);
+});
+
+test("#9329: den færdige tabel har samme sumlinje, med sin egen luft og flag + navn fast til venstre", () => {
+  assert.match(standard, /<SummaryRow\b/);
+  assert.match(standard, /ariaRowCount\(modelRows\.length, Boolean\(empty\), hasSummary\)/);
+  assert.match(standard, /summaryLabel = null,/);
+  // Kolonnens luft er rækkernes, så summen flugter med tallene over den.
+  const cell = summaryCellClass({ numeric: true, compact: true, placement: "page", space: "px-1 last:pr-2" });
+  assert.match(cell, /\bpx-1 last:pr-2\b/);
+  assert.doesNotMatch(cell, /\bpx-2\b/);
+  assert.doesNotMatch(summaryCellClass({ label: true, placement: "page", space: "pl-4 pr-0" }), /\bpx-4\b/);
+  // Tabellen er så bred som sit indhold (w-max): summen kræver kun sit bredeste ord, og CZ$
+  // falder ned under tallet, når der ikke er plads. Uden `fill` er klasserne som før.
+  assert.match(summaryTextClass({ numeric: true, fill: true }), /\bw-min min-w-full\b/);
+  assert.doesNotMatch(summaryTextClass({ numeric: true }), /w-min/);
 });

@@ -8,9 +8,11 @@
 |---|---|
 | Workflows og scripts (GitHub Actions) | Kommentar med skjult markør `<!-- owner-alert-digest -->` på digest-issuet **#9056** (må ikke lukkes). |
 | Backend (Railway, intet GitHub-token) | Logline `[ops-digest] ...`; Railway-logvagten (`railway-log-watch`, tærskel 1) samler den i sit daglige issue (`claude:todo`). |
-| Lokalt merge-tog | STALL-linjen i konsollen plus kommentar på #9056. |
+| Lokalt merge-tog | STALL-linjen i konsollen plus kommentar på #9056. Har main serverændringer, som Railway ikke har registreret efter 20 minutter, får merge-sessionen også linjen fra merge-vagten (#8665). |
 
 **Sessionsstart:** hooken `scripts/hooks/session-owner-alert-digest.sh` viser digest-kommentarerne fra de seneste 48 timer ("EJER-ADVARSLER"), ved siden af ISSUE-FLOW. Intet nyt hook-system.
+
+**Projektet (ejer 31/12):** Discord er til ejeren, #9056 er til Claude. Kortene i projektet læser #9056 hver dag, undersøger det nye og viser ejeren kun det, der kræver et valg.
 
 ## Sådan gør du en alarm alvorlig (eller ikke)
 
@@ -32,6 +34,7 @@
 | Backend `actionTimingMonitor`, træningsdato-varsel, sæson-count, bot-token, DM-/webhook-/race-notify-outbox | ydelse, træning, Discord-levering | ved fund | Nej (eller dækket af andre vagter) | ping | digest |
 | Mail-alarmer (`emailOpsAlert`, `emailHealthReport`, `resendWebhook`) | mail-loop, klage, dagsrapport | dagligt/ved fund | Nej | besked | digest |
 | `race-truth-guard` | publicerede resultater afviger fra sandheden | hver time 9-19 | Ja (ejer 4/12: forkerte resultater) | besked | **ping** + tracking-issue |
+| `routine-run-watch` | en fast opgave i Claude-projektet mangler, fejlede eller var delvis to gange i træk, eller vagten kunne ikke måle | to tjek dagligt | Nej | | digest |
 | `deploy-verify` efterkontrol rød | cron-bevis/release checks røde efter grøn deploy | ved merge | Nej | besked | digest |
 | `cron-proof` rødt | cron-bevis rødt | ved merge | Nej | besked | digest |
 | `drift-monitor` fejlet | daglig drift-monitor fejlede | dagligt ved fejl | Nej | besked | digest |

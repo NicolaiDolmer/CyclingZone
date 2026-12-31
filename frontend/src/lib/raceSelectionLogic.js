@@ -110,7 +110,8 @@ export function pickFallbackCaptain({ riderIds = [], sprintId = null, hunterId =
 // Præcis tre ting blokerer:
 //   selection_wrong_size       → flere ryttere end feltstørrelsen (size.max)
 //   selection_captain_required → ingen kaptajn blandt de udtagne (i v3-loeb maa
-//                                spurtkaptajnen vaere eneste leder, #6321)
+//                                spurtkaptajnen vaere eneste leder, #6321, og
+//                                koden er selection_captain_or_sprinter_required)
 //   selection_role_overlap     → samme rytter i to roller
 // ANTAL blokerer aldrig nedad. En DELVIS TRUP ER ALTID LOVLIG (ejer 28/6): er truppen
 // ikke fuld ved race-tid, top-fylder raceEntryGenerator gabet fra holdets ledige ryttere.
@@ -144,7 +145,7 @@ export function validateSelectionClient({ riderIds, captainId, sprintCaptainId, 
   // scope: det er en ejer-beslutning, ikke en overset fejl.
   // #6321: i loeb paa s5_profiles_v3+ maa spurtkaptajnen vaere eneste leder; serveren
   // sender `sprint_leader_allowed` (samme gate som raceSelection.validateSelection).
-  if (!captainId && !(sprintCaptainId && sprintLeaderAllowed)) errors.push("selection_captain_required");
+  if (!captainId && !(sprintCaptainId && sprintLeaderAllowed)) errors.push(sprintLeaderAllowed ? "selection_captain_or_sprinter_required" : "selection_captain_required");
   // #7239: delt kaptajn (#5981), samme regler og samme v3-gate som serveren.
   if (coCaptainId && !sprintLeaderAllowed) errors.push("selection_co_captain_not_available");
   else if (coCaptainId && !captainId) errors.push("selection_co_captain_requires_captain");

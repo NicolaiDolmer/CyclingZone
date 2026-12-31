@@ -1,6 +1,7 @@
 // #7865 · Løbssiden v6 trin 2a: planen mod det der skete (opdigtede preview-data, ingen spillerdata).
 import test from "node:test";
 import assert from "node:assert/strict";
+import type { AttackFact } from "../AttackStory8045.tsx";
 import { legsFromRaw, planVsActual, type PlanVsActualInput } from "./planVsActualModel.ts";
 
 const names: Record<string, string> = { a: "Rider A", b: "Rider B", c: "Rider C", d: "Rider D", x: "Rival X" };
@@ -76,6 +77,34 @@ test("angreb paa en topankomst staar som to linjer i rigtig raekkefoelge, aldrig
   assert.ok((attack.lines[0].km as number) < (attack.lines[1].km as number));
   assert.equal(attack.mark, "seen");
   for (const line of attack.lines) assert.ok(!("km_span" in line), "ingen interval");
+});
+
+const fact = { rider_id: "b", result: "held" as const, km: 150, top_km: 150, start_km: 144.2, tried: false, climb_name: "Col Test" };
+const told = (over: Partial<AttackFact>, events = input().events) => byId(planVsActual(input({ events, attackFacts: [{ ...fact, ...over }] }))).get("b")!.steps[1];
+const rows = (step: ReturnType<typeof told>) => step.lines.map((l) => [l.key.split(".").pop(), l.km]);
+const crackedLog = input().events.map((e) => (e.type === "all_out_gain" ? { ...e, type: "all_out_cracked" } : e));
+
+test("#8045: taktikfanen siger det samme om angrebet som filmen, og starten står, hvor han kørte", () => {
+  assert.deepEqual([rows(told({})), told({}).mark], [[["attackOnNamed", 144.2], ["attackHeld", 150]], "seen"]);
+  assert.deepEqual(rows(told({ start_km: null })), [["attackHeld", 150]], "filmen viser ingen start, så siger fanen den heller ikke");
+  assert.deepEqual([rows(told({ result: "failed", km: 144.2, tried: true })), told({ result: "failed" }).mark], [[["attackFailedNamed", 144.2]], "differs"]);
+  assert.deepEqual([rows(told({ result: "partly" })), told({ result: "partly" }).mark], [[["attackOnNamed", 144.2], ["attackPartly", 150]], "differs"]);
+  assert.deepEqual([rows(told({ result: "caught", km: 148 })), told({ result: "caught" }).mark], [[["attackOnNamed", 144.2], ["attackCaught", 148]], "differs"]);
+  assert.deepEqual(rows(told({ result: "dropped", tried: true }, crackedLog)), [["attackFailedNamed", 144.2], ["attackCracked", 150]]);
+  assert.deepEqual(rows(told({ result: "cracked" }, crackedLog)), [["attackOnNamed", 144.2], ["attackCrackedOnly", 150]], "loggen viser ikke, at han blev sat");
+  assert.deepEqual(rows(told({ result: "cracked", top_km: 146.4, log_km: 150 }, crackedLog)), [["attackOnNamed", 144.2], ["attackCrackedOnly", 150]], "knækket har sit eget sted, men er det samme angreb");
+  assert.deepEqual(rows(told({ climb_name: null })), [["attackOn", 144.2], ["attackHeld", 150]]);
+  assert.ok(!rows(told({ result: "unknown", start_km: null })).some(([key]) => String(key).startsWith("attack")), "filmen tier, så fanen påstår intet");
+  assert.deepEqual([rows(told({ result: "unknown" })), told({ result: "unknown" }).mark], [[["attackOnNamed", 144.2]], "fact"], "filmen viser angrebet, men ikke hvordan det endte");
+  for (const other of [{ rider_id: "x" }, { top_km: 90 }]) assert.deepEqual(rows(told({ ...other, result: "failed" })), [["attackFootNamed", 142], ["attackHeld", 150]], "kun hans eget angreb på den stigning");
+});
+
+test("#8045: en rytter uden plan får kun de linjer, filmen også har", () => {
+  const events = input().events.map((e) => (e.type === "all_out_gain" ? { ...e, params: { rider_id: "c" } } : e));
+  const day = (attackFacts?: AttackFact[]) => byId(planVsActual(input({ events, attackFacts }))).get("c")!.dayLines.map((l) => l.key.split(".").pop());
+  assert.deepEqual(day(), ["attackFootNamed", "attackHeld"], "slukket som før");
+  assert.deepEqual(day([{ ...fact, rider_id: "c", start_km: null, result: "unknown" }]), []);
+  assert.deepEqual(day([{ ...fact, rider_id: "c", result: "unknown" }]), ["attackOnNamed"], "angrebet er vist, men ikke hvordan det endte");
 });
 
 test("et angreb der knaekker er gult, ikke en samlet dom over dagen", () => {
@@ -167,4 +196,27 @@ test("en kaede med en ukendt opgave er ingen plan", () => {
     { task: "stay_sheltered" },
     { task: "attack", from: { at: "final_km" } },
   ]);
+});
+
+test("#5574: hjælperen kørte sit eget løb fra km 128; planens opgave slutter dér, og resten dømmes ikke", () => {
+  const events = [...input().events.filter((e) => e.params?.rider_id !== "d"),
+    { km: 60, type: "stage_plan_leg", params: { rider_id: "d", leg: 1, task: "tempo", reason: "final_km" } },
+    { km: 127.6, type: "helper_own_race", params: { rider_id: "d", captain_id: "b", phase: "on", reason: "dropped" } }];
+  const d = byId(planVsActual(input({ events, rankOf: (id) => (id === "d" ? 14 : null) }))).get("d")!;
+  assert.deepEqual(d.ownRace, [{ key: "racePageV6.tacticsAfter.ownRace.dropped", params: { km: 128, name: "—", plan: "yes", lead: "captain" } }, { key: "stagePlan.recap.outcome.rank", params: { rank: 14 } }]);
+  assert.equal(d.steps[1].end, null, "tempoet varede ikke til mål");
+  assert.equal(d.steps[2].mark, "not_reached");
+  // Uden for tidsgrænsen: det står på hans eget løb i stedet for en placering.
+  const late = byId(planVsActual(input({ events: [...events, { km: 170, type: "outside_time_limit", params: { rider_ids: ["d"] } }], rankOf: (id) => (id === "d" ? 114 : null) }))).get("d")!;
+  assert.deepEqual(late.ownRace.map((l) => l.key), ["racePageV6.tacticsAfter.ownRace.dropped", "stagePlan.recap.outcome.outOfTime"]);
+});
+
+test("#5574: en hjælper uden plan får også linjen, og uden hændelsen er der ingen", () => {
+  const orders = { ...input().orders!, orders: [{ stage_number: 2, riders: [{ rider_id: "d", effort: "normal", if_captain_dropped: "own_race" }] }] };
+  const none = { km: 150, type: "helper_own_race", params: { rider_id: "d", captain_id: "b", phase: "none", reason: "captain_not_dropped" } };
+  const d = byId(planVsActual(input({ orders, events: [...input().events, none] }))).get("d")!;
+  assert.equal(d.planned, false);
+  assert.deepEqual(d.ownRace.map((l) => l.key), ["racePageV6.tacticsAfter.ownRace.notDropped"]);
+  assert.equal(d.ownRace[0].params?.plan, "no", "uden en plan siger linjen intet om planen");
+  assert.ok(planVsActual(input()).every((r) => r.ownRace.length === 0));
 });

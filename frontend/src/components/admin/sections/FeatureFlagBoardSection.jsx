@@ -34,12 +34,13 @@ const AREA_LABELS = {
   billing: "Betaling",
 };
 
-const STAGE_LABELS = { off: "Fra", beta: "Beta", on: "Til" };
+const STAGE_LABELS = { off: "Fra", admin: "Kun admin", beta: "Beta", on: "Til" };
 
 // Farven bærer betydningen: `beta` er den eneste tilstand hvor spilleren og
 // beta-testeren ser to forskellige ting, og den skal kunne ses på afstand.
 const STAGE_ACTIVE_CLASS = {
   off: "bg-cz-subtle text-cz-2 border-cz-border",
+  admin: "bg-cz-info/10 text-cz-info border-cz-info/30", // #9465
   beta: "bg-cz-info/10 text-cz-info border-cz-info/30",
   on: "bg-cz-success-bg text-cz-success border-cz-success/30",
 };
@@ -105,6 +106,7 @@ export function FeatureFlagBoardView({ flags, saving = null, onSetStage }) {
     <>
       <p className="text-cz-3 text-xs mb-4 leading-relaxed">
         <strong className="text-cz-2">Fra</strong> = ingen ser den ·{" "}
+        <strong className="text-cz-2">Kun admin</strong> = kun konti med rollen admin (få flag har det) ·{" "}
         <strong className="text-cz-2">Beta</strong> = kun admin og beta-testere ·{" "}
         <strong className="text-cz-2">Til</strong> = alle.
         Hvem der er beta-tester sættes i fanen Brugere.{" "}

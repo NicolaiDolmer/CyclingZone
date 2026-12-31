@@ -6,7 +6,7 @@
   "page": {
     "title": "Regler",
     "subtitle": "Den autoritative reference for Cycling Zones grænser, satser og formler.",
-    "intro": "Denne side er sandheden om spillets tal. Hjælp-siden forklarer hvordan du gør tingene; denne side viser hvad grænserne og satserne faktisk er. Hvor et tal sættes af en admin (auktionstider, nødlåns-satser) kan det ændre sig mellem sæsoner, og det er noteret.",
+    "intro": "Denne side er sandheden om spillets tal. Hjælp-siden forklarer hvordan du gør tingene; denne side viser hvad grænserne og satserne faktisk er. Hvor et tal sættes af en admin (auktionstider, lånesatser) kan det ændre sig mellem sæsoner, og det er noteret.",
     "faqLinkIntro": "Relaterede Hjælp-spørgsmål",
     "lastVerified": "Tallene er verificeret mod spillets kode."
   },
@@ -54,19 +54,11 @@
         },
         "debtCeiling": {
           "title": "Gældsloft",
-          "text": "Hver division har et gældsmaksimum: Division 1 {debtD1} CZ$, Division 2 {debtD2} CZ$, Division 3 {debtD3} CZ$, Division 4 {debtD4} CZ$. Nye lån afvises hvis lånet plus dets gebyr ville skubbe dig over loftet. Automatiske nødlån kan overskride det, men du får en advarsel og skal skære i omkostninger."
-        },
-        "debtCeilingCrossSeason": {
-          "title": "Gældsloft",
           "text": "Hver division har et gældsmaksimum: Division 1 {debtD1} CZ$, Division 2 {debtD2} CZ$, Division 3 {debtD3} CZ$, Division 4 {debtD4} CZ$. Nye lån afvises hvis lånet plus dets gebyr ville skubbe dig over loftet."
         },
-        "emergencyLoan": {
-          "title": "Nødlån",
-          "text": "Nødlån har et gebyr og en rente, der sættes i lånekonfigurationen (i øjeblikket omkring 15% hver). Disse satser er admin-konfigurerbare og kan ændre sig; låneformularen på Finans-siden viser altid de aktuelle tal."
-        },
-        "emergencyLoanCrossSeason": {
+        "uncoveredWages": {
           "title": "Når du ikke kan dække lønnen",
-          "text": "Kan dine penge ikke dække lønnen ved sæsonskiftet, går din saldo under nul. Du får ikke noget automatisk lån, og du kan ikke købe ryttere, før saldoen er over nul igen. Et nødlån fra en tidligere sæson løber videre, til du har betalt det tilbage."
+          "text": "Kan dine penge ikke dække lønnen ved sæsonskiftet, går din saldo under nul. Du får ikke noget automatisk lån, og du kan ikke købe ryttere, før saldoen er over nul igen."
         },
         "divisionBonus": {
           "title": "Divisionsbonus (sæsonslut)",
@@ -107,7 +99,7 @@
       "blocks": {
         "contractInherited": {
           "title": "Kontrakter følger med uændret",
-          "text": "Når en rytter skifter hold (ved transfer, bytte eller auktionssalg) overtager køberen den eksisterende kontrakt uændret. Løn og kontraktlængde genberegnes aldrig ved en handel."
+          "text": "Når en rytter skifter hold (ved transfer, bytte eller auktionssalg) overtager køberen den eksisterende kontrakt uændret. Løn og kontraktlængde genberegnes aldrig ved en handel. Der er én undtagelse. Udløber hans kontrakt ved sæsonskiftet, mens han er på auktion, giver vinderen ham en ny kontrakt."
         },
         "loansCount": {
           "title": "Lån tæller med i loftet",
@@ -144,8 +136,8 @@
           "text": "Op- og nedrykning er aktiv fra sæson {firstPromotionSeason}. Ved slutningen af hver sæson derfra rykker de øverste hold i hver division op, og de nederste hold rykker ned."
         },
         "transition": {
-          "title": "Manuelt sæsonskift",
-          "text": "At gå til en ny sæson er en bevidst manuel admin-handling, aldrig en automatisk cron. Vindue-luk, final whistle og trup-tjek forbliver automatiske."
+          "title": "Sæsonskift",
+          "text": "Ved sæsonskiftet slutter én sæson, og den næste åbner lige efter. Fra seks dage før kan du se dag og tidspunkt på Dashboard og i kalenderen under Planlægning."
         }
       }
     },
@@ -180,10 +172,6 @@
         "aiAutomation": {
           "title": "AI-værktøjer og automatisering",
           "text": "Du må gerne bruge AI-værktøjer og regneark til at analysere ryttere og planlægge dit hold. Bud, transfers, taktik og alle andre handlinger i spillet skal du selv udføre. Scripts, bots eller AI-agenter, der handler på din konto, tæller som snyd."
-        },
-        "starProtection": {
-          "title": "Stjernerytter-beskyttelse",
-          "text": "En rytter hvis markedsværdi er mindst {starValue} CZ$ tæller som en stjerne og er beskyttet mod tvangssalg. Det er den samme værdi du ser i rytterens profil."
         },
         "noBoardForBots": {
           "title": "AI-, bank- & frosne hold",

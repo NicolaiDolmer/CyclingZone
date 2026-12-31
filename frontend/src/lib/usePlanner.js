@@ -12,7 +12,7 @@
 // backend/lib/peakSuggestions.js). "Acceptér" en foreslået peak = samme
 // createPeak-kald som en manuel peak (serveren genskaber præcis samme vindue,
 // deterministisk); "nulstil til blank" er et separat sæson-scoped write.
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { authHeaders } from "./supabase.js"; // #4348: kanonisk kopi
 import { reportLoadFailure } from "./actionTelemetry.js";
 import { apiFetch } from "./apiFetch.ts"; // #5242: kun mutate() — se refresh()'s #4165-kommentar
@@ -35,8 +35,13 @@ export function usePlanner(seasonNumber = null) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // #8419: skifter spilleren sæson, før svaret er kommet, må et forsinket svar ikke lægge sig over den nye sæson.
+  const wantedSeason = useRef(seasonNumber);
+
   const refresh = useCallback(async () => {
+    const stale = () => wantedSeason.current !== seasonNumber;
     const headers = await authHeaders();
+    if (stale()) return;
     // #4165: #2849 bølge 6 lukkede !res.ok og catch, men IKKE denne gren. Uden
     // session returnerede den tavst, så `error` blev ved med at være null og
     // `enabled` false - og SeasonPlannerPage tegnede "Sæsonplanlæggeren er ikke
@@ -58,6 +63,7 @@ export function usePlanner(seasonNumber = null) {
       // selv og giver data:null for begge, saa en migrering ville taebe den
       // skelnen. mutate() nedenfor HAR ingen tilsvarende skelnen og er migreret.
       const res = await fetch(`${API}/api/peak-plans/board${qs}`, { headers });
+      if (stale()) return;
       // #2849 bølge 6: både !res.ok og netværks-catch returnerede tavst, så
       // `error` aldrig blev sat — planlæggeren degraderede til en tom side uden
       // besked (audit-fund F5, tavs degradering). Nu surfacer begge grene, så
@@ -77,6 +83,7 @@ export function usePlanner(seasonNumber = null) {
         reportLoadFailure("season_planner_board", { kind: "parse", status: res.status, cause });
         setError("parse"); setLoading(false); return;
       }
+      if (stale()) return;
       setEnabled(Boolean(data.enabled));
       if (data.enabled) {
         setBoard({
@@ -94,14 +101,15 @@ export function usePlanner(seasonNumber = null) {
       }
       setError(null);
     } catch (cause) {
+      if (stale()) return;
       reportLoadFailure("season_planner_board", { kind: "network", cause });
       setError("network"); // behold tidligere board-state, men vis fejlen
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [seasonNumber]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { wantedSeason.current = seasonNumber; refresh(); }, [refresh, seasonNumber]);
 
   const mutate = useCallback(async (path, method, body) => {
     const headers = await authHeaders();

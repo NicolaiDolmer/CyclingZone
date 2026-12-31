@@ -160,9 +160,11 @@ test("#9504: peek giver det seneste svar for samme login uden at vente, og intet
   await read({ Authorization: "Bearer b" });
   clock = SESSION_READ_TTL_MS + 1;
   assert.equal(read.peek(), null, "for gammelt");
+  assert.deepEqual(read.peek(Infinity), { who: "Bearer b" }, "#8419: det gamle svar kan stadig ses, når der ventes på det nye");
   await read({ Authorization: "Bearer b" });
   invalidatePlayerReads();
   assert.equal(read.peek(), null, "rolle- eller kontoskift");
+  assert.equal(read.peek(Infinity), null, "også uden aldersgrænse");
 });
 test("#9785: et svar, der kommer sent uden login eller fra et tidligere login, gør ikke spillerens eget svar ukendt", async () => {
   const answers = new Map<string, () => void>();

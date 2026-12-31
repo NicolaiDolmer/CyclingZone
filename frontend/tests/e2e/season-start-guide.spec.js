@@ -83,7 +83,9 @@ test("season start checklist explains the squad need without a number and links 
   const card = page.getByTestId("season-start-guide");
   await expect(card).toBeVisible();
   await expect(card).toContainText(/Season 2 checklist/i);
-  await expect(card.getByRole("link", { name: /Build your squad/i })).toContainText("Two races can run on the same day");
+  await expect(card.getByRole("link", { name: /Build your squad/i })).toContainText("can't ride two races on the same race day");
+  // The cutover copies the plans (publish_prepared_season_cutover), so the card must not call them void.
+  await expect(card.getByRole("link", { name: /Set the training plan/i })).toContainText("training plans came with you");
 
   // Alle fire beslutninger, hver med den rute beslutningen faktisk træffes på.
   const expected = [

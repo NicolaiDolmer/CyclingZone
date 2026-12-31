@@ -44,7 +44,7 @@ Bag en ny binær kontakt `training_settle_race_session` (seed "off"). Slukket = 
 
 ### Afgrænsning
 
-- Kun aktiv sæson og ikke sæsonens sidste dato (egen sti, `trainingDateClose.js:75-98`).
+- Kun aktiv sæson. **Rettet 26/12 (#9935):** her stod "og ikke sæsonens sidste dato". Den undtagelse blev aldrig forelagt ejeren og er fjernet: løbets træning afregnes efter etapen alle dage.
 - Kun etaper, der er lukkede (`finalize_state == null`, snapshot findes).
 - Ryttere uden løb: ingen ændring.
 

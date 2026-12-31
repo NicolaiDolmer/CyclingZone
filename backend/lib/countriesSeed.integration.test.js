@@ -8,12 +8,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
-import { ISO2_SOURCE } from "./countriesSeed.js";
+import { buildCountryRows, ISO2_SOURCE } from "./countriesSeed.js";
 
-const MIGRATION = readFileSync(
-  new URL("../../database/2026-05-31-countries-table.sql", import.meta.url),
-  "utf8",
-);
+const readMigration = (file) => readFileSync(new URL(`../../database/${file}`, import.meta.url), "utf8");
+const MIGRATION = readMigration("2026-05-31-countries-table.sql");
+const FAROE_ISLANDS = readMigration("2026-12-24-9835-country-faroe-islands.sql");
 
 // Supabase-prærekvisitter migrationen antager findes (roller + is_admin()).
 const PREREQ = `
@@ -27,6 +26,7 @@ before(async () => {
   db = new PGlite();
   await db.exec(PREREQ);
   await db.exec(MIGRATION); // kaster hvis DDL/RLS/seed/constraint-syntaks er ugyldig
+  await db.exec(FAROE_ISLANDS);
 });
 
 test("migrationen seeder præcis alle prod-nationer (ingen forældreløse muligt)", async () => {
@@ -63,6 +63,15 @@ test("S-tier nationer har forventede akse-værdier i DB", async () => {
   assert.equal(rows[0].rep, 90);
 });
 
+test("Færøerne har de samme tal i databasen som i kildelisten", async () => {
+  const { rows } = await db.query(
+    `SELECT iso2, name_en, name_da, ioc_code, continent, birth_weight::float, talent_ceiling::float, reputation::float, reputation_seed::float
+       FROM public.countries WHERE iso2 = 'FO'`,
+  );
+  const { _tier, ...expected } = buildCountryRows({ codes: ["FO"] }).rows[0];
+  assert.deepEqual(rows, [expected]);
+});
+
 test("CHECK-constraint afviser reputation udenfor 0-100", async () => {
   await assert.rejects(
     () =>
@@ -86,6 +95,7 @@ test("CHECK-constraint afviser ugyldigt iso2-format", async () => {
 
 test("migrationen er idempotent (kan køres igen uden fejl/dubletter)", async () => {
   await db.exec(MIGRATION); // CREATE IF NOT EXISTS + DROP/CREATE POLICY + seed ON CONFLICT
+  await db.exec(FAROE_ISLANDS);
   const { rows } = await db.query("SELECT count(*)::int AS n FROM public.countries");
   assert.equal(rows[0].n, ISO2_SOURCE.length, "stadig præcis samme antal efter gen-kørsel");
 });

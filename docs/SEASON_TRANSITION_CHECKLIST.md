@@ -287,7 +287,7 @@ order by created_at desc limit 5;
 
 **5c. Hård stop-regel:** fejler fasen `global_rank_decay`, **STOP HELT** — RPC'en er ikke retry-sikker (en delvist kørt halvering, kørt igen, halverer dobbelt). Alle ANDRE faser er idempotente; ved delvis fejl i dem er recovery = ret årsagen og kør transitionen igen (resume-stien er designet til det, #578).
 
-**5d. Forventede EKSTRA notifikationer ([#2976](https://github.com/NicolaiDolmer/CyclingZone/issues/2976)):** `season_payroll` (og sæson-slut-vejen) sender nu `board_critical`-beskeder som drejebogen tidligere ikke nævnte — "The board forced a sale" (tvangssalg ved breach-streak ≥2), "Transfers frozen: debt over the cap", og "One season before a forced sale". Ingen menneskehold står i gæld/fryse-tilstand FØR skiftet (0 frosne, 0 med breach-streak, 0 i minus pr. 26/7 09:50), men payroll kan selv skubbe et hold derned. Dukker de op, er det forventet adfærd, ikke en fejl. Baseline `board_critical` = **24 rækker** (26/7 09:50).
+**5d. Forventede EKSTRA notifikationer ([#2976](https://github.com/NicolaiDolmer/CyclingZone/issues/2976)):** `season_payroll` (og sæson-slut-vejen) sender nu `board_critical`-beskeder som drejebogen tidligere ikke nævnte — "The board forced a sale" (tvangssalg ved breach-streak ≥2), "Transfers frozen: debt over the cap", og "One season before a forced sale". Ingen menneskehold står i gæld/fryse-tilstand FØR skiftet (0 frosne, 0 med breach-streak, 0 i minus pr. 26/7 09:50), men payroll kan selv skubbe et hold derned. Fra #9670 lukker markeringen kun for nye lån; holdet kan stadig købe, sælge og bytte. Dukker de op, er det forventet adfærd, ikke en fejl. Baseline `board_critical` = **24 rækker** (26/7 09:50).
 
 Verificér:
 

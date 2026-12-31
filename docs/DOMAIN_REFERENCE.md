@@ -162,7 +162,7 @@ Kontraktfelter: contract_length (1-3 sæsoner), contract_end_season (INTEGER)
 Free agents: salary = NULL; UI estimerer ~10% af market_value til visning
 Arves ved handel: køber overtager kontrakt uændret
 Trækkes: Sæsonslut (alle ryttere på holdet)
-Shortfall: Auto-nødlån oprettes
+Shortfall: saldoen går under nul med 10 % rente; intet lån (#9670)
 ```
 
 ### Lån
@@ -170,9 +170,8 @@ Shortfall: Auto-nødlån oprettes
 |------|-------------|
 | `short` | Manager-anmodet kortfristet lån |
 | `long` | Manager-anmodet langsigtet lån |
-| `emergency` | Auto-skabt hvis hold ikke kan betale løn |
+| `emergency` | Udgået (#9670). Oprettes aldrig; gamle lån løber videre, til de er betalt |
 
-- Nødlån: 15% oprettelsesgebyr, 15% rente per sæson, 1 sæsons varighed
 - Rente beregnes på `amount_remaining` ved sæsonstart (flyttet fra sæsonslut i v3.78, 2026-05-21)
 
 ### Præmiepenge (default ved løbsimport)

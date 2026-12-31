@@ -34,7 +34,8 @@ const TEAM = {
   team_dna_key: null, is_ai: false, is_bank: false, is_frozen: false,
 };
 
-const STANDING = { team_id: TEAM_ID, season_id: "s6", division: 2, rank_in_division: 4 };
+// Den afsluttede sæson: årsmødet regner målene på samme stilling som sæsonskiftet (#9950).
+const STANDING = { team_id: TEAM_ID, season_id: "s5", division: 2, rank_in_division: 4 };
 
 const CLIMBER = { stat_fl: 62, stat_bj: 80, stat_kb: 76, stat_bk: 68, stat_tt: 80, stat_bro: 55, stat_sp: 55, stat_acc: 58, stat_udh: 72, stat_mod: 76, stat_res: 78, stat_ftr: 64 };
 const SPRINTER = { stat_fl: 72, stat_bj: 55, stat_kb: 60, stat_bk: 64, stat_tt: 58, stat_bro: 60, stat_sp: 80, stat_acc: 78, stat_udh: 62, stat_mod: 62, stat_res: 68, stat_ftr: 60 };
@@ -64,7 +65,7 @@ function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true, goa
     ],
     teams: [TEAM],
     season_standings: [STANDING],
-    seasons: [{ id: "s6", number: 6, status: "active" }],
+    seasons: [{ id: "s5", number: 5, status: "completed" }, { id: "s6", number: 6, status: "active" }],
     team_board_members: [{ team_id: TEAM_ID, archetype_key: "pragmatikeren", selection_kind: "identity", alignment_score: 90, is_chairman: true }],
     board_relations: withMandate ? [{ id: "rel1", team_id: TEAM_ID, confidence, category_scores: {} }] : [],
     board_mandates: withMandate ? [{
@@ -93,13 +94,14 @@ function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true, goa
       }
       const rows = (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
       if (table !== "teams" || select === "*") return rows;
-      // Kun de kolonner, forespørgslen beder om, som i drift (årsmødet henter ikke division).
+      // Kun de kolonner, forespørgslen beder om, som i drift.
       const columns = select.split(",").map((c) => c.trim());
       return rows.map((r) => Object.fromEntries(columns.map((c) => [c, r[c] ?? null])));
     };
     const chain = {
       eq(col, value) { if (table !== "riders") filters.push((r) => r[col] === value); return chain; },
       in() { return chain; }, or() { return chain; }, is() { return chain; }, not() { return chain; },
+      lt(col, value) { filters.push((r) => r[col] < value); return chain; },
       gte() { return chain; }, lte() { return chain; }, neq() { return chain; },
       order() { return chain; }, limit() { return chain; },
       range: async (from, to) => ({ data: result().slice(from, to + 1), error: null }),

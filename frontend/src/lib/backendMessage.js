@@ -22,6 +22,7 @@
 import i18n from "i18next";
 import { formatNumber } from "./intl.js";
 import { intlLocale } from "./intlLocale.ts";
+import { shortRaceDay } from "./shortRaceDay.ts";
 
 // Param-keys der formateres med 2 decimaler (modifier-faktorer 1.00 osv).
 const TWO_DECIMAL_KEYS = new Set(["modifier"]);
@@ -94,6 +95,9 @@ export function formatBackendParams(params, t = null) {
       out[k] = [{ weekday: "long" }, { day: "numeric", month: "long" }]
         .map((part) => new Intl.DateTimeFormat(intlLocale(i18n.language), /** @type {Intl.DateTimeFormatOptions} */ ({ ...part, timeZone: "UTC" })).format(day))
         .join(" ");
+    } else if (k === "raceDate") {
+      // #8931: løbsdag ("YYYY-MM-DD") sidst i sætningen, samme form som i18nServer.js.
+      out[k] = shortRaceDay(v, i18n.language, { endsSentence: true });
     } else if (v == null) {
       out[k] = v;
     } else if (k.endsWith("Key") && k.length > 3 && typeof v === "string") {
@@ -101,6 +105,8 @@ export function formatBackendParams(params, t = null) {
       const base = k.slice(0, -3);
       // Hvis resolved === key, manglede oversættelsen → behold raw value som fallback
       out[base] = resolved === v ? v : resolved;
+      // #9953: rækker gemt før 30/8 kaldte nøglen midMessageKey (#4157); skabelonen hedder {midMsg}.
+      if (k === "midMessageKey") out.midMsg = out[base];
     } else if (typeof v === "number" && Number.isFinite(v)) {
       if (TWO_DECIMAL_KEYS.has(k)) {
         out[k] = formatNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });

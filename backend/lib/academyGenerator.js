@@ -17,7 +17,8 @@ import {
 } from "./fictionalRiderGenerator.js";
 import { clusterForNationality } from "./fictionalRiderNames.js";
 import { NAME_CLUSTERS } from "./fictionalRiderNames.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
+import { academyBirthSeed } from "./bornToType9868.ts";
 import { drawArchetype, drawArchetypePair, drawSecondaryArchetype } from "./archetypeDistribution.js";
 import { RIDER_TYPES } from "./riderTypes.js";
 import {
@@ -237,7 +238,14 @@ export function generateAcademyCandidates({
     /** @type {Record<string, number>|null} */
     let birthAbilities = null;
     if (ownPriors) {
-      const birthSeed = Math.floor(rng() * 4294967296) >>> 0;
+      // #9868: et talent skal være bedst til det, det er født som. Kun fødselstallet vælges om.
+      const birthSeed = academyBirthSeed({
+        seed: Math.floor(rng() * 4294967296) >>> 0,
+        age,
+        potentiale,
+        primary: archetypeDraw.primary,
+        secondary: archetypeDraw.secondary,
+      });
       archetypeDraw.birth = makeYouthBirthMarker({ seed: birthSeed, age });
       birthAbilities = drawYouthBirthAbilities({
         rng: makeBirthRng(birthSeed),

@@ -141,7 +141,7 @@ test("board surfacer fejlbesked når et gem afvises (#1823)", async ({ page }) =
 
   // Klik en udtagen rytter → rolle-menu → sæt en rolle (kladde-ændring, intet PUT endnu).
   await board.getByRole("button", { name: /Rider 1/ }).first().click();
-  await board.getByRole("button", { name: /Sprint-kaptajn/ }).click();
+  await board.getByRole("button", { name: /Sprinter/ }).click();
   // Ejer 28/6: ingen auto-gem — den eksplicitte "Gem ændringer"-knap udløser PUT (→ mocket 409 → alert).
   await board.getByRole("button", { name: /Gem ændringer/ }).click();
   const alert = board.getByRole("alert");
@@ -197,8 +197,8 @@ test("board: klik udtagen rytter åbner rolle-vælger (#1823)", async ({ page })
   // Kolonne-rytteren (r0) ligger før pulje-chip'en i DOM → .first() = kolonne-knappen.
   await board.getByRole("button", { name: /Rider 0/ }).first().click();
   // Rolle-menuens valg vises (rene menu-labels, ikke andre steder på board'et).
-  await expect(board.getByRole("button", { name: /Kun rytter/ })).toBeVisible();
-  await expect(board.getByRole("button", { name: /Sprint-kaptajn/ })).toBeVisible();
+  await expect(board.getByRole("button", { name: /Hjælper/ })).toBeVisible();
+  await expect(board.getByRole("button", { name: /Sprinter/ })).toBeVisible();
 });
 
 // #2376: free_role-rollekortet er v3-gated — dukker kun op i rolle-vælgeren når
@@ -215,7 +215,7 @@ test("board: free_role-rollekort vises KUN når race_v3_enabled er true (#2376)"
 
   // Åbn rolle-vælgeren for en udtagen rytter — v1-listen (4 roller) vises, IKKE "Fri rolle".
   await board.getByRole("button", { name: /Rider 0/ }).first().click();
-  await expect(board.getByRole("button", { name: /Kun rytter/ })).toBeVisible();
+  await expect(board.getByRole("button", { name: /Hjælper/ })).toBeVisible();
   await expect(board.getByRole("button", { name: /Fri rolle/ })).toHaveCount(0);
 });
 

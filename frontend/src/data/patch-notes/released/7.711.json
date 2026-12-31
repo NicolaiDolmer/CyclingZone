@@ -1,0 +1,24 @@
+{
+  "version": "7.711",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race film",
+      "area": "races",
+      "en": {
+        "title": "Each reason once",
+        "body": "The race film no longer repeats the same reason under a line."
+      },
+      "da": {
+        "title": "Hver grund kun én gang",
+        "body": "Løbsfilmen gentager ikke længere den samme grund under en linje."
+      },
+      "refs": [
+        6469
+      ]
+    }
+  ]
+}

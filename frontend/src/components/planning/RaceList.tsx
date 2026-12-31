@@ -12,6 +12,7 @@ import { ChevronDownIcon, ChevronRightIcon, Button, EmptyState, FlagIcon } from 
 import {
   groupRacesByWeek,
   raceReadiness,
+  raceEndDate,
   raceStartDate,
   mondayOf,
   type RaceScope,
@@ -72,6 +73,10 @@ function RaceRow({
   const { t, i18n } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
   const start = raceStartDate(race, dates);
+  const end = raceEndDate(race, dates);
+  const when = !start ? null : end && end !== start
+    ? `${formatShortDate(start, i18n.language, false)} - ${formatShortDate(end, i18n.language, false)}`
+    : formatShortDate(start, i18n.language);
   const cls = tr(`classOption.${race.raceClass}`, { defaultValue: String(race.raceClass ?? "") });
   const row = (
     <button
@@ -86,15 +91,15 @@ function RaceRow({
     >
       <span className="min-w-0">
         {/* Linje 1: navnet (status staar til hoejre). */}
-        <span className="block truncate text-[13.5px] font-medium text-cz-1">{race.name}</span>
+        <span className="block break-words text-[13.5px] leading-snug font-medium text-cz-1">{race.name}</span>
         {/* Linje 2: dato, klasse og terraen (etape-striben; et etapeloeb viser hver etapes terraen). */}
-        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-cz-3" data-testid="planning-race-meta">
+        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-cz-3" data-testid="planning-race-meta">
           <span className="shrink-0 tabular-nums">
-            {[start ? formatShortDate(start, i18n.language) : null, cls || null].filter(Boolean).join(" · ")}
+            {[when, cls || null].filter(Boolean).join(" · ")}
           </span>
           {types.length > 0 && (
             <>
-              <span aria-hidden="true">·</span>
+              {race.stages <= 1 && <span aria-hidden="true">·</span>}
               <StageStrip types={types} max={race.stages > 1 ? 7 : 1} size={12} className="min-w-0 overflow-hidden" />
             </>
           )}
@@ -130,6 +135,9 @@ interface RaceListProps {
   dates: Map<number, string>;
   counts: Map<string, number>;
   withdrawn: Set<string>;
+  /** Udtagne pr. loeb, der er skadet ved start (kladdens visning og det gemte). */
+  injured?: Map<string, number>;
+  savedInjured?: Map<string, number>;
   /** Det gemte (uden Handlinger-kladden): ugens "x mangler" taeller det, raekkerne viser kladden. */
   savedCounts?: Map<string, number>;
   savedWithdrawn?: Set<string>;
@@ -154,6 +162,8 @@ export default function RaceList({
   dates,
   counts,
   withdrawn,
+  injured,
+  savedInjured = injured,
   savedCounts = counts,
   savedWithdrawn = withdrawn,
   terrain,
@@ -212,7 +222,7 @@ export default function RaceList({
       ) : (
         groups.map((group) => {
           const open = isOpen(group.monday);
-          const missing = group.races.filter((r) => raceReadiness(r, savedCounts.get(r.id) ?? 0, savedWithdrawn).state === "missing").length;
+          const missing = group.races.filter((r) => raceReadiness(r, savedCounts.get(r.id) ?? 0, savedWithdrawn, savedInjured?.get(r.id)).state === "missing").length;
           return (
             <section key={group.key} aria-label={t("raceList.weekLabel", { week: group.week })}>
               <button
@@ -234,7 +244,7 @@ export default function RaceList({
                     dates={dates}
                     types={terrain.get(race.id) ?? []}
                     selected={race.id === selectedId}
-                    readiness={raceReadiness(race, counts.get(race.id) ?? 0, withdrawn)}
+                    readiness={raceReadiness(race, counts.get(race.id) ?? 0, withdrawn, injured?.get(race.id))}
                     onSelect={onSelect}
                     check={checks ? { checked: checks.checked.has(race.id), onToggle: () => checks.onToggle(race.id) } : null}
                     mark={rowMark?.(race.id)}

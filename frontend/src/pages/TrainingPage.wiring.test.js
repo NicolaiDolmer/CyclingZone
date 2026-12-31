@@ -7,10 +7,20 @@ import { fileURLToPath } from "node:url";
 // Fælles data og handlinger for træningsfanerne.
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(__dirname, "TrainingPage.jsx"), "utf8");
+const rosterSrc = readFileSync(join(__dirname, "../data/trainingData.ts"), "utf8"); // #8389: trup-opslaget bor i datalaget
+
+test("#9173 F3: Dagens beslutning ser på det, rytteren træner i dag, som hans række gør", () => {
+  assert.match(src, /condition: \(id\) => conditionToday\(condition\[id\] \?\? \{\}, choiceFor\(id\), forecastFor\(id\)\),/);
+});
+
+test("#9173 F3: en ændret træthedsgrænse henter dagens og ugens prognose igen, så ordet om skaderisiko følger den", () => {
+  assert.match(src, /const reloadDays = useCallback\(\(\) => \{ reloadWeek\(\); reloadForecast\(\); \}, \[reloadWeek, reloadForecast\]\);/);
+  assert.match(src, /useFatigueRules\(\{ onChanged: reloadDays \}\)/);
+});
 
 test("#1480.1 roster-query henter ryttertype-kolonnerne", () => {
   assert.match(
-    src,
+    rosterSrc,
     /\.select\(`id, firstname, lastname, birthdate, nationality_code, contract_end_season, primary_type, secondary_type, is_academy, squad, \$\{ABILITY_SELECT\}`\)/,
     "querien skal hente primary_type/secondary_type så typen kan vises, + is_academy (#3300)"
       + " + squad (#5763: U23/JR-mærket i træningstabellen, ALDRIG alder alene)"
@@ -21,8 +31,15 @@ test("#1480.1 roster-query henter ryttertype-kolonnerne", () => {
   );
   // #3709 trin 1: evnerne skal fladtgøres med den DELTE helper, ikke håndrulles,
   // så embed-formen (array vs objekt) håndteres ét sted.
-  assert.match(src, /import \{ ABILITY_SELECT, flattenAbilities \} from "\.\.\/lib\/abilities\.js"/);
-  assert.match(src, /setRiders\(\(data \|\| \[\]\)\.map\(flattenAbilities\)\)/);
+  assert.match(rosterSrc, /import \{ ABILITY_SELECT, flattenAbilities \} from "\.\.\/lib\/abilities\.js"/);
+  assert.match(rosterSrc, /\.map\(flattenAbilities\)/);
+});
+
+test("#8389 en ændret gruppe eller et ændret program henter plan, dagens og ugens prognose igen", () => {
+  assert.match(src, /const refreshPlan = useCallback\(async \(\) => \{ await refreshTraining\(\); reloadWeek\(\); \}/);
+  assert.match(src, /useTrainingPrograms\(\{ onChanged: refreshPlan \}\)/);
+  assert.match(src, /useTrainingGroups\(\{ onChanged: refreshPlan \}\)/);
+  assert.match(src, /reloadForecast\(\); \}, \[[^\]]*training\.readAt\]/, "også når svaret har samme indhold som før");
 });
 
 // #3300/#3761: akademi-status, kontraktudløb og pensionsrisiko vises via den
@@ -68,9 +85,18 @@ test("#1894.1 smart-fokus-hint vises for ryttere uden plan, kun fra backend-leve
   assert.match(src, /smartFocus=\{smartDefaultFocus\[rider\.id\]\}/, "roster-rækken skal sende smartDefaultFocus[rider.id] uændret ind i FocusOpenButton");
 });
 
+test("#9173 ID-43 og ID-45: rytterkortet og Udvikling følger samme regel som rækken på I dag", () => {
+  assert.match(src, /onChangeDay=\{todayOff\(riderId\) \? null : /, "slukket: ingen knap på kortet");
+  assert.match(src, /onOpen=\{todayOff\(rider\.id\) \? null : /, "slukket: ingen knap under Udvikling");
+  assert.match(src, /<DevelopmentXpSwitch [^>]*focusOff=\{todayOff\}/, "slukket: heller ingen knap på Udvikling med XP");
+  assert.match(src, /const todayOff = \(riderId\) => onProgram\(riderId\) && \(todayChoices\.enabled === false \|\| runGate\.trainedToday\);/, "trænet i dag er også slukket");
+  assert.match(src, /changeDisabled=\{[^}]*todayWaits\(riderId\)/, "knappen venter, til siden ved, om valget kan gemmes");
+  assert.match(src, /onSave=\{handleFocusPanelSave\}/, "valgpanelet gemmer gennem samme vej");
+});
+
 // ── #3709 trin 1: kvitteringen pr. evne ───────────────────────────────────────
 test("#3709 kvitteringen viser fremgang pr. evne i fokusset via den delte helper", () => {
-  assert.match(src, /focusAbilityReceipt\(planFor\(riderId\)\?\.focus, \{/, "rækkerne skal komme fra den delte helper");
+  assert.match(src, /focusAbilityReceipt\(dayPlanFor\(riderId\)\?\.focus, \{/, "rækkerne skal komme fra den delte helper, for den dag rytteren faktisk træner (#9173)");
   assert.match(src, /seasonAbilityGains\(history\.seasonRuns, r\.id, history\.seasonStart\)/,
     "sæson-point skal filtreres på den AKTIVE sæsons start, ikke bare 30 dage");
 });

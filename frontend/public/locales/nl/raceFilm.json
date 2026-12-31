@@ -2,6 +2,13 @@
   "title": "Koersfilm",
   "meta": "Eén speler · de route is de tijdlijn",
   "play": "Afspelen",
+  "notTimed": "Niet gemeten",
+  "restNotTimed": "{groups, plural, one {# groep meer} other {# groepen meer}} · {riders, plural, one {# renner} other {# renners}} · Niet gemeten",
+  "restPartlyTimed": "{groups, plural, one {# groep meer} other {# groepen meer}} · {riders, plural, one {# renner} other {# renners}} · {same, select, yes {+{min}} other {+{min} tot +{max}}}{unmeasured, plural, =0 {} one { · # groep niet gemeten} other { · # groepen niet gemeten}}",
+  "gapPeloton": "het peloton",
+  "gapBehind": "achter {group}",
+  "gapAhead": "{gap} achter {group}, de groep er vlak voor",
+  "showGapAhead": "Toon het verschil met de groep er vlak voor",
   "chaptersAria": "Hoofdstukken",
   "chapter": {
     "start": "Start",
@@ -10,11 +17,31 @@
     "chase": "De achtervolging",
     "finale": "Finale"
   },
+  "chase8824": {
+    "chaseOne": "{riders} heeft een beurt op kop genomen in de achtervolgende groep.",
+    "chaseMany": "{riders} hebben beurten op kop genomen in de achtervolgende groep.",
+    "defendOne": "{riders} heeft een beurt op kop genomen in de groep voor de achtervolgers.",
+    "defendMany": "{riders} hebben beurten op kop genomen in de groep voor de achtervolgers.",
+    "gapToNext": "Het gat naar de volgende groep vooruit ging van {from} naar {to}.",
+    "gapStable": "Het gat met de dichtstbijzijnde groep vooraan blijft gelijk op {to}.",
+    "gapAt": "Gemeten bij {km} km",
+    "front": "{gap} op de leidende groep",
+    "threat": "{threats} vormt een bedreiging in het algemeen klassement en de ploeg van {rider} reageert.",
+    "threatMany": "{threats} vormen een bedreiging in het algemeen klassement en de ploeg van {rider} reageert.",
+    "evidence": "Bekijk tijdsverschillen en kopbeurten van de groep"
+  },
   "report": {
     "title": "Wat er gebeurde",
     "meta": "Klik op een regel om te springen",
     "empty": "Druk op Afspelen of kies een hoofdstuk. Het verslag volgt de film, dus niets wordt verklapt voor je er bent.",
-    "ahead": "De rest van de etappe volgt terwijl de film loopt."
+    "ahead": "De rest van de etappe volgt terwijl de film loopt.",
+    "climbPace": "Het tempo op de klim was te hoog.",
+    "happenedAt": "bij km {at}",
+    "measuredAt": "gemeten bij km {at}",
+    "measuredBehindFront": "gemeten bij km {at} · {km} km achter de kop van de koers",
+    "behindFront": "bij km {at} · {km} km achter de kop van de koers",
+    "beforeFinish": "bij km {at} · {km} km voor de finish",
+    "riderDropped": "{name} moet lossen"
   },
   "climb": {
     "gained": "{rider} wint tijd op de klim.",
@@ -25,9 +52,10 @@
   "attackStory": {
     "aRider": "Een renner",
     "lastClimb": "de laatste klim",
+    "climb": "de klim",
     "names": {
       "list": "{list} en {last}",
-      "more": "{list} en {count} anderen"
+      "more": "{list} en {count, plural, one {# ander} other {# anderen}}"
     },
     "gap": {
       "second": "1 seconde",
@@ -42,8 +70,8 @@
         "many": "het peloton"
       },
       "breakaway": {
-        "one": "de vlucht",
-        "many": "de vlucht"
+        "one": "de ontsnapping",
+        "many": "de ontsnapping"
       },
       "group": {
         "one": "zijn groep",
@@ -52,11 +80,40 @@
       "chasers": {
         "one": "de eerste achtervolgers",
         "many": "de eerste achtervolgers"
-      }
+      },
+      "named": "de groep rond {names}"
     },
     "started": {
       "one": "{rider} valt aan op {climb}!",
       "many": "{riders} vallen aan op {climb}!"
+    },
+    "failed": {
+      "climb": {
+        "one": "{rider} probeert aan te vallen op {climb}, maar komt niet weg.",
+        "many": "{riders} proberen aan te vallen op {climb}, maar komen niet weg."
+      },
+      "road": {
+        "one": "{rider} probeert aan te vallen, maar komt niet weg.",
+        "many": "{riders} proberen aan te vallen, maar komen niet weg."
+      }
+    },
+    "partly": {
+      "one": "{rider} rijdt op {climb} weg van de meesten in de groep, maar niet van iedereen.",
+      "many": "{riders} rijden op {climb} weg van de meesten in de groep, maar niet van iedereen."
+    },
+    "cracked": {
+      "dropped": {
+        "one": "{rider} kraakt op {climb} en moet lossen.",
+        "many": "{riders} kraken op {climb} en moeten lossen."
+      },
+      "only": {
+        "one": "{rider} kraakt op {climb}.",
+        "many": "{riders} kraken op {climb}."
+      }
+    },
+    "gained": {
+      "one": "{rider} heeft {gap} gewonnen in de afdaling.",
+      "many": "{riders} hebben {gap} gewonnen in de afdaling."
     },
     "away": {
       "one": "{rider} is weg uit {group}.",
@@ -72,8 +129,8 @@
         "many": "{riders} hebben nu {gap} voorsprong op {group} en winnen nog steeds tijd."
       },
       "shrinking": {
-        "one": "{rider} heeft nog maar {gap} over op {group}, dat dichterbij komt.",
-        "many": "{riders} hebben nog maar {gap} over op {group}, dat dichterbij komt."
+        "one": "{rider} heeft nog maar {gap} over en {group} komt dichterbij.",
+        "many": "{riders} hebben nog maar {gap} over en {group} komt dichterbij."
       },
       "steady": {
         "one": "{rider} heeft nog steeds {gap} voorsprong op {group}.",
@@ -85,8 +142,16 @@
       "many": "{riders} zijn overgestoken naar {group}."
     },
     "caught": {
-      "one": "Het is voorbij voor {rider}. Hij is weer ingelopen door {group}.",
-      "many": "Het is voorbij voor {riders}. Ze zijn weer ingelopen door {group}."
+      "one": "{rider} is ingehaald door {group}.",
+      "many": "{riders} zijn ingehaald door {group}."
+    },
+    "caughtFinish": {
+      "one": "{rider} wordt vlak voor de finish ingehaald door {group}.",
+      "many": "{riders} worden vlak voor de finish ingehaald door {group}."
+    },
+    "caughtWhy": {
+      "alone": "Hij reed alleen tegen een grote groep.",
+      "few": "De groep vooraan telde maar {count} renners tegen een grote groep."
     },
     "dropped": {
       "cracked": {
@@ -122,6 +187,19 @@
         "many": "{riders} komen niet weg en bereiken de top met {group}."
       }
     }
+  },
+  "tactics": {
+    "attackOn": "Valt aan op de klim",
+    "attackOnNamed": "Valt aan op {climb}",
+    "attackPartly": "Rijdt weg van de meesten in de groep, maar niet van iedereen",
+    "attackCrackedOnly": "Raakt leeg na de aanval",
+    "attackFailed": "Probeert aan te vallen, maar komt niet weg",
+    "attackFailedNamed": "Probeert aan te vallen op {climb}, maar komt niet weg",
+    "attackCaught": "De aanval wordt ingehaald"
+  },
+  "why": {
+    "attackFailed": "Hij probeerde aan te vallen{where}, maar kwam niet weg",
+    "attackPartly": "Hij viel aan{where} en reed weg van de meesten in de groep, maar niet van iedereen"
   },
   "none": "Deze etappe heeft geen koersfilm. De volledige uitslag staat bij Uitslagen.",
   "error": "De koersfilm kon niet worden geladen. De volledige uitslag staat bij Uitslagen."

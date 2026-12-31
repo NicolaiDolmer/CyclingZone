@@ -87,10 +87,20 @@ const POTENTIAL_ESTIMATE_ON = Object.freeze({ flag: "potential_estimate_display"
 const RACE_SLOT_GUARD_OFF = Object.freeze({ flag: "training_race_slot_guard_9248", when: false });
 const RACE_SLOT_GUARD_ON = Object.freeze({ flag: "training_race_slot_guard_9248", when: true });
 
-// #8875: auktioner hen over sæsonskiftet, og intet nødlån ved skiftet. Off = dagens tekst,
+// #8875: auktioner hen over sæsonskiftet. Off = dagens tekst,
 // on = "<blok>CrossSeason"-tvillingen.
 const CROSS_SEASON_OFF = Object.freeze({ flag: "auctions_cross_season_8875", when: false });
 const CROSS_SEASON_ON = Object.freeze({ flag: "auctions_cross_season_8875", when: true });
+
+// #8419: Hjaelp beskriver den planlaegningsside, spilleren faar paa /planning. Off = den gamle side med
+// fanerne, on = "<svar>NewPlanning"-tvillingen. (Blokken om den nye side foelger planning_workbench i SECTION_DEFS.)
+const NEW_PLANNING_OFF = Object.freeze({ flag: "planning_v2_default_8419", when: false });
+const NEW_PLANNING_ON = Object.freeze({ flag: "planning_v2_default_8419", when: true });
+
+// #8531: aldringens point falder ét ad gangen gennem sæsonen. Off = dagens tekst om fald ved
+// sæsonskiftet, on = "Gradual"-tvillingen. Kun XP-teksterne har en tvilling: de er de levende.
+const AGING_AT_CHANGE = Object.freeze({ flag: "gradual_aging_8531", when: false });
+const AGING_GRADUAL = Object.freeze({ flag: "gradual_aging_8531", when: true });
 
 /**
  * BLOK-niveau (#4847). `dailytraining` er altid synlig, men nogle af dens
@@ -111,7 +121,8 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     // #6110 ejervalg 19/11 (kandidat B): under XP aeldes kroppen efter talfilen (fra 29,
     // sent fald i mentale evner). Off = dagens aldringstekst, on = XP-tvillingen.
     agingV2: XP_OFF,
-    agingV2Xp: XP_ON,
+    agingV2Xp: withXp(XP_ON, AGING_AT_CHANGE),
+    agingV2XpGradual: withXp(XP_ON, AGING_GRADUAL),
     aiRidersV2: AGING_V2_ON,
     potentialBestRole: POTENTIAL_ESTIMATE_OFF,
     potentialBestRoleEstimate: POTENTIAL_ESTIMATE_ON,
@@ -120,12 +131,6 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     trainingFocusXp: XP_ON_WITH_EFFORT,
     scouting: POTENTIAL_ESTIMATE_OFF,
     scoutingEstimate: POTENTIAL_ESTIMATE_ON,
-    salary: CROSS_SEASON_OFF,
-    salaryCrossSeason: CROSS_SEASON_ON,
-  }),
-  season: Object.freeze({
-    seasonFlow: CROSS_SEASON_OFF,
-    seasonFlowCrossSeason: CROSS_SEASON_ON,
   }),
   auctions: Object.freeze({
     whenExpires: CROSS_SEASON_OFF,
@@ -186,7 +191,8 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     developmentXp: XP_ON,
     longTermGrowthXp: XP_ON,
     typeGatingXp: XP_ON,
-    ceilingReachedXp: XP_ON,
+    ceilingReachedXp: withXp(XP_ON, AGING_AT_CHANGE),
+    ceilingReachedXpGradual: withXp(XP_ON, AGING_GRADUAL),
     // #8476: scoren forklares som det, der driver udviklingen mod et loft. Under XP er
     // det ikke sandt, saa blokken skjules (den har ingen XP-tvilling). Blokken har
     // ogsaa sin egen kontakt (training_score_visible i SECTION_DEFS); begge skal passe.
@@ -196,6 +202,11 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
   transfers: Object.freeze({
     midRaceTransfers: Object.freeze({ flag: "sale_escrow_enabled", when: false }),
     midRaceTransfersEscrow: Object.freeze({ flag: "sale_escrow_enabled", when: true }),
+  }),
+  raceSelection: Object.freeze({
+    seasonOverview: NEW_PLANNING_OFF,
+    scouting: NEW_PLANNING_OFF,
+    scoutingNewPlanning: NEW_PLANNING_ON,
   }),
   facilities: Object.freeze({
     hireChiefScout: POTENTIAL_ESTIMATE_OFF,
@@ -219,6 +230,14 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   // #9357: holdklassementet i etapeloeb. Off = dagens svar, on = tvillingen med reglen pr. etape.
   howToWinRace: Object.freeze({ flag: "team_class_per_stage_9357", when: false }),
   howToWinRacePerStage: Object.freeze({ flag: "team_class_per_stage_9357", when: true }),
+  seasonPlanner: NEW_PLANNING_OFF,
+  seasonPlannerNewPlanning: NEW_PLANNING_ON,
+  peakPayback: NEW_PLANNING_OFF,
+  peakPaybackNewPlanning: NEW_PLANNING_ON,
+  raceSignupFaq: NEW_PLANNING_OFF,
+  raceSignupFaqNewPlanning: NEW_PLANNING_ON,
+  overlappingRaces: NEW_PLANNING_OFF,
+  overlappingRacesNewPlanning: NEW_PLANNING_ON,
   weekBlocksLockFaq: WEEK_PRIORITY_ON,
   raceDayIntensityFaq: RACE_DAY_TICK_OFF,
   raceDayIntensityPerRaceDayFaq: RACE_DAY_TICK_ON,
@@ -234,7 +253,8 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   trainingFocusFaq: XP_OFF,
   trainingFocusXpFaq: XP_ON,
   restForDevelopedFaq: XP_OFF,
-  restForDevelopedXpFaq: XP_ON,
+  restForDevelopedXpFaq: withXp(XP_ON, AGING_AT_CHANGE),
+  restForDevelopedXpGradualFaq: withXp(XP_ON, AGING_GRADUAL),
   // #8476: XP-modellen har ingen skarpe eller flade traeningsdage.
   sharpFlatTrainingDaysFaq: XP_OFF,
   developmentProjectionFaq: POTENTIAL_ESTIMATE_OFF,
@@ -250,20 +270,16 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   // #7725: ordene om dagsformen findes kun i referatet naar kontakten er on.
   dayWordsFaq: Object.freeze({ flag: "day_words_7725", when: true }),
   // #8045: svaret om angrebets forløb i løbsfilmen findes kun, når kontakten er on.
+  chooseWhenFaq: Object.freeze({ flag: "choose_when_7417", when: true }), // #7417
+  // #5574 og #9895: svarene findes kun, når hver sin kontakt er on.
+  ifCaptainDroppedFaq: Object.freeze({ flag: "helper_if_captain_dropped_5574", when: true }),
+  captainBunchSprintFaq: Object.freeze({ flag: "captain_bunch_sprint_9895", when: true }),
   attackStoryFaq: Object.freeze({ flag: "attack_story_8045", when: true }),
-  // #8875: pengene ved sæsonskiftet, og rytteren på auktion.
-  newPlayerEconomyFaq: CROSS_SEASON_OFF,
-  newPlayerEconomyFaqCrossSeason: CROSS_SEASON_ON,
-  seasonChangeMoneyFaq: CROSS_SEASON_OFF,
-  seasonChangeMoneyFaqCrossSeason: CROSS_SEASON_ON,
+  // #6350: svaret om, hvornår en melding kommer, findes kun, når kontakten er on.
+  filmOwnTimeFaq: Object.freeze({ flag: "film_own_time_6350", when: true }),
+  // #8875: auktionerne, holdet fører ved skiftet, og rytteren på auktion.
   salaryShortfall: CROSS_SEASON_OFF,
   salaryShortfallCrossSeason: CROSS_SEASON_ON,
-  debtCeiling: CROSS_SEASON_OFF,
-  debtCeilingCrossSeason: CROSS_SEASON_ON,
-  forecastCalculation: CROSS_SEASON_OFF,
-  forecastCalculationCrossSeason: CROSS_SEASON_ON,
-  season0To1Special: CROSS_SEASON_OFF,
-  season0To1SpecialCrossSeason: CROSS_SEASON_ON,
   contractExpiryRetirementFaq: CROSS_SEASON_OFF,
   contractExpiryRetirementFaqCrossSeason: CROSS_SEASON_ON,
 });

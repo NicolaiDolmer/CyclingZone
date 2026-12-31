@@ -12,6 +12,10 @@
 // tomt-pulje-løb blokerede transitionen selvom season-end korrekt så bort fra
 // det). Én kilde nu, så de tre gates ikke kan drive fra hinanden igen.
 //
+// Databasens udgave af samme regel bor i apply_due_rider_aging (nattens aldring, #8531,
+// database/2026-12-29-8531-aging-empty-groups.sql). gradualAging8531.test.js holder de to ens:
+// ændres reglen her, skal den ændres dér.
+//
 // Fail-open: returnerer teams-tabellen 0 rækker TOTALT (tom test-DB/mock)
 // deaktiveres filteret i stedet for at undtage alle løb.
 //

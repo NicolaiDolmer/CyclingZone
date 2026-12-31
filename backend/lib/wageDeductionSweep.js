@@ -21,10 +21,8 @@
 // team_id synkront).
 //
 // Håndtering af midlertidig negativ saldo (ejer-designspørgsmål, #2840-
-// kommentar 30/7): INGEN emergency-lån udløses her for et enkelt dagstræk —
-// det ville udløse et nødlån hver eneste dag for ethvert hold der ligger nær
-// nul, hvilket er langt mere aggressivt end sæson-upfront-modellens ét-
-// gangs-nødlån. debitTeam har ingen balance-gulv (samme RPC som resten af
+// kommentar 30/7): spillet opretter aldrig
+// nødlån (#9670). debitTeam har ingen balance-gulv (samme RPC som resten af
 // motoren), så saldoen kan gå negativ — holdet betaler den eksisterende
 // season_end_negative_interest-rente af det ved sæson-slut, præcis som i
 // dag. Dette er en bevidst forenkling, flagget som åbent spørgsmål til

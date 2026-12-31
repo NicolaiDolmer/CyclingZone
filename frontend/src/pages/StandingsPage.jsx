@@ -80,7 +80,7 @@ function MiniSparkline({ points, color, compact = false }) {
     return `${x},${y}`;
   }).join(" ");
   return (
-    <svg width={w} height={h} className={compact ? "ms-auto block" : undefined}>
+    <svg width={w} height={h} className={compact ? "block" : undefined}>
       <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
     </svg>
   );
@@ -522,8 +522,9 @@ export default function StandingsPage() {
     if (canPromote) poolRows.slice(0, PROMOTE_N).forEach(s => promoteIds.add(s.team_id));
     if (canRelegate) poolRows.slice(-RELEGATE_N).forEach(s => relegateIds.add(s.team_id));
   });
-  const isPromotionRow = (s) => promoteIds.has(s.team_id) && canPromote;
-  const isRelegationRow = (s) => relegateIds.has(s.team_id) && canRelegate;
+  const showStandingsMarks = lens === LENS_STANDINGS;
+  const isPromotionRow = (s) => showStandingsMarks && promoteIds.has(s.team_id) && canPromote;
+  const isRelegationRow = (s) => showStandingsMarks && relegateIds.has(s.team_id) && canRelegate;
 
   // #1760: nedryknings-destinationen (tieren under) kan være dormant — Div4-puljer åbnes
   // per pulje når en Div3-pulje er all-real (#1152), så Div3 relegerer reelt ikke før
@@ -556,17 +557,35 @@ export default function StandingsPage() {
   }));
 
   // #2849 bølge 1 — sticky navnecellens fælles indhold (begge linser): compare-
-  // toggle/rang, online-prik, holdlink, badges (leder/dig/AI) + zone-pill
-  // (op-/nedrykning). Delt mellem Linse A- og B-kolonnerne så adfærden er identisk
-  // uanset sortering.
+  // toggle/rang, online-prik, holdlink og mærker. Begge linser deler cellen.
+  // Fører og op-/nedrykningsmærker hører til pointvisningen.
   // #4749: rang-badgen ER compare-checkboxen, men uden en synlig kant lignede den
   // bare et rangtal — ingen affordance for at den kunne klikkes. Fast hairline-
   // kant (også i hvile) + udfyldt accent-kant + CheckIcon ved valg gør den
   // genkendelig som en checkbox, ikke som statisk tekst.
-  function renderTeamCell(s) {
+  function renderRankButton(s) {
     const i = rankIndexByTeam.get(s.team_id) ?? -1;
     const isSelected = selected.includes(s.team_id);
-    const isLeader = lens === LENS_STANDINGS && i === 0;
+    return (
+      <button
+        type="button"
+        onClick={(e) => toggleSelect(s.team_id, e)}
+        aria-pressed={isSelected}
+        aria-label={t("compare.select", { team: s.team?.name })}
+        title={t("compare.selectHint")}
+        className={`inline-flex ${standardRows ? "h-[26px] w-[26px]" : "h-6 w-6"} shrink-0 items-center justify-center rounded-cz border font-data text-xs font-bold transition-colors
+          ${isSelected
+            ? "border-cz-accent/40 bg-cz-accent/10 text-cz-accent-t"
+            : "border-cz-border hover:border-cz-accent/50 hover:bg-cz-subtle " + (standardRows ? (i <= 2 ? "text-cz-1" : "text-cz-3") : i === 0 ? "text-cz-accent-t" : i <= 2 ? "text-cz-2" : "text-cz-3")}`}
+      >
+        {isSelected ? <CheckIcon size={13} aria-hidden="true" /> : (i + 1)}
+      </button>
+    );
+  }
+
+  function renderTeamCell(s) {
+    const i = rankIndexByTeam.get(s.team_id) ?? -1;
+    const isLeader = showStandingsMarks && i === 0;
     // #5471 (ejer 21/9: "Dette maa aldrig kunne ske"): paa mobil var navne-
     // cellen EEN flex-linje i ca. 90px med rang, prik, navn og op til fire
     // badges. Badges er `shrink-0`, navnet `min-w-0`, saa et Founder-hold i
@@ -580,19 +599,8 @@ export default function StandingsPage() {
       <span className={standardRows ? `${TEAM_CELL} h-[18px]` : TEAM_CELL}>
         <span className="inline-flex min-w-0 max-w-full items-center gap-2">
           <span className="relative inline-flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={(e) => toggleSelect(s.team_id, e)}
-              aria-pressed={isSelected}
-              aria-label={t("compare.select", { team: s.team?.name })}
-              title={t("compare.selectHint")}
-              className={`inline-flex ${standardRows ? "h-[26px] w-[26px]" : "h-6 w-6"} shrink-0 items-center justify-center rounded-cz border font-data text-xs font-bold transition-colors
-                ${isSelected
-                  ? "border-cz-accent/40 bg-cz-accent/10 text-cz-accent-t"
-                  : "border-cz-border hover:border-cz-accent/50 hover:bg-cz-subtle " + (i === 0 ? "text-cz-accent-t" : i <= 2 ? "text-cz-2" : "text-cz-3")}`}
-            >
-              {isSelected ? <CheckIcon size={13} aria-hidden="true" /> : (i + 1)}
-            </button>
+            {/* Ejer 23/12: på computeren står pladsen (og valget til sammenligning) i sin egen kolonne. */}
+            {!standardRows && renderRankButton(s)}
             {/* Online-prik (#1609, foldet ind fra TeamsPage): grøn = last_seen < 5 min.
                 #5471: paa mobil (<=640px) sidder prikken i rang-knappens hjoerne i stedet
                 for paa sin egen plads. Navnecellen er ca. 90px bred paa 390px, og
@@ -787,6 +795,13 @@ export default function StandingsPage() {
   );
 
   const columns = lens === LENS_STANDINGS ? standingsColumns : strengthColumns;
+  // #9329 (ejer 23/12): Plads er sin egen smalle kolonne allerførst, i begge visninger. Kun den
+  // færdige tabel på computeren får den; telefonen og en slukket kontakt bruger `columns` som før.
+  // Tallet er stadig knappen til Sammenlign, så kolonnen kan ikke skjules.
+  const rankColumn = {
+    key: "rank", slot: "rank", header: t("thRank"), numeric: true, locked: true,
+    render: (s) => <span className="flex justify-end">{renderRankButton(s)}</span>,
+  };
   // D-047 (#5102): stillingen handler om point, etapesejre og praemier; trup-
   // linsen om trupvaerdi, antal ryttere og U25-andel. Resten (podier, holdkonkurrence,
   // bjerg/sprint/enkeltstart) er et chip-tryk vaek.
@@ -881,6 +896,7 @@ export default function StandingsPage() {
       onChange: (e) => setSearch(e.target.value),
       placeholder: t("searchPlaceholder"),
       testId: "standings-search",
+      wide: true,
     },
     trailing: compareControls,
   } : null;
@@ -927,8 +943,9 @@ export default function StandingsPage() {
           engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
           standardProps={{
             tableId: "standings",
+            fill: true,
             phoneDefaults: mobileDefaults,
-            columns: columns.map((column) => ({ ...column, sheetLabel: column.header })),
+            columns: [rankColumn, ...columns].map((column) => ({ ...column, sheetLabel: column.header })),
           }}
           virtualize={false}
           label={t("title")}
@@ -967,8 +984,11 @@ export default function StandingsPage() {
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-4">
-                <span className="inline-flex items-center gap-1.5 text-cz-accent-t">
-                  <span className="h-2 w-2 rounded-sm bg-cz-accent" /> {t("legendStrong", { n: STRONG_THRESHOLD })}
+                {/* #9329: forklaringen viser tallet, som det står i tabellen: fed tekst, ikke guld. */}
+                <span className={`inline-flex items-center gap-1.5 ${standardRows ? "" : "text-cz-accent-t"}`}>
+                  {standardRows
+                    ? <span className={`font-data ${strongClass}`} aria-hidden="true">{STRONG_THRESHOLD}</span>
+                    : <span className="h-2 w-2 rounded-sm bg-cz-accent" />} {t("legendStrong", { n: STRONG_THRESHOLD })}
                 </span>
                 <span className="ms-auto">{t("strengthHint")}</span>
               </div>

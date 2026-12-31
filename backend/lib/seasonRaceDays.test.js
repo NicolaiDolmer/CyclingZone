@@ -47,7 +47,21 @@ test("countDistinctRaceDays: mange divisioner der afvikler løb parallelt SAMME 
   assert.equal(countDistinctRaceDays(races, { completedOnly: true }), 1);
 });
 
+// Som PostgREST: højst 1000 rækker pr. svar, sorteret på id, med gt som næste side.
+function racesQuery(rows) {
+  let after = null;
+  return {
+    gt(_col, value) { after = value; return this; },
+    order() { return this; },
+    limit(size) {
+      const left = rows.filter((row) => after === null || row.id > after);
+      return Promise.resolve({ data: left.slice(0, Math.min(size, 1000)), error: null });
+    },
+  };
+}
+
 function makeSupabase({ races, capturedUpdate }) {
+  const rows = races.map((race, index) => ({ id: index + 1, ...race }));
   return {
     from(table) {
       if (table === "races") {
@@ -56,7 +70,7 @@ function makeSupabase({ races, capturedUpdate }) {
             return {
               eq: (_col, seasonId) => {
                 capturedUpdate.racesQueriedFor = seasonId;
-                return Promise.resolve({ data: races, error: null });
+                return racesQuery(rows);
               },
             };
           },
@@ -117,6 +131,17 @@ test("recomputeSeasonRaceDays: parallelle divisioner på samme dag inflaterer IK
   assert.deepEqual(captured.payload, { race_days_completed: 3, race_days_total: 3 });
 });
 
+test("recomputeSeasonRaceDays: tæller alle løb, også i en sæson med over 1000 løb", async () => {
+  const captured = {};
+  const races = [
+    ...Array.from({ length: 1200 }, () => ({ status: "completed", game_day_start: 0 })),
+    { status: "completed", game_day_start: 1 },
+    { status: "scheduled", game_day_start: 2 },
+  ];
+  await recomputeSeasonRaceDays({ supabase: makeSupabase({ races, capturedUpdate: captured }), seasonId: "season-1" });
+  assert.deepEqual(captured.payload, { race_days_completed: 2, race_days_total: 3 });
+});
+
 test("recomputeSeasonRaceDays: idempotent — samme input giver samme værdi", async () => {
   const races = [
     { status: "completed", game_day_start: 0 },
@@ -136,7 +161,11 @@ test("recomputeSeasonRaceDays: kræver supabase + seasonId", async () => {
 test("recomputeSeasonRaceDays: kaster ved DB-fejl under hentning", async () => {
   const supabase = {
     from() {
-      return { select() { return { eq: () => Promise.resolve({ data: null, error: { message: "boom" } }) }; } };
+      const failing = {
+        select() { return failing; }, eq() { return failing; }, order() { return failing; },
+        limit: () => Promise.resolve({ data: null, error: { message: "boom" } }),
+      };
+      return failing;
     },
   };
   await assert.rejects(() => recomputeSeasonRaceDays({ supabase, seasonId: "s" }), /boom/);

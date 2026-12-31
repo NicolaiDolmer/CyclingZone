@@ -18,6 +18,7 @@
 // boardVerdict.js): routes/api.js er stor og delt af mange bølge-laner.
 import express from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { logRateLimited } from "../lib/rateLimitLog.ts";
 import { captureException } from "../lib/sentry.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -109,6 +110,10 @@ export function createPublicStageRouteRouter({ supabase }) {
     legacyHeaders: false,
     keyGenerator: (req) => `public-stage-route:${ipKeyGenerator(req.ip)}`,
     skip: () => process.env.RATE_LIMIT_DISABLED === "1",
+    handler: (req, res, _next, options) => {
+      logRateLimited("public-stage-route", req);
+      res.status(options.statusCode).send(options.message);
+    },
   });
 
   router.get("/:stageId", limiter, async (req, res) => {

@@ -19,7 +19,16 @@ test("Kalender aabner Maaned, og tabelvisningen foelger med", () => {
   assert.equal(target("calendar", "tab=calendar&view=table"), "/planning/workbench?view=table&mode=month");
 });
 
-test("Formplan og Strategi bliver paa den gamle side", () => {
-  assert.equal(target("form", "tab=form"), null);
+test("Formplan aabner Saeson med linsen Form, og kurven foelger med (gamle links og bogmaerker)", () => {
+  assert.equal(target("form", "tab=form"), "/planning/workbench?mode=season&lens=form");
+  assert.equal(target("form", "tab=form&view=season"), "/planning/workbench?form=season&mode=season&lens=form");
+});
+
+test("Strategi bliver paa den gamle side", () => {
   assert.equal(target("strategy", "tab=strategy"), null);
+});
+
+test("Et bestemt loeb aabner loebet, ikke dagens loeb side om side", () => {
+  assert.equal(target("selection", "tab=selection&day=10&race=r1"), "/planning/workbench?race=r1");
+  assert.equal(target("selection", "tab=selection&day=10"), "/planning/workbench?day=10");
 });

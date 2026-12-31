@@ -16,7 +16,12 @@
     "neutral": "Juger en course",
     "let_go": "Laisser faire les autres",
     "reacts": "Réagit si l'échappée menace le classement de {name}.",
-    "reactsNoLeader": "Réagit si l'échappée menace ton classement."
+    "reactsNoLeader": "Réagit si l'échappée menace ton classement.",
+    "reactsOneDay": "L'équipe décide quand chasser pour la victoire.",
+    "mountainChase": "Tes équipiers roulent en tête et reprennent du temps à l'échappée. Cela leur coûte de l'énergie, demain aussi.",
+    "mountainNeutral": "L'équipe décide quand chasser, pour le classement de {name} et pour l'étape.",
+    "mountainNeutralNoLeader": "L'équipe décide quand chasser, pour ton classement et pour l'étape.",
+    "mountainLetGo": "L'équipe ne chasse jamais. Tes équipiers gardent leur énergie pour {name}."
   },
   "plan": {
     "gc": "Tout le monde roule pour ton leader au général et le tient à l'abri des ennuis.",
@@ -24,7 +29,21 @@
     "sprint": "L'équipe le garde pour l'arrivée, avec un train dans les 10 derniers km.",
     "break": "Deux coureurs tentent l'échappée. Les autres roulent tranquillement.",
     "save": "Tout le monde rentre. Fatigue la plus basse ce soir.",
-    "lockedConflict": "Déverrouille {name} pour utiliser ce plan. Il change son rôle."
+    "lockedConflict": "Déverrouille {name} pour utiliser ce plan. Il change son rôle.",
+    "needCaptain": "Ce plan a besoin d'un leader.",
+    "pickCaptain": "Choisir un leader",
+    "needSprinter": "Choisis pour qui l'équipe sprinte.",
+    "pickSprinter": "Choisir un sprinteur",
+    "gcPickTitle": "Pour qui roule l'équipe à l'étape {number} ?",
+    "gcPickTitleOneDay": "Pour qui roule l'équipe ?",
+    "gcPickNote": "Il devient leader à l'étape {number}. Il garde son rôle aux autres étapes.",
+    "gcPickNoteOneDay": "Il devient leader.",
+    "gcPickSprinter": "Si tu choisis un autre coureur que ton sprinteur, le sprinteur devient équipier à l'étape {number}.",
+    "gcPickSprinterOneDay": "Si tu choisis un autre coureur que ton sprinteur, le sprinteur devient équipier.",
+    "sprintPickTitle": "Pour qui sprinte l'équipe à l'étape {number} ?",
+    "sprintPickTitleOneDay": "Pour qui sprinte l'équipe ?",
+    "sprintPickNote": "Il devient Sprinteur à l'étape {number}. Il garde son rôle aux autres étapes.",
+    "sprintPickNoteOneDay": "Il devient Sprinteur."
   },
   "col": {
     "rider": "Coureur",
@@ -55,16 +74,27 @@
     "toClimbUnnamed": "Jusqu'à la catégorie {category} au km {km}",
     "toLastTen": "Jusqu'aux 10 derniers km",
     "lastTen": "10 derniers km",
+    "toFinish": "Jusqu'à l'arrivée",
+    "breakNotFirst": "L'échappée ne peut être que sa première tâche.",
+    "tooManyTasks": "Il peut avoir trois tâches au maximum.",
+    "nothingAfter": "Aucune autre tâche ne peut suivre celle-ci.",
     "tryBreak": "Tenter l'échappée",
-    "sprintTrain": "Train du sprint",
+    "sprintTrain": "Train de sprint",
+    "rolePlan": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle.",
+    "rolePlanStages": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
+    "roleBreakOff": "Sa consigne d'échappée ne convient pas à ce rôle et est désactivée.",
+    "roleBreakOffStages": "Sa consigne d'échappée ne convient pas à ce rôle et est désactivée. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
+    "roleLeadoutOff": "Sa consigne de train de sprint ne convient pas à ce rôle et est désactivée.",
+    "roleLeadoutOffStages": "Sa consigne de train de sprint ne convient pas à ce rôle et est désactivée. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
     "notForRole": "Pas pour ce rôle.",
-    "noSprintCaptain": "Ton équipe n'a pas de capitaine de sprint.",
+    "noSprintCaptain": "Aucun coureur n'a le rôle Sprinteur.",
     "trainAfterBreak": "Un coureur dans l'échappée ne peut pas lancer le sprint.",
     "quickNoOpeningTask": "Le plan commence par une tâche de fin d’étape.",
     "quickInvalidPlan": "Ce choix rendrait le plan d’étape invalide.",
     "trainSelf": "C'est lui le sprinteur.",
     "noRoadOrders": "Pas de consignes de route en contre-la-montre.",
-    "followTeam": "Suivre le plan d'équipe"
+    "followTeam": "Suivre le plan d'équipe",
+    "followRole": "Suivre son rôle"
   },
   "short": {
     "stay_sheltered": "Abrité",
@@ -121,7 +151,9 @@
     "sort": "Clique sur une colonne pour trier. Un coureur verrouillé garde son plan quand tu changes le plan d'équipe."
   },
   "footer": {
-    "notSavedLine": "Si tu ne fais rien, ils courent exactement ainsi"
+    "notSavedLine": "Si tu ne fais rien, ils courent exactement ainsi",
+    "lastSavedLine": "Si tu ne fais rien, ils suivent ta tactique enregistrée",
+    "byRoleLine": "Si tu ne fais rien, ils courent selon leur rôle"
   },
   "rideInCaptainWarning": "Il lève le pied dans le final et peut perdre du temps au général.",
   "hero": {
@@ -146,28 +178,84 @@
     "unsavedNote": "Rien n'est perdu quand vous changez d'étape."
   },
   "attack7884": {
-    "title": "Attaquer dans",
-    "subtitle": "{name} · {role}",
-    "chip": "Attaquer dans {place}",
+    "label": "Attaque",
     "none": "Pas d'attaque",
+    "self": "Le coureur décide",
+    "selfNote": "Seulement en fin d'étape, quand il a les forces et une chance",
+    "stay": "Reste dans le peloton",
+    "stayNote": "Le coureur n'attaque pas de lui-même",
+    "stayToday": "Reste dans le peloton",
+    "stayOff": "\"Reste dans le peloton\" ne s'applique pas dans cette course.",
+    "fromPlace": "Attaquer depuis un endroit précis",
+    "start": "Dès le départ",
+    "startNote": "Roule à fond dès le km 0. Ne vise pas l'échappée du matin.",
+    "from": "{place}, dès le km {km}",
     "today": "Attaque dans {place}",
-    "finale": "Final",
-    "unnamed": "Cat. {category} au km {km}",
+    "unnamed": "Catégorie {category} au km {km}",
     "summit": "{name} (arrivée)",
-    "factCategory": "Cat. {category}",
     "factFoot": "pied km {km}",
-    "factClimbAfter": "{count} montée après",
-    "factClimbsAfter": "{count} montées après",
-    "factSummit": "arrivée au sommet",
-    "factValley": "vallée après",
-    "factLongValley": "longue vallée après",
-    "factFinale": "10 derniers km · dès le km {km}",
-    "rule": "Une tentative. S'il est repris, ses forces sont dépensées et le reste du plan s'applique.",
-    "ruleShort": "Une tentative. S'il est repris, ses forces sont dépensées.",
-    "choose": "Choisir {place}",
-    "chooseNone": "Choisis une montée",
-    "remove": "Retirer l'attaque",
-    "close": "Fermer",
-    "blocked": "Ne rentre pas dans l'ordre de son plan sur cette étape"
+    "rule": "Une tentative. S'il est repris, il continue avec les forces qu'il lui reste.",
+    "remove": "Retirer : {choice}",
+    "blocked": "Ne rentre pas dans l'ordre de son plan sur cette étape",
+    "moved": "Quand tu enregistres, son attaque part du pied de la montée et non plus du sommet.",
+    "gone": "Quand tu enregistres, il perd son ancienne attaque depuis le sommet d'une montée. Choisis un nouvel endroit.",
+    "movedStages": "Quand tu enregistres, son attaque part du pied de la montée et non plus du sommet. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
+    "goneStages": "Quand tu enregistres, il perd son ancienne attaque depuis le sommet d'une montée. Choisis un nouvel endroit. {count, plural, one {Étape {stages}} other {Étapes {stages}}}.",
+    "rolePlan": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle et garde son attaque.",
+    "rolePlanStages": "Son ancienne tâche ne convient pas à ce rôle. Il reçoit le plan proposé pour ce rôle et garde son attaque. {count, plural, one {Étape {stages}} other {Étapes {stages}}}."
+  },
+  "ifCaptain5574": {
+    "label": "Si le leader est lâché",
+    "follow": "Suivre le plan",
+    "own": "Faire sa propre course",
+    "today": "Sa propre course si le leader est lâché",
+    "allAlone": "Tous les équipiers font leur propre course si le leader est lâché. Le leader sera alors seul.",
+    "off": "\"Si le leader est lâché\" ne s'applique pas dans cette course.",
+    "noLeader": "L'équipe n'a ni leader ni Sprinteur sur cette étape, donc ce choix ne change rien."
+  },
+  "when7417": {
+    "button": "Choisir quand",
+    "aria": "Choisir quand : {part}, {name}",
+    "list": "Où change-t-il de tâche ?",
+    "category": "Catégorie {category}",
+    "km": "km {km}",
+    "noRoom": "La tâche entre les deux disparaîtrait."
+  },
+  "undo": {
+    "all": {
+      "team": "Tout remettre au plan",
+      "role": "Tout remettre au rôle",
+      "mixed": "Effacer tous les choix",
+      "normal": "Tout mettre en Normal"
+    },
+    "allShort": {
+      "team": "Tout au plan",
+      "role": "Tout au rôle",
+      "mixed": "Effacer les choix",
+      "normal": "Tout en Normal"
+    },
+    "done": {
+      "team": "{count, plural, one {# coureur remis au plan d'équipe} other {# coureurs remis au plan d'équipe}}",
+      "role": "{count, plural, one {# coureur remis à son rôle} other {# coureurs remis à leur rôle}}",
+      "mixed": "{count, plural, one {Choix effacé pour # coureur} other {Choix effacés pour # coureurs}}",
+      "normal": "{count, plural, one {# coureur mis en Normal} other {# coureurs mis en Normal}}"
+    },
+    "doneShort": "{count} remis",
+    "kept": "{count, plural, one {# avec ses consignes} other {# avec leurs consignes}}",
+    "keptShort": "{count, plural, one {# avec ses consignes} other {# avec leurs consignes}}",
+    "scopeMany": "{count} étapes",
+    "discardedMany": "Tactique effacée : {count} étapes",
+    "undo": "Annuler",
+    "discard": "Effacer",
+    "discardTactics": "Effacer les modifications de tactique",
+    "discarded": "{count, plural, one {Tactique effacée : étape {stages}} other {Tactique effacée : étapes {stages}}}",
+    "discardedOneDay": "Tactique effacée",
+    "again": {
+      "own": "Appuie encore pour retrouver ses propres consignes",
+      "team": "Appuie encore pour suivre le plan d'équipe",
+      "role": "Appuie encore pour courir selon son rôle",
+      "normal": "Appuie encore pour passer en Normal"
+    },
+    "scope": "{count, plural, one {Étape {stages}} other {Étapes {stages}}}"
   }
 }

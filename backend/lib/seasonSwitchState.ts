@@ -2,12 +2,11 @@
 // Kun læsning. Samme kilder og samme regler som sæsonskiftet selv
 // (expireAndRenewContracts, processSeasonStart og lønkørslen).
 import { isAcademyDriftEnabled } from "./academyDriftFlag.ts";
-import { isAuctionsCrossSeasonOn } from "./auctionSeasonChange8875.ts";
 import { isBoardTestModeActive } from "./boardTestMode.js";
 import { computeFrozenSalary } from "./contractSeed.js";
 import { isEconomyNoUpkeepEnabled } from "./economyNoUpkeepFlag.ts";
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
-import { isParkedTeam } from "./managerParking.js";
+import { isParkedTeam, staffLeavesAtSwitch } from "./managerParking.js";
 import { loadTeamRetiringRiderIds } from "./riderProgressionEngine.js";
 import { leavesBeforeWages, simulateSeasonStartCash, type SeasonStartCashInput } from "./seasonStartCash.ts";
 import { captureException } from "./sentry.js";
@@ -22,6 +21,7 @@ import { getActiveStageRaceByRider, loadRiderIdsWaitingForRelease } from "./stag
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { loadForecastStandings } from "./teamSeasonTransactions.ts";
 import { isUpkeepPerRaceDayEnabled } from "./upkeepPerRaceDayFlag.ts";
+import { isSeasonSignupEnabled } from "./seasonSignupFlag.js";
 import { isDailyWageMode, readWageDeductionMode } from "./wageDeductionConfig.js";
 
 type Client = any;
@@ -125,9 +125,9 @@ export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Cl
   const [
     [team], season, riders, loans, boards, pullouts, facilities, staff,
     activeContract, pendingContract, boardTestMode, facilitiesStage, academyDriftEnabled,
-    upkeepPerRaceDay, noUpkeep, wageMode, waitingReleaseRiderIds, noEmergencyLoan,
+    upkeepPerRaceDay, noUpkeep, wageMode, waitingReleaseRiderIds, signupEnabled,
   ] = await Promise.all([
-    rows(supabase.from("teams").select("id, division, balance, sponsor_income, parked_at, debt_breach_streak").eq("id", teamId)),
+    rows(supabase.from("teams").select("id, division, balance, sponsor_income, parked_at, is_frozen, next_season_signup_at, debt_breach_streak").eq("id", teamId)),
     // Står to sæsoner aktive midt i et skifte, gælder den nyeste (#2743).
     loadSingleActiveSeason(supabase, { select: "id, number", tag: "season-switch-state" }),
     // pagination-safe: one team's own roster, bounded by squad cap (<40)
@@ -147,7 +147,7 @@ export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Cl
     isEconomyNoUpkeepEnabled(supabase),
     readWageDeductionMode(supabase),
     loadRiderIdsWaitingForRelease(supabase),
-    isAuctionsCrossSeasonOn(supabase), // #8875: samme kontakt som skiftet uden nødlån
+    isSeasonSignupEnabled(supabase),
   ]);
   if (!team) return null;
 
@@ -168,8 +168,10 @@ export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Cl
   });
 
   return {
-    team, season: season ?? null, currentSeasonNumber, riders, loans, loanConfigs, boards, facilities, staff, standings, standing,
-    activeContract, pendingContract, defaultContract, boardTestMode, academyDriftEnabled, upkeepPerRaceDay, noUpkeep, noEmergencyLoan,
+    team, season: season ?? null, currentSeasonNumber, riders, loans, loanConfigs, boards, facilities,
+    // #7136: de er opsagt, før lønnen trækkes.
+    staff: staffLeavesAtSwitch(team, { signupEnabled }) ? [] : staff, standings, standing,
+    activeContract, pendingContract, defaultContract, boardTestMode, academyDriftEnabled, upkeepPerRaceDay, noUpkeep,
     retiringRiderIds, waitingReleaseRiderIds, stillRacingRiderIds: new Set(racing.keys()),
     facilitiesEnabled: evaluateFlagStage(facilitiesStage),
     dailyWages: isDailyWageMode(wageMode),

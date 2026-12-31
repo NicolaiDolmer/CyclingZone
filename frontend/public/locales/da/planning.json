@@ -4,7 +4,9 @@
     "season": "Sæson {number}",
     "needSquad": "{count, plural, one {# løb mangler en trup de næste 8 dage} other {# løb mangler en trup de næste 8 dage}}",
     "allReady": "Alle løb de næste 8 dage har en fuld trup",
+    "noRaces": "Ingen løb de næste 8 dage",
     "needSquadShort": "{count, plural, one {# løb mangler en trup} other {# løb mangler en trup}}",
+    "needSquadSeason": "{count, plural, one {# løb i sæsonen mangler en trup} other {# løb i sæsonen mangler en trup}}",
     "nextDeadline": "næste frist {when}"
   },
   "mode": {
@@ -39,8 +41,13 @@
     "raceList": "Løbsliste"
   },
   "monthCalendar": "Månedskalender",
+  "today": {
+    "title": "I dag · {count, plural, one {# løb} other {# løb}}",
+    "pick": "Vælg ryttere",
+    "allReady": "Alle trupper er klar"
+  },
   "weekBoard": {
-    "title": "Ugeoversigt",
+    "title": "Uge\u00adoversigt",
     "prev": "Forrige uge",
     "next": "Næste uge",
     "week": "Uge {week}",
@@ -72,12 +79,21 @@
   "status": {
     "ready": "Klar",
     "missing": "{count, plural, one {# mangler} other {# mangler}}",
+    "injured": "{count, plural, one {# skadet} other {# skadede}}",
     "locked": "Låst",
     "withdrawn": "Afmeldt",
     "busy": "I {race}",
     "busyTitle": "Udtaget til {race}, som deler løbsdage",
+    "moves": "Flyttes fra {race}",
+    "busyShort": "Kører",
+    "movesShort": "Flyttes fra",
+    "movesTitle": "Assistenten har udtaget rytteren til {race}. Vælg rytteren her, og gem for at flytte.",
     "overAge": "For gammel",
-    "trainNow": "Trænet i dag"
+    "trainNow": "Trænet i dag",
+    "peakHere": "Topper her",
+    "dipHere": "Formhul her",
+    "dipTitle": "Formhul efter en formtop",
+    "dipTitlePoints": "Formhul efter en formtop ({points} form)"
   },
   "race": {
     "unsaved": "Ikke gemt",
@@ -86,6 +102,7 @@
     "copyFrom": "Kopiér trup fra…",
     "suggest": "Foreslå trup",
     "discard": "Kassér ændringer",
+    "discardSquad": "Kassér trup",
     "save": "Gem trup",
     "saved": "Truppen er gemt.",
     "suggested": "Forslag til trup. Gennemgå den og gem, når du er tilfreds.",
@@ -104,6 +121,7 @@
     "riders": "{count, plural, one {# rytter} other {# ryttere}}"
   },
   "squad": {
+    "sprinterLeads": "Sprinteren er holdets leder. Du behøver ingen kaptajn.",
     "pick": "Vælg",
     "rider": "Rytter",
     "status": "Status",
@@ -146,25 +164,25 @@
     },
     "helpAria": "Hvad betyder {column}?",
     "help": {
-      "status": "Hvorfor en rytter ikke kan udtages lige nu: skadet, for gammel, i et andet løb på de samme dage eller låst af Træn nu.",
+      "status": "Hvorfor en rytter ikke kan udtages lige nu: skadet, for gammel, i et andet løb på de samme dage eller låst af Træn nu. Her står også, om rytteren topper eller er i formhul i løbet.",
       "role": "Rytterens opgave i løbet. Kun udtagne ryttere har en rolle.",
       "type": "Rytterens naturlige type.",
       "rating": "Rytterens rating i hans bedste rolle lige nu.",
-      "form": "Formen i dag. En dato under den viser, hvornår hans næste formtop er.",
+      "form": "Formen i dag, ikke en prognose. En dato under den viser, hvornår hans næste formtop er.",
       "fatigue": "Hvor træt rytteren er. Højere er mere træt.",
       "load": "Hvor hårdt løbet ventes at blive ved normal indsats: let, mellem eller hård.",
-      "routeMatch": "Hvor godt rytteren passer til ruten. I et etapeløb kan du vælge hele løbet eller én etape."
+      "routeMatch": "Hvor godt rytteren passer til ruten. I et etapeløb kan du vælge hele løbet eller én etape. For hele løbet er tallet gennemsnittet af etaperne. En streg betyder ukendt."
     },
     "seasonLoad": "{days, plural, one {# løbsdag} other {# løbsdage}}"
   },
   "role": {
     "captain": "Kaptajn",
     "co_captain": "Delt kaptajn",
-    "sprint_captain": "Spurtkaptajn",
+    "sprint_captain": "Sprinter",
     "hunter": "Udbrudsjæger",
     "free_role": "Fri rolle",
     "luxury_helper": "Luksushjælper",
-    "rider": "Kun rytter"
+    "rider": "Hjælper"
   },
   "profile": {
     "title": "Ruteprofil",
@@ -187,7 +205,8 @@
     "stay": "Bliv her",
     "discard": "Kassér",
     "saveAndOpen": "Gem og åbn",
-    "saveAndClose": "Gem og luk"
+    "saveAndClose": "Gem og luk",
+    "tooMany": "{picked} valgt, plads til {max}. {count, plural, one {Fjern # rytter} other {Fjern # ryttere}}, så kan du gemme."
   },
   "bulk": {
     "menu": "Handlinger",
@@ -224,9 +243,10 @@
       "save": "Gem",
       "mark": "Kladde",
       "open": {
-        "auto": "Assistentens trup til dette løb ligger i kladden. Truppen herunder er den gemte, indtil du gemmer.",
-        "clear": "Udtagelsen til dette løb er fjernet i kladden. Truppen herunder er den gemte, indtil du gemmer.",
-        "withdraw": "Løbet er afmeldt i kladden. Intet ændres, før du gemmer."
+        "auto": "Assistentens trup til dette løb er en kladde. Intet ændres, før du gemmer.",
+        "clear": "Udtagelsen til dette løb er fjernet i kladden. Intet ændres, før du gemmer.",
+        "withdraw": "Løbet er afmeldt i kladden. Intet ændres, før du gemmer.",
+        "own": "Løbet ligger også i kladden. Herunder står dine egne ændringer, som ikke er gemt."
       },
       "error": "Intet blev gemt. {error}",
       "errorIn": "Intet blev gemt på grund af {race}: {error}",
@@ -242,7 +262,6 @@
     "retry": "Prøv igen"
   },
   "notOpen": {
-    "title": "Åbn planlægningssiden",
     "description": "Løbsplanlægningen åbner, når sæsonen er startet.",
     "action": "Tilbage til planlægning"
   },
@@ -299,7 +318,9 @@
       "outside": "Ikke udtaget · {count}"
     },
     "notPicked": "{name} har formtop til {race}, men er ikke udtaget. Uden løbet går formtoppen til spilde.",
-    "pickForRace": "Udtag til løbet"
+    "pickForRace": "Udtag til løbet",
+    "dipRisk": "Risiko for formhul",
+    "locksNow": "Låser med det samme"
   },
   "sheet": {
     "prev": "Forrige løb",
@@ -309,7 +330,12 @@
   },
   "seasonMatrix": {
     "legendLabel": "Cellerne:",
-    "legendEmpty": "Ikke udtaget. Tryk for at udtage"
+    "legendEmpty": "Ikke udtaget. Tryk for at udtage",
+    "noProblems": {
+      "title": "Ingen ryttere at vise.",
+      "description": "“Kun problemer” viser ryttere, der er udtaget til to løb på samme dage, og trupper, der er for store.",
+      "showAll": "Vis alle ryttere"
+    }
   },
   "climbList": {
     "title": "Stigningerne",

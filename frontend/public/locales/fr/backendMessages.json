@@ -122,29 +122,17 @@
       "title": "Emprunt créé",
       "message": "Tu as souscrit un emprunt à long terme de {principal} CZ$. Frais : {fee} CZ$. Remboursement total : {totalOwed} CZ$."
     },
-    "emergencyLoan": {
-      "title": "Emprunt d'urgence ouvert",
-      "message": "Ton équipe n'a pas pu couvrir les salaires. Un emprunt d'urgence de {amount} CZ$ a été ouvert automatiquement avec {feeRate} % de frais et {interestRate} % d'intérêts. Dette totale : {totalOwed} CZ$."
-    },
-    "emergencyLoanBreach": {
-      "title": "Plafond de dette dépassé",
-      "message": "Ton emprunt d'urgence porte la dette de l'équipe {breachAmount} CZ$ au-dessus du plafond de la division de {ceiling} CZ$. Tu peux continuer à fonctionner, mais tu DOIS réduire tes coûts (vendre des coureurs, abandonner des contrats de stars) avant la fin de la saison prochaine pour éviter une spirale de dette."
-    },
-    "emergencyLoanEscalation": {
-      "title": "La direction gèle les transferts",
-      "message": "Ton équipe a eu besoin d'un emprunt d'urgence {streak} saisons de suite. La direction gèle les transferts jusqu'à ce que tes finances se stabilisent."
-    },
     "debtCeilingFreeze": {
-      "title": "Transferts gelés : dette au-dessus du plafond",
-      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$. La direction gèle les transferts tant que tu n'es pas repassé sous le plafond. Rembourse ta dette ou vends des coureurs avant la saison prochaine, sinon la direction forcera une vente."
+      "title": "Ta dette dépasse le plafond",
+      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$. Tu ne peux pas contracter de nouvel emprunt tant que tu n'es pas repassé sous le plafond lors d'un changement de saison. Tu peux toujours acheter des coureurs avec l'argent que tu as et vendre des coureurs aux enchères ou sur la liste des transferts. Si tu es toujours au-dessus du plafond au prochain changement de saison, la direction vendra des coureurs pour toi."
     },
     "debtCeilingFinalWarning": {
       "title": "Une saison avant une vente forcée",
-      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$, et les transferts sont déjà gelés. Si tu es toujours au-dessus du plafond au prochain changement de saison, la direction vendra tes coureurs les plus précieux pour combler l'écart. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
+      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$. Si tu es toujours au-dessus du plafond au prochain changement de saison, la direction vendra tes coureurs les plus précieux pour combler l'écart. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
     },
     "debtCeilingForcedSale": {
       "title": "La direction a forcé une vente",
-      "message": "Ta dette de {debt} CZ$ est restée au-dessus du plafond de ta division de {ceiling} CZ$ pendant {streak} saisons de suite, la direction a donc vendu {riders} pour {proceeds} CZ$ et a versé l'argent directement sur tes emprunts. Ta dette est maintenant de {remainingDebt} CZ$ et les transferts restent gelés tant que tu n'es pas repassé sous le plafond. Si tu es toujours au-dessus au prochain changement de saison, la direction revendra. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
+      "message": "Ta dette de {debt} CZ$ est restée au-dessus du plafond de ta division de {ceiling} CZ$ pendant {streak} saisons de suite, la direction a donc vendu {riders} pour {proceeds} CZ$ et a versé l'argent directement sur tes emprunts. Ta dette est maintenant de {remainingDebt} CZ$. Tu ne peux pas contracter de nouvel emprunt tant que tu n'es pas repassé sous le plafond lors d'un changement de saison. Si tu es toujours au-dessus au prochain changement de saison, la direction revendra. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
     },
     "loanPaidOff": {
       "title": "Emprunt remboursé",
@@ -152,16 +140,16 @@
     },
     "boardPlanExpired": {
       "title": "Plan de la direction expiré",
-      "message": "{headline}. {summary} Satisfaction : {satisfaction} %. Négocie un nouveau plan avec la direction."
+      "message": "Satisfaction : {satisfaction} %. Négocie un nouveau plan avec la direction."
     },
     "boardMidReview": {
       "title": "Bilan à mi-plan",
-      "message": "Bilan à mi-plan : {midMsg} {summary} Satisfaction : {satisfaction} %."
+      "message": "Bilan à mi-plan : {midMsg} Satisfaction : {satisfaction} %."
     },
     "boardSeasonReport": {
       "title": "Rapport de saison",
-      "messageGain": "Saison {seasonsCompleted}/{planDuration} de ton {planLabel} terminée. {summary} Satisfaction : {satisfaction} % (+{delta}).",
-      "messageLoss": "Saison {seasonsCompleted}/{planDuration} de ton {planLabel} terminée. {summary} Satisfaction : {satisfaction} % ({delta})."
+      "messageGain": "Saison {seasonsCompleted}/{planDuration} de ton {planLabel} terminée. Satisfaction : {satisfaction} % (+{delta}).",
+      "messageLoss": "Saison {seasonsCompleted}/{planDuration} de ton {planLabel} terminée. Satisfaction : {satisfaction} % ({delta})."
     },
     "boardMidMessage": {
       "good": "La direction est satisfaite de ta progression.",
@@ -170,8 +158,20 @@
     },
     "boardChairmanReplaced": {
       "title": "La direction a choisi un nouveau président",
-      "message": "Après deux saisons de plan décevantes, la direction a remplacé le président. {chairmanLabel} prend la suite. Attends-toi à un nouveau ton dans les prochaines négociations.",
-      "messageWithName": "Après deux saisons de plan décevantes, la direction a remplacé le président. {chairmanName}, le nouveau {chairmanLabel} du club, prend la suite. Attends-toi à un nouveau ton dans les prochaines négociations."
+      "message": "Après deux saisons de plan décevantes, la direction a remplacé le président. Attends-toi à un nouveau ton dans les prochaines négociations.",
+      "messageWithName": "Après deux saisons de plan décevantes, la direction a remplacé le président. {chairmanName} prend la suite. Attends-toi à un nouveau ton dans les prochaines négociations.",
+      "messageWithRole": "Après deux saisons de plan décevantes, la direction a remplacé le président. {chairmanName} ({chairmanLabel}) prend la suite. Attends-toi à un nouveau ton dans les prochaines négociations."
+    },
+    "boardArchetype": {
+      "sponsoraten": "Le Directeur des sponsors",
+      "traditionalisten": "Le Traditionaliste",
+      "talentspejderen": "Le Recruteur de talents",
+      "resultatjaegeren": "Le Chasseur de résultats",
+      "pragmatikeren": "Le Pragmatique",
+      "ungdomsidealisten": "L'Idéaliste de la jeunesse",
+      "nationalist_purist": "Le Puriste national",
+      "klassiker_purist": "Le Puriste des classiques",
+      "gc_elsker": "Le Romantique du général"
     },
     "boardForcedListing": {
       "title": "La direction exige une vente",
@@ -390,7 +390,7 @@
     },
     "boardMandateOpened": {
       "title": "La direction a convoqué l'assemblée annuelle",
-      "message": "Ta direction a proposé le plan de la direction pour la saison prochaine. Prends le temps qu'il te faut. Tu recevras un rappel avant que la direction signe d'elle-même.",
+      "message": "Ta direction a proposé un nouveau plan de la direction. Prends le temps qu'il te faut. Tu recevras un rappel avant que la direction signe d'elle-même.",
       "messageWithChairman": "{chairman} a proposé ton plan de la direction pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même.",
       "messageNoChairman": "Ta direction a proposé ton plan de la direction pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même."
     },
@@ -513,7 +513,9 @@
       "completed": {
         "title": "Transfert terminé !",
         "message": "{riderName} change d'équipe pour {price} CZ$",
-        "messageDeferred": "{riderName} a été transféré pour {price} CZ$. Il change d'équipe une fois sa course par étapes en cours terminée."
+        "messageDeferred": "{riderName} a été transféré pour {price} CZ$. Il change d'équipe une fois sa course par étapes en cours terminée.",
+        "messageBuyer": "{riderName} est maintenant dans ton équipe senior pour {price} CZ$",
+        "messageBuyerDeferred": "{riderName} est acheté pour {price} CZ$. Il rejoint ton équipe senior une fois sa course par étapes en cours terminée."
       },
       "issue": {
         "title": "Transfert annulé",
@@ -556,7 +558,7 @@
       },
       "swapCompleted": {
         "title": "Échange terminé !",
-        "message": "{offeredName} <-> {requestedName} ont maintenant changé d'équipe",
+        "message": "{offeredName} <-> {requestedName} ont maintenant changé d'équipe. Les deux sont dans leur nouvelle équipe senior",
         "messageDeferred": "{offeredName} <-> {requestedName} échangés. Les coureurs changent d'équipe une fois leur course par étapes en cours terminée."
       },
       "swapCancelledStale": {
@@ -662,8 +664,8 @@
     },
     "auction": {
       "wonTitle": "Tu as remporté l'enchère",
-      "wonMessage": "{rider} est maintenant dans ton équipe pour {price} CZ$",
-      "wonMessageDeferred": "{rider} est acheté pour {price} CZ$. Il rejoint ton équipe une fois sa course par étapes en cours terminée.",
+      "wonMessage": "{rider} est maintenant dans ton équipe senior pour {price} CZ$",
+      "wonMessageDeferred": "{rider} est acheté pour {price} CZ$. Il rejoint ton équipe senior une fois sa course par étapes en cours terminée.",
       "wonMessageJunior": "{rider} est maintenant dans ton équipe junior pour {price} CZ$",
       "wonMessageU23": "{rider} est maintenant dans ton équipe U23 pour {price} CZ$",
       "wonMessageDeferredJunior": "{rider} est acheté pour {price} CZ$. Il rejoint ton équipe junior une fois sa course par étapes en cours terminée.",
@@ -743,7 +745,10 @@
     },
     "riderArrived": {
       "title": "Le coureur est arrivé",
-      "message": "{riderName} a rejoint ton équipe. {reason, select, tourFinished {{raceName} est terminée.} tourFinishedUnnamed {Sa course par étapes est terminée.} dealCompleted {Son accord est maintenant finalisé.} other {}}"
+      "message": "{riderName} a rejoint ton équipe. {reason, select, tourFinished {{raceName} est terminée.} tourFinishedUnnamed {Sa course par étapes est terminée.} dealCompleted {Son accord est maintenant finalisé.} other {}}",
+      "messageSenior": "{riderName} est maintenant dans ton équipe senior. {reason, select, tourFinished {{raceName} est terminée.} tourFinishedUnnamed {Sa course par étapes est terminée.} dealCompleted {Son accord est maintenant finalisé.} other {}}",
+      "messageU23": "{riderName} est maintenant dans ton équipe U23. {reason, select, tourFinished {{raceName} est terminée.} tourFinishedUnnamed {Sa course par étapes est terminée.} dealCompleted {Son accord est maintenant finalisé.} other {}}",
+      "messageJunior": "{riderName} est maintenant dans ton équipe junior. {reason, select, tourFinished {{raceName} est terminée.} tourFinishedUnnamed {Sa course par étapes est terminée.} dealCompleted {Son accord est maintenant finalisé.} other {}}"
     },
     "riderReleasePending": {
       "title": "Libération demandée",
@@ -802,6 +807,14 @@
       "plannedTitle": "Une idée de joueur est prévue",
       "liveTitle": "Une idée de joueur est disponible",
       "archivedTitle": "Ton idée a été archivée"
+    },
+    "youthSeat": {
+      "title": {
+        "junior": "Tu es dans le groupe {group} juniors",
+        "u23": "Tu es dans le groupe {group} U23"
+      },
+      "message": "La prochaine course de ton groupe est {race}, {raceDate}.",
+      "messageNoRace": "Il n'y a plus de courses dans ton groupe cette saison."
     }
   },
   "error": {
@@ -812,8 +825,7 @@
     "debtCapReached": "Plafond de dette de {ceiling} CZ$ atteint pour cette division",
     "loanMarketPaused": "Le marché est en pause, tu ne peux donc pas prendre de prêt pour l'instant.",
     "loanTeamFrozen": "Ton équipe est gelée, tu ne peux donc pas prendre de nouveau prêt pour l'instant.",
-    "loanTeamFrozenDebt": "Ton équipe a été gelée lors d'un changement de saison car sa dette, sans compter les intérêts de prêt comptabilisés à ce changement, dépassait le plafond de la division. Le gel est levé lors d'un changement de saison où ta dette, comptée de la même façon, est au plafond ou en dessous, et où ton solde n'a pas manqué d'argent pour les salaires à la fois à ce changement et au précédent.",
-    "loanTeamFrozenEmergency": "Ton équipe a été gelée car son solde a manqué d'argent pour les salaires lors de deux changements de saison de suite. Le gel est levé lors d'un changement de saison où ta dette, sans compter les intérêts de prêt comptabilisés à ce changement, est au plafond de la division ou en dessous, et où ton solde n'a pas manqué d'argent pour les salaires à la fois à ce changement et au précédent. Un changement avec salaire quotidien ou sans salaires à payer compte comme un changement sans manque.",
+    "loanTeamFrozenDebt": "Ton équipe ne peut pas prendre de nouveau prêt, car sa dette dépassait le plafond de la division au changement de saison. Tu peux toujours acheter et vendre des coureurs. Les prêts rouvrent lors d'un changement de saison quand ta dette est au plafond ou en dessous. Les intérêts de prêt comptabilisés au changement ne comptent pas.",
     "loanGateRaceDaysOnly": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici.",
     "loanGateAccountAgeOnly": "Les nouvelles équipes doivent avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Ton équipe a actuellement {accountAgeDays} jour(s).",
     "loanGateEither": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course ou avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici, et ton équipe a {accountAgeDays} jour(s)."
@@ -822,7 +834,6 @@
     "layer": {
       "salaryCap": "Plafond salarial",
       "signingRestriction": "Restriction de signature",
-      "forcedListing": "Mise en vente forcée",
       "sponsorPullout": "Retrait du sponsor",
       "bonusOffer": "Offre de prime"
     },

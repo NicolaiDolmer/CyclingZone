@@ -145,13 +145,13 @@ Hvis valgfri CodeRabbit CLI-review bruges, kan det fx køres med `coderabbit rev
 
 ## Backend-tests: fordeling efter målt køretid ([#6864](https://github.com/NicolaiDolmer/CyclingZone/issues/6864))
 
-Det påkrævede check `backend-tests` er et samle-job over tre dele (`backend-test-shard 1/3`..`3/3`). Filerne fordeles ikke efter antal, men efter en committet tidsliste:
+Det påkrævede check `backend-tests` er et samle-job over syv dele (`backend-test-shard 1/7`..`7/7`). Filerne fordeles ikke efter antal, men efter en committet tidsliste:
 
 - **Tidslisten** er `scripts/ci/backend-test-durations.json` (ms pr. testfil, `defaultMs` til filer uden post, `overheadMs` for de ekstra CI-trin pr. del, `parallelism` = hvor mange filer node:test kører ad gangen, når tiderne er rå CI-målinger). Fordelingen er en simpel, deterministisk greedy i `scripts/ci/backend-test-assign.mjs`: tungeste fil først til den letteste del (node:test sorterer selv filerne i en del efter navn, så rækkefølgen inden for en del styres ikke).
-- **Nye og ukendte filer** får `defaultMs` (gennemsnittet) og falder aldrig ud: alle tre dele udregner den samme fordeling af hele listen af testfiler.
+- **Nye og ukendte filer** får `defaultMs` (gennemsnittet) og falder aldrig ud: alle dele udregner den samme fordeling af hele listen af testfiler.
 - **Beviset** står på hver kørsel: `backend-tests` er rødt, hvis en testfil mangler, kører to gange, kører i en anden del end tidslisten tildeler den, eller hvis en del-log mangler. Job-summary viser forventet og målt filtid pr. del.
-- **Fornyelse:** hent artefakterne `backend-test-files-*` fra en grøn main-kørsel (de bærer nu filtiden) og kør `node scripts/ci/backend-test-shards.mjs durations --logs-dir <mappe> --write`. Gør det, når job-summary viser, at en del afviger tydeligt fra de to andre, eller når mange nye testfiler er kommet til. En forældet liste er aldrig farlig, kun mindre balanceret.
-- **Lokalt:** `npm test` kører hele suiten som før; `npm test -- --backend-shard=2/3` kører kun del 2 (samme fordeling som CI).
+- **Fornyelse:** hent artefakterne `backend-test-files-*` fra en grøn main-kørsel (de bærer nu filtiden) og kør `node scripts/ci/backend-test-shards.mjs durations --logs-dir <mappe> --write`. Gør det, når job-summary viser, at en del afviger tydeligt fra de andre, eller når mange nye testfiler er kommet til. En forældet liste er aldrig farlig, kun mindre balanceret.
+- **Lokalt:** `npm test` kører hele suiten som før; `npm test -- --backend-shard=2/7` kører kun del 2 (samme fordeling som CI).
 
 ---
 
@@ -171,21 +171,23 @@ _Flyttet hertil fra `AGENTS.md` regel 9 den 2026-09-17 per [#5331](https://githu
 **SQL/migrations-mandat (ejer 18/7, [#2642](https://github.com/NicolaiDolmer/CyclingZone/issues/2642)) — afløser "ejer applier"-reglen:** Claude kører selv SQL/migrationer mod prod (`apply_migration`/`execute_sql`) under disse rammer:
 
 - **Rækkefølge:** migration committes i PR → PR merges → apply. Aldrig apply af u-merget SQL (eneste undtagelse: additiv/idempotent fil hvor featuren ellers er brudt live — dokumentér i issue/PR).
+- **Tidsgrænse på alle opslag (ejer-ja 31/12):** `execute_sql` skal begynde med `set local statement_timeout='10s';` (højst 15s). `scripts/hooks/guard-prod-sql-timeout.mjs` afviser resten. Kør `EXPLAIN` først på store tabeller, og afgræns til én sæson.
 - **Idempotens:** alle filer følger `IF NOT EXISTS`/`DROP POLICY IF EXISTS`-mønstret (håndhævet af migration-idempotency-CI).
 - **Post-apply-verifikation:** read-only-tjek (`information_schema`/`pg_*`) + notér resultatet i issue- eller PR-kommentar. ⚠️ Skaber migrationen en NY tabel/kolonne der tilgås via supabase-js/PostgREST: kør OGSÅ `NOTIFY pgrst, 'reload schema';` — API'ets schema-cache genindlæser IKKE selv efter MCP-apply (bidt 19/7: drip-boot fandt ikke `academy_intake_ticks` trods verificeret CREATE; auto-migrate/psql-stien har samme hul).
 - **Destruktive klasser er FORTSAT ejer-gated pr. tilfælde:** `DROP TABLE`/kolonne, masse-DELETE/UPDATE af spillerdata, RLS-lempelser — jf. "ejer ser live-tilstand før atombomber".
-- **Mekanik:** filer i `database/2026-*.sql` (top-niveau) auto-applies desuden af `auto-migrate.yml` ved push til main (~3 min delay). MCP-apply bruges til at fremrykke/verificere en merged migration samt til one-off data-SQL under rammerne ovenfor — begge veje er idempotente via `schema_migrations`-tracking hhv. filkonventionen. ⚠️ **"Forberedt-men-ikke-kørt" SQL må derfor ALDRIG committes som `database/2026-*.sql`** — den KØRER ved merge uanset kommentarer i filen (bidt 18/7: backfill-2623 auto-applied trods "IKKE KØRT"-header). Udkast/forslag til ejer-review → `database/proposals/` (uden for auto-migrate-globben). **Anvender du en fil derfra i hånden, SKAL den flyttes til top-niveau bagefter** — ellers er den ikke længere til at skelne fra et uanvendt udkast (kostede #3765). Håndhæves hver 6. time af `scripts/proposals-reconcile.mjs`.
+- **Mekanik:** filer i `database/YYYY-*.sql` (top-niveau) auto-applies desuden af `auto-migrate.yml` ved push til main (~3 min delay). MCP-apply bruges til at fremrykke/verificere en merged migration samt til one-off data-SQL under rammerne ovenfor — begge veje er idempotente via `schema_migrations`-tracking hhv. filkonventionen. ⚠️ **"Forberedt-men-ikke-kørt" SQL må derfor ALDRIG committes som `database/YYYY-*.sql`** — den KØRER ved merge uanset kommentarer i filen (bidt 18/7: backfill-2623 auto-applied trods "IKKE KØRT"-header). Udkast/forslag til ejer-review → `database/proposals/` (uden for auto-migrate-globben). **Anvender du en fil derfra i hånden, SKAL den flyttes til top-niveau bagefter** — ellers er den ikke længere til at skelne fra et uanvendt udkast (kostede #3765). Håndhæves hver 6. time af `scripts/proposals-reconcile.mjs`.
 - **Backup-forudsætning:** Supabase-org er på Pro-plan (daglige automatiske backups) — verificeret 2026-07-18. PITR-add-on-status kan ikke aflæses via MCP; ejer bekræfter i dashboard.
 
 ---
 
 ## Private indstillinger (`private_config`, [#7390](https://github.com/NicolaiDolmer/CyclingZone/issues/7390))
 
-**`app_config` er LÆSBAR for alle indloggede** (policy `app_config_select_authenticated`): flag og stadier hører til dér, aldrig balance-tal. Private motor- og træningstal (kurve B's params, drift-rapportens grænser) ligger i `private_config`: RLS uden policies, kun `service_role`, og hver ændring logges med gammel og ny værdi i `private_config_history` (trigger).
+**`app_config` er LÆSBAR for alle indloggede** (policy `app_config_select_authenticated`): flag og stadier hører til dér, aldrig balance-tal. Private motor- og træningstal (kurve B's params, drift-rapportens grænser) ligger i `private_config`: RLS uden policies, kun `service_role`, og hver ændring logges med gammel og ny værdi i `private_config_history` (trigger). Rækker, hvis nøgle begynder med `rider_cohort_`, er låse for et kuld ryttere (#9835) og ikke indstillinger: de har ingen parser og må ikke slettes.
 
 - **Nøgler + skema:** registret i `backend/lib/privateConfig.ts` (`PRIVATE_CONFIG_KEYS`). En ny nøgle = en parser dér + test. Læs med `readPrivateConfig(supabase, key, { strict })` (60 s cache; ugyldig = null + advarsel, `strict` kaster).
 - **Sæt en værdi, kun på ejerens ordrette go:** læg JSON-filen uden for repoet (`balance-internals/`, gitignoreret), kør fra `backend/` `infisical run --env=prod -- node scripts/ops/setPrivateConfig.mjs --key <nøgle> --file <fil> --dry-run`, vis ejeren hash + felterne der ændres, og kør igen uden `--dry-run` efter "kør". Scriptet validerer, skriver med service-rollen, læser tilbage og bekræfter hashen. Værdierne skrives aldrig i chat, issues, PR'er eller logs.
 - **Talentmærker (#7879):** læser `talent_marks_params` (andele, vinduer, vægt; form i `backend/lib/talentMarksParams.js`). Mangler rækken eller er den ugyldig, beregnes der ingen mærker, og loggen advarer uden at nævne tallene. Værdierne sættes af dirigenten efter merge, aldrig i repoet.
+- **Nye ungdomskuld (#8521):** læser `potential_p_params` (fordelingen af potentiale), og kun når kontakten `development_xp_model` også er tændt. Virker inden for 60 sekunder, når rækken er skrevet. Slettes rækken, trækkes nye kuld igen med den gamle fordeling; ryttere, der allerede er skabt, ændres ikke. Er rækken ugyldig, eller fejler læsningen, stopper hentningen, før noget er skrevet, og den kan prøves igen.
 - **Kurve B:** læser KUN `development_curve_b_params` (#7390). Railway-reserven `DEVELOPMENT_CURVE_B_PARAMS` er fjernet fra koden; variablen kan slettes i Railway (ejer). Mangler rækken eller er den ugyldig: dagens model + advarsel i loggen.
 
 ---

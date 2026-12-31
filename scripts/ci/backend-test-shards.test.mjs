@@ -101,6 +101,7 @@ const logs = (entries) => new Map(entries.map(([i, lines]) => [i, lines.join("\n
 
 test("verify: groen naar hver fil koerte i praecis een del, og tallene summerer til hele listen", () => {
   const result = verifyShardLogs({
+    total: 3,
     discovered: DISCOVERED,
     logs: logs([
       [1, ["seen\tlib/economyEngine.test.js", "ran\tlib/a.test.js", "seen\tlib/a.test.js", "ran\tx.test.mjs"]],
@@ -111,11 +112,12 @@ test("verify: groen naar hver fil koerte i praecis een del, og tallene summerer 
   assert.equal(result.ok, true, result.errors.join("; "));
   assert.deepEqual([...result.perShard.entries()], [[1, 3], [2, 1], [3, 1]]);
   assert.equal(result.covered, DISCOVERED.length);
-  assert.match(formatVerifySummary(result), /\| \*\*Sum\*\* \| \*\*5\*\* \|/u);
+  assert.match(formatVerifySummary(result, 3), /\| \*\*Sum\*\* \| \*\*5\*\* \|/u);
 });
 
 test("verify: roed naar en fil ikke koerte i nogen del", () => {
   const result = verifyShardLogs({
+    total: 3,
     discovered: DISCOVERED,
     logs: logs([
       [1, ["seen\tlib/economyEngine.test.js", "ran\tlib/a.test.js", "ran\tx.test.mjs"]],
@@ -129,6 +131,7 @@ test("verify: roed naar en fil ikke koerte i nogen del", () => {
 
 test("verify: roed naar en fil koerte i to dele", () => {
   const result = verifyShardLogs({
+    total: 3,
     discovered: DISCOVERED,
     logs: logs([
       [1, ["seen\tlib/economyEngine.test.js", "ran\tlib/a.test.js", "ran\tx.test.mjs"]],
@@ -143,12 +146,13 @@ test("verify: roed naar en fil koerte i to dele", () => {
 
 test("verify: roed naar en del-log mangler helt", () => {
   const result = verifyShardLogs({
+    total: 3,
     discovered: ["lib/a.test.js"],
     logs: logs([[1, ["ran\tlib/a.test.js"]], [2, []]]),
   });
   assert.equal(result.ok, false);
-  assert.ok(result.errors.some((e) => e.includes(`del 3/${SHARD_TOTAL}: log mangler`)));
-  assert.match(formatVerifySummary(result), /log mangler/u);
+  assert.ok(result.errors.some((e) => e.includes("del 3/3: log mangler")));
+  assert.match(formatVerifySummary(result, 3), /log mangler/u);
 });
 
 // ------------------------------------------------------------
@@ -281,6 +285,7 @@ test("rigtig scanning: de kendte laesninger uden for backend/ er fundet", () => 
   assert.ok(hit("docs/GAME_INVARIANTS.md"));
   // Kode uden for backend/, som en backend-test importerer.
   assert.ok(hit("scripts/lint-finance-types.mjs"));
+  assert.ok(hit("scripts/season-rehearsal/inner/resume.mjs"));
 });
 
 test("rigtig scanning: rene ops-filer er ikke relevante", () => {
@@ -425,6 +430,7 @@ test("verify: roed naar en fil koerte i en anden del end tidslisten tildelte den
   const expected = assignShards(discovered, times, 3); // a -> 1, b -> 2, c -> 3
   assert.deepEqual(expected, [["lib/a.test.js"], ["lib/b.test.js"], ["lib/c.test.js"]]);
   const good = verifyShardLogs({
+    total: 3,
     discovered,
     durations: times,
     logs: logs([[1, ["ran\tlib/a.test.js\t3000"]], [2, ["ran\tlib/b.test.js\t2000"]], [3, ["ran\tlib/c.test.js\t1000"]]]),
@@ -432,6 +438,7 @@ test("verify: roed naar en fil koerte i en anden del end tidslisten tildelte den
   assert.equal(good.ok, true, good.errors.join("; "));
   // Alle filer koerte praecis een gang, men b og c har byttet del (fx node:test's egen fordeling).
   const swapped = verifyShardLogs({
+    total: 3,
     discovered,
     durations: times,
     logs: logs([[1, ["ran\tlib/a.test.js"]], [2, ["ran\tlib/c.test.js"]], [3, ["ran\tlib/b.test.js"]]]),
@@ -444,17 +451,18 @@ test("verify: roed naar en fil koerte i en anden del end tidslisten tildelte den
 test("verify: mangler, dubletter og manglende log er stadig roede med tidsliste", () => {
   const discovered = ["lib/a.test.js", "lib/b.test.js", "lib/c.test.js"];
   const times = TIMES({ "lib/a.test.js": 3000, "lib/b.test.js": 2000, "lib/c.test.js": 1000 });
-  const missing = verifyShardLogs({ discovered, durations: times, logs: logs([[1, ["ran\tlib/a.test.js"]], [2, ["ran\tlib/b.test.js"]], [3, []]]) });
+  const missing = verifyShardLogs({ total: 3, discovered, durations: times, logs: logs([[1, ["ran\tlib/a.test.js"]], [2, ["ran\tlib/b.test.js"]], [3, []]]) });
   assert.equal(missing.ok, false);
   assert.deepEqual(missing.missing, ["lib/c.test.js"]);
   const dup = verifyShardLogs({
+    total: 3,
     discovered,
     durations: times,
     logs: logs([[1, ["ran\tlib/a.test.js"]], [2, ["ran\tlib/b.test.js", "ran\tlib/a.test.js"]], [3, ["ran\tlib/c.test.js"]]]),
   });
   assert.equal(dup.ok, false);
   assert.equal(dup.duplicated.length, 1);
-  const noLog = verifyShardLogs({ discovered, durations: times, logs: logs([[1, ["ran\tlib/a.test.js"]], [2, ["ran\tlib/b.test.js"]]]) });
+  const noLog = verifyShardLogs({ total: 3, discovered, durations: times, logs: logs([[1, ["ran\tlib/a.test.js"]], [2, ["ran\tlib/b.test.js"]]]) });
   assert.equal(noLog.ok, false);
   assert.ok(noLog.errors.some((e) => e.includes("log mangler")));
 });
@@ -463,13 +471,14 @@ test("verify: job-summary viser forventet og maalt filtid pr. del", () => {
   const discovered = ["lib/a.test.js", "lib/b.test.js"];
   const times = TIMES({ "lib/a.test.js": 120000, "lib/b.test.js": 60000 });
   const result = verifyShardLogs({
+    total: 3,
     discovered,
     durations: times,
     logs: logs([[1, ["ran\tlib/a.test.js\t90000"]], [2, ["ran\tlib/b.test.js\t30000"]], [3, []]]),
   });
   assert.equal(result.ok, true, result.errors.join("; "));
   assert.deepEqual([...result.measuredMs.entries()], [[1, 90000], [2, 30000], [3, 0]]);
-  const summary = formatVerifySummary(result);
+  const summary = formatVerifySummary(result, 3);
   assert.match(summary, /Forventet/u);
   assert.match(summary, /\| 1\/3 \| 2\.0 \| 1\.5 \|/u);
 });
@@ -517,15 +526,23 @@ test("run-tests.js og ci.yml er koblet til tidsfordelingen, og de paakraevede na
   assert.doesNotMatch(runner, /process\.env\.BACKEND_TEST_SHARD/u);
   assert.match(runner, /selectShardFiles/u);
   const ci = readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
-  assert.match(ci, /--backend-shard=\$\{\{ matrix\.shard \}\}\/3/u);
+  assert.match(ci, /--backend-shard=\$\{\{ matrix\.shard \}\}\/7/u);
   assert.doesNotMatch(ci, /--test-shard=/u, "node:test's egen fordeling efter antal filer maa ikke bruges ved siden af tidslisten");
   assert.match(ci, /\r?\n  backend-tests:\r?\n/u);
-  assert.match(ci, /shard: \[1, 2, 3\]/u);
-  assert.equal(SHARD_TOTAL, 3);
+  assert.match(ci, /shard: \[1, 2, 3, 4, 5, 6, 7\]/u);
+  assert.match(ci, /name: backend-test-shard \$\{\{ matrix\.shard \}\}\/7/u);
+  assert.equal(SHARD_TOTAL, 7);
   assert.match(ci, /verify --logs-dir/u);
 });
 
 test("needs-backend: en aendret tidsliste udloeser backend-testene", () => {
   assert.ok(relevanceOf("scripts/ci/backend-test-durations.json", []));
   assert.ok(relevanceOf("scripts/ci/backend-test-assign.mjs", []));
+});
+
+test("assignShards: en enkelt lang fil taeller dobbelt, saa dens del faar faerre andre filer (#8505)", () => {
+  const files = { "lib/lang.test.js": 240_000, ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`lib/k${i}.test.js`, 60_000])) };
+  const [first, second] = assignShards(Object.keys(files), TIMES(files), 2);
+  assert.deepEqual([first.length, second.length], [3, 10]);
+  assert.ok(first.includes("lib/lang.test.js"));
 });

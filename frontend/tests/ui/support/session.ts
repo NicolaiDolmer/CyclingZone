@@ -11,12 +11,19 @@
 export const TEST_USER_ID = "user-1";
 export const TEST_TOKEN = "test-access-token";
 
-type AuthLike = { auth: { getSession: () => Promise<unknown> } };
+type OnChange = (event: string, session: unknown) => void;
+type AuthLike = { auth: { getSession: () => Promise<unknown>; onAuthStateChange: (callback: OnChange) => unknown } };
 
 export function signedIn<T extends { supabase: unknown }>(original: T): T {
   const session = { access_token: TEST_TOKEN, user: { id: TEST_USER_ID } };
   const getSession = async () => ({ data: { session }, error: null });
-  (original.supabase as AuthLike).auth.getSession = getSession;
+  const { auth } = original.supabase as AuthLike;
+  auth.getSession = getSession;
+  // Som den rigtige klient: den, der lytter, får sessionen at vide. Datalaget kender kun login herfra.
+  auth.onAuthStateChange = (callback) => {
+    queueMicrotask(() => callback("INITIAL_SESSION", session));
+    return { data: { subscription: { id: "test", callback, unsubscribe: () => {} } } };
+  };
   return {
     ...original,
     getSession,

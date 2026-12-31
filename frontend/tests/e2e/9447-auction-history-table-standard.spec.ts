@@ -457,22 +457,24 @@ test.describe("telefon", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openLoaded(page, false);
     await page.getByRole("button", { name: "Kolonner", exact: true }).click();
-    await page.getByRole("button", { name: "Bud", exact: true }).click();
+    const bids = page.getByRole("dialog", { name: "Kolonner" }).getByRole("button", { name: "Bud", exact: true });
+    await bids.click();
+    await expect(bids).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("columnheader", { name: "Bud", exact: true })).toBeVisible();
     const stored = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith("cz:table-cols:v2:")));
+    await expect.poll(async () => (await stored()).some(([, value]) => JSON.parse(value).includes("bids"))).toBe(true);
     const choice = await stored();
-    expect(choice.some(([, value]) => JSON.parse(value).includes("bids"))).toBe(true);
     const saved = await headerTexts(page);
     expect(saved).toContain("Bud");
     expect(saved).toHaveLength(4);
     await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: true } }));
     await page.reload();
     await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("cz-tanstack-table-9074"))).toBe("1");
     await expect.poll(() => headerTexts(page)).toEqual(saved);
     expect(await stored()).toEqual(choice);
-    // På telefon deler motorerne renderer. Bekræft motorvalget på samme side.
-    await page.setViewportSize({ width: 1440, height: 960 });
-    await expect(page.locator('[data-table-engine="tanstack"]')).toBeVisible();
+    // Motorvalget er dækket særskilt fra start på computer.
   });
 
   test("på 360 og 390 px står hele «Se budkrigen»-knappen inden for tabellen", async ({ page }) => {

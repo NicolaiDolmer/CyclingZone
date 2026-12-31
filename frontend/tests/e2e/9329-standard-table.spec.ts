@@ -48,8 +48,8 @@ test.describe("slukket kontakt", () => {
 });
 
 test("potentiale viser ét skøn for egne ryttere og intet tal for uscoutede", async ({ page }) => {
+  test.skip(isPhone(page), "telefonen har dagens tabel");
   await openRiders(page, { flags: STANDARD_ON, riders: 2 });
-  // På telefon er navn og data i hver sin tabel med samme rækkeindeks.
   const riderRow = async (name: RegExp) => {
     const row = table(page).locator("tr[data-row-index]").filter({ has: page.getByRole("link", { name }) });
     const index = await row.getAttribute("data-row-index");
@@ -218,6 +218,66 @@ test.describe("computer", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("pilen står ved siden af teksten, og kun under de smalle evneord", async ({ page }) => {
+    await openRiders(page, { flags: STANDARD_ON });
+    const place = async (key: string) => {
+      await table(page).locator(`th[data-col-key='${key}'] button`).click();
+      await expect(table(page).locator(`th[data-col-key='${key}']`)).toHaveAttribute("aria-sort", /ending/);
+      return table(page).locator(`th[data-col-key='${key}']`).evaluate((th) => {
+        const word = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
+        let last: DOMRect | null = null;
+        for (let node = word.nextNode(); node; node = word.nextNode()) {
+          if (!node.textContent?.replace(/\u2060/g, "").trim() || node.parentElement?.closest(".sr-only")) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          last = [...range.getClientRects()].at(-1) ?? last;
+        }
+        const arrow = [...th.querySelectorAll("svg")].at(-1)!.getBoundingClientRect();
+        return arrow.left >= last!.right - 1 && arrow.top < last!.bottom - 2 ? "ved siden af" : arrow.top >= last!.bottom - 4 ? "under" : "oven i";
+      });
+    };
+    for (const key of ["age", "salary", "team", "type"]) expect(await place(key), key).toBe("ved siden af");
+    expect(await place("climbing")).toBe("under");
+  });
+
+  test("Tab: en overskrift med fokus står aldrig bag de faste kolonner, og musen viser en hånd", async ({ page }) => {
+    await openRiders(page, { flags: STANDARD_ON });
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const heads = table(page).locator("thead th[data-col-key]:not([data-col-pin]) button");
+    await expect(heads.first()).toHaveCSS("cursor", "pointer");
+    const covered = () => page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const box = el.getBoundingClientRect();
+      const open = [box.left + 2, box.right - 2].every((x) => el.contains(document.elementFromPoint(x, box.top + box.height / 2)));
+      return open ? null : el.closest("th")?.dataset.colKey ?? el.tagName;
+    });
+    const count = await heads.count();
+    await heads.first().focus();
+    for (const key of ["Tab", "Shift+Tab"]) {
+      for (let i = 1; i < count; i += 1) {
+        await page.keyboard.press(key);
+        await expect.poll(covered, `${key} ${i}`).toBeNull();
+      }
+    }
+    // Også når overskriften flyttes med tastaturet, helt hen til navnet.
+    await heads.nth(8).focus();
+    for (let i = 0; i < 7; i += 1) {
+      await page.keyboard.press("Shift+ArrowLeft");
+      await expect.poll(covered, `flyttet ${i}`).toBeNull();
+    }
+  });
+
+  test("kolonnevælgeren: alle evner skjules og vises med ét tryk", async ({ page }) => {
+    await openRiders(page, { flags: STANDARD_ON });
+    const sheet = await openColumns(page);
+    const count = async () => (await keys(page)).filter((key) => ABILITY_KEYS.includes(key)).length;
+    expect(await count()).toBe(ABILITY_KEYS.length);
+    await sheet.getByRole("button", { name: /Skjul alle/ }).click();
+    await expect.poll(count).toBe(0);
+    await sheet.getByRole("button", { name: /Vis alle/ }).click();
+    await expect.poll(count).toBe(ABILITY_KEYS.length);
+  });
+
   test("kolonnevælgeren: træk håndtaget til en ny plads", async ({ page }) => {
     await openRiders(page, { flags: STANDARD_ON });
     const sheet = await openColumns(page);
@@ -303,193 +363,48 @@ test.describe("computer", () => {
   });
 });
 
+// Ejer 20/12 og 23/12: telefonen har præcis dagens tabel, også med tabellens egen kontakt tændt.
 test.describe("telefon", () => {
-  test.beforeEach(({ page }) => test.skip(!isPhone(page), "telefonens form"));
+  test.beforeEach(({ page }) => test.skip(!isPhone(page), "telefonen"));
 
-  test("navn og tre kolonner uden vandret rul, og knapper overlapper ikke", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON });
-    await expect(table(page)).toHaveAttribute("data-table-form", "phone");
-    expect(await keys(page)).toEqual(["nation", "name", "rating", "potential", "age"]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    // Helt ud til skærmens kanter, uden ramme i siderne og uden runde hjørner.
-    const frame = table(page).locator(":scope > div").first();
-    expect(await box(frame)).toMatchObject({ x: 0, width: page.viewportSize()!.width });
-    await expect(frame).toHaveCSS("border-left-width", "0px");
-    await expect(frame).toHaveCSS("border-top-left-radius", "0px");
-    const rows = await table(page).locator("tbody tr[data-row-index]").evaluateAll((trs) => trs.map((tr) => tr.getBoundingClientRect().height));
-    // Ejer 20/12: rollemærket står under ratingen, som i den gamle tabel. Rækken er mindst
-    // en knap høj og højst plade, mærke og et navn på to linjer.
-    expect(rows.filter((height) => height < 44 || height > 60)).toEqual([]);
-    // Kun navnet i feltet, med efternavnet fremhævet, og på én linje, når der er plads.
-    const cell = table(page).locator("[data-cell='name']").first();
-    await expect(cell).toHaveText("Echo Demo");
-    await expect(cell.getByText("Demo", { exact: true })).toHaveCSS("font-weight", "600");
-    expect(await cell.getByRole("link").evaluate((a) => a.getBoundingClientRect().height)).toBeLessThan(26);
-    // Kolonneknappen har sit navn og står yderst til højre.
-    const button = page.getByTestId("table-columns-open");
-    await expect(button.getByText("Kolonner", { exact: true })).toBeVisible();
-    const spot = await box(button);
-    expect(spot.x + spot.width).toBeCloseTo(page.viewportSize()!.width - 16, 0);
-    const overlap = await table(page).locator("tbody").evaluate((body) => {
-      const rows = [...body.querySelectorAll("tr[data-row-index]")];
-      return rows.filter((row) => [...row.querySelectorAll("button, a")].some((el) => {
-        const a = el.getBoundingClientRect();
-        const b = row.getBoundingClientRect();
-        return a.height > 0 && (a.top < b.top - 1 || a.bottom > b.bottom + 1);
-      })).length;
+  for (const shared of [true, false]) {
+    test(`kontakten ændrer intet på telefonen (fælles kontakt ${shared ? "tændt" : "slukket"})`, async ({ browser, contextOptions }) => {
+      const shot = async (own: boolean) => {
+        const context = await browser.newContext(contextOptions);
+        const page = await context.newPage();
+        await openRiders(page, { flags: { tanstack_table_9074: shared, table_rider_database_9329: own } });
+        await expect(page.locator("[data-table-form]")).toHaveCount(0);
+        await expect(page.getByTestId("table-view")).toHaveCount(0);
+        await expect(page.locator("[data-tour='riders-list'] [data-potential-value]").first()).toHaveText("74");
+        const html = await pageHtml(page);
+        await context.close();
+        return html;
+      };
+      const before = await shot(false);
+      expect(await shot(true)).toBe(before);
     });
-    expect(overlap).toBe(0);
-  });
-
-  test("ejer 20/12: rollemærket under rating, Nation kan sorteres, land og rolle står i linjen", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON });
-    await expect(table(page)).toHaveAttribute("data-table-form", "phone");
-    // 1) Rollemærket står under ratingens plade, som før kontakten.
-    const first = table(page).locator("tbody tr[data-row-index='0']");
-    const plate = await box(first.getByText("65", { exact: true }));
-    const chip = await box(first.getByText("Klatrer", { exact: true }));
-    expect(chip.y).toBeGreaterThanOrEqual(plate.y + plate.height - 1);
-    // 2) Nation sorteres fra overskriften over flagene, og «Rytter» dækker ikke trykfladen.
-    const nation = page.getByTestId("nation-sort");
-    await expect(nation).toHaveAccessibleName("Nation");
-    const [flagHead, nameHead] = await Promise.all([box(nation), box(table(page).locator("th[data-col-key='name'] button"))]);
-    expect(nameHead.x).toBeGreaterThanOrEqual(flagHead.x + flagHead.width - 1);
-    await nation.click();
-    await expect(table(page).locator("th[data-col-key='nation']")).toHaveAttribute("aria-sort", /ascending|descending/);
-    // 3) Land og Naturlig rolle står i linjen med hele ordene, på egen linje under skifteren.
-    const choices = page.getByTestId("table-choices");
-    for (const name of ["Land", "Naturlig rolle"]) await expect(choices.getByLabel(name, { exact: true })).toBeVisible();
-    const [view, row] = await Promise.all([box(page.getByTestId("table-view")), box(choices)]);
-    expect(row.y).toBeGreaterThanOrEqual(view.y + view.height - 1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
-
-  test("pile i kolonnearket flytter, fokus bliver, og valget gemmes", async ({ page }) => {
-    const account = await openRiders(page, { flags: STANDARD_ON });
-    const sheet = await openColumns(page);
-    const up = sheet.getByRole("button", { name: "Flyt Værdi op", exact: true });
-    await expect(up).toBeVisible();
-    for (let i = 0; i < 12 && (await keys(page))[2] !== "value"; i += 1) await up.click();
-    expect((await keys(page))[2]).toBe("value");
-    // Øverst er pil op slukket, så fokus flyttes til pil ned.
-    await expect(up).toBeDisabled();
-    await expect(sheet.getByRole("button", { name: "Flyt Værdi ned", exact: true })).toBeFocused();
-    await expect.poll(() => account.prefs.table_phone_column_order_rider_database ?? "").toMatch(/^value,rating,potential/);
-    // Computerens rækkefølge er et andet valg og røres ikke.
-    expect(account.prefs.table_column_order_rider_database).toBeUndefined();
-    for (const button of await sheet.getByTestId("column-panel").getByRole("button").all()) {
-      expect((await box(button)).height).toBeGreaterThanOrEqual(44);
-    }
-    // Skjul en af de tre: den næste rykker ind ved siden af navnet.
-    await sheet.getByRole("button", { name: "Skjul Rating", exact: true }).click();
-    await expect.poll(() => keys(page)).toEqual(["nation", "name", "value", "potential", "age"]);
-    await expect(sheet.getByTestId("columns-hidden").locator("li")).toHaveText(["Rating"]);
-  });
-
-  test("Overblik | Evner skifter kolonner, og sorteringen har alle viste kolonner med hele ord", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON });
-    const view = page.getByTestId("table-view");
-    await view.getByRole("button", { name: "Evner", exact: true }).click();
-    await expect.poll(() => keys(page)).toEqual(["nation", "name", "climbing", "tempo", "punch"]);
-    const heads = await table(page).locator("thead th").evaluateAll((ths) => ths.slice(2).map((th) => (th as HTMLElement).innerText.trim().toLowerCase()));
-    expect(heads).toEqual(["klatring", "tempo", "punch"]);
-    await view.getByRole("button", { name: "Overblik", exact: true }).click();
-    await expect.poll(() => keys(page)).toEqual(["nation", "name", "rating", "potential", "age"]);
-  });
-
-  test("#9516 sorteringen har alle sorterbare kolonner, også dem spilleren har skjult", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON, prefs: { table_phone_hidden_columns_rider_database: "climbing" } });
-    await expect.poll(() => keys(page)).not.toContain("climbing");
-    await page.getByTestId("table-filters-open").click();
-    const options = await page.getByRole("dialog").getByLabel("Sortér efter").locator("option").allInnerTexts();
-    expect(options).toEqual(expect.arrayContaining(["Rating", "Klatring", "Sprint", "Tempo"]));
-    expect(options.at(-1)).toBe("Klatring");
-  });
-
-  test("hele navnet kan læses ved 360 og 390 px, også i Fuld tabel og efter en drejning", async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 780 });
-    await openRiders(page, { flags: STANDARD_ON });
-    const clipped = () => table(page).locator("[data-name-stack]").evaluateAll((names) =>
-      names.filter((el) => {
-        const cell = el.closest("td")!.getBoundingClientRect();
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return [...range.getClientRects()].some((r) => r.right > cell.right + 1 || r.bottom > cell.bottom + 1 || r.top < cell.top - 1);
-      }).map((el) => el.textContent));
-    await expect(table(page).getByText("India Van der Testenberghe").first()).toBeVisible();
-    for (const width of [360, 390, 600, 360]) {
-      await page.setViewportSize({ width, height: 780 });
-      await expect.poll(clipped).toEqual([]);
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    }
-    const sheet = await openColumns(page);
-    await sheet.getByRole("button", { name: "Fuld tabel" }).click();
-    await page.keyboard.press("Escape");
-    for (const width of [360, 390]) {
-      await page.setViewportSize({ width, height: 780 });
-      await expect.poll(clipped).toEqual([]);
-    }
-  });
-
-  test("talentmærket forsvinder ikke: det står i Status, ikke i navnet", async ({ page }) => {
-    await openRiders(page, { flags: { ...STANDARD_ON, talent_marks_7879: true } });
-    const sheet = await openColumns(page);
-    await sheet.getByRole("button", { name: "Fuld tabel" }).click();
-    await page.keyboard.press("Escape");
-    const [names, data] = [table(page).locator("table").nth(0), table(page).locator("table").nth(1)];
-    await expect(data.getByTestId("talent-mark-top_talent")).toBeVisible();
-    await expect(names.getByTestId("talent-mark-top_talent")).toHaveCount(0);
-  });
-
-  test("bredden måles igen, når rammen bliver bredere", async ({ page }) => {
-    await page.setViewportSize({ width: 280, height: 780 });
-    await openRiders(page, { flags: STANDARD_ON, lang: "nl" });
-    expect((await keys(page)).length).toBeLessThan(5);
-    await page.setViewportSize({ width: 412, height: 780 });
-    await expect.poll(() => keys(page)).toHaveLength(5);
-  });
-
-  test("Fuld tabel: navnet fylder højst halvdelen, og rækkerne flugter", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON });
-    const sheet = await openColumns(page);
-    await sheet.getByRole("button", { name: "Fuld tabel" }).click();
-    await page.keyboard.press("Escape");
-    await expect(table(page)).toHaveAttribute("data-table-form", "full");
-    const [names, data] = [table(page).locator("table").nth(0), table(page).locator("table").nth(1)];
-    expect((await box(names)).width).toBeLessThanOrEqual((page.viewportSize()!.width) * 0.6);
-    for (const i of [0, 3, 20, 49]) {
-      const a = await box(names.locator(`tr[data-row-index='${i}']`));
-      const b = await box(data.locator(`tr[data-row-index='${i}']`));
-      expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
+  }
 });
 
 // Ejer 19/12 (#9516): evnerne står i spillets faste rækkefølge (evne-registret), overalt i tabellen.
-test("#9516 evnerne følger spillets faste rækkefølge i kolonner, kolonnevælger, Evner og sortering", async ({ page }) => {
+test("#9516 evnerne følger spillets faste rækkefølge i kolonner og kolonnevælger", async ({ page }) => {
+  test.skip(isPhone(page), "telefonen har dagens tabel");
   const abilities = (list: (string | undefined)[]) => list.filter((key): key is string => ABILITY_KEYS.includes(key as string));
   await openRiders(page, { flags: STANDARD_ON });
-  if (!isPhone(page)) expect(abilities(await keys(page))).toEqual([...ABILITY_KEYS]);
+  expect(abilities(await keys(page))).toEqual([...ABILITY_KEYS]);
   const sheet = await openColumns(page);
   const panel = await sheet.locator("li[data-panel-key]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.panelKey));
   expect(abilities(panel)).toEqual([...ABILITY_KEYS]);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  if (!isPhone(page)) return;
-  await page.getByTestId("table-view").getByRole("button", { name: "Evner", exact: true }).click();
-  await expect.poll(async () => abilities(await keys(page))).toEqual(ABILITY_KEYS.slice(0, 3));
-  await page.getByTestId("table-filters-open").click();
-  const sort = await page.getByRole("dialog").getByLabel("Sortér efter").locator("option").evaluateAll((els) => els.map((el) => (el as HTMLOptionElement).value));
-  expect(abilities(sort)).toEqual([...ABILITY_KEYS]);
 });
 
 test.describe("valget gemmes på kontoen eller siger fra", () => {
-  const hiddenKey = (page: Page) => (isPhone(page) ? "table_phone_hidden_columns_rider_database" : "table_hidden_columns_rider_database");
+  test.beforeEach(({ page }) => test.skip(isPhone(page), "telefonen har dagens tabel"));
+  const hiddenKey = "table_hidden_columns_rider_database";
 
   test("kan kontoens valg ikke læses, skrives der intet; bagefter flettes klikket ind", async ({ page }) => {
-    const key = hiddenKey(page);
+    const key = hiddenKey;
     const account = await openRiders(page, { flags: STANDARD_ON, prefs: { [key]: "salary,team" }, down: { get: true } });
     const sheet = await openColumns(page);
     await sheet.getByRole("button", { name: "Skjul Alder", exact: true }).click();
@@ -516,18 +431,31 @@ test.describe("valget gemmes på kontoen eller siger fra", () => {
     await expect(page.getByTestId("columns-not-saved")).toBeVisible();
     account.down = {};
     await page.getByTestId("columns-not-saved").getByRole("button", { name: "Prøv igen" }).click();
-    await expect.poll(() => account.prefs[hiddenKey(page)]).toBe("age");
+    await expect.poll(() => account.prefs[hiddenKey]).toBe("age");
     await expect(page.getByTestId("columns-not-saved")).toHaveCount(0);
   });
 
   test("telefonens og computerens valg er hver sit", async ({ page }) => {
-    const other = isPhone(page) ? "table_column_order_rider_database" : "table_phone_column_order_rider_database";
+    const other = "table_phone_column_order_rider_database";
     await openRiders(page, { flags: STANDARD_ON, prefs: { [other]: "salary,value,age,rating" } });
     expect((await keys(page)).filter((k) => k !== "watchlist" && k !== "compare")[2]).toBe("rating");
   });
 });
 
+test("et vindue på 768 px med synlig rullebjælke har computerens tabel, ikke telefonens", async ({ page }) => {
+  test.skip(isPhone(page), "computerens tabel");
+  await page.setViewportSize({ width: 768, height: 900 });
+  await openRiders(page, { flags: STANDARD_ON });
+  // Prøvebrowserens rullebjælke fylder intet; på Windows tager den op til 17 px af siden.
+  await page.addStyleTag({ content: "#root { padding-right: 17px }" });
+  const frame = () => table(page).evaluate((el) => el.clientWidth);
+  await expect.poll(frame).toBeLessThan(482);
+  await expect(table(page)).toHaveAttribute("data-table-form", "table");
+  await expect(table(page).locator("th[data-col-key='rating']")).toBeInViewport({ ratio: 1 });
+});
+
 test("et aktivt filter fjernes med ét klik", async ({ page }) => {
+  test.skip(isPhone(page), "telefonen har dagens tabel");
   await openRiders(page, { flags: STANDARD_ON }, "/riders?min_age=20");
   const chips = page.getByTestId("table-active-filters");
   await expect(chips).toBeVisible();
@@ -538,6 +466,7 @@ test("et aktivt filter fjernes med ét klik", async ({ page }) => {
 
 for (const lang of ["en", "da", "es", "fr", "nl"]) {
   test(`overskrifterne flyder ikke ud over deres kolonne (${lang})`, async ({ page }) => {
+    test.skip(isPhone(page), "telefonen har dagens tabel");
     await openRiders(page, { flags: STANDARD_ON, lang });
     const bad = await table(page).locator("thead th").evaluateAll((ths) =>
       ths.filter((th) => th.scrollWidth > th.clientWidth + 1).map((th) => (th as HTMLElement).dataset.colKey));
@@ -551,12 +480,12 @@ for (const lang of ["en", "da", "es", "fr", "nl"]) {
         return lines.size > (el.textContent ?? "").trim().split(/[\s-]+/).length + 1;
       }).map((el) => el.textContent));
     expect(broken).toEqual([]);
-    if (isPhone(page)) expect(await keys(page)).toHaveLength(5);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
 
 test("skærmlæser: tabel og kolonneark uden axe-fejl", async ({ page }) => {
+  test.skip(isPhone(page), "telefonen har dagens tabel");
   await openRiders(page, { flags: STANDARD_ON });
   const tableScan = await new AxeBuilder({ page }).include("[data-table-engine='standard']").analyze();
   expect(tableScan.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);

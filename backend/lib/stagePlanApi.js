@@ -127,10 +127,17 @@ export function orderHasStagePlan(order) {
  * Valider alle planer i kroppen. Returnerer foerste fejlkode eller null.
  * `plan: null` betyder "ingen plan" (rytteren koerer paa sin almindelige ordre).
  */
-export function validateRiderPlans(riders, { route, roleByRider, hasRoute = true, places7884, fingerprint7884 }) {
+export function validateRiderPlans(riders, { route, roleByRider, hasRoute = true, places7884, fingerprint7884 }, abandonedRiderIds = new Set()) {
   for (const r of riders ?? []) {
     if (!r || typeof r !== "object" || !("plan" in r) || r.plan === null) continue;
     if (!hasRoute) return "stage_plan_no_route";
+    // #9993: en udgaaet rytter koerer ikke, og hans raekke kan ikke rettes. Hans rolle falder tilbage ved et
+    // rollegem, saa hans gemte plan skal kun vaere en plan, en rolle kan have, ikke passe til hans rolle nu.
+    if (abandonedRiderIds.has(r.rider_id)) {
+      const inSomeRole = (role) => (places7884 ? validateStagePlan7884(r.plan, role, route, places7884, { newPlan: false }) : validateStagePlanLegs(r.plan, role, route)) === null;
+      if (![...VALID_ROLES].some(inSomeRole)) return "stage_plan_invalid_leg";
+      continue;
+    }
     const role = roleByRider.get(r.rider_id) ?? "free_role";
     // #8828: kun naar loebet tager imod stederne; ellers er et sted et ukendt skiftepunkt som i dag.
     const error = places7884

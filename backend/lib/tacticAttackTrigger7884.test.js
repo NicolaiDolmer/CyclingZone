@@ -323,6 +323,7 @@ test("D19: fakta fra ruten: foden, antal stigninger efter, topankomst", () => {
   const view = attackPlacesView7884(MOUNTAIN);
   assert.equal(view.fingerprint, attackRouteFingerprint7884(PLACES));
   assert.deepEqual(view.places.map((p) => p.key), ["climb:0", "climb:1", "climb:2", "finale"]);
+  assert.deepEqual(view.places.map((p) => p.foot_km), PLACES.map((p) => p.foot_km), "siden bygger planen med den noejagtige fod");
 });
 
 test("D20: den kanoniske form beholder stigningens index (de gamle regler ville tabe det)", () => {

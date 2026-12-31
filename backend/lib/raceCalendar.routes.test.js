@@ -182,7 +182,7 @@ test("#5841: planlæggerens board sender samme expectedDivision-gate som kalende
   const block = boardHandler();
   assert.match(
     block,
-    /expectedDivision: divisionPending \? \(divisionsRes\.data \|\| \[\]\)\.find\(\(d\) => d\.id === req\.team\.league_division_id\)\?\.tier \?\? null : null,/,
+    /expectedDivision: divisionPending \? divisions\.find\(\(d\) => d\.id === req\.team\.league_division_id\)\?\.tier \?\? null : null,/,
     "Formplans divisionsvaelger starter paa den forventede division for en kommende saeson",
   );
   assert.match(block, /teamDivisionId: seasonDivisionId,/, "isMine er stadig den saeson-oploeste division (#3018)");

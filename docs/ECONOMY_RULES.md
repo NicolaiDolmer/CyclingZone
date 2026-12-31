@@ -92,7 +92,8 @@ Migration: `database/2026-09-22-5443-best-role-data.sql`, nullable kolonner uden
 | Gulv | 1 (aldrig 0) | `computeFrozenSalary` |
 | Loft | Intet | — |
 | Frysning | Ved signering/erhvervelse (auktion, transfer, akademi-promote, seed); rører sig ikke før forlængelse | #1309 |
-| Fri agent (visning) | Samme formel, kun UI-estimat, ryttere uden hold har `salary = NULL` i DB | `marketUtils.resolveRiderSalary` + frontend `marketValues.js` (parity-test `salaryRateParity.test.js`) |
+| Fri agent (visning) | Samme formel som ved køb, kun UI-estimat, når `salary` er NULL, eller når kontrakten er udløbet (`contract_end_season` før den aktive sæson) eller mangler et slut. Løber kontrakten stadig, vises den gemte løn | `isSalaryEstimate` + `getRiderSalary` i frontend `marketValues.js`; søgningens filter og sortering: `salaryBranches` i `salaryFilter.js` (parity-test `salaryRateParity.test.js`). Samme regel som `contractRanOut` i backend `auctionSeasonChange8875.ts` |
+| Undtagelser i visningen | En stoppet rytter beholder sin gemte løn. Er sæsonen ukendt, eller har siden ikke hentet `team_id` og `contract_end_season`, vises den gemte løn | `isSalaryEstimate` |
 | Akademi/ungdom | **Samme `computeFrozenSalary`-formel som senior** siden #3989 (verificeret: `academyIntake.js`, `academyTransfer.js` importerer `computeFrozenSalary`, ikke `ACADEMY.SALARY_RATE`) | — |
 
 **Fælles kontraktloft (#7138, ejer 23/10 + 26/11, valg A).** Enhver ny kontrakt løber
@@ -121,6 +122,42 @@ Begge 14/8-specs (`vaerdi-og-loen-fundament-design.md` §5, `oekonomi-designkrit
 ---
 
 ## 3. Sponsor, upkeep, gæld, præmie
+
+**Køb og salg med gæld (#9670).** Gæld over loftet og tidligere nødlån, også gentagne,
+må ikke alene forhindre et køb (ejer 21/12) eller et salg, hverken på auktion eller
+transferlisten, eller et bytte (ejer 23/12). Bundne midler tæller fortsat ikke som fri dækning.
+Gæld, afdrag, tvangssalg og spærringen for nye lån består.
+Se [markedsreglerne §11.5](TRANSFER_MARKET_RULES.md#115-gæld-og-pause).
+
+**Udækket løn, uden nødlån (#9670, ejer 23/12 og 24/12).** Kan et hold ikke betale lønnen ved
+sæsonstart, får det intet lån. Saldoen går under nul, holdet betaler 10 % i rente af det, der
+mangler efter lønnen, og det kan ikke købe ryttere, før saldoen er over nul. Udækket løn spærrer
+aldrig et hold; det gør kun gæld over loftet. Reglen følger ingen kontakt. Renten tages én gang og
+måles før de senere træk (akademi, drift, faciliteter, stab): er et af dem bogført, har en stoppet
+kørsel været forbi renten, og en genkørsel tager den ikke igen. Gamle nødlån (`loan_type = 'emergency'`)
+løber videre med rente og kan betales tilbage. `teams.emergency_loan_streak` og databasefunktionen
+`create_emergency_loan_atomic` bruges ikke længere og ligger, til de fjernes i en egen migration.
+
+**Genoptaget sæsonstart (#9566).** Ved gældskontrollen tæller tidligere sæsoners
+renter med. Den aktuelle sæsons bogførte rente holdes udenfor, også når en
+tidligere kørsel har bogført den eller et automatisk afdrag har indfriet lånet.
+Rapporten tæller kun nye renteposteringer. Efter et afbrudt tvangssalg fortsætter
+afdragene fra de bogførte salgs- og afdragsbilag. Den oprindelige afgørelse og
+den tilhørende gældsbesked bevares ved genoptagelse. En genkørsel må aldrig
+medføre endnu et salg, afdrag eller en ekstra besked for samme hændelse.
+
+Pengene fra et tvangssalg går direkte til lånene, ældste først (ejer 10/7, #2303),
+også når lønnen har bragt kassen i minus. Kassen bliver ikke lavere, end den var
+før salget. Et afdrag fra manageren kræver stadig dækning.
+
+Kendt afgrænsning ved et stop midt i et tvangssalg: betaler manageren selv ned
+under loftet, før kørslen genoptages, falder bruddet væk, og salget gøres ikke
+færdigt, og salgsbeskeden sendes ikke. Optager manageren et nyt lån, mens salget er
+stoppet, kan resten af salgets penge gå til det. Stopper samme sæsonstart to gange,
+anden gang lige efter en rytter er flyttet, afdrages hans beløb ikke, og der kan blive
+solgt én rytter for meget. Kommer en krediteret, men ikke flyttet rytter i etapeløb
+under stoppet, sælges en anden i stedet, og en senere genkørsel kan standse med
+"Incomplete forced sale history".
 
 **Præmieberettigelse (ejer præciseret 9/9, #4753/#5066):** AI- og bank-hold modtager
 ingen kontant præmie, heller ikke når `race_results.team_id` er udfyldt. `prizePayoutEngine`
@@ -158,7 +195,7 @@ læses som `off`; fail-safe `off`). Gælder fra og med sæsonskiftet til sæson 
 | Regel | Med flaget `on` |
 |---|---|
 | Forrang | Overstyrer BEGGE upkeep-modeller: hverken fladt sæsonstart-upkeep (`upkeep`) eller rejse og personale pr. seniorløbsdag (`travel_staff`) trækkes, uanset `upkeep_per_race_day`. |
-| Sæsonstart | `processTeamSeasonPayroll` springer trin 4 (akademi-drift), trin 5 (upkeep) og trin 6a (facilitets-upkeep) over. Trin 7 (stabsløn), rytterløn, renter og nødlån er uændrede. |
+| Sæsonstart | `processTeamSeasonPayroll` springer trin 4 (akademi-drift), trin 5 (upkeep) og trin 6a (facilitets-upkeep) over. Trin 7 (stabsløn), rytterløn og renter er uændrede. |
 | Løbsdage | `chargeRaceDayTravelStaffToDate` returnerer `skipped: "no_upkeep"` og trækker intet. |
 | Ikke omfattet | Facilitetskøb (`facility_purchase`), scout-rejser (`scout_travel`), rytter- og stabsløn. |
 | Prognose og flader | `computeFinanceForecast`/`computeMultiSeasonForecast` (`noUpkeep`) regner de tre som 0 og sætter `inputs.no_upkeep`; prognose-kortet viser "—" i næste sæsons kolonne, sæsonskifte-kvitteringen udelader trinnene, Klub-siden skjuler drift (`seasonCost.upkeepCharged=false`), admin-previewet viser upkeep 0. Historiske posteringer og sæsonrapporten er uændrede. |

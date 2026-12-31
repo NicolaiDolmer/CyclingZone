@@ -29,14 +29,12 @@ Autoritativ beskrivelse af alle sæson- og markedshændelsers rækkefølge. Kild
    PASS B — runSeasonPayroll (v3.78, flyttet fra processSeasonEnd 2026-05-21):
    For hvert menneskehold (separat loop EFTER pass A er færdig for alle hold):
    ├─ processLoanInterest() — træk rente på hvert aktivt lån (per loan.interest_rate)
-   ├─ totalSalary = sum(rider.salary). Hvis balance < salary efter rente:
-   │  └─ createEmergencyLoan(shortfall) — krediterer holdet, så salary kan trækkes
-   ├─ Debiter løn (type: 'salary')
-   └─ Negativ-balance-rente: hvis balance stadig < 0 → debiter 10% (type: 'interest')
+   ├─ Debiter løn = sum(rider.salary) (type: 'salary'). Saldoen må gå under nul; intet lån (#9670)
+   └─ Negativ-balance-rente: hvis balance < 0 → debiter 10% (type: 'interest')
 
    Invariant: sponsor (pass A) er udbetalt til ALLE hold FØR payroll (pass B) starter.
-   Det betyder freshTeam.balance i payroll allerede inkluderer sponsor — emergency-lån
-   udløses kun hvis sponsor + start_balance < salary + renter.
+   Det betyder freshTeam.balance i payroll allerede inkluderer sponsor — saldoen går
+   kun under nul, hvis sponsor + start_balance < salary.
 
 4. logActivity("season_started", { season_id, sponsor_payouts })
 5. notifySeasonEvent({ type: "season_started" })  → Discord
@@ -93,7 +91,7 @@ Autoritativ beskrivelse af alle sæson- og markedshændelsers rækkefølge. Kild
 
 3. processSeasonEnd(seasonId)  [economyEngine.js]
 
-   v3.78 (2026-05-21): payroll (salary + loan-interest + emergency + neg-balance-rente)
+   v3.78 (2026-05-21): payroll (salary + loan-interest + neg-balance-rente)
    er FLYTTET til processSeasonStart. processSeasonEnd håndterer nu kun:
 
    A) Oprykning/nedrykning pr. division (div 1-3):

@@ -268,7 +268,6 @@ const SECTION_DEFS = [
     Icon: FlagIcon,
     blocks: [
       { id: "seasonFlow", kind: "steps" },
-      { id: "seasonFlowCrossSeason", kind: "steps" }, // #8875
       // #4124: sæsonskiftets konsekvenser pr. rytter — kort version på
       // Season-visningen (SeasonChangeoverNote), fuld forklaring her.
       { id: "seasonChangeover", kind: "steps" },
@@ -348,7 +347,6 @@ const SECTION_DEFS = [
       { id: "rankingWins", kind: "text" },
       { id: "valueAndPrice", kind: "text" },
       { id: "salary", kind: "text" },
-      { id: "salaryCrossSeason", kind: "text" }, // #8875
       { id: "reputation", kind: "text" },
       { id: "abilitiesExplained", kind: "rows" },
       { id: "riderType", kind: "text" },
@@ -359,6 +357,7 @@ const SECTION_DEFS = [
       // stadig development_v2_aging_enabled (HELP_BLOCK_FLAGS.riders).
       { id: "agingV2", kind: "text" },
       { id: "agingV2Xp", kind: "text" }, // #6110 kandidat B (HELP_BLOCK_FLAGS.riders)
+      { id: "agingV2XpGradual", kind: "text" }, // #8531 (HELP_BLOCK_FLAGS.riders)
       { id: "aiRidersV2", kind: "text" },
       { id: "potentialBestRole", kind: "text" },
       { id: "potentialBestRoleEstimate", kind: "text" }, // #6110 tal + ord (HELP_BLOCK_FLAGS.riders)
@@ -462,6 +461,7 @@ const SECTION_DEFS = [
       { id: "ceilingReached", kind: "text" },
       { id: "ceilingReachedCurveB", kind: "text" },
       { id: "ceilingReachedXp", kind: "text" },
+      { id: "ceilingReachedXpGradual", kind: "text" }, // #8531
       { id: "readingReport", kind: "text" },
       // #7627: hvor fremgangen kom fra (traening/loeb pr. evne, TrainingReport raceSource).
       { id: "raceSource", kind: "text" },
@@ -518,6 +518,7 @@ const SECTION_DEFS = [
       { id: "graduationDayAt23", kind: "text" },
       { id: "youthRacesFromS4", kind: "text" },
       { id: "trainOnly", kind: "text" },
+      { id: "joinRaces", kind: "text", flag: "youth_join" }, // #8931
       { id: "startFloor", kind: "text" },
       { id: "noUpkeepAtSeasonChange", kind: "text" },
     ],
@@ -582,6 +583,7 @@ const SECTION_DEFS = [
       // #4066: wired in — read-only scouting of other divisions' start
       // lists already had translated copy but no reachable docs.
       { id: "scouting", kind: "text" },
+      { id: "scoutingNewPlanning", kind: "text" }, // #8419 (HELP_BLOCK_FLAGS)
       // #7859: spoiler-skjoldet; vises foerst for dem kontakten er taendt for.
       { id: "spoilerShield", kind: "text", flag: "spoiler_shield_7859" },
     ],
@@ -648,10 +650,12 @@ const FAQ_KEYS = [
   "riderRating",
   "developmentProjectionFaq",
   "developmentProjectionEstimateFaq",
+  "potentialDate8810Faq", // #8810 (altid synlig)
   "trainingFocusFaq",
   "trainingFocusXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
   "restForDevelopedFaq",
   "restForDevelopedXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
+  "restForDevelopedXpGradualFaq", // #8531 (HELP_FAQ_FLAGS)
   // #4261: løb-som-træning-FAQ — svar på fem konkrete spørgsmål fra Discord om
   // hvordan løbsdage og daglig træning spiller sammen i sæson 3 (dev-flag off).
   "raceDayIntensityFaq",
@@ -670,6 +674,7 @@ const FAQ_KEYS = [
   "flatCobblesHardTrainingFaq",
   "fatigueInjuryThresholdFaq",
   "seasonPlanner",
+  "seasonPlannerNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   // #4212/#4271: kort overbliks-svar FØR de tre detalje-svar nedenfor (hvad,
   // hvornår, pris i én kort tekst — detaljerne bor stadig i de tre der følger).
   "peakWhatItDoes",
@@ -679,25 +684,28 @@ const FAQ_KEYS = [
   // regnet med den siden 13/7.
   "peakValue",
   "peakPayback",
+  "peakPaybackNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "raceSignupFaq",
+  "raceSignupFaqNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "raceClassificationsFaq",
   "raceJerseysFaq",
   "raceRouteRealismFaq",
   "dayFormFaq",
   "dayWordsFaq",
+  "chooseWhenFaq", // #7417
+  "ifCaptainDroppedFaq", // #5574
+  "captainBunchSprintFaq", // #9895
   "attackStoryFaq", // #8045
+  "filmOwnTimeFaq", // #6350
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",
-  "newPlayerEconomyFaqCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "seasonChangeMoneyFaq",
-  "seasonChangeMoneyFaqCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   // #4385: upkeep pr. seniorløbsdag (rejse og personale) fra sæson 4.
   "upkeepPerRaceDayFaq",
   "salaryShortfall",
   "salaryShortfallCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "debtCeiling",
-  "debtCeilingCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "prizeMoneyFaq",
   "divisionBonusFaq",
   "sponsorPayoutTiming",
@@ -708,7 +716,6 @@ const FAQ_KEYS = [
   "sponsorAmountVariesByClub",
   "seasonFinanceReport",
   "forecastCalculation",
-  "forecastCalculationCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "standingsUpdate",
   "adminFinishWithPending",
   "boardSatisfaction",
@@ -733,9 +740,9 @@ const FAQ_KEYS = [
   "midSeasonCheckFaq",
   "relativeRankLive",
   "season0To1Special",
-  "season0To1SpecialCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "season1RaceCalendarFaq",
   "overlappingRaces",
+  "overlappingRacesNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "stageRaceLockout",
   "autoSelect",
   "teamStrategyFaq",

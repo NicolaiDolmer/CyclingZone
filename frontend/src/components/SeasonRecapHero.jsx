@@ -37,11 +37,13 @@ function formatCZ(amount) {
  * @param {number} p.seasonNumber
  * @param {string} p.teamName
  * @param {number} p.division        division HOLDET SLUTTEDE sæsonen i
- * @param {number} p.divisionSize    antal hold i den division
- * @param {number} p.rank            rank_in_division
+ * @param {number|null} p.divisionSize    antal hold i holdets egen gruppe den sæson; null = ukendt,
+ *   så vises placeringen uden antal (#9957)
+ * @param {string} [p.groupName]     gruppens navn, fx "2 A" (kun i placeringslinjen)
+ * @param {number|null} p.rank       rank_in_division
  * @param {"promoted"|"relegated"|"maintained"|null} [p.movement]
- * @param {number} [p.points]
- * @param {number} [p.stageWins]
+ * @param {number|null} [p.points]
+ * @param {number|null} [p.stageWins]
  * @param {number} [p.prizeWon]
  * @param {number} [p.classicWins]  #5390 · sæsonens klassikersejre (endagsløb) for
  *   MIT hold. Vises kun som en 5. statistik-tile når > 0 (se buildRecapStatKeys) —
@@ -59,6 +61,7 @@ export default function SeasonRecapHero({
   teamName,
   division,
   divisionSize,
+  groupName = undefined,
   rank,
   movement = null,
   points = 0,
@@ -137,9 +140,9 @@ export default function SeasonRecapHero({
           {movement === "relegated" && <ArrowDownIcon size={10} className="inline -mt-px me-0.5" aria-hidden="true" />}
           {t(`recap.movement.${movementLabelKey(movement)}`, { division })}
         </ZonePill>
-        {rank != null && divisionSize != null && (
+        {rank != null && (
           <span className="text-[13px] text-cz-2">
-            {t("recap.rankLine", { rank, size: divisionSize, division })}
+            {t(divisionSize == null ? "recap.rankLineNoSize" : "recap.rankLine", { rank, size: divisionSize, division: groupName ?? division })}
           </span>
         )}
       </div>

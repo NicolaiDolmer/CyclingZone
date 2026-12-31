@@ -15,7 +15,7 @@
 // permanente. app_config-rækken læses ikke længere.
 import { Router } from "express";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import { isAcademyEnabled } from "./academyFlag.js";
+import { isAcademyEnabled } from "./academyFlag.ts";
 import { readPrivateConfig } from "./privateConfig.ts";
 import { isAcademyIntakePullEnabled } from "./academyIntakePullFlag.ts";
 import {

@@ -374,9 +374,6 @@
       "users": 1,
       "board_mandates": 1
     },
-    "backend/lib/seasonRaceDays.js": {
-      "races": 1
-    },
     "backend/lib/seasonStandingsBootstrap.js": {
       "teams": 1,
       "season_standings": 1

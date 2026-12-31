@@ -149,21 +149,31 @@ if [ -n "$PLAN_SHA" ] && [ $((${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)} - ${PLAN_TS
 fi
 
 # (5) #8331: merge-vagten (scripts/merge-guard.mjs, skrevet af auto-toget) melder PR'er med
-# ejerens markoer, der har staaet stille to koersler i traek. Vagten skriver "Spoerg ejeren nu";
-# det fjernes her, for agenten haandterer selv punktet (AGENT_HANDLES). Een linje pr. alert; noeglen bevarer "een gang pr. session" og STOP_ACTIVE.
+# ejerens markoer, der har staaet stille to koersler i traek, og PR'er paa hold, der kan
+# fortsaette. Vagten skriver "Spoerg ejeren nu"; det fjernes her, for agenten haandterer selv
+# punktet (AGENT_HANDLES). Een linje pr. alert; noeglen bevarer "een gang pr. session" og STOP_ACTIVE.
+# Kun merge-sessionen og sessionen paa PR'ens egen gren faar linjen. Grenen laeses i
+# hook-inputtets cwd (#8206). Tom tekst = PR'en er merget, lukket eller af hold i mellemtiden:
+# husk kun noeglen, saa opslaget ikke gentages efter hver tur.
 GUARD_JS="$(dirname "$0")/merge-guard.mjs"
 if [ -f "$GUARD_JS" ] && command -v node >/dev/null 2>&1; then
-  # Etiketten "hold" er sat med vilje, og merge-sessionen foelger den. Mens den koerer, faar
-  # andre sessioner ikke linjen. Den huskes ikke som vist, saa den kommer, hvis den stopper.
+  GUARD_BRANCH=$(hook_enter_cwd "${HOOK_INPUT:-}"; git branch --show-current 2>/dev/null)
+  # En alert skrevet af et aeldre tog kan stadig have "label hold" som aarsag. Mens merge-sessionen
+  # koerer, faar andre sessioner ikke linjen. Den huskes ikke som vist, saa den kommer, hvis den stopper.
   HOLD_RE='\(anden aarsag: label hold; [^()]* koersler i traek\)\. Forslag: [^()]*$'
   while IFS=$'\t' read -r GUARD_KEY GUARD_TEXT; do
-    [ -n "$GUARD_KEY" ] && [ -n "$GUARD_TEXT" ] || continue
+    [ -n "$GUARD_KEY" ] || continue
+    if [ -z "$GUARD_TEXT" ]; then
+      if [ -n "$SEEN_FILE" ] && ! seen "$GUARD_KEY"; then printf '%s\n' "$GUARD_KEY" >> "$SEEN_FILE" 2>/dev/null || true; fi
+      continue
+    fi
     ON_HOLD=""
     if [[ "$GUARD_TEXT" =~ $HOLD_RE ]]; then ON_HOLD=1; merge_session_elsewhere && continue; fi
     GUARD_TEXT=${GUARD_TEXT% Spoerg ejeren nu.}
+    [[ "$GUARD_TEXT" == *'" har staaet paa hold siden '* ]] && ON_HOLD=1  # hold: bed aldrig om at spoerge ejeren
     [ -n "$ON_HOLD" ] || merge_session_elsewhere || GUARD_TEXT="$GUARD_TEXT Ingen anden merge-session koerer: foelg selv op, og spoerg ejeren med AskUserQuestion, hvis der mangler et ejer-valg."
     add "$GUARD_KEY" "$GUARD_TEXT"
-  done < <(node "$GUARD_JS" hook-lines --now-epoch "${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}" 2>/dev/null)
+  done < <(node "$GUARD_JS" hook-lines --now-epoch "${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}" --session-id "$SESSION_ID" --branch "$GUARD_BRANCH" --seen-file "$SEEN_FILE" 2>/dev/null)
 fi
 
 # Output samlet warning. Fortsatte Claude allerede pga. en Stop-hook, siges intet, og noeglerne

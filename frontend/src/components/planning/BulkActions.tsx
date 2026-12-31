@@ -63,6 +63,8 @@ export interface BulkMenuProps {
   /** Assistenten regner lige nu. */
   assisting: boolean;
   onRun: (kind: BulkKind) => void;
+  /** Kan spilleren krydse loeb af (staar loebslisten fremme)? */
+  canCheck?: boolean;
   /** Kun til billeder/proever: menuen staar aaben fra start. */
   defaultOpen?: boolean;
 }
@@ -73,7 +75,7 @@ const ICONS: Record<BulkKind, (size: number) => ReactNode> = {
   withdraw: (size) => <AlertTriangleIcon size={size} aria-hidden="true" />,
 };
 
-export function BulkMenu({ scope, onScope, scopeCounts, nextName, missingName = null, plans, max, locked, assisting, onRun, defaultOpen = false }: BulkMenuProps) {
+export function BulkMenu({ scope, onScope, scopeCounts, nextName, missingName = null, plans, max, locked, assisting, onRun, canCheck = true, defaultOpen = false }: BulkMenuProps) {
   const { t } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
   const [open, setOpen] = useState(defaultOpen);
@@ -121,7 +123,7 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, missingName = 
     <>
       <p className="px-2.5 pb-1 pt-1.5 font-data text-xs text-cz-3">{t("bulk.scopeLabel")}</p>
       <div role="group" aria-label={t("bulk.scopeLabel")}>
-        {BULK_SCOPES.filter((s) => s !== "missing" || missingName).map((s) => {
+        {BULK_SCOPES.filter((s) => (s !== "missing" || missingName) && (s !== "checked" || canCheck || scopeCounts.checked > 0)).map((s) => {
           const active = s === scope;
           return (
             <MenuItem
@@ -173,7 +175,7 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, missingName = 
       </Button>
       {open && !sheet && (
         // Svaever ud over arbejdsfladen til hoejre (listen er kun 296 px bred), som i designet.
-        <AnchoredPanel className="absolute start-0 top-full z-dropdown mt-2 w-80 max-w-[calc(100vw-2rem)]">
+        <AnchoredPanel className="absolute start-0 top-full z-overlay mt-2 w-80 max-w-[calc(100vw-2rem)]">
           <Menu aria-label={t("bulk.menu")} className="max-h-[80vh] w-full overflow-y-auto" data-testid="planning-bulk-panel">
             {body}
           </Menu>
@@ -199,7 +201,7 @@ function BulkSheet({ title, onClose, children }: { title: string; onClose: () =>
           aria-modal="true"
           aria-label={title}
           data-testid="planning-bulk-sheet"
-          className="cz-overlay-panel relative w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-t-cz border-x border-b-0 border-t border-cz-border bg-cz-card px-2 pb-4 pt-3 shadow-overlay outline-hidden"
+          className="cz-overlay-panel relative w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-t-cz border-x border-b-0 border-t border-cz-border bg-cz-card px-2 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-overlay outline-hidden"
         >
           <div className="flex items-center justify-between px-2.5 pb-1">
             <p className="text-sm font-semibold text-cz-1">{title}</p>
@@ -277,7 +279,8 @@ export function BulkDraftBar({
       role="region"
       aria-label={t("bulk.draft.label")}
       data-testid="planning-bulk-draft"
-      className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-cz border border-cz-border bg-cz-card px-4 py-2.5"
+      // Med en kladde foelger bjaelken med ned over listen, som dags-tavlens.
+      className={`mb-3 flex flex-wrap items-center justify-between gap-3 rounded-cz border border-cz-border bg-cz-card px-4 py-2.5 ${hasDraft ? "sticky top-2 z-sticky" : ""}`}
     >
       <div className="min-w-0 text-[13px]">
         {hasDraft && (
@@ -345,12 +348,12 @@ export function BulkRowMark({ kind }: { kind: BulkKind | null }) {
 }
 
 /** Det aabne loeb er i kladden: truppen herunder er den gemte, indtil Gem. */
-export function BulkOpenRaceNote({ kind }: { kind: BulkKind | null }) {
+export function BulkOpenRaceNote({ kind, own = false }: { kind: BulkKind | null; own?: boolean }) {
   const { t } = useTranslation("planning");
   if (!kind) return null;
   return (
     <p className="mb-2 rounded-cz border border-cz-border bg-cz-card px-4 py-2 text-xs text-cz-2" data-testid="planning-bulk-open-note">
-      {t(`bulk.draft.open.${kind}`)}
+      {t(own && kind !== "withdraw" ? "bulk.draft.open.own" : `bulk.draft.open.${kind}`)}
     </p>
   );
 }
