@@ -2499,7 +2499,7 @@
     },
     "chooseWhenFaq": {
       "q": "Kan een renner op elke klim van taak wisselen?",
-      "a": "Ja. Open de orders van de renner op het tabblad Tactiek en druk op Kies wanneer op het punt waar hij van taak wisselt. Kies daarna de klim of de laatste 10 km. Heeft hij de hele rit dezelfde taak, geef hem dan eerst een andere taak op een deel van de route. Bij elk punt staat de kilometer waar hij wisselt en hoe ver het nog is tot de finish. Beginnen de laatste 10 km in de afdaling van een klim, dan kan de top het enige punt zijn om te kiezen. Bij een lange afdaling staat er De finale, want hij wisselt pas daar. Laat je het met rust, dan blijft zijn plan hetzelfde."
+      "a": "Ja. Open de orders van de renner op het tabblad Tactiek en druk op Kies wanneer op het punt waar hij van taak wisselt. Kies daarna de klim of de laatste 10 km. Heeft hij de hele rit dezelfde taak, geef hem dan eerst een andere taak op een deel van de route. Bij elk punt staat de kilometer waar hij wisselt en hoe ver het nog is tot de finish. Beginnen de laatste 10 km in de afdaling van een klim, dan kan de top het enige punt zijn om te kiezen. Bij een lange afdaling staat er De finale zonder kilometer, want hij wisselt pas daar. Laat je het met rust, dan blijft zijn plan hetzelfde."
     },
     "ifCaptainDroppedFaq": {
       "q": "Wat doet een knecht als de kopman gelost is?",

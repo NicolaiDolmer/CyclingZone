@@ -2499,7 +2499,7 @@
     },
     "chooseWhenFaq": {
       "q": "Un coureur peut-il changer de tâche sur n'importe quelle ascension ?",
-      "a": "Oui. Ouvre les consignes du coureur dans l'onglet Tactique et appuie sur Choisir quand au point où il change de tâche. Choisis ensuite l'ascension ou les 10 derniers km. S'il a la même tâche tout le long, donne-lui d'abord une autre tâche sur une partie du parcours. Chaque point indique le kilomètre où il change et la distance jusqu'à l'arrivée. Si les 10 derniers km commencent dans la descente d'une ascension, le sommet peut être le seul point à choisir. Dans une longue descente, tu vois Le final à la place, car il ne change que là. Si tu n'y touches pas, son plan reste le même."
+      "a": "Oui. Ouvre les consignes du coureur dans l'onglet Tactique et appuie sur Choisir quand au point où il change de tâche. Choisis ensuite l'ascension ou les 10 derniers km. S'il a la même tâche tout le long, donne-lui d'abord une autre tâche sur une partie du parcours. Chaque point indique le kilomètre où il change et la distance jusqu'à l'arrivée. Si les 10 derniers km commencent dans la descente d'une ascension, le sommet peut être le seul point à choisir. Dans une longue descente, tu vois Le final sans kilomètre, car il ne change que là. Si tu n'y touches pas, son plan reste le même."
     },
     "ifCaptainDroppedFaq": {
       "q": "Que fait un équipier quand le leader est lâché ?",
