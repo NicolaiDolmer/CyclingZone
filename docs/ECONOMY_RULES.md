@@ -128,7 +128,8 @@ Løbende kontrakter, også i akademiet, beholder den aftalte løn under værdik�
 backfill og tilbagevej.
 
 `app_config.rider_production_value_model` vælger modellen.
-`private_config.rider_production_value_level1_params` indeholder kalibreringen.
+`private_config.rider_production_value_level1_params` indeholder den private
+løntabel. Koden slår kun op i den.
 Skrivende kald genlæser tallene før kørsel. Ejerens forhåndsvisning følger
 den fælles korte cache for private indstillinger. Et ugyldigt eller manglende
 level1-grundlag stopper skrivning af løngrundlag og oprettelse af ryttere.

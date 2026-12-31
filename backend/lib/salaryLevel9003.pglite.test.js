@@ -263,7 +263,7 @@ test("#9003: missing or invalid level1 leaves wages intact, alarms and still pub
   const db = await setup(t);
   await setModel(db, "level1");
   for (const [stamp, reason] of [[SUNDAY, "missing"], ["2026-06-28T18:00:00Z", "invalid"]]) {
-    if (reason === "invalid") await seedLevel1(db, { ...FIXTURE_LEVEL_SALARY_MODEL, fit: { a: 2, b: 0, c: 0 } });
+    if (reason === "invalid") await seedLevel1(db, { ...FIXTURE_LEVEL_SALARY_MODEL, salaries: [] });
     await db.query("UPDATE riders SET base_value = 1 WHERE id = $1", [FIRST]);
     await assert.rejects(refreshChangedRiderValues(pgSupabase(db)), new RegExp(`level1 salary model.*${reason}`));
     const lines = [], alarms = [];

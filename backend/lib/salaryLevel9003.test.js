@@ -49,15 +49,16 @@ test("#9003: v4 matches the 98-case pre-change snapshot from 5c6c1f90d", () => {
   assert.equal(hash(results), "d1fffbe83553dde9a7544441426553cbfd50f839666e25ca4f91ccb446dda452");
 });
 
-test("#9003: curve increases throughout [0, 99] and yields positive, exact integer wages", () => {
-  const { a, b, c } = level1.fit;
+test("#9003: table increases throughout [0, 99] and yields positive, exact integer wages", () => {
   let previous = 0;
   for (let i = 0; i <= 99 * 8; i++) {
     const level = i / 8;
     const basis = currentProductionValue({}, { sprint: level }, level1);
     assert.ok(Number.isInteger(basis) && basis > 0);
     const wage = computeFrozenSalary({ current_production_value: basis });
-    assert.equal(wage, Math.round(Math.exp(a + level * (b + c * level))));
+    const low = level1.salaries[Math.floor(level)];
+    const high = level1.salaries[Math.ceil(level)];
+    assert.equal(wage, Math.round(low + (high - low) * (level % 1)));
     assert.ok(wage >= previous);
     previous = wage;
   }
@@ -82,15 +83,18 @@ test("#9003: 10,000 seeded v4 cases preserve the pre-level1 NPV basis", () => {
 test("#9003: both the registry and strict runtime read reject unsafe private parameters", async () => {
   const spec = privateConfigSpec(LEVEL_SALARY_CONFIG_KEY);
   assert.equal(spec.private, true);
-  const badFits = [
-    { a: NaN }, { b: Infinity }, { c: -Infinity }, { c: "0" },
-    { b: 0, c: 0 }, { b: -0.02 }, { c: -0.001 },
-    { a: 0, b: 0.000001, c: 0 }, // increasing raw curve, identical whole wages
-    { a: -100 }, { a: 30 }, { a: 800 }, { extra: 7 },
+  const table = level1.salaries;
+  const withEntry = (index, value) => ({ salaries: table.with(index, value) });
+  const badConfigs = [
+    withEntry(7, NaN), withEntry(7, Infinity), withEntry(7, "900"), withEntry(7, null),
+    withEntry(0, 0), withEntry(0, -5),
+    withEntry(50, table[49]), withEntry(50, table[49] + 0.2), withEntry(50, table[51] + 1),
+    withEntry(99, 1e12),
+    { salaries: table.slice(1) }, { salaries: [...table, table[99] + 1] }, { salaries: null }, { extra: 7 },
   ];
   assert.deepEqual(validatePrivateConfigValue(spec.parse, level1), { ok: true, value: level1 });
-  for (const patch of badFits) {
-    const config = { ...level1, fit: { ...level1.fit, ...patch } };
+  for (const patch of badConfigs) {
+    const config = { ...level1, ...patch };
     assert.equal(validatePrivateConfigValue(spec.parse, config).ok, false);
     await assert.rejects(loadProductionValueModelStrict(configClient({ privateValue: config }).supabase), /level1 salary model.*invalid/);
   }
@@ -103,7 +107,7 @@ test("#9003: private reads use a short per-client cache and strict writers reloa
   const now = () => clock;
   const cached = () => loadProductionValueModelById(supabase, "level1", { now });
   const original = await cached();
-  state.privateValue = { ...level1, fit: { ...level1.fit, a: level1.fit.a + 1 } };
+  state.privateValue = { ...level1, salaries: level1.salaries.map((salary) => salary * 2) };
   assert.equal(await cached(), original);
   assert.equal(state.reads.length, 1);
   clock += PRIVATE_CONFIG_CACHE_MS;
@@ -165,7 +169,7 @@ test("#9003: admin can preview level1 for wages with the stored key still at v4"
   assert.equal(row.cpvBefore, currentProductionValue(rider, abilities, level1));
   assert.equal(row.cpvAfter, row.cpvBefore);
   // A reload of private_config must also invalidate the computed preview.
-  state.privateValue = { ...level1, fit: { ...level1.fit, a: level1.fit.a + 1 } };
+  state.privateValue = { ...level1, salaries: level1.salaries.map((salary) => salary * 2) };
   const reloading = createValuePreviewService({
     now: () => 0,
     loadDataset: async () => ({ riders: [rider], abilityRows: [abilities], teams: [], baseline, youthBaseline, loadedAt: "fixture" }),

@@ -4,7 +4,7 @@
    Behold lønvalget på `v4`. Efter ejerens godkendelse validerer og skriver ops
    `rider_production_value_level1_params` i `private_config` med
    `backend/scripts/ops/setPrivateConfig.mjs`. Brug først `--dry-run` med en
-   privat JSON med `model_id: "level1"` og `fit` med felterne `a`, `b`, `c`.
+   privat JSON med `model_id: "level1"` og `salaries` med én løn pr. helt niveau.
    Hold filen og rapporterne uden for repoet.
 2. Kør `backend/scripts/dev/salaryLevelPreview9003.mjs` med et privat eksportdatasæt
    og en privat destinationsfil. Scriptet læser kalibreringen fra målmiljøet.
