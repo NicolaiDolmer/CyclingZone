@@ -24,6 +24,7 @@
     "titleOn": "Répartir les coureurs · {date}",
     "back": "Retour à la semaine",
     "backSeason": "Retour à la saison",
+    "backRace": "Retour à la course",
     "unsaved": "Tu as des modifications non enregistrées sur cette course. Les abandonner et ouvrir la journée ?"
   },
   "match": {
