@@ -1,4 +1,6 @@
 {
+  "version": "7.783",
+  "date": "2026-12-31",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Mistede bud hentes igen",
         "body": "Når forbindelsen har været væk, henter siden nu de bud, du gik glip af."
       },
-      "refs": [10064]
+      "refs": [
+        10064
+      ]
     },
     {
       "category": "fixed",
@@ -30,7 +34,9 @@
         "title": "Dit beløb bliver stående",
         "body": "Byder en anden, mens du skriver dit bud, bliver dit tal stående. Er det for lavt, viser siden det nye minimum."
       },
-      "refs": [10064]
+      "refs": [
+        10064
+      ]
     }
   ]
 }
