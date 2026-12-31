@@ -69,7 +69,7 @@ test("W1: motorens steder har samme noegler og fod som API'ets paa de samme raa 
     const shown = engine.filter((p) => p.kind === "finale" || api.some((q) => q.key === p.key));
     assert.deepEqual(shown.map((p) => p.key), api.map((p) => p.key), `${row.profile_type}#${row.stage_number}`);
     if (!engine.some((p) => p.kind === "sector")) assert.equal(engine.length, api.length);
-    shown.forEach((p, i) => assert.ok(Math.abs(p.foot_km - api[i].foot_km) < 0.051, `${p.key}: ${p.foot_km} mod ${api[i].foot_km}`));
+    shown.forEach((p, i) => assert.ok(p.kind === "finale" || Math.abs(p.foot_km - api[i].foot_km) < 0.051, `${p.key}: ${p.foot_km} mod ${api[i].foot_km}`));
   }
 });
 
@@ -291,4 +291,23 @@ test("W13: begynder stykket ved de sidste 10 km, holder angrebet til stykket slu
   assert.deepEqual(task(advanceStagePlan(rt, { state: state(peloton), segment: segments[1], segmentIndex: 1, entrants: ENTRANTS })), [[90, "attack"]]);
   const solo = stagePlanLongAttackStart7884(rt, peloton, 1).find((g) => g.rider_ids.includes("a"))!;
   assert.deepEqual(task(advanceStagePlan(rt, { state: state([group(solo.id, ["a"], 0, "solo"), group("pel", ["h", "x"], 20)]), segment: segments[2], segmentIndex: 2, entrants: ENTRANTS })), [[92, "ride_for_result"]]);
+});
+
+test("W14: API'ets sted for den sidste del er der, hvor motoren skifter til angrebet, paa alle frosne etaper", () => {
+  let seen = 0;
+  for (const row of frozenStages()) {
+    const place = attackPlaces7884(row).find((p: { kind: string }) => p.kind === "finale");
+    if (!place) continue;
+    const base = routeFromStageProfileRow(row as Parameters<typeof routeFromStageProfileRow>[0]);
+    const route: RouteV2 = { ...base, segments: splitAtFinalKm7383(base.segments, base.distance_km) as Segment[] };
+    const plan = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "finale" } }];
+    const order = stagePlanOrderFromRow("team-a", { riders: [{ ...ROW.riders[0], plan, plan_no_long_attack: [{ task: "stay_sheltered" }] }] }, "s5_profiles_v3", () => true)!;
+    const rt = createStagePlanRuntime([order], route, ENTRANTS, { longAttack7884: true })!;
+    const km = route.segments.flatMap((segment, segmentIndex) => advanceStagePlan(rt, { state: state([group("pel", ["a", "h", "x"], 0)]), segment, segmentIndex, entrants: ENTRANTS }))
+      .find((e) => (e.params as { task?: string } | undefined)?.task === "attack")?.km;
+    if (km === undefined) { assert.equal(place.foot_km, base.distance_km - 10); continue; } // skiftet sker i selve finalen
+    seen++;
+    assert.ok(Math.abs(km - place.foot_km) <= 0.3, `${row.profile_type}#${row.stage_number}: ${km} mod ${place.foot_km}`);
+  }
+  assert.ok(seen > 5);
 });

@@ -22,6 +22,7 @@
 // en for tidlig taending aldrig kan sende en ukendt ordre til motoren.
 
 import { createHash } from "node:crypto";
+import { splitAtFinalKm7383 } from "./engine/v4/adapters/finalKmBoundary7383.ts";
 import { SAME_PLACE_7884_KM, sectorRuns7884 } from "./engine/v4/mechanics/longAttack7884.ts";
 import { STAGE_PLAN_FINAL_KM, isTimeTrialProfile, normalizeStagePlanLegs, planHasJerseyHunt, planWithoutJerseyHunt, triggerKm, validateStagePlanLegs } from "./stagePlan.ts";
 
@@ -61,6 +62,7 @@ function finite(value) {
   return Number.isFinite(n) ? n : null;
 }
 
+const TOP_KM = 0.3; // en top og rutens segment kan vaere rundet hver sin vej
 const EDGE_KM = 0.02; // afrunding: rutens segmenter har én decimal
 
 /**
@@ -83,6 +85,19 @@ function sectors7884(raw, climbs) {
   return { rows, runs };
 }
 
+/**
+ * Hvor angrebet paa den sidste del af etapen begynder. Motoren deler ruten praecis 10 km foer maal, undtagen paa en
+ * nedkoersel; dér skifter han ved den naermeste graense, tit toppen af sidste stigning. Uden gemte `segments`: 10 km.
+ */
+function finaleStart7884(raw, distanceKm, climbs) {
+  const at = Math.max(0, distanceKm - STAGE_PLAN_FINAL_KM);
+  const segments = Array.isArray(raw?.segments) ? splitAtFinalKm7383(raw.segments, distanceKm) : [];
+  const start = segments.slice(1).find((s) => at <= s.from_km + (s.to_km - s.from_km) / 2)?.from_km ?? at;
+  if (Math.abs(start - at) <= EDGE_KM) return { foot_km: at };
+  const top = climbs.find((c) => Math.abs(c.crest_km - start) <= TOP_KM);
+  return top ? { foot_km: top.crest_km, name: top.name } : { foot_km: start };
+}
+
 /** Ligger bakkens fod i stykket? En bakke med stykkets navn lige efter er den samme bakke. */
 const climbInRun7884 = (climb, run) =>
   climb.foot_km >= run.from_km - EDGE_KM && (climb.foot_km < run.to_km - EDGE_KM || (climb.foot_km <= run.to_km + SAME_PLACE_7884_KM && climb.name === run.name));
@@ -98,7 +113,8 @@ const climbInRun7884 = (climb, run) =>
  *    ikke, og stigningen er ikke et sted.
  *  - Hvert stykke brosten eller grus, fra hvor det begynder. En bakke inde i et stykke er ét sted med stykket, og et
  *    stykke, der begynder inde i en bakke, er ét sted med bakken: man kan kun saette af, hvor det foerste begynder.
- *  - "Finalen" findes paa hver vejetape og begynder samme sted som planens "sidste km".
+ *  - "Finalen" findes paa hver vejetape og begynder, hvor motoren skifter opgave til de sidste 10 km. Ligger det paa
+ *    toppen af en stigning, har stedet stigningens navn.
  *  - En tidskoersel har ingen steder (der findes ingen plan at angribe i).
  */
 export function attackPlaces7884(raw) {
@@ -122,10 +138,11 @@ export function attackPlaces7884(raw) {
       trigger: { at: "climb_start", kom_index: index },
       name: typeof c.name === "string" && c.name.trim() !== "" ? c.name : null,
       category,
-      foot_km: Math.max(0, crestKm - lengthKm),
+      foot_km: Math.round(Math.max(0, crestKm - lengthKm) * 10) / 10, // én decimal som rutens segmenter
       crest_km: crestKm,
       summit_finish: summitFinish,
       length_km: lengthKm,
+      gradient: finite(c.avg_gradient ?? undefined),
     });
   });
   const { rows, runs } = sectors7884(raw, climbPlaces);
@@ -139,7 +156,7 @@ export function attackPlaces7884(raw) {
       if (!(inside.get(run.index)?.length_km >= climb.length_km)) inside.set(run.index, climb);
       continue;
     }
-    // Foden ligger i et stykke, der ikke er et sted: motoren har heller ikke bakken dér, saa den vises ikke.
+    // Foden ligger i et stykke, der ikke er et sted: motoren har ikke foden dér, saa bakken vises ikke.
     if (runs.some((r) => r.hidden && climb.foot_km >= r.from_km - EDGE_KM && climb.foot_km < r.to_km - EDGE_KM)) continue;
     // Underlaget naevnes, naar mindst halvdelen af bakken ligger paa brosten eller grus.
     const paved = rows.find((r) => Math.min(r.to, climb.crest_km) - Math.max(r.from, climb.foot_km) >= climb.length_km / 2);
@@ -170,9 +187,10 @@ export function attackPlaces7884(raw) {
     trigger: { at: "finale" },
     name: null,
     category: null,
-    foot_km: Math.max(0, distanceKm - STAGE_PLAN_FINAL_KM),
     crest_km: null,
     summit_finish: false,
+    end_km: distanceKm,
+    ...finaleStart7884(raw, distanceKm, climbPlaces),
   });
   // Samme fod: stigningerne i rutens index-orden, saa stykkerne, finalen sidst.
   const order = (p) => (p.key === "finale" ? Number.MAX_SAFE_INTEGER : p.kind === "sector" ? 1e6 + p.trigger.sector_index : p.trigger.kom_index);
@@ -232,7 +250,7 @@ function legKm7884(leg, route, places) {
 export function validateLongAttackLegs7884(legs, role, route, places, { newPlan = true } = {}) {
   if (!Array.isArray(legs)) return "stage_plan_invalid_leg";
   if (!ALL_ROLES.has(role)) return "stage_plan_task_not_for_role";
-  let lastKm = -Infinity;
+  let lastKm = -Infinity, finaleTaken = false;
   for (let i = 0; i < legs.length; i++) {
     const leg = legs[i];
     if (!leg || typeof leg !== "object" || Array.isArray(leg)) return "stage_plan_invalid_leg";
@@ -245,9 +263,11 @@ export function validateLongAttackLegs7884(legs, role, route, places, { newPlan 
     }
     if (i === 0 || !from || typeof from !== "object") continue;
     if (from.at === "dropped") continue;
+    if (finaleTaken) return "stage_plan_not_chronological"; // angrebet paa den sidste del holder til maal
+    finaleTaken = from.at === "finale";
     const km = legKm7884(leg, route, places);
     if (km === null) continue; // ukendt gammelt punkt: de gamle regler afviser det
-    const afterAttack = from.at === "final_km" && km === lastKm && isPlaceTrigger7884(legs[i - 1].from) && legs[i - 1].from.at !== "finale";
+    const afterAttack = from.at === "final_km" && km === lastKm && isPlaceTrigger7884(legs[i - 1].from);
     if (!(km > lastKm || afterAttack) || !(km > 0)) return "stage_plan_not_chronological";
     lastKm = km;
   }
@@ -302,11 +322,11 @@ export function effectivePlan7884({ flagValue, legs, engineReady = LONG_ATTACK_7
  *  - { key: "climb", name, summit_finish }
  *  - { key: "climbUnnamed", category, km, summit_finish }
  *  - { key: "sector", name, surface } (surface: "cobbles" eller "gravel")
- *  - { key: "finale", from_km }
+ *  - { key: "finale", from_km, to_go_km, name? } (name: toppen, den begynder paa)
  */
 export function placeLabel7884(place) {
   if (!place || typeof place !== "object") return null;
-  if (place.kind === "finale") return { key: "finale", from_km: Math.round(place.foot_km) };
+  if (place.kind === "finale") return { key: "finale", from_km: Math.round(place.foot_km), to_go_km: Math.round(place.end_km - place.foot_km), ...(place.name ? { name: place.name } : {}) };
   if (place.kind === "sector") return { key: "sector", name: place.name, surface: place.surface };
   if (place.name) return { key: "climb", name: place.name, summit_finish: place.summit_finish === true };
   return { key: "climbUnnamed", category: place.category, km: Math.round(place.crest_km), summit_finish: place.summit_finish === true };
@@ -324,6 +344,7 @@ export function placeFacts7884(place, places) {
   return {
     foot_km: Math.round(place.foot_km), climbs_after: after, summit_finish: place.summit_finish === true, valley_after_km: valleyAfterKm7884(place, list), category: place.category ?? null,
     ...(place.length_km === undefined ? {} : { length_km: Math.round(place.length_km * 10) / 10 }),
+    ...(place.kind === "climb" && place.gradient !== null ? { gradient: place.gradient } : {}),
     ...(place.kind === "climb" && place.surface ? { surface: place.surface } : {}),
     ...(place.kind === "sector" ? { stars: place.stars } : {}),
     ...(place.climb_name === undefined ? {} : { climb_name: place.climb_name }),
@@ -341,7 +362,7 @@ function valleyAfterKm7884(place, list) {
   if (place.kind !== "climb" || place.summit_finish === true || !Number.isFinite(place.crest_km)) return null;
   const finale = list.find((p) => p.kind === "finale");
   const feet = list.filter((p) => hasClimb7884(p) && p.foot_km >= place.crest_km).map((p) => p.foot_km);
-  const end = feet.length ? Math.min(...feet) : finale ? finale.foot_km + STAGE_PLAN_FINAL_KM : null;
+  const end = feet.length ? Math.min(...feet) : finale ? finale.end_km : null;
   return end === null ? null : Math.max(0, Math.round(end - place.crest_km));
 }
 
