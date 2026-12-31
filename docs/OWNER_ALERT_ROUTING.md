@@ -12,6 +12,8 @@
 
 **Sessionsstart:** hooken `scripts/hooks/session-owner-alert-digest.sh` viser digest-kommentarerne fra de seneste 48 timer ("EJER-ADVARSLER"), ved siden af ISSUE-FLOW. Intet nyt hook-system.
 
+**Projektet (ejer 31/12):** Discord er til ejeren, #9056 er til Claude. Kortene i projektet læser #9056 hver dag, undersøger det nye og viser ejeren kun det, der kræver et valg.
+
 ## Sådan gør du en alarm alvorlig (eller ikke)
 
 - Backend: kun payloads markeret med `markOwnerAlert(...)` (`backend/lib/ownerAlertRouting.js`) når Discord. `sendOpsWebhook`/`sendOpsWebhookNoMention` sender alt andet til `[ops-digest]`. Ny alarm = digest, medmindre den opfylder kriteriet ovenfor.
@@ -32,6 +34,7 @@
 | Backend `actionTimingMonitor`, træningsdato-varsel, sæson-count, bot-token, DM-/webhook-/race-notify-outbox | ydelse, træning, Discord-levering | ved fund | Nej (eller dækket af andre vagter) | ping | digest |
 | Mail-alarmer (`emailOpsAlert`, `emailHealthReport`, `resendWebhook`) | mail-loop, klage, dagsrapport | dagligt/ved fund | Nej | besked | digest |
 | `race-truth-guard` | publicerede resultater afviger fra sandheden | hver time 9-19 | Ja (ejer 4/12: forkerte resultater) | besked | **ping** + tracking-issue |
+| `routine-run-watch` | en fast opgave i Claude-projektet mangler, fejlede eller var delvis to gange i træk, eller vagten kunne ikke måle | to tjek dagligt | Nej | | digest |
 | `deploy-verify` efterkontrol rød | cron-bevis/release checks røde efter grøn deploy | ved merge | Nej | besked | digest |
 | `cron-proof` rødt | cron-bevis rødt | ved merge | Nej | besked | digest |
 | `drift-monitor` fejlet | daglig drift-monitor fejlede | dagligt ved fejl | Nej | besked | digest |
