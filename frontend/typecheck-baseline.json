@@ -107,7 +107,6 @@
   },
   "../backend/lib/boardSequentialNegotiation.js": {
     "TS2322": 1,
-    "TS2339": 7,
     "TS2353": 1,
     "TS2741": 1
   },

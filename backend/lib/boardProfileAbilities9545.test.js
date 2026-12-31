@@ -327,6 +327,7 @@ function seasonEndClient({ flagValue, riders }) {
     eq() { return this; },
     in() { return this; },
     order() { return this; },
+    limit(count) { return Promise.resolve({ data: rows.slice(0, count), error: null }); },
     range(from, to) { return Promise.resolve({ data: rows.slice(from, to + 1), error: null }); },
   });
   const embed = (select, rider) => {
@@ -345,7 +346,7 @@ function seasonEndClient({ flagValue, riders }) {
       if (table === "riders") {
         return {
           select(select) {
-            seen.riderSelect = select;
+            if (select !== "id, team_id") seen.riderSelect = select; // kontrollæsningen af hold tæller ikke
             return ranged(riders.map((r) => embed(select, r)));
           },
         };

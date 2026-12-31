@@ -89,6 +89,12 @@ function trackRangeCalls(supabase, tables) {
           counts[table] += 1;
           return originalRange(...args);
         };
+        // #10080: ryttere læses med readAll, der henter en side med .limit().
+        const originalLimit = query.limit;
+        query.limit = (...args) => {
+          counts[table] += 1;
+          return originalLimit(...args);
+        };
         return query;
       },
     };

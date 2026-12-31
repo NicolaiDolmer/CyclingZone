@@ -53,9 +53,12 @@ function makeSupabase({
         return b;
       }
       if (table === "users") {
+        let userIds = [];
         return {
           select() { return this; },
-          in: async (_col, ids) => ({ data: userRows.filter((u) => ids.includes(u.id)), error: null }),
+          in(_col, ids) { userIds = ids; return this; },
+          order() { return this; },
+          limit: async () => ({ data: userRows.filter((u) => userIds.includes(u.id)), error: null }),
         };
       }
       if (table === "discord_race_digest_log") {
@@ -63,9 +66,12 @@ function makeSupabase({
           select() {
             return {
               eq(_col, _val) {
+                let logIds = [];
                 return {
-                  in: async (_col2, ids) => ({
-                    data: ids.filter((id) => alreadySentUserIds.includes(id)).map((id) => ({ user_id: id })),
+                  in(_col2, ids) { logIds = ids; return this; },
+                  order() { return this; },
+                  limit: async () => ({
+                    data: logIds.filter((id) => alreadySentUserIds.includes(id)).map((id) => ({ user_id: id })),
                     error: null,
                   }),
                 };
