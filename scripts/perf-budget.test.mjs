@@ -26,6 +26,7 @@ import {
   summarizeRuns,
   tighten,
   validateBudget,
+  riderListReply,
 } from "./perf-budget.mjs";
 
 const realBudget = JSON.parse(readFileSync(BUDGET_PATH, "utf8"));
@@ -165,6 +166,24 @@ test("validateBudget requires interactions and one action per step", () => {
   assert.match(validateBudget(budget).join("\n"), /kan INP ikke måles/);
   budget.pages[0].interactions = [{ tap: "a", press: "Enter" }];
   assert.match(validateBudget(budget).join("\n"), /præcis én af tap\/type\/press/);
+});
+
+test("Ryttere is measured with a full page, the page players see (#9156)", () => {
+  assert.equal(realBudget.pages.find((page) => page.id === "riders").riders, 50);
+  const broken = structuredClone(realBudget);
+  broken.pages.find((page) => page.id === "riders").riders = 0;
+  assert.ok(validateBudget(broken).some((error) => error.includes("riders skal være")));
+});
+
+test("the rider list mock pages and looks up ids like the database", () => {
+  const list = Array.from({ length: 60 }, (_, i) => ({ id: `r${i}` }));
+  const url = "https://x.test/rest/v1/rider_database_riders";
+  const first = riderListReply(list, `${url}?offset=0&limit=50`);
+  assert.equal(first.rows.length, 50);
+  assert.equal(first.range, "0-49/60");
+  assert.equal(riderListReply(list, `${url}?offset=50&limit=50`).range, "50-59/60");
+  assert.deepEqual(riderListReply(list, `${url}?id=in.("r3","r7")`).rows.map((rider) => rider.id), ["r3", "r7"]);
+  assert.equal(riderListReply(list, `${url}?offset=60&limit=50`).range, "*/60");
 });
 
 test("validateBudget catches duplicate ids and bad paths", () => {

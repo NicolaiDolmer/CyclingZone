@@ -92,7 +92,8 @@ const openRacePage = async (page: Page) => {
   await expect(tab(page)).toBeVisible({ timeout: 15000 });
 };
 const row = (page: Page, id: string) => tab(page).locator(`[data-tactics-rider="${id}"], [data-tactics-phone-rider="${id}"]`).filter({ visible: true }).first();
-const step = (page: Page, id: string, n: number) => row(page, id).getByRole("group").filter({ has: page.locator("button[aria-pressed]") }).first().getByRole("button").nth(n);
+const effortButton = (page: Page, scope: Locator, n: number) => scope.getByRole("group").filter({ has: page.locator("button[aria-pressed]") }).first().getByRole("button").nth(n);
+const step = (page: Page, id: string, n: number) => effortButton(page, row(page, id), n);
 const EASY = 0, HARD = 2;
 const pressed = (l: Locator, on: boolean) => expect(l).toHaveAttribute("aria-pressed", String(on));
 const reset = (page: Page) => page.getByTestId(phone() ? "tactics-reset-phone" : "tactics-reset").filter({ visible: true }).first();
@@ -505,6 +506,41 @@ for (const lang of LANGS) test(`telefon: beskeden om dem, der springes over, fly
   await reset(page).getByRole("button").click();
   await expect(reset(page).getByRole("status")).toContainText(/1 .+, 1 /);
   expect(await placeOf(page, riders[1].rider_id)).toBe(top);
+});
+
+test("et fejlet taktikgem viser hele beskeden, beholder valget og kan prøves igen", async ({ page }) => {
+  if (phone()) await page.setViewportSize({ width: 360, height: 780 });
+  const { state, riders } = await setup(page, RACE, { failPut: true });
+  await openRacePage(page);
+  const id = riders[1].rider_id;
+  const effort = step(page, id, EASY);
+  await effort.click();
+  await pressed(effort, true);
+
+  if (phone()) await row(page, id).locator("button[aria-haspopup=dialog]").click();
+  const editor = phone() ? page.getByTestId("tactics-phone-rider-sheet").getByRole("dialog") : tab(page);
+  const save = editor.getByRole("button", { name: "Gem etape 1", exact: true }).filter({ visible: true });
+  await save.click();
+  const message = editor.getByText("Din taktik blev ikke gemt. Dine valg er her stadig, så prøv igen.", { exact: true });
+  await expect(message).toBeVisible();
+  await save.scrollIntoViewIfNeeded();
+  await expect(message).toBeInViewport({ ratio: 1 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  // Både begyndelsen og slutningen af hver linje skal ligge frit, også over telefonens bundbjælke.
+  expect(await message.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = [...range.getClientRects()].filter((line) => line.width > 0);
+    return lines.length > 0 && lines.every(({ left, right, top, height }) =>
+      [left + 1, right - 1].every((x) => el.contains(document.elementFromPoint(x, top + height / 2))));
+  })).toBe(true);
+  await pressed(phone() ? effortButton(page, editor, EASY) : effort, true);
+  expect(state.calls).toEqual([]);
+  await expect(save).toBeEnabled();
+  state.failPut = false;
+  await save.click();
+  await expect.poll(() => state.marks.has(1)).toBe(true);
+  await expect(message).toHaveCount(0);
 });
 
 test("Kassér efter et fejlet gem viser ikke Gemmer på Gem-knappen", async ({ page }) => {

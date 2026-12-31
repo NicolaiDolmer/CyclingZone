@@ -1285,7 +1285,7 @@
       "luxury_helper": "équipier de luxe"
     },
     "errors": {
-      "stage_roles_invalid_body": "Impossible d'enregistrer les consignes. Réessaie.",
+      "stage_roles_invalid_body": "Ta tactique n'a pas été enregistrée. Tes choix sont toujours là, alors réessaie.",
       "stage_roles_stage_locked": "Un des changements porte sur une étape déjà commencée, il ne peut donc pas être enregistré.",
       "stage_roles_rider_not_entered": "L'un des coureurs n'est pas engagé dans cette course.",
       "stage_roles_invalid_role": "L'un des rôles n'est pas valide.",
@@ -1295,7 +1295,7 @@
       "stage_roles_duplicate": "Le même coureur apparaît deux fois pour la même étape.",
       "stage_roles_rider_abandoned": "L'un des coureurs est hors course et ne peut plus recevoir de consigne.",
       "stage_roles_race_completed": "Cette course est terminée, les consignes ne peuvent donc plus être modifiées.",
-      "generic": "Impossible d'enregistrer les consignes. Réessaie.",
+      "generic": "Ta tactique n'a pas été enregistrée. Tes choix sont toujours là, alors réessaie.",
       "stage_roles_conflict": "Ta tactique a été modifiée dans une autre fenêtre. La dernière version est chargée. Vérifie-la et enregistre à nouveau.",
       "team_orders_grupetto_with_break": "Un coureur en Gruppetto ne peut pas tenter l’échappée.",
       "team_orders_grupetto_with_train": "Un coureur en Gruppetto ne peut pas rouler dans le train du sprint.",

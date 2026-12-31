@@ -1285,7 +1285,7 @@
       "luxury_helper": "luxeknecht"
     },
     "errors": {
-      "stage_roles_invalid_body": "De intenties konden niet worden opgeslagen. Probeer het opnieuw.",
+      "stage_roles_invalid_body": "Je tactiek is niet opgeslagen. Je keuzes staan er nog, dus probeer het opnieuw.",
       "stage_roles_stage_locked": "Een van de wijzigingen betreft een etappe die al is begonnen, dus die kan niet worden opgeslagen.",
       "stage_roles_rider_not_entered": "Een van de renners is niet voor deze koers ingeschreven.",
       "stage_roles_invalid_role": "Een van de rollen is niet geldig.",
@@ -1295,7 +1295,7 @@
       "stage_roles_duplicate": "Dezelfde renner komt twee keer voor in dezelfde etappe.",
       "stage_roles_rider_abandoned": "Een van de renners is uit de koers en kan geen intentie meer krijgen.",
       "stage_roles_race_completed": "Deze koers is afgelopen, dus de intenties kunnen niet meer worden gewijzigd.",
-      "generic": "De intenties konden niet worden opgeslagen. Probeer het opnieuw.",
+      "generic": "Je tactiek is niet opgeslagen. Je keuzes staan er nog, dus probeer het opnieuw.",
       "stage_roles_conflict": "Je tactiek is in een ander venster gewijzigd. De nieuwste versie is geladen. Controleer hem en sla opnieuw op.",
       "team_orders_grupetto_with_break": "Een renner in de grupetto kan de vlucht niet proberen.",
       "team_orders_grupetto_with_train": "Een renner in de grupetto kan niet in de sprinttrein rijden.",

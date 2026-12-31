@@ -1266,7 +1266,7 @@
       "luxury_helper": "luxury helper"
     },
     "errors": {
-      "stage_roles_invalid_body": "Couldn't save the intentions. Try again.",
+      "stage_roles_invalid_body": "Your tactics weren't saved. Your choices are still here, so try again.",
       "stage_roles_stage_locked": "One of the changes is on a stage that has already started, so it can't be saved.",
       "stage_roles_rider_not_entered": "One of the riders isn't entered in this race.",
       "stage_roles_invalid_role": "One of the roles isn't valid.",
@@ -1276,7 +1276,7 @@
       "stage_roles_duplicate": "The same rider appears twice for the same stage.",
       "stage_roles_rider_abandoned": "One of the riders is out of the race and can't be given an intention anymore.",
       "stage_roles_race_completed": "This race is finished, so the intentions can't be changed anymore.",
-      "generic": "Couldn't save the intentions. Try again.",
+      "generic": "Your tactics weren't saved. Your choices are still here, so try again.",
       "stage_roles_conflict": "Your tactics were changed in another window. The latest version is loaded. Check it and save again.",
       "team_orders_grupetto_with_break": "A rider on Grupetto cannot try the break.",
       "team_orders_grupetto_with_train": "A rider on Grupetto cannot ride in the lead-out train.",
