@@ -69,6 +69,7 @@
     "readTerms": "Læs handelsbetingelser"
   },
   "team": {
+    "look": "Holdets udseende",
     "title": "Hold",
     "notInitialized": "Dit hold mangler stadig at blive initialiseret. Gem holdinfo for at oprette det nu.",
     "teamNameLabel": "Holdnavn",

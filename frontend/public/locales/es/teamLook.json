@@ -1,0 +1,131 @@
+{
+  "title": "Aspecto del equipo",
+  "save": "Guardar",
+  "saving": "Guardando",
+  "saved": "Guardado",
+  "undo": "Deshacer",
+  "leave": "No has guardado el nuevo aspecto de tu equipo. ¿Salir de todos modos?",
+  "division": "División {division}",
+  "standings": "En la clasificación",
+  "loadFailed": "No se ha podido cargar el aspecto de tu equipo",
+  "loadFailedText": "No se ha perdido nada. Inténtalo de nuevo en un momento.",
+  "tryAgain": "Reintentar",
+  "goBack": "Volver",
+  "tab": {
+    "colours": "Colores",
+    "name": "Nombre",
+    "mark": "Iniciales",
+    "jersey": "Maillot",
+    "country": "País"
+  },
+  "suggestions": {
+    "title": "Diseños listos",
+    "hint": "Empieza aquí y cambia lo que quieras",
+    "one": "Diseño {n}",
+    "use": "Usar el diseño {n}"
+  },
+  "colours": {
+    "main": "Color principal",
+    "name": "Color del nombre",
+    "nameHint": "Solo colores que se leen sobre el color principal",
+    "accent": "Color extra"
+  },
+  "colour": {
+    "white": "Blanco",
+    "sand": "Arena",
+    "silver": "Plata",
+    "grey": "Gris",
+    "black": "Negro",
+    "yellow": "Amarillo",
+    "amber": "Ámbar",
+    "orange": "Naranja",
+    "red": "Rojo",
+    "burgundy": "Burdeos",
+    "coral": "Coral",
+    "light_pink": "Rosa claro",
+    "pink": "Rosa",
+    "purple": "Morado",
+    "lavender": "Lavanda",
+    "light_blue": "Azul claro",
+    "blue": "Azul",
+    "navy": "Azul marino",
+    "petrol": "Petróleo",
+    "mint": "Menta",
+    "lime": "Lima",
+    "green": "Verde",
+    "forest": "Verde bosque",
+    "brown": "Marrón"
+  },
+  "name": {
+    "style": "Tipo de letra",
+    "hint": "El nombre de tu equipo en su página y en la carrera. El nombre en sí se cambia en Ajustes."
+  },
+  "wordmark": {
+    "italic": "Cursiva",
+    "lowercase": "Minúsculas",
+    "wide": "Ancha",
+    "narrow": "Estrecha",
+    "stripes": "Rayas",
+    "cut": "Cortada",
+    "box": "Caja",
+    "two_colour": "Dos colores"
+  },
+  "mark": {
+    "letters": "Letras",
+    "style": "Estilo",
+    "hint": "Se usa en las listas, donde hay poco espacio"
+  },
+  "markStyle": {
+    "plain": "Lisa",
+    "split": "Dividida",
+    "cut": "Cortada",
+    "speed": "Velocidad",
+    "narrow": "Estrecha",
+    "line": "Línea",
+    "ring": "Anillo",
+    "field": "Fondo"
+  },
+  "jersey": {
+    "pattern": "Dibujo",
+    "order": "Orden de los colores",
+    "orderOne": "Orden {n}"
+  },
+  "kit": {
+    "plain": "Liso",
+    "chest_band": "Banda en el pecho",
+    "shoulder_band": "Banda en los hombros",
+    "diagonal": "Diagonal",
+    "halves": "Mitades",
+    "contrast_sleeves": "Mangas en contraste"
+  },
+  "glasses": {
+    "model": "Gafas",
+    "hint": "Todos tus corredores llevan las mismas. La montura tiene tu color extra.",
+    "lens": "Lente"
+  },
+  "glassesModel": {
+    "shield": "Una lente grande",
+    "full_frame": "Montura completa",
+    "half_frame": "Media montura"
+  },
+  "lens": {
+    "smoke": "Humo",
+    "gold": "Oro",
+    "blue": "Azul",
+    "green": "Verde",
+    "red": "Rojo",
+    "clear": "Transparente",
+    "purple": "Morado",
+    "orange": "Naranja"
+  },
+  "country": {
+    "team": "País de tu equipo",
+    "teamHint": "La primera elección se aplica enseguida. Si lo cambias más tarde, se aplica desde la próxima temporada.",
+    "teamWaiting": "Cambia a {country} en la temporada {season}",
+    "manager": "Tu propio país",
+    "managerHint": "Puedes cambiarlo siempre",
+    "choose": "Elige un país",
+    "none": "Ningún país coincide",
+    "failed": "No se pudieron cargar los países"
+  }
+}
