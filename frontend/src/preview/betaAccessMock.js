@@ -16,6 +16,8 @@ import { previewSeasonChangeMode } from "./seasonChange9785PreviewMock.ts"; // #
 import { captainRulesPreviewActive } from "./captainRules5574PreviewMock.ts"; // #5574, #9895
 import { previewXpLinesActive } from "./xpLinesPreviewMock.ts"; // #8540
 import "../components/training/r5/todayR5PreviewSeed.ts"; // #7947: ?trainingR5=1 giver I dag R5 et fuldt hold
+import { breakawayRulesPreviewActive } from "./breakawayRules6912PreviewMock.ts";
+import { longAttackPreviewActive } from "./longAttack7884PreviewMock.ts";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -151,6 +153,8 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_race_slot_guard_9248", // #9248 Hjaelp: Traen nu i loebsdagsraekkefoelge (binaert, off)
   "auctions_cross_season_8875", // #8875 Hjaelp, Regler og Finanser (binaert, off; ?crossSeason=1 viser de nye tekster)
   "gradual_aging_8531", // #8531 Hjaelp: aldringen falder gennem sæsonen (binaert, on; ?gradualAging=0 viser de gamle tekster)
+  "breakaway_hold_6912", // #6912 Hjaelp: Jag og jagten uden ordre (binaert, off; ?breakawayRules=1 viser den nye tekst)
+  "long_attack_7884", // #7884 Hjaelp: angrib fra et bestemt sted (binaert, off; ?longAttack=1 viser svaret)
 ];
 
 // Spor 9 (5/12): trænings-, udviklings- og akademikontakter, der er on i prod, men ikke står på
@@ -165,7 +169,7 @@ export const TRAINING_PROD_ON_KEYS = [
 ];
 
 // Spejler PLAYER_VISIBLE_BINARY_FLAG_KEYS i backenden: "beta" er off.
-const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854", "training_race_slot_guard_9248", "auctions_cross_season_8875", "gradual_aging_8531"];
+const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854", "training_race_slot_guard_9248", "auctions_cross_season_8875", "gradual_aging_8531", "breakaway_hold_6912", "long_attack_7884"];
 
 // #5319: træningskatalog v3 er ON på preview (som i prod siden 11/2026); ?catalogV3=off
 // viser vælgerne uden de nye sessioner. Huskes i localStorage
@@ -508,6 +512,8 @@ function playerFlags() {
     if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
     if (key === "auctions_cross_season_8875") return [key, previewCrossSeasonEnabled()];
     if (key === "gradual_aging_8531") return [key, previewGradualAgingEnabled()];
+    if (key === "breakaway_hold_6912") return [key, breakawayRulesPreviewActive()];
+    if (key === "long_attack_7884") return [key, longAttackPreviewActive()];
     if (key === "keyboard_shortcuts_6915") return [key, previewShortcutsEnabled()];
     if (key === "titles_tabcounts_9447") return [key, previewMenuTitlesEnabled()];
     if (key === "empty_states_9447") return [key, previewEmptyStatesEnabled()];

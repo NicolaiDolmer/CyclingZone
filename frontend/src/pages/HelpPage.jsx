@@ -576,6 +576,7 @@ const SECTION_DEFS = [
       { id: "strategy", kind: "text" },
       { id: "breakaway", kind: "text" },
       { id: "ordersGc", kind: "text" }, // #6067: orders_gc_v1
+      { id: "ordersGcHeld", kind: "text" }, // #6912: samme afsnit under udbrudsreglerne
       { id: "fatigue", kind: "text" },
       // #4201: hvornaar assistenten selv udfylder — tilstanden er runtime-styret,
       // saa teksten beskriver reglerne uden at love én bestemt indstilling.
@@ -693,6 +694,7 @@ const FAQ_KEYS = [
   "dayFormFaq",
   "dayWordsFaq",
   "chooseWhenFaq", // #7417
+  "attackPlaceFaq", // #7884
   "ifCaptainDroppedFaq", // #5574
   "captainBunchSprintFaq", // #9895
   "attackStoryFaq", // #8045
