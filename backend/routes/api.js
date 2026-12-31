@@ -18103,6 +18103,15 @@ function requiresBoardDnaChoice(team = null) {
   return Boolean(team?.season_1_identity_basis && !team?.team_dna_key);
 }
 
+function boardReadForbidden(team) {
+  const error = "Bestyrelsen er kun for manager-hold";
+  // Samme skel som assertAccountMayTrade: kun begge mærker betyder, at holdets handler gennemgås.
+  if (team.is_frozen && team.transfer_frozen && !team.is_ai && !team.is_bank) {
+    return { error, errorCode: "team_paused" };
+  }
+  return { error };
+}
+
 // GET /api/board/status — alle tre parallelle planer for det autentificerede hold
 router.get("/board/status", requireAuth, async (req, res) => {
   try {
@@ -18110,7 +18119,7 @@ router.get("/board/status", requireAuth, async (req, res) => {
     if (!teamId) return res.status(404).json({ error: "No team" });
     // #1077 · bestyrelsen er kun for manager-hold — bank/AI/frosne hold afvises.
     if (req.team?.is_ai || req.team?.is_bank || req.team?.is_frozen) {
-      return res.status(403).json({ error: "Bestyrelsen er kun for manager-hold" });
+      return res.status(403).json(boardReadForbidden(req.team));
     }
 
     const [seasonRes, boardsRes, teamRes, ridersRes, standingRes, loansRes, windowRes, membersRes, reputationStage] = await Promise.all([
@@ -18596,7 +18605,7 @@ router.get("/board/room", requireAuth, pageLimiter, async (req, res) => {
     if (!teamId) return res.status(404).json({ error: "No team" });
     // #1077 · bestyrelsen er kun for manager-hold — bank/AI/frosne hold afvises.
     if (req.team?.is_ai || req.team?.is_bank || req.team?.is_frozen) {
-      return res.status(403).json({ error: "Bestyrelsen er kun for manager-hold" });
+      return res.status(403).json(boardReadForbidden(req.team));
     }
 
     const isBetaTester = await isViewerBetaTester(req);
@@ -18619,7 +18628,7 @@ router.get("/board/meeting", requireAuth, pageLimiter, async (req, res) => {
     const teamId = req.team?.id;
     if (!teamId) return res.status(404).json({ error: "No team" });
     if (req.team?.is_ai || req.team?.is_bank || req.team?.is_frozen) {
-      return res.status(403).json({ error: "Bestyrelsen er kun for manager-hold" });
+      return res.status(403).json(boardReadForbidden(req.team));
     }
 
     const isBetaTester = await isViewerBetaTester(req);

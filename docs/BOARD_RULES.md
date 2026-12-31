@@ -46,6 +46,8 @@ Dette afsnit afløser ældre STATUS-påstande nedenfor, ikke de uændrede mekani
 
 ### 0.2 Hvad er faktisk leveret og aktiveret?
 
+**Bestyrelsens læseruter under holdpause (#10016).** `GET /api/board/room`, `/api/board/status` og `/api/board/meeting` afviser alle frosne hold med 403. Kun et managerhold, hvis handler gennemgås (`is_frozen` og `transfer_frozen`), får `errorCode: "team_paused"`. Hold frosset af andre grunde, AI- og bankhold får det almindelige 403-svar. Hold på automatisk pause (`parked_at`) afvises ikke. Bestyrelsessiden og årsmødet viser den lokaliserede pausebesked og stopper deres bestyrelseskald ved koden. Skriveruterne følger deres hidtidige adgangsregler.
+
 **Årsmødets målvalg (#5850):** Keep og Harder kan have forskellige historiske belønningsfelter og alligevel lande på samme tillid. Evalueringen beregner tillid fra den samlede præstation på mandatet. UI viser derfor ikke felterne som udbetalt tillid pr. mål. En accepteret visionsmilepæl behandles særskilt ved sæsonafslutning med en belønning ved opnåelse eller et engangstab ved manglende opnåelse.
 
 **Mandatets livscyklus pr. sæson (#6773, 17/10):**
