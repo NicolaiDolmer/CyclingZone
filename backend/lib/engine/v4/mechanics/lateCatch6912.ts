@@ -55,6 +55,7 @@ const GRAND_TOUR_STAGES = 15; // saa mange etaper har et stort etapeloeb mindst
 const FLOOR_BREAK_SHARE = 0.6; // sprinterholdenes sidste jagt mod et udbrud med kraften 1
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+const round2 = (n: number) => Math.round(n * 100) / 100;
 type Route = Pick<RouteV2, "distance_km" | "segments" | "profile_type" | "finale_type">;
 const pick = (t: LateCatchTuning, r: Route) => t.startByKey?.[`${r.profile_type}:${r.finale_type}`] ?? t.startByKey?.[r.profile_type] ?? t.startSeconds;
 
@@ -98,9 +99,9 @@ export function groupOf(groups: readonly RaceGroup[], ids: readonly string[]): R
  * Feltet og alle bag det bliver sat tilbage med forskellen: det er dem, der koerer langsommere. De forreste holder deres egen fart og tid. Begynder jagten midt i stykket, faar
  * de sidste km den jagt, der allerede er regnet. Et udbrud, der er hentet i stykket foer jagten, er ikke hentet endnu.
  */
-export function easeField(input: { groups: RaceGroup[]; entry: readonly RaceGroup[]; front: RaceGroup; field: RaceGroup; breakIds?: ReadonlySet<string>; route: Route; fromKm: number; toKm: number; tolerated: number | null; tighten?: number }, t: LateCatchTuning): { groups: RaceGroup[]; eased: number; target: number | null } {
+export function easeField(input: { groups: RaceGroup[]; entry: readonly RaceGroup[]; front: RaceGroup; field: RaceGroup; breakIds?: ReadonlySet<string>; route: Route; fromKm: number; toKm: number; tolerated: number | null; tighten?: number }, t: LateCatchTuning): { groups: RaceGroup[]; eased: number; target: number | null; hold: { km: number; gap: number } | null } {
   const { groups, route, fromKm, toKm } = input;
-  const none = { groups, eased: 0, target: null };
+  const none = { groups, eased: 0, target: null, hold: null };
   const start = lateCatchStartKm(route, t, isDanger(input.tolerated, route, t)), holdTo = Math.min(toKm, start), km = holdTo - fromKm;
   if (!(km > 0)) return none;
   const target = tightened(lateCatchTarget(route, holdTo, input.tolerated, t), input.tighten ?? 0, t);
@@ -112,10 +113,10 @@ export function easeField(input: { groups: RaceGroup[]; entry: readonly RaceGrou
   const share = km / Math.max(1e-9, toKm - fromKm);
   const atStart = Math.min(target, before + t.easePerKm * km);
   const want = Math.max(0, atStart + (1 - share) * Math.min(0, gap - before));
-  const eased = Math.max(0, want - gap);
-  if (!(eased > 1e-9)) return { ...none, target };
+  const eased = Math.max(0, want - gap), hold = { km: holdTo, gap: atStart };
+  if (!(eased > 1e-9)) return { ...none, target, hold };
   const ahead = (g: RaceGroup) => g.id !== field.id && (g.gap_seconds < field.gap_seconds || g.id === front.id || input.breakIds?.has(g.id) === true);
-  return { groups: groups.map((g) => (ahead(g) ? g : { ...g, gap_seconds: g.gap_seconds + eased })), eased, target };
+  return { groups: groups.map((g) => (ahead(g) ? g : { ...g, gap_seconds: g.gap_seconds + eased })), eased, target, hold };
 }
 
 /**
@@ -192,6 +193,38 @@ export function followField(input: { before: readonly RaceGroup[]; after: RaceGr
     const itself = Math.max(0, (groupOf(entry, old.rider_ids)?.gap_seconds ?? old.gap_seconds) - old.gap_seconds);
     return { ...g, gap_seconds: Math.min(g.gap_seconds, old.gap_seconds - Math.max(0, closed - itself) + eased) };
   });
+}
+
+/** Det, der bestemmer, hvor i et stykke feltet naar udbruddet. Alle huller er fra udbruddet til dem, der jager. */
+export type CatchMoves6912 = {
+  fromKm: number; toKm: number;
+  entryGap: number; // hvor stykket begynder
+  ownPaceGap: number; // hvor stykket slutter, hvis alle kun koerte deres eget tempo
+  letGoKm: number; growth: number; // saa laenge faar udbruddet lov at koere, og saa meget vokser hullet imens
+  closing: number; // det, jagten har kraft til at hente i resten af stykket
+  hold: { km: number; gap: number } | null; // feltet holder afstanden til dette sted
+};
+
+/**
+ * Stedet, hvor feltet naar udbruddet i et stykke, hvor det bliver hentet. Regnes til sidst, ud fra hullet, naar jagten
+ * begynder, og den fart, der kan koeres: aldrig hurtigere end loftet, og aldrig senere end stykkets slutning.
+ */
+export function catchPlaceKm(m: CatchMoves6912, t: Pick<LateCatchTuning, "maxClosePerKm">): number {
+  const km = m.toKm - m.fromKm, ownPace = km > 0 ? (m.entryGap - m.ownPaceGap) / km : 0; // det, udbruddet selv taber pr. km
+  const grownKm = m.fromKm + clamp(m.letGoKm, 0, Math.max(0, km));
+  const start = m.hold ? m.hold.km : grownKm, left = m.toKm - start;
+  const top = Math.max(t.maxClosePerKm, ownPace);
+  const gap = m.hold ? Math.max(m.hold.gap, m.entryGap - top * (start - m.fromKm)) : m.entryGap - ownPace * (grownKm - m.fromKm) + m.growth;
+  if (!(left > 0) || !Number.isFinite(gap)) return m.toKm;
+  const perKm = Math.min(top, Math.max(gap / left, m.closing / Math.max(1e-9, m.toKm - grownKm) + ownPace));
+  return perKm > 0 ? round2(clamp(start + Math.max(0, gap) / perKm, m.fromKm, m.toKm)) : m.toKm;
+}
+
+/** Stederne, naar feltet foerst naar udbruddet i afslutningen: `closing` er det, afslutningen henter oven i jagten. Null, naar ingen jager. */
+export function finishCatchPlaces6912(moves: Readonly<Record<string, CatchMoves6912>> | undefined, groups: readonly RaceGroup[], closing: number, t: LateCatchTuning | undefined): Record<string, number> | null {
+  if (!moves || !t || !(closing > 0)) return null;
+  const places = groups.filter((g) => moves[g.id]).map((g) => [g.id, catchPlaceKm({ ...moves[g.id], closing: moves[g.id].closing + closing }, t)] as const);
+  return places.length > 0 ? Object.fromEntries(places) : null;
 }
 
 /** Ingen gruppe henter mere, end der kan koeres. Loftet gaelder kun jagtens del; det, gruppen selv har hentet, roeres ikke. */

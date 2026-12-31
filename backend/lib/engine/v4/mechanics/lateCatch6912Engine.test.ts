@@ -89,3 +89,41 @@ test("motorens egne tal: true er konstanten, og en etape med egne graenser arver
   assert.equal(start(of("medium_mountain"), 7), start(of("medium_mountain"), 21));
   assert.notEqual(start(of("mountain"), 7), start(of("mountain"), 21));
 });
+
+/** Hentningerne af dagens udbrud med hullet, da stykket begyndte. */
+function catches(o: StageOutput) {
+  const snaps = snapshots(o) as unknown as Array<{ km: number; groups: Array<{ id: string; rider_ids: string[]; gap_seconds: number }> }>;
+  return o.timeline.events.filter((e) => e.type === "breakaway_caught" && String(e.params!.group_id).startsWith("breakaway-")).flatMap((e) => {
+    const ids = new Set(e.params!.rider_ids as string[]), before = snaps.filter((s) => s.km < e.km - 0.01).at(-1);
+    const own = before?.groups.find((g) => g.rider_ids.some((id) => ids.has(id))), field = before && [...before.groups].sort((a, b) => b.rider_ids.length - a.rider_ids.length)[0];
+    return before && own && field && own !== field ? [{ from: before.km, to: e.km, at: e.params!.exact_km as number, gap: field.gap_seconds - own.gap_seconds, finish: e.km >= snaps.at(-1)!.km - 0.01 }] : [];
+  });
+}
+
+test("udbruddet hentes der, hvor feltet kan vaere, ogsaa naar det sker i afslutningen", () => {
+  let seen = 0, atFinish = 0, onLine = 0;
+  for (const profileType of PROFILES) for (const seed of SEEDS) for (const rows of [[], jag(...TEAMS_6912.slice(0, 5))]) {
+    const out = runHoldStage6912({ seed, profileType, rows, late });
+    assert.equal(JSON.stringify(out.timeline).includes("finish_catch"), false, "mellemregningen staar aldrig i en haendelse");
+    for (const c of catches(out)) {
+      seen += 1;
+      assert.ok(c.at >= c.from - 0.01 && c.at <= c.to + 0.01);
+      if (profileType === "flat") assert.ok(c.at >= c.from + c.gap / late.maxClosePerKm - 0.02, `${profileType} ${seed}: ${JSON.stringify(c)}`);
+      if (c.finish) { atFinish += 1; if (c.at >= c.to - 0.01) onLine += 1; }
+    }
+  }
+  assert.ok(seen > 5 && atFinish > 2, `${seen} ${atFinish}`);
+  assert.ok(onLine < atFinish / 2, `${onLine} af ${atFinish} staar paa maalstregen`);
+});
+
+test("begynder jagten midt i et stykke, hentes udbruddet aldrig foer det sted, og er det delt, hentes den bagerste del ikke efter den forreste", () => {
+  let held = 0;
+  for (const profileType of ["flat", "hilly"] as const) for (const seed of [...SEEDS, "s6", "s7", "s8", "s9"]) for (const catchKm of [3, 4]) {
+    const options = { seed, profileType, distanceKm: profileType === "flat" ? 180 : 190, late: { ...late, catchKm, startSeconds: 60 } }, start = lateCatchStartKm(holdStageInput6912(options).route, options.late);
+    const found = catches(runHoldStage6912(options)).filter((c) => c.finish);
+    if (profileType === "flat") for (const c of found) if (c.from < start - 1) { held += 1; assert.ok(c.at >= start + Math.min(60, c.gap) / late.maxClosePerKm - 0.05, `${seed}: hentet km ${c.at}, jagten begynder km ${start}`); }
+    const byGap = [...found].sort((a, b) => a.gap - b.gap);
+    for (let i = 1; i < byGap.length; i += 1) if (byGap[i].gap > byGap[i - 1].gap + 1) assert.ok(byGap[i - 1].at <= byGap[i].at, `${profileType} ${seed}: ${JSON.stringify(byGap)}`);
+  }
+  assert.ok(held > 3);
+});

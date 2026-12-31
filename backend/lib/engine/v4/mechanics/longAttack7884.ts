@@ -27,6 +27,9 @@ export function longAttackGroupId7884(riderId: string, segmentIndex: number): st
 /** Er gruppen begyndt som et angreb fra et valgt sted? */
 export const isLongAttackGroup7884 = (groupId: string): boolean => groupId.startsWith("long-attack-7884-");
 
+/** Rytteren, der angreb. Gruppen kan have faaet flere med, og feltet kan have arvet navnet, da det hentede ham. Null = intet angreb. */
+export const longAttacker7884 = (groupId: string): string | null => /^long-attack-7884-\d+-(.+)$/.exec(groupId)?.[1] ?? null;
+
 /**
  * M1: afsaettet. Rytteren flyttes ud af sin gruppe til en solo-gruppe med SAMME hul (ingen flytning
  * frem, intet startforspring). Er han alene i gruppen, eller findes han ikke, er der intet at

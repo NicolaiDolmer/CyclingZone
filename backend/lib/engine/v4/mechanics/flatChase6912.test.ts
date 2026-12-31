@@ -333,6 +333,58 @@ test("#6912 sen jagt: feltet slaar ikke af, naar en favorit er koert fra det, el
   assert.ok(gapAfter(9000, 0) < free, "loebets bedste er i udbruddet");
 });
 
+test("#6912 + #7884: feltet slaar ikke af, mens en rytter er koert fra det paa et valgt sted (ejer 31/12)", () => {
+  // Samme stykke, samme ufarlige rytter 30 sekunder foran feltet. Forskellen er kun, om han selv har angrebet.
+  const after = (attacks: boolean) => {
+    const f = fixture("flat", { intermediate: true }), id = attacks ? longAttackGroupId7884("solo", 1) : "solo";
+    f.state.groups = f.state.groups.map((g) => ({ ...g, id: g.id === "solo" ? id : g.id, gap_seconds: g.id === "field" ? 60 : g.id === "solo" ? 30 : 0 }));
+    f.state.riders.solo = { ...f.state.riders.solo, group_id: id };
+    f.ctx.sharedGroupTime = { ...f.ctx.sharedGroupTime!, entryGroups: f.state.groups };
+    f.ctx.lateCatch6912 = LATE_TEST_6912;
+    f.ctx.gcContext = standings({ spr: 100, other: 120, h1: 140, solo: 9000, e1: 9000, e2: 9000 });
+    const { state } = breakawayHook(f.state, f.ctx);
+    return { field: gapOfField(state), lead: gapOfField(state) - state.groups.find((g) => g.rider_ids.includes("solo"))!.gap_seconds };
+  };
+  const dropped = after(false), attacker = after(true);
+  assert.ok(dropped.field > 60, "ingen har angrebet: feltet slaar af");
+  assert.ok(attacker.field <= 60, `feltet slaar af under angrebet: ${attacker.field}`);
+  assert.ok(attacker.lead <= 30, `angriberen faar tid foraeret: ${attacker.lead}`);
+});
+
+test("#6912 + #7884: angriberen huskes, naar hans gruppe skifter navn, men kun saa laenge han er foran feltet", () => {
+  const ride = (between: "foran" | "i feltet") => {
+    const f = fixture("flat", { intermediate: true }), id = longAttackGroupId7884("solo", 1);
+    f.ctx.lateCatch6912 = LATE_TEST_6912;
+    f.ctx.gcContext = standings({ spr: 100, other: 120, h1: 140, solo: 9000, e1: 9000, e2: 9000 });
+    const drive = (state: EngineState, rows: Array<[string, number]>, soloId: string) => {
+      const base = new Map(f.state.groups.map((g) => [g.id, g]));
+      const groups = rows.map(([key, gap_seconds]) => ({ ...base.get(key)!, id: key === "solo" ? soloId : key, gap_seconds, ...(key === "field" && !rows.some(([k]) => k === "solo") ? { rider_ids: [...base.get("field")!.rider_ids, "solo"] } : {}) }));
+      return breakawayHook({ ...state, groups }, { ...f.ctx, sharedGroupTime: { ...f.ctx.sharedGroupTime!, entryGroups: groups } }).state;
+    };
+    const first = drive(f.state, [["escape", 0], ["solo", 30], ["field", 60]], id);
+    const second = between === "foran" ? first : drive(first, [["escape", 0], ["field", 60]], id);
+    return gapOfField(drive(second, [["escape", 0], ["solo", 30], ["field", 60]], "solo"));
+  };
+  assert.ok(ride("foran") <= 60, "gruppen hedder noget nyt, men det er stadig ham, der er koert fra feltet");
+  assert.ok(ride("i feltet") > 60, "han har vaeret tilbage i feltet: angrebet er slut");
+});
+
+test("#6912 + #7884: arver en gruppe angrebets navn, er det stadig kun ham, der angreb, der taeller", () => {
+  // Feltet har hentet angriberen (h1) og beholdt gruppens navn. Bagefter koerer solo, som aldrig har angrebet, vaek fra det.
+  const named = longAttackGroupId7884("h1", 1);
+  const ride = (fieldNow: string) => {
+    const f = fixture("flat", { intermediate: true }), field = f.state.groups.at(-1)!;
+    f.ctx.lateCatch6912 = LATE_TEST_6912;
+    f.ctx.gcContext = standings({ spr: 100, other: 120, h1: 140, solo: 9000, e1: 9000, e2: 9000 });
+    const together: RaceGroup[] = [f.state.groups[0], { ...field, id: named, rider_ids: [...field.rider_ids, "solo"], gap_seconds: 60 }];
+    const first = breakawayHook({ ...f.state, groups: together }, { ...f.ctx, sharedGroupTime: { ...f.ctx.sharedGroupTime!, entryGroups: together } }).state;
+    const apart = [f.state.groups[0], { ...f.state.groups[1], gap_seconds: 30 }, { ...field, id: fieldNow, gap_seconds: 60 }];
+    return gapOfField({ ...f.state, groups: breakawayHook({ ...first, groups: apart }, { ...f.ctx, sharedGroupTime: { ...f.ctx.sharedGroupTime!, entryGroups: together } }).state.groups.map((g) => (g.id === fieldNow ? { ...g, id: "field" } : g)) });
+  };
+  assert.ok(ride(named) > 60, "feltet hedder stadig som angrebet");
+  assert.ok(ride("nyt") > 60, "feltet hedder noget nyt");
+});
+
 test("#6912 + #7884: holdets rytter, som feltet henter paa samme stykke, taeller stadig som foran", () => {
   const f = fixture("flat"), { state, ctx, entrants, ceiling } = f, field = state.groups.at(-1)!, id = longAttackGroupId7884("solo", 1);
   entrants.solo = { ...entrants.h1, rider_id: "solo", team_id: "rival" }; state.riders.solo = { ...state.riders.h1, rider_id: "solo", group_id: id };
