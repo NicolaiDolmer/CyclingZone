@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { test } from "node:test";
 import { checkPages, layoutProblems, NOT_STARTED, passed, report, status, until, type PageResult } from "./check-pages.ts";
-import { blocksStart, FAULT_KINDS, faultFor, parseFault, RUN_FAULTS } from "./faults.ts";
+import { blocksStart, FAULT_KINDS, faultFor, type Fault, parseFault, RUN_FAULTS, withStartFault } from "./faults.ts";
 import { fixClock, globToRegExp, liveFlags, loadRoutes, NOW } from "./mock-server.ts";
 import { PAGES } from "./pages.ts";
 import { pickPhone } from "./simulator.ts";
@@ -155,6 +155,13 @@ test("kommer Safari ikke i gang, prøves der én gang til, og der ryddes op efte
   assert.deepEqual([1, 2].map((n) => blocksStart("no-safari-once", n)), [true, false]);
   assert.deepEqual([1, 2].map((n) => blocksStart("no-safari", n)), [true, true]);
   assert.ok(![1, 2].some((n) => blocksStart("all", n) || blocksStart("none", n)));
+});
+
+test("den indlagte startfejl stopper forsøget, selv om Safari når at komme i gang", async () => {
+  const run = (fault: Fault) => startSafari({ start: withStartFault(fault, async (attempt) => `safari ${attempt}`), stop: async () => {}, log: () => {} });
+  assert.deepEqual(await run("none"), { safari: "safari 1", attempt: 1 });
+  assert.deepEqual(await run("no-safari-once"), { safari: "safari 2", attempt: 2 });
+  assert.equal(await run("no-safari"), null);
 });
 
 test("to forsøg og siderne kan være der inden for workflowets grænser", () => {

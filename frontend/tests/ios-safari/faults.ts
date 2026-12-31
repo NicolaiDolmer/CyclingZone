@@ -24,6 +24,14 @@ export function parseFault(value: string | undefined): Fault {
 /** Skal Safari hindres i at komme i gang i dette forsøg? */
 export const blocksStart = (fault: Fault, attempt: number) => fault === "no-safari" || (fault === "no-safari-once" && attempt === 1);
 
+/** Et blokeret forsøg fejler altid, også når Safari når at komme i gang inden for den korte frist. */
+export const withStartFault = <T>(fault: Fault, start: (attempt: number, blocked: boolean) => Promise<T>) => async (attempt: number): Promise<T> => {
+  const blocked = blocksStart(fault, attempt);
+  const safari = await start(attempt, blocked);
+  if (blocked) throw new Error("Safari holdes tilbage med vilje");
+  return safari;
+};
+
 export function faultFor(fault: Fault, pathname: string): FaultKind | null {
   return FAULT_KINDS.find((kind) => (fault === "all" || fault === kind) && PAGE_FOR[kind] === pathname) ?? null;
 }

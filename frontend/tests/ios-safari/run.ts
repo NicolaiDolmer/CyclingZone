@@ -9,7 +9,7 @@ import { createWriteStream, existsSync, mkdirSync, openSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { checkPages, NOT_STARTED, passed, report, status, waitUntilResponsive, type PageResult } from "./check-pages.ts";
-import { blocksStart, parseFault } from "./faults.ts";
+import { parseFault, withStartFault } from "./faults.ts";
 import { startServer } from "./mock-server.ts";
 import { PAGES } from "./pages.ts";
 import { pickPhone } from "./simulator.ts";
@@ -66,7 +66,7 @@ const appiumLog = createWriteStream(path.join(OUT, "appium.log"));
 let appium: ChildProcess | null = null;
 let udid = "";
 
-async function start(attempt: number): Promise<{ browser: AppiumSafari; device: string; udid: string }> {
+async function start(attempt: number, blocked: boolean): Promise<{ browser: AppiumSafari; device: string; udid: string }> {
   const phone = pickPhone(JSON.parse(simctl(["list", "devices", "available", "-j"], 2 * 60_000)));
   // Andet forsøg får en helt ny telefon. Den første kan være den, der er gået i stå.
   const own = attempt === 1 ? phone.udid : simctl(["create", `Natprøve ${attempt}`, phone.type, phone.runtime], 2 * 60_000).trim();
@@ -104,7 +104,7 @@ async function start(attempt: number): Promise<{ browser: AppiumSafari; device: 
     "appium:wdaLaunchTimeout": 5 * 60_000,
     "appium:webviewConnectTimeout": 60_000,
     "appium:newCommandTimeout": 300,
-  }, blocksStart(fault, attempt) ? 5_000 : START_MS);
+  }, blocked ? 5_000 : START_MS);
   // Den indbyggede fejl må ikke afhænge af, om Mac'en når det på 5 sekunder.
   if (blocksStart(fault, attempt)) throw new Error("indbygget fejl: Safari kom i gang, men forsøget kasseres");
   await waitUntilResponsive(browser, `http://127.0.0.1:${PORT}/login`);
@@ -128,7 +128,7 @@ async function stop(): Promise<void> {
 }
 
 let green = false;
-const ready = await startSafari({ start, stop });
+const ready = await startSafari({ start: withStartFault(fault, start), stop });
 if (ready) {
   console.log("Safari er klar");
   const { safari: { browser, device, udid: phone }, attempt } = ready;
