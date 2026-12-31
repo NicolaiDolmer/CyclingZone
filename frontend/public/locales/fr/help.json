@@ -2223,7 +2223,7 @@
     },
     "multipleStagesTrainingFaq": {
       "q": "Plusieurs étapes le même jour donnent-elles plus d'entraînement ?",
-      "a": "Non. Chaque étape se court sur son propre jour de course, et un jour de course ton coureur court ou s'entraîne, jamais les deux. Un coureur qui court trois étapes en un jour court trois jours de course et ne s'entraîne sur aucun. Chaque étape ajoute sa propre fatigue et sa propre progression de jour de course, et chaque jour de course donne sa propre récupération. Les coéquipiers qui ne courent pas s'entraînent à chacun des jours de course de cette journée. L'entraînement par jour de course est mis à l'échelle d'une saison de 140 jours de course, une journée avec beaucoup de jours de course n'accélère donc pas la progression sur la saison."
+      "a": "Oui, plus d'étapes donnent plus de progression en course : chaque étape compte comme son propre jour de course, donc trois étapes font progresser ton coureur plus qu'une seule. Mais chaque étape prend la place d'une séance d'entraînement, donc le gain est plus faible par rapport à un coureur qui reste à la maison et s'entraîne. Chaque étape se court sur son propre jour de course, et un jour de course ton coureur court ou s'entraîne, jamais les deux. Un coureur qui court trois étapes en un jour court trois jours de course et ne s'entraîne sur aucun. Chaque étape ajoute sa propre fatigue et sa propre progression de jour de course, et chaque jour de course donne sa propre récupération. Les coéquipiers qui ne courent pas s'entraînent à chacun des jours de course de cette journée."
     },
     "stageRaceRestDayFaq": {
       "q": "Que se passe-t-il un jour de repos dans une course par étapes ?",
