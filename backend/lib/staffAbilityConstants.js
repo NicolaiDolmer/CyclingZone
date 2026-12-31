@@ -52,6 +52,7 @@ export const TIER_OVERALL_BAND = Object.freeze({
 // `is_academy` beholdes i signaturen for bagud-kompatibilitet med eksisterende
 // kald-steder (fx dailyTrainingEngine.js), men påvirker ikke længere resultatet:
 // bånd-kollapset gør skellet mellem akademi/ikke-akademi irrelevant for coaching-gruppen.
+/** @param {{ age?: any, is_academy?: any }} [rider] */
 export function riderLevelBand({ age } = {}) {
   return age >= 26 ? "senior" : "u23";
 }

@@ -183,7 +183,7 @@ export function resolveValuationModelId(raw) {
 /** Som resolveValuationModelId, men kun modeller der må bære løngrundlaget. */
 export function resolveProductionValueModelId(raw) {
   const id = typeof raw === "string" ? raw.trim().toLowerCase() : null;
-  return PRODUCTION_VALUE_MODEL_IDS.includes(id) ? id : DEFAULT_VALUATION_MODEL_ID;
+  return id !== null && PRODUCTION_VALUE_MODEL_IDS.includes(id) ? id : DEFAULT_VALUATION_MODEL_ID;
 }
 
 const cache = new Map();
@@ -194,7 +194,7 @@ const cache = new Map();
  * (v4's tilstand, uændret) og modellens eget `type_dampening: "off"` (#5443).
  * Filen læses én gang pr. proces — model-JSON'erne er committede artefakter.
  * v6 har ingen type-offsets, så dæmpningen er en no-op for den.
- * @param {"v4"|"v5"|"v6"} id
+ * @param {string} id
  */
 export function loadValuationModelById(id) {
   const key = resolveValuationModelId(id);
@@ -204,7 +204,12 @@ export function loadValuationModelById(id) {
   return cache.get(key);
 }
 
-/** Load the wage model separately from the price models. */
+/**
+ * Load the wage model separately from the price models.
+ * @param {any} supabase
+ * @param {string} id
+ * @param {{ cacheMs?: number, now?: () => number }} [options]
+ */
 export async function loadProductionValueModelById(supabase, id, { cacheMs, now } = {}) {
   const key = requireModelId(id, PRODUCTION_VALUE_MODEL_IDS, RIDER_PRODUCTION_VALUE_MODEL_KEY);
   if (key !== LEVEL_SALARY_MODEL_ID) return loadValuationModelById(key);
@@ -333,9 +338,15 @@ export async function readProductionValueModelId(supabase) {
 //
 // A missing row retains the pre-seed default. A present, unknown model stops
 // the writer rather than silently putting price or wages back on v4.
+/**
+ * @param {unknown} raw
+ * @param {readonly string[]} allowed
+ * @param {string} key
+ * @returns {string}
+ */
 function requireModelId(raw, allowed, key) {
   const id = typeof raw === "string" ? raw.trim().toLowerCase() : null;
-  if (!allowed.includes(id)) throw new Error(`valuation-model: unknown model for app_config.${key}`);
+  if (id === null || !allowed.includes(id)) throw new Error(`valuation-model: unknown model for app_config.${key}`);
   return id;
 }
 
