@@ -1549,6 +1549,9 @@ jobs:
       - name: Test PowerShell startup cache is off (#9764)
         run: node --test scripts/pwsh-startup-cache.test.mjs
 
+      - name: Test tidsgraense paa opslag i prod (#9031)
+        run: node --test scripts/guard-prod-sql-timeout.test.mjs
+
       - name: Test shared wave admission and Codex lifecycle fixtures
         run: |
           node --test scripts/wave-boot-identity.test.mjs scripts/wave-policy.test.mjs scripts/wave-recovery.test.mjs scripts/wave-owner-override.test.mjs scripts/codex-wave.test.mjs scripts/codex-git-write-probe.test.mjs scripts/wave-hook.test.mjs scripts/session-claim.test.mjs scripts/wave-freeze.test.mjs scripts/wave-api-recovery.test.mjs scripts/verify-lock.test.mjs scripts/make-wave-brief.test.mjs
