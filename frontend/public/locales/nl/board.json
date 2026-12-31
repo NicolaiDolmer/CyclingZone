@@ -5,6 +5,10 @@
     "financeLink": "Financiën"
   },
   "loadError": "Het bestuur kon niet worden geladen. Probeer het opnieuw.",
+  "teamPaused": {
+    "title": "Je team staat op pauze.",
+    "body": "Het bestuur is gesloten terwijl ik de transfers van het team bekijk."
+  },
   "retry": "Probeer opnieuw",
   "tour": {
     "plans": {

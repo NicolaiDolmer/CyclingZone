@@ -216,6 +216,16 @@
         ]
       },
       {
+        "matcher": "mcp__.*__execute_sql",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/guard-prod-sql-timeout.mjs\"",
+            "timeout": 15
+          }
+        ]
+      },
+      {
         "matcher": "mcp__ccd_session__start_session|Workflow",
         "hooks": [
           {
