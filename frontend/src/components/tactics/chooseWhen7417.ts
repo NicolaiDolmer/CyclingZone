@@ -4,7 +4,7 @@
 // kontrol er uændrede. Rører man ikke knappen, er planen præcis den samme.
 import {
   SEGMENT_WORK_TASKS, TERMINAL_TASKS, legHuntTask, triggerKm, validateStagePlanLegs,
-  type StagePlanLeg, type StagePlanRole, type StagePlanRoute, type StagePlanTask, type StagePlanTrigger,
+  type StagePlanLeg, type StagePlanRole, type StagePlanRoute, type StagePlanTask, type StagePlanTaskChoice, type StagePlanTrigger,
 } from "../race/StagePlanModel.ts";
 import { droppedLeg, partChoices, routeParts, type RoutePart, type RoutePartLabel } from "./tacticsV6cModel.ts";
 import { NO_ROOM, placeOf, skipsMore7417, type SwitchPlace, type WhenRoute } from "./switchPlaces7417.ts";
@@ -153,9 +153,11 @@ export function samePlan(a: readonly StagePlanLeg[], b: readonly StagePlanLeg[])
   return a.length === b.length && a.every((leg, i) => leg.task === b[i].task && leg.hunt === b[i].hunt && place(leg) === place(b[i]));
 }
 
+const sameTask = (a: StagePlanTaskChoice, b: StagePlanTaskChoice): boolean => a.task === b.task && a.hunt === b.hunt;
+
 /** En jagt på point bliver kørt, også når den deler skift med den næste opgave og ikke står i felterne. Den må ikke forsvinde i stilhed. */
 const losesHunt = (next: readonly StagePlanLeg[], before: readonly StagePlanLeg[]): boolean =>
-  before.some((leg) => legHuntTask(leg) !== null && !next.some((n) => legHuntTask(n) === legHuntTask(leg)));
+  before.some((leg) => legHuntTask(leg) !== null && !next.some((n) => sameTask(n, leg)));
 
 /** Lad felt nummer `boundary` slutte et andet sted. Opgaverne følger felterne. null = stedet ligger før feltets begyndelse eller efter det næste gemte skift. */
 export function changeWhen(legs: readonly StagePlanLeg[], boundary: number, key: string, role: StagePlanRole, route: WhenRoute, wanted: WantedWhen | null = null): WhenChange | null {
@@ -180,7 +182,10 @@ export function changeWhen(legs: readonly StagePlanLeg[], boundary: number, key:
   tasks.forEach((choice, i) => {
     const prev = out[out.length - 1];
     if (prev && (prev.task === choice.task || TERMINAL_TASKS.has(prev.task))) return;
-    out.push(i === 0 ? { ...choice } : { ...choice, from: next[i - 1].from });
+    if (i === 0) { out.push({ ...choice }); return; }
+    // Skifter opgaven stadig samme sted, beholder den sit gemte skift-punkt: en jagt på point tæller strækningen derfra.
+    const kept = legs.find((leg) => sameTask(leg, choice) && optionAt(leg.from, options, route)?.key === next[i - 1].key);
+    out.push({ ...choice, from: kept?.from ?? next[i - 1].from });
   });
   const dropped = droppedLeg(legs);
   if (dropped) out.push(dropped);

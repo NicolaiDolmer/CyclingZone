@@ -361,3 +361,20 @@ test("#7417: et nyt skift sletter aldrig en jagt på point, der deler skift med 
   assert.deepEqual(changeWhen(own, 1, "kom:2", "helper", route)!.legs.map((l) => l.task), ["stay_sheltered", "hunt_points", "tempo"], "en jagt i sit eget felt følger med som før");
   assert.notEqual(changeWhen(own, 1, "kom:2", "helper", route)!.error, NO_ROOM);
 });
+
+// Uafhængig læser 31/12: udbrudsleddets egen jagt må ikke dække over, at en anden jagt forsvinder.
+test("#7417: også med udbrud og jagt på point først bliver den skjulte jagt stående", () => {
+  const route = withSwitchPlaces7417({ distance_km: 184, profile_type: "gravel", jersey_hunt_7855: true, sprints: [{ index: 0, km: 30, name: null }, { index: 1, km: 91, name: null }], climbs: [{ index: 0, km: 60, name: "Nul", category: "4" }, { index: 1, km: 90, name: "Første", category: "4" }, { index: 2, km: 92, name: "Anden", category: "3" }] } as StagePlanRoute,
+    { 1: [{ at: "kom", kom_index: 0, km: 60 }, { at: "kom", kom_index: 1, km: 93.9 }, { at: "kom", kom_index: 2, km: 93.9 }, { at: "final_km", km: 174 }] }, 1);
+  const saved: StagePlanLeg[] = [{ task: "breakaway", hunt: "hunt_points" }, { task: "hunt_points", from: kom(1) }, { task: "ride_for_result", from: kom(2) }];
+  assert.equal(changeWhen(saved, 0, "kom:0", "free_role", route)!.error, NO_ROOM);
+});
+
+test("#7417: et felt, der ikke flyttes, beholder sit gemte skift, så en jagt ikke starter et andet sted", () => {
+  const route = withSwitchPlaces7417({ distance_km: 184, profile_type: "gravel", jersey_hunt_7855: true, sprints: [{ index: 0, km: 91, name: null }, { index: 1, km: 120, name: null }], climbs: [{ index: 0, km: 60, name: "Nul", category: "4" }, { index: 1, km: 90, name: "Første", category: "4" }, { index: 2, km: 92, name: "Anden", category: "3" }, { index: 3, km: 140, name: "Tredje", category: "3" }] } as StagePlanRoute,
+    { 1: [{ at: "kom", kom_index: 0, km: 60 }, { at: "kom", kom_index: 1, km: 93.9 }, { at: "kom", kom_index: 2, km: 93.9 }, { at: "kom", kom_index: 3, km: 140 }, { at: "final_km", km: 174 }] }, 1);
+  const saved: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "hunt_points", from: kom(1) }, { task: "ride_for_result", from: FINAL }];
+  const moved = changeWhen(saved, 1, "kom:3", "free_role", route)!;
+  assert.equal(moved.error, null);
+  assert.deepEqual(moved.legs, [saved[0], saved[1], { task: "ride_for_result", from: kom(3) }]);
+});
