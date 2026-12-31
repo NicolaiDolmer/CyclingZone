@@ -1842,7 +1842,7 @@
           "no_free_riders": "{teamCount, plural, =1 {{teamLast} n'avait} other {{teamsHead} et {teamLast} n'avaient}} plus de coureurs libres pour chasser.",
           "gc_contained": "{teamCount, plural, =1 {{teamLast} n'a roulé que pour protéger le général et a laissé filer l'étape} other {{teamsHead} et {teamLast} n'ont roulé que pour protéger le général et ont laissé filer l'étape}}.",
           "distance_held": "{teamCount, plural, =1 {{teamLast} contrôle} other {{teamsHead} et {teamLast} contrôlent}} l'écart avec l'échappée.",
-          "distance_unheld": "Aucune équipe n'a encore de coureurs pour contrôler l'échappée.",
+          "distance_unheld": "Sur une partie de l'étape, aucune équipe n'a contrôlé l'échappée.",
           "chase_faded_climb": "La chasse s'est éteinte après {climb}, et l'écart a de nouveau grandi.",
           "chase_faded": "La chasse s'est éteinte, et l'écart a de nouveau grandi.",
           "chase_too_late": "La chasse s'est rapprochée, mais a manqué de route.",

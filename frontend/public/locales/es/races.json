@@ -1842,7 +1842,7 @@
           "no_free_riders": "{teamCount, plural, =1 {{teamLast} no tenía} other {{teamsHead} y {teamLast} no tenían}} ciclistas libres para perseguir.",
           "gc_contained": "{teamCount, plural, =1 {{teamLast} solo trabajó para proteger la general y dejó ir la etapa} other {{teamsHead} y {teamLast} solo trabajaron para proteger la general y dejaron ir la etapa}}.",
           "distance_held": "{teamCount, plural, =1 {{teamLast} controla} other {{teamsHead} y {teamLast} controlan}} la distancia con la escapada.",
-          "distance_unheld": "A ningún equipo le quedan ciclistas para controlar la escapada.",
+          "distance_unheld": "Durante parte de la etapa, ningún equipo controló la escapada.",
           "chase_faded_climb": "La persecución se apagó después de {climb}, y la diferencia volvió a crecer.",
           "chase_faded": "La persecución se apagó, y la diferencia volvió a crecer.",
           "chase_too_late": "La persecución se acercó, pero se quedó sin carretera.",

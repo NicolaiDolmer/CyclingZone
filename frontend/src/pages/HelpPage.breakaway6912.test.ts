@@ -48,3 +48,16 @@ for (const lng of ["en", "da", "es", "fr", "nl"]) {
     assert.doesNotMatch(ordersGcHeld.text + h.faq.attackPlaceFaq.a, /—|10 km/);
   });
 }
+
+// Ejerens ja 31/12 (billede 56): Hjælp passer til de nye regler og nævner alle steder, han kan angribe fra.
+const APPROVED = {
+  en: ["a break gets more room when nobody in it can threaten the GC leaders. If it gets too far away, one team keeps it within reach.", "from the foot of a climb, on a stretch of cobbles or gravel, in the final part of the stage or from the start."],
+  da: ["får et udbrud mere plads, når ingen i det kan true lederne i klassementet. Kommer det for langt væk, holder ét hold det inden for rækkevidde.", "ved foden af en stigning, på et stykke med brosten eller grus, på den sidste del af etapen eller fra start."],
+} as const;
+for (const lng of ["en", "da"] as const) {
+  test(`[${lng}] bjergetaper og angrebssteder står med de godkendte ord`, () => {
+    const h = help(lng);
+    assert.ok(h.sections.raceSelection.ordersGcHeld.text.includes(APPROVED[lng][0]));
+    assert.ok(h.faq.attackPlaceFaq.a.includes(APPROVED[lng][1]));
+  });
+}

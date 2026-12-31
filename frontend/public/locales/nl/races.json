@@ -1842,7 +1842,7 @@
           "no_free_riders": "{teamCount, plural, =1 {{teamLast} had} other {{teamsHead} en {teamLast} hadden}} geen vrije renners om mee te jagen.",
           "gc_contained": "{teamCount, plural, =1 {{teamLast} reed alleen om het klassement te beschermen en liet de etappe gaan} other {{teamsHead} en {teamLast} reden alleen om het klassement te beschermen en lieten de etappe gaan}}.",
           "distance_held": "{teamCount, plural, =1 {{teamLast} houdt} other {{teamsHead} en {teamLast} houden}} de voorsprong van de vlucht onder controle.",
-          "distance_unheld": "Geen ploeg heeft nog renners over om de vlucht onder controle te houden.",
+          "distance_unheld": "Een deel van de etappe hield geen enkele ploeg de vlucht onder controle.",
           "chase_faded_climb": "De achtervolging doofde uit na {climb}, en het gat groeide weer.",
           "chase_faded": "De achtervolging doofde uit, en het gat groeide weer.",
           "chase_too_late": "De achtervolging kwam dichterbij, maar kwam weg tekort.",

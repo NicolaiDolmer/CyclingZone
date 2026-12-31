@@ -593,8 +593,8 @@ test("#6912: the film and stage story explain who kept the gap under control", a
   const prior = CAUSE_TIMELINE.slice(0, 5);
   const explanations = (events) => events.filter((event) => event.type === "breakaway_cause").map((event) => describeEvent(event, options));
   const expected = {
-    en: ["Hold A keeps the gap to the break under control.", "Hold A and Hold B keep the gap to the break under control.", "No team has riders left to control the break."],
-    da: ["Hold A holder styr på afstanden til udbruddet.", "Hold A og Hold B holder styr på afstanden til udbruddet.", "Intet hold har ryttere tilbage til at holde styr på udbruddet."],
+    en: ["Hold A keeps the gap to the break under control.", "Hold A and Hold B keep the gap to the break under control.", "For part of the stage, no team kept the break under control."],
+    da: ["Hold A holder styr på afstanden til udbruddet.", "Hold A og Hold B holder styr på afstanden til udbruddet.", "En del af vejen holdt intet hold styr på udbruddet."],
   };
   for (const { history, index } of [
     { history: [held(80, { team_id: "team-a" }), held(90, { reason: "no_team" })], index: 0 },

@@ -1823,7 +1823,7 @@
           "no_free_riders": "{teamCount, plural, =1 {{teamLast}} other {{teamsHead} og {teamLast}}} havde ingen ledige ryttere at jage med.",
           "gc_contained": "{teamCount, plural, =1 {{teamLast}} other {{teamsHead} og {teamLast}}} kørte kun for klassementet og lod etapen gå.",
           "distance_held": "{teamCount, plural, =1 {{teamLast}} other {{teamsHead} og {teamLast}}} holder styr på afstanden til udbruddet.",
-          "distance_unheld": "Intet hold har ryttere tilbage til at holde styr på udbruddet.",
+          "distance_unheld": "En del af vejen holdt intet hold styr på udbruddet.",
           "chase_faded_climb": "Jagten døde ud efter {climb}, og hullet voksede igen.",
           "chase_faded": "Jagten døde ud, og hullet voksede igen.",
           "chase_too_late": "Jagten kom tættere på, men løb tør for vej.",
