@@ -385,6 +385,38 @@ test("#6912 + #7884: arver en gruppe angrebets navn, er det stadig kun ham, der 
   assert.ok(ride("nyt") > 60, "feltet hedder noget nyt");
 });
 
+/** Feltet henter angriberen `solo` og beholder gruppens navn. Bagefter skilles de igen paa almindelig vej. */
+function caughtThenApart(startsWith: string) {
+  const f = fixture("flat", { intermediate: true }), field = f.state.groups.at(-1)!, solo = f.state.groups[1], id = longAttackGroupId7884("solo", 1);
+  f.ctx.lateCatch6912 = LATE_TEST_6912;
+  f.ctx.gcContext = standings({ spr: 100, other: 120, h1: 140, solo: 9000, e1: 9000, e2: 9000 });
+  const ride = (state: EngineState, groups: RaceGroup[], entry = groups) => breakawayHook({ ...state, groups }, { ...f.ctx, sharedGroupTime: { ...f.ctx.sharedGroupTime!, entryGroups: entry } }).state;
+  const together = [f.state.groups[0], { ...field, id: startsWith, rider_ids: [...field.rider_ids, "solo"], gap_seconds: 60 }];
+  const attack = ride(f.state, [f.state.groups[0], { ...solo, id, gap_seconds: 30 }, { ...field, gap_seconds: 60 }]);
+  const caught = ride(attack, together);
+  return { f, field, solo, id, ride, together, attack, caught };
+}
+
+test("#6912 + #7884: er angriberen hentet, er angrebet slut, ogsaa naar gruppen stadig hedder som angrebet (Codex 10083)", () => {
+  for (const [soloNow, fieldNow] of [["attack", "nyt"], ["nyt", "attack"]]) {
+    const c = caughtThenApart(longAttackGroupId7884("solo", 1)), name = (x: string, other: string) => (x === "attack" ? c.id : other);
+    const apart = [c.f.state.groups[0], { ...c.solo, id: name(soloNow, "solo-2"), gap_seconds: 30 }, { ...c.field, id: name(fieldNow, "field"), gap_seconds: 60 }];
+    const gap = (s: EngineState) => s.groups.find((g) => g.rider_ids.includes("spr"))!.gap_seconds;
+    assert.ok(gap(c.ride(c.attack, apart)) <= 60, "blev han aldrig hentet, slaar feltet ikke af");
+    assert.ok(gap(c.ride(c.caught, apart, c.together)) > 60, `${soloNow}/${fieldNow}: han blev hentet, saa feltet slaar af`);
+  }
+});
+
+test("#6912 + #7884: en hentet angriber, der skilles fra feltet igen, jages ikke som et angreb", () => {
+  const c = caughtThenApart(longAttackGroupId7884("solo", 1)), { f } = c;
+  f.entrants.solo = { ...f.entrants.solo, team_id: "rival" };
+  // Uden dagens udbrud er det kun jagten paa selve angrebet, der kan koste noget.
+  const apart = [{ ...c.solo, id: c.id, gap_seconds: 0 }, { ...c.field, gap_seconds: 40 }];
+  const paid = (state: EngineState) => c.ride({ ...state, riders: f.state.riders }, apart).riders.h1.team_cp_factor !== f.state.riders.h1.team_cp_factor;
+  assert.equal(paid(c.attack), true, "angrebet jages");
+  assert.equal(paid(c.caught), false, "angrebet er slut");
+});
+
 test("#6912 + #7884: holdets rytter, som feltet henter paa samme stykke, taeller stadig som foran", () => {
   const f = fixture("flat"), { state, ctx, entrants, ceiling } = f, field = state.groups.at(-1)!, id = longAttackGroupId7884("solo", 1);
   entrants.solo = { ...entrants.h1, rider_id: "solo", team_id: "rival" }; state.riders.solo = { ...state.riders.h1, rider_id: "solo", group_id: id };

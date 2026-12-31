@@ -10,7 +10,10 @@
 
 **Rettelse:** Stedet regnes til sidst. Feltet slår ikke af, så længe en rytter, der har angrebet, er foran.
 
+**Efter merge (Codex på #10083):** To rester af samme slags. En hentet angriber blev genkendt på gruppens gamle navn, når han skiltes fra feltet igen. Og stedet i afslutningen brugte farten fra den første gruppe, der nåede udbruddet, sammen med feltets afstand. Nu huskes angrebet som "i gang" eller "slut", og stedet bruger feltets egen fart.
+
 **Læring:**
+- Et navn siger, hvad der engang skete. Skriv tilstanden ned, når den ændrer sig, i stedet for at læse den ud af navnet.
 - Et tal, der beskriver, hvad der skete, regnes efter det sidste skridt, der kan ændre det.
 - Husk ryttere, ikke grupper. En gruppe kan få nyt navn, og feltet kan arve et navn, når det henter nogen. Den første rettelse huskede gruppen og gav en ny fejl, som dommeren fandt.
 - Tag hver del af en rettelse ud for sig og se en prøve blive rød. To dele stod uden prøve, selv om alt var grønt.

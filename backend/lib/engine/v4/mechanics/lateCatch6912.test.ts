@@ -125,22 +125,24 @@ test("ingen gruppe henter mere, end der kan koeres; det, den selv har hentet, ro
   assert.equal(closed(250, 240), 250, "egen fart havde allerede hentet mere end loftet");
 });
 
-function splitFinish(from: number, backGap: number) {
+function splitFinish(from: number, backGap: number, between = 0) {
   const field = Array.from({ length: 60 }, (_, i) => `f${i}`), segment = { kind: "flat", from_km: from, to_km: 180 } as const;
   const groups: RaceGroup[] = [
     { id: "front", kind: "breakaway", origin: "breakaway", rider_ids: ["a"], gap_seconds: 0, cohesion: 1 },
     { id: "back", kind: "breakaway", origin: "breakaway", rider_ids: ["b"], gap_seconds: backGap, cohesion: 1 },
+    ...(between ? [{ id: "between", kind: "solo", rider_ids: ["m"], gap_seconds: 25, cohesion: 1 } as RaceGroup] : []),
     { id: "field", kind: "peloton", rider_ids: field, gap_seconds: 60, cohesion: 1 },
   ];
   const ids = groups.flatMap((g) => g.rider_ids), of = <X>(make: (id: string) => X) => Object.fromEntries(ids.map((id) => [id, make(id)]));
   const abilities = Object.fromEntries(["climbing", "time_trial", "flat", "tempo", "sprint", "acceleration", "punch", "endurance", "recovery", "durability", "descending", "cobblestone", "positioning", "aggression", "tactics"].map((k) => [k, 50]));
+  const strong = Object.fromEntries(Object.keys(abilities).map((k) => [k, between]));
   const route = { distance_km: 180, profile_type: "flat", finale_type: "flat_sprint", segments: [segment], weather: { kind: "sun", wind_exposure: 0 }, waypoints: [] } as unknown as RouteV2;
-  const moves = (gap: number) => ({ fromKm: from, toKm: 180, entryGap: gap, ownPaceGap: gap, letGoKm: 0, growth: 0, closing: 0, hold: null });
+  const moves = (gap: number) => ({ fromKm: from, toKm: 180, entryGap: gap, ownPaceGap: gap, letGoKm: 0, growth: 0, closing: 0, hold: null, chasers: field });
   const state = {
     km: from, groups, virtual_gc: of(() => 0), finish_catch_6912: { front: moves(60), back: moves(60 - backGap) },
     riders: of((id) => ({ rider_id: id, group_id: groups.find((g) => g.rider_ids.includes(id))!.id, cp: 0.5, wprimeMax: 1, wprime: 1, dayform: 0, seconds_over_cp: 0, work_norm: 0, incidents: 0, status: "racing", time_seconds: 0 })),
   } as unknown as EngineState;
-  const base = makeHookCtx({ segment: segment as unknown as Segment, segmentIndex: 0, route, entrants: of((id) => ({ rider_id: id, abilities, role: "free_role", effort: "normal", condition: 1 })) as unknown as Record<string, Entrant>, tuning: RACE_V4_TUNING, seed: "delt" });
+  const base = makeHookCtx({ segment: segment as unknown as Segment, segmentIndex: 0, route, entrants: of((id) => ({ rider_id: id, abilities: id === "m" ? strong : abilities, role: "free_role", effort: "normal", condition: 1 })) as unknown as Record<string, Entrant>, tuning: RACE_V4_TUNING, seed: "delt" });
   const ctx = { ...base, ordersGcV3: true, s5ProfilesV1: true, sharedGroupTime: { entryGroups: groups, timeModelGeneration: 3 }, lateCatch6912: T } as unknown as SegmentHookContext;
   return finaleHook(state, ctx).state;
 }
@@ -150,6 +152,16 @@ test("er udbruddet delt i afslutningen, faar begge dele et sted, og den bagerste
   assert.equal(after.finish_catch_6912, undefined, "mellemregningen er brugt op");
   assert.deepEqual(Object.keys(places).sort(), ["back", "front"]);
   assert.ok(places.back < places.front && places.front < 180, JSON.stringify(places));
+});
+
+test("naar en rytter imellem udbruddet foer feltet, er stedet stadig der, hvor feltet kom (Codex 10083)", () => {
+  // Rytteren imellem er med i afslutningen, men stedet foelger feltets egen indhentning: den samme som uden ham.
+  const alone = splitFinish(160, 20).finish_catch_km_6912!;
+  assert.ok(alone.front < 180);
+  for (const ability of [55, 90]) {
+    const after = splitFinish(160, 20, ability).finish_catch_km_6912!;
+    assert.ok(Math.abs(after.front - alone.front) < 1 && Math.abs(after.back - alone.back) < 1, JSON.stringify({ ability, alone, after }));
+  }
 });
 
 test("naar feltet kun den bagerste del af udbruddet, faar den stadig sit sted", () => {
