@@ -63,12 +63,12 @@ export function HeroStats({ items, className = "", flush = false }) {
   if (quiet.length > 0) {
     return (
       <div className={`${frame}flex flex-wrap items-start justify-between gap-x-7 gap-y-3 ${className}`.trim()}>
-        <div className="flex min-w-0 max-w-full flex-wrap gap-x-6 gap-y-3 sm:gap-x-7">
+        <div className="flex min-w-0 max-w-full flex-wrap gap-x-6 gap-y-3 sm:gap-x-5 xl:gap-x-7">
           {items.filter((item) => !item.quiet).map((item) => (
             <StatField key={item.label} item={item} className="min-w-0 max-w-full" />
           ))}
         </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:border-t max-sm:border-cz-border max-sm:pt-3 sm:gap-x-7">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:border-t max-sm:border-cz-border max-sm:pt-3 sm:gap-x-5 xl:gap-x-7">
           {quiet.map((item) => <StatField key={item.label} item={item} className="min-w-0" />)}
         </div>
       </div>

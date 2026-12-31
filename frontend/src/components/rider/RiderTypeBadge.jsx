@@ -76,8 +76,9 @@ export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm"
     return (
       <span title={size === "md" ? undefined : full} className={`text-cz-2 ${className}`}>
         {size === "md" && <span className="font-medium" data-testid="rider-type-natural-label"><HelpLabel label={t("natural.label")} help={t("natural.help")} />{" "}</span>}
-        <span className="sr-only">{full}</span>
-        <span aria-hidden="true">
+        {/* "Natural" læses allerede op som knap i detalje-størrelsen; ellers hører man det to gange. */}
+        {size !== "md" && <span className="sr-only">{full}</span>}
+        <span aria-hidden={size === "md" ? undefined : "true"}>
           {primaryLabel}
           {secondaryLabel && <span className="text-cz-3"> / {secondaryLabel}</span>}
         </span>
