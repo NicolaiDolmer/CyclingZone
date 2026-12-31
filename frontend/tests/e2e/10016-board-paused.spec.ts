@@ -1,8 +1,9 @@
 // #10016 · Et hold på pause får en rolig besked på bestyrelsens side, ikke en fejl med "Try again".
+import type { Page } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
 
-async function openBoard(page, body: Record<string, string>, lang = "en") {
+async function openBoard(page: Page, body: Record<string, string>, lang = "en") {
   await installNetworkMocks(page);
   const calls: string[] = [];
   await page.route(/\/api\/board\/(room|status|meeting)(\?|$)/, (route) => {
@@ -16,7 +17,7 @@ async function openBoard(page, body: Record<string, string>, lang = "en") {
   await page.goto("/board");
   return calls;
 }
-const shot = (page, name: string, project: string) =>
+const shot = (page: Page, name: string, project: string) =>
   process.env.CZ_10016_SHOTS ? page.screenshot({ path: `${process.env.CZ_10016_SHOTS}/${name}-${project}.png` }) : null;
 
 test("hold på pause: besked i stedet for fejl, og ingen flere kald", async ({ page }, info) => {
