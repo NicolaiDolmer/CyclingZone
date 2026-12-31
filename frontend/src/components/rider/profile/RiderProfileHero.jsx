@@ -329,10 +329,10 @@ export default function RiderProfileHero({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
+      <div className="flex items-start justify-between gap-4 sm:max-lg:gap-2 flex-wrap sm:flex-nowrap">
         {/* #8281: på telefon står mærkerne i fuld bredde under billedfeltet, så to mærker
             kan stå på én linje; fra sm står alt til højre for feltet som før. */}
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 sm:gap-x-5 sm:grid-rows-[auto_auto_1fr] min-w-0">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 lg:gap-x-5 sm:grid-rows-[auto_auto_1fr] min-w-0">
           {/* Foto-slot (ejer-feedback bølge 5: cirkel-avataren var for lille som
               anker) — kvadratisk ramme m. initialer, klar til rigtige fotos. */}
           <div className="mt-1 sm:row-span-3 w-20 h-20 sm:w-24 sm:h-24 flex-none bg-cz-subtle border border-cz-border rounded-cz flex flex-col items-center justify-center gap-0.5">
