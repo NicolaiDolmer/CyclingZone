@@ -2,9 +2,9 @@
 // mens styreprogrammet starter. Det siger intet om spillet, så det må ikke koste en hel nat.
 
 /** Styreappen bygges én gang, før forsøgene. Det var det meste af en start, da hvert forsøg selv byggede. */
-export const BUILD_MS = 10 * 60_000;
+export const BUILD_MS = 6 * 60_000;
 /** Ét forsøg fra telefonen startes, til Safari svarer hurtigt. */
-export const START_MS = 9 * 60_000;
+export const START_MS = 11 * 60_000;
 /** Bygning, to forsøg og siderne skal være færdige inden da. Workflowets egne grænser ligger lige efter. */
 export const RUN_MS = 38 * 60_000;
 

@@ -73,7 +73,7 @@ async function start(attempt: number): Promise<{ browser: AppiumSafari; device: 
   udid = own;
   const device = `${phone.name}, iOS ${phone.version}`;
   console.log(`Starter ${device} (forsøg ${attempt})`);
-  simctl(["bootstatus", own, "-b"], 6 * 60_000);
+  simctl(["bootstatus", own, "-b"], 8 * 60_000);
 
   // Egne porte til hvert forsøg. Styreappen på den første telefon må ikke svare i stedet for den nye.
   const port = 4722 + attempt;
