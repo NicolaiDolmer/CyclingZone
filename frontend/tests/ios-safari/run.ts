@@ -13,7 +13,7 @@ import { parseFault, withStartFault } from "./faults.ts";
 import { startServer } from "./mock-server.ts";
 import { PAGES } from "./pages.ts";
 import { pickPhone } from "./simulator.ts";
-import { BUILD_MS, RUN_MS, START_MS, startSafari } from "./start.ts";
+import { attemptLimit, BUILD_MS, RUN_MS, startSafari } from "./start.ts";
 import { AppiumSafari } from "./webdriver.ts";
 
 const HERE = import.meta.dirname;
@@ -73,12 +73,13 @@ async function start(attempt: number, blocked: boolean): Promise<{ browser: Appi
   udid = own;
   const device = `${phone.name}, iOS ${phone.version}`;
   console.log(`Starter ${device} (forsøg ${attempt})`);
-  simctl(["bootstatus", own, "-b"], 8 * 60_000);
+  // En helt ny telefon er længere om sin første start (målt: 7 minutter).
+  simctl(["bootstatus", own, "-b"], (attempt === 1 ? 8 : 12) * 60_000);
 
   // Egne porte til hvert forsøg. Styreappen på den første telefon må ikke svare i stedet for den nye.
   const port = 4722 + attempt;
   const address = `http://127.0.0.1:${port}`;
-  appium = spawn(process.execPath, [path.join(HERE, "node_modules/appium/index.js"), "--address", "127.0.0.1", "--port", String(port), "--keep-alive-timeout", String(START_MS / 1000), "--log-no-colors"], { cwd: HERE, env: { ...process.env, APPIUM_HOME: HERE } });
+  appium = spawn(process.execPath, [path.join(HERE, "node_modules/appium/index.js"), "--address", "127.0.0.1", "--port", String(port), "--keep-alive-timeout", String(RUN_MS / 1000), "--log-no-colors", "--log-timestamp"], { cwd: HERE, env: { ...process.env, APPIUM_HOME: HERE } });
   appium.stdout?.pipe(appiumLog, { end: false });
   appium.stderr?.pipe(appiumLog, { end: false });
   await waitForAppium(address);
@@ -104,7 +105,8 @@ async function start(attempt: number, blocked: boolean): Promise<{ browser: Appi
     "appium:wdaLaunchTimeout": 5 * 60_000,
     "appium:webviewConnectTimeout": 60_000,
     "appium:newCommandTimeout": 300,
-  }, blocked ? 5_000 : START_MS);
+    // Forsøgets egen grænse i start.ts stopper et kald, der hænger.
+  }, blocked ? 5_000 : RUN_MS);
   await waitUntilResponsive(browser, `http://127.0.0.1:${PORT}/login`);
   return { browser, device, udid: own };
 }
@@ -126,7 +128,7 @@ async function stop(): Promise<void> {
 }
 
 let green = false;
-const ready = await startSafari({ start: withStartFault(fault, start), stop });
+const ready = await startSafari({ start: withStartFault(fault, start), stop, attemptMs: (attempt) => attemptLimit(attempt, endsAt - Date.now()) });
 if (ready) {
   console.log("Safari er klar");
   const { safari: { browser, device, udid: phone }, attempt } = ready;

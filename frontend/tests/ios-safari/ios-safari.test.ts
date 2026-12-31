@@ -8,7 +8,7 @@ import { blocksStart, FAULT_KINDS, faultFor, type Fault, parseFault, RUN_FAULTS,
 import { fixClock, globToRegExp, liveFlags, loadRoutes, NOW } from "./mock-server.ts";
 import { PAGES } from "./pages.ts";
 import { pickPhone } from "./simulator.ts";
-import { BUILD_MS, RUN_MS, START_MS, startSafari } from "./start.ts";
+import { attemptLimit, BUILD_MS, PAGES_MS, RUN_MS, START_MS, startSafari } from "./start.ts";
 import { AppiumSafari } from "./webdriver.ts";
 
 const workflow = readFileSync(path.resolve(import.meta.dirname, "../../../.github/workflows/ios-safari-nightly.yml"), "utf8").replaceAll("\r\n", "\n");
@@ -143,7 +143,7 @@ test("kommer Safari ikke i gang, prøves der én gang til, og der ryddes op efte
     const result = await startSafari({
       start: async (attempt) => { seen.push(`start ${attempt}`); if (attempt >= works) return "safari"; if (hang) await new Promise(() => {}); throw new Error("gik i stå"); },
       stop: async (attempt) => { seen.push(`stop ${attempt}`); throw new Error("oprydning fejlede"); },
-      attemptMs: hang ? 20 : 60_000, log: () => {},
+      attemptMs: () => hang ? 20 : 60_000, log: () => {},
     });
     return { result, seen };
   };
@@ -158,7 +158,7 @@ test("kommer Safari ikke i gang, prøves der én gang til, og der ryddes op efte
 });
 
 test("den indlagte startfejl stopper forsøget, selv om Safari når at komme i gang", async () => {
-  const run = (fault: Fault) => startSafari({ start: withStartFault(fault, async (attempt) => `safari ${attempt}`), stop: async () => {}, log: () => {} });
+  const run = (fault: Fault) => startSafari({ start: withStartFault(fault, async (attempt) => `safari ${attempt}`), stop: async () => {}, attemptMs: () => 60_000, log: () => {} });
   assert.deepEqual(await run("none"), { safari: "safari 1", attempt: 1 });
   assert.deepEqual(await run("no-safari-once"), { safari: "safari 2", attempt: 2 });
   assert.equal(await run("no-safari"), null);
@@ -166,7 +166,11 @@ test("den indlagte startfejl stopper forsøget, selv om Safari når at komme i g
 
 test("to forsøg og siderne kan være der inden for workflowets grænser", () => {
   const [step, job] = [/Check the pages in Safari\r?\n\s+timeout-minutes: (\d+)/, /runs-on: macos-26\r?\n\s+timeout-minutes: (\d+)/].map((limit) => Number(limit.exec(workflow)?.[1]) * 60_000);
-  assert.ok(BUILD_MS + 2 * START_MS + 8 * 60_000 <= RUN_MS && RUN_MS < step && step < job);
+  assert.ok(BUILD_MS + 2 * START_MS + PAGES_MS <= RUN_MS && RUN_MS < step && step < job);
+  const minutes = (attempt: number, left: number) => attemptLimit(attempt, left * 60_000) / 60_000;
+  assert.equal(minutes(1, 36), 11);
+  assert.equal(minutes(2, 30), 22, "sidste forsøg bruger tiden, der er tilbage, men ikke sidernes");
+  assert.equal(minutes(2, 12), 11, "og har aldrig kortere tid end det første");
 });
 
 test("kun en nat, hvor alle sider er tjekket og i orden, er grøn", () => {
