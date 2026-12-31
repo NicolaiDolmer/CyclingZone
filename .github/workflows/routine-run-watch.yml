@@ -8,13 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       simulate_missing:
-        description: Simulér et manglende mærke og send alarm til ops
+        description: Simulér et manglende mærke og skriv i indbakken #9056
         type: boolean
         default: false
 
 permissions:
   contents: read
-  issues: read
+  issues: write # kun kommentarer i indbakken #9056
 
 jobs:
   watch:
@@ -35,5 +35,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ROUTINE_WATCH_SCHEDULE: ${{ github.event.schedule }}
           ROUTINE_WATCH_SIMULATE_MISSING: ${{ inputs.simulate_missing }}
-          DISCORD_OPS_WEBHOOK_URL: ${{ secrets.DISCORD_OPS_WEBHOOK_URL }}
         run: node scripts/routine-run-watch.mjs

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { evaluateRuns, runWatch } from './routine-run-watch.mjs';
+import { DIGEST_ISSUE, evaluateRuns, reportBrokenWatch, runWatch } from './routine-run-watch.mjs';
 
 const config = JSON.parse(readFileSync(new URL('./routine-run-watch.json', import.meta.url), 'utf8'));
-const { expectations, trustedLogins } = config;
+const { trustedLogins } = config;
+// Hverdagsopgaven har sin egen prøve nederst; resten måler på de to første kort.
+const expectations = config.expectations.filter(({ name }) => name !== 'undersoeg-sager');
 const morning = '20 9 * * *';
 const afternoon = '35 16 * * *';
 const winterCheck = '2027-01-05T16:35:00Z';
@@ -122,17 +124,17 @@ function harness(pages) {
   const summaries = [];
   const posts = [];
   const options = {
-    ...config, now: new Date(winterCheck), repository: 'owner/repo', schedule: afternoon,
+    ...config, expectations, now: new Date(winterCheck), repository: 'owner/repo', schedule: afternoon,
     gh: (args) => {
+      if (args[0] === 'issue') {
+        assert.deepEqual(args.slice(0, 6), ['issue', 'comment', String(DIGEST_ISSUE), '--repo', 'owner/repo', '--body']);
+        posts.push(args[6]);
+        return '';
+      }
       calls.push(args);
       return JSON.stringify(args.includes('--paginate') ? pages : { number: 10085 });
     },
     writeSummary: (summary) => summaries.push(summary),
-    getWebhook: async () => 'https://discord.example/fixture',
-    fetchFn: async (_url, request) => {
-      posts.push(JSON.parse(request.body));
-      return { ok: true };
-    },
   };
   return { options, calls, summaries, posts };
 }
@@ -148,7 +150,9 @@ test('henter issue og alle kommentarsider med since, inklusive mandagens forgæn
     ['api', 'repos/owner/repo/issues/10085'],
     ['api', '--paginate', '--slurp', 'repos/owner/repo/issues/10085/comments?per_page=100&since=2027-01-03T00:00:00Z'],
   ]);
-  assert.deepEqual(posts, [{ content: 'mandagskort | 2027-01-11 09:30 | delvist', allowed_mentions: { parse: [] } }]);
+  assert.equal(posts.length, 1);
+  assert.match(posts[0], /^<!-- owner-alert-digest -->\n/);
+  assert.ok(posts[0].includes('- mandagskort | 2027-01-11 09:30 | delvist'));
 });
 
 test('enkelt delvist står kun i summary, mens fejl og simulering alarmerer og giver rød', async () => {
@@ -160,7 +164,9 @@ test('enkelt delvist står kun i summary, mens fejl og simulering alarmerer og g
   for (const [status, simulateMissing, alarm] of [['fejlet', false, 'fejlet'], ['kørt', true, 'mangler'], [null, false, 'mangler']]) {
     const fixture = harness([status ? [mark('2027-01-05T15:00:00Z', status)] : []]);
     assert.equal(await runWatch({ ...fixture.options, simulateMissing }), 1);
-    assert.deepEqual(fixture.posts, [{ content: `til-doers-kort | 2027-01-05 16:00 | ${alarm}`, allowed_mentions: { parse: [] } }]);
+    assert.equal(fixture.posts.length, 1);
+    assert.ok(fixture.posts[0].includes(`- til-doers-kort | 2027-01-05 16:00 | ${alarm}\n`));
+    assert.equal(fixture.posts[0].includes('(simulering)'), simulateMissing);
   }
 });
 
@@ -172,7 +178,7 @@ test('manuel simulering før første tjek kan bruge gårsdagens slot', async () 
   assert.equal(await runWatch({
     ...fixture.options, now: new Date('2027-01-05T06:00:00Z'), schedule: '', simulateMissing: true,
   }), 1);
-  assert.equal(fixture.posts[0].content, 'til-doers-kort | 2027-01-04 16:00 | mangler');
+  assert.ok(fixture.posts[0].includes('- til-doers-kort | 2027-01-04 16:00 | mangler'));
 });
 
 test('manuel simulering virker også inden det første planlagte slot', async () => {
@@ -180,7 +186,7 @@ test('manuel simulering virker også inden det første planlagte slot', async ()
   assert.equal(await runWatch({
     ...fixture.options, now: new Date('2026-12-31T12:00:00Z'), schedule: '', simulateMissing: true,
   }), 1);
-  assert.equal(fixture.posts[0].content, 'til-doers-kort | 2026-12-31 16:00 | mangler');
+  assert.ok(fixture.posts[0].includes('- til-doers-kort | 2026-12-31 16:00 | mangler'));
   assert.match(fixture.summaries[0], /\(simulering\)/);
 });
 
@@ -201,12 +207,32 @@ test('tom konfiguration, ulæseligt issue eller fejl på en kommentarside giver 
   assert.deepEqual(summaries, []);
 });
 
-test('fejl ved Discord-levering giver fejl uden at lække webhooken', async () => {
+test('kan indbakken ikke skrives, fejler vagten, og en vagt uden måling melder sig selv', async () => {
   const { options } = harness([[]]);
-  await assert.rejects(runWatch({ ...options, getWebhook: async () => null }), /Ops-webhook mangler/);
-  await assert.rejects(runWatch({ ...options, fetchFn: async () => ({ ok: false, status: 429 }) }), /HTTP 429/);
   await assert.rejects(runWatch({
     ...options,
-    fetchFn: async (url) => { throw new Error(url); },
-  }), { message: 'Beskeden til #ops kunne ikke sendes.' });
+    gh: (args) => {
+      if (args[0] === 'issue') throw new Error('HTTP 403');
+      return options.gh(args);
+    },
+  }), /HTTP 403/);
+  const written = [];
+  reportBrokenWatch('owner/repo', (args) => written.push(args));
+  assert.equal(written[0][2], String(DIGEST_ISSUE));
+  assert.match(written[0][6], /vagten kunne ikke måle/);
+});
+
+test('en hverdagsopgave tjekkes kun på hverdage, og fredag er forgænger for mandag', () => {
+  const only = config.expectations.filter(({ name }) => name === 'undersoeg-sager');
+  const at = (now, comments = []) => evaluateRuns(comments, new Date(now), only, { trustedLogins });
+  const slot = (date) => ({ name: 'undersoeg-sager', slot: `${date} 11:00` });
+  assert.deepEqual(at('2027-01-08T16:35:00Z').missing, [slot('2027-01-08')]);
+  assert.deepEqual(at('2027-01-09T16:35:00Z'), clear);
+  assert.deepEqual(at('2027-01-10T16:35:00Z'), clear);
+  const partial = (created) => mark(created, 'delvist', 'undersoeg-sager');
+  assert.deepEqual(at('2027-01-11T16:35:00Z', [partial('2027-01-11T10:05:00Z'), partial('2027-01-08T10:05:00Z')]).partial,
+    [{ ...slot('2027-01-11'), consecutive: true }]);
+  for (const weekday of [[], [7], 'mandag']) {
+    assert.throws(() => evaluateRuns([], new Date(winterCheck), [{ ...only[0], weekday }]), /Ugyldig opgave/);
+  }
 });

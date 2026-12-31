@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { getOpsWebhookUrl } from '../backend/lib/opsWebhook.js';
 
 const ISSUE = 10085;
+// Claudes indbakke for advarsler (docs/OWNER_ALERT_ROUTING.md). Ejeren skal ikke have dem i Discord.
+export const DIGEST_ISSUE = 9056;
+const DIGEST_MARKER = '<!-- owner-alert-digest -->';
 const CHECKS = {
   morning: { cron: '20 9 * * *', utc: '09:20', readyAt: '10:15' },
   afternoon: { cron: '35 16 * * *', utc: '16:35', readyAt: '17:30' },
@@ -31,6 +33,15 @@ function shiftDate(date, days) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 }
 
+/** weekday er ét tal eller en liste (0 = søndag); udeladt betyder alle dage. */
+function weekdaysOf({ weekday }) {
+  return weekday === undefined ? [0, 1, 2, 3, 4, 5, 6] : [weekday].flat();
+}
+
+function runsOn(task, date) {
+  return weekdaysOf(task).includes(new Date(`${date}T00:00:00Z`).getUTCDay());
+}
+
 function selectSlots(now, expectations, schedule, { previousDay = false } = {}) {
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new Error('Ugyldig kontroltid.');
   if (!Array.isArray(expectations) || expectations.length === 0) throw new Error('Forventningslisten er tom.');
@@ -40,7 +51,8 @@ function selectSlots(now, expectations, schedule, { previousDay = false } = {}) 
       || !TIME.test(task.time ?? '') || !Object.hasOwn(CHECKS, task.check)
       || task.time >= CHECKS[task.check].readyAt
       || (task.enabled !== undefined && typeof task.enabled !== 'boolean')
-      || (task.weekday !== undefined && (!Number.isInteger(task.weekday) || task.weekday < 0 || task.weekday > 6))) {
+      || weekdaysOf(task).length === 0
+      || weekdaysOf(task).some((day) => !Number.isInteger(day) || day < 0 || day > 6)) {
       throw new Error('Ugyldig opgave i forventningslisten.');
     }
     names.add(task.name);
@@ -61,11 +73,11 @@ function selectSlots(now, expectations, schedule, { previousDay = false } = {}) 
 
   return expectations.flatMap((task) => {
     const ready = `${date} ${CHECKS[task.check].readyAt}`;
-    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
     if (task.enabled === false || date < task.activeFrom || localNow < ready
       || (check && task.check !== check)
-      || (task.weekday !== undefined && weekday !== task.weekday)) return [];
-    const previousDate = shiftDate(date, task.weekday === undefined ? -1 : -7);
+      || !runsOn(task, date)) return [];
+    let previousDate = shiftDate(date, -1);
+    while (!runsOn(task, previousDate)) previousDate = shiftDate(previousDate, -1);
     return [{
       name: task.name,
       slot: { date, time: task.time },
@@ -104,10 +116,9 @@ function latestMark(marks, name, slot) {
 function firstSimulationSlot(now, expectations) {
   const task = expectations.find(({ enabled }) => enabled !== false);
   const today = copenhagen.format(now).slice(0, 10);
-  const date = today < task.activeFrom ? task.activeFrom : today;
-  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-  const daysUntilSlot = task.weekday === undefined ? 0 : (task.weekday - weekday + 7) % 7;
-  return { name: task.name, slot: { date: shiftDate(date, daysUntilSlot), time: task.time }, previous: null };
+  let date = today < task.activeFrom ? task.activeFrom : today;
+  while (!runsOn(task, date)) date = shiftDate(date, 1);
+  return { name: task.name, slot: { date, time: task.time }, previous: null };
 }
 
 function classifySlots(comments, now, slots, { trustedLogins = [], simulateMissing = false }) {
@@ -143,12 +154,22 @@ export function evaluateRuns(comments, now, expectations, { schedule, ...options
 
 function github(args) {
   if (!process.env.GH_TOKEN) throw new Error('GH_TOKEN mangler.');
-  return execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+}
+
+function postDigest(gh, repository, title, text) {
+  gh(['issue', 'comment', String(DIGEST_ISSUE), '--repo', repository, '--body',
+    `${DIGEST_MARKER}\n**routine-run-watch** · ${title}\n\n${text}\n\nRefs #${ISSUE}`]);
+}
+
+/** Kan vagten ikke måle, skal det også stå i indbakken, ikke kun som et rødt job. */
+export function reportBrokenWatch(repository, gh = github) {
+  postDigest(gh, repository, 'vagten kunne ikke måle', 'Kørselsmærkerne kunne ikke læses. Se den røde kørsel af Routine run watch.');
 }
 
 export async function runWatch({
   now, expectations, trustedLogins, repository, schedule, simulateMissing = false,
-  gh = github, getWebhook = getOpsWebhookUrl, fetchFn = fetch, writeSummary,
+  gh = github, writeSummary,
 }) {
   let slots = selectSlots(now, expectations, schedule);
   if (simulateMissing && slots.length === 0 && !schedule) {
@@ -183,21 +204,8 @@ export async function runWatch({
   writeSummary(`${heading}\n\n${details}\n`);
 
   if (alarms.length === 0) return 0;
-  const webhook = await getWebhook();
-  if (!webhook) throw new Error('Ops-webhook mangler.');
-  let response;
-  try {
-    response = await fetchFn(webhook, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: alarms.join('\n'), allowed_mentions: { parse: [] } }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch {
-    throw new Error('Beskeden til #ops kunne ikke sendes.');
-  }
-  if (!response.ok) throw new Error(`Beskeden til #ops fejlede (HTTP ${response.status}).`);
+  postDigest(gh, repository, `manglende eller fejlet opgave i Claude-projektet${simulateMissing ? ' (simulering)' : ''}`,
+    alarms.map((item) => `- ${item}`).join('\n'));
   return 1;
 }
 
@@ -216,6 +224,11 @@ if (import.meta.main) {
     });
   } catch (error) {
     console.error(`routine-run-watch: ${error.message}`);
+    try {
+      reportBrokenWatch(process.env.GITHUB_REPOSITORY);
+    } catch {
+      console.error('routine-run-watch: indbakken kunne heller ikke skrives.');
+    }
     process.exitCode = 1;
   }
 }
