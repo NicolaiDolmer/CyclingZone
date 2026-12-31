@@ -1208,10 +1208,10 @@ test("startSequentialNegotiation persists season_1_identity_basis on each human 
       { id: "team-ai", is_ai: true, is_bank: false, is_frozen: false, is_test_account: false, division: 3, season_1_identity_basis: null },
     ],
     riders: [
-      { team_id: "team-1", is_u25: true, nationality_code: "FR", uci_points: 100, popularity: 50,
+      { id: "rider-1", team_id: "team-1", is_u25: true, nationality_code: "FR", uci_points: 100, popularity: 50,
         stat_fl: 70, stat_bj: 70, stat_kb: 70, stat_bk: 70, stat_tt: 70, stat_bro: 70,
         stat_sp: 70, stat_acc: 70, stat_udh: 70, stat_mod: 70, stat_res: 70, stat_ftr: 70 },
-      { team_id: "team-1", is_u25: false, nationality_code: "FR", uci_points: 90, popularity: 40,
+      { id: "rider-2", team_id: "team-1", is_u25: false, nationality_code: "FR", uci_points: 90, popularity: 40,
         stat_fl: 70, stat_bj: 70, stat_kb: 70, stat_bk: 70, stat_tt: 70, stat_bro: 70,
         stat_sp: 70, stat_acc: 70, stat_udh: 70, stat_mod: 70, stat_res: 70, stat_ftr: 70 },
     ],
@@ -1852,7 +1852,7 @@ test("startSequentialNegotiation waits to assign board members until DNA is chos
       },
     ],
     riders: [
-      { team_id: "team-1", is_u25: true, nationality_code: "DK", uci_points: 100, popularity: 40,
+      { id: "rider-1", team_id: "team-1", is_u25: true, nationality_code: "DK", uci_points: 100, popularity: 40,
         stat_fl: 60, stat_bj: 60, stat_kb: 60, stat_bk: 60, stat_tt: 60, stat_bro: 60,
         stat_sp: 60, stat_acc: 60, stat_udh: 60, stat_mod: 60, stat_res: 60, stat_ftr: 60 },
     ],
