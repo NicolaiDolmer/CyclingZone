@@ -84,9 +84,12 @@ jobs:
       - name: Show the result
         id: result
         if: always()
+        shell: bash
         run: |
+          set -euo pipefail
           cat test-results/ios-safari/resultat.md >> "$GITHUB_STEP_SUMMARY"
-          echo "result=$(head -n 1 test-results/ios-safari/status.txt)" >> "$GITHUB_OUTPUT"
+          result=$(head -n 1 test-results/ios-safari/status.txt)
+          echo "result=$result" >> "$GITHUB_OUTPUT"
 
       - name: Upload screenshots and log
         if: always()
