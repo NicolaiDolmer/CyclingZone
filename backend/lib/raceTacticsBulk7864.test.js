@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareFillStage7864} from './raceTacticsBulk7864.js';
+import {FILL_PROFILE_COLUMNS_7864,prepareFillStage7864} from './raceTacticsBulk7864.js';
 import {attackPlacesView7884} from './tacticAttackTrigger7884.js';
 
 const now=new Date('2026-11-11T10:00:00Z');
@@ -37,4 +37,6 @@ test('#7884: a team plan may carry its own stage attack place when the race take
  assert.equal(open.order.riders[0].long_attack_route_7884,fp);
  assert.throws(()=>prepareFillStage7864({...args,profile:mountain,plan:withPlace()}));
  assert.throws(()=>prepareFillStage7864({...args,profile:mountain,plan:withPlace({long_attack_route_7884:'other'}),longAttack7884:true}));
+ // The places on cobbles and gravel come from these two columns; without them the same plan is refused.
+ for(const column of ['climbs','sectors','segments'])assert.ok(FILL_PROFILE_COLUMNS_7864.split(',').includes(column),column);
 });

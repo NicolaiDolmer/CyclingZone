@@ -61,7 +61,7 @@ function finite(value) {
   return Number.isFinite(n) ? n : null;
 }
 
-const EDGE_KM = 0.02; // segmenterne er rundet til to decimaler
+const EDGE_KM = 0.02; // afrunding: rutens segmenter har én decimal
 
 /**
  * Rutens stykker brosten og grus med det, spilleren skal vide: navnet og underlaget fra `sectors`, stedet fra de gemte
@@ -131,12 +131,16 @@ export function attackPlaces7884(raw) {
   const { rows, runs } = sectors7884(raw, climbPlaces);
   const places = [];
   const inside = new Map();
+  const climbIndexes = new Map(); // alle bakkerne i stykket
   for (const climb of climbPlaces) {
     const run = runs.find((r) => !r.hidden && climbInRun7884(climb, r));
     if (run) {
+      climbIndexes.set(run.index, [...(climbIndexes.get(run.index) ?? []), climb.trigger.kom_index]);
       if (!(inside.get(run.index)?.length_km >= climb.length_km)) inside.set(run.index, climb);
       continue;
     }
+    // Foden ligger i et stykke, der ikke er et sted: motoren har heller ikke bakken dér, saa den vises ikke.
+    if (runs.some((r) => r.hidden && climb.foot_km >= r.from_km - EDGE_KM && climb.foot_km < r.to_km - EDGE_KM)) continue;
     // Underlaget naevnes, naar mindst halvdelen af bakken ligger paa brosten eller grus.
     const paved = rows.find((r) => Math.min(r.to, climb.crest_km) - Math.max(r.from, climb.foot_km) >= climb.length_km / 2);
     places.push(paved ? { ...climb, surface: paved.surface } : climb);
@@ -157,6 +161,7 @@ export function attackPlaces7884(raw) {
       surface: run.surface,
       stars: run.stars,
       climb_name: climb ? climb.name : undefined,
+      climb_indexes: climbIndexes.get(run.index),
     });
   }
   places.push({
@@ -219,7 +224,8 @@ function legKm7884(leg, route, places) {
  *  - Alle seks roller.
  *  - Stedet skal findes paa ruten.
  *  - Kronologi paa tvaers af gamle og nye punkter: strengt stigende km. Det giver ogsaa ét forsoeg
- *    pr. stigning (samme fod to gange er ikke stigende).
+ *    pr. stigning (samme fod to gange er ikke stigende). Én undtagelse: begynder en stigning eller et stykke
+ *    praecis ved de sidste 10 km, staar opgaven der lige efter angrebet og koeres, naar angrebet er slut.
  *  - `newPlan` (standard): den gamle "Angrib" fra en stignings top er ikke et valg (ejer 12/11).
  *    En gemt plan laeses med `newPlan: false`.
  */
@@ -241,7 +247,8 @@ export function validateLongAttackLegs7884(legs, role, route, places, { newPlan 
     if (from.at === "dropped") continue;
     const km = legKm7884(leg, route, places);
     if (km === null) continue; // ukendt gammelt punkt: de gamle regler afviser det
-    if (!(km > lastKm) || !(km > 0)) return "stage_plan_not_chronological";
+    const afterAttack = from.at === "final_km" && km === lastKm && isPlaceTrigger7884(legs[i - 1].from) && legs[i - 1].from.at !== "finale";
+    if (!(km > lastKm || afterAttack) || !(km > 0)) return "stage_plan_not_chronological";
     lastKm = km;
   }
   return null;
@@ -319,7 +326,7 @@ export function placeFacts7884(place, places) {
     ...(place.length_km === undefined ? {} : { length_km: Math.round(place.length_km * 10) / 10 }),
     ...(place.kind === "climb" && place.surface ? { surface: place.surface } : {}),
     ...(place.kind === "sector" ? { stars: place.stars } : {}),
-    ...(place.climb_name ? { climb_name: place.climb_name } : {}),
+    ...(place.climb_name === undefined ? {} : { climb_name: place.climb_name }),
   };
 }
 
@@ -343,8 +350,9 @@ export function attackPlacesView7884(raw) {
   const places = attackPlaces7884(raw);
   return {
     fingerprint: attackRouteFingerprint7884(places),
+    // climb_indexes: bakkerne i et stykke, saa et gammelt angreb fra toppen af en af dem kan flyttes til stykket.
     // foot_km: den noejagtige fod, fladen bygger planen med. Fakta er i hele kilometer til visning.
-    places: places.map((p) => ({ key: p.key, kind: p.kind, trigger: p.trigger, label: placeLabel7884(p), facts: placeFacts7884(p, places), foot_km: p.foot_km })),
+    places: places.map((p) => ({ key: p.key, kind: p.kind, trigger: p.trigger, label: placeLabel7884(p), facts: placeFacts7884(p, places), foot_km: p.foot_km, ...(p.climb_indexes ? { climb_indexes: p.climb_indexes } : {}) })),
   };
 }
 

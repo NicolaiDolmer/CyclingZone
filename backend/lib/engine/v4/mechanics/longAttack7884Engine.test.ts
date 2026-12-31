@@ -280,3 +280,15 @@ test("W13: hele motoren: slukket er loebet det samme som uden stedet; taendt ang
     assert.equal(launch?.km, 100);
   }
 });
+
+test("W13: begynder stykket ved de sidste 10 km, holder angrebet til stykket slutter, og saa koerer han sin opgave", () => {
+  const segments: Segment[] = [{ kind: "flat", from_km: 0, to_km: 90 }, { kind: "cobbles", from_km: 90, to_km: 92, sector_name: "Stenvej", stars: 3 }, { kind: "flat", from_km: 92, to_km: 100 }] as Segment[];
+  const route: RouteV2 = { ...COBBLED_ROUTE, segments, waypoints: [{ kind: "finish", index: 0, name: "Finish", km: 100 }] };
+  const order = stagePlanOrderFromRow("team-a", { riders: [{ ...ROW.riders[0], plan: SECTOR_ATTACK }] }, "s5_profiles_v3", () => true)!;
+  const rt = createStagePlanRuntime([order], route, ENTRANTS, { longAttack7884: true })!;
+  const peloton = [group("pel", ["a", "h", "x"], 0)], task = (events: ReturnType<typeof advanceStagePlan>) => events.filter((e) => e.type === STAGE_PLAN_LEG_EVENT).map((e) => [e.km, (e.params as { task: string }).task]);
+  advanceStagePlan(rt, { state: state(peloton), segment: segments[0], segmentIndex: 0, entrants: ENTRANTS });
+  assert.deepEqual(task(advanceStagePlan(rt, { state: state(peloton), segment: segments[1], segmentIndex: 1, entrants: ENTRANTS })), [[90, "attack"]]);
+  const solo = stagePlanLongAttackStart7884(rt, peloton, 1).find((g) => g.rider_ids.includes("a"))!;
+  assert.deepEqual(task(advanceStagePlan(rt, { state: state([group(solo.id, ["a"], 0, "solo"), group("pel", ["h", "x"], 20)]), segment: segments[2], segmentIndex: 2, entrants: ENTRANTS })), [[92, "ride_for_result"]]);
+});
