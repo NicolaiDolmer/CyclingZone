@@ -34,23 +34,7 @@
 //   flush — uden mt-5/border-t/pt-4 (default false)
 //   dense — mindre luft mellem felterne fra sm, så syv tal kan stå på én række (#8281)
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./sentenceCase.ts";
-import Tooltip from "./Tooltip.jsx";
-
-// Trykfladen går ud over navnet (before), så den kan rammes på telefon uden at flytte rækken.
-function HelpLabel({ label = "", help = "" }) {
-  return (
-    <Tooltip label={help} dismissOnEscape id={undefined}>
-      <button
-        type="button"
-        // Safari fokuserer ikke en knap ved tryk, og fokus er det, der åbner tooltippen.
-        onClick={(event) => event.currentTarget.focus()}
-        className="relative cursor-help rounded-cz text-start [font:inherit] [letter-spacing:inherit] [text-transform:inherit] underline decoration-cz-3 decoration-dotted underline-offset-4 before:absolute before:-inset-x-2 before:-top-3 before:-bottom-4 before:content-[''] focus-visible:outline-2 focus-visible:outline-cz-accent"
-      >
-        {label}
-      </button>
-    </Tooltip>
-  );
-}
+import HelpLabel from "./HelpLabel.tsx";
 
 export function HeroStats({ items, className = "", flush = false, dense = false }) {
   const frame = flush ? "" : "mt-5 border-t border-cz-border pt-4 ";

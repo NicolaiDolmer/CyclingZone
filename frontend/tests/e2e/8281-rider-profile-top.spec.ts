@@ -41,4 +41,6 @@ test("feltets navn forklarer tallet ved tryk og lukker med Escape", async ({ pag
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
   await page.keyboard.press("Escape");
   await expect(bubble).toHaveCount(0);
+  await page.getByRole("button", { name: "Naturlig", exact: true }).click();
+  await expect(bubble).toHaveText("Den rolle, han er skabt til. Hans potentiale måles i den.");
 });

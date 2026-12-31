@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { RIDER_TYPE_KEYS } from "../../lib/riderTypeKeys";
 import { SENTENCE_CASE } from "../ui/sentenceCase.ts"; // #8816
 import TwoLines from "../ui/TwoLines.tsx"; // #9329
+import HelpLabel from "../ui/HelpLabel.tsx";
 
 // Ryttertype-badge (#49) — viser en rytters primær + sekundær type (top-2).
 // Læser de persisterede riders.primary_type/secondary_type-kolonner (beregnet
@@ -73,10 +74,10 @@ export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm"
   // #8281: i detalje-størrelsen (profilens top) står ordet "Natural" foran, som i pillen.
   if (appearance === "line") {
     return (
-      <span title={full} className={`text-cz-2 ${className}`}>
+      <span title={size === "md" ? undefined : full} className={`text-cz-2 ${className}`}>
+        {size === "md" && <span className="font-medium" data-testid="rider-type-natural-label"><HelpLabel label={t("natural.label")} help={t("natural.help")} />{" "}</span>}
         <span className="sr-only">{full}</span>
         <span aria-hidden="true">
-          {size === "md" && <span className="font-medium" data-testid="rider-type-natural-label">{t("natural.label")} </span>}
           {primaryLabel}
           {secondaryLabel && <span className="text-cz-3"> / {secondaryLabel}</span>}
         </span>
