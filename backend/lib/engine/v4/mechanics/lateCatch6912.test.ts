@@ -125,28 +125,37 @@ test("ingen gruppe henter mere, end der kan koeres; det, den selv har hentet, ro
   assert.equal(closed(250, 240), 250, "egen fart havde allerede hentet mere end loftet");
 });
 
-test("er udbruddet delt i afslutningen, faar begge dele et sted, og den bagerste hentes foerst", () => {
-  const field = Array.from({ length: 60 }, (_, i) => `f${i}`), segment = { kind: "flat", from_km: 160, to_km: 180 } as const;
+function splitFinish(from: number, backGap: number) {
+  const field = Array.from({ length: 60 }, (_, i) => `f${i}`), segment = { kind: "flat", from_km: from, to_km: 180 } as const;
   const groups: RaceGroup[] = [
     { id: "front", kind: "breakaway", origin: "breakaway", rider_ids: ["a"], gap_seconds: 0, cohesion: 1 },
-    { id: "back", kind: "breakaway", origin: "breakaway", rider_ids: ["b"], gap_seconds: 20, cohesion: 1 },
+    { id: "back", kind: "breakaway", origin: "breakaway", rider_ids: ["b"], gap_seconds: backGap, cohesion: 1 },
     { id: "field", kind: "peloton", rider_ids: field, gap_seconds: 60, cohesion: 1 },
   ];
   const ids = groups.flatMap((g) => g.rider_ids), of = <X>(make: (id: string) => X) => Object.fromEntries(ids.map((id) => [id, make(id)]));
   const abilities = Object.fromEntries(["climbing", "time_trial", "flat", "tempo", "sprint", "acceleration", "punch", "endurance", "recovery", "durability", "descending", "cobblestone", "positioning", "aggression", "tactics"].map((k) => [k, 50]));
   const route = { distance_km: 180, profile_type: "flat", finale_type: "flat_sprint", segments: [segment], weather: { kind: "sun", wind_exposure: 0 }, waypoints: [] } as unknown as RouteV2;
-  const moves = (gap: number) => ({ fromKm: 160, toKm: 180, entryGap: gap, ownPaceGap: gap, letGoKm: 0, growth: 0, closing: 0, hold: null });
+  const moves = (gap: number) => ({ fromKm: from, toKm: 180, entryGap: gap, ownPaceGap: gap, letGoKm: 0, growth: 0, closing: 0, hold: null });
   const state = {
-    km: 160, groups, virtual_gc: of(() => 0), finish_catch_6912: { front: moves(60), back: moves(40) },
+    km: from, groups, virtual_gc: of(() => 0), finish_catch_6912: { front: moves(60), back: moves(60 - backGap) },
     riders: of((id) => ({ rider_id: id, group_id: groups.find((g) => g.rider_ids.includes(id))!.id, cp: 0.5, wprimeMax: 1, wprime: 1, dayform: 0, seconds_over_cp: 0, work_norm: 0, incidents: 0, status: "racing", time_seconds: 0 })),
   } as unknown as EngineState;
   const base = makeHookCtx({ segment: segment as unknown as Segment, segmentIndex: 0, route, entrants: of((id) => ({ rider_id: id, abilities, role: "free_role", effort: "normal", condition: 1 })) as unknown as Record<string, Entrant>, tuning: RACE_V4_TUNING, seed: "delt" });
   const ctx = { ...base, ordersGcV3: true, s5ProfilesV1: true, sharedGroupTime: { entryGroups: groups, timeModelGeneration: 3 }, lateCatch6912: T } as unknown as SegmentHookContext;
-  const after = finaleHook(state, ctx).state;
+  return finaleHook(state, ctx).state;
+}
+
+test("er udbruddet delt i afslutningen, faar begge dele et sted, og den bagerste hentes foerst", () => {
+  const after = splitFinish(160, 20), places = after.finish_catch_km_6912!;
   assert.equal(after.finish_catch_6912, undefined, "mellemregningen er brugt op");
-  const places = after.finish_catch_km_6912!;
   assert.deepEqual(Object.keys(places).sort(), ["back", "front"]);
   assert.ok(places.back < places.front && places.front < 180, JSON.stringify(places));
+});
+
+test("naar feltet kun den bagerste del af udbruddet, faar den stadig sit sted", () => {
+  const after = splitFinish(179, 57);
+  assert.ok(after.groups.some((g) => g.rider_ids.includes("b") && g.rider_ids.includes("f0")) && !after.groups.some((g) => g.rider_ids.includes("a") && g.rider_ids.includes("f0")), JSON.stringify(after.groups.map((g) => [g.rider_ids.length, g.gap_seconds])));
+  assert.ok((after.finish_catch_km_6912?.back ?? 180) < 180, JSON.stringify(after.finish_catch_km_6912));
 });
 
 test("stedet for hentningen foelger den fart, der koeres: aldrig foer feltet kan vaere der, og aldrig efter stykket", () => {

@@ -126,7 +126,7 @@ import type { EngineTuning, GcContext, RouteV2, TeamReactionState } from "../typ
 import { finalClimbStartIndex, mountainSelectionKnobsFor, phaseChaseClosingScale, phaseLetGoMaxGapScale, preFinalChaseClosingScale6912 } from "./mountainSelection.ts";
 import { MANAGER_CHASE_6912_PARAM, addWork, breakawayCurve6912Applies, curveAppliesToBreak, curveChaseWork, curveClosingCapSeconds, curveControlActive, curveControlledClosing, curveFloorExtraSeconds, curveLetGoSplitKm, curvePeakSeconds, curveScaledGrowthSeconds, curveTargetSeconds, curveTopKm, curvePreFinalLift, curveUpperBoundApplies } from "./breakawayCurve6912.ts"; // #6912
 import { rollingLetGoBalance } from "./rollingBreakaway.ts";
-import { isLongAttackGroup7884 } from "./longAttack7884.ts"; // #7884 (slukket)
+import { isLongAttackGroup7884, longAttacker7884 } from "./longAttack7884.ts"; // #7884 (slukket)
 import { breakForce, breakRoomSeconds, capClosing, catchPlaceKm, chaseForce, easeField, floorCap, followField, groupOf, holdKm, lateCatchForRace, lateCatchStartKm, paidShare, roomCeiling, type CatchMoves6912, type LateCatchTuning } from "./lateCatch6912.ts"; // #6912 (slukket)
 import { OWN_STANCE_6912_PARAM, aheadGroups6912, anyAheadGroups6912, assignChase6912, closeHold6912, dayBreakaway6912, favouriteGroup6912, favourites6912, frontBreakaway6912, frontOpen6912, gapToRiders6912, holdDistance6912, holdTuning6912, noteChases6912, orderedChase6912, outOfChase6912, overallWinThreatened6912, releaseAutoChase6912, restingTeams6912, sparedLastHelpers6912 } from "./breakawayHold6912.ts"; // #6912
 import { chasingCrews6912, chasingTeams6912, ownChase6912, type Chase6912 } from "./ownChase6912.ts"; // #6912
@@ -2166,8 +2166,8 @@ function holdUntilChase6912(input: {
   const favouriteAhead = others.length > 0 && (breakRoomSeconds(finals, others.flatMap((g) => g.rider_ids)) ?? Infinity) < t.dangerFloor;
   const hasStandings = input.gc?.status === "standings" && input.gc.standings.some((x) => x.gap_seconds > 0);
   // Ejer 31/12: heller ikke, mens en rytter paa "Angrib paa" er koert fra det. Ellers fik angriberen tiden foraeret.
-  // Han huskes ved navn, for hans gruppe kan hedde noget nyt efter toppen. Er han tilbage i feltet, er angrebet slut.
-  const attacked = new Set([...(state.attackers_ahead_6912 ?? []), ...[...(ctx.sharedGroupTime?.entryGroups ?? []), ...state.groups, ...groups].filter((g) => isLongAttackGroup7884(g.id)).flatMap((g) => g.rider_ids)]);
+  // Rytteren huskes, ikke gruppen: den kan hedde noget nyt efter toppen, og feltet kan arve navnet. Er han tilbage i feltet, er angrebet slut.
+  const attacked = new Set([...(state.attackers_ahead_6912 ?? []), ...[...(ctx.sharedGroupTime?.entryGroups ?? []), ...state.groups, ...groups].flatMap((g) => longAttacker7884(g.id) ?? [])]);
   const attackers = ahead.flatMap((g) => g.rider_ids.filter((id) => attacked.has(id))).sort(compareIds);
   const attackerAhead = ahead.some((g) => g.id !== front.id && g.rider_ids.some((id) => attacked.has(id)));
   const mayEase = !favouriteAhead && !attackerAhead && !(hasStandings && mayGain !== null && mayGain <= 0);
