@@ -217,7 +217,7 @@ it("uses the stored rank and its order with the computer team hidden", async () 
 });
 
 it("keeps a team without a group apart from the named group", async () => {
-  await loadPage([standing("own", 1, 12), standing("no group", 2, null)]);
+  await loadPage([standing("own", 1, 12), { ...standing("no group", 2, null), total_points: 5 }]);
   const tables = standingsTables();
   expect(tables).toHaveLength(2);
   expect(tables[0]).toHaveAccessibleName("Division 2 B");
@@ -226,8 +226,25 @@ it("keeps a team without a group apart from the named group", async () => {
   expect(within(row).getAllByRole("cell")[0]).toHaveTextContent(/^#2$/);
 });
 
+it("leaves out teams that had no group and no points once the season is over", async () => {
+  await loadPage([standing("own", 1, 12), standing("idle", 1, null)]);
+  expect(standingsTables()).toHaveLength(1);
+  expect(screen.queryByText("idle")).toBeNull();
+});
+
+it("keeps the player's own team even when it had no group", async () => {
+  await loadPage([standing("other", 1, 12), standing("own", 1, null), standing("idle", 2, null)]);
+  expect(teamRow("own", screen.getByRole("table", { name: "Division 2" }))).toBeInTheDocument();
+  expect(screen.queryByText("idle")).toBeNull();
+});
+
+it("keeps teams without a group while the season is running", async () => {
+  await loadPage([standing("own", 1, 12), standing("waiting", 1, null)], { season: { ...finishedSeason, status: "active" } });
+  expect(teamRow("waiting", screen.getByRole("table", { name: "Division 2" }))).toBeInTheDocument();
+});
+
 it("marks the leader of a group, never of the teams that had no group", async () => {
-  await loadPage([standing("own", 1, 12), standing("no group", 1, null)]);
+  await loadPage([standing("own", 1, 12), { ...standing("no group", 1, null), total_points: 5 }]);
   const leader = within(teamRow("own", screen.getByRole("table", { name: "Division 2 B" })));
   expect(leader.getByTitle(en.common.leaderBadge)).toBeInTheDocument();
   const row = teamRow("no group", screen.getByRole("table", { name: "Division 2" }));

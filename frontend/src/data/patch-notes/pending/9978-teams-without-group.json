@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Season",
+      "area": "races",
+      "en": {
+        "title": "Only teams that took part in the final standings",
+        "body": "The page for a finished season no longer lists teams without a group and without points. Your own team is always shown."
+      },
+      "da": {
+        "title": "Kun hold, der var med, i slutstillingen",
+        "body": "Siden for en afsluttet sæson viser ikke længere hold uden gruppe og uden point. Dit eget hold vises altid."
+      },
+      "refs": [9978]
+    }
+  ]
+}
