@@ -1,6 +1,7 @@
 {
   "natural": {
     "label": "Naturel",
+    "help": "Le rôle pour lequel il est fait. Son potentiel est mesuré dans ce rôle.",
     "roleLabel": "Rôle naturel",
     "filterAll": "Rôle naturel : tous",
     "ariaLabel": "Rôle naturel : {primary} / {secondary}",
