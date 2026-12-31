@@ -103,8 +103,9 @@ import {
   FIRST_VARIABLE_SPONSOR_SEASON,
 } from "./sponsorEngine.js";
 import { getActiveContract } from "./sponsorContractsService.js";
-import { fetchAllRows } from "./supabasePagination.js";
+import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { readAll } from "./readAll.ts";
+import { readSettledRidersOnTeams } from "./readRidersOnTeams.ts";
 import { fetchAllPaged } from "./dbChunk.js";
 import { withSupabaseRetry } from "./supabaseErrorNormalize.js";
 import { createSupabaseFetchWithRetry } from "./supabaseFetchRetry.js";
@@ -168,6 +169,24 @@ async function fetchAllRowsOrThrow(buildQuery, message) {
   }
 }
 
+// #10080: samme fejltekst som fetchAllRowsOrThrow til opslag på alle managerhold. Ét .in()
+// med alle hold fejler ved ca. 400 ("fetch failed"), og så stopper løn og sæsonslut.
+// Bestyrelser og strafpoint skifter aldrig hold og læses i bidder af hold; ryttere gør, så
+// de læses med readSettledRidersOnTeams. Begge er sorteret på id, så rækkefølgen pr. hold er uændret.
+/**
+ * @template T
+ * @param {Promise<T>} read
+ * @param {string} message
+ * @returns {Promise<T>}
+ */
+async function orThrow(read, message) {
+  try {
+    return await read;
+  } catch (error) {
+    throw new Error(`${message}: ${/** @type {Error} */ (error).message}`, { cause: error });
+  }
+}
+
 /**
  * @param {any} supabaseClient
  * @param {{ now?: () => number, abilitiesOn?: boolean }} [options] `now`: fast ur til flagopslaget (prøver,
@@ -201,31 +220,28 @@ export async function loadHumanSeasonEndTeams(supabaseClient, { now, abilitiesOn
   // PostgREST's 1000-rows-loft. Et naivt .select().in() returnerede stille kun
   // første side, så payroll og bestyrelsesdom kørte på ~38% af feltet for hold
   // hvis ryttere faldt uden for side 1 (ingen fejl, ingen nulrække — ingenting).
-  // fetchAllRows paginerer; .order("id") gør siderne stabile (supabasePagination.js).
+  // readSettledRidersOnTeams læser alle sider og læser om, hvis nogen skifter hold imens.
   // #9545 · Tændt: evnerne joines under aliaset board_abilities (dækker U25-nøglerne),
   // så holdprofilen og U25-målet læser evnerne. Slukket: præcis samme select som før.
   const boardAbilitiesOn = abilitiesOn ?? await isBoardProfileAbilitiesEnabled(supabaseClient, { now });
   const seasonEndRiderSelect = boardAbilitiesOn
     ? boardIdentityRiderSelectFor(true, { prefix: "team_id" })
     : `team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`;
-  const riders = await fetchAllRowsOrThrow(() => (
-    supabaseClient
-      .from("riders")
-      // #1137 · join abilities så u25_development_delta måles på det motoren udvikler.
-      .select(seasonEndRiderSelect)
-      .in("team_id", teamIds)
-      .order("id", { ascending: true })
-  ), "Could not load riders for season end");
+  // #1137 · join abilities så u25_development_delta måles på det motoren udvikler.
+  const riders = await orThrow(
+    readSettledRidersOnTeams(supabaseClient, teamIds, seasonEndRiderSelect),
+    "Could not load riders for season end",
+  );
 
   // #2951: board_profiles var 435/1000 rækker 25/7 (43,5%, samme team-count-
   // driver som teams-queryen ovenfor) — deferred i #2907-PR-bodyen, nu pagineret.
-  const boardsData = await fetchAllRowsOrThrow(() => (
+  const boardsData = await orThrow(fetchAllRowsChunkedIn(teamIds, (/** @type {string[]} */ chunk) => (
     supabaseClient
       .from("board_profiles")
       .select("*")
-      .in("team_id", teamIds)
+      .in("team_id", chunk)
       .order("id", { ascending: true })
-  ), "Could not load board profiles for season end");
+  )), "Could not load board profiles for season end");
 
   const ridersByTeam = new Map();
   for (const rider of riders || []) {
@@ -3491,14 +3507,14 @@ export async function updateStandings(seasonId, raceId = null, deps = {}) {
   if (teamIds.length > 0) {
     // #2962: penalty-select bundet af teamIds.length (≤369 25/7, samme driver som
     // teams-selectet ovenfor) — deferred i PR #2961-bodyen, nu pagineret.
-    const penaltyRows = await fetchAllRowsOrThrow(() => (
+    const penaltyRows = await orThrow(fetchAllRowsChunkedIn(teamIds, (/** @type {string[]} */ chunk) => (
       supabaseClient
         .from("season_standings")
         .select("team_id, penalty_points")
         .eq("season_id", seasonId)
-        .in("team_id", teamIds)
+        .in("team_id", chunk)
         .order("id", { ascending: true })
-    ), "Could not load penalty points for standings recalculation");
+    )), "Could not load penalty points for standings recalculation");
     for (const row of penaltyRows || []) {
       penaltyByTeamId.set(row.team_id, row.penalty_points || 0);
     }

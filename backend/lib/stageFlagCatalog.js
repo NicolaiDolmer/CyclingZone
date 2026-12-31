@@ -137,6 +137,8 @@ export const STAGE_FLAGS = Object.freeze([
   // #7824: mestertrøjer ved rytternavne. Kun visning, seedet off.
   { key: "champion_jerseys_7824", area: "squad", label: "Mestertrøjer ved rytternavne (verden, U23, kontinent, national)" },
   { key: "facilities_enabled", area: "club", label: "Faciliteter" },
+  // #5115: siden "Holdets udseende" og holdmaerker i lister. Ren visning. Seedet off; ejer-only flip.
+  { key: "team_identity_5115", area: "club", label: "Holdets udseende: logo, trøje og land" },
   // Kill-switch for job-modellen (#2244). Semantisk binaer (on/off), men den
   // GAAR gennem evaluateFlagStage, og saa hoerer den hjemme her: bliver den
   // sat til `beta`, ser beta-testere job-modellen mens spillerne ser slots —

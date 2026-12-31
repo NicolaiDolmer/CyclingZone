@@ -8,6 +8,7 @@ import { useClientRiderFilters } from "../lib/useRiderFilters";
 import { ABILITY_STATS as STATS, ABILITY_SELECT, flattenAbilities } from "../lib/abilities";
 import { CONDITION_SELECT, flattenCondition, isRiderInjured } from "../lib/training.js";
 import { supabase } from "../lib/supabase";
+import { readViewerTeam } from "../data/useDataScope.ts";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS, invalidateTransferListings2176 } from "../lib/sharedRequestCache.js";
 import { statPlateStyle } from "../lib/statColor";
 import AbilityValue from "../components/ui/AbilityValue.tsx";
@@ -1375,12 +1376,15 @@ export function TeamPage() {
   // på tværs af renders og mount-effekten nedenfor kan liste den korrekt.
   // #6855: { silent: true } genindlæser uden PageLoader, så en åben fane (Kontrakter)
   // ikke afmonteres og mister sin kvittering eller advarsel.
-  const loadAll = useCallback(async (/** @type {{ silent?: boolean } | undefined} */ opts = undefined) => {
+  // #9021: { first: true } er sidens egen første indlæsning, der må dele rammens opslag af holdet.
+  const loadAll = useCallback(async (/** @type {{ silent?: boolean, first?: boolean } | undefined} */ opts = undefined) => {
     if (opts?.silent !== true) setLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
+    // #9021: sessionen ligger i browseren; et opslag på serveren kostede en hel ventetid.
+    const { data: { session } } = await supabase.auth.getSession();
+    const user = session?.user;
     // #1792: udløbet/ugyldig session → user=null; stop før user.id (auth-flow redirecter til /login)
     if (!user) { setLoading(false); return; }
-    const { data: myTeam } = await supabase.from("teams").select("*").eq("user_id", user.id).maybeSingle();
+    const myTeam = await readViewerTeam(user.id, { join: opts?.first === true });
     if (!myTeam) { setLoading(false); return; }
     setTeam(myTeam);
 
@@ -1441,7 +1445,7 @@ export function TeamPage() {
     setLoading(false);
   }, [loadOwnAuctions, loadOwnTransferListings]);
 
-  useEffect(() => { loadAll(); loadDdStatus(); }, [loadAll, loadDdStatus]);
+  useEffect(() => { loadAll({ first: true }); loadDdStatus(); }, [loadAll, loadDdStatus]);
 
   const currentRiders = riders.filter(r => !r._isIncoming);
   // #1886: kun senior-ryttere tæller mod truploftet. Tallet står i fanen ("25/30", #9447),

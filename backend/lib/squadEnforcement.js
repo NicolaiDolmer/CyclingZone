@@ -47,6 +47,7 @@ import {
 import { contractOnAcquirePatch, resolveContractSeasonNumber } from "./contractSeed.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { getRidersInActiveStageRace, shouldDeferTeamChange } from "./stageRaceTransferDefer.js";
+import { SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
 import { fetchLiveAcademyOffers, filterOutPromisedAcademyRiders } from "./academyOfferProtection.ts";
 import { applySeniorSquadFilter } from "./squads.js";
 import { loadProtectedSeniorRiderIds } from "./seasonSquadPromotion.js";
@@ -133,6 +134,7 @@ async function findCheapestAvailableRiders(supabase, count, excludedTeamIds, acq
     .is("team_id", null)
     .eq("is_retired", false)
     .order("market_value", { ascending: true })
+    .order("id", { ascending: true })
     .limit(limit);
   ensureNoError(faError);
 
@@ -141,16 +143,30 @@ async function findCheapestAvailableRiders(supabase, count, excludedTeamIds, acq
   let pool = (freeAgents || []).filter(r => !freeOnAuction.has(r.id));
 
   if (pool.length < count && aiTeamIds.size > 0) {
-    const { data: aiOwned, error: aiOwnedError } = await supabase
-      .from("riders")
-      .select("id, firstname, lastname, team_id, ai_team_id, market_value, salary, base_value, prize_earnings_bonus, current_production_value, contract_end_season")
-      .in("team_id", [...aiTeamIds])
-      .eq("is_retired", false)
-      .order("market_value", { ascending: true })
-      .limit(limit);
-    ensureNoError(aiOwnedError);
-    const aiOnAuction = new Set(await getActiveAuctionRiderIds(supabase, (aiOwned || []).map(r => r.id)));
-    pool = pool.concat((aiOwned || []).filter(r => !aiOnAuction.has(r.id)));
+    // #10080: ét .in() med alle AI-hold fejler ved ca. 400 hold. De `limit` billigste
+    // samlet er altid blandt de `limit` billigste i hver bid.
+    const aiIds = [...aiTeamIds];
+    // Map: en rytter, der skifter hold mellem to bidder, er kun kandidat én gang.
+    const candidates = new Map();
+    for (let i = 0; i < aiIds.length; i += SUPABASE_IN_CHUNK_SIZE) {
+      const { data, error } = await supabase
+        .from("riders")
+        .select("id, firstname, lastname, team_id, ai_team_id, market_value, salary, base_value, prize_earnings_bonus, current_production_value, contract_end_season")
+        .in("team_id", aiIds.slice(i, i + SUPABASE_IN_CHUNK_SIZE))
+        .eq("is_retired", false)
+        .order("market_value", { ascending: true })
+        .order("id", { ascending: true })
+        .limit(limit);
+      ensureNoError(error);
+      for (const rider of data || []) candidates.set(rider.id, rider);
+    }
+    // Samme orden som databasens: pris stigende, ryttere uden værdi sidst, ens pris efter id.
+    const priceOf = (rider) => rider.market_value ?? Number.MAX_VALUE;
+    const aiOwned = [...candidates.values()]
+      .sort((a, b) => priceOf(a) - priceOf(b) || (a.id < b.id ? -1 : 1))
+      .slice(0, limit);
+    const aiOnAuction = new Set(await getActiveAuctionRiderIds(supabase, aiOwned.map(r => r.id)));
+    pool = pool.concat(aiOwned.filter(r => !aiOnAuction.has(r.id)));
   }
 
   // #4213: en akademi-intake-kandidat ER en fri agent (team_id null, is_academy

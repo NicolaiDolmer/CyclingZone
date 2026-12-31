@@ -1,5 +1,5 @@
 import { act, renderHook, screen, waitFor } from "@testing-library/react";
-import { onlineManager } from "@tanstack/react-query";
+import { notifyManager, onlineManager } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { Link, Route, Routes } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -34,14 +34,27 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-11-12T12:00:00Z"));
 });
 
+// Only the page's own waits run on the fake clock. jsdom draws its frames with setTimeout, so a frame
+// requested on the fake clock never came once the real clock was back. The data layer kept waiting
+// for that frame, and every later update in this file was lost. Frames therefore stay on the real clock.
 async function advance(action: () => void, delay: number) {
+  const realTimeout = globalThis.setTimeout;
+  const frames = vi.spyOn(globalThis, "requestAnimationFrame")
+    .mockImplementation(run => Number(realTimeout(() => run(performance.now()), 0)));
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     await act(async () => { action(); await vi.advanceTimersByTimeAsync(delay); });
   } finally {
     vi.useRealTimers();
+    frames.mockRestore();
   }
 }
+
+it("an update that lands on the fake clock is still delivered when the real clock is back", async () => {
+  const delivered = vi.fn();
+  await advance(() => notifyManager.schedule(delivered), 0);
+  await waitFor(() => expect(delivered).toHaveBeenCalledOnce());
+});
 
 it("all balance surfaces keep the last balance until the reservation is fresh after a missed purchase", async () => {
   vi.spyOn(Math, "random").mockReturnValue(0);
@@ -347,12 +360,7 @@ it("the rider's price and timeline refresh on online even when the channel stays
       expect(vi.mocked(subscribeAuthedChannel).mock.calls.some(([name]) => name === "rider-bids-auction-c")).toBe(true);
     });
     price = 135;
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    await act(async () => {
-      window.dispatchEvent(new Event("online"));
-      await vi.advanceTimersByTimeAsync(8000);
-    });
-    vi.useRealTimers();
+    await advance(() => window.dispatchEvent(new Event("online")), 8000);
     await waitFor(() => expect(timelinePrice).toBe(135));
     await waitFor(() => expect(screen.getAllByText("135 CZ$", { exact: true }).length).toBeGreaterThan(0));
   } finally {

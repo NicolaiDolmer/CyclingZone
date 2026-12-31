@@ -29,6 +29,7 @@
 // as isDmTypeEnabled elsewhere in that module).
 
 import { fetchAllRows } from "./supabasePagination.js";
+import { readAllIn } from "./readAll.ts";
 import { copenhagenHour, copenhagenDateString, copenhagenMidnightUTC } from "./copenhagenTime.js";
 import { notifyRaceResultDigestDM } from "./discordNotifier.js";
 import { buildRaceResultNarrative, buildStageResultNarrative, buildPersonalResultText, capitalize } from "./raceNarrativeNotification.js";
@@ -64,25 +65,32 @@ async function defaultFetchDigestRows({ supabase, sinceIso }) {
   );
 }
 
+// #10080: begge opslag deler id-listen op; ét .in() med alle managere fejler ved ca. 400.
 async function defaultFetchDiscordEligibleUserIds({ supabase, userIds }) {
   if (!userIds.length) return new Set();
-  const { data, error } = await supabase
-    .from("users")
-    .select("id, discord_id, discord_dm_enabled")
-    .in("id", userIds);
-  if (error) throw new Error(`discord-race-digest eligibility lookup: ${error.message}`);
-  return new Set((data || []).filter((u) => u.discord_id && u.discord_dm_enabled !== false).map((u) => u.id));
+  let rows;
+  try {
+    rows = await readAllIn(userIds, "id", () => supabase
+      .from("users")
+      .select("id, discord_id, discord_dm_enabled"));
+  } catch (error) {
+    throw new Error(`discord-race-digest eligibility lookup: ${error.message}`, { cause: error });
+  }
+  return new Set(rows.filter((u) => u.discord_id && u.discord_dm_enabled !== false).map((u) => u.id));
 }
 
 async function defaultFetchAlreadySentUserIds({ supabase, userIds, digestDate }) {
   if (!userIds.length) return new Set();
-  const { data, error } = await supabase
-    .from("discord_race_digest_log")
-    .select("user_id")
-    .eq("digest_date", digestDate)
-    .in("user_id", userIds);
-  if (error) throw new Error(`discord-race-digest dedupe-check: ${error.message}`);
-  return new Set((data || []).map((r) => r.user_id));
+  let rows;
+  try {
+    rows = await readAllIn(userIds, "user_id", () => supabase
+      .from("discord_race_digest_log")
+      .select("user_id")
+      .eq("digest_date", digestDate), { key: "user_id" });
+  } catch (error) {
+    throw new Error(`discord-race-digest dedupe-check: ${error.message}`, { cause: error });
+  }
+  return new Set(rows.map((r) => r.user_id));
 }
 
 async function defaultLogDigestSent({ supabase, userId, digestDate, itemCount }) {

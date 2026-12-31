@@ -2223,7 +2223,7 @@
     },
     "multipleStagesTrainingFaq": {
       "q": "¿Varias etapas el mismo día dan más entrenamiento?",
-      "a": "No. Cada etapa se corre en su propio día de carrera, y en un día de carrera tu ciclista corre o entrena, nunca las dos cosas. Un ciclista que corre tres etapas en un día corre tres días de carrera y no entrena en ninguno. Cada etapa añade su propia fatiga y su propio desarrollo de día de carrera, y cada día de carrera da su propia recuperación. Los compañeros que no corren entrenan en cada uno de los días de carrera de ese día. El entrenamiento por día de carrera está escalado a una temporada de 140 días de carrera, así que un día con muchos días de carrera no acelera el desarrollo a lo largo de la temporada."
+      "a": "Sí, más etapas dan más desarrollo por competir: cada etapa cuenta como su propio día de carrera, así que tres etapas desarrollan a tu ciclista más que una. Pero cada etapa ocupa el lugar de una sesión de entrenamiento, así que la ventaja frente a un ciclista que se queda en casa y entrena es menor. Cada etapa se corre en su propio día de carrera, y en un día de carrera tu ciclista corre o entrena, nunca las dos cosas. Un ciclista que corre tres etapas en un día corre tres días de carrera y no entrena en ninguno. Cada etapa añade su propia fatiga y su propio desarrollo de día de carrera, y cada día de carrera da su propia recuperación. Los compañeros que no corren entrenan en cada uno de los días de carrera de ese día."
     },
     "stageRaceRestDayFaq": {
       "q": "¿Qué pasa en un día de descanso de una carrera por etapas?",
