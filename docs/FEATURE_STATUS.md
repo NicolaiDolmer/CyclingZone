@@ -47,9 +47,9 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## squad
 
-**live:** Empty pages with real content (`empty-states-9447`) 2026-12-26 · Keyboard shortcuts (`keyboard-shortcuts-6915`) 2026-12-23 · Shared table (`table-foundation-9329`) 2026-12-27 · Page titles that match the menu (`titles-tabcounts-9447`) 2026-12-26 · Join the youth races (`youth-join`) 2026-12-27
+**live:** Empty pages with real content (`empty-states-9447`) 2026-12-26 · Shared table (`table-foundation-9329`) 2026-12-27 · Page titles that match the menu (`titles-tabcounts-9447`) 2026-12-26 · Join the youth races (`youth-join`) 2026-12-27
 
-**arkiv:** `champion-jerseys` · `contracts` · `rider-compare-and-watchlist` · `rider-hover-card` · `rider-rating-best-role-display` · `sentence-case-labels` · `squad-management` · `talent-marks` · `youth-squad-pages`
+**arkiv:** `champion-jerseys` · `contracts` · `keyboard-shortcuts-6915` · `rider-compare-and-watchlist` · `rider-hover-card` · `rider-rating-best-role-display` · `sentence-case-labels` · `squad-management` · `talent-marks` · `youth-squad-pages`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
@@ -103,6 +103,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |Youth squad upkeep switch at season change (`academy-drift-kill-switch`)|dormant|`academy_drift_enabled`|[doc](SEASON_CUTOVER_RUNBOOK.md)|#5741|2026-10-26|Hjælp må ikke love drift.|
+|Rider salary by best role (`rider-salary-by-level`)|dormant|-|[doc](ECONOMY_RULES.md)|#9003|2026-12-31|Modelnøglen rider_production_value_model seedes v4. Kun ejeren godkender skiftet til level1.|
 
 ## club
 
@@ -114,9 +115,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## board
 
-**live:** Board team profile from abilities (`board-profile-abilities`) 2026-12-23
-
-**arkiv:** `board-mandate-model`
+**arkiv:** `board-mandate-model` · `board-profile-abilities`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
@@ -136,9 +135,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## comms
 
-**live:** Alike messages become one in the inbox (`calm-inbox`) 2026-12-23
-
-**arkiv:** `discord-welcome-inbox` · `email-loop` · `in-app-survey` · `manager-dm-v1` · `patch-notes-v2` · `push-notifications` · `roadmap-hub`
+**arkiv:** `calm-inbox` · `discord-welcome-inbox` · `email-loop` · `in-app-survey` · `manager-dm-v1` · `patch-notes-v2` · `push-notifications` · `roadmap-hub`
 
 ## billing
 

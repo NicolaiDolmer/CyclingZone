@@ -44,7 +44,7 @@ import { seasonReferenceYear } from "./riderSeasonAge.js";
 import { oldestAgeSafeFromRetirement } from "./riderProgression.js";
 import { resolveContractSeasonNumber } from "./contractSeed.js";
 import { deriveForRiderIds, deriveNewRiderRows } from "./backfillCores.js";
-import { loadValuationModel, loadProductionValueModel } from "./riderValuationModelSelect.js";
+import { loadValuationModel, loadProductionValueModelStrict } from "./riderValuationModelSelect.js";
 import { readPrimaryTypeMode } from "./primaryTypeModeFlag.js";
 import { fetchExistingFoldedNamesForAi, makeAiTeamName } from "./aiTeamNames.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
@@ -146,6 +146,7 @@ export async function withPoolRetiredColumn(run) {
 // trup. allocateSquadForTeam er injicérbar (test bruger en DB-fri fake; prod bruger
 // defaultAllocateSquadForTeam = den svage pulje-mekanik + derive-kæden).
 async function createAiTeam(supabase, { pool, ordinal, baseSeed, usedNames, allocateSquadForTeam, openingSeasonNumber }) {
+  const productionValuationModel = await loadProductionValueModelStrict(supabase);
   const name = makeAiTeamName({ baseSeed, poolId: pool.id, ordinal, usedNames });
   const { data, error } = await supabase
     .from("teams")
@@ -160,7 +161,7 @@ async function createAiTeam(supabase, { pool, ordinal, baseSeed, usedNames, allo
   if (error) throw new Error(`AI-team insert (pulje ${pool.id}): ${error.message}`);
   const teamId = (data && data[0] && data[0].id) || null;
   if (!teamId) throw new Error(`AI-team insert returnerede intet id (pulje ${pool.id})`);
-  await allocateSquadForTeam(supabase, teamId, { pool, baseSeed, ordinal, openingSeasonNumber });
+  await allocateSquadForTeam(supabase, teamId, { pool, baseSeed, ordinal, openingSeasonNumber, productionValuationModel });
   return teamId;
 }
 
@@ -626,7 +627,7 @@ function generateAiSquadPayload({
 // sæson, et sæsonskifte er ved at åbne; dér ældes truppen straks efter, så ingen laves så gammel, at
 // han kan gå på pension, før han har kørt. Uden den bruges den sæson, der er i gang.
 async function defaultAllocateSquadForTeam(supabase, teamId, {
-  pool, baseSeed, ordinal, openingSeasonNumber = null, generate = generateFictionalRiders,
+  pool, baseSeed, ordinal, openingSeasonNumber = null, generate = generateFictionalRiders, productionValuationModel,
 }) {
   const seasonNumber = openingSeasonNumber ?? await resolveContractSeasonNumber(supabase);
   const referenceYear = seasonReferenceYear(seasonNumber);
@@ -639,7 +640,7 @@ async function defaultAllocateSquadForTeam(supabase, teamId, {
   // af app_config midt imellem lade en kandidat passere gaten på én model og
   // få persisteret en værdi fra en anden — over tier-loftet.
   const valuationModel = await loadValuationModel(supabase);
-  const productionValuationModel = await loadProductionValueModel(supabase);
+  const wageModel = productionValuationModel ?? await loadProductionValueModelStrict(supabase);
   // #5327: samme mønster for primær-type-kilden — én læsning, sendt til alle
   // generator-kald i denne allokering (cap-batchen hhv. kerne + hale).
   const primaryTypeMode = await readPrimaryTypeMode(supabase);
@@ -658,7 +659,7 @@ async function defaultAllocateSquadForTeam(supabase, teamId, {
   }
   // Data-hale-garanti. #5443: SAMME model som cap-gaten ovenfor brugte.
   await deriveForRiderIds(supabase, insertedIds, {
-    dryRun: false, valuationModel, productionValuationModel, seasonNumber,
+    dryRun: false, valuationModel, productionValuationModel: wageModel, seasonNumber,
   });
   return insertedIds;
 }

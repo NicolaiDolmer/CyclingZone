@@ -172,7 +172,7 @@ function stubSupabase({ config, riders, abilityRows }) {
             select: () => ({
               eq: (_c, key) => {
                 configReads.push(key);
-                return { maybeSingle: async () => ({ data: { value: config[key] ?? null }, error: null }) };
+                return { maybeSingle: async () => ({ data: Object.hasOwn(config, key) ? { value: config[key] } : null, error: null }) };
               },
             }),
           };

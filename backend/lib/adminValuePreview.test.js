@@ -184,6 +184,7 @@ function service(overrides = {}) {
     readLiveModelId: async () => "live",
     readWageModelId: async () => "wage",
     loadModel: async (_supabase, id) => M[id],
+    loadWageModel: (_supabase, id) => M[id],
     recompute: stubRecompute(calls),
     modelIds: ["live", "next", "stepped"],
     yieldEvery: 0,

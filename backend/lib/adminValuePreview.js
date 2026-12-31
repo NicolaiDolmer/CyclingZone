@@ -21,7 +21,7 @@
 // det, den typefri model (#5497) bruger det til elitepræmiens udfasning.
 //
 // LØN-KONTROL: løngrundlaget (current_production_value) regnes i BEGGE ender med
-// den model rider_production_value_model peger på i dag. Flytter et eneste
+// den valgte lønmodel (default: rider_production_value_model). Flytter et eneste
 // løngrundlag sig, er det en fejl i modellen, ikke i lønnen, og siden viser det.
 //
 // CACHE: ~7.000 ryttere regnes server-side. Datasættet (rækkerne) og hvert
@@ -36,10 +36,14 @@ import { fetchAllRows } from "./supabasePagination.js";
 import { ageForSeason } from "./riderSeasonAge.js";
 import { VALUATION_ABILITY_COLUMNS } from "./riderValuation.js";
 import { recomputeRiderValue } from "./riderValueRefresh.js";
+import { privateConfigHash } from "./privateConfig.ts";
 import {
+  PRODUCTION_VALUE_MODEL_IDS,
+  LEVEL_SALARY_MODEL_ID,
   VALUATION_MODEL_IDS,
+  loadProductionValueModelById,
   loadValuationModelByIdWithMarket,
-  readProductionValueModelId,
+  readProductionValueModelIdStrict,
   readValuationModelId,
 } from "./riderValuationModelSelect.js";
 
@@ -62,7 +66,7 @@ const RIDER_SELECT = [
 /**
  * Validér query-parametrene. Ukendt model eller trin er en 400, ikke et gæt:
  * en forhåndsvisning af en model der ikke findes, må aldrig ligne en rigtig.
- * @returns {{ ok: true, to: string|null, step: number } | { ok: false, error: string }}
+ * @returns {{ ok: true, to: string|null, step: number, wage?: string } | { ok: false, error: string }}
  */
 export function parseValuePreviewQuery(query = {}, modelIds = VALUATION_MODEL_IDS) {
   const rawTo = typeof query.to === "string" ? query.to.trim().toLowerCase() : "";
@@ -81,6 +85,13 @@ export function parseValuePreviewQuery(query = {}, modelIds = VALUATION_MODEL_ID
       return { ok: false, error: `step must be an integer 0-${VALUE_PREVIEW_MAX_STEP}` };
     }
     step = n;
+  }
+  if (query.wage !== undefined) {
+    const wage = typeof query.wage === "string" ? query.wage.trim().toLowerCase() : "";
+    if (!PRODUCTION_VALUE_MODEL_IDS.includes(wage)) {
+      return { ok: false, error: `Unknown wage model. Known: ${PRODUCTION_VALUE_MODEL_IDS.join(", ")}` };
+    }
+    return { ok: true, to, step, wage };
   }
   return { ok: true, to, step };
 }
@@ -253,8 +264,9 @@ export function createValuePreviewService({
   now = Date.now,
   loadDataset = loadValuePreviewDataset,
   readLiveModelId = readValuationModelId,
-  readWageModelId = readProductionValueModelId,
+  readWageModelId = readProductionValueModelIdStrict,
   loadModel = loadValuationModelByIdWithMarket,
+  loadWageModel = loadProductionValueModelById,
   recompute = recomputeRiderValue,
   modelIds = VALUATION_MODEL_IDS,
   yieldEvery = VALUE_PREVIEW_YIELD_EVERY,
@@ -291,20 +303,24 @@ export function createValuePreviewService({
     return promise;
   }
 
-  async function getPreview(supabase, { to: requestedTo = null, step = 0 } = {}) {
-    const [fromId, wageId] = await Promise.all([readLiveModelId(supabase), readWageModelId(supabase)]);
+  async function getPreview(supabase, { to: requestedTo = null, step = 0, wage } = {}) {
+    if (requestedTo != null && !modelIds.includes(requestedTo)) {
+      throw new Error(`Unknown price model '${requestedTo}'`);
+    }
+    const [fromId, wageId] = await Promise.all([readLiveModelId(supabase), wage ?? readWageModelId(supabase)]);
     const toId = requestedTo ?? defaultTargetModelId(fromId, modelIds);
     const [fromModel, toModel, wageModel] = await Promise.all([
       loadModel(supabase, fromId),
       loadModel(supabase, toId),
-      loadModel(supabase, wageId),
+      loadWageModel(supabase, wageId),
     ]);
 
     // Alle sider i ét svar regnes på SAMME datasæt (nøglen bærer datasættets
     // tidsstempel), så trin 0 og trin 4 aldrig sammenlignes på tværs af en
     // gen-hentning. FØR-siden er fælles for alle trin og regnes kun én gang.
     const dataset = await getDataset(supabase);
-    const base = `${dataset.loadedAt}|wage:${wageId}`;
+    const wageVersion = wageId === LEVEL_SALARY_MODEL_ID ? privateConfigHash(wageModel) : wageId;
+    const base = `${dataset.loadedAt}|wage:${wageVersion}`;
     const beforeSide = () => memo(`${base}|before:${fromId}`,
       () => computeValueSide(dataset, fromModel, { wageModel, recompute, yieldEvery }));
     const afterSide = (s) => memo(`${base}|after:${toId}|step:${s}`,

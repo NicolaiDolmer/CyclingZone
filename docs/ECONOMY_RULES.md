@@ -14,7 +14,7 @@ Spillere og kode taler om "rytterens værdi" som ét tal. Det er mindst **tre**,
 | Tal | Hvad det er | Rører sig |
 |---|---|---|
 | `market_value` | Køb/salg-pris, karriere-NPV + elite-præmie. Basis for tvangssalgs-kredit og (indtil #3989) den gamle løn-kobling | Ved værdi-sweep/backfill, ikke løbende |
-| `current_production_value` (CPV) | "Hvad leverer han I ÅR" — sæson-0-produktionsleddet, **ingen** fremtid, **ingen** elite-præmie. Dagens løn-basis | Ved samme sweep som `base_value` |
+| `current_production_value` (CPV) | Grundlag for lønkrav ved ny signering og forlængelse. Med `v4` er det sæson-0-produktionsleddet | Ved samme sweep som `base_value` og ved rytteroprettelse |
 | `salary` | Faktisk lønudgift på en kontrakt | **Frosset ved signering** (#1309). Rører sig ALDRIG af at `market_value` eller CPV ændrer sig bagefter — kun ved ny signering/forlængelse |
 
 **Fælden:** en ændring af rytterens `market_value` (fx et søndags-sweep) flytter **ingen** eksisterende løn. Og en formel der bruger `market_value` som løngrundlag (§2) er en anden beslutning end en der bruger CPV — to specs i denne fil foreslår det første, koden gør det andet (se §2).
@@ -34,7 +34,7 @@ Spillere og kode taler om "rytterens værdi" som ét tal. Det er mindst **tre**,
 | `prize_earnings_bonus` = 3-sæsons-vindue af præmieindtjening, ÉN fast divisor (3) uanset hvor mange sæsoner der findes | `economyEngine.updateRiderValues` | ejer 8/6 (#1155) | Kolonnen **vedligeholdes** ved præmie-udbetaling, men indgår **ikke** i `market_value` (se rækken ovenfor). Den er i dag et rent regnskabstal |
 | — genberegnes ved **præmie-udbetaling** (`paySeasonPrizesToDate`) | `backend/lib/prizePayoutEngine.js` | R3 #895 | **Live, ubetinget** |
 | — genberegnes ved **sæson-slut** | `economyEngine.processTeamSeasonEnd` | flag `SEASON_VALUE_RECALC_ENABLED` | **PT `false`** (#1155, 8/6) — se §10.1 |
-| Hvilken værdimodel `base_value` (PRISEN) regnes med | app_config-nøgle `rider_valuation_model` (`riderValuationModelSelect.js`) | #5443, ejer 20/9 | `v4` = modellen der har kørt siden cutover. `v5` = den nye (se §1.1). Læses ved hver værdi-kørsel; fail-safe til `v4` |
+| Hvilken værdimodel `base_value` (PRISEN) regnes med | app_config-nøgle `rider_valuation_model` (`riderValuationModelSelect.js`) | #5443, ejer 20/9 | `v4` = modellen der har kørt siden cutover. `v5` = den nye (se §1.1). Læses ved hver værdi-kørsel. Visninger falder tilbage til `v4` ved en læsefejl; kørsler der skriver, stopper ved læsefejl og ukendt modelnavn (#9003) |
 | Hvilken værdimodel `current_production_value` (LØNGRUNDLAGET) regnes med | app_config-nøgle `rider_production_value_model` (samme modul) | #5443 ejer-beslutning 2, 20/9 aften | **Egen nøgle, seedet `v4`.** Prisen og løngrundlaget vælger model hver for sig — se §2 |
 | `valuation_type` frosset snapshot af `primary_type` | `riderValuation.js`, `riderCareerNpv.js` | #3345, ejer 4/8 | Live **under v4**. Indgår ikke i v5's beregning (se §1.1). Kolonnen droppes først i en senere, ejer-gatet migration |
 | NPV-vækstrater frosset (trin 7) | `riderCareerNpv.js` (`FROZEN_NPV_RATE_BY_POTENTIAL`) | ejer 16/8 | Live, undgår median −12 % shock |
@@ -67,7 +67,7 @@ Migration: `database/2026-09-22-5443-best-role-data.sql`, nullable kolonner uden
 
 **Punkt 5 er en bevidst beslutning, ikke en forglemmelse.** Karriere-fremskrivningens hældning styres i dag af det skjulte potentiale gennem en frossen rate-tabel. Målt 20/9 er det en **modelfejl at fjerne den alene**: den undervurderer unge ryttere markant. Tabellen afløses først når træningsscoren kan bære fremskrivningen (#4851, #2798) — planlagt midt i S4, og den kræver score-historik for hele bestanden.
 
-**Aktivering er ejerens ene skridt.** Modellen ligger klar i repoet, men app_config-nøglen `rider_valuation_model` seedes `v4`, og koden falder fail-safe tilbage til `v4` ved enhver læsefejl. En merge flytter derfor ingen værdi. Tørkørsel mod hele populationen: `backend/scripts/dev/valuationV5DryRun5443.mjs` (read-only, skriver kun lokalt).
+**Aktivering er ejerens ene skridt.** Modellen ligger klar i repoet, men app_config-nøglen `rider_valuation_model` seedes `v4`, og visninger falder tilbage til `v4` ved en læsefejl, mens kørsler der skriver, stopper. En merge flytter derfor ingen værdi. Tørkørsel mod hele populationen: `backend/scripts/dev/valuationV5DryRun5443.mjs` (read-only, skriver kun lokalt).
 
 **Rækkefølge ved tænding** (hard regel, jf. §9.1): når nøglen er flippet, regner **også den førstkommende søndagskørsel** med v5 — nøglen læses pr. kørsel. Ejer-beslutning 3 (20/9 aften) gjorde selve begivenheden til én **ekstraordinær kørsel uden for søndagen**, med ejerens ordrette "kør" og spillerbeskeden ude først. Hele rækkefølgen, låsene og rollback-vejen: [`docs/runbooks/5443-ekstraordinaer-vaerdikoersel.md`](runbooks/5443-ekstraordinaer-vaerdikoersel.md). Søndags-pipelinen er uændret: værdi-refresh (markedsblendet er fjernet, #6642).
 
@@ -86,7 +86,7 @@ Migration: `database/2026-09-22-5443-best-role-data.sql`, nullable kolonner uden
 | Regel | Værdi | Fil |
 |---|---|---|
 | Løngrundlag | `current_production_value` (CPV), IKKE `market_value` | `contractSeed.computeFrozenSalary` |
-| Hvilken model CPV regnes af | app_config-nøgle `rider_production_value_model`, **egen nøgle, seedet `v4`** | `riderValuationModelSelect.js` |
+| Hvilken model CPV regnes af | `rider_production_value_model`, seedet `v4`. `level1` vælges først efter ejerens godkendelse | `riderValuationModelSelect.js` |
 | Sats | `SALARY_RATE_PRODUCTION = 0.35`, ét globalt tal | `economyConstants.js` |
 | Divisions-skalering | **Ingen** — bevidst fjernet 20/8 (den gamle per-division-sats gjorde samme rytter dobbelt så dyr i D2 som D3) | samme fil |
 | Gulv | 1 (aldrig 0) | `computeFrozenSalary` |
@@ -111,7 +111,35 @@ Gælder auktion, handel, bytte, akademi, trupflyt, auto-køb, admin-flyt, startt
 forlængelse og fyringsgebyr; aldrig sæson 1. Finanspostens `season_id` er stadig kun
 den faktisk aktive sæson og kan være NULL i pausen.
 
-**Lønnen venter på sin egen nøgle (#5443 ejer-beslutning 2, 20/9 aften).** Ordret: *"Løn skal ikke følge værdi, løn skal følge potentielle resultater + omdømme + evner og den slags ting."* Det er allerede designet sådan — lønnen er en andel af CPV, ikke af `market_value` — men CPV regnes af **samme modelkæde** som prisen. En tænding af v5 ville derfor flytte fremtidige lønkrav midt i kontraktforlængelserne ved sæsonskiftet. Derfor har løngrundlaget sin egen app_config-nøgle, `rider_production_value_model`, seedet `v4`: prisen kan gå på v5, mens lønkravene står stille, indtil ejeren selv flipper den anden nøgle. Løbende kontrakter er under alle omstændigheder frosne ved signering (#1309) — nøglen styrer kun grundlaget for **nye** kontrakter. Vagt: `valuationWageModelSplit.test.js` (med pris=v5 og løn=v4 er CPV bit-identisk over en fixture-population). Omdømme i lønnen er eget design (#1099), ikke en del af dette.
+**Separat lønmodel (#5443, ejer 20/9).** `rider_production_value_model` styrer
+grundlaget for ny signering og forlængelse. Prisen følger
+`rider_valuation_model`. `valuationWageModelSplit.test.js` dækker at v4-løngrundlaget
+er bit-identisk, når prisen skifter til v5 på samme fixture-population.
+
+### 2.1 Løn efter bedste rolle (#9003, ejer 31/12/2026)
+
+`level1` bruger rytterens højeste uafrundede rolletal fra kortets
+`weights/displayRecipes.js`. Evnerne alene bestemmer lønkravet på tværs af typer,
+aldre og potentiale. Det sædvanlige løngrundlag og den fælles kontraktberegning
+bruges også her. Den afrundede løn omsættes til et heltalsgrundlag, så
+`computeFrozenSalary` giver præcis det samme beløb ved signering og forlængelse.
+Ryttere uden beregnelige evner følger de eksisterende spring-over- og fallback-regler.
+Løbende kontrakter, også i akademiet, beholder den aftalte løn under værdikørsel,
+backfill og tilbagevej.
+
+`app_config.rider_production_value_model` vælger modellen.
+`private_config.rider_production_value_level1_params` indeholder kalibreringen.
+Skrivende kald genlæser tallene før kørsel. Ejerens forhåndsvisning følger
+den fælles korte cache for private indstillinger. Et ugyldigt eller manglende
+level1-grundlag stopper skrivning af løngrundlag og oprettelse af ryttere.
+Søndagens job kan stadig publicere priser og alarmerer, når det springer løn over.
+Jobbet publicerer de beregnede felter og markerer dagen færdig i én transaktion.
+
+**Tænding:** Skift nøglen søndag lige før kl. 14 dansk tid på en søndag,
+hvor sæsonskiftet ikke blokerer kørslen. Oprettelse læser modellen straks,
+mens eksisterende ryttere får grundlaget ved publicering. Vent med oprettelse,
+signeringer og forlængelser i skiftevinduet. Se
+[tændingsopskriften for #9003](runbooks/9003-loen-efter-niveau.md).
 
 **To ting der IKKE længere er lønformlen, selvom de står andre steder:**
 - `SALARY_RATE = 0.067 × market_value` (den gamle formel) er stadig i `economyConstants.js`, men markeret i kodens egen kommentar som **"kun reference/legacy"**. `ACADEMY.SALARY_RATE` peger stadig på den, men er ubrugt af den faktiske akademi-signering (se test-kommentar i `academyTransfer.test.js`: "ikke længere ACADEMY.SALARY_RATE").
@@ -317,9 +345,11 @@ Om flaget faktisk står `true` i prod pr. 25/8 er **ikke verificeret** i denne o
 
 **Punkt 6 var reelt et hul i søndags-reglen.** Kaldet stammede fra #1364 (25/7), altså før søndags-kadencen blev besluttet 6/8 (#3448), og blev ikke omfattet af omlægningen. Med ca. 50 manuelle træninger i døgnet betød det at værdier stadig flyttede sig midt i ugen, men kun for de hold der trykkede på knappen.
 
-**Ét claim pr. søndag er en hard regel:** en genstart må ikke køre refresh'en igen senere samme søndag. Derfor claimes dagen i `rider_value_sunday_log` FØR første skrivning, og claimet dækker hele pipelinen.
-
-**Fejler v4-refresh'en, frigives dagens claim igen** (tilføjet efter review 31/8), og næste times tick kører pipelinen forfra samme søndag. Uden frigivelsen ville ét statement-timeout koste en hel uges værdiopdatering, fordi næste tick blot fandt claim-rækken. Retry er sikker: refresh'en genberegner rent fra v4 og skriver kun de ryttere hvis værdi faktisk afviger.
+**Højst én publicering pr. søndag.** Kørslen reserverer dagen i
+`rider_value_sunday_log` før beregningen. Ved en fejl frigives dens lås.
+Efter et hårdt stop kan et senere timetick overtage en gammel ufærdig
+lås. Kun låsens aktuelle ejer må publicere. Rytterændringer, eventuelt
+pris-trin og markeringen af den afsluttede dag gemmes samlet.
 
 **Punkt 8 er en undtagelse, ikke en ny kadence.** Søndagsreglen står ved magt. Kørslen kan kun bruges én gang: backup-tabellen skal være tom, og dagen skal kunne claimes i den samme `rider_value_sunday_log` som søndagen bruger — begge dele gør et gentaget kald til en fejl. Den skriver gennem `refreshChangedRiderValues`, altså præcis søndagens egen funktion; der findes ingen formel i scriptet.
 

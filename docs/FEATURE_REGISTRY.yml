@@ -1903,6 +1903,18 @@ features:
     note: "Afventer prøveskiftet (#7325)."
 
   # --- economy -------------------------------------------------------------
+  - id: rider-salary-by-level
+    area: economy
+    title_en: Rider salary by best role
+    title_da: Rytterløn efter bedste rolle
+    state: dormant
+    ssot: docs/ECONOMY_RULES.md
+    epic: 9003
+    verified: 2026-12-31
+    note: Modelnøglen rider_production_value_model seedes v4. Kun ejeren godkender skiftet til level1.
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
   - id: economy-no-upkeep
     area: economy
     title_en: No running costs from season 5

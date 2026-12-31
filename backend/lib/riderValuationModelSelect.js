@@ -51,6 +51,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readFlagStage } from "./featureStage.js";
+import { readPrivateConfig } from "./privateConfig.ts";
+import { LEVEL_SALARY_CONFIG_KEY, LEVEL_SALARY_MODEL_ID } from "./salaryLevelModel.ts";
 import { applyTypeDampening } from "./riderValuationTypeDampening.js";
 import { ELITE_PREMIUM_PHASE_STEPS, isTypefreeModel } from "./valuationTypefree/typefreeValuation.js";
 import { hydrateMarketFit } from "./valuationTypefree/marketComponent.js";
@@ -62,6 +64,7 @@ export const RIDER_VALUATION_MODEL_KEY = "rider_valuation_model";
 // prisen kan flyttes til v5 uden at fremtidige lønkrav flytter sig med.
 export const RIDER_PRODUCTION_VALUE_MODEL_KEY = "rider_production_value_model";
 export const DEFAULT_VALUATION_MODEL_ID = "v4";
+export { LEVEL_SALARY_MODEL_ID };
 
 // Hvor længe et model-id må genbruges på request-stien uden et nyt
 // app_config-opslag. Kort nok til at et flip slår igennem af sig selv, langt
@@ -84,7 +87,7 @@ export const VALUATION_MODEL_IDS = Object.freeze(Object.keys(MODEL_PATHS));
 // følge værdi"; #5497 v3: productionModel er stadig v4). v6 regner ikke et
 // løngrundlag i v4's forstand, så en løn-nøgle på 'v6' behandles som ukendt
 // og giver v4 — samme fail-safe-retning som alt andet ukendt.
-export const PRODUCTION_VALUE_MODEL_IDS = Object.freeze(["v4", "v5"]);
+export const PRODUCTION_VALUE_MODEL_IDS = Object.freeze(["v4", "v5", LEVEL_SALARY_MODEL_ID]);
 
 // app_config-nøglen der bærer v6's markeds-fit (vægt, loft, fælles + lokal
 // komponent). Tallene er ejer-valg og afledt af rigtige handler, så de står
@@ -179,7 +182,7 @@ export function resolveValuationModelId(raw) {
 
 /** Som resolveValuationModelId, men kun modeller der må bære løngrundlaget. */
 export function resolveProductionValueModelId(raw) {
-  const id = resolveValuationModelId(raw);
+  const id = typeof raw === "string" ? raw.trim().toLowerCase() : null;
   return PRODUCTION_VALUE_MODEL_IDS.includes(id) ? id : DEFAULT_VALUATION_MODEL_ID;
 }
 
@@ -199,6 +202,21 @@ export function loadValuationModelById(id) {
     cache.set(key, applyTypeDampening(JSON.parse(readFileSync(MODEL_PATHS[key], "utf8"))));
   }
   return cache.get(key);
+}
+
+/** Load the wage model separately from the price models. */
+export async function loadProductionValueModelById(supabase, id, { cacheMs, now } = {}) {
+  const key = requireModelId(id, PRODUCTION_VALUE_MODEL_IDS, RIDER_PRODUCTION_VALUE_MODEL_KEY);
+  if (key !== LEVEL_SALARY_MODEL_ID) return loadValuationModelById(key);
+  let model;
+  try {
+    model = await readPrivateConfig(supabase, LEVEL_SALARY_CONFIG_KEY, { strict: true, cacheMs, now, log: { warn() {} } });
+  } catch {
+    // Keep DB diagnostics and private input out of preview responses and logs.
+    throw new Error(`level1 salary model: private_config.${LEVEL_SALARY_CONFIG_KEY} could not be read or is invalid`);
+  }
+  if (!model) throw new Error(`level1 salary model: private_config.${LEVEL_SALARY_CONFIG_KEY} is missing`);
+  return model;
 }
 
 // ── v6's markeds-fit ─────────────────────────────────────────────────────────
@@ -288,7 +306,7 @@ export async function readValuationModelId(supabase) {
  * @returns {Promise<object>} model-objektet (aldrig null)
  */
 export async function loadProductionValueModel(supabase) {
-  return loadValuationModelById(await readProductionValueModelId(supabase));
+  return loadProductionValueModelById(supabase, await readProductionValueModelId(supabase));
 }
 
 /** Løngrundlagets model-id alene (til logning/tørkørsel). */
@@ -313,9 +331,15 @@ export async function readProductionValueModelId(supabase) {
 // prøver igen næste time (sundayValueSweep.js), så prisen for at stoppe er en
 // times forsinkelse — mod en fejlagtig revaluering af hele populationen.
 //
-// En manglende række eller en ukendt værdi er IKKE en fejl: den giver v4 som
-// altid. Det er kun en ægte DB-/netværksfejl der stopper kørslen.
-async function readModelIdStrict(supabase, key, resolve = resolveValuationModelId) {
+// A missing row retains the pre-seed default. A present, unknown model stops
+// the writer rather than silently putting price or wages back on v4.
+function requireModelId(raw, allowed, key) {
+  const id = typeof raw === "string" ? raw.trim().toLowerCase() : null;
+  if (!allowed.includes(id)) throw new Error(`valuation-model: unknown model for app_config.${key}`);
+  return id;
+}
+
+async function readModelIdStrict(supabase, key, allowed) {
   if (!supabase?.from) {
     throw new Error(`valuation-model: ingen supabase-klient til opslag af '${key}'`);
   }
@@ -328,7 +352,7 @@ async function readModelIdStrict(supabase, key, resolve = resolveValuationModelI
       + "farligere end at vente til naeste forsoeg."
     );
   }
-  return resolve(data?.value ?? null);
+  return data == null ? DEFAULT_VALUATION_MODEL_ID : requireModelId(data.value, allowed, key);
 }
 
 /**
@@ -337,15 +361,19 @@ async function readModelIdStrict(supabase, key, resolve = resolveValuationModelI
  * hellere end at skrive hele populationen uden marked.
  */
 export async function loadValuationModelStrict(supabase) {
-  const model = loadValuationModelById(await readModelIdStrict(supabase, RIDER_VALUATION_MODEL_KEY));
+  const model = loadValuationModelById(await readModelIdStrict(supabase, RIDER_VALUATION_MODEL_KEY, VALUATION_MODEL_IDS));
   return attachMarket(supabase, model, { strict: true });
 }
 
 /** Løngrundlagets model til samme kørsler. Kaster ved læsefejl. Aldrig v6. */
 export async function loadProductionValueModelStrict(supabase) {
-  return loadValuationModelById(
-    await readModelIdStrict(supabase, RIDER_PRODUCTION_VALUE_MODEL_KEY, resolveProductionValueModelId)
+  return loadProductionValueModelById(
+    supabase, await readProductionValueModelIdStrict(supabase), { cacheMs: 0 },
   );
+}
+
+export async function readProductionValueModelIdStrict(supabase) {
+  return readModelIdStrict(supabase, RIDER_PRODUCTION_VALUE_MODEL_KEY, PRODUCTION_VALUE_MODEL_IDS);
 }
 
 // ── Request-stien: kort TTL + af-duplikering af samtidige opslag ─────────────
@@ -408,7 +436,8 @@ export async function loadValuationModelCached(supabase, opts) {
 
 /** Løngrundlagets model til LÆSE-flader. Samme cache-kontrakt som ovenfor. Aldrig v6. */
 export async function loadProductionValueModelCached(supabase, opts) {
-  return loadValuationModelById(await readModelIdCached(supabase, RIDER_PRODUCTION_VALUE_MODEL_KEY, {
+  const id = await readModelIdCached(supabase, RIDER_PRODUCTION_VALUE_MODEL_KEY, {
     ...opts, resolve: resolveProductionValueModelId,
-  }));
+  });
+  return loadProductionValueModelById(supabase, id, { cacheMs: opts?.ttlMs, now: opts?.now });
 }
