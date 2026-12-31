@@ -16,6 +16,8 @@ export function withOwnDayFormOnly(events, ownRiderIds) {
 /** Det i en holdhaendelse, der kun er for holdet selv. "contained" viser filmen til alle. */
 function ownTeamFields(event) {
   if (event?.type === "own_riders_ahead") return ["reason"];
+  if (event?.type === "front_chase_6912") return ["rider_ids", "front_km"];
+  if (event?.type === "breakaway_hold_6912") return ["front_km"];
   if (event?.type === "gc_reaction") return event.params?.reason === "contained" ? ["mode"] : ["mode", "reason"];
   return [];
 }

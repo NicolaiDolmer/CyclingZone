@@ -39,6 +39,20 @@ test("kun s5_profiles_v3, kun de valgte profiler, og endagsloeb er som uden kont
   }
 });
 
+test("ejer 31/12: i seniorens endagsloeb i bjergene faar udbruddet kortere snor; ungdom og etapeloeb er uaendret", () => {
+  const leash = { ...late, oneDayLeash: { share: 0.3, full: 1000 } }, most = (o: StageOutput) => Math.max(0, ...fieldGaps(o).map((x) => x.gap));
+  let shorter = 0;
+  for (const profileType of ["mountain", "high_mountain"] as const) for (const seed of SEEDS) {
+    const at = (over: Partial<HoldRunOptions>) => runHoldStage6912({ seed, profileType, oneDay: true, ...over });
+    const before = most(at({ late })), after = most(at({ late: leash }));
+    assert.ok(after <= before, `${profileType} ${seed}: ${after} mod ${before}`);
+    shorter += after < before ? 1 : 0;
+    for (const over of [{ squad: "u23" }, { squad: "junior" }, { oneDay: false }] as const) assert.deepEqual(at({ ...over, late: leash }), at({ ...over, late }), JSON.stringify(over));
+  }
+  assert.ok(shorter > 0);
+  assert.deepEqual(runHoldStage6912({ seed: "s0", profileType: "hilly", oneDay: true, late: leash }), runHoldStage6912({ seed: "s0", profileType: "hilly", oneDay: true, late }));
+});
+
 test("har holdet en egen rytter i udbruddet, goer Jag ingen forskel (ejer 23/12: nej, aldrig)", () => {
   for (const profileType of PROFILES) for (const seed of SEEDS) {
     const calm = runHoldStage6912({ seed, profileType, late });

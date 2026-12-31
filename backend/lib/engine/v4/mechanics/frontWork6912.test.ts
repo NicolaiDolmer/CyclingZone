@@ -60,6 +60,20 @@ test("#6912 haendelse: et hold der jager, melder hvor det begynder og slutter, m
   }
 });
 
+test("#6912: en hjaelper paa Alt ud arbejder ikke for holdet, saa han staar ikke som en, der koerer forrest, og betaler ikke dagen efter", () => {
+  let working = 0;
+  for (const profileType of ["mountain", "high_mountain", "hilly"] as const) for (const seed of SEEDS) {
+    const input = holdStageInput6912({ seed, profileType, late: LATE_TEST_6912, rows: jag(TEAMS_6912[0], TEAMS_6912[1]), ...(profileType === "hilly" ? { distanceKm: 180 } : {}) });
+    const own = new Set(TEAMS_6912.flatMap((team) => input.startlist.filter((r) => r.team_id === team && r.role === "helper").slice(0, 1).map((r) => r.rider_id)));
+    const output = simulateStageV4({ ...input, startlist: input.startlist.map((r) => (own.has(r.rider_id) ? { ...r, effort: "all_out" as const } : r)) });
+    const front = [...Object.entries(output.jag_front_km_6912 ?? {}), ...frontKmOf(output)].filter(([, km]) => km > 0);
+    working += front.length;
+    assert.deepEqual(front.filter(([id]) => own.has(id)), [], `${profileType}, ${seed}`);
+    for (const e of chaseEvents(output)) for (const id of e.params.rider_ids ?? []) assert.ok(!own.has(id), `${profileType}, ${seed}: ${id} staar som en, der jager`);
+  }
+  assert.ok(working > 0, "ellers proever testen intet");
+});
+
 test("#6912 haendelse: forspringet ved starten er det, holdets ryttere har dér, ogsaa naar grupper er delt, samlet og har skiftet navn", () => {
   let checked = 0;
   for (const profileType of ["mountain", "high_mountain"] as const) for (const oneDay of [false, true]) for (const seed of SEEDS) {
