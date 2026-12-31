@@ -226,6 +226,7 @@
     "update_failed": "This listing couldn't be updated. Try again.",
     "team_transfer_frozen": "This is closed for your team because of its debt. You can still buy riders with money you have, and sell riders at auction or on the transfer list.",
     "team_account_paused": "Your team is paused, so it can't buy or sell riders right now. Write to me if you think that's a mistake.",
+    "team_paused": "Your team is paused. The board is closed while I review the team's transfers.",
     "offer_rider_amount_required": "rider_id and offer_amount are required",
     "swap_rider_ids_required": "offered_rider_id and requested_rider_id are required",
     "loan_fields_required": "rider_id, start_season and end_season are required",

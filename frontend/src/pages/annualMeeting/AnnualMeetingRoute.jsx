@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { PageLoader } from "../../components/ui";
+import BoardPausedPage from "../../components/board/BoardPausedPage";
+import { TEAM_PAUSED } from "../../lib/boardReadError";
 import { fetchBoardMeeting, fetchBoardRoom } from "./meetingApi";
 import AnnualMeetingPage from "./AnnualMeetingPage";
 
@@ -10,7 +12,7 @@ import AnnualMeetingPage from "./AnnualMeetingPage";
 // (kill-switch/legacy-sikker fallback, samme moenster som BoardroomRoute).
 export default function AnnualMeetingRoute() {
   const { t } = useTranslation("board");
-  const [status, setStatus] = useState("loading"); // "loading" | "ready" | "unavailable"
+  const [status, setStatus] = useState("loading"); // "loading" | "ready" | "unavailable" | "paused"
   const [meeting, setMeeting] = useState(null);
   const [confidenceValue, setConfidenceValue] = useState(null);
 
@@ -19,11 +21,13 @@ export default function AnnualMeetingRoute() {
 
     async function load() {
       const [meetingData, roomData] = await Promise.all([
-        fetchBoardMeeting(),
+        fetchBoardMeeting({ includePaused: true }),
         fetchBoardRoom(),
       ]);
       if (cancelled) return;
-      if (meetingData?.available && meetingData.mandate) {
+      if (meetingData?.errorCode === TEAM_PAUSED || roomData?.errorCode === TEAM_PAUSED) {
+        setStatus("paused");
+      } else if (meetingData?.available && meetingData.mandate) {
         setMeeting(meetingData);
         setConfidenceValue(roomData?.confidence?.value ?? null);
         setStatus("ready");
@@ -37,6 +41,12 @@ export default function AnnualMeetingRoute() {
   }, []);
 
   if (status === "loading") return <PageLoader label={t("boardroom.meeting.route.loading")} />;
+  // The full-bleed meeting route supplies its own page padding.
+  if (status === "paused") return (
+    <div className="px-4 pt-4 pb-24 md:px-8 md:pt-7 md:pb-16">
+      <BoardPausedPage />
+    </div>
+  );
   if (status === "unavailable") return <Navigate to="/board" replace />;
   return <AnnualMeetingPage initialMeeting={meeting} confidenceValue={confidenceValue} />;
 }

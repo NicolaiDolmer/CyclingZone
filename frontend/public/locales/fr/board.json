@@ -5,6 +5,10 @@
     "financeLink": "Finances"
   },
   "loadError": "Impossible de charger la direction. Réessaie.",
+  "teamPaused": {
+    "title": "Ton équipe est en pause.",
+    "body": "La direction est fermée pendant que j'examine les transferts de l'équipe."
+  },
   "retry": "Réessayer",
   "tour": {
     "plans": {
