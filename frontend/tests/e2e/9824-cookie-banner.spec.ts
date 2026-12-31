@@ -1,5 +1,5 @@
 import { test, expect } from "./e2e-base.js";
-import { installNetworkMocks, stabilizePage } from "./fixtures.js";
+import { corsHeaders, installNetworkMocks, login, stabilizePage } from "./fixtures.js";
 import type { Page } from "@playwright/test";
 
 // #9824: ja og nej er lige lette at vælge, banneret er lavt, og intet fokus står gemt bag det.
@@ -175,3 +175,32 @@ for (const [name, lang, width, height] of [["lille telefon", "da", 375, 667], ["
     expect((await banner(page).locator("ul").boundingBox())!.height).toBeGreaterThanOrEqual(90);
   });
 }
+
+test("et dobbelttryk, der lukker telefonens menu, giver ikke samtykke", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "kun telefon");
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await page.route("**/api/feature-flags**", (route) => (route.request().method() === "OPTIONS"
+    ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
+    : route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders(route.request()), body: JSON.stringify({ flags: { phone_nav_9465: true } }) })));
+  await login(page);
+  await page.addInitScript(() => localStorage.removeItem("cz_consent_v1"));
+  await page.reload();
+  await expect(banner(page)).toBeVisible();
+  await page.locator("[data-mobile-quick-nav]").getByRole("button", { name: /^Menu/ }).click();
+  await expect(banner(page)).toHaveCount(0);
+  // Andet tryk lander, i samme øjeblik banneret er tilbage.
+  await page.evaluate(() => new MutationObserver((_, watch) => {
+    const yes = document.querySelector<HTMLElement>('[aria-labelledby="cookie-banner-title"] .grid > button:last-child');
+    if (!yes) return;
+    watch.disconnect();
+    requestAnimationFrame(() => { yes.click(); document.body.dataset.tapped = "ja"; });
+  }).observe(document.body, { childList: true, subtree: true }));
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body")).toHaveAttribute("data-tapped", "ja");
+  await expect(banner(page)).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("cz_consent_v1"))).toBeNull();
+  await page.waitForTimeout(450);
+  await banner(page).locator(".grid > button").last().click();
+  await expect(banner(page)).toHaveCount(0);
+});

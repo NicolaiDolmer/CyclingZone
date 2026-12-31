@@ -57,6 +57,19 @@ export default function CookieBanner() {
   // #9824: et felt med tastaturfokus må aldrig stå helt gemt bag banneret (WCAG 2.4.11).
   const visible = mounted && bannerOpen && slotGranted;
   const barRef = useRef(null);
+
+  // Lukker et tryk telefonens menu, kommer banneret tilbage samme sted. Et dobbelttryk på et
+  // menupunkt må ikke ramme et ja, så knapperne, der giver samtykke, svarer først efter et øjeblik. Første gang gælder det ikke.
+  const shownBefore = useRef(false);
+  const returnedAt = useRef(-Infinity);
+  useEffect(() => {
+    if (!visible) return;
+    if (shownBefore.current) returnedAt.current = performance.now();
+    shownBefore.current = true;
+  }, [visible]);
+  const deliberate = (answer) => () => {
+    if (performance.now() - returnedAt.current > 400) answer();
+  };
   useEffect(() => {
     const bar = barRef.current;
     if (!visible || !bar || typeof ResizeObserver === "undefined") return undefined;
@@ -184,7 +197,7 @@ export default function CookieBanner() {
 
         {/* Egen linje: de andre valg må ikke flytte sig, når Tilpas åbner, ellers rammer et dobbeltklik "Accepter alle". */}
         {expanded && (
-          <Button variant="secondary" className="mt-2.5 min-h-11 shrink-0 sm:self-start" onClick={() => saveConsent(draft)}>
+          <Button variant="secondary" className="mt-2.5 min-h-11 shrink-0 sm:self-start" onClick={deliberate(() => saveConsent(draft))}>
             {t("consent.save")}
           </Button>
         )}
@@ -193,7 +206,7 @@ export default function CookieBanner() {
         <div className={`${expanded ? "mt-2" : "mt-2.5"} shrink-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4`}>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" className="min-h-11 px-2! sm:min-w-44" onClick={rejectAll}>{t("consent.rejectAll")}</Button>
-          <Button variant="secondary" className="min-h-11 px-2! sm:min-w-44" onClick={acceptAll}>{t("consent.acceptAll")}</Button>
+          <Button variant="secondary" className="min-h-11 px-2! sm:min-w-44" onClick={deliberate(acceptAll)}>{t("consent.acceptAll")}</Button>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 sm:gap-x-4">
           {/* Linket bliver stående, så fokus ikke tabes, og et dobbelttryk ikke rammer linket ved siden af. */}

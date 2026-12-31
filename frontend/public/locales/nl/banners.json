@@ -28,7 +28,7 @@
       },
       "analytics": {
         "label": "Analyse",
-        "desc": "Ik meet anoniem hoe het spel wordt gebruikt: welke knoppen spelers frustreren (Microsoft Clarity), waar spelers vandaan komen (Google Analytics) en paginaweergaven (Vercel Web Analytics), zodat ik slechte UX kan verhelpen. PostHog telt paginaweergaven, welke velden, knoppen en kolommen je gebruikt en belangrijke stappen in het spel zonder cookies en koppelt ze aan je account-ID zodra je inlogt. Tekst die je typt of zoekt, wordt niet meegenomen in de meting. Als je analyse weigert, gaat PostHog ook uit."
+        "desc": "Ik meet anoniem hoe het spel wordt gebruikt: welke knoppen spelers frustreren (Microsoft Clarity), waar spelers vandaan komen (Google Analytics) en paginaweergaven (Vercel Web Analytics), zodat ik slechte UX kan verhelpen. PostHog telt paginaweergaven, welke velden, knoppen en kolommen je gebruikt en belangrijke stappen in het spel zonder cookies en koppelt ze aan je account-ID zodra je inlogt. Tekst die je typt of waarop je zoekt, wordt niet meegenomen in de meting. Als je analyse weigert, gaat PostHog ook uit."
       },
       "marketing": {
         "label": "Marketing",
