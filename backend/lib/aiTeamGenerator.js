@@ -47,7 +47,7 @@ import { deriveForRiderIds, deriveNewRiderRows } from "./backfillCores.js";
 import { loadValuationModel, loadProductionValueModelStrict } from "./riderValuationModelSelect.js";
 import { readPrimaryTypeMode } from "./primaryTypeModeFlag.js";
 import { fetchExistingFoldedNamesForAi, makeAiTeamName } from "./aiTeamNames.js";
-import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { fetchAllRows, fetchAllRowsChunkedIn, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
 import { teamInflightRaceIds } from "./aiTeamRaceObligations.js";
 export { teamInflightRaceIds, getStalledInflightRaceIds } from "./aiTeamRaceObligations.js";
 import { notifyAndClearWatchlistForRiders } from "./notificationService.js";
@@ -233,13 +233,21 @@ async function getBlockedRiderIds(supabase, riderIds) {
   // #3331: race_entries er deny-listet for ubegrænset .select() (PostgREST'ens
   // stille 1000-rækkers-loft) — pagineret via fetchAllRows, samme mønster som
   // flushDeferredTransfersForRace/getRidersInActiveStageRace.
-  const entries = await fetchAllRows(() => supabase
-    .from("race_entries")
-    .select("rider_id")
-    .in("race_id", inflightRaceIds)
-    .in("rider_id", ids)
-    .order("rider_id", { ascending: true }));
-  return new Set(entries.map((e) => e.rider_id));
+  // #10080: begge id-lister deles op, så adressen højst har 200 id'er. Primærnøglen
+  // (race_id, rider_id) er sorteringen, så ingen række falder ud mellem to sider.
+  const blocked = new Set();
+  for (let i = 0; i < inflightRaceIds.length; i += SUPABASE_IN_CHUNK_SIZE) {
+    const raceChunk = inflightRaceIds.slice(i, i + SUPABASE_IN_CHUNK_SIZE);
+    const entries = await fetchAllRowsChunkedIn(ids, (riderChunk) => supabase
+      .from("race_entries")
+      .select("rider_id")
+      .in("race_id", raceChunk)
+      .in("rider_id", riderChunk)
+      .order("rider_id", { ascending: true })
+      .order("race_id", { ascending: true }));
+    for (const entry of entries) blocked.add(entry.rider_id);
+  }
+  return blocked;
 }
 
 // #2434: hvilke inflight-løb er REELT STALLEDE? Et løb er stallet når dets NÆSTE
@@ -472,9 +480,9 @@ export async function clearAllAiTeams(supabase) {
     // #2524: hent navn+id FØR delete (rider_watchlist ingen FK-cascade — se
     // notifyAndClearWatchlistForRiders).
     // #3331: batch kan være op til 500 team-id'er × op til 38 ryttere/hold —
-    // kan overstige 1000-rækkers-loftet, så pagineret.
-    const watchedRiders = await fetchAllRows(() => supabase
-      .from("riders").select("id, firstname, lastname, team_id").in("team_id", batch)
+    // kan overstige 1000-rækkers-loftet, så pagineret. #10080: hold-id'erne deles op.
+    const watchedRiders = await fetchAllRowsChunkedIn(batch, (chunk) => supabase
+      .from("riders").select("id, firstname, lastname, team_id").in("team_id", chunk)
       .order("id", { ascending: true }));
 
     const blockedRiderIds = await getBlockedRiderIds(supabase, watchedRiders.map((r) => r.id));

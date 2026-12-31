@@ -107,6 +107,7 @@ const FILTER_MATCHERS = {
   gt: (row, col, value) => row[col] > value,
   lt: (row, col, value) => row[col] < value,
   is: (row, col, value) => row[col] === value,
+  notNull: (row, col) => row[col] != null,
 };
 
 /**
@@ -251,6 +252,11 @@ export function createFakeSupabase(initialState = {}, options = {}) {
       gt(column, value) { filters.push({ type: "gt", column, value }); return query; },
       lt(column, value) { filters.push({ type: "lt", column, value }); return query; },
       is(column, value) { filters.push({ type: "is", column, value }); return query; },
+      not(column, operator, value) {
+        if (operator !== "is" || value !== null) throw new Error(`fakeSupabase: .not(${column}, ${operator}) is not supported`);
+        filters.push({ type: "notNull", column });
+        return query;
+      },
       order(column, opts = {}) { orders.push({ column, ascending: opts.ascending !== false }); return query; },
       limit(n) { limit = n; return query; },
       range(from, to) { range = { from, to }; return query; },

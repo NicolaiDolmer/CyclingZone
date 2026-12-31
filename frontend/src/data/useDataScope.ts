@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { useQuery, notifyManager } from "@tanstack/react-query";
+import { queryOptions, useQuery, notifyManager } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase.ts";
 import { createDataRuntime, createServerDataRuntime, frameScheduler, viewerKey, type DataRuntime, type DataScope } from "./queryRuntime.ts";
 import { DataError } from "./apiQuery.ts";
@@ -44,6 +44,39 @@ export function useViewerScope() {
   return { runtime, scope: useSyncExternalStore(runtime.subscribe, runtime.scope, runtime.scope) };
 }
 
+function viewerTeamQuery(runtime: DataRuntime, scope: DataScope) {
+  return queryOptions({
+    queryKey: viewerKey(scope, "team"),
+    queryFn: async ({ signal }) => {
+      const revision = await runtime.beforeRead(signal);
+      const { data, error } = await supabase.from("teams").select("*").eq("user_id", scope.viewerId ?? "").abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      runtime.assertReadCurrent(scope, revision);
+      return data;
+    },
+  });
+}
+
+/** #9021: the viewer's team for a page that is not migrated yet. On a direct visit the frame
+ * reads the same row at the same moment; `join` shares that read instead of sending a second
+ * one. A known team is never read through the cache here, because a refetch shows the raw
+ * balance until the answer lands (#8357, #9785), and a refetch in flight can be older than
+ * the player's last action: then, and after an action (`join: false`), the row is read directly. */
+export async function readViewerTeam(viewerId: string, { join }: { join: boolean }) {
+  const runtime = appRuntime();
+  const scope = runtime.scope();
+  if (join && scope.ready && scope.viewerId === viewerId) {
+    const query = viewerTeamQuery(runtime, scope);
+    if (runtime.client.getQueryData(query.queryKey) === undefined) {
+      try {
+        return await runtime.client.fetchQuery({ ...query, staleTime: 0 });
+      } catch { /* the direct read below decides, as before */ }
+    }
+  }
+  const { data } = await supabase.from("teams").select("*").eq("user_id", viewerId).maybeSingle();
+  return data;
+}
+
 /** Viewer/team scope for migrated pages. Renders inside DataProvider; the client is also
  * passed explicitly so a hook never silently binds to a different QueryClient.
  * `refetchTeamOnMount: false` reuses a known team instead of refetching a stale one (#9447). */
@@ -51,16 +84,9 @@ export function useDataScope({ refetchTeamOnMount = true }: { refetchTeamOnMount
   const { runtime, scope } = useViewerScope();
   const viewerId = scope.viewerId;
   const team = useQuery({
-    queryKey: viewerKey(scope, "team"),
+    ...viewerTeamQuery(runtime, scope),
     enabled: scope.ready && viewerId !== null,
     refetchOnMount: refetchTeamOnMount,
-    queryFn: async ({ signal }) => {
-      const revision = await runtime.beforeRead(signal);
-      const { data, error } = await supabase.from("teams").select("*").eq("user_id", viewerId ?? "").abortSignal(signal).maybeSingle();
-      if (error) throw error;
-      runtime.assertReadCurrent(scope, revision);
-      return data;
-    },
   }, runtime.client);
   useEffect(() => {
     if (team.data !== undefined) runtime.setTeam(team.data?.id ?? null);
