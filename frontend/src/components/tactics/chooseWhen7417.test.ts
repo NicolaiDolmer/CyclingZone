@@ -422,3 +422,27 @@ test("#7417: en jagt uden eget felt spærrer med sin grund, og planen til I dag 
   for (const key of ["kom:0", "final_km"]) assert.equal(changeWhen(saved, 0, key, "free_role", route)!.error, NO_ROOM, key);
   assert.deepEqual(riddenLegs7417(saved, route), saved);
 });
+
+// Merges læser 31/12: skiftede han først på de sidste 10 km, manglede den første stigning, og med én stigning var der ingen knap.
+test("#7417: et enkelt skift kan flyttes til hvert sted, motoren kan køre, uanset hvilket felt det står i", () => {
+  const one: StagePlanRoute = { ...ROUTE, climbs: ROUTE.climbs.slice(0, 1) };
+  const legs = (task: StagePlanLeg["task"], from: StagePlanLeg["from"]): StagePlanLeg[] => [{ task: "stay_sheltered" }, { task, ...(from ? { from } : {}) }];
+  for (const route of [ROUTE, one, FLAT]) for (const task of ["ride_for_result", "ride_in"] as const) for (const start of whenOptions(route)) {
+    const saved = legs(task, start.from);
+    for (const wanted of [null, keysOf([{ task: "stay_sheltered" }], route, null), [start.key]]) {
+      const index = [0, 1].filter((i) => switchesAt7417(saved, route, wanted, i));
+      assert.equal(index.length, 1, "der er ét skift");
+      for (const to of whenOptions(route)) {
+        const next = changeWhen(saved, index[0], to.key, "captain", route, wanted);
+        assert.equal(next?.error, null, `${start.key} til ${to.key}`);
+        assert.deepEqual(next!.legs, legs(task, to.from));
+        assert.deepEqual(keysOf(next!.legs, route, next!.wanted), next!.wanted, "felterne bliver, hvor de blev sat");
+      }
+    }
+  }
+});
+
+test("#7417: skifter han også i feltet før, kan det næste skift ikke gå forbi det", () => {
+  const saved: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "follow_moves", from: kom(1) }, { task: "ride_for_result", from: FINAL }];
+  for (const key of ["kom:0", "kom:1"]) assert.equal(changeWhen(saved, 1, key, "captain", ROUTE), null, key);
+});

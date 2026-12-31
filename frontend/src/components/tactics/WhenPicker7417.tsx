@@ -154,6 +154,18 @@ function PlaceList({ places, value, onPick, close }: Pick<PickerProps, "places" 
 export default function WhenPicker7417({ label, name, phone, places, value, onPick }: PickerProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   const title = t("when7417.list");
+  const root = useRef<HTMLDivElement>(null), picked = useRef(false);
+  // Et valg kan flytte skiftet til feltet før. Så forsvinder denne knap, og markeringen følger med til den nye.
+  useLayoutEffect(() => {
+    const orders = root.current?.closest("[data-tactics-orders], [role=dialog]");
+    return () => {
+      if (!picked.current) return;
+      // To billeder senere: først da har listen selv sat markeringen tilbage.
+      requestAnimationFrame(() => requestAnimationFrame(() => orders?.querySelector<HTMLButtonElement>("[data-when-picker] [data-when-toggle]")?.focus()));
+    };
+  }, []);
+  useLayoutEffect(() => { picked.current = false; }); // knappen blev stående efter valget
+  const pick = (key: string) => { picked.current = true; onPick(key); };
   const trigger = (
     <OverlayButton
       type="button"
@@ -164,9 +176,9 @@ export default function WhenPicker7417({ label, name, phone, places, value, onPi
       {t("when7417.button")}
     </OverlayButton>
   );
-  const content = ({ close }: { close: () => void }) => <PlaceList places={places} value={value} onPick={onPick} close={close} />;
+  const content = ({ close }: { close: () => void }) => <PlaceList places={places} value={value} onPick={pick} close={close} />;
   return (
-    <div data-when-picker="" className="flex min-w-0 items-center justify-between gap-3">
+    <div ref={root} data-when-picker="" className="flex min-w-0 items-center justify-between gap-3">
       <span data-when-label="" className="min-w-0 wrap-anywhere text-2xs text-cz-3">{label}</span>
       {phone
         ? <Sheet trigger={trigger} title={title} description={name}>{content}</Sheet>

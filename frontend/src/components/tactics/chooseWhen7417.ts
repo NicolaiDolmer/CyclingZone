@@ -166,15 +166,22 @@ const sameTask = (a: StagePlanTaskChoice, b: StagePlanTaskChoice): boolean => a.
 const losesHunt = (next: readonly StagePlanLeg[], before: readonly StagePlanLeg[]): boolean =>
   before.some((leg) => legHuntTask(leg) !== null && !next.some((n) => sameTask(n, leg)));
 
-/** Lad felt nummer `boundary` slutte et andet sted. Opgaverne følger felterne. null = der er intet skift i feltet, eller stedet ligger før feltets begyndelse eller efter det næste gemte skift. */
+/** Lad felt nummer `boundary` slutte et andet sted. Opgaverne følger felterne. null = der er intet skift i feltet, eller stedet ligger forbi et andet gemt skift. */
 export function changeWhen(legs: readonly StagePlanLeg[], boundary: number, key: string, role: StagePlanRole, route: WhenRoute, wanted: WantedWhen | null = null): WhenChange | null {
   const options = knownPlaces(route), now = boundariesOf(legs, route, wanted), to = options.find((o) => o.key === key && o.sure);
-  if (!to || !now[boundary] || !switchesAt7417(legs, route, wanted, boundary) || (boundary > 0 && to.km <= now[boundary - 1].km)) return null;
+  if (!to || !now[boundary] || !switchesAt7417(legs, route, wanted, boundary)) return null;
+  // Et tidligere sted end feltets begyndelse: har feltet før samme opgave, er det bare et tidligere skift. Ellers er pladsen taget.
+  const earlier = boundary > 0 && to.km <= now[boundary - 1].km;
+  if (earlier && switchesAt7417(legs, route, wanted, boundary - 1)) return null;
   const choices = partChoices(legs, route, partsFrom(now, route));
   if (!choices) return null;
   const final = finalOption(options, route);
   let next = now.map((o, i) => (i === boundary ? to : o)), tasks = choices;
-  if (boundary === 0 && next[1] && next[1].km <= to.km) {
+  if (earlier) {
+    const first = choices[0], last = choices[choices.length - 1];
+    if (final && to.km < final.km) { next = [to, final]; tasks = [first, last, last]; }
+    else { next = [to]; tasks = [first, last]; }
+  } else if (boundary === 0 && next[1] && next[1].km <= to.km) {
     // Det andet skift er kørt forbi, så der er kun plads til den første og den sidste opgave.
     const [first, middle, last] = choices;
     if (middle.task !== first.task && middle.task !== last.task) return { legs: [...legs], wanted: now.map((o) => o.key), error: NO_ROOM };

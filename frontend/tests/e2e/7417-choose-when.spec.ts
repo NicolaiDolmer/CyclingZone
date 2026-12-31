@@ -117,6 +117,23 @@ test("#7417: tændt vælger spilleren stigningen, og netop det bliver gemt", asy
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r3")?.plan, "de andre rytteres planer er urørte").toEqual(PLAN.riders[1].plan);
 });
 
+test("#7417: skifter han først på de sidste 10 km, kan skiftet også flyttes til den første stigning", async ({ page }) => {
+  const late: Leg[] = [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }];
+  const { panel, phone, saved } = await openTactics(page, true, "da", { ...PLAN, riders: [{ rider_id: "r1", plan: late }] });
+  const orders = await openRider(page, panel, phone, "r1");
+  await expect(when(orders)).toHaveCount(1);
+  await when(orders).click();
+  const places = page.locator("[data-when-place]");
+  await expect(places).toHaveCount(4);
+  await page.locator('[data-when-place="kom:0"]').click();
+  await expect(places).toHaveCount(0);
+  await expect(when(orders)).toHaveCount(1);
+  await expect(when(orders), "knappen er flyttet til feltet, hvor han nu skifter, og markeringen følger med").toBeFocused();
+  await (phone ? orders : panel).getByRole("button", { name: /^Gem etape 2/ }).filter({ visible: true }).first().click();
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan).toEqual([late[0], { task: "ride_for_result", from: { at: "kom", kom_index: 0 } }]);
+});
+
 test("#7417: Let giver ham én opgave, så der er intet skift at flytte. Et tryk mere giver planen og stedet tilbage", async ({ page }) => {
   const second: Leg[] = [{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "kom", kom_index: 1 } }];
   const { panel, phone } = await openTactics(page, true, "da", { ...PLAN, riders: [{ rider_id: "r1", plan: second }] });
