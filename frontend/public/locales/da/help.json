@@ -2223,7 +2223,7 @@
     },
     "multipleStagesTrainingFaq": {
       "q": "Giver flere etaper samme dag mere træning?",
-      "a": "Nej. Hver etape køres på sin egen løbsdag, og på en løbsdag kører din rytter løb eller træner, aldrig begge dele. En rytter der kører tre etaper på én dag, kører løb på tre løbsdage og træner på ingen af dem. Hver etape giver sin egen træthed og sin egen løbsdags-udvikling, og hver løbsdag giver sin egen restitution. Holdkammerater der ikke kører løb, træner på hver af dagens løbsdage. Træningen pr. løbsdag er afstemt efter en sæson på 140 løbsdage, så en dag med mange løbsdage giver ikke hurtigere udvikling over sæsonen."
+      "a": "Ja, flere etaper giver mere udvikling fra løb: hver etape tæller som sin egen løbsdag, så tre etaper udvikler din rytter mere end én. Men hver etape står i stedet for et træningspas, så gevinsten er mindre i forhold til en rytter, der bliver hjemme og træner. Hver etape køres på sin egen løbsdag, og på en løbsdag kører din rytter løb eller træner, aldrig begge dele. En rytter der kører tre etaper på én dag, kører løb på tre løbsdage og træner på ingen af dem. Hver etape giver sin egen træthed og sin egen løbsdags-udvikling, og hver løbsdag giver sin egen restitution. Holdkammerater der ikke kører løb, træner på hver af dagens løbsdage."
     },
     "stageRaceRestDayFaq": {
       "q": "Hvad sker der på en hviledag i et etapeløb?",

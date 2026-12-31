@@ -2223,7 +2223,7 @@
     },
     "multipleStagesTrainingFaq": {
       "q": "Geven meerdere etappes op dezelfde dag meer training?",
-      "a": "Nee. Elke etappe wordt op zijn eigen koersdag gereden, en op een koersdag koerst je renner of hij traint, nooit allebei. Een renner die drie etappes op één dag rijdt, koerst drie koersdagen en traint op geen enkele. Elke etappe voegt zijn eigen vermoeidheid en zijn eigen koersdagontwikkeling toe, en elke koersdag geeft zijn eigen herstel. Ploeggenoten die niet koersen, trainen op elk van de koersdagen van die dag. Training per koersdag is geschaald op een seizoen van 140 koersdagen, dus een dag met veel koersdagen versnelt de ontwikkeling over het seizoen niet."
+      "a": "Ja, meer etappes geven meer ontwikkeling uit koersen: elke etappe telt als een eigen koersdag, dus drie etappes ontwikkelen je renner meer dan één. Maar elke etappe komt in de plaats van een training, dus de winst is kleiner ten opzichte van een renner die thuisblijft en traint. Elke etappe wordt op zijn eigen koersdag gereden, en op een koersdag koerst je renner of hij traint, nooit allebei. Een renner die drie etappes op één dag rijdt, koerst drie koersdagen en traint op geen enkele. Elke etappe voegt zijn eigen vermoeidheid en zijn eigen koersdagontwikkeling toe, en elke koersdag geeft zijn eigen herstel. Ploeggenoten die niet koersen, trainen op elk van de koersdagen van die dag."
     },
     "stageRaceRestDayFaq": {
       "q": "Wat gebeurt er op een rustdag in een etappekoers?",
