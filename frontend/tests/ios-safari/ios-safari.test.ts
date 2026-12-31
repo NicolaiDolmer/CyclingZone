@@ -8,7 +8,7 @@ import { blocksStart, FAULT_KINDS, faultFor, parseFault, RUN_FAULTS } from "./fa
 import { fixClock, globToRegExp, liveFlags, loadRoutes, NOW } from "./mock-server.ts";
 import { PAGES } from "./pages.ts";
 import { pickPhone } from "./simulator.ts";
-import { RUN_MS, START_MS, startSafari } from "./start.ts";
+import { BUILD_MS, RUN_MS, START_MS, startSafari } from "./start.ts";
 import { AppiumSafari } from "./webdriver.ts";
 
 const workflow = readFileSync(path.resolve(import.meta.dirname, "../../../.github/workflows/ios-safari-nightly.yml"), "utf8").replaceAll("\r\n", "\n");
@@ -159,7 +159,7 @@ test("kommer Safari ikke i gang, prøves der én gang til, og der ryddes op efte
 
 test("to forsøg og siderne kan være der inden for workflowets grænser", () => {
   const [step, job] = [/Check the pages in Safari\r?\n\s+timeout-minutes: (\d+)/, /runs-on: macos-26\r?\n\s+timeout-minutes: (\d+)/].map((limit) => Number(limit.exec(workflow)?.[1]) * 60_000);
-  assert.ok(2 * START_MS + 8 * 60_000 <= RUN_MS && RUN_MS < step && step < job);
+  assert.ok(BUILD_MS + 2 * START_MS + 8 * 60_000 <= RUN_MS && RUN_MS < step && step < job);
 });
 
 test("kun en nat, hvor alle sider er tjekket og i orden, er grøn", () => {

@@ -5,7 +5,7 @@
 // Kræver: spillet bygget med prøveadresserne (se .github/workflows/ios-safari-nightly.yml)
 // og `npm ci` i denne mappe.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { checkPages, NOT_STARTED, passed, report, status, waitUntilResponsive, type PageResult } from "./check-pages.ts";
@@ -13,7 +13,7 @@ import { blocksStart, parseFault } from "./faults.ts";
 import { startServer } from "./mock-server.ts";
 import { PAGES } from "./pages.ts";
 import { pickPhone } from "./simulator.ts";
-import { RUN_MS, START_MS, startSafari } from "./start.ts";
+import { BUILD_MS, RUN_MS, START_MS, startSafari } from "./start.ts";
 import { AppiumSafari } from "./webdriver.ts";
 
 const HERE = import.meta.dirname;
@@ -22,6 +22,24 @@ const PORT = 4173;
 const endsAt = Date.now() + RUN_MS;
 const arg = (name: string) => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; };
 const simctl = (args: string[], timeout: number) => execFileSync("xcrun", ["simctl", ...args], { encoding: "utf8", timeout, stdio: ["ignore", "pipe", "ignore"] });
+
+/**
+ * Bygger appen, der styrer telefonen, én gang for alle forsøg. Byggede Appium den selv, fortsatte
+ * bygningen efter et afbrudt forsøg, og på GitHubs Mac kom det næste forsøg så aldrig i gang (målt 31/12).
+ */
+function buildDriver(): string {
+  const project = path.join(HERE, "node_modules/appium-xcuitest-driver/node_modules/appium-webdriveragent/WebDriverAgent.xcodeproj");
+  const out = path.join(tmpdir(), "cz-ios-safari-driver");
+  const log = openSync(path.join(OUT, "driver-build.log"), "w");
+  execFileSync("xcodebuild", [
+    "build-for-testing", "-quiet", "-project", project, "-scheme", "WebDriverAgentRunner", "-sdk", "iphonesimulator",
+    "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", out,
+    "ARCHS=arm64", "CODE_SIGN_IDENTITY=", "CODE_SIGNING_REQUIRED=NO", "COMPILER_INDEX_STORE_ENABLE=NO", "GCC_TREAT_WARNINGS_AS_ERRORS=0",
+  ], { timeout: BUILD_MS, stdio: ["ignore", log, log] });
+  const app = path.join(out, "Build/Products/Debug-iphonesimulator/WebDriverAgentRunner-Runner.app");
+  if (!existsSync(app)) throw new Error(`Styreappen blev ikke bygget: ${app}`);
+  return app;
+}
 
 async function waitForAppium(address: string): Promise<void> {
   for (let i = 0; i < 120; i += 1) {
@@ -39,8 +57,10 @@ const fault = parseFault(arg("--fault"));
 // Resultatet skrives fra starten og efter hver side, så det også er rigtigt, hvis kørslen bliver stoppet.
 mkdirSync(OUT, { recursive: true });
 const write = (line: string, text: string) => { writeFileSync(path.join(OUT, "status.txt"), `${line}\n`); writeFileSync(path.join(OUT, "resultat.md"), text); };
-write(NOT_STARTED, `**${NOT_STARTED[0].toUpperCase()}${NOT_STARTED.slice(1)}.** Det er maskinen, styreprogrammet eller prøvedataene, ikke en side i spillet. Se appium.log.\n`);
+write(NOT_STARTED, `**${NOT_STARTED[0].toUpperCase()}${NOT_STARTED.slice(1)}.** Det er maskinen, styreprogrammet eller prøvedataene, ikke en side i spillet. Se driver-build.log og appium.log.\n`);
 
+console.log("Bygger styreappen");
+const driverApp = buildDriver();
 const server = await startServer({ port: PORT, fault });
 const appiumLog = createWriteStream(path.join(OUT, "appium.log"));
 let appium: ChildProcess | null = null;
@@ -53,10 +73,9 @@ async function start(attempt: number): Promise<{ browser: AppiumSafari; device: 
   udid = own;
   const device = `${phone.name}, iOS ${phone.version}`;
   console.log(`Starter ${device} (forsøg ${attempt})`);
-  simctl(["bootstatus", own, "-b"], 8 * 60_000);
+  simctl(["bootstatus", own, "-b"], 6 * 60_000);
 
-  // Egne porte og egen byggemappe til hvert forsøg. Appium efterlader byggeprogrammet, når det bliver
-  // stoppet midt i en start, og det må hverken svare i stedet for det andet forsøg eller låse dets byg.
+  // Egne porte til hvert forsøg. Styreappen på den første telefon må ikke svare i stedet for den nye.
   const port = 4722 + attempt;
   const address = `http://127.0.0.1:${port}`;
   appium = spawn(process.execPath, [path.join(HERE, "node_modules/appium/index.js"), "--address", "127.0.0.1", "--port", String(port), "--keep-alive-timeout", String(START_MS / 1000), "--log-no-colors"], { cwd: HERE, env: { ...process.env, APPIUM_HOME: HERE } });
@@ -80,11 +99,12 @@ async function start(attempt: number): Promise<{ browser: AppiumSafari; device: 
     "appium:autoFillPasswords": false,
     "appium:safariInitialUrl": `http://127.0.0.1:${PORT}/robots.txt`,
     "appium:wdaLocalPort": 8099 + attempt,
-    "appium:derivedDataPath": path.join(tmpdir(), `cz-ios-safari-${attempt}`),
-    "appium:wdaLaunchTimeout": 10 * 60_000,
+    "appium:usePreinstalledWDA": true,
+    "appium:prebuiltWDAPath": driverApp,
+    "appium:wdaLaunchTimeout": 5 * 60_000,
     "appium:webviewConnectTimeout": 60_000,
     "appium:newCommandTimeout": 300,
-  }, blocksStart(fault, attempt) ? 60_000 : START_MS);
+  }, blocksStart(fault, attempt) ? 5_000 : START_MS);
   await waitUntilResponsive(browser, `http://127.0.0.1:${PORT}/login`);
   return { browser, device, udid: own };
 }

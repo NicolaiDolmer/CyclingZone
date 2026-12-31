@@ -1,5 +1,5 @@
-// Lille WebDriver-klient til Appium (#10064). node:http og ikke fetch: at bygge styreprogrammet
-// og starte Safari kan tage længere end fetchs faste ventetid på fem minutter.
+// Lille WebDriver-klient til Appium (#10064). node:http og ikke fetch: at starte Safari på
+// GitHubs Mac kan tage længere end fetchs faste ventetid på fem minutter.
 import { request } from "node:http";
 
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
