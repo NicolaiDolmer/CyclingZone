@@ -1827,7 +1827,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
         if (updated && row && row.id === updated.id
           && Object.entries(updated).some(([field, value]) => field in row && row[field] !== value)) {
           recoveryRead = null;
-          await readRow();
+          if (await readRow() === undefined) return false;
         }
         catchUp.completeRead(join);
         return true;

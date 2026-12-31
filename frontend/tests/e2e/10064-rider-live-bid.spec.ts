@@ -51,6 +51,44 @@ test("#10064 rider recovery works after a failed first timeline and survives cha
   }
 });
 
+test("#10064 rider recovery tries again when the corrective read fails", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(NOW));
+  await installNetworkMocks(page);
+  await stabilizePage(page);
+  const live = await mockAuctionChannel(page, new Date(NOW), { channel: `rider-bids-${AUCTION}`, holdJoin: true });
+  const row = { ...AUCTIONS[0], id: AUCTION, rider_id: RIDER, current_price: 100000,
+    calculated_end: "2026-11-12T13:00:00Z", status: "active", is_youth: false,
+    seller_team_id: RIVAL_TEAM.id, seller: RIVAL_TEAM, current_bidder_id: RIVAL_TEAM.id, current_bidder: RIVAL_TEAM };
+  const releaseOlder = Promise.withResolvers<void>();
+  let recovering = false;
+  let rowReads = 0;
+  await page.route(url => url.pathname === "/rest/v1/auctions" && url.searchParams.get("rider_id") === `eq.${RIDER}`,
+    async route => {
+      if (!recovering) return json(route, [row]);
+      rowReads += 1;
+      if (rowReads === 1) {
+        await releaseOlder.promise;
+        return json(route, [{ ...row, current_price: 135000 }]);
+      }
+      if (rowReads === 2) return json(route, { message: "fixture_unavailable" }, 400);
+      return json(route, [{ ...row, current_price: 145000 }]);
+    });
+  await page.route(`**/api/riders/${RIDER}/bid-timeline`, route => json(route, { auction_id: AUCTION, status: "active", bid_timeline: [] }));
+  try {
+    await page.goto(`/riders/${RIDER}`);
+    await expect(page.getByText("100.000 CZ$", { exact: true }).first()).toBeVisible();
+    await live.confirm(() => { recovering = true; });
+    await expect.poll(() => rowReads).toBe(1);
+    await live.send("UPDATE", { id: AUCTION, current_price: 145000, status: "active" });
+    releaseOlder.resolve();
+    await expect.poll(() => rowReads).toBe(2);
+    // The next attempt waits 10 to 13 seconds.
+    await expect(page.getByText("145.000 CZ$", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+  } finally {
+    releaseOlder.resolve();
+  }
+});
+
 test("#10064 rider catch-up keeps the bid panel, draft, history tab and scroll", async ({ page }) => {
   await page.clock.setFixedTime(new Date(NOW));
   await installNetworkMocks(page);
