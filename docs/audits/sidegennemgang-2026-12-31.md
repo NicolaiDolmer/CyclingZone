@@ -31,7 +31,7 @@ Hver side har to tal: computer / telefon. "Endeligt" er tallet, efter at hver ue
 
 1. Den er den mest besøgte side (rækkefølge i #8737).
 2. Den er kortest fra målet af de tre tunge sider. Der er syv nej: for mange kort på computer, tal og type sat dobbelt, et pil-tegn som ikon, to slags rollemærker, svag kontrast i mørkt, streg i stedet for tekst og fire små trykflader. Er alle syv rettet, består siden efter mine svar.
-3. Den kræver intet nyt design og venter ikke på andre sager.
+3. Toppens retning er allerede valgt (A, 23/11, #8281), men ikke bygget. Rettelserne skal derfor laves sammen med den, ikke for sig. Rettet samme dag: her stod først, at siden ikke ventede på andre sager. Samlet plan står på #8281.
 
 Det taler imod: løbssiden mangler flere point, og problemet efter et løb rammer dem, der vil se et resultat på telefon. Vejer det tungest for dig, bør løbssiden være først.
 
