@@ -306,6 +306,13 @@ export default function SquadTable({
   // Sidste trin: kun naar tabellen stadig ville rulle vandret, bryder raekker med mange maerker.
   const [crowded, setCrowded] = useState(false);
   const tightWidth = useRef(0);
+  // Raekken med loebets handlinger spaender praecis over de kolonner, der vises (de skjules med CSS, saa de taelles).
+  const [visibleColumns, setVisibleColumns] = useState(1);
+  const countColumns = () => {
+    const heads = [...(wrapRef.current?.querySelectorAll("thead th") ?? [])];
+    setVisibleColumns(Math.max(1, heads.filter((h) => getComputedStyle(h).display !== "none").length));
+  };
+  useLayoutEffect(countColumns);
   const [helpOpen, setHelpOpen] = useState(false);
   const helpId = useId();
   const [optional, setOptional] = useState<OptionalColumn[]>(readColumnsPref);
@@ -333,6 +340,7 @@ export default function SquadTable({
       }
     }
     const check = () => {
+      countColumns();
       if (!compact) {
         if (table.scrollWidth > box.clientWidth + 1) {
           fullWidth.current = table.scrollWidth;
@@ -651,7 +659,7 @@ export default function SquadTable({
               {squadActions && index === squadRows - 1 && (
                 <tr className="border-t border-cz-border" data-testid="planning-squad-actions">
                   {/* Bredde 0 med mindst 100 %: linjens tekst maa ikke flytte tabellens kolonner. */}
-                  <td colSpan={20} className="!p-0 text-left">
+                  <td colSpan={visibleColumns} className="!p-0 text-left">
                     <div className="flex w-0 min-w-full flex-wrap items-center gap-x-3 gap-y-1 px-1 py-1.5">{squadActions}</div>
                   </td>
                 </tr>
