@@ -45,19 +45,24 @@ export function liveFlags(yaml: string): Record<string, boolean> {
   return flags;
 }
 
+/**
+ * Uret starter på `now` og går videre derfra. Bruges både i Safari og i serveren, så prøvedataenes
+ * frister passer til den dag, siden tror, det er. Sendes som tekst og må ikke bruge noget udefra.
+ */
+export function fixClock(target: { Date: DateConstructor }, now: string): void {
+  const RealDate = target.Date;
+  const shift = RealDate.parse(now) - RealDate.now();
+  target.Date = new Proxy(RealDate, {
+    construct: (real, args, self) => Reflect.construct(real, args.length ? args : [real.now() + shift], self),
+    apply: (real) => new real(real.now() + shift).toString(),
+    get: (real, key) => (key === "now" ? () => real.now() + shift : Reflect.get(real, key)),
+  });
+}
+
 /** Kører først i hver side: fast ur, fast sprog, svar på samtykke og en liste over fejl. */
 export function headScript(now: string): string {
   return `(function () {
-  var RealDate = Date, shift = RealDate.parse(${JSON.stringify(now)}) - RealDate.now();
-  function FixedDate() {
-    var a = arguments;
-    if (!new.target) return new RealDate(RealDate.now() + shift).toString();
-    return a.length ? Reflect.construct(RealDate, a, new.target) : Reflect.construct(RealDate, [RealDate.now() + shift], new.target);
-  }
-  FixedDate.prototype = RealDate.prototype;
-  Object.setPrototypeOf(FixedDate, RealDate);
-  FixedDate.now = function () { return RealDate.now() + shift; };
-  window.Date = FixedDate;
+  (${fixClock.toString()})(window, ${JSON.stringify(now)});
   var errors = window.__czErrors = [];
   function add(kind, text) { if (errors.length < 50) errors.push(kind + ": " + String(text).slice(0, 400)); }
   window.addEventListener("error", function (e) {
@@ -88,9 +93,11 @@ function htmlFile(pathname: string): string | null {
   return path.extname(pathname) ? null : path.join(DIST, "app.html");
 }
 
-async function loadRoutes(): Promise<{ pattern: RegExp; handler: Handler }[]> {
+export async function loadRoutes(): Promise<{ pattern: RegExp; handler: Handler }[]> {
   const routes: { pattern: RegExp; handler: Handler }[] = [];
   const page = { route: async (glob: string, handler: Handler) => { routes.unshift({ pattern: globToRegExp(glob), handler }); } };
+  // Før prøvedataene hentes: de regner frister ud fra uret, også når filen indlæses.
+  fixClock(globalThis, NOW);
   const fixtures = await import("../e2e/fixtures.js");
   const seed = await import("../../src/preview/seedData.js");
   await fixtures.installNetworkMocks(page as never);

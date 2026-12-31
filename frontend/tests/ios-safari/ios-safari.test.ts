@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { checkPages, layoutProblems, report, until } from "./check-pages.ts";
 import { FAULT_KINDS, faultFor, parseFault } from "./faults.ts";
-import { globToRegExp, liveFlags } from "./mock-server.ts";
+import { fixClock, globToRegExp, liveFlags, loadRoutes, NOW } from "./mock-server.ts";
 import { PAGES } from "./pages.ts";
 import { pickPhone } from "./simulator.ts";
 import { AppiumSafari } from "./webdriver.ts";
@@ -118,4 +118,18 @@ test("går maskinen i stå, prøves siden én gang til, men en fejl på siden pr
   assert.equal(twice.visited.length, 2);
   const broken = browserWith(0, ["fejl i siden"]);
   assert.deepEqual([(await broken.check())[0].problems, broken.visited.length], [["fejl i siden"], 1]);
+});
+
+test("prøvedataene regner frister ud fra samme ur som siden", async () => {
+  const page = { Date };
+  fixClock(page, NOW);
+  assert.ok(Math.abs(page.Date.now() - Date.parse(NOW)) < 60_000);
+  assert.equal(new page.Date().toISOString().slice(0, 10), NOW.slice(0, 10));
+  assert.equal(new page.Date(0).toISOString(), "1970-01-01T00:00:00.000Z");
+  assert.ok(new page.Date() instanceof page.Date);
+  await loadRoutes();
+  const seed = await import("../../src/preview/seedData.js");
+  const deadlines = JSON.stringify(seed).match(/"calculated_end":"[^"]+"/g) ?? [];
+  assert.ok(deadlines.length > 0);
+  for (const text of deadlines) assert.ok(Math.abs(Date.parse(text.slice(18, -1)) - Date.parse(NOW)) < 5 * 24 * 3_600_000, text);
 });

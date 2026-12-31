@@ -90,5 +90,9 @@ export function readErrors(): string[] {
 
 export function currentUrl(): string { return location.pathname + location.search; }
 
-/** Før et nyt forsøg på en side, der vises uden login. */
-export function forgetLogin(): void { localStorage.clear(); sessionStorage.clear(); }
+/** Før et nyt forsøg på en side, der vises uden login. Spillet gemmer login begge steder. */
+export function forgetLogin(): void {
+  localStorage.clear();
+  sessionStorage.clear();
+  for (const cookie of document.cookie.split(";")) document.cookie = `${cookie.split("=")[0].trim()}=; Path=/; Max-Age=0`;
+}
