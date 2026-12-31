@@ -152,6 +152,7 @@ const ManagerProfilePage = lazy(() => import("./pages/ManagerProfilePage"));
 const FinancePage = lazy(() => import("./pages/FinancePage"));
 const SeasonFinanceReport = lazy(() => import("./pages/SeasonFinanceReport"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const TeamLookPage = lazy(() => import("./pages/TeamLookPage.tsx")); // #5115
 const TrainingPage = lazy(() => import("./pages/TrainingPage"));
 const AcademyPage = lazy(() => import("./pages/AcademyPage"));
 // #2491: Graduation Day er sin egen T1-side, ikke en blok paa Academy.
@@ -412,6 +413,7 @@ export default function App({ initialSession = undefined }) {
             <Route path="auctions/history" element={<AuctionHistoryPage />} />
             <Route path="transfers" element={<TransfersPage />} />
             <Route path="team" element={<TeamPage />} />
+            <Route path="team/look" element={<I18nReadyGate ns="teamLook"><TeamLookPage /></I18nReadyGate>} />
             {/* #1609: Teams/H2H/Season-Preview konsolideret ind i Standings-hub'en.
                 Bevarer dybe links via redirect (eget hold som Compare-A på H2H). */}
             <Route path="teams" element={<Navigate to="/standings" replace />} />

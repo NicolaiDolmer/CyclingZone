@@ -1,0 +1,129 @@
+{
+  "title": "Look van het team",
+  "save": "Opslaan",
+  "saving": "Bezig met opslaan",
+  "saved": "Opgeslagen",
+  "leave": "Je hebt de nieuwe look van je team niet opgeslagen. Toch weggaan?",
+  "division": "Divisie {division}",
+  "standings": "In het klassement",
+  "loadFailed": "De look van je team kon niet worden geladen",
+  "loadFailedText": "Er is niets verloren. Probeer het zo opnieuw.",
+  "tryAgain": "Opnieuw proberen",
+  "goBack": "Terug",
+  "tab": {
+    "colours": "Kleuren",
+    "name": "Naam",
+    "mark": "Letters",
+    "jersey": "Trui",
+    "country": "Land"
+  },
+  "suggestions": {
+    "title": "Kant-en-klare looks",
+    "hint": "Begin hier en pas daarna aan wat je wilt",
+    "one": "Look {n}",
+    "use": "Look {n} gebruiken"
+  },
+  "colours": {
+    "main": "Hoofdkleur",
+    "name": "Kleur van de naam",
+    "nameHint": "Alleen kleuren die leesbaar zijn op de hoofdkleur",
+    "accent": "Extra kleur"
+  },
+  "colour": {
+    "white": "Wit",
+    "sand": "Zand",
+    "silver": "Zilver",
+    "grey": "Grijs",
+    "black": "Zwart",
+    "yellow": "Geel",
+    "amber": "Amber",
+    "orange": "Oranje",
+    "red": "Rood",
+    "burgundy": "Bordeaux",
+    "coral": "Koraal",
+    "light_pink": "Lichtroze",
+    "pink": "Roze",
+    "purple": "Paars",
+    "lavender": "Lavendel",
+    "light_blue": "Lichtblauw",
+    "blue": "Blauw",
+    "navy": "Marineblauw",
+    "petrol": "Petrol",
+    "mint": "Mint",
+    "lime": "Limoen",
+    "green": "Groen",
+    "forest": "Bosgroen",
+    "brown": "Bruin"
+  },
+  "name": {
+    "style": "Letterstijl",
+    "hint": "De naam van je team op de teampagina en in de koers"
+  },
+  "wordmark": {
+    "italic": "Cursief",
+    "lowercase": "Kleine letters",
+    "wide": "Breed",
+    "narrow": "Smal",
+    "stripes": "Strepen",
+    "cut": "Gesneden",
+    "box": "Kader",
+    "two_colour": "Twee kleuren"
+  },
+  "mark": {
+    "letters": "Letters",
+    "style": "Stijl",
+    "hint": "Gebruikt in lijsten, waar weinig ruimte is"
+  },
+  "markStyle": {
+    "plain": "Effen",
+    "split": "Gedeeld",
+    "cut": "Gesneden",
+    "speed": "Snelheid",
+    "narrow": "Smal",
+    "line": "Lijn",
+    "ring": "Ring",
+    "field": "Vlak"
+  },
+  "jersey": {
+    "pattern": "Patroon",
+    "order": "Volgorde van de kleuren",
+    "orderOne": "Volgorde {n}"
+  },
+  "kit": {
+    "plain": "Effen",
+    "chest_band": "Borstband",
+    "shoulder_band": "Schouderband",
+    "diagonal": "Diagonaal",
+    "halves": "Helften",
+    "contrast_sleeves": "Contrasterende mouwen"
+  },
+  "glasses": {
+    "model": "Bril",
+    "hint": "Al je renners dragen dezelfde. Het montuur heeft je extra kleur.",
+    "lens": "Glas"
+  },
+  "glassesModel": {
+    "shield": "Eén groot glas",
+    "full_frame": "Volledig montuur",
+    "half_frame": "Half montuur"
+  },
+  "lens": {
+    "smoke": "Rook",
+    "gold": "Goud",
+    "blue": "Blauw",
+    "green": "Groen",
+    "red": "Rood",
+    "clear": "Helder",
+    "purple": "Paars",
+    "orange": "Oranje"
+  },
+  "country": {
+    "team": "Land van je team",
+    "teamHint": "De eerste keuze geldt meteen. Verander je later, dan geldt het vanaf het volgende seizoen.",
+    "teamWaiting": "Wordt {country} in seizoen {season}",
+    "manager": "Je eigen land",
+    "managerHint": "Dat kun je altijd veranderen",
+    "choose": "Kies een land",
+    "none": "Geen land gevonden"
+  }
+}

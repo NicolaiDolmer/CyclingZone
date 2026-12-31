@@ -67,6 +67,7 @@ import TableTitleBar from "../components/ui/TableTitleBar.tsx"; // #9329
 import TwoLines from "../components/ui/TwoLines.tsx"; // #9329
 import { SQUAD_ABILITIES_VIEW_HIDDEN, standardSquadColumns } from "../components/team/squadStandardColumns.ts"; // #9329
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import { useTeamIdentities } from "../lib/teamIdentities.ts"; // #5115
 
 // #9156: højst så længe venter Mit hold på auktion-/transferliste-opslagene før visning.
 const OWN_LISTINGS_FIRST_WAIT_MS = 1_500;
@@ -1221,6 +1222,7 @@ const TEAM_TABS = ["squad", "contracts", "development", "stats", "transfers"]; /
 
 export function TeamPage() {
   const { t } = useTranslation("team");
+  const { enabled: teamLookEnabled } = useTeamIdentities(); // #5115
   const scouting = useScouting();
   const reputationOn = useRiderReputation();
   // #3071: sæson-referenceår til alders-visning/badges/filtre (se riderAge.js).
@@ -1498,6 +1500,12 @@ export function TeamPage() {
           team?.division && t("manager.division", { n: team.division }),
           team && t("page.clubCount", { count: clubCount, cap: CLUB_RIDER_CAP }),
         ].filter(Boolean).join(" · ") || undefined}
+        // #5115: only while the page behind it is open for this player. Beside the name, also on a phone,
+        // so the squad below stays as high up as it can.
+        className={teamLookEnabled ? "max-sm:flex-nowrap max-sm:items-start [&>:last-child]:flex-none" : ""}
+        actions={team?.id && teamLookEnabled && (
+          <Link to="/team/look" className={`${buttonClass({ variant: "secondary", size: "sm" })} no-underline`}>{t("page.look")}</Link>
+        )}
       />
       {/* #2183: egne ryttere på auktion skal stadig kunne ses uden at gå til
           /auctions. #8278 (rettelse 8): men som én stille linje, ikke et guld-

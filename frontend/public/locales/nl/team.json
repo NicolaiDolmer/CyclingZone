@@ -1,5 +1,6 @@
 {
   "page": {
+    "look": "Look van het team",
     "fallbackTitle": "Mijn team",
     "managerLabel": "Manager: {name}",
     "seniorCapTooltip": "De selectielimiet is {cap} seniorenrenners. Academierenners tellen daar niet voor mee.",

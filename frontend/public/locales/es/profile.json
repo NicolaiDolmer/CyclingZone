@@ -69,6 +69,7 @@
     "readTerms": "Leer las condiciones de venta"
   },
   "team": {
+    "look": "Aspecto del equipo",
     "title": "Equipo",
     "notInitialized": "Tu equipo todavía necesita inicializarse. Guarda la información del equipo para crearlo ahora.",
     "teamNameLabel": "Nombre del equipo",

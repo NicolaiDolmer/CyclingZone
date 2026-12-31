@@ -1,0 +1,129 @@
+{
+  "title": "Team look",
+  "save": "Save",
+  "saving": "Saving",
+  "saved": "Saved",
+  "leave": "You have not saved your team's new look. Leave anyway?",
+  "division": "Division {division}",
+  "standings": "In the standings",
+  "loadFailed": "Your team's look could not be loaded",
+  "loadFailedText": "Nothing was lost. Try again in a moment.",
+  "tryAgain": "Try again",
+  "goBack": "Go back",
+  "tab": {
+    "colours": "Colours",
+    "name": "Name",
+    "mark": "Letters",
+    "jersey": "Jersey",
+    "country": "Country"
+  },
+  "suggestions": {
+    "title": "Ready-made looks",
+    "hint": "Start here, then change what you like",
+    "one": "Look {n}",
+    "use": "Use look {n}"
+  },
+  "colours": {
+    "main": "Main colour",
+    "name": "Colour of the name",
+    "nameHint": "Only colours you can read on the main colour",
+    "accent": "Extra colour"
+  },
+  "colour": {
+    "white": "White",
+    "sand": "Sand",
+    "silver": "Silver",
+    "grey": "Grey",
+    "black": "Black",
+    "yellow": "Yellow",
+    "amber": "Amber",
+    "orange": "Orange",
+    "red": "Red",
+    "burgundy": "Burgundy",
+    "coral": "Coral",
+    "light_pink": "Light pink",
+    "pink": "Pink",
+    "purple": "Purple",
+    "lavender": "Lavender",
+    "light_blue": "Light blue",
+    "blue": "Blue",
+    "navy": "Navy",
+    "petrol": "Petrol",
+    "mint": "Mint",
+    "lime": "Lime",
+    "green": "Green",
+    "forest": "Forest green",
+    "brown": "Brown"
+  },
+  "name": {
+    "style": "Lettering",
+    "hint": "Your team's name on the team page and in the race"
+  },
+  "wordmark": {
+    "italic": "Italic",
+    "lowercase": "Lowercase",
+    "wide": "Wide",
+    "narrow": "Narrow",
+    "stripes": "Stripes",
+    "cut": "Cut",
+    "box": "Box",
+    "two_colour": "Two colours"
+  },
+  "mark": {
+    "letters": "Letters",
+    "style": "Style",
+    "hint": "Used in lists, where there is little room"
+  },
+  "markStyle": {
+    "plain": "Plain",
+    "split": "Split",
+    "cut": "Cut",
+    "speed": "Speed",
+    "narrow": "Narrow",
+    "line": "Line",
+    "ring": "Ring",
+    "field": "Field"
+  },
+  "jersey": {
+    "pattern": "Pattern",
+    "order": "Order of the colours",
+    "orderOne": "Order {n}"
+  },
+  "kit": {
+    "plain": "Plain",
+    "chest_band": "Chest band",
+    "shoulder_band": "Shoulder band",
+    "diagonal": "Diagonal",
+    "halves": "Halves",
+    "contrast_sleeves": "Contrast sleeves"
+  },
+  "glasses": {
+    "model": "Glasses",
+    "hint": "All your riders wear the same. The frame has your extra colour.",
+    "lens": "Lens"
+  },
+  "glassesModel": {
+    "shield": "One large lens",
+    "full_frame": "Full frame",
+    "half_frame": "Half frame"
+  },
+  "lens": {
+    "smoke": "Smoke",
+    "gold": "Gold",
+    "blue": "Blue",
+    "green": "Green",
+    "red": "Red",
+    "clear": "Clear",
+    "purple": "Purple",
+    "orange": "Orange"
+  },
+  "country": {
+    "team": "Your team's country",
+    "teamHint": "The first choice applies at once. If you change it later, it applies from the next season.",
+    "teamWaiting": "Changes to {country} in season {season}",
+    "manager": "Your own country",
+    "managerHint": "You can always change it",
+    "choose": "Choose a country",
+    "none": "No country matches"
+  }
+}

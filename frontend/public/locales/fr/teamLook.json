@@ -1,0 +1,129 @@
+{
+  "title": "Look de l'équipe",
+  "save": "Enregistrer",
+  "saving": "Enregistrement",
+  "saved": "Enregistré",
+  "leave": "Tu n'as pas enregistré le nouveau look de ton équipe. Quitter quand même ?",
+  "division": "Division {division}",
+  "standings": "Au classement",
+  "loadFailed": "Le look de ton équipe n'a pas pu être chargé",
+  "loadFailedText": "Rien n'est perdu. Réessaie dans un instant.",
+  "tryAgain": "Réessayer",
+  "goBack": "Retour",
+  "tab": {
+    "colours": "Couleurs",
+    "name": "Nom",
+    "mark": "Initiales",
+    "jersey": "Maillot",
+    "country": "Pays"
+  },
+  "suggestions": {
+    "title": "Looks prêts à l'emploi",
+    "hint": "Commence ici, puis change ce que tu veux",
+    "one": "Look {n}",
+    "use": "Utiliser le look {n}"
+  },
+  "colours": {
+    "main": "Couleur principale",
+    "name": "Couleur du nom",
+    "nameHint": "Seulement les couleurs lisibles sur la couleur principale",
+    "accent": "Couleur supplémentaire"
+  },
+  "colour": {
+    "white": "Blanc",
+    "sand": "Sable",
+    "silver": "Argent",
+    "grey": "Gris",
+    "black": "Noir",
+    "yellow": "Jaune",
+    "amber": "Ambre",
+    "orange": "Orange",
+    "red": "Rouge",
+    "burgundy": "Bordeaux",
+    "coral": "Corail",
+    "light_pink": "Rose clair",
+    "pink": "Rose",
+    "purple": "Violet",
+    "lavender": "Lavande",
+    "light_blue": "Bleu clair",
+    "blue": "Bleu",
+    "navy": "Bleu marine",
+    "petrol": "Pétrole",
+    "mint": "Menthe",
+    "lime": "Citron vert",
+    "green": "Vert",
+    "forest": "Vert forêt",
+    "brown": "Marron"
+  },
+  "name": {
+    "style": "Lettrage",
+    "hint": "Le nom de ton équipe sur sa page et en course"
+  },
+  "wordmark": {
+    "italic": "Italique",
+    "lowercase": "Minuscules",
+    "wide": "Large",
+    "narrow": "Étroit",
+    "stripes": "Rayures",
+    "cut": "Coupé",
+    "box": "Encadré",
+    "two_colour": "Deux couleurs"
+  },
+  "mark": {
+    "letters": "Lettres",
+    "style": "Style",
+    "hint": "Utilisé dans les listes, où la place manque"
+  },
+  "markStyle": {
+    "plain": "Simple",
+    "split": "Divisé",
+    "cut": "Coupé",
+    "speed": "Vitesse",
+    "narrow": "Étroit",
+    "line": "Ligne",
+    "ring": "Anneau",
+    "field": "Fond"
+  },
+  "jersey": {
+    "pattern": "Motif",
+    "order": "Ordre des couleurs",
+    "orderOne": "Ordre {n}"
+  },
+  "kit": {
+    "plain": "Uni",
+    "chest_band": "Bande poitrine",
+    "shoulder_band": "Bande épaules",
+    "diagonal": "Diagonale",
+    "halves": "Moitiés",
+    "contrast_sleeves": "Manches contrastées"
+  },
+  "glasses": {
+    "model": "Lunettes",
+    "hint": "Tous tes coureurs portent les mêmes. La monture a ta couleur supplémentaire.",
+    "lens": "Verre"
+  },
+  "glassesModel": {
+    "shield": "Un grand verre",
+    "full_frame": "Monture complète",
+    "half_frame": "Demi-monture"
+  },
+  "lens": {
+    "smoke": "Fumé",
+    "gold": "Or",
+    "blue": "Bleu",
+    "green": "Vert",
+    "red": "Rouge",
+    "clear": "Transparent",
+    "purple": "Violet",
+    "orange": "Orange"
+  },
+  "country": {
+    "team": "Pays de ton équipe",
+    "teamHint": "Le premier choix s'applique tout de suite. Si tu changes plus tard, il s'applique dès la saison suivante.",
+    "teamWaiting": "Passe à {country} en saison {season}",
+    "manager": "Ton propre pays",
+    "managerHint": "Tu peux toujours le changer",
+    "choose": "Choisis un pays",
+    "none": "Aucun pays ne correspond"
+  }
+}
