@@ -56,7 +56,7 @@ export default function CookieBanner() {
 
   // #9824: et felt med tastaturfokus må aldrig stå helt gemt bag banneret (WCAG 2.4.11).
   const visible = mounted && bannerOpen && slotGranted;
-  const barRef = useRef(/** @type {HTMLElement | null} */ (null));
+  const barRef = useRef(/** @type {HTMLDivElement | null} */ (null));
 
   // Lukker et tryk telefonens menu, kommer banneret tilbage samme sted. Et dobbelttryk på et
   // menupunkt må ikke ramme et ja, så knapperne, der giver samtykke, svarer først efter et øjeblik. Første gang gælder det ikke.
@@ -87,7 +87,7 @@ export default function CookieBanner() {
     const freeFocused = (event) => {
       const el = event.target;
       const box = el.getBoundingClientRect();
-      const card = bar.firstElementChild.getBoundingClientRect();
+      const card = (bar.firstElementChild ?? bar).getBoundingClientRect();
       // Kun et helt skjult felt. Et halvt dækket kan klikkes, og ruller siden midt i et klik, går klikket tabt.
       const hidden = box.top >= card.top && box.top < card.bottom && box.right > card.left && box.left < card.right;
       if (bar.contains(el) || !hidden) return;
