@@ -46,6 +46,8 @@
   "climb": {
     "gained": "{rider} vinder tid på stigningen.",
     "gainedNamed": "{rider} vinder tid på {climb}.",
+    "gainedLate": "Længere tilbage i løbet henter {rider} tid på stigningen.",
+    "gainedLateNamed": "Længere tilbage i løbet henter {rider} tid på {climb}.",
     "cracked": "{rider} knækker på stigningen og bliver sat.",
     "crackedNamed": "{rider} knækker på {climb} og bliver sat."
   },
