@@ -755,8 +755,8 @@ export type EngineState = {
   jag_front_km_6912?: Readonly<Record<string, number>>;
   /** #6912 (KUN kontakten): jagten i sidste stykke, saa afslutningen kan sige, hvor feltet naaede udbruddet. Noeglen er udbruddets gruppe. */
   finish_catch_6912?: Readonly<Record<string, import("./mechanics/lateCatch6912.ts").CatchMoves6912>>;
-  /** #6912 + #7884 (KUN kontakterne): rytterne, der har angrebet fra et valgt sted og stadig er foran feltet, uanset hvad deres gruppe hedder. */
-  attackers_ahead_6912?: readonly string[];
+  /** #6912 + #7884 (KUN kontakterne): rytterne, der har angrebet fra et valgt sted: i gang, eller hentet af feltet (mechanics/openAttacks6912.ts). */
+  long_attacks_6912?: import("./mechanics/openAttacks6912.ts").LongAttacks6912;
   /** #6912 (KUN kontakten): kilometeren, hvor feltet naaede udbruddet i afslutningen. */
   finish_catch_km_6912?: Readonly<Record<string, number>>;
   /** #7236 (KUN kontakten queen_stage_gap_7236): topgabets loft greb paa denne etape. Udeladt = som foer. */
