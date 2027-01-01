@@ -8,11 +8,12 @@ import Button from "../ui/Button.jsx";
 type Props = { open: boolean; raceName: string; unsaved: boolean; busy: boolean; onCancel: () => void; onConfirm: () => void };
 
 export default function WithdrawDialog({ open, raceName, unsaved, busy, onCancel, onConfirm }: Props) {
-  const { t } = useTranslation(["planning", "races"]);
+  // Den gamle side venter ikke paa teksterne til Planlaegning, saa vinduet aabner foerst, naar de er hentet.
+  const { t, ready } = useTranslation(["planning", "races"]);
   const bodyId = useId();
   return (
     <Modal
-      open={open}
+      open={open && ready}
       onClose={onCancel}
       size="sm"
       title={t("withdrawAsk.title")}
