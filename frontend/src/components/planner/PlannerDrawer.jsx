@@ -211,11 +211,11 @@ function RaceDrawer({ race, riders: allRiders, maxPerRider, today, onCreatePeak,
   );
 }
 
-function AbilityBars({ abilities }) {
+function AbilityBars({ abilities, stacked = false }) {
   const { t } = useTranslation(["planner", "rider"]);
   const entries = Object.entries(abilities || {}).map(([k, v]) => ({ k, v: Number(v) || 0 })).sort((a, b) => b.v - a.v).slice(0, 6);
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+    <div className={`grid gap-x-4 gap-y-1.5 ${stacked ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2"}`}>
       {entries.map(({ k, v }) => (
         <div key={k} className="flex items-center gap-2">
           <span className="w-24 text-2xs leading-tight text-cz-2 sm:w-28">{abilityName(t, k)}</span>
@@ -246,7 +246,9 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
     <div>
       <div className="flex justify-between items-center border-b border-cz-border pb-2 mb-3 pe-8">
         <div>
-          <div className="text-[15px] font-semibold text-cz-1">{riderFullName(rider)}</div>
+          <div className="text-[15px] font-semibold text-cz-1">
+            {load ? <Link to={`/riders/${rider.id}`} className="inline-flex items-center hover:text-cz-accent-t pointer-coarse:min-h-11">{riderFullName(rider)}</Link> : riderFullName(rider)}
+          </div>
           <div className="flex items-center gap-2 mt-1.5">
             {rider.primaryType && <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} size="sm" />}
             {rider.nationality && <Flag code={rider.nationality} className="text-[14px]" />}
@@ -270,10 +272,10 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
       </div>
 
       <div className="text-3xs text-cz-3 mb-1.5">{t("drawer.rider.abilities")}</div>
-      <AbilityBars abilities={rider.abilities} />
+      <AbilityBars abilities={rider.abilities} stacked={!!load} />
 
       <div className="mt-4 flex flex-col gap-3">
-        {(rider.peaks || []).length === 0 && <div className="text-2xs text-cz-2">{t("drawer.rider.noPeak")}</div>}
+        {(rider.peaks || []).length === 0 && <div className="text-2xs text-cz-2">{t("drawer.rider.noPeak")}{load && ` ${t("squad.value.unset")}`}</div>}
         {(rider.peaks || []).map((p) => {
           // #3088/#4212: assistenten kan anbefale INTET (yderligere) peak —
           // en rent informativ, stiplet ghost-anbefaling uden mål-løb. "Behold
@@ -288,7 +290,7 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
                 </div>
                 <div className="mb-2 text-3xs text-cz-3">{t("assistant.reasonNoPeak")}</div>
                 <button
-                  className="text-3xs border border-cz-border rounded-cz px-2.5 py-1.5 hover:bg-cz-subtle disabled:opacity-40"
+                  className="text-3xs border border-cz-border rounded-cz px-2.5 py-1.5 pointer-coarse:min-h-11 hover:bg-cz-subtle disabled:opacity-40"
                   disabled={busy}
                   onClick={() => onDismissSuggestion(rider.id)}
                 >{t("assistant.keepOnePeak")}</button>
@@ -297,6 +299,7 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
           }
           const block = p.suggestedTrainingBlock;
           const focus = block?.recommendedFocus;
+          const target = load ? (races || []).find((r) => r.id === p.targetRaceId) : null;
           // #2455: et FORSLAG er hverken låst, redigerbart via accept-training
           // (ingen ægte plan-id endnu), eller fjernbart med den normale "Remove
           // peak" — det accepteres (→ opretter en ægte plan, samme knap-mønster
@@ -305,8 +308,8 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
           return (
             <div key={p.id} className={`border rounded-cz p-3 ${p.isSuggestion ? "border-dashed border-cz-accent-t" : "border-cz-border"}`}>
               <div className="flex justify-between items-center mb-1.5 gap-2">
-                <div className="text-[12.5px] text-cz-1 font-medium flex items-center gap-1.5 min-w-0">
-                  <span className="truncate">{t("drawer.rider.peakFor", { race: p.targetRaceName || "—" })}</span>
+                <div className={`text-[12.5px] text-cz-1 font-medium flex items-center gap-1.5 min-w-0 ${load ? "flex-wrap" : ""}`}>
+                  <span className={load ? "min-w-0 break-words" : "truncate"}>{t("drawer.rider.peakFor", { race: p.targetRaceName || "—" })}</span>
                   {p.isSuggestion && (
                     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-cz-pill border border-cz-accent-t px-1.5 py-0.5 text-3xs font-normal text-cz-accent-t">
                       <StarIcon size={9} aria-hidden="true" />{t("assistant.badge")}
@@ -314,7 +317,7 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
                   )}
                 </div>
                 {p.isSuggestion ? (
-                  <button className="shrink-0 text-3xs text-cz-2 hover:text-cz-1 disabled:opacity-40" disabled={busy} onClick={() => onDismissSuggestion(rider.id)}>
+                  <button className="shrink-0 text-3xs text-cz-2 pointer-coarse:min-h-11 pointer-coarse:px-2 hover:text-cz-1 disabled:opacity-40" disabled={busy} onClick={() => onDismissSuggestion(rider.id)}>
                     {t("assistant.reset")}
                   </button>
                 ) : (
@@ -322,7 +325,7 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
                   // knap uden forklaring var selve klagen (jonasnielsen_05591 4/8:
                   // "kan ikke fjerne hans ene peak").
                   <button
-                    className="shrink-0 text-3xs text-cz-2 hover:text-cz-1 disabled:opacity-40"
+                    className="shrink-0 text-3xs text-cz-2 hover:text-cz-1 disabled:opacity-40 pointer-coarse:min-h-11"
                     disabled={busy || p.locked}
                     title={p.locked ? t("squad.lockedTooltip", { date: formatOrdinalShort(dateToOrdinal(p.windowStart), months) }) : undefined}
                     onClick={() => onRemovePeak(p.id)}
@@ -331,6 +334,7 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
                   </button>
                 )}
               </div>
+              {target && <div className="mb-1 font-data text-2xs tabular-nums text-cz-2">{t("formPlan.fit", { fit: riderSuitability(rider.abilities, target.demandVector).score })}</div>}
               {p.isSuggestion ? (
                 <div className="text-3xs text-cz-2 mb-2">
                   {t("drawer.rider.windowLabel", { start: formatOrdinalShort(dateToOrdinal(p.windowStart), months), end: formatOrdinalShort(dateToOrdinal(p.windowEnd), months) })}
@@ -350,15 +354,15 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
               )}
               {focus && <div className="text-3xs text-cz-3 mb-2">{t("drawer.rider.focus", { focus: t(`focus.${focus}`, focus) })}</div>}
               {p.isSuggestion ? (
-                <button className="text-3xs border border-cz-accent-t text-cz-accent-t rounded-cz px-2.5 py-1.5 hover:bg-cz-subtle disabled:opacity-40" disabled={busy} onClick={() => onAcceptSuggestion(rider.id, p.targetRaceId)}>
+                <button className="text-3xs border border-cz-accent-t text-cz-accent-t rounded-cz px-2.5 py-1.5 pointer-coarse:min-h-11 hover:bg-cz-subtle disabled:opacity-40" disabled={busy} onClick={() => onAcceptSuggestion(rider.id, p.targetRaceId)}>
                   <CheckIcon size={12} aria-hidden="true" /> {t("assistant.accept")}
                 </button>
               ) : block && (
                 <div className="flex gap-2 flex-wrap">
-                  <button className="text-3xs border border-cz-border rounded-cz px-2.5 py-1.5 hover:bg-cz-subtle disabled:opacity-40" disabled={busy} onClick={() => onAccept(p.id, "build", rider)}>
+                  <button className="text-3xs border border-cz-border rounded-cz px-2.5 py-1.5 pointer-coarse:min-h-11 hover:bg-cz-subtle disabled:opacity-40" disabled={busy} onClick={() => onAccept(p.id, "build", rider)}>
                     <ArrowUpIcon size={12} aria-hidden="true" /> {t("drawer.rider.build")} · {t("drawer.rider.autoPlan")}
                   </button>
-                  <button className="text-3xs border border-cz-border rounded-cz px-2.5 py-1.5 hover:bg-cz-subtle disabled:opacity-40" disabled={busy} onClick={() => onAccept(p.id, "taper", rider)}>
+                  <button className="text-3xs border border-cz-border rounded-cz px-2.5 py-1.5 pointer-coarse:min-h-11 hover:bg-cz-subtle disabled:opacity-40" disabled={busy} onClick={() => onAccept(p.id, "taper", rider)}>
                     <ArrowDownIcon size={12} aria-hidden="true" /> {t("drawer.rider.taper")} · {t("drawer.rider.autoPlan")}
                   </button>
                 </div>
@@ -371,7 +375,7 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
           <label className="flex flex-col gap-1 mt-1">
             <span className="text-3xs text-cz-3">{t("drawer.rider.pickRace")}</span>
             <select
-              className="bg-cz-card border border-cz-border rounded-cz px-2 py-1.5 text-[12px] text-cz-1"
+              className="bg-cz-card border border-cz-border rounded-cz px-2 py-1.5 text-[12px] text-cz-1 pointer-coarse:min-h-11"
               value="" disabled={busy}
               onChange={(e) => { if (e.target.value) onCreatePeak(rider.id, e.target.value); }}
             >
@@ -389,9 +393,11 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
 
 export default function PlannerDrawer({ mode, race, rider, riders, races, maxPerRider, months, today, paybackDays, onClose, onCreatePeak, onRemovePeak, onAccept, onAcceptSuggestion, onDismissSuggestion, busy, divisionPending, showLoad = false }) {
   const { t } = useTranslation(["planner", "rider"]);
+  const Frame = showLoad ? "div" : Section;
   return (
-    <Section className="relative">
-      <button className="absolute top-3 right-3 text-cz-2 hover:text-cz-1" aria-label={t("drawer.close")} onClick={onClose}>
+    // Under sin egen raekke i listen (showLoad) staar ruden uden egen ramme, saa der ikke er kort inde i et kort.
+    <Frame className={showLoad ? "relative border-t border-cz-border pt-3" : "relative"}>
+      <button className={`absolute right-3 text-cz-2 hover:text-cz-1 pointer-coarse:-m-3 pointer-coarse:flex pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:items-center pointer-coarse:justify-center ${showLoad ? "top-3 xl:right-0" : "top-3"}`} aria-label={t("drawer.close")} onClick={onClose}>
         <XIcon size={18} aria-hidden="true" />
       </button>
       {mode === "race" && race && <RaceDrawer race={race} riders={riders} maxPerRider={maxPerRider} today={today} onCreatePeak={onCreatePeak} busy={busy} divisionPending={divisionPending} />}
@@ -403,6 +409,6 @@ export default function PlannerDrawer({ mode, race, rider, riders, races, maxPer
           busy={busy}
         />
       )}
-    </Section>
+    </Frame>
   );
 }

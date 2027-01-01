@@ -22,6 +22,7 @@ export default function AcceptAllDialog({ open, total, locking, onConfirm, onCan
       onClose={onCancel}
       size="sm"
       title={t("formPlan.lockAsk.title", { count: total })}
+      titleClassName="font-data text-lg font-bold leading-tight tracking-[-0.01em] text-cz-1"
       ariaDescribedby={bodyId}
       closeLabel={t("races:racehub.dismiss")}
       footer={

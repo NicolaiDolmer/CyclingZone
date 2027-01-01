@@ -4,22 +4,32 @@ import { riderSuitability } from "../../lib/suitability.js";
 import { formatRaceDateLabel } from "./plannerShared.js";
 import { targetableRacesFor, paybackRiskRaceIds, locksImmediatelyRaceIds } from "./plannerSquadModel.js";
 
-/**
- * @param {{rider: any, races: any[], todayOrd: number|null, currentTargetId?: string|null, paybackDays: number, months: any, t: (key: string, values?: any) => string}} args
- * @returns {Array<{id: string, label: string}>}
- */
-export function peakRaceOptions({ rider, races, todayOrd, currentTargetId = null, paybackDays, months, t }) {
-  const targetable = targetableRacesFor({ rider, races, todayOrd, currentTargetId });
+const dateLabel = formatRaceDateLabel as (race: unknown, months: unknown) => string;
+const targetableFor = targetableRacesFor as (args: Record<string, unknown>) => any[];
+const riskyFor = paybackRiskRaceIds as (args: Record<string, unknown>) => Set<string>;
+const locksNowFor = locksImmediatelyRaceIds as (args: Record<string, unknown>) => Set<string>;
+const suitability = riderSuitability as (abilities: unknown, demand: unknown) => { score: number };
+
+export function peakRaceOptions({ rider, races, todayOrd, currentTargetId = null, paybackDays, months, t }: {
+  rider: any;
+  races: any[];
+  todayOrd: number | null;
+  currentTargetId?: string | null;
+  paybackDays: number;
+  months: unknown;
+  t: (key: string, values: any) => any;
+}): Array<{ id: string; label: string }> {
+  const targetable = targetableFor({ rider, races, todayOrd, currentTargetId });
   // Hul 2 fra #3093: payback-risikoen skal kunne ses FØR man vælger, pr. løb.
   // Vinduet kommer færdig-snappet fra boardet (race.peakWindow) — her laves kun
   // interval-tjekket mod rytterens program (alle entries + øvrige peak-mål).
-  const risky = paybackRiskRaceIds({ rider, races, paybackDays, currentTargetId });
+  const risky = riskyFor({ rider, races, paybackDays, currentTargetId });
   // #3094 straks-plaster 1a: advar FØR valget når et mål-løbs vindue allerede
   // er i gang — det er stadig den ene måde en peak kan blive låst i samme
   // øjeblik den sættes, selv efter lås-tærsklen flyttede til "vinduet er
   // begyndt". Payback tjekkes FØRST: et løb kan i teorien ramme begge, og
   // "låser med det samme" er den mere overraskende af de to.
-  const locksNow = locksImmediatelyRaceIds({ races, todayOrd });
+  const locksNow = locksNowFor({ races, todayOrd });
   return targetable.map((r) => ({
     id: r.id,
     // Audit-punkt 1 fra #2905: konsekvensen skal kunne ses FØR man vælger.
@@ -33,9 +43,9 @@ export function peakRaceOptions({ rider, races, todayOrd, currentTargetId = null
         : risky.has(r.id) ? "squad.raceOptionPayback"
           : "squad.raceOption",
       {
-        date: formatRaceDateLabel(r, months),
+        date: dateLabel(r, months),
         race: r.name,
-        fit: riderSuitability(rider.abilities, r.demandVector).score,
+        fit: suitability(rider.abilities, r.demandVector).score,
       },
     ),
   }));

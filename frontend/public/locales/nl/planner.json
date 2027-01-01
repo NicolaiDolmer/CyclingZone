@@ -99,6 +99,8 @@
     "intro": "De assistent stelt {peaks, plural, one {# piek} other {# pieken}} voor bij {riders, plural, one {# renner} other {# renners}}",
     "peakNumber": "Piek {n}",
     "reset": "Leegmaken",
+    "fit": "Match {fit}",
+    "resetMany": "{count, plural, =2 {Beide leegmaken} other {Alle # leegmaken}}",
     "pickRace": "Kies een koers",
     "pickRider": "Kies een renner",
     "pickRaceAndRider": "Kies een koers en een renner",

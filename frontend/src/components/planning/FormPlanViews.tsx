@@ -7,7 +7,7 @@ import * as ui from "../ui/index.js";
 import { statStyle as statStyleBase } from "../../lib/statColor.js";
 import { dateToOrdinal as dateToOrdinalBase, formatOrdinalShort as formatOrdinalShortBase, formatRaceDateLabel as formatRaceDateLabelBase, riderFullName as riderFullNameBase } from "../planner/plannerShared.js";
 import { locksImmediatelyRaceIds as locksImmediatelyRaceIdsBase } from "../planner/plannerSquadModel.js";
-import { peakRaceOptions as peakRaceOptionsBase } from "../planner/peakRaceOptions.js";
+import { peakRaceOptions } from "../planner/peakRaceOptions.ts";
 import { YouthPeaksSection as YouthPeaksSectionBase } from "../planner/PlannerSquad.jsx";
 import { AlertTriangleIcon, Button, ChevronDownIcon, ChevronRightIcon, Flag, FlagIcon, StarIcon, XIcon } from "./primitives.ts";
 import {
@@ -35,10 +35,9 @@ const formatOrdinalShort = formatOrdinalShortBase as (ord: number | null, months
 const formatRaceDateLabel = formatRaceDateLabelBase as (race: unknown, months: unknown) => string;
 const riderFullName = riderFullNameBase as (rider: unknown) => string;
 const locksImmediatelyRaceIds = locksImmediatelyRaceIdsBase as (args: { races: unknown[]; todayOrd: number | null }) => Set<string>;
-const peakRaceOptions = peakRaceOptionsBase as (args: Record<string, unknown>) => Array<{ id: string; label: string }>;
 
-// 44 px at ramme med en finger; paa en bred skaerm den taette raekke fra tegningen.
-const TAP = "min-h-11 xl:min-h-8";
+// 44 px at ramme med en finger, ogsaa paa en stor trykskaerm; ellers den taette raekke fra tegningen.
+const TAP = "min-h-11 xl:min-h-8 pointer-coarse:min-h-11";
 const FOCUS = "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-cz-accent-t";
 
 export interface FormPlanActions {
@@ -67,8 +66,10 @@ interface PlanContext extends FormPlanActions {
 }
 
 /** En menu uden egen ramme: telefonens og computerens egen vaelger ligger usynligt oven paa teksten. */
-function Picker({ label, options, disabled, onPick, className = "", children }: {
+function Picker({ label, value = "", options, disabled, onPick, className = "", children }: {
   label: string;
+  /** Det valgte, saa menuen aabner paa det (med egnethed) og piletasterne begynder der. */
+  value?: string;
   options: Array<{ id: string; label: string }>;
   disabled: boolean;
   onPick: (id: string) => void;
@@ -80,13 +81,13 @@ function Picker({ label, options, disabled, onPick, className = "", children }: 
       {children}
       <select
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
-        value=""
+        value={value}
         disabled={disabled}
         aria-label={label}
         title={label}
-        onChange={(e) => { if (e.target.value) onPick(e.target.value); }}
+        onChange={(e) => { if (e.target.value && e.target.value !== value) onPick(e.target.value); }}
       >
-        <option value="">{label}</option>
+        {!value && <option value="">{label}</option>}
         {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
     </span>
@@ -124,8 +125,11 @@ function RiderButton({ rider, rowKey, ctx, sub }: { rider: PlanRider; rowKey: st
   );
 }
 
-/** Acceptér og Nulstil: ens i begge visninger. */
-function SuggestionActions({ rider, entry, ctx }: { rider: PlanRider; entry: PlanEntry; ctx: PlanContext }) {
+/**
+ * Acceptér og Nulstil: ens i begge visninger. Nulstil gaelder alle rytterens forslag; i Loeb staar de andre under
+ * andre loeb, saa dér siger knappen det (`resetCount`).
+ */
+function SuggestionActions({ rider, entry, ctx, resetCount = 1 }: { rider: PlanRider; entry: PlanEntry; ctx: PlanContext; resetCount?: number }) {
   const { t } = useTranslation("planner");
   const raceId = entry.peak.targetRaceId!;
   const values = { name: riderFullName(rider), race: entry.peak.targetRaceName ?? "" };
@@ -140,11 +144,11 @@ function SuggestionActions({ rider, entry, ctx }: { rider: PlanRider; entry: Pla
       >{t("assistant.accept")}</button>
       <button
         type="button"
-        className={`min-w-11 shrink-0 text-[12.5px] xl:min-w-0 text-cz-3 hover:text-cz-1 disabled:opacity-40 ${TAP}`}
+        className={`min-w-11 max-w-16 shrink-0 text-[12.5px] leading-tight xl:min-w-0 xl:max-w-none text-cz-3 hover:text-cz-1 disabled:opacity-40 ${TAP}`}
         disabled={ctx.busy || ctx.disabled}
         aria-label={t("formPlan.resetFor", values)}
         onClick={() => ctx.onDismissSuggestion(rider.id)}
-      >{t("formPlan.reset")}</button>
+      >{resetCount > 1 ? t("formPlan.resetMany", { count: resetCount }) : t("formPlan.reset")}</button>
     </>
   );
 }
@@ -177,7 +181,7 @@ function RemovePeak({ rider, entry, ctx }: { rider: PlanRider; entry: PlanEntry;
   return (
     <button
       type="button"
-      className={`flex w-11 shrink-0 items-center justify-center text-cz-3 hover:text-cz-1 disabled:opacity-40 xl:w-6 ${TAP}`}
+      className={`flex w-11 shrink-0 items-center justify-center text-cz-3 hover:text-cz-1 disabled:opacity-40 xl:w-6 pointer-coarse:w-11 ${TAP}`}
       disabled={ctx.busy}
       aria-label={t("formPlan.removeFor", { name: riderFullName(rider), race: peak.targetRaceName ?? "" })}
       title={t("squad.remove")}
@@ -215,8 +219,7 @@ function RaceLine({ rider, entry, ctx }: { rider: PlanRider; entry: PlanEntry; c
   const race = ctx.raceById.get(peak.targetRaceId ?? "");
   const own = entry.kind === "peak";
   const options = useMemo(
-    () => (own && peak.locked ? [] : peakRaceOptions({ rider, races: ctx.races, todayOrd: ctx.todayOrd, currentTargetId: peak.targetRaceId, paybackDays: ctx.paybackDays, months: ctx.months, t })
-      .filter((o) => o.id !== peak.targetRaceId)),
+    () => (own && peak.locked ? [] : peakRaceOptions({ rider, races: ctx.races, todayOrd: ctx.todayOrd, currentTargetId: peak.targetRaceId, paybackDays: ctx.paybackDays, months: ctx.months, t })),
     [own, peak, rider, ctx.races, ctx.todayOrd, ctx.paybackDays, ctx.months, t],
   );
   return (
@@ -229,14 +232,15 @@ function RaceLine({ rider, entry, ctx }: { rider: PlanRider; entry: PlanEntry; c
           {!own && ctx.locksNow.has(peak.targetRaceId!) && <LocksNow />}
         </span>
         {own ? <PeakWorth entry={entry} /> : <SuggestionActions rider={rider} entry={entry} ctx={ctx} />}
-        {options.length > 0 && (
+        {options.some((o) => o.id !== peak.targetRaceId) && (
           <Picker
             // Et valg ved et forslag laegger spillerens eget loeb til; assistenten regner saa sine forslag om.
             label={t(own ? "formPlan.changeRace" : "squad.pickRace", { name: riderFullName(rider) })}
+            value={options.some((o) => o.id === peak.targetRaceId) ? peak.targetRaceId! : ""}
             options={options}
             disabled={ctx.busy || ctx.disabled}
             onPick={(raceId) => (own ? ctx.onRetarget(peak.id, raceId) : ctx.onPickInstead(rider, raceId))}
-            className="-me-3 w-11 shrink-0 justify-center xl:me-0 xl:w-6"
+            className="-me-3 w-11 shrink-0 justify-center xl:me-0 xl:w-6 pointer-coarse:w-11"
           ><ChevronDownIcon size={14} aria-hidden="true" /></Picker>
         )}
         {own && <RemovePeak rider={rider} entry={entry} ctx={ctx} />}
@@ -279,8 +283,8 @@ function SquadView({ senior, ctx }: { senior: PlanRider[]; ctx: PlanContext }) {
         {senior.map((rider) => {
           const entries = riderEntries(rider);
           return [
-            <tr key={rider.id} data-testid="form-rider-row" data-rider={rider.id} className="block border-t border-cz-border px-3 py-1 first:border-t-0 xl:table-row xl:first:border-t">
-              <td className={TD}>
+            <tr key={rider.id} data-testid="form-rider-row" data-rider={rider.id} className="block border-t border-cz-border px-3 py-1 first:border-t-0 md:grid md:grid-cols-2 md:gap-x-4 xl:table-row xl:first:border-t">
+              <td className={`${TD} md:col-span-2`}>
                 <div className="flex items-center gap-2.5">
                   <Rating value={rider.rating} />
                   <RiderButton rider={rider} rowKey={rider.id} ctx={ctx} />
@@ -347,13 +351,13 @@ function RaceBlock({ block, senior, ctx }: { block: PlanRaceBlock; senior: PlanR
         const rowKey = `${block.id}:${rider.id}`;
         const form = t("squad.formInline", { value: rider.form ?? "-" });
         return (
-          <div key={rider.id} data-testid={own ? "form-peak" : "form-suggestion"} data-rider={rider.id}>
+          <div key={rider.id} data-testid={own ? "form-peak" : "form-suggestion"} data-rider={rider.id} className="xl:py-0.5">
             <div className="flex items-center gap-1.5 xl:gap-3">
               {own ? <FlagIcon size={13} aria-hidden="true" className="shrink-0 text-cz-accent-t" /> : <StarIcon size={13} aria-hidden="true" className="shrink-0 text-cz-accent-t" />}
               <Rating value={rider.rating} />
               <RiderButton rider={rider} rowKey={rowKey} ctx={ctx} sub={<span className="block font-data text-2xs font-normal tabular-nums text-cz-3 xl:hidden">{form}</span>} />
               <span className="hidden shrink-0 whitespace-nowrap font-data text-[12.5px] tabular-nums text-cz-3 xl:inline">{form}</span>
-              {own ? <><PeakWorth entry={entry} /><RemovePeak rider={rider} entry={entry} ctx={ctx} /></> : <SuggestionActions rider={rider} entry={entry} ctx={ctx} />}
+              {own ? <><PeakWorth entry={entry} /><RemovePeak rider={rider} entry={entry} ctx={ctx} /></> : <SuggestionActions rider={rider} entry={entry} ctx={ctx} resetCount={riderEntries(rider).filter((e) => e.kind === "suggestion").length} />}
             </div>
             <PeakProblems entry={entry} />
             {ctx.selectedKey === rowKey && ctx.drawer && <div className="pb-3">{ctx.drawer}</div>}
@@ -454,6 +458,7 @@ export default function FormPlanViews({
       <span className="block">{t("races:matrix.lensHelp.form", { max: maxPerRider })}</span>
       {suggestionCount > 0 && <span className="mt-1.5 block">{t("assistant.cardWhy")}</span>}
       <span className="mt-1.5 block">{t("assistant.cardRule", { max: maxPerRider })}</span>
+      <span className="mt-1.5 block">{t("squad.value.unset")}</span>
       {info && <span className="mt-1.5 block">{info}</span>}
     </>
   );
@@ -462,10 +467,12 @@ export default function FormPlanViews({
       <div data-testid="season-form-list" data-view={view} className="rounded-cz border border-cz-border bg-cz-card">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-cz-border px-3 py-2 xl:px-4">
           <p role="status" className="min-w-0 flex-1 basis-60 text-[13px] text-cz-2" data-testid="form-status">
+            {t("squad.count", { count: senior.length })}
+            {" · "}
             <span className="font-semibold text-cz-1">{t("statusLine.peaks", { count: planned })}</span>
             {" · "}
             {summary.needsAction > 0
-              ? <span className="font-medium text-cz-accent-t">{t("statusLine.needsAction", { count: summary.needsAction })}</span>
+              ? <span className="whitespace-nowrap font-medium text-cz-accent-t"><AlertTriangleIcon size={13} aria-hidden="true" className="me-1 inline-block align-[-2px]" />{t("statusLine.needsAction", { count: summary.needsAction })}</span>
               : lowerFirst(t("statusLine.allClear"))}
             {" · "}
             {lowerFirst(summary.daysToNextLeadup == null ? t("statusLine.noLeadup") : t("statusLine.nextLeadup", { count: summary.daysToNextLeadup }))}

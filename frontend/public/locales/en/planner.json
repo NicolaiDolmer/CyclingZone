@@ -99,6 +99,8 @@
     "intro": "The assistant suggests {peaks, plural, one {# peak} other {# peaks}} for {riders, plural, one {# rider} other {# riders}}",
     "peakNumber": "Peak {n}",
     "reset": "Reset",
+    "fit": "Fit {fit}",
+    "resetMany": "{count, plural, =2 {Reset both} other {Reset all #}}",
     "pickRace": "Pick a race",
     "pickRider": "Pick a rider",
     "pickRaceAndRider": "Pick a race and a rider",

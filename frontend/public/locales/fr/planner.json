@@ -99,6 +99,8 @@
     "intro": "L'assistant suggère {peaks, plural, one {# pic} other {# pics}} pour {riders, plural, one {# coureur} other {# coureurs}}",
     "peakNumber": "Pic {n}",
     "reset": "Effacer",
+    "fit": "Adéquation {fit}",
+    "resetMany": "{count, plural, =2 {Effacer les deux} other {Effacer les #}}",
     "pickRace": "Choisis une course",
     "pickRider": "Choisis un coureur",
     "pickRaceAndRider": "Choisis une course et un coureur",

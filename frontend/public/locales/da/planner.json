@@ -99,6 +99,8 @@
     "intro": "Assistenten foreslår {peaks, plural, one {# formtop} other {# formtoppe}} til {riders, plural, one {# rytter} other {# ryttere}}",
     "peakNumber": "Formtop {n}",
     "reset": "Nulstil",
+    "fit": "Match {fit}",
+    "resetMany": "{count, plural, =2 {Nulstil begge} other {Nulstil alle #}}",
     "pickRace": "Vælg løb",
     "pickRider": "Vælg rytter",
     "pickRaceAndRider": "Vælg løb og rytter",

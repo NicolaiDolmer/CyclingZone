@@ -168,6 +168,9 @@ test("rytterens rude åbner lige under ham i begge visninger og lukker igen", as
     const drawer = view.getByTestId("season-form-drawer");
     await expect(drawer).toHaveCount(1);
     await expect(drawer).toContainText(/\d+ år/);
+    // Løbets navn må ikke skæres af i ruden.
+    const cut = await drawer.getByText(`Formtop til ${near.name}`).first().evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(cut).toBeLessThanOrEqual(0);
     const [b, d] = [(await button.boundingBox())!, (await drawer.boundingBox())!];
     expect(d.y).toBeGreaterThan(b.y);
     expect(d.y - b.y).toBeLessThan(200);

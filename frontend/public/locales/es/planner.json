@@ -99,6 +99,8 @@
     "intro": "El asistente sugiere {peaks, plural, one {# pico} other {# picos}} para {riders, plural, one {# ciclista} other {# ciclistas}}",
     "peakNumber": "Pico {n}",
     "reset": "Restablecer",
+    "fit": "Encaje {fit}",
+    "resetMany": "{count, plural, =2 {Restablecer ambos} other {Restablecer los #}}",
     "pickRace": "Elige una carrera",
     "pickRider": "Elige un ciclista",
     "pickRaceAndRider": "Elige carrera y ciclista",
