@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
+import { isTeamNameTaken } from "../lib/teamNameCheck.ts";
 import { useLanguage } from "../lib/language";
 import { useDocumentHead } from "../hooks/useDocumentHead.js";
 import { documentLang } from "../i18n/languages.js";
@@ -375,15 +376,7 @@ export default function LoginPage() {
         return;
       }
 
-      // #4869: .maybeSingle() — 0 rækker er det forventede/hyppige svar (navnet
-      // er ledigt); .single() gav 406 her 11 gange (edge_logs 4-5/9).
-      const { data: existing } = await supabase
-        .from("teams")
-        .select("id")
-        .ilike("name", teamName.trim())
-        .maybeSingle();
-
-      if (existing) {
+      if (await isTeamNameTaken(teamName.trim())) {
         setError(t("auth:error.teamNameTaken"));
         return;
       }
