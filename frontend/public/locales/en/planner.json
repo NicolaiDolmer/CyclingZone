@@ -119,7 +119,7 @@
     "resetAllDone": "{count} suggestions for {name} cleared. Pick a target race whenever you're ready.",
     "lockAsk": {
       "title": "Accept {count, plural, one {# suggestion} other {all # suggestions}}?",
-      "body": "{count, plural, one {# of them locks} other {# of them lock}} immediately, because the peak has already started. You cannot change or remove {count, plural, one {it} other {them}} afterwards.",
+      "body": "{total, plural, =1 {It locks} other {{count, plural, one {# of them locks} other {# of them lock}}}} immediately, because the peak has already started. You cannot change or remove {count, plural, one {it} other {them}} afterwards.",
       "cancel": "Cancel"
     }
   },

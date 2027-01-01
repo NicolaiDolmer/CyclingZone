@@ -32,7 +32,7 @@ export default function AcceptAllDialog({ open, total, locking, onConfirm, onCan
         </>
       }
     >
-      <p id={bodyId} className="mb-3 text-cz-2">{t("formPlan.lockAsk.body", { count: locking.count })}</p>
+      <p id={bodyId} className="mb-3 text-cz-2">{t("formPlan.lockAsk.body", { count: locking.count, total })}</p>
       <ul className="divide-y divide-cz-border rounded-cz border border-cz-border">
         {locking.byRace.map((race) => (
           <li key={race.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">

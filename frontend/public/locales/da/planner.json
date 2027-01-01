@@ -119,7 +119,7 @@
     "resetAllDone": "{count} forslag til {name} er fjernet. Vælg et mål-løb, når du er klar.",
     "lockAsk": {
       "title": "Vil du acceptere {count, plural, one {# forslag} other {alle # forslag}}?",
-      "body": "{count, plural, one {# af dem låser} other {# af dem låser}} med det samme, fordi formtoppen allerede er begyndt. Du kan ikke ændre eller fjerne {count, plural, one {den} other {dem}} bagefter.",
+      "body": "{total, plural, =1 {Den låser} other {{count, plural, one {# af dem låser} other {# af dem låser}}}} med det samme, fordi formtoppen allerede er begyndt. Du kan ikke ændre eller fjerne {count, plural, one {den} other {dem}} bagefter.",
       "cancel": "Fortryd"
     }
   },

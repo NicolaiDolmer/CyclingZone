@@ -119,7 +119,7 @@
     "resetAllDone": "{count} sugerencias para {name} borradas. Elige una carrera objetivo cuando quieras.",
     "lockAsk": {
       "title": "¿Aceptar {count, plural, one {# sugerencia} other {las # sugerencias}}?",
-      "body": "{count, plural, one {# de ellas se bloquea} other {# de ellas se bloquean}} de inmediato, porque el pico ya ha empezado. Después no podrás {count, plural, one {cambiarla ni quitarla} other {cambiarlas ni quitarlas}}.",
+      "body": "{total, plural, =1 {Se bloquea} other {{count, plural, one {# de ellas se bloquea} other {# de ellas se bloquean}}}} de inmediato, porque el pico ya ha empezado. Después no podrás {count, plural, one {cambiarla ni quitarla} other {cambiarlas ni quitarlas}}.",
       "cancel": "Cancelar"
     }
   },

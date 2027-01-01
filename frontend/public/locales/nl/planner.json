@@ -119,7 +119,7 @@
     "resetAllDone": "{count} suggesties voor {name} gewist. Kies een doelkoers wanneer je er klaar voor bent.",
     "lockAsk": {
       "title": "{count, plural, one {# suggestie} other {Alle # suggesties}} accepteren?",
-      "body": "{count, plural, one {# daarvan wordt} other {# daarvan worden}} direct vergrendeld, omdat de piek al is begonnen. Je kunt {count, plural, one {die} other {ze}} daarna niet meer wijzigen of verwijderen.",
+      "body": "{total, plural, =1 {Die wordt} other {{count, plural, one {# daarvan wordt} other {# daarvan worden}}}} direct vergrendeld, omdat de piek al is begonnen. Je kunt {count, plural, one {die} other {ze}} daarna niet meer wijzigen of verwijderen.",
       "cancel": "Annuleren"
     }
   },

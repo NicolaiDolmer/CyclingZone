@@ -129,7 +129,7 @@ function RiderButton({ rider, rowKey, ctx, sub }: { rider: PlanRider; rowKey: st
  * Acceptér og Nulstil: ens i begge visninger. Nulstil gaelder alle rytterens forslag; i Loeb staar de andre under
  * andre loeb, saa dér siger knappen det (`resetCount`).
  */
-function SuggestionActions({ rider, entry, ctx, resetCount = 1 }: { rider: PlanRider; entry: PlanEntry; ctx: PlanContext; resetCount?: number }) {
+function SuggestionActions({ rider, entry, ctx, resetCount }: { rider: PlanRider; entry: PlanEntry; ctx: PlanContext; resetCount?: number }) {
   const { t } = useTranslation("planner");
   const raceId = entry.peak.targetRaceId!;
   const values = { name: riderFullName(rider), race: entry.peak.targetRaceName ?? "" };
@@ -144,24 +144,32 @@ function SuggestionActions({ rider, entry, ctx, resetCount = 1 }: { rider: PlanR
       >{t("assistant.accept")}</button>
       <button
         type="button"
-        className={`min-w-11 max-w-16 shrink-0 text-[12.5px] leading-tight xl:min-w-0 xl:max-w-none text-cz-3 hover:text-cz-1 disabled:opacity-40 ${TAP}`}
+        className={`w-min min-w-11 shrink-0 text-[12.5px] leading-tight xl:min-w-0 text-cz-3 hover:text-cz-1 disabled:opacity-40 ${resetCount === undefined ? "xl:w-auto" : "text-start xl:w-24"} ${TAP}`}
         disabled={ctx.busy || ctx.disabled}
         aria-label={t("formPlan.resetFor", values)}
         onClick={() => ctx.onDismissSuggestion(rider.id)}
-      >{resetCount > 1 ? t("formPlan.resetMany", { count: resetCount }) : t("formPlan.reset")}</button>
+      >{(resetCount ?? 1) > 1 ? t("formPlan.resetMany", { count: resetCount }) : t("formPlan.reset")}</button>
     </>
   );
 }
 
-function PeakWorth({ entry }: { entry: PlanEntry }) {
+/** Hvad formtoppen er vaerd. Foer optakten er det et spaend, saa paa en telefon staar det under navnet, ikke ved siden af. */
+function PeakWorth({ entry, className }: { entry: PlanEntry; className: string }) {
   const { t } = useTranslation("planner");
   const value = entry.peak.value;
   if (value?.ceiling == null) return null;
   return (
-    <span className="shrink-0 whitespace-nowrap font-data text-[13px] font-semibold tabular-nums text-cz-accent-t">
+    <span data-testid="form-worth" className={`whitespace-nowrap font-data font-semibold tabular-nums text-cz-accent-t ${className}`}>
       {value.current == null ? t("squad.value.range", { floor: value.floor, ceiling: value.ceiling }) : t("squad.value.current", { current: value.current })}
     </span>
   );
+}
+
+/** Fristen for at aendre en formtop: den staar i raekken, ikke kun i ruden. */
+function LocksOn({ entry, ctx, className = "" }: { entry: PlanEntry; ctx: PlanContext; className?: string }) {
+  const { t } = useTranslation("planner");
+  if (entry.kind !== "peak" || entry.peak.locked || !entry.peak.windowStart) return null;
+  return <span data-testid="form-locks-on" className={`whitespace-nowrap font-data text-2xs font-normal tabular-nums text-cz-3 ${className}`}>{t("squad.locksOn", { date: formatOrdinalShort(dateToOrdinal(entry.peak.windowStart), ctx.months) })}</span>;
 }
 
 /** Fjern formtoppen, eller laasen og hvornaar den faldt (#3094). */
@@ -224,14 +232,17 @@ function RaceLine({ rider, entry, ctx }: { rider: PlanRider; entry: PlanEntry; c
   );
   return (
     <div data-testid={own ? "form-peak" : "form-suggestion"} data-race={peak.targetRaceId}>
-      <div className="flex items-center gap-1.5 xl:gap-3">
+      {/* Er der ikke plads til baade loebet og knapperne, rykker knapperne samlet ned paa naeste linje. */}
+      <div className="flex flex-wrap items-center gap-1.5 xl:flex-nowrap xl:gap-3">
         {own ? <FlagIcon size={13} aria-hidden="true" className="shrink-0 text-cz-accent-t" /> : <StarIcon size={13} aria-hidden="true" className="shrink-0 text-cz-accent-t" />}
-        <span className="min-w-0 flex-1 break-words text-[13px] leading-snug text-cz-1">
-          <span className="whitespace-nowrap font-data tabular-nums text-cz-2">{race ? formatRaceDateLabel(race, ctx.months) : formatOrdinalShort(dateToOrdinal(peak.windowStart), ctx.months)}</span>
+        <span className="min-w-24 flex-1 break-words text-[13px] xl:min-w-0 leading-snug text-cz-1">
+          <span className={`font-data tabular-nums text-cz-2 ${own ? "whitespace-nowrap" : "xl:whitespace-nowrap"}`}>{race ? formatRaceDateLabel(race, ctx.months) : formatOrdinalShort(dateToOrdinal(peak.windowStart), ctx.months)}</span>
           {" · "}{peak.targetRaceName || "-"}
           {!own && ctx.locksNow.has(peak.targetRaceId!) && <LocksNow />}
+          {own && <span className="flex flex-wrap items-baseline gap-x-2"><PeakWorth entry={entry} className="text-[12.5px]" /><LocksOn entry={entry} ctx={ctx} /></span>}
         </span>
-        {own ? <PeakWorth entry={entry} /> : <SuggestionActions rider={rider} entry={entry} ctx={ctx} />}
+        <span className="ms-auto flex shrink-0 items-center gap-1.5 xl:gap-3">
+        {!own && <SuggestionActions rider={rider} entry={entry} ctx={ctx} />}
         {options.some((o) => o.id !== peak.targetRaceId) && (
           <Picker
             // Et valg ved et forslag laegger spillerens eget loeb til; assistenten regner saa sine forslag om.
@@ -244,6 +255,7 @@ function RaceLine({ rider, entry, ctx }: { rider: PlanRider; entry: PlanEntry; c
           ><ChevronDownIcon size={14} aria-hidden="true" /></Picker>
         )}
         {own && <RemovePeak rider={rider} entry={entry} ctx={ctx} />}
+        </span>
       </div>
       <PeakProblems entry={entry} />
     </div>
@@ -283,8 +295,8 @@ function SquadView({ senior, ctx }: { senior: PlanRider[]; ctx: PlanContext }) {
         {senior.map((rider) => {
           const entries = riderEntries(rider);
           return [
-            <tr key={rider.id} data-testid="form-rider-row" data-rider={rider.id} className="block border-t border-cz-border px-3 py-1 first:border-t-0 md:grid md:grid-cols-2 md:gap-x-4 xl:table-row xl:first:border-t">
-              <td className={`${TD} md:col-span-2`}>
+            <tr key={rider.id} data-testid="form-rider-row" data-rider={rider.id} className="block border-t border-cz-border px-3 py-1 first:border-t-0 lg:grid lg:grid-cols-2 lg:gap-x-4 xl:table-row xl:first:border-t">
+              <td className={`${TD} lg:col-span-2`}>
                 <div className="flex items-center gap-2.5">
                   <Rating value={rider.rating} />
                   <RiderButton rider={rider} rowKey={rider.id} ctx={ctx} />
@@ -355,9 +367,9 @@ function RaceBlock({ block, senior, ctx }: { block: PlanRaceBlock; senior: PlanR
             <div className="flex items-center gap-1.5 xl:gap-3">
               {own ? <FlagIcon size={13} aria-hidden="true" className="shrink-0 text-cz-accent-t" /> : <StarIcon size={13} aria-hidden="true" className="shrink-0 text-cz-accent-t" />}
               <Rating value={rider.rating} />
-              <RiderButton rider={rider} rowKey={rowKey} ctx={ctx} sub={<span className="block font-data text-2xs font-normal tabular-nums text-cz-3 xl:hidden">{form}</span>} />
+              <RiderButton rider={rider} rowKey={rowKey} ctx={ctx} sub={<span className="flex flex-wrap gap-x-2 font-data text-2xs font-normal tabular-nums text-cz-3 xl:hidden">{form}{own && <><PeakWorth entry={entry} className="text-2xs" /><LocksOn entry={entry} ctx={ctx} /></>}</span>} />
               <span className="hidden shrink-0 whitespace-nowrap font-data text-[12.5px] tabular-nums text-cz-3 xl:inline">{form}</span>
-              {own ? <><PeakWorth entry={entry} /><RemovePeak rider={rider} entry={entry} ctx={ctx} /></> : <SuggestionActions rider={rider} entry={entry} ctx={ctx} resetCount={riderEntries(rider).filter((e) => e.kind === "suggestion").length} />}
+              {own ? <><PeakWorth entry={entry} className="hidden shrink-0 text-[13px] xl:inline" /><LocksOn entry={entry} ctx={ctx} className="hidden shrink-0 xl:inline" /><RemovePeak rider={rider} entry={entry} ctx={ctx} /></> : <SuggestionActions rider={rider} entry={entry} ctx={ctx} resetCount={riderEntries(rider).filter((e) => e.kind === "suggestion").length} />}
             </div>
             <PeakProblems entry={entry} />
             {ctx.selectedKey === rowKey && ctx.drawer && <div className="pb-3">{ctx.drawer}</div>}

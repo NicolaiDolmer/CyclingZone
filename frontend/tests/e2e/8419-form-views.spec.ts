@@ -9,13 +9,19 @@ const NAMES = [["Joris S.", "Tielemans"], ["Guillermo", "Fuentes"], ["Jan", "Lew
 type Board = ReturnType<typeof previewPeakBoard>;
 const addDays = (n: number) => new Date(Date.parse(`${PLANNING_PREVIEW_TODAY}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-async function setup(page: Page, { locking = true, lang = "da" } = {}) {
+async function setup(page: Page, { locking = true, lang = "da", planned = false, overMonth = false } = {}) {
   const calls: Array<{ path: string; body: any }> = [];
   const base = previewPeakBoard();
   const window = (raceId: string) => (base.races.find((r) => r.id === raceId) as any).peakWindow;
   // Et løb, hvis formtop er begyndt, og ét længere ude.
   const ahead = base.races.filter((r) => r.date > addDays(4)).sort((a, b) => a.date.localeCompare(b.date));
   const [near, far, rest] = ahead;
+  if (overMonth) {
+    // Den længste dato: et løb fra den sidste dag i måneden til et stykke ind i den næste.
+    const d = new Date(`${PLANNING_PREVIEW_TODAY}T00:00:00Z`);
+    const last = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 2, 0);
+    Object.assign(far, { date: new Date(last).toISOString().slice(0, 10), dateEnd: new Date(last + 6 * 86_400_000).toISOString().slice(0, 10) });
+  }
   const suggest = (raceId: string, i: number) => ({
     id: `s-${i}-${raceId}`, targetRaceId: raceId, targetRaceName: base.races.find((r) => r.id === raceId)!.name, isSuggestion: true, suggestionReason: "suitability",
     windowStart: window(raceId).window_start, windowEnd: window(raceId).window_end, locked: false, status: "pending", value: null, paybackCollisions: [],
@@ -35,6 +41,7 @@ async function setup(page: Page, { locking = true, lang = "da" } = {}) {
     const r = state.riders.find((x) => x.id === riderId)!;
     (r as any).peaks = [...r.peaks.filter((p) => p.targetRaceId !== raceId), { ...suggest(raceId, 99), id: `p-${riderId}-${raceId}`, isSuggestion: false, value: { floor: 6, ceiling: 29, current: null, payback: -14 } }];
   };
+  if (planned) for (const r of state.riders.slice(0, 4)) { (r as any).peaks = []; accept(r.id, near.id); accept(r.id, far.id); }
   await on("**/api/peak-plans**", (route) => json(route, state));
   await on("**/api/peak-plans/**", (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/peak-plans", "");
@@ -212,6 +219,56 @@ test("telefon: hele navnet står på én linje i Løb, og intet rører naboen", 
   expect(small).toEqual([]);
 });
 
+for (const width of [360, 390]) {
+  for (const lang of ["da", "fr"]) {
+    test(`telefon ${width} px på ${lang}: en planlagt formtop rører ikke navn, løb og knapper`, async ({ page }) => {
+      test.skip(!isPhone(), "computeren måles for sig");
+      await page.setViewportSize({ width, height: 844 });
+      const { view, list } = await setup(page, { lang, planned: true });
+      for (const name of lang === "fr" ? ["Effectif", "Courses"] : ["Trup", "Løb"]) {
+        await view.getByRole("button", { name, exact: true }).click();
+        await expect(list.getByTestId("form-worth").locator("visible=true").first()).toContainText("+6");
+        await expect(list.getByTestId("form-locks-on").locator("visible=true").first()).toContainText(lang === "fr" ? /verrouill/i : /^Låser \d/);
+        await noSideScroll(page);
+        const hits = await list.evaluate((el) => [...el.querySelectorAll('[data-testid="form-peak"]')].flatMap((row) => {
+          const range = document.createRange(), seen = (e: Element) => e.getBoundingClientRect().width > 0;
+          const buttons = [...row.querySelectorAll("button, select")].filter(seen).filter((b) => !b.querySelector('[data-testid="form-rider-name"]'));
+          const texts = [...row.querySelectorAll("span")].filter((e) => seen(e) && !e.children.length && e.textContent!.trim() && !e.closest("select"));
+          return texts.flatMap((e) => { range.selectNodeContents(e); return [...range.getClientRects()].flatMap((t) => buttons.filter((b) => !b.contains(e)).map((b) => b.getBoundingClientRect()).filter((b) => t.left < b.right - 1 && b.left < t.right - 1 && t.top < b.bottom - 1 && b.top < t.bottom - 1).map(() => e.textContent)); });
+        }));
+        expect(hits).toEqual([]);
+        // Intet ord deles midt over: hvert navn faar plads til sit laengste ord.
+        expect(await list.evaluate((el) => [...el.querySelectorAll('[data-testid="form-rider-name"]')].filter((n) => [...n.childNodes].some((c) => { const text = c.textContent!; let at = 0; return text.split(" ").some((w) => { const range = document.createRange(); range.setStart(c, at); range.setEnd(c, at + w.length); at += w.length + 1; return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1; }); })).map((n) => n.textContent))).toEqual([]);
+      }
+    });
+  }
+}
+
+for (const lang of ["nl", "fr", "es", "da"]) {
+  test(`telefon 360 px på ${lang}: et forslag over et månedsskifte rører ikke knapperne, og intet ord deles`, async ({ page }) => {
+    test.skip(!isPhone(), "computeren måles for sig");
+    await page.setViewportSize({ width: 360, height: 844 });
+    const { list } = await setup(page, { lang, overMonth: true });
+    await expect(list.getByTestId("form-suggestion").first()).toBeVisible();
+    await noSideScroll(page);
+    const found = await list.evaluate((el) => [...el.querySelectorAll('[data-testid="form-suggestion"]')].flatMap((row) => {
+      const buttons = [...row.querySelectorAll("button, select")].map((b) => b.getBoundingClientRect()).filter((b) => b.width > 0);
+      const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT), range = document.createRange(), bad: string[] = [];
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        if (node.parentElement!.closest("button, select")) continue;
+        for (const word of node.textContent!.matchAll(/\S+/g)) {
+          range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+          const rects = [...range.getClientRects()];
+          if (new Set(rects.map((t) => Math.round(t.top))).size > 1) bad.push(`delt: ${word[0]}`);
+          if (rects.some((t) => buttons.some((b) => t.left < b.right - 1 && b.left < t.right - 1 && t.top < b.bottom - 1 && b.top < t.bottom - 1))) bad.push(`rører: ${word[0]}`);
+        }
+      }
+      return bad;
+    }));
+    expect(found).toEqual([]);
+  });
+}
+
 for (const width of [800, 1024, 1280]) {
   for (const lang of ["fr", "nl"]) {
     test(`ingen vandret rulning ved ${width} px på ${lang} i Trup og Løb`, async ({ page }) => {
@@ -231,8 +288,12 @@ for (const width of [800, 1024, 1280]) {
 test("en side, der har stået åben over midnat, siger stadig til, før formtoppe låser", async ({ page }) => {
   const { calls, list } = await setup(page, { locking: false });
   await page.clock.setFixedTime(new Date(`${addDays(5)}T11:00:00Z`));
-  await list.getByRole("button", { name: "Acceptér alle" }).click();
-  await expect(page.getByRole("dialog")).toContainText("låser med det samme");
+  // Siden kan hente ny dato i samme øjeblik og sluge ét tryk; den må aldrig acceptere uden at spørge.
+  const dialog = page.getByRole("dialog");
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await list.getByRole("button", { name: "Acceptér alle" }).click({ timeout: 2000 });
+    await expect(dialog).toContainText("låser med det samme", { timeout: 2000 });
+  }).toPass();
   expect(calls).toHaveLength(0);
 });
 

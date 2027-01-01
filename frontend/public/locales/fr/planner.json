@@ -119,7 +119,7 @@
     "resetAllDone": "{count} suggestions pour {name} effacées. Choisis une course cible quand tu seras prêt.",
     "lockAsk": {
       "title": "Accepter {count, plural, one {# suggestion} other {les # suggestions}} ?",
-      "body": "{count, plural, one {# d'entre elles se verrouille} other {# d'entre elles se verrouillent}} tout de suite, car le pic a déjà commencé. Tu ne pourras plus {count, plural, one {la modifier ni la retirer} other {les modifier ni les retirer}} ensuite.",
+      "body": "{total, plural, =1 {Elle se verrouille} other {{count, plural, one {# d'entre elles se verrouille} other {# d'entre elles se verrouillent}}}} tout de suite, car le pic a déjà commencé. Tu ne pourras plus {count, plural, one {la modifier ni la retirer} other {les modifier ni les retirer}} ensuite.",
       "cancel": "Annuler"
     }
   },

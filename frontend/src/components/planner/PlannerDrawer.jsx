@@ -325,7 +325,7 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
                   // knap uden forklaring var selve klagen (jonasnielsen_05591 4/8:
                   // "kan ikke fjerne hans ene peak").
                   <button
-                    className="shrink-0 text-3xs text-cz-2 hover:text-cz-1 disabled:opacity-40 pointer-coarse:min-h-11"
+                    className="inline-flex shrink-0 items-center gap-1 text-3xs text-cz-2 hover:text-cz-1 disabled:opacity-40 pointer-coarse:min-h-11"
                     disabled={busy || p.locked}
                     title={p.locked ? t("squad.lockedTooltip", { date: formatOrdinalShort(dateToOrdinal(p.windowStart), months) }) : undefined}
                     onClick={() => onRemovePeak(p.id)}
@@ -354,7 +354,7 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
               )}
               {focus && <div className="text-3xs text-cz-3 mb-2">{t("drawer.rider.focus", { focus: t(`focus.${focus}`, focus) })}</div>}
               {p.isSuggestion ? (
-                <button className="text-3xs border border-cz-accent-t text-cz-accent-t rounded-cz px-2.5 py-1.5 pointer-coarse:min-h-11 hover:bg-cz-subtle disabled:opacity-40" disabled={busy} onClick={() => onAcceptSuggestion(rider.id, p.targetRaceId)}>
+                <button className="inline-flex items-center gap-1 text-3xs border border-cz-accent-t text-cz-accent-t rounded-cz px-2.5 py-1.5 pointer-coarse:min-h-11 hover:bg-cz-subtle disabled:opacity-40" disabled={busy} onClick={() => onAcceptSuggestion(rider.id, p.targetRaceId)}>
                   <CheckIcon size={12} aria-hidden="true" /> {t("assistant.accept")}
                 </button>
               ) : block && (
