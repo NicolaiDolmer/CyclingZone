@@ -2031,7 +2031,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "Qu'est-ce que le planificateur de saison ?",
-      "a": "Le planificateur de saison est l'endroit où tu planifies les pics de forme de tout ton effectif. Tu le trouves sous Forme dans Saison sur la page de planification : une ligne par coureur, avec une liste déroulante où tu choisis la course pour laquelle il a son pic. Sur ordinateur, passe d'Effectif à Saison pour voir le même plan sous forme de courbe, que tu peux faire glisser. La forme se gagne par l'entraînement lors de la préparation, un pic que tu prépares rapporte donc plus qu'un pic laissé au hasard. Chaque coureur peut avoir un pic pour jusqu'à deux courses par saison, et la course cible doit être dans le calendrier de ta division."
+      "a": "Le planificateur de saison est l'endroit où tu planifies les pics de forme de tout ton effectif. Tu le trouves sous Forme dans Saison sur la page de planification : une ligne par coureur, avec une liste déroulante où tu choisis la course pour laquelle il a son pic. Passe d'Effectif à Courses pour voir le même plan course par course. Sur ordinateur, Saison l'affiche sous forme de courbe, que tu peux faire glisser. La forme se gagne par l'entraînement lors de la préparation, un pic que tu prépares rapporte donc plus qu'un pic laissé au hasard. Chaque coureur peut avoir un pic pour jusqu'à deux courses par saison, et la course cible doit être dans le calendrier de ta division."
     },
     "peakWhatItDoes": {
       "q": "À quoi sert un pic ?",

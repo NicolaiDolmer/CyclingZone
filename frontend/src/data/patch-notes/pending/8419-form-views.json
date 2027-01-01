@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "interface",
+      "en": {
+        "title": "Plan form peaks by rider or by race",
+        "body": "Form under Season now opens with your riders at the top, one short row each. Switch to Races to see the same plan race by race, with everyone who peaks there. Your choice is remembered. Accept all now tells you first if any of the peaks would lock immediately."
+      },
+      "da": {
+        "title": "Planlæg formtoppe efter rytter eller efter løb",
+        "body": "Form under Sæson åbner nu med dine ryttere øverst, én kort række til hver. Skift til Løb og se den samme plan løb for løb med alle, der topper dér. Dit valg huskes. Acceptér alle siger nu først til, hvis nogle af formtoppene låser med det samme."
+      },
+      "refs": [8419]
+    }
+  ]
+}

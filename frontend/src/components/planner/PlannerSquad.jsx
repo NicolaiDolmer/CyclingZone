@@ -16,13 +16,13 @@
 // fordoble et par tusinde noder for at skjule den ene halvdel med CSS.
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { riderSuitability } from "../../lib/suitability";
 import { statStyle } from "../../lib/statColor";
 import { Flag } from "../Flag";
 import RiderTypeBadge from "../rider/RiderTypeBadge";
 import { Section, SectionHeader, SectionStack, StarIcon, FlagIcon, AlertTriangleIcon, LockIcon, XIcon, ChevronRightIcon, ChevronDownIcon } from "../ui";
 import { formatOrdinalShort, formatRaceDateLabel, riderFullName, dateToOrdinal, statusMeta } from "./plannerShared";
-import { squadSlots, riderPendingSuggestions, targetableRacesFor, paybackRiskRaceIds, locksImmediatelyRaceIds, riderSeasonLoad, splitPlannerSquads } from "./plannerSquadModel";
+import { squadSlots, riderPendingSuggestions, riderSeasonLoad, splitPlannerSquads } from "./plannerSquadModel";
+import { peakRaceOptions } from "./peakRaceOptions";
 
 // Tabellen bliver til en kort-liste under md. Cellerne beholder deres semantik
 // (<td>), så en skærmlæser stadig læser rækken som en række.
@@ -115,38 +115,10 @@ function PeakSlot({ rider, slot, races, todayOrd, months, paybackDays, busy, dis
   const peak = slot.peak;
   const currentTargetId = peak?.targetRaceId ?? null;
 
-  const options = useMemo(() => {
-    const targetable = targetableRacesFor({ rider, races, todayOrd, currentTargetId });
-    // Hul 2 fra #3093: payback-risikoen skal kunne ses FØR man vælger, pr. løb.
-    // Vinduet kommer færdig-snappet fra boardet (race.peakWindow) — her laves kun
-    // interval-tjekket mod rytterens program (alle entries + øvrige peak-mål).
-    const risky = paybackRiskRaceIds({ rider, races, paybackDays, currentTargetId });
-    // #3094 straks-plaster 1a: advar FØR valget når et mål-løbs vindue allerede
-    // er i gang — det er stadig den ene måde en peak kan blive låst i samme
-    // øjeblik den sættes, selv efter lås-tærsklen flyttede til "vinduet er
-    // begyndt". Payback tjekkes FØRST: et løb kan i teorien ramme begge, og
-    // "låser med det samme" er den mere overraskende af de to.
-    const locksNow = locksImmediatelyRaceIds({ races, todayOrd });
-    return targetable.map((r) => ({
-      id: r.id,
-      // Audit-punkt 1 fra #2905: konsekvensen skal kunne ses FØR man vælger.
-      // Formpoint-spændet er det samme for alle løb (det er motorens konstanter),
-      // så det per-løb differentierende er egnetheden — den scoring findes
-      // allerede klient-side i riderSuitability, samme tal som race-skuffen
-      // rangerer med. Kronologisk rækkefølge (ejer-valg 27/7): en sæsonkalender
-      // læst ud af dato-orden er svær at finde et bestemt løb i.
-      label: t(
-        locksNow.has(r.id) ? "squad.raceOptionLocksNow"
-          : risky.has(r.id) ? "squad.raceOptionPayback"
-            : "squad.raceOption",
-        {
-          date: formatRaceDateLabel(r, months),
-          race: r.name,
-          fit: riderSuitability(rider.abilities, r.demandVector).score,
-        },
-      ),
-    }));
-  }, [rider, races, todayOrd, currentTargetId, months, paybackDays, t]);
+  const options = useMemo(
+    () => peakRaceOptions({ rider, races, todayOrd, currentTargetId, paybackDays, months, t }),
+    [rider, races, todayOrd, currentTargetId, months, paybackDays, t],
+  );
 
   const locked = Boolean(peak?.locked);
   const isSuggestion = Boolean(peak?.isSuggestion);
@@ -386,7 +358,7 @@ export default function PlannerSquad({
 // #5992: ungdomsryttere med en ÆGTE peak fra før trup-scopet. De kan ikke
 // planlægges her (peak-mål er seniorløb), men en peak må aldrig blive usynlig
 // og ufjernelig, så de står i deres egen, tydeligt adskilte gruppe.
-function YouthPeaksSection({ riders, races, months, busy, onRemovePeak }) {
+export function YouthPeaksSection({ riders, races, months, busy, onRemovePeak }) {
   const { t } = useTranslation("planner");
   // Samme datomærkat som seniortabellens dropdown: løbets egen dato, ikke vinduet.
   const raceById = useMemo(() => new Map((races || []).map((r) => [r.id, r])), [races]);

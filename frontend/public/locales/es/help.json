@@ -2031,7 +2031,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "¿Qué es el Planificador de temporada?",
-      "a": "El Planificador de temporada es donde planificas los picos de forma de toda tu plantilla. Lo encuentras como Forma en Temporada en la página de planificación: una fila por ciclista, con un desplegable donde eliges la carrera para la que alcanza su pico. En un ordenador, cambia de Plantilla a Temporada para ver el mismo plan como una curva en la que puedes arrastrar. La forma se gana entrenando en la preparación, así que un pico para el que te preparas rinde más que uno que dejas al azar. Cada ciclista puede alcanzar su pico para hasta dos carreras por temporada, y la carrera objetivo debe estar en el calendario de tu división."
+      "a": "El Planificador de temporada es donde planificas los picos de forma de toda tu plantilla. Lo encuentras como Forma en Temporada en la página de planificación: una fila por ciclista, con un desplegable donde eliges la carrera para la que alcanza su pico. Cambia de Plantilla a Carreras para ver el mismo plan carrera por carrera. En un ordenador, Temporada lo muestra como una curva en la que puedes arrastrar. La forma se gana entrenando en la preparación, así que un pico para el que te preparas rinde más que uno que dejas al azar. Cada ciclista puede alcanzar su pico para hasta dos carreras por temporada, y la carrera objetivo debe estar en el calendario de tu división."
     },
     "peakWhatItDoes": {
       "q": "¿Qué hace un pico?",

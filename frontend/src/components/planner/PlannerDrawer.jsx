@@ -22,7 +22,7 @@ import { formatOrdinalShort, formatRaceDateLabel, riderFullName, dateToOrdinal }
 // Trup-fanen (effekt/dip/vindue/lås) — to formler for samme tal er
 // #3071-fejlklassen.
 import { PeakValue } from "./PlannerSquad";
-import { isPeakTargetOpen, isYouthPlannerRider } from "./plannerSquadModel";
+import { isPeakTargetOpen, isYouthPlannerRider, riderSeasonLoad } from "./plannerSquadModel";
 
 // Evnens navn, som det staar paa rytterprofilen, i stedet for den engelske noegle.
 const abilityName = (t, key) => t(`rider:racePreview.derived.${key}`, { defaultValue: key.replace(/_/g, " ") });
@@ -227,7 +227,7 @@ function AbilityBars({ abilities }) {
   );
 }
 
-function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, onCreatePeak, onRemovePeak, onAccept, onAcceptSuggestion, onDismissSuggestion, busy }) {
+function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDays, onCreatePeak, onRemovePeak, onAccept, onAcceptSuggestion, onDismissSuggestion, busy }) {
   const { t } = useTranslation(["planner", "rider"]);
   // #5321: samme server-beregnede rating som resten af appen — se MasterCanvas
   // for hvorfor den aldrig regnes lokalt af `rider.abilities`.
@@ -251,6 +251,15 @@ function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, on
             {rider.primaryType && <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} size="sm" />}
             {rider.nationality && <Flag code={rider.nationality} className="text-[14px]" />}
           </div>
+          {/* #8419: Form paa planlaegningssiden har alder og loebsdage her i stedet for i listen. */}
+          {load && (
+            <div className="mt-1 font-data text-2xs tabular-nums text-cz-2" title={load.raceDays > 0 ? t("squad.loadTitle", { races: load.races, days: load.raceDays }) : undefined}>
+              {[
+                rider.age != null ? t("squad.age", { age: rider.age }) : null,
+                load.raceDays > 0 ? t("squad.load", { days: load.raceDays }) : null,
+              ].filter(Boolean).join(" · ")}
+            </div>
+          )}
         </div>
         {/* #2447: OVR-badge farvet efter statStyle (samme SSOT som auktioner/rytter-
             profil) i stedet for plain cz-1-tekst uden nogen farve-signal. */}
@@ -378,7 +387,7 @@ function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, on
   );
 }
 
-export default function PlannerDrawer({ mode, race, rider, riders, races, maxPerRider, months, today, paybackDays, onClose, onCreatePeak, onRemovePeak, onAccept, onAcceptSuggestion, onDismissSuggestion, busy, divisionPending }) {
+export default function PlannerDrawer({ mode, race, rider, riders, races, maxPerRider, months, today, paybackDays, onClose, onCreatePeak, onRemovePeak, onAccept, onAcceptSuggestion, onDismissSuggestion, busy, divisionPending, showLoad = false }) {
   const { t } = useTranslation(["planner", "rider"]);
   return (
     <Section className="relative">
@@ -388,7 +397,7 @@ export default function PlannerDrawer({ mode, race, rider, riders, races, maxPer
       {mode === "race" && race && <RaceDrawer race={race} riders={riders} maxPerRider={maxPerRider} today={today} onCreatePeak={onCreatePeak} busy={busy} divisionPending={divisionPending} />}
       {mode === "rider" && rider && (
         <RiderDrawer
-          rider={rider} races={races} maxPerRider={maxPerRider} months={months} today={today} paybackDays={paybackDays}
+          rider={rider} load={showLoad ? riderSeasonLoad({ rider, races }) : null} races={races} maxPerRider={maxPerRider} months={months} today={today} paybackDays={paybackDays}
           onCreatePeak={onCreatePeak} onRemovePeak={onRemovePeak} onAccept={onAccept}
           onAcceptSuggestion={onAcceptSuggestion} onDismissSuggestion={onDismissSuggestion}
           busy={busy}

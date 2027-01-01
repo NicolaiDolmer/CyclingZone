@@ -143,7 +143,7 @@ test("view contract: default export with onOpenRace, the old matrix stays mounte
   // Ingen nye endpoints: data kommer fra matrixen og Formplan-fanens board.
   assert.doesNotMatch(viewSrc, /\bfetch\(|apiFetch|VITE_API_URL/);
   // Formplanens egne komponenter genbruges, ingen kopi.
-  for (const c of ["MasterCanvas", "MobileLanes", "PlannerSquad", "PlannerDrawer", "PlannerAssistantCard", "PlannerStatusLine"]) {
+  for (const c of ["MasterCanvas", "MobileLanes", "PlannerDrawer", "PlannerAssistantCard", "PlannerStatusLine"]) {
     assert.match(viewSrc, new RegExp(`from "\\.\\./planner/${c}\\.jsx"`), c);
   }
 });

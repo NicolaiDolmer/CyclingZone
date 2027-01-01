@@ -23,6 +23,7 @@
   },
   "tabs": {
     "squad": "Plantilla",
+    "race": "Carreras",
     "season": "Temporada"
   },
   "board": {
@@ -93,6 +94,32 @@
     "reasonNoPeak": "El asistente no sugiere otro pico para este ciclista ahora mismo.",
     "noPeakTitle": "No se recomienda otro pico",
     "keepOnePeak": "Mantener un pico"
+  },
+  "formPlan": {
+    "intro": "El asistente sugiere {peaks, plural, one {# pico} other {# picos}} para {riders, plural, one {# ciclista} other {# ciclistas}}",
+    "peakNumber": "Pico {n}",
+    "reset": "Restablecer",
+    "pickRace": "Elige una carrera",
+    "pickRider": "Elige un ciclista",
+    "pickRaceAndRider": "Elige carrera y ciclista",
+    "otherRaces": "Otras carreras",
+    "locksNow": "Se bloquea de inmediato",
+    "dip": "El bajón afecta a {race}",
+    "acceptFor": "Aceptar la sugerencia para {name}: {race}",
+    "resetFor": "Restablecer las sugerencias para {name}",
+    "removeFor": "Quitar el pico de {name}: {race}",
+    "changeRace": "Elige otra carrera para {name}",
+    "pickRiderFor": "Elige un ciclista para {race}",
+    "riderOption": "{name} · encaje {fit}",
+    "riderOptionPayback": "{name} · encaje {fit} · riesgo de bajón",
+    "riderOptionLocksNow": "{name} · encaje {fit} · se bloquea de inmediato",
+    "pickedInstead": "Pico planificado para {name}: {race}. El asistente ha actualizado sus sugerencias.",
+    "resetAllDone": "{count} sugerencias para {name} borradas. Elige una carrera objetivo cuando quieras.",
+    "lockAsk": {
+      "title": "¿Aceptar {count, plural, one {# sugerencia} other {las # sugerencias}}?",
+      "body": "{count, plural, one {# de ellas se bloquea} other {# de ellas se bloquean}} de inmediato, porque el pico ya ha empezado. Después no podrás {count, plural, one {cambiarla ni quitarla} other {cambiarlas ni quitarlas}}.",
+      "cancel": "Cancelar"
+    }
   },
   "filter": {
     "mine": "Mis carreras",
