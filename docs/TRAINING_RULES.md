@@ -1749,6 +1749,9 @@ Ren ydelsesændring: samme afregning, færre databasekald pr. hold. Ingen ny mek
 
 ### 13.7 XP-udvikling: datoreglen og tændingslisten (#6110, PR #8276; bag slukket kontakt)
 
+For det valgfrie løbsdagsudbytte og skift af udviklingspris, se
+[PROGRESSION_RULES om #9322](PROGRESSION_RULES.md#dyrere-evnepoint-mod-toppen-9322-forberedt).
+
 Kontakt `development_xp_model` med startdato `development_xp_from_date`; slukket, intet ændrer sig for spillerne. Modellen og alle beslutninger står i [spec 6/11](superpowers/specs/2026-11-06-6110-xp-udvikling-design.md) og [`PROGRESSION_RULES.md` §11.1](PROGRESSION_RULES.md); tal kun i `balance-internals/6110/` og `private_config` (hard rule 17).
 
 - **Datoreglen (spec §4.3), afløst af G3a 20/11 (spec 2026-11-20 §3, #8520): under XP er der ingen grænse pr. evne pr. dato, og en talfil med `datePlus2` afvises. Tidligere:** under XP stiger en evne højst +1 pr. dato på tværs af datoens ticks og stier (Træn nu, aftenkørslen, løbsdags-aksen). +2 kun for et toptalent på en meget lav evne ved datoens start, uanset alder (ejervalg A 16/11; alderen fjernet med E10 19/11). Grænserne står i talfilen (`datePlus2`); uden dem gælder +1 for alle. XP over grænsen bliver på bjælken og købes de næste datoer.

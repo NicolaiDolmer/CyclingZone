@@ -105,7 +105,7 @@ import {
 } from "../../lib/riderProgression.js";
 import { abilityMeta } from "../../lib/abilityRegistry.js";
 import {
-  abilityXpForTick, buyPoints, developmentXpAbilityDelta, validateDevelopmentXpParams, xpPerDate, xpPriceForNextPoint,
+  abilityXpForTick, buyPoints, developmentXpAbilityDelta, validateDevelopmentXpParams, xpParamsForPotential, xpPerDate, xpPriceForNextPoint,
   xpSessionShare, xpTypeShare, xpDistanceFactor, xpWearOf,
 } from "../../lib/developmentXp.ts";
 
@@ -410,7 +410,10 @@ export function engineRaceDayXp({ profile, role, rider, xp, raceRoleYield = null
     }, xp);
   }
   const lifted = developmentXpRaceFitFloor({ day, program, fit: call.xpRaceDayFit, academyRateMult: intention, rider }, xp);
-  return { xp: lifted ?? day, lifted: lifted != null, program };
+  const earned = lifted ?? day;
+  const factor = xp.raceDayXpMultiplier ?? 1;
+  const scaled = factor === 1 ? earned : Object.fromEntries(Object.entries(earned).map(([ability, value]) => [ability, value * factor]));
+  return { xp: scaled, lifted: lifted != null, program };
 }
 
 /**
@@ -1453,6 +1456,7 @@ export function withXpAging(opts, variant) {
 export function expectedTopRating({ id, abilities, potentiale, age, primary_type, secondary_type, ceiling = null, wear = null }, xp, { endAge = 36, datesPerSeason = 32, raceDays = 32 } = {}) {
   // G3a (spec 2026-11-20 §6.1, #8520): den roterende plan, samme afstandsfaktor som motoren og
   // ingen grænse pr. dato, som developmentXpExpectedTop.expectedCareer.
+  const potentialXp = xpParamsForPotential(xp);
   const rotationLength = (V3_RIDER_TYPE_HARD_PAIRS[primary_type]?.length ?? 0) + 2;
   const rotation = Array.from({ length: rotationLength }, (_, i) => xpProgramShares(
     rotatingProgram(primary_type, secondary_type, i), { primaryType: primary_type, secondaryType: secondary_type, xp }));
@@ -1469,7 +1473,7 @@ export function expectedTopRating({ id, abilities, potentiale, age, primary_type
         const level = Number(state[ability]);
         if (!Number.isFinite(level)) continue;
         const riderXp = MENTAL_ABILITIES.has(ability) ? rates.mental : rates.physical;
-        const out = buyPoints({ level, bar: bars[ability] ?? 0, xp: riderXp * shares[ability] * factor }, xp);
+        const out = buyPoints({ level, bar: bars[ability] ?? 0, xp: riderXp * shares[ability] * factor }, potentialXp);
         bars[ability] = out.bar;
         state[ability] = out.level;
       }

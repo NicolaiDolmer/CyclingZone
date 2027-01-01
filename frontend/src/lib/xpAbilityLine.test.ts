@@ -7,6 +7,12 @@ test("#7947 a bar reads as whole x of y XP with a fill", () => {
   assert.deepEqual(xpLine({ xp: 0, price: 540 }), { xp: 0, price: 540, pct: 0 });
 });
 
+test("#9322 repricing displays the new XP amounts with the same fill", () => {
+  const before = xpLine({ xp: 2, price: 3 });
+  const after = xpLine({ xp: 7, price: 10, fill: 2 / 3 });
+  assert.deepEqual(after, { xp: 7, price: 10, pct: before?.pct });
+});
+
 test("#7947 XP over the price is shown as it is, the fill stops at full", () => {
   assert.deepEqual(xpLine({ xp: 600, price: 540 }), { xp: 600, price: 540, pct: 100 });
 });

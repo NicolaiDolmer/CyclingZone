@@ -90,7 +90,7 @@ export function prognoseAbilityEndpoint({ current, cap, age, peakAge, roleRate, 
   return clamp(cur, 0, 99);
 }
 
-// Under XP: evnerne i den sæson, standardkarrieren topper (samme kilde som skønnet).
+// Under XP: evnerne i den sæson, standardkarrieren med potentialets pris topper.
 // `riderId` seeder sæsonskiftet som i motoren. Uden evner eller alder: evnerne nu.
 // Som før viser prognosen aldrig en evne under dens nu: topper rytteren først efter
 // et sæsonfald, står den faldne evne på sit nu.

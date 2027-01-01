@@ -5,6 +5,7 @@
 // numbers) only when development_xp_model is on for today; without it the field is
 // missing and every surface keeps today's percent line unchanged. Under XP there is
 // no ceiling, so a line never reads "done" (the server also sends capped = {}).
+// When the development price changes, the live bar can carry its display fill separately.
 //
 // Pure view model, no React: the three surfaces (the training page's Development and
 // Today tabs, the rider profile's Training tab) all draw AbilityReceiptRow, so the rows
@@ -28,7 +29,8 @@ export function xpLine(bar: unknown): XpLine | null {
   if (wholePrice <= 0) return null;
   // XP left over by the per-date rule stays on the bar, so xp can pass the price:
   // the text says so honestly, and the fill simply stops at full.
-  const pct = Math.min(100, Math.max(0, Math.floor((wholeXp / wholePrice) * 100)));
+  const fill = typeof bar.fill === "number" && Number.isFinite(bar.fill) ? bar.fill : wholeXp / wholePrice;
+  const pct = Math.min(100, Math.max(0, Math.floor(fill * 100)));
   return { xp: wholeXp, price: wholePrice, pct };
 }
 

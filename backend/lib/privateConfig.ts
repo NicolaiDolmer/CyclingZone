@@ -96,7 +96,7 @@ export const PRIVATE_CONFIG_KEYS = Object.freeze({
     description: "XP-modellens tal (#6110). Læses af developmentXpFlag.ts.",
     private: true,
     parse: (raw: unknown): DevelopmentXpParams => {
-      const params = validateDevelopmentXpParams(raw);
+      const params = validateDevelopmentXpParams(raw, (reason) => { throw new Error(reason); });
       if (!params) throw new Error("opfylder ikke validateDevelopmentXpParams");
       return params;
     },

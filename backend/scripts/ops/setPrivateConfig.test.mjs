@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 import { describeChange, parseArgs, runSetPrivateConfig } from "./setPrivateConfig.mjs";
 import { PRIVATE_CONFIG_KEYS, privateConfigHash } from "../../lib/privateConfig.ts";
+import { XP_TEST_PARAMS } from "../../lib/__fixtures__/developmentXpOffScenarios.js";
 
 const CURVE = {
   rate: 7.25, levelExponent: 2, capExponent: 0.5,
@@ -129,6 +130,17 @@ test("samtidig ændring: opdateringen afvises i stedet for at overskrive", async
   const { log } = capture();
   await assert.rejects(() => runSetPrivateConfig({ supabase: db, key: "development_curve_b_params", value: { ...CURVE, rate: 8 }, log }), /ændret af en anden/);
   assert.equal(db.writes.length, 0);
+});
+
+test("#9322 afviser et prisknæk uden gyldig potentialPrice før databaseadgang", async () => {
+  const price = { ...XP_TEST_PARAMS.price, knee: { level: 23, extraGrowth: 0.6, power: 3 } };
+  const supabase = { from() { assert.fail("talfilen skal afvises før databaseadgang"); } };
+  const { log } = capture();
+  for (const potentialPrice of [undefined, null, { base: 0 }]) {
+    await assert.rejects(runSetPrivateConfig({
+      supabase, log, key: "development_xp_params", value: { ...XP_TEST_PARAMS, price, potentialPrice },
+    }), /price\.knee kræver en gyldig potentialPrice/);
+  }
 });
 
 test("tilbagelæsning der ikke matcher = fejl (ingen falsk bekræftelse)", async () => {

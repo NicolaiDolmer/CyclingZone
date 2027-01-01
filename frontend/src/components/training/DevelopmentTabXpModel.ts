@@ -5,6 +5,7 @@
 // per rider. No React, so `node --test` runs it.
 import { buildMonthView, buildTodayView, paidPoints, xpBySource, type XpReceipt, type XpRiderReceipt, type XpRiderType } from "../../lib/trainingReportXp.ts";
 import { potentialViewOf, potentialViewValue, type PotentialView } from "../../lib/potentialEstimateDisplay.ts";
+import { dayXpByAbility, riderXpBars, xpLine, type XpLine } from "../../lib/xpAbilityLine.ts";
 import { buildXpReportFixture, XP_FIXTURE_LAST_DATE } from "./reportXp/xpReportFixture.ts";
 import { ABILITY_KEYS as ABILITY_KEYS_BASE } from "../../lib/generated/abilityRegistry.js";
 import { riderBestRole as riderBestRoleBase } from "../../lib/riderRating.js";
@@ -57,7 +58,7 @@ export type DevRiderInput = {
  */
 export type DevAbility = { key: string; now: number | null; season: number | null; pct: number | null; line: XpLineView | null; dayXp: number | null };
 /** "x / y XP" in whole numbers; `pct` (0..100) only fills the bar. */
-export type XpLineView = { xp: number; price: number; pct: number };
+export type XpLineView = XpLine;
 /** Which day the per-ability XP is from: today, yesterday or an older date (the newest receipt, as on the Training tab). */
 export type DayXpWhen = { kind: "today" } | { kind: "yesterday" } | { kind: "dated"; date: string };
 /** Ejer 20/11: before the date is settled, a racing rider still shows the XP he has so far today (soFar). "locked" only when nothing is known yet. */
@@ -92,7 +93,7 @@ export type DevSummary = { riders: number; days: number; riderDays: number; xpTo
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 
 /** Share of the way to the next point in whole percent. Never 100: a full bar has paid out. */
-export function barPct(bar: { xp?: number | null; price?: number | null } | null | undefined): number | null {
+function barPct(bar: { xp?: number | null; price?: number | null } | null | undefined): number | null {
   if (!bar || !finite(bar.price) || bar.price <= 0) return null;
   const xp = finite(bar.xp) && bar.xp > 0 ? bar.xp : 0;
   return Math.max(0, Math.min(99, Math.floor((xp / bar.price) * 100)));
@@ -152,32 +153,6 @@ export function seasonRatingChange(
   const ratingNow = riderBestRole(now).rating;
   const ratingStart = riderBestRole(start).rating;
   return finite(ratingNow) && finite(ratingStart) ? ratingNow - ratingStart : null;
-}
-
-// --- XP lines (ejer 20/11, the same as the rider's Training tab in #8488) ----------
-//
-// #8488 adds the shared helpers (lib/xpAbilityLine.ts: xpLine, withXpLines,
-// dayXpByAbility). They are not on main yet, so the same arithmetic lives here;
-// fold these two into the shared helpers once both PRs are merged.
-
-/** One bar as "x / y XP" in whole numbers, or null when it is not a usable { xp, price }. */
-export function xpLineOf(bar: unknown): XpLineView | null {
-  if (!bar || typeof bar !== "object") return null;
-  const { xp, price } = bar as { xp?: unknown; price?: unknown };
-  const x = Number(xp), p = Number(price);
-  if (!Number.isFinite(x) || !Number.isFinite(p) || p <= 0 || x < 0) return null;
-  const wholeXp = Math.round(x), wholePrice = Math.round(p);
-  if (wholePrice <= 0) return null;
-  // XP left over by the per-date rule stays on the bar, so xp can pass the price: the text says so, the fill stops at full.
-  return { xp: wholeXp, price: wholePrice, pct: Math.min(100, Math.max(0, Math.floor((wholeXp / wholePrice) * 100))) };
-}
-
-/** The day's XP per ability from one receipt row's activities (training and races). */
-export function dayXpByAbility(activities: ReadonlyArray<{ xp?: Record<string, unknown> | null }> | null | undefined): Record<string, number> | null {
-  if (!Array.isArray(activities)) return null;
-  const out: Record<string, number> = {};
-  for (const a of activities) for (const [k, v] of Object.entries(a?.xp ?? {})) { const n = Number(v); if (Number.isFinite(n) && n > 0) out[k] = (out[k] ?? 0) + n; }
-  return out;
 }
 
 // --- Rating, 30 days (ejer 20/11) ---------------------------------------------------
@@ -246,11 +221,13 @@ export type BuildInput = {
   todayKey: string;
   /** Season points per rider and ability; null = the season has nothing to count yet. */
   seasonGains: Record<string, Record<string, number> | null | undefined>;
+  /** Current bars from /api/training/me, also used on the rider profile. */
+  xpBar?: unknown;
   /** Preview only: treat today's races as not yet settled. */
   forceUnsettled?: boolean;
 };
 
-export function buildDevelopmentRows({ runs, riders, todayKey, seasonGains, forceUnsettled = false }: BuildInput): DevRow[] {
+export function buildDevelopmentRows({ runs, riders, todayKey, seasonGains, xpBar, forceUnsettled = false }: BuildInput): DevRow[] {
   const todayRun = runs.find(run => run.tick_date === todayKey) ?? null;
   const settled = !forceUnsettled && todayRun?.receipt_status === "complete";
   const todayView = todayRun ? buildTodayView(runs, todayKey) : null;
@@ -300,23 +277,46 @@ export function buildDevelopmentRows({ runs, riders, todayKey, seasonGains, forc
         : { state: "xp", xp, point: view?.pointAbility ?? trainedNowPoint(raw) };
     }
 
-    const bar = bars.get(rider.id) ?? {};
+    // #9322: only a price change gives a bar its own `fill`. The receipt's x / y is then
+    // in the old price, so the current bars take over; without one the receipt is used.
+    const receiptBars = bars.get(rider.id) ?? {};
+    const live = riderXpBars(xpBar, rider.id);
+    const liveBars = live && Object.values(live).some(b => finite((b as { fill?: unknown } | null)?.fill)) ? live : null;
+    const lines = new Map<string, XpLineView | null>();
+    if (liveBars) {
+      // The current bars cover every ability; one with no XP yet is only shown if the receipt had it.
+      for (const [key, value] of Object.entries(liveBars)) {
+        const line = xpLine(value);
+        if (line && (line.xp > 0 || Object.hasOwn(receiptBars, key))) lines.set(key, line);
+      }
+    } else {
+      for (const [key, value] of Object.entries(receiptBars)) {
+        const line = xpLine(value);
+        lines.set(key, line && { ...line, pct: barPct(value) ?? line.pct });
+      }
+    }
     const newestRow = newestRowById.get(rider.id);
     const dayXp = newestRow ? dayXpByAbility(newestRow.activities) : null;
-    const keys = new Set<string>([...Object.keys(bar), ...Object.entries(gains ?? {}).filter(([, n]) => finite(n) && n > 0).map(([k]) => k)]);
+    const keys = new Set<string>([...lines.keys(), ...Object.entries(gains ?? {}).filter(([, n]) => finite(n) && n > 0).map(([k]) => k)]);
     const abilities = [...keys].map((key): DevAbility => ({
       key,
       now: finite(rider.abilities[key]) ? (rider.abilities[key] as number) : null,
       season: gains ? (finite(gains[key]) && gains[key]! > 0 ? gains[key]! : 0) : null,
-      pct: barPct(bar[key]),
-      line: xpLineOf(bar[key]),
+      pct: lines.get(key)?.pct ?? null,
+      line: lines.get(key) ?? null,
       dayXp: dayXp && finite(dayXp[key]) && dayXp[key] > 0 ? Math.round(dayXp[key]) : null,
     })).sort((a, b) => (b.season ?? 0) - (a.season ?? 0) || (b.pct ?? -1) - (a.pct ?? -1) || a.key.localeCompare(b.key))
       .slice(0, MAX_ABILITIES);
 
-    const nextKey = m?.next?.key ?? null;
-    const nextPct = m?.next ? barPct(m.next) : null;
-    const nextLine = m?.next ? xpLineOf(m.next) : null;
+    let next: DevRow["next"] = null;
+    if (liveBars) {
+      for (const [key, line] of lines) {
+        if (line && (!next || line.pct > next.pct)) next = { key, ...line };
+      }
+    } else if (m?.next) {
+      const line = xpLine(m.next);
+      if (line) next = { key: m.next.key, ...line, pct: barPct(m.next) ?? line.pct };
+    }
     return {
       id: rider.id, name: rider.name, firstname: rider.firstname ?? null, lastname: rider.lastname ?? null, nation: rider.nation,
       natural: rider.natural, bestRole: rider.bestRole,
@@ -328,7 +328,7 @@ export function buildDevelopmentRows({ runs, riders, todayKey, seasonGains, forc
       xp30: m?.xp ?? 0,
       xpDays: xpDatesById.get(rider.id)?.size ?? 0,
       xpPerDay: (xpDatesById.get(rider.id)?.size ?? 0) > 0 ? Math.round((m?.xp ?? 0) / xpDatesById.get(rider.id)!.size) : null,
-      next: nextKey && nextPct != null && nextLine ? { key: nextKey, pct: nextPct, xp: nextLine.xp, price: nextLine.price } : null,
+      next,
       abilities,
       dayXpWhen: newestRow ? dayXpWhen : null,
     };

@@ -4,12 +4,13 @@ import assert from "node:assert/strict";
 import { scoutSortValue } from "../../lib/scouting.js";
 import { bandMidValue } from "../../lib/formatProjectedBand.ts";
 import {
-  barPct, buildDevelopmentRows, devSummary, nextSort, previewXpDevelopment, sortDevRows, topOf, topSortValue,
+  buildDevelopmentRows, devSummary, nextSort, previewXpDevelopment, sortDevRows, topOf, topSortValue,
   xpDevelopmentMode, buildDevelopmentFixture, seasonRatingChange, signedText, DEFAULT_SORT, DEV_FIXTURE_TODAY, MAX_ABILITIES, type DevRiderInput,
-  dayKeyMinus, dayXpByAbility, gainsLast30, xpLineOf,
+  dayKeyMinus, gainsLast30,
   DEV_COLUMNS, DEV_COLUMNS_STORAGE_KEY, defaultDevColumns, naturalTypeLine, parseDevColumns, serializeDevColumns, sortAfterColumns, toggleDevColumn,
 } from "./DevelopmentTabXpModel.ts";
 import type { XpReceipt } from "../../lib/trainingReportXp.ts";
+import { dayXpByAbility, withXpLines } from "../../lib/xpAbilityLine.ts";
 import { riderOverallRating as riderOverallRatingJs } from "../../lib/riderRating.js";
 
 const riderOverallRating = riderOverallRatingJs as unknown as (rider: Record<string, unknown>) => number | null;
@@ -45,14 +46,6 @@ const RUNS = [
     { id: "b", xp: { flat: 15 } },
   ]),
 ];
-
-test("barPct: share of the bar in whole percent, never 100", () => {
-  assert.equal(barPct({ xp: 10, price: 40 }), 25);
-  assert.equal(barPct({ xp: 40, price: 40 }), 99);
-  assert.equal(barPct({ xp: -5, price: 40 }), 0);
-  assert.equal(barPct({ xp: 5, price: 0 }), null);
-  assert.equal(barPct(null), null);
-});
 
 test("expected top: the shared estimate when it is there, else the band without false precision", () => {
   const view = topOf({ potentialView: { hidden: false, value: 74, certainty: "fair" } });
@@ -339,12 +332,29 @@ test("rating 30 d: hidden by default, remembered, sortable, and hiding it resets
 
 // --- Ejer 20/11: XP lines as on the Training tab (#8488) -----------------------------
 
-test("xpLineOf: whole numbers, the fill stops at full, unusable bars give nothing", () => {
-  assert.deepEqual(xpLineOf({ xp: 312.4, price: 540 }), { xp: 312, price: 540, pct: 57 });
-  assert.deepEqual(xpLineOf({ xp: 600, price: 540 }), { xp: 600, price: 540, pct: 100 }, "leftover XP is told honestly");
-  assert.equal(xpLineOf({ xp: 5, price: 0 }), null);
-  assert.equal(xpLineOf({ xp: -1, price: 40 }), null);
-  assert.equal(xpLineOf(null), null);
+test("#9322 the current bar matches the rider profile after repricing", () => {
+  const bars = { climbing: { xp: 12345, price: 23456, fill: 0.63 } };
+  const [row] = buildDevelopmentRows({
+    runs: RUNS, riders: [rider("a")], todayKey: "2026-11-19", seasonGains: {},
+    xpBar: { a: bars },
+  });
+  const [profile] = withXpLines([{ ability: "climbing" }], bars);
+  assert.deepEqual(row.abilities[0].line, profile.xpLine);
+  assert.equal(row.abilities[0].pct, 63);
+  assert.deepEqual(row.next, { key: "climbing", xp: 12345, price: 23456, pct: 63 });
+  assert.equal(row.abilities[0].dayXp, 30, "the dated XP still comes from the receipt");
+});
+
+test("#9322 without a price change the tab reads the receipt exactly as before", () => {
+  const input = { runs: RUNS, riders: [rider("a")], todayKey: "2026-11-19", seasonGains: {} };
+  const xpBar = { a: { climbing: { xp: 39.9, price: 40 }, sprint: { xp: 0, price: 40 } } };
+  assert.deepEqual(buildDevelopmentRows({ ...input, xpBar }), buildDevelopmentRows(input));
+});
+
+test("#9322 after a price change an ability without XP does not take up a row", () => {
+  const xpBar = { a: { climbing: { xp: 20, price: 80, fill: 0.25 }, sprint: { xp: 0, price: 80, fill: 0 } } };
+  const [row] = buildDevelopmentRows({ runs: RUNS, riders: [rider("a")], todayKey: "2026-11-19", seasonGains: {}, xpBar });
+  assert.deepEqual(row.abilities.map(a => a.key), ["climbing"]);
 });
 
 test("dayXpByAbility: training and races added per ability", () => {

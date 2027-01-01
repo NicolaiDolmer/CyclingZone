@@ -61,6 +61,7 @@ type Props = {
   estimateFor: (riderId: string) => unknown;
   seasonGains: Record<string, Record<string, number> | null | undefined>;
   racingToday: Record<string, unknown> | null | undefined;
+  xpBar?: unknown;
   /** Alder i sæsonen pr. rytter (samme som den gamle Udvikling-fane, ageForSeason). */
   ageFor?: (riderId: string) => number | null;
   /** #8562: opens the page's one focus choice (FocusPanel) for this rider, as the old tab's button did. */
@@ -70,7 +71,7 @@ type Props = {
   children: ReactNode;
 };
 
-export default function DevelopmentXpSwitch({ runs, roster, estimateFor, seasonGains, racingToday, ageFor, onChangeFocus, focusOff, children }: Props) {
+export default function DevelopmentXpSwitch({ runs, roster, estimateFor, seasonGains, racingToday, xpBar, ageFor, onChangeFocus, focusOff, children }: Props) {
   const isPreview = Boolean(import.meta.env.VITE_PREVIEW_MOCK);
   const preview = previewXpDevelopment(isPreview, typeof window === "undefined" ? "" : window.location.search);
   const [flagOn, setFlagOn] = useState(false);
@@ -82,7 +83,7 @@ export default function DevelopmentXpSwitch({ runs, roster, estimateFor, seasonG
   }, [isPreview]);
   const mode = xpDevelopmentMode({ preview, flagOn, hasXp: hasXpFields(runs as never) });
   if (mode === "off") return <>{children}</>;
-  return <DevelopmentTabXp fixture={mode === "fixture"} runs={runs} roster={roster} estimateFor={estimateFor} seasonGains={seasonGains} racingToday={racingToday} ageFor={ageFor} onChangeFocus={onChangeFocus} focusOff={focusOff} />;
+  return <DevelopmentTabXp fixture={mode === "fixture"} runs={runs} roster={roster} estimateFor={estimateFor} seasonGains={seasonGains} racingToday={racingToday} xpBar={xpBar} ageFor={ageFor} onChangeFocus={onChangeFocus} focusOff={focusOff} />;
 }
 
 const NUM = "font-data tabular-nums";
@@ -94,7 +95,7 @@ const LABEL = "mb-1 font-data text-3xs font-semibold uppercase tracking-[.06em] 
 const RATING_PLATE = `inline-flex min-w-[2.125rem] items-center justify-center rounded-cz border border-cz-border bg-cz-subtle px-1 py-0.5 text-[13px] font-semibold leading-none text-cz-1 ${NUM}`;
 const PHONE_GRID = "grid-cols-[minmax(0,1fr)_2.75rem_3.75rem_5.5rem]";
 
-function DevelopmentTabXp({ fixture, runs, roster, estimateFor, seasonGains, racingToday, ageFor, onChangeFocus, focusOff }: Omit<Props, "children"> & { fixture: boolean }) {
+function DevelopmentTabXp({ fixture, runs, roster, estimateFor, seasonGains, racingToday, xpBar, ageFor, onChangeFocus, focusOff }: Omit<Props, "children"> & { fixture: boolean }) {
   const { t } = useTranslation("training");
   const desktop = useMediaQuery("(min-width: 1024px)");
   const [open, setOpen] = useState<Set<string>>(() => new Set());
@@ -127,8 +128,8 @@ function DevelopmentTabXp({ fixture, runs, roster, estimateFor, seasonGains, rac
       };
     });
     // eslint-disable-next-line react-hooks/purity -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
-    return buildDevelopmentRows({ runs: runs as XpReceipt[], riders, todayKey: copenhagenDayKey(Date.now()), seasonGains });
-  }, [fixture, runs, roster, estimateFor, seasonGains, racingToday, ageFor]);
+    return buildDevelopmentRows({ runs: runs as XpReceipt[], riders, todayKey: copenhagenDayKey(Date.now()), seasonGains, xpBar });
+  }, [fixture, runs, roster, estimateFor, seasonGains, racingToday, xpBar, ageFor]);
 
   if (!rows) return <div className="rounded-cz border border-cz-border bg-cz-card p-5"><SkeletonLines lines={10} /></div>;
   const sorted = sortDevRows(rows, sort);
@@ -303,7 +304,7 @@ function XpToday({ cell }: { cell: XpTodayCell }) {
 function XpOf({ xp, price, size = "text-2xs", className = "" }: { xp: number; price: number; size?: string; className?: string }) {
   const { t } = useTranslation("training");
   return (
-    <span className={`whitespace-nowrap ${size} text-cz-2 ${NUM} ${className}`} title={t("developmentXp.xpTitle", { xp: formatNumber(xp), price: formatNumber(price) })} data-testid="development-xp-of">
+    <span className={`min-w-0 [overflow-wrap:anywhere] ${size} text-cz-2 ${NUM} ${className}`} title={t("developmentXp.xpTitle", { xp: formatNumber(xp), price: formatNumber(price) })} data-testid="development-xp-of">
       {t("developmentXp.xpLine", { xp: formatNumber(xp), price: formatNumber(price) })}
     </span>
   );
@@ -315,7 +316,7 @@ function DayXp({ xp, when }: { xp: number | null; when: DayXpWhen | null }) {
   if (xp == null || !when) return null;
   const vars = { xp: formatNumber(xp), date: when.kind === "dated" ? formatDate(when.date, null, { day: "numeric", month: "numeric" }) : "" };
   const key = when.kind === "today" ? "developmentXp.dayXpToday" : when.kind === "yesterday" ? "developmentXp.dayXpYesterday" : "developmentXp.dayXpDated";
-  return <span className={`whitespace-nowrap text-2xs text-cz-2 ${NUM}`} data-testid="development-xp-day">{t(key, vars)}</span>;
+  return <span className={`[overflow-wrap:anywhere] text-2xs text-cz-2 ${NUM}`} data-testid="development-xp-day">{t(key, vars)}</span>;
 }
 
 /** One ability's way to the next point: the neutral XP bar and "x / y XP". */
@@ -324,7 +325,7 @@ function XpLineCell({ line }: { line: XpLineView }) {
   return (
     <span className="flex items-center gap-1.5" data-testid="development-xp-line">
       <span className="block min-w-[16px] flex-1"><XpBar training={line.pct / 100} race={0} height={4} label={t("developmentXp.xpTitle", { xp: formatNumber(line.xp), price: formatNumber(line.price) })} /></span>
-      <XpOf xp={line.xp} price={line.price} className="flex-none" />
+      <XpOf xp={line.xp} price={line.price} className="text-right" />
     </span>
   );
 }

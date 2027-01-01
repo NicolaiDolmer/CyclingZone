@@ -11,7 +11,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { applyDailyTick, dailyAbilityDelta } from "./dailyTraining.js";
+import { applyDailyTick, dailyAbilityDelta, RACE_PROFILE_ABILITY_MAP } from "./dailyTraining.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { TRAINING_FOCUSES } from "./training.js";
 import { RACE_DAY_FOCUS, raceDayProgram } from "./raceDayYield.js";
@@ -520,6 +520,28 @@ test("#6110 R15b: holdets katalog er det, passet laeses i", () => {
   assert.notEqual(v3.total, old.total, "scenariet: katalogerne giver forskellige bedste pas");
   assert.ok(atBest(xpSum(applyDailyTick(raceArgs({ catalogV3: true }))), v3.total));
   assert.ok(atBest(xpSum(applyDailyTick(raceArgs({ catalogV3: false }))), old.total));
+});
+
+test("#9322 the race XP factor scales the whole day after the floors, for each role and profile", () => {
+  const neutral = validateDevelopmentXpParams({ ...XP_R15B, raceDayXpMultiplier: 1 });
+  const scaled = validateDevelopmentXpParams({ ...XP_R15B, raceDayXpMultiplier: 0.5 });
+  const best = bestHardPass().total;
+  for (const profileType of Object.keys(RACE_PROFILE_ABILITY_MAP)) {
+    for (const role of [...VALID_RACE_ROLES, null]) {
+      const args = raceArgs({ role, profileType });
+      const before = applyDailyTick(args);
+      assert.deepEqual(applyDailyTick({ ...args, developmentXp: neutral }), before);
+      const after = applyDailyTick({ ...args, developmentXp: scaled });
+      assert.ok(xpSum(before) > 0);
+      assert.deepEqual(after.xp, Object.fromEntries(Object.entries(before.xp).map(([ability, xp]) => [ability, xp * 0.5])));
+      if (profileType === R15B_STAGE) {
+        assert.ok(atBest(xpSum(before), best), "the best-session floor binds in this fixture");
+        assert.ok(xpSum(after) < best, "the factor must run after the floor");
+      }
+    }
+  }
+  const training = tickArgs({ ...R15B_RIDER, ...R15B_STAFF, program: { focus: "tempo", intensity: "hard" } });
+  assert.deepEqual(applyDailyTick({ ...training, developmentXp: scaled }), applyDailyTick(training));
 });
 
 test("#6110 R15b: intet loeft ved koer roligt; en ugyldig intention laeses som normal", () => {

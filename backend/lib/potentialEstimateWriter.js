@@ -54,25 +54,28 @@ function parseScoutKey(key) {
 
 /**
  * XP-params, når XP-modellen gælder for datoen: kontakten er on, datoen er på eller
- * efter startdatoen, og params er gyldige. Ellers null, og skønnet bygger på
- * talent_ceiling som i dag. Samme valg pr. dato som motoren (developmentXpFlag.ts),
- * så skønnet og træningen aldrig regner med to modeller på samme dato. Kaster aldrig
- * og logger aldrig tallene.
+ * efter startdatoen, og params er gyldige. Off eller før startdatoen giver null.
+ * Læsefejl og ugyldige opsætninger må ikke ligne en slukket model for en skriver.
  */
+async function readEstimateDevelopmentXp(supabase, now) {
+  if (!(await isDevelopmentXpEnabled(supabase, { strict: true }))) return null;
+  const fromDate = await readDevelopmentXpFromDate(supabase, { strict: true });
+  if (!fromDate) throw new Error("Missing XP start date");
+  if (copenhagenDateString(now) < fromDate) return null;
+  const params = await readDevelopmentXpParams({
+    supabase, strict: true, log: { warn() {} }, now: () => +now,
+  });
+  if (!params) throw new Error("Missing XP parameters");
+  return params;
+}
+
 export async function loadEstimateDevelopmentXp(supabase, { now = new Date(), log = console } = {}) {
   try {
-    if (!(await isDevelopmentXpEnabled(supabase))) return null;
-    const fromDate = await readDevelopmentXpFromDate(supabase, { log });
-    if (!fromDate || copenhagenDateString(now) < fromDate) return null;
-    const params = await readDevelopmentXpParams({ supabase, log });
-    if (!params) {
-      log?.warn?.(`[potential-estimate] ${DEVELOPMENT_XP_FLAG_KEY} is on, but ${DEVELOPMENT_XP_PARAMS_KEY} is missing or invalid - estimates keep talent_ceiling`);
-    }
-    return params;
-  } catch (err) {
-    // best-effort: en fejlet læsning er dagens sande tal (fail-safe off), og skønnet
-    // skrives igen ved næste kig eller søndag. Motoren læser kontakten strengt selv.
-    log?.warn?.(`[potential-estimate] ${DEVELOPMENT_XP_FLAG_KEY} read failed - estimates keep talent_ceiling: ${err?.message ?? err}`);
+    return await readEstimateDevelopmentXp(supabase, now);
+  } catch {
+    // best-effort: en visning falder tilbage til prognosen uden XP. Skriveren bruger
+    // loadEstimateWriteConfig, som alarmerer og lader det gemte skøn stå.
+    log?.warn?.(`[potential-estimate] Cannot resolve ${DEVELOPMENT_XP_FLAG_KEY} or ${DEVELOPMENT_XP_PARAMS_KEY}`);
     return null;
   }
 }
@@ -86,11 +89,19 @@ export async function loadEstimateDevelopmentXp(supabase, { now = new Date(), lo
  * Gælder XP-modellen for datoen, får konfigurationen også `developmentXp` (params),
  * og det sande tal bliver det forventede topniveau. Ellers er svaret som før.
  */
-export async function loadEstimateWriteConfig(supabase, { now = new Date() } = {}) {
+export async function loadEstimateWriteConfig(supabase, { now = new Date(), log = console } = {}) {
   if (!(await isPotentialEstimateWritesEnabled(supabase))) return { enabled: false, reason: "flag_off" };
   const params = await readPrivateConfig(supabase, POTENTIAL_ESTIMATE_PARAMS_KEY);
   if (!params) return { enabled: false, reason: "params_missing" };
-  const developmentXp = await loadEstimateDevelopmentXp(supabase, { now });
+  let developmentXp;
+  try {
+    developmentXp = await readEstimateDevelopmentXp(supabase, now);
+  } catch {
+    const message = `[potential-estimate] Cannot resolve ${DEVELOPMENT_XP_FLAG_KEY} or ${DEVELOPMENT_XP_PARAMS_KEY}; skipping estimate writes`;
+    log.warn?.(message);
+    captureException(new Error(message), { tags: { flow: "potential-estimate", stage: "xp-config" } });
+    return { enabled: false, reason: "xp_config_unavailable" };
+  }
   const config = { enabled: true, params, paramsVersion: privateConfigHash(params) };
   // #8024: kun med kontakten tændt får konfigurationen `boughtKnowledge`. Slukket er
   // objektet præcis som før, og ingen ejerskabshændelser læses.

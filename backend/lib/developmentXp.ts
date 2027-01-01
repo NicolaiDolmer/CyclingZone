@@ -1,4 +1,4 @@
-// XP-modellen (#6110): én fælles prisliste, og potentialet afgør XP pr. dag.
+// XP-modellen (#6110): én fælles udviklingspris, og potentialet afgør XP pr. dag.
 //
 // Spec: docs/superpowers/specs/2026-11-06-6110-xp-udvikling-design.md (§4, §11 trin 1).
 //
@@ -78,11 +78,28 @@ export interface XpCurvePoint {
   value: number;
 }
 
+interface XpPriceKnee {
+  level: number;
+  extraGrowth: number;
+  power: number;
+}
+
+interface XpPrice {
+  base: number;
+  exponent?: number;
+  top?: number;
+  growth?: number;
+  knee?: XpPriceKnee;
+}
+
 export interface DevelopmentXpParams {
   // To former, aldrig begge: `exponent` (+ valgfri `top`, ejervalg 19/11: skalaens top i
   // prisen; højere end skalaen = prisen flader ud helt i toppen) eller `growth` (G3a:
-  // hvert point en fast procent dyrere end det forrige). Ens for alle ryttere.
-  price: { base: number; exponent?: number; top?: number; growth?: number };
+  // hvert point en fast procent dyrere end det forrige). Begge kan have en ekstra
+  // stigning over et knæk. Ens for alle ryttere.
+  price: XpPrice;
+  // Potentialeskøn bruger denne referencepris, når udviklingsprisen har et knæk.
+  potentialPrice?: XpPrice;
   // XP på en hård dato i en signatur-fokusevne. Lineært mellem punkterne, fladt uden for
   // dem. Punkter frem for faste trin, så omregningen til 1-99 kun flytter tal, ikke kode.
   potentialXp: readonly XpCurvePoint[];
@@ -91,6 +108,8 @@ export interface DevelopmentXpParams {
   // Andel af fokus-XP for evner uden for sessionen, på træningsdage og på løbsdage.
   offFocusShare: number;
   raceOffFocusShare: number;
+  // Fælles faktor på løbsdagens XP efter begge gulve. Udeladt = dagens udbytte.
+  raceDayXpMultiplier?: number;
   typeShare: Readonly<Record<XpRoleClass, number>>;
   // Dagsvariationen (§5.2). Udeladt = ingen variation. Nøglen ligger ikke på objektet
   // (developmentXpVariation.ts), så params kan skrives ud uden at afsløre den.
@@ -220,7 +239,7 @@ function validCurve(raw: unknown): XpCurvePoint[] | null {
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const points: XpCurvePoint[] = [];
   for (const p of raw as Array<Record<string, unknown> | null>) {
-    if (!p || !isNum(p.at) || !isNum(p.value)) return null;
+    if (!p || typeof p !== "object" || !onlyKeys(p, ["at", "value"]) || !isNum(p.at) || !isNum(p.value)) return null;
     if (points.length && !(p.at > points[points.length - 1].at)) return null;
     points.push({ at: p.at, value: p.value });
   }
@@ -254,36 +273,86 @@ function validAgeCurve(raw: unknown): XpCurvePoint[] | null {
   return points;
 }
 
+const priceTables = new WeakMap<XpPrice, readonly number[]>();
+
+function basePrice(level: number, { base, growth, exponent, top }: XpPrice): number {
+  if (isNum(growth)) return base * Math.pow(1 + growth, level);
+  return base * Math.pow(1 - level / (top ?? SCALE_TOP), -(exponent as number));
+}
+
+function risingPrices(price: XpPrice, knee: XpPriceKnee): number[] {
+  const prices = [basePrice(knee.level, price)];
+  for (let level = knee.level + 1; level <= MAX_ABILITY; level++) {
+    const baseGrowth = basePrice(level, price) / basePrice(level - 1, price) - 1;
+    const share = (level - knee.level) / (MAX_ABILITY - knee.level);
+    const extraGrowth = knee.extraGrowth * share ** knee.power;
+    prices.push(prices[prices.length - 1] * (1 + baseGrowth + extraGrowth));
+  }
+  return prices;
+}
+
+function validPrice(raw: unknown): XpPrice | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const p = raw as Record<string, unknown>;
+  if (!onlyKeys(p, ["base", "exponent", "top", "growth", "floor", "knee"])) return null;
+  if (!isNum(p.base) || !(p.base > 0) || p.floor !== undefined) return null;
+  if (p.growth !== undefined) {
+    if (!isNum(p.growth) || !(p.growth > 0 && p.growth <= 1)) return null;
+    if (p.exponent !== undefined || p.top !== undefined) return null;
+  } else if (!isNum(p.exponent) || !(p.exponent > 0)) return null;
+  if (p.top !== undefined && (!isNum(p.top) || !(p.top > SCALE_TOP && p.top <= 10 * SCALE_TOP))) return null;
+
+  const base: XpPrice = p.growth !== undefined
+    ? { base: p.base, growth: p.growth }
+    : { base: p.base, exponent: p.exponent as number, ...(p.top !== undefined ? { top: p.top } : {}) };
+  if (p.knee === undefined) return Object.freeze(base);
+  if (!p.knee || typeof p.knee !== "object" || Array.isArray(p.knee)) return null;
+  const k = p.knee as Record<string, unknown>;
+  if (!onlyKeys(k, ["level", "extraGrowth", "power"])) return null;
+  if (!isNum(k.level) || !Number.isInteger(k.level) || k.level < 0 || k.level >= MAX_ABILITY - 1) return null;
+  if (!isNum(k.power) || !(k.power > 1) || !isNum(k.extraGrowth) || !(k.extraGrowth > 0)) return null;
+
+  const knee = Object.freeze({ level: k.level, extraGrowth: k.extraGrowth, power: k.power });
+  const price = Object.freeze({ ...base, knee });
+  const prices = risingPrices(price, knee);
+  let previous = 0;
+  let previousStep = 0;
+  for (let level = 0; level <= MAX_ABILITY; level++) {
+    const value = level < knee.level ? basePrice(level, price) : prices[level - knee.level];
+    const step = value - previous;
+    if (!isNum(value) || !(step > 0) || (level > knee.level && level > 1 && !(step > previousStep))) return null;
+    previous = value;
+    previousStep = step;
+  }
+  priceTables.set(price, prices);
+  return price;
+}
+
 /**
  * Validerer params. Returnerer en frossen kopi, eller null hvis noget mangler eller
  * er ugyldigt, så motoren falder tilbage til den gældende model (fail-safe).
  */
-export function validateDevelopmentXpParams(raw: unknown): DevelopmentXpParams | null {
+export function validateDevelopmentXpParams(raw: unknown, onInvalid?: (reason: string) => void): DevelopmentXpParams | null {
   if (!raw || typeof raw !== "object") return null;
   const p = raw as Record<string, unknown>;
   // Ingen grænse pr. dato under XP (G3a): en talfil med datoreglens grænser (`datePlus2`)
   // er fra før valget og afvises hel, som prisbunden nedenfor, så motoren falder tilbage
   // til dagens model i stedet for at regne en halv model.
-  if (!onlyKeys(p, ["price", "potentialXp", "ageShare", "offFocusShare", "raceOffFocusShare", "typeShare", "variation", "distance", "fatigue", "aging"])) return null;
+  if (!onlyKeys(p, ["price", "potentialPrice", "potentialXp", "ageShare", "offFocusShare", "raceOffFocusShare", "raceDayXpMultiplier", "typeShare", "variation", "distance", "fatigue", "aging"])) return null;
 
-  const price = p.price as Record<string, unknown> | null | undefined;
-  if (!price || typeof price !== "object") return null;
-  // `floor` står med, så en talfil fra før ejervalget 16/11 afvises af reglen nedenfor.
-  if (!onlyKeys(price, ["base", "exponent", "top", "growth", "floor"])) return null;
-  if (!isNum(price.base) || !(price.base > 0)) return null;
-  // Ingen prisbund (ejervalg 16/11): en talfil med en bund er fra før valget og afvises
-  // hel, så motoren falder tilbage til dagens model i stedet for at regne en halv model.
-  if (price.floor !== undefined) return null;
-  // G3a: prisen har præcis én form. `growth` er den faste procent pr. point, over nul og
-  // højst en fordobling, og den står aldrig sammen med kandidat B's eksponent eller top.
-  const growthForm = price.growth !== undefined;
-  if (growthForm) {
-    if (!isNum(price.growth) || !(price.growth > 0 && price.growth <= 1)) return null;
-    if (price.exponent !== undefined || price.top !== undefined) return null;
-  } else if (!isNum(price.exponent) || !(price.exponent > 0)) return null;
-  // Toppen (ejervalg 19/11) er valgfri; sat skal den ligge over skalaens top, så 99 aldrig
-  // bliver dyrere end i dag, og under et loft, så prisen ikke bliver flad.
-  if (price.top !== undefined && (!isNum(price.top) || !(price.top > SCALE_TOP && price.top <= 10 * SCALE_TOP))) return null;
+  const price = validPrice(p.price);
+  const potentialPrice = p.potentialPrice === undefined ? undefined : validPrice(p.potentialPrice);
+  if (price?.knee && !potentialPrice) {
+    onInvalid?.("price.knee kræver en gyldig potentialPrice");
+    return null;
+  }
+  if (!price || potentialPrice === null) return null;
+  const { raceDayXpMultiplier } = p;
+  if (raceDayXpMultiplier !== undefined &&
+      (!isNum(raceDayXpMultiplier) || raceDayXpMultiplier <= 0 || raceDayXpMultiplier > Number.MAX_SAFE_INTEGER)) {
+    onInvalid?.("raceDayXpMultiplier skal være et positivt, endeligt tal højst Number.MAX_SAFE_INTEGER");
+    return null;
+  }
 
   const potentialXp = validCurve(p.potentialXp);
   if (!potentialXp || potentialXp.length < 2) return null;
@@ -329,12 +398,12 @@ export function validateDevelopmentXpParams(raw: unknown): DevelopmentXpParams |
   if (aging === null) return null;
   // Kandidat B er én pakke (dommer-fund F1): prisens top og aldringen følges ad. G3a's
   // pris (`growth`) har ingen top, så dér står aldringen frit.
-  if (!growthForm && (price.top !== undefined) !== (aging !== undefined)) return null;
+  if (price.growth === undefined && (price.top !== undefined) !== (aging !== undefined)) return null;
 
   return Object.freeze({
-    price: Object.freeze(growthForm
-      ? { base: price.base, growth: price.growth as number }
-      : { base: price.base, exponent: price.exponent as number, ...(price.top !== undefined ? { top: price.top as number } : {}) }),
+    price,
+    ...(potentialPrice ? { potentialPrice } : {}),
+    ...(raceDayXpMultiplier !== undefined ? { raceDayXpMultiplier } : {}),
     potentialXp: freezeCurve(potentialXp),
     ageShare: Object.freeze({ physical: freezeCurve(physical), mental: freezeCurve(mental) }),
     offFocusShare: p.offFocusShare,
@@ -351,10 +420,20 @@ export function validateDevelopmentXpParams(raw: unknown): DevelopmentXpParams |
 /** XP for næste point. Afhænger kun af evnens værdi og er endelig helt op til 99. */
 export function xpPriceForNextPoint(level: number, params: DevelopmentXpParams): number {
   const l = Math.min(MAX_ABILITY, Math.max(0, Number(level) || 0));
-  const { base, growth, exponent, top } = params.price;
-  // G3a: hvert point en fast procent dyrere end det forrige.
-  if (isNum(growth)) return base * Math.pow(1 + growth, l);
-  return base * Math.pow(1 - l / (top ?? SCALE_TOP), -(exponent as number));
+  const { price } = params;
+  const { knee } = price;
+  if (!knee || l <= knee.level) return basePrice(l, price);
+  const prices = priceTables.get(price) ?? risingPrices(price, knee);
+  const whole = Math.floor(l);
+  const index = whole - knee.level;
+  const fraction = l - whole;
+  const lower = prices[index];
+  // Sæsonens gradvise aldring kan give brøkdele af en evne i fremskrivningen.
+  return fraction === 0 ? lower : lower * (prices[index + 1] / lower) ** fraction;
+}
+
+export function xpParamsForPotential(params: DevelopmentXpParams): DevelopmentXpParams {
+  return params.potentialPrice ? { ...params, price: params.potentialPrice } : params;
 }
 
 /**

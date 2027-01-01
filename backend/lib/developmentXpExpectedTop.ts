@@ -7,8 +7,8 @@
 // Uden loft findes "det sande loft" ikke længere. Det sande tal er i stedet det
 // niveau, prislisten og rytterens XP pr. dag fører ham til med en standardkarriere
 // fra hans nuværende evner, i hans naturlige rolle:
-//   - prisen og XP pr. dag kommer fra XP-modellen selv (developmentXp.ts), så
-//     tallet ikke kan drifte fra motoren;
+//   - XP pr. dag kommer fra XP-modellen selv (developmentXp.ts). Potentialets
+//     referencepris kan fastholdes, når prisen for udvikling skifter;
 //   - standardkarrieren er assistentens plan for rytterens type på hver dato, uden
 //     træner, facilitet, Træn nu og dagsvariation. Tallet beskriver rytteren, ikke
 //     hans nuværende arbejdsgiver;
@@ -30,7 +30,7 @@
 // fra `params` (privat, hard rule 17) eller fra motorens egne konfigurationer.
 
 import {
-  buyPoints, xpBestTypeRating, xpDistanceFactor, xpPerDate, xpSessionShare, xpTypeShare, xpWearOf, type DevelopmentXpParams,
+  buyPoints, xpBestTypeRating, xpDistanceFactor, xpParamsForPotential, xpPerDate, xpSessionShare, xpTypeShare, xpWearOf, type DevelopmentXpParams,
 } from "./developmentXp.ts";
 import { resolveProgram } from "./dailyTraining.js";
 import { V3_RIDER_TYPE_HARD_PAIRS, applyTrainingCatalog, v3SmartDefaultFocus } from "./trainingCatalogV3.js";
@@ -185,6 +185,7 @@ export function expectedCareer(
   // (spec 2026-11-20 §6.1); datoen tælles inden for sæsonen, som kørslen gør.
   const rotation = standardCareerRotation(primaryType)
     .map((program) => Object.entries(standardCareerShares(primaryType, secondaryType, params, program as CareerProgram)));
+  const buyingParams = xpParamsForPotential(params);
   const bars: Record<string, number> = {};
   let top = ratingNow;
   let topAbilities = { ...state };
@@ -226,7 +227,7 @@ export function expectedCareer(
         const level = state[ability];
         if (!isNum(level)) continue;
         const riderXp = MENTAL_ABILITIES.has(ability) ? mental : physical;
-        const out = buyPoints({ level, bar: bars[ability] ?? 0, xp: riderXp * share * factor }, params);
+        const out = buyPoints({ level, bar: bars[ability] ?? 0, xp: riderXp * share * factor }, buyingParams);
         bars[ability] = out.bar;
         state[ability] = out.level;
       }

@@ -189,7 +189,7 @@ const paceTotal = (pace) => Object.values(pace ?? {}).reduce((s, v) => s + (isNu
 /**
  * Ejer 28/11: startfarten (A) bygger på det SYNLIGE potentiale-skøn, aldrig det skjulte, så
  * prognosen ikke kan afsløre det. Skønnet er rytterens forventede top (samme sande tal som
- * potentialEstimateWriter: expectedTopRating). Her findes det potentiale på motorens skala,
+ * potentialEstimateWriter: expectedTopRating bruger potentialets referencepris). Her findes det potentiale på motorens skala,
  * der giver netop den top, ved halvering: toppen stiger med potentialet. Deterministisk.
  * null uden skøn eller uden evner: så bruges laveste potentiale (aldrig det skjulte).
  *   rider  { id, abilities, seasonAge, primaryType, secondaryType, seasonProgress, gradualAging },

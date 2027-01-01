@@ -349,9 +349,10 @@ export function applyDailyTick({
       program, fit: xpRaceDayFit, academyRateMult,
       rider: { age, potentiale, primaryType, secondaryType, staff, facilityTier, riderLevel, trainingCfg, budgetDivisor },
     }, developmentXp) : null;
+    const raceDayXpMultiplier = program?.focus === XP_RACE_DAY_FOCUS ? developmentXp.raceDayXpMultiplier ?? 1 : 1;
     return { ...developmentXpTick({ abilities, progress, dateUsedGains: xpDateUsedGains, storedBarPayout: xpStoredBarPayout === true, dateStart: xpDateStart,
       rider: { age, potentiale, ...(xpRider ?? {}) }, xpFor: (ability) => (raceFitDay ? raceFitDay[ability] ?? 0 : dayXpFor(ability))
-        * trainNowBonusFactor * xpVariation }, developmentXp),
+        * trainNowBonusFactor * xpVariation * raceDayXpMultiplier }, developmentXp),
     trainingScore, noise, status: noise > 1.05 ? "over" : noise < 0.95 ? "under" : "normal" };
   }
 
