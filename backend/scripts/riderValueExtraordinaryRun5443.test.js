@@ -56,6 +56,7 @@ test("toerkoersel er default og har ingen laase", () => {
 
 test("alle laase skal vaere aabne foer der skrives", () => {
   assert.deepEqual(applyBlockers(OK), [], "den korrekte kombination maa ikke blokeres");
+  assert.deepEqual(applyBlockers({ ...OK, wageModelId: "level1" }), []);
 
   for (const [navn, broken] of [
     ["forkert bekraeftelse", { ...OK, confirm: "koer" }],

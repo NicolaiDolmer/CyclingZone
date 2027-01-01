@@ -113,9 +113,9 @@ update public.app_config set value = '"v6"'::jsonb
 pwsh -File scripts/run-value-event-5443.ps1 -Apply
 ```
 
-**Løngrundlaget skal IKKE flippes** (ejer-beslutning 2: "Løn skal ikke følge
-værdi"). `rider_production_value_model` bliver stående på `'v4'` indtil
-kontraktforlængelserne ved sæsonskiftet er overstået.
+Behold den valgte lønmodel under prisskiftet. Efter #9003 accepterer kørslen
+både `v4` og `level1`. Tænding og tilbagevej for løn følger
+[økonomireglerne §2.1](../ECONOMY_RULES.md#21-løn-efter-bedste-rolle-9003-ejer-31122026).
 
 Nøglerne læses ved hver værdi-kørsel, ikke ved boot: intet deploy, ingen
 genstart. Fra flippet regner **også den førstkommende søndagskørsel** med `v6`
@@ -125,8 +125,8 @@ Wrapperen beder om bekræftelses-sætningen. Scriptet gør så, i rækkefølge:
 
 1. tjekker **alle** låse, før det læser en eneste rytter: bekræftelses-sætning,
    miljø-ack, `rider_valuation_model = 'v6'`, gyldigt markeds-fit i
-   `rider_valuation_v6_market`, `rider_production_value_model = 'v4'`
-   (ejer-beslutning 2 — lønnen venter), og at det **ikke er søndag** (den dag
+   `rider_valuation_v6_market`, lønmodel `v4` eller `level1`,
+   og at det **ikke er søndag** (den dag
    ejer den ordinære kørsel og det samme dato-claim)
 2. skriver **backuppen** af de seks kolonner (`base_value`,
    `current_production_value`, `primary_type`, `secondary_type`, `best_role`,
@@ -156,7 +156,7 @@ select count(*) from public.backup_5443_value_event_20260920;
 
 select key, value from public.app_config
  where key in ('rider_valuation_model', 'rider_production_value_model', 'rider_value_phase_step');
--- forventet: '"v6"', '"v4"', 0
+-- forventet: '"v6"', samme lønmodel som før kørslen, 0
 
 -- Løn-kontrollen: løngrundlaget må ikke have flyttet sig.
 select count(*) as loengrundlag_flyttet
@@ -228,11 +228,10 @@ gennem den almindelige søndagskørsel, ikke gennem dette script.
   og skriver trinnet tilbage. Under `v4`/`v5` røres nøglen ikke. Efter en
   kørsel lørdag regner søndagen derfor trin 1 (75 %) og skriver kun de
   ryttere hvis tal faktisk ændrer sig — ikke alt forfra fra trin 0.
-- Post-verify i Railway: søndagens linje `💰 Søndags-værdier` viser
-  `model v6 · phase step N · production_value changed: …`. Søndagen fryser
-  **ikke** løngrundlaget: den almindelige ugentlige v4-opdatering (evner der
-  har flyttet sig siden sidst) må give et tal over 0. Det er ikke værdiskiftet,
-  og løn-nøglen skal stadig stå på `v4`.
+- Post-verify i Railway: linjen `sunday-value-sweep` viser
+  `price model v6 / wage model … · phase step N · production_value changed: …`. Den ekstraordinære
+  kørsel fryser løngrundlaget. Den efterfølgende, ordinære
+  søndagskørsel opdaterer det med den valgte lønmodel.
 - **Rollback:** nulstil nøglen i samme statement-sæt som model-nøglen, ellers
   arver et senere skifte et gammelt trin (se trin 9).
 

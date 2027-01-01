@@ -1,4 +1,6 @@
 {
+  "version": "7.792",
+  "date": "2027-01-01",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Hurtigt ind igen, når dit login udløber",
         "body": "Udløber dit login, mens du spiller, får du nu login-formularen med det samme, og bagefter kommer du tilbage til den side, du var på. Før kunne siden bede dig om at oprette en ny konto eller et nyt hold."
       },
-      "refs": [8940]
+      "refs": [
+        8940
+      ]
     }
   ]
 }

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { runPhysiologyBackfill, runRiderTypesBackfill, runBaseValueBackfill, deriveForRiderIds } from "./backfillCores.js";
+import { runPhysiologyBackfill, runRiderTypesBackfill, runBaseValueBackfill, deriveForRiderIds, deriveNewRiderRows } from "./backfillCores.js";
 import { STAT_KEYS } from "./fictionalRiderGenerator.js";
 import { ABILITY_KEYS, computeRiderTypes } from "./riderTypes.js";
 import { selectTypesBaseline } from "./riderTypesBaselineSelect.js";
@@ -59,6 +59,21 @@ function makeAbilities(rider_id) {
   ab.climbing = 80; // gør typen ikke-degenereret
   return ab;
 }
+
+test("#9003: salary model read failure stops the value backfill before rider writes", async () => {
+  const stub = makeMockSupabase({ riders: [{ ...makeRider("r1"), is_academy: true, salary: 200 }] });
+  const supabase = { from(table) {
+    if (table !== "app_config") return stub.from(table);
+    return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ error: { message: "fixture outage" } }) }) }) };
+  } };
+  await assert.rejects(runBaseValueBackfill(supabase, { dryRun: false, model: loadValuationModelById("v4") }), /fixture outage/);
+  await assert.rejects(deriveNewRiderRows(supabase, [makeRider("new")], {
+    seasonNumber: 3, now: "2026-06-21T18:00:00Z",
+  }), /rider_production_value_model.*fixture outage/);
+  await assert.rejects(deriveForRiderIds(supabase, ["r1"], { now: "2026-06-21T18:00:00Z" }), /fixture outage/);
+  assert.deepEqual(stub.writes.updates, []);
+  assert.deepEqual(stub.writes.upserts, []);
+});
 
 test("runPhysiologyBackfill (dryRun) beregner profiler+abilities uden writes", async () => {
   const supabase = makeMockSupabase({ riders: [makeRider("r1")] });

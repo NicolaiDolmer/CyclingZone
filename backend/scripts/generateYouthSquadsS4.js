@@ -107,7 +107,7 @@ import {
 } from "../lib/contractSeed.js";
 import {
   loadValuationModel,
-  loadProductionValueModel,
+  loadProductionValueModelStrict,
   loadValuationModelById,
   DEFAULT_VALUATION_MODEL_ID,
 } from "../lib/riderValuationModelSelect.js";
@@ -1290,7 +1290,7 @@ async function main() {
   // Modellerne VÆLGES af app_config præcis som derive'en gør, og det SAMME objekt
   // sendes til både spejlingen og derive (#5443). Fail-safe v4 ligger i loaderen.
   const valuationModel = await loadValuationModel(supabase) ?? loadValuationModelById(DEFAULT_VALUATION_MODEL_ID);
-  const productionValuationModel = await loadProductionValueModel(supabase);
+  const productionValuationModel = await loadProductionValueModelStrict(supabase);
 
   if (args.liftExisting && !args.levelPolicy) throw new Error("--lift-existing requires --level-policy from balance-internals");
   const levelPolicy = args.levelPolicy ? JSON.parse(readFileSync(args.levelPolicy, "utf8")) : null;
