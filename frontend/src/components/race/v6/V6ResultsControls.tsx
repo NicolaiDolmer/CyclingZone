@@ -28,10 +28,12 @@ export interface V6ResultsControlsProps {
 export default function V6ResultsControls({ state, onChange, hasMyTeam, shown, total, counting, nations = [] }: V6ResultsControlsProps) {
   const { t } = useTranslation("results");
   const filtering = counting ?? isFiltering(state);
+  // #9447: fra 32rem står alt på én linje, også med 16 px skrift og lange landenavne. Samme grænse som
+  // V6ResultsControlsSpace (RaceDetailPage), ellers hopper listen, når felterne er hentet.
   return (
     <div className="@container">
-    <div className="relative mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 sm:@max-[41rem]:mb-4" data-results-controls="">
-      <span className="relative inline-flex min-w-0 basis-full items-center sm:max-w-72 sm:flex-1 sm:basis-auto">
+    <div className="relative mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 sm:@min-[32rem]:flex-nowrap sm:@max-[41rem]:mb-4" data-results-controls="">
+      <span className="relative inline-flex min-w-0 basis-full items-center sm:max-w-72 sm:flex-1 sm:basis-auto sm:@min-[32rem]:min-w-56">
         <SearchIcon size={14} aria-hidden="true" className="pointer-events-none absolute start-2.5 text-cz-3" />
         <input
           type="search"
@@ -43,7 +45,7 @@ export default function V6ResultsControls({ state, onChange, hasMyTeam, shown, t
           enterKeyHint="search"
           autoComplete="off"
           spellCheck={false}
-          className={`w-full rounded-cz border border-cz-border bg-cz-card py-2 ps-8 pe-8 text-sm text-cz-1 placeholder:text-cz-3 transition-colors focus:border-cz-3 focus:outline-hidden focus:ring-1 focus:ring-cz-accent [&::-webkit-search-cancel-button]:hidden ${TOUCH}`}
+          className={`w-full rounded-cz border border-cz-border bg-cz-card py-2 ps-8 pe-8 ${state.query ? "" : "sm:@min-[32rem]:pe-2.5"} text-sm text-cz-1 placeholder:text-sm placeholder:text-cz-3 transition-colors focus:border-cz-3 focus:outline-hidden focus:ring-1 focus:ring-cz-accent [&::-webkit-search-cancel-button]:hidden ${TOUCH}`}
         />
         {state.query && (
           <button
@@ -61,7 +63,7 @@ export default function V6ResultsControls({ state, onChange, hasMyTeam, shown, t
           type="button"
           aria-pressed={state.mineOnly}
           onClick={() => onChange({ ...state, mineOnly: !state.mineOnly })}
-          className={`inline-flex items-center rounded-cz border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus:outline-hidden focus:ring-1 focus:ring-cz-accent ${TOUCH} ${
+          className={`inline-flex shrink-0 items-center rounded-cz border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus:outline-hidden focus:ring-1 focus:ring-cz-accent ${TOUCH} ${
             state.mineOnly
               ? "border-cz-accent/30 bg-cz-accent/10 text-cz-accent-t"
               : "border-cz-border bg-cz-card text-cz-2 hover:text-cz-1"
@@ -75,7 +77,7 @@ export default function V6ResultsControls({ state, onChange, hasMyTeam, shown, t
           value={state.nation ?? "all"}
           onChange={(e) => onChange({ ...state, nation: e.target.value })}
           aria-label={t("raceResultsV6.nation")}
-          className={`max-w-56 cursor-pointer rounded-cz border px-3 py-2 text-sm font-medium transition-colors focus:outline-hidden focus:ring-1 focus:ring-cz-accent ${TOUCH} [@media(max-width:640px),(pointer:coarse)]:h-11 ${
+          className={`min-w-0 max-w-56 cursor-pointer rounded-cz border px-3 pointer-coarse:sm:px-1.5 py-2 text-sm font-medium transition-colors focus:outline-hidden focus:ring-1 focus:ring-cz-accent ${TOUCH} [@media(max-width:640px),(pointer:coarse)]:h-11 ${
             (state.nation ?? "all") !== "all" ? "border-cz-accent/30 bg-cz-accent/10 text-cz-accent-t" : "border-cz-border bg-cz-card text-cz-2"
           }`}
         >
@@ -84,7 +86,7 @@ export default function V6ResultsControls({ state, onChange, hasMyTeam, shown, t
         </select>
       )}
       {/* #8501: er der ikke plads på linjen, står tælleren i luften over listen, så den ikke skubber listen ned. */}
-      <span className="ms-auto font-data text-2xs tabular-nums text-cz-3 sm:@max-[41rem]:absolute sm:@max-[41rem]:end-0 sm:@max-[41rem]:top-full sm:@max-[41rem]:leading-4" aria-live="polite">
+      <span className="ms-auto shrink-0 whitespace-nowrap font-data text-2xs tabular-nums text-cz-3 sm:@max-[41rem]:absolute sm:@max-[41rem]:end-0 sm:@max-[41rem]:top-full sm:@max-[41rem]:leading-4" aria-live="polite">
         {filtering ? t("raceResultsV6.matchCount", { shown, total }) : ""}
       </span>
     </div>

@@ -2593,7 +2593,7 @@ function ResultEntityCell({ row, highlightWinner, isMine, t, moments, stageNumbe
 // bryder i stedet for at blive skåret af.
 /** #8501: samme højde som søgefeltet og filtrene, så listen ikke flytter sig, når de er hentet. */
 function V6ResultsControlsSpace() {
-  return <div aria-hidden="true" className="@container"><div className="mb-3 min-h-11 max-sm:min-h-24 sm:pointer-fine:min-h-[38px] sm:@max-[41rem]:mb-4 sm:@max-[33rem]:min-h-24 sm:pointer-fine:@max-[33rem]:min-h-21" /></div>;
+  return <div aria-hidden="true" className="@container"><div className="mb-3 min-h-11 max-sm:min-h-24 sm:pointer-fine:min-h-[38px] sm:@max-[41rem]:mb-4 sm:@max-[32rem]:min-h-24 sm:pointer-fine:@max-[32rem]:min-h-21" /></div>;
 }
 
 // #8501 (ejer 28/12): resultatlistens to former følger listens egen bredde (@container/results), ikke skærmens.

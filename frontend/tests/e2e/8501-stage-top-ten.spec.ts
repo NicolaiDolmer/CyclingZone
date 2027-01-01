@@ -403,6 +403,35 @@ for (const width of [390, 768, 1024, 1265, 1440]) for (const oneDay of [false, t
   });
 }
 
+// #9447: på touch er skriften i felterne 16 px. De skal stadig stå på én linje, også med et langt landenavn på listen.
+for (const lang of ["da", "en", "es", "fr", "nl"] as const) {
+  test(`søgefelterne står på én linje med et langt landenavn (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1265, height: 900 });
+    await openStageResults(page, { mine: [17], mineOut: true, lang });
+    const row = page.locator("[data-results-controls]");
+    await row.locator("select").evaluate((el) => el.append(new Option("Forenede Arabiske Emirater", "zz")));
+    for (const width of [844, 860, 1024, 1265, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const box = await row.evaluate((el) => {
+        const input = el.querySelector("input")!;
+        const style = getComputedStyle(input);
+        const pen = document.createElement("canvas").getContext("2d")!;
+        pen.font = `${getComputedStyle(input, "::placeholder").fontSize} ${style.fontFamily}`;
+        const select = el.querySelector("select")!;
+        const allSpare = () => { const own = getComputedStyle(select); pen.font = `${own.fontWeight} ${own.fontSize} ${own.fontFamily}`; return select.clientWidth - parseFloat(own.paddingLeft) - parseFloat(own.paddingRight) - 26 - pen.measureText(select.options[0].text).width; };
+        const room = input.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2;
+        return { lines: new Set([...el.querySelectorAll("input, button, select")].map((field) => Math.round(field.getBoundingClientRect().top / 8))).size,
+          over: el.querySelector("select")!.getBoundingClientRect().right - el.getBoundingClientRect().right, spare: room - pen.measureText(input.placeholder).width, all: allSpare() };
+      });
+      expect(box.lines, `${width} px`).toBe(1);
+      expect(box.over, `${width} px`).toBeLessThanOrEqual(0.5);
+      expect(box.all, `${width} px: "Alle nationer" er ikke skåret af`).toBeGreaterThanOrEqual(0);
+      if (lang !== "fr" && lang !== "es") expect(box.spare, `${width} px`).toBeGreaterThanOrEqual(0); // de to tekster er længere end feltet ved 844 px
+    }
+    await noOverflow(page);
+  });
+}
+
 // 1265 px er en skærm på 1280 px, hvor browserens rullebjælke tager 15 px; 844 px er en telefon på tværs.
 for (const width of [844, 1024, 1265, 1280, 1366]) for (const oneDay of [false, true]) {
   test(`${oneDay ? "endagsløb" : "etapeløb"} ${width} px: holdet har sin egen kolonne, og andres rækker er én linje`, async ({ page }) => {

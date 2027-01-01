@@ -14,3 +14,5 @@ Skriftstørrelsen blev sat på hvert felt for sig (`text-xs`, `text-[12.5px]` os
 
 ## Læring
 Et krav til alle felter hører til ét fælles sted, ikke på hvert felt. En måling af bredde og højde fandt ikke de to skønhedsfejl i Træning; det gjorde først billederne på 360 px.
+
+- 1/1-2027: 16 px gjorde felterne i løbets resultatliste (`V6ResultsControls`) bredere, så rækken knækkede til to linjer på en iPad, og listen hoppede 52 px. Rettet med én linje fra 32rem i både rækken og dens pladsholder. Lære: mål også rækker med flere felter for linjeskift, ikke kun for sidelæns rul.
