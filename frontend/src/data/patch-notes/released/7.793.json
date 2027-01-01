@@ -1,4 +1,6 @@
 {
+  "version": "7.793",
+  "date": "2027-01-01",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Ikke længere en tom trup, når forbindelsen svigter",
         "body": "Kan Mit Hold eller Økonomi ikke hente dit hold, siger siden det nu, og du kan prøve igen. Før kunne den vise en tom trup eller en saldo på 0 CZ$, selv om der ikke var noget galt med dit hold."
       },
-      "refs": [8940]
+      "refs": [
+        8940
+      ]
     }
   ]
 }
