@@ -303,13 +303,12 @@ features:
     area: race-day
     title_en: Timed task changes
     title_da: Vælg hvornår en rytter skifter opgave
-    state: building
+    state: live
+    flag: choose_when_7417
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 7417
-    verified: 2026-12-31
-    # Fuld note: Slukket. Taktiksiden viser de steder, serveren siger, motoren skifter ved. Ejeren har svaret, at det, der ikke kan ske, ikke skal kunne vælges (31/12). Det er bygget. Mangler: prøve på serveren og tænding. Må tændes alene. Fejlen med to skift samme sted i en nedkørsel er rettet sammen med angreb fra brosten og grus (#7884).
-    decision: ejer-beslutning
-    decide_by: 2026-12-30
+    verified: 2027-01-01
+    note: "On for alle 1/1 (ejer-ja). Kun taktiksiden; motoren og gemte planer er uændrede."
 
   - id: race-team-class-per-stage-9357
     area: race-engine
