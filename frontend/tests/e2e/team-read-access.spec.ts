@@ -1,65 +1,40 @@
-// Uden login svarer databasen kun på holdenes id og navn (database/2026-12-31-team-read-access.sql).
-// Mocken afviser her resten, som databasen gør: opret ny bruger og en udløbet session skal virke alligevel.
+// Holdtabellens adgang følger det, siderne bruger (database/2027-01-01-team-read-access.sql).
+// Mocken afviser her alle læsninger uden login, som databasen gør: en udløbet session skal virke alligevel.
+// At oprettelsen ikke læser nogen tabel, prøves i signup-team-name.spec.ts.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
 
 const GUEST = "Bearer e2e-anon-key";
-const PARAMS = ["select", "limit", "order", "offset"];
 
-async function guestRules(page: Page, takenName = "") {
-  const asked: string[] = [];
+async function guestRules(page: Page) {
   const denied: string[] = [];
-  await page.route("**/rest/v1/**", (route) => {
+  await page.route("**/rest/v1/teams**", (route) => {
     const request = route.request();
-    const url = new URL(request.url());
-    const table = url.pathname.split("/").pop()!;
     if (request.method() === "OPTIONS" || request.headers().authorization !== GUEST) return route.fallback();
-    asked.push(`${table}${url.search}`);
-    const fields = [...(url.searchParams.get("select") ?? "*").split(","), ...[...url.searchParams.keys()].filter((key) => !PARAMS.includes(key))];
-    if (table === "teams" && fields.some((field) => !["id", "name"].includes(field))) {
-      denied.push(`${table}${url.search}`);
-      return json(route, { code: "42501", message: `permission denied for table ${table}` }, 401);
-    }
-    if (table !== "teams") return route.fallback();
-    return json(route, url.searchParams.get("name") === `ilike.${takenName}` ? [{ id: "taken" }] : []);
+    denied.push(request.url());
+    return json(route, { code: "42501", message: "permission denied for table teams" }, 401);
   });
-  return { asked, denied };
+  return denied;
 }
 
-async function signUp(page: Page, teamName: string) {
-  await page.goto("/login?mode=signup");
-  await page.locator("#auth-team-name").fill(teamName);
-  await page.locator("#auth-manager-name").fill("Test Manager");
-  await page.locator("#auth-email").fill("rytter@example.com");
-  await page.locator("#auth-password").fill("hunter2test");
-  await page.getByRole("button", { name: "Opret konto og hold" }).click();
-}
-
-test("opret ny bruger: et ledigt navn går igennem, og et optaget navn bliver afvist", async ({ page }) => {
-  await stabilizePage(page);
-  await installNetworkMocks(page);
-  const { asked, denied } = await guestRules(page, "Optaget Hold");
-  let signups = 0;
-  await page.route("**/auth/v1/signup**", (route) => {
-    if (route.request().method() === "POST") signups += 1;
-    return json(route, { id: "00000000-0000-4000-8000-00000000e2e6", aud: "authenticated", role: "", email: "rytter@example.com", confirmation_sent_at: "2026-12-31T10:00:00.000Z" });
+for (const path of ["/", "/help", "/rules", "/roadmap", "/patch-notes"]) {
+  test(`${path} virker uden login og læser ikke holdtabellen`, async ({ page }) => {
+    await stabilizePage(page);
+    await installNetworkMocks(page);
+    const denied = await guestRules(page);
+    await page.goto(path);
+    await expect(page.getByRole("heading").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(denied).toEqual([]);
   });
-  await signUp(page, "Optaget Hold");
-  await expect(page.getByText(/holdnavn.*(taget|brug|optaget)/i)).toBeVisible();
-  expect(signups).toBe(0);
-  await signUp(page, "Ledigt Hold");
-  await expect(page.getByText("rytter@example.com")).toBeVisible();
-  expect(signups).toBe(1);
-  expect(asked.filter((what) => what.startsWith("teams")).length).toBeGreaterThanOrEqual(2);
-  expect(denied).toEqual([]);
-});
+}
 
 for (const path of ["/team", "/finance", "/riders"]) {
   test(`udløbet session på ${path} sender til login uden en fejlside`, async ({ page }) => {
     await stabilizePage(page);
     await installNetworkMocks(page);
-    const { denied } = await guestRules(page);
+    const denied = await guestRules(page);
     await login(page);
     await page.route("**/auth/v1/token?**", (route) => json(route, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token: Refresh Token Not Found" }, 400));
     await page.evaluate(() => {

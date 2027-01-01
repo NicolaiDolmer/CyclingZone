@@ -1,4 +1,4 @@
-// Hvad der kan laeses fra teams uden login, proevet mod en rigtig Postgres med den rigtige migration.
+// Holdtabellens adgang efter migrationen, proevet mod en rigtig Postgres med den rigtige migration.
 // Alt lever og doer i testens egen database.
 import { test } from "node:test";
 import type { TestContext } from "node:test";
@@ -7,9 +7,8 @@ import { readFileSync } from "node:fs";
 import { openTestDb } from "./testdb/openTestDb.ts";
 
 const read = (name: string) => readFileSync(new URL(`../../database/${name}`, import.meta.url), "utf8");
-const MIGRATION = read("2026-12-31-team-read-access.sql");
+const MIGRATION = read("2027-01-01-team-read-access.sql");
 const COLUMNS: string[] = JSON.parse(read("schema-snapshot.json")).relations.teams.columns;
-const OPEN = ["id", "name"];
 const ME = "00000000-0000-4000-8000-000000000001";
 const MY_TEAM = "00000000-0000-4000-8000-000000000011";
 const DENIED = { code: "42501" };
@@ -47,23 +46,22 @@ async function as(db: Db, role: string, query: string) {
   } finally { await db.exec("ROLLBACK"); }
 }
 
-test("navnetjekket ved oprettelse virker uden login", async (t) => {
-  const db = await freshDb(t);
-  assert.deepEqual(await as(db, "anon", "SELECT id FROM teams WHERE name ILIKE 'e2e racing'"), [{ id: MY_TEAM }]);
-  assert.deepEqual(await as(db, "anon", "SELECT id FROM teams WHERE name ILIKE 'Ledigt navn'"), []);
-});
-
-test("hvert andet felt afvises uden login, ogsaa som filter og sortering", async (t) => {
+test("intet felt kan laeses uden login, heller ikke som filter, sortering eller antal", async (t) => {
   const db = await freshDb(t);
   await assert.rejects(as(db, "anon", "SELECT * FROM teams"), DENIED);
+  await assert.rejects(as(db, "anon", "SELECT count(*) FROM teams"), DENIED);
   await assert.rejects(as(db, "anon", "SELECT row_to_json(x) FROM teams x"), DENIED);
-  const closed = COLUMNS.filter((c) => !OPEN.includes(c));
-  assert.equal(closed.length, COLUMNS.length - 2);
-  for (const column of closed) {
+  assert.ok(COLUMNS.length > 10);
+  for (const column of COLUMNS) {
     await assert.rejects(as(db, "anon", `SELECT "${column}" FROM teams`), DENIED, column);
-    await assert.rejects(as(db, "anon", `SELECT id FROM teams WHERE "${column}" IS NULL`), DENIED, column);
-    await assert.rejects(as(db, "anon", `SELECT id FROM teams ORDER BY "${column}"`), DENIED, column);
+    await assert.rejects(as(db, "anon", `SELECT 1 FROM teams WHERE "${column}" IS NULL`), DENIED, column);
+    await assert.rejects(as(db, "anon", `SELECT 1 FROM teams ORDER BY "${column}"`), DENIED, column);
   }
+});
+
+test("proeven kan fejle: med testens standardadgang svarer databasen", async (t) => {
+  const db = await freshDb(t, { migrated: false });
+  assert.equal((await as(db, "anon", "SELECT id FROM teams")).length, 1);
 });
 
 test("indloggede og serveren er uaendrede, ogsaa hvor en anden tabels regel slaar op i teams", async (t) => {
