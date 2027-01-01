@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
 import { leaveIfSessionLost } from "../lib/lostSession.ts";
 import { readOwnTeam, ERRORS_BEFORE_MESSAGE } from "../lib/ownTeamRead.ts";
-import { rememberAccountOnDevice } from "../lib/knownDevice.ts";
 import TeamUnknown from "./TeamUnknown.tsx";
 import { sharedApiFetch, TAB_SHARE_MS } from "../lib/tabShare.ts"; // #9369
 import { startPresenceHeartbeat, readOnlineCountFromPresence } from "../lib/presenceHeartbeat.ts"; // #6343
@@ -925,7 +924,6 @@ export default function Layout({ viewerId } = {}) {
         if (teamData === undefined) return;
         if (failed) { setTeamUnknown(false); refreshMarketBalance(); } // siden hentes forfra med holdet
         if (teamData) {
-          rememberAccountOnDevice();
           setTeam(teamData);
           setBalance(teamData.balance);
         } else {
@@ -1332,7 +1330,7 @@ export default function Layout({ viewerId } = {}) {
             pb-16 på desktop, 16px sider på mobil. pb-24 på mobil er IKKE spec-drift:
             den clearer den fixede MobileQuickNav-bar. T3-full-bleed-ruter får ingen
             padding/cap — siden ejer selv hero-bleed + indre containere. */}
-        <div className={isFullBleedRoute(location.pathname)
+        <div className={isFullBleedRoute(location.pathname) && !teamUnknown
           ? ""
           : `pt-4 px-4 pb-24 md:pt-7 md:px-8 md:pb-16 mx-auto ${isWideContent ? "max-w-full" : "max-w-6xl"}`}>
           {/* #5435: rating-kontakten — alle sider skifter model samtidig. */}

@@ -17,7 +17,6 @@ import { labelClass, helperClass } from "../components/ui/fieldStyles.js";
 import { getAttributionForBackend } from "../lib/attribution";
 import { markPendingSignup } from "../lib/logEvent";
 import { safeNextPath } from "../lib/safeNextPath.js";
-import { hasAccountOnDevice, rememberAccountOnDevice } from "../lib/knownDevice.ts";
 import { clearSessionExpiredFlash, peekSessionExpiredFlash } from "../lib/sessionExpiry.js";
 import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 
@@ -88,17 +87,16 @@ export default function LoginPage() {
   // som et vilkårligt spark tilbage til login. Læses ÉN gang ved mount (samme
   // engangs-form som authLinkError ovenfor), så et reload ikke genopliver den.
   const [sessionExpired] = useState(() => peekSessionExpiredFlash());
-  const [hasAccount] = useState(() => sessionExpired || hasAccountOnDevice());
   // #672: landing kan deep-linke til signup-mode via ?mode=signup (Opret bruger-CTA).
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   // #2042: cold deep-link-trafik ankommer med ?next= → default til signup-mode
-  // (de har sjældent en konto endnu), så CTA'en matcher intentionen. Har en
-  // spiller brugt enheden før, skal de logge ind, også efter en genindlæsning.
+  // (de har sjældent en konto endnu), så CTA'en matcher intentionen. Er en
+  // session udløbet, har spilleren en konto og skal logge ind.
   const nextPath = safeNextPath(searchParams.get("next"));
   const [mode, setMode] = useState(() => {
     const requested = searchParams.get("mode");
     if (requested === "signup" || requested === "forgot" || requested === "login") return requested;
-    return nextPath && !hasAccount ? "signup" : "login";
+    return nextPath && !sessionExpired ? "signup" : "login";
   });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -166,9 +164,13 @@ export default function LoginPage() {
   // ligger der, spiser sin egen besked, og banneret vises aldrig.
   useEffect(() => {
     if (!sessionExpired) return;
-    rememberAccountOnDevice(); // efter en genindlæsning er flaget væk
     clearSessionExpiredFlash();
-  }, [sessionExpired]);
+    // Flaget er væk efter en genindlæsning, så adressen husker, at det er login.
+    if (searchParams.get("mode") === "login") return;
+    const params = new URLSearchParams(searchParams);
+    params.set("mode", "login");
+    setSearchParams(params, { replace: true });
+  }, [sessionExpired, searchParams, setSearchParams]);
 
   // #2826: tik nedtællingen ned mens en cooldown er aktiv. Intervallet rydder
   // sig selv når der ikke er mere tilbage, så vi ikke holder en timer i live på
@@ -544,7 +546,7 @@ export default function LoginPage() {
             </Link>
           </h1>
           <p className="mt-4 text-sm text-cz-2">{subtitle}</p>
-          {nextPath && !hasAccount && (
+          {nextPath && !sessionExpired && searchParams.get("mode") !== "login" && (
             <div className="mt-5 rounded-cz border border-cz-border bg-cz-subtle px-4 py-3 text-left">
               <p className="text-sm font-semibold text-cz-1">{t("auth:context.title")}</p>
               <p className="mt-1 text-xs text-cz-2">{t("auth:context.body")}</p>

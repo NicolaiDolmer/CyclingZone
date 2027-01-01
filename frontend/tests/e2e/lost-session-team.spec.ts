@@ -30,7 +30,7 @@ test("a team that cannot be read is tried again, and the player is never asked t
     refusals += 1;
     return refused(route);
   });
-  await page.reload();
+  await page.goto("/riders"); // en anden side end forsiden, så siden selv ikke viser fejlen
   await expect.poll(() => refusals).toBeGreaterThan(2);
   await expect(page.getByText(SETUP)).toHaveCount(0);
   await expect(page.getByRole("alert").getByRole("button", { name: "Prøv igen" })).toBeVisible();
@@ -54,7 +54,7 @@ test("a login that is gone sends the player to login at the next page", async ({
   await loseSession(page);
   await goTo(page, "/finance");
   // Et kald fra forsiden kan opdage det først; så peger next på forsiden.
-  await expect(page).toHaveURL(/\/login\?next=%2F(finance|dashboard)$/);
+  await expect(page).toHaveURL(/\/login\?next=%2F(finance|dashboard)&mode=login$/);
   await expect(page.getByText("Din session er udløbet")).toBeVisible();
   // Spilleren har en konto: login, ikke "Opret din managerkonto".
   await expect(page.getByRole("button", { name: "Log ind", exact: true })).toBeVisible();
@@ -64,6 +64,20 @@ test("a login that is gone sends the player to login at the next page", async ({
   await page.reload();
   await expect(page.getByRole("button", { name: "Log ind", exact: true })).toBeVisible();
   await expect(page.locator("#auth-team-name")).toHaveCount(0);
+});
+
+test("the message has room around it on a page without its own padding", async ({ page }) => {
+  await login(page);
+  await page.route("**/rest/v1/teams**", (route) => (ownTeam(route) ? refused(route) : route.fallback()));
+  await page.goto("/teams/00000000-0000-4000-8000-000000000001");
+  const card = page.getByRole("alert").filter({ hasText: "Kan ikke nå serveren lige nu" });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  const room = await card.evaluate((element) => {
+    const main = element.closest("main")!.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return Math.min(box.left - main.left, main.right - box.right, box.top - main.top);
+  });
+  expect(room).toBeGreaterThanOrEqual(14);
 });
 
 test("a visitor who has never played here still gets the sign-up form", async ({ page }) => {
