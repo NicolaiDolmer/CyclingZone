@@ -24,7 +24,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## race-day
 
-**live:** New Race Centre with your live race first (`race-centre-v2`) 2026-12-27
+**live:** New Race Centre with your live race first (`race-centre-v2`) 2026-12-27 · Timed task changes (`tactics-choose-when-7417`) 2027-01-01
 
 **arkiv:** `auto-entry-generator` · `race-day-development` · `race-day-engine` · `race-detail-page` · `race-page-tabs-v2` · `race-page-v6` · `race-replay` · `rider-why-button` · `role-scope-choice` · `spoiler-shield` · `stage-page-v2` · `stage-plan-v1` · `stage-scheduler` · `tactics-ready` · `race-breakaway-outlook`
 
@@ -32,7 +32,6 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |-|-|-|-|-|-|-|
 |Attacks in the race film (`race-film-attack-story-8045`)|building|-|[doc](superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md)|#8045|2026-12-23|-|
 |Race film on group time (`race-film-own-time-6350`)|building|-|[doc](superpowers/specs/2026-12-23-6350-gruppens-eget-tidspunkt-design.md)|#6350|2026-12-23|-|
-|Timed task changes (`tactics-choose-when-7417`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7417|2026-12-31|-|
 
 ## market
 
