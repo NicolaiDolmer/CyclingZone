@@ -23,6 +23,7 @@
   },
   "tabs": {
     "squad": "Squad",
+    "race": "Races",
     "season": "Season"
   },
   "board": {
@@ -93,6 +94,34 @@
     "reasonNoPeak": "The assistant isn't suggesting another peak for this rider right now.",
     "noPeakTitle": "No further peak recommended",
     "keepOnePeak": "Keep one peak"
+  },
+  "formPlan": {
+    "intro": "The assistant suggests {peaks, plural, one {# peak} other {# peaks}} for {riders, plural, one {# rider} other {# riders}}",
+    "peakNumber": "Peak {n}",
+    "reset": "Reset",
+    "fit": "Fit {fit}",
+    "resetMany": "{count, plural, =2 {Reset both} other {Reset all #}}",
+    "pickRace": "Pick a race",
+    "pickRider": "Pick a rider",
+    "pickRaceAndRider": "Pick a race and a rider",
+    "otherRaces": "Other races",
+    "locksNow": "Locks immediately",
+    "dip": "The dip hits {race}",
+    "acceptFor": "Accept the suggestion for {name}: {race}",
+    "resetFor": "Reset the suggestions for {name}",
+    "removeFor": "Remove the peak for {name}: {race}",
+    "changeRace": "Pick another race for {name}",
+    "pickRiderFor": "Pick a rider for {race}",
+    "riderOption": "{name} · fit {fit}",
+    "riderOptionPayback": "{name} · fit {fit} · form dip risk",
+    "riderOptionLocksNow": "{name} · fit {fit} · locks immediately",
+    "pickedInstead": "Peak planned for {name}: {race}. The assistant has updated its suggestions.",
+    "resetAllDone": "{count} suggestions for {name} cleared. Pick a target race whenever you're ready.",
+    "lockAsk": {
+      "title": "Accept {count, plural, one {# suggestion} other {all # suggestions}}?",
+      "body": "{total, plural, =1 {It locks} other {{count, plural, one {# of them locks} other {# of them lock}}}} immediately, because the peak has already started. You cannot change or remove {count, plural, one {it} other {them}} afterwards.",
+      "cancel": "Cancel"
+    }
   },
   "filter": {
     "mine": "My races",

@@ -23,6 +23,7 @@
   },
   "tabs": {
     "squad": "Trup",
+    "race": "Løb",
     "season": "Sæson"
   },
   "board": {
@@ -93,6 +94,34 @@
     "reasonNoPeak": "Assistenten foreslår ikke en formtop til denne rytter lige nu.",
     "noPeakTitle": "Ingen yderligere formtop anbefalet",
     "keepOnePeak": "Behold én formtop"
+  },
+  "formPlan": {
+    "intro": "Assistenten foreslår {peaks, plural, one {# formtop} other {# formtoppe}} til {riders, plural, one {# rytter} other {# ryttere}}",
+    "peakNumber": "Formtop {n}",
+    "reset": "Nulstil",
+    "fit": "Match {fit}",
+    "resetMany": "{count, plural, =2 {Nulstil begge} other {Nulstil alle #}}",
+    "pickRace": "Vælg løb",
+    "pickRider": "Vælg rytter",
+    "pickRaceAndRider": "Vælg løb og rytter",
+    "otherRaces": "Andre løb",
+    "locksNow": "Låser med det samme",
+    "dip": "Dykket rammer {race}",
+    "acceptFor": "Acceptér forslaget til {name}: {race}",
+    "resetFor": "Nulstil forslagene til {name}",
+    "removeFor": "Fjern formtoppen for {name}: {race}",
+    "changeRace": "Vælg et andet løb til {name}",
+    "pickRiderFor": "Vælg rytter til {race}",
+    "riderOption": "{name} · match {fit}",
+    "riderOptionPayback": "{name} · match {fit} · risiko for formhul",
+    "riderOptionLocksNow": "{name} · match {fit} · låser med det samme",
+    "pickedInstead": "Formtop planlagt for {name}: {race}. Assistenten har opdateret sine forslag.",
+    "resetAllDone": "{count} forslag til {name} er fjernet. Vælg et mål-løb, når du er klar.",
+    "lockAsk": {
+      "title": "Vil du acceptere {count, plural, one {# forslag} other {alle # forslag}}?",
+      "body": "{total, plural, =1 {Den låser} other {{count, plural, one {# af dem låser} other {# af dem låser}}}} med det samme, fordi formtoppen allerede er begyndt. Du kan ikke ændre eller fjerne {count, plural, one {den} other {dem}} bagefter.",
+      "cancel": "Fortryd"
+    }
   },
   "filter": {
     "mine": "Mine løb",

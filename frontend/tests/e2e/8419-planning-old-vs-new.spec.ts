@@ -314,8 +314,9 @@ test("Form viser målene først og kurven under Sæson, og valget overlever en g
   await open(page, "/planning/workbench?mode=season");
   await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
   const lens = page.getByTestId("season-form-lens");
-  const squad = lens.getByRole("button", { name: "Trup", exact: true });
-  const season = lens.getByRole("button", { name: "Sæson", exact: true });
+  const view = page.getByTestId("season-matrix-view");
+  const squad = view.getByRole("button", { name: "Trup", exact: true });
+  const season = view.getByRole("button", { name: "Sæson", exact: true });
   const mine = lens.getByRole("button", { name: "Mine løb", exact: true });
   const curve = lens.locator("svg, button").filter({ hasText: "Tour de Preview" }).locator("visible=true").first();
   await expect(squad).toHaveAttribute("aria-pressed", "true");
@@ -325,8 +326,6 @@ test("Form viser målene først og kurven under Sæson, og valget overlever en g
   await season.click();
   await expect(lens.getByTestId("season-form-list")).toHaveCount(0);
   await expect(curve).toBeVisible();
-  const [a, b] = [(await season.boundingBox())!, (await mine.boundingBox())!];
-  expect(Math.abs(a.y - b.y)).toBeLessThan(4); // samme linje, også på telefon
   await noSidewaysScroll(page);
   await page.reload();
   await expect(season).toHaveAttribute("aria-pressed", "true");
@@ -390,8 +389,8 @@ test("Et sæsonskift i Form beholder løbsvalg og rytter, og et forsinket svar l
   releaseSlow();
   await expect.poll(() => slowDone).toBe(true);
   await expect(lens.getByRole("button", { name: "Alle løb", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await lens.getByRole("button", { name: "Trup", exact: true }).click();
-  await expect(lens.getByTestId("season-form-list")).toContainText(`${board.riders.length} ryttere`, { ignoreCase: true });
+  await view.getByRole("button", { name: "Trup", exact: true }).click();
+  await expect(lens.getByTestId("form-rider-row")).toHaveCount(board.riders.length);
 });
 
 test("Form: en kommende sæson i Trup viser vej til ruterne under Sæson", async ({ page }) => {
@@ -405,7 +404,7 @@ test("Form: en kommende sæson i Trup viser vej til ruterne under Sæson", async
   const lens = page.getByTestId("season-form-lens");
   await expect(lens).toContainText("Din division i sæson 2 afgøres ved sæsonskiftet");
   await expect(lens).toContainText("Under Sæson kan du se ruterne i alle divisioner.");
-  await lens.getByRole("button", { name: "Sæson", exact: true }).click();
+  await page.getByTestId("season-matrix-view").getByRole("button", { name: "Sæson", exact: true }).click();
   await expect(lens).toContainText("Vælg en anden division ovenfor");
   await expect(lens.getByRole("combobox")).toBeVisible();
 });

@@ -23,6 +23,7 @@
   },
   "tabs": {
     "squad": "Effectif",
+    "race": "Courses",
     "season": "Saison"
   },
   "board": {
@@ -93,6 +94,34 @@
     "reasonNoPeak": "L'assistant ne suggère pas d'autre pic pour ce coureur pour l'instant.",
     "noPeakTitle": "Aucun autre pic recommandé",
     "keepOnePeak": "Garder un pic"
+  },
+  "formPlan": {
+    "intro": "L'assistant suggère {peaks, plural, one {# pic} other {# pics}} pour {riders, plural, one {# coureur} other {# coureurs}}",
+    "peakNumber": "Pic {n}",
+    "reset": "Effacer",
+    "fit": "Adéquation {fit}",
+    "resetMany": "{count, plural, =2 {Effacer les deux} other {Effacer les #}}",
+    "pickRace": "Choisis une course",
+    "pickRider": "Choisis un coureur",
+    "pickRaceAndRider": "Choisis une course et un coureur",
+    "otherRaces": "Autres courses",
+    "locksNow": "Se verrouille tout de suite",
+    "dip": "Le creux touche {race}",
+    "acceptFor": "Accepter la suggestion pour {name} : {race}",
+    "resetFor": "Effacer les suggestions pour {name}",
+    "removeFor": "Retirer le pic de {name} : {race}",
+    "changeRace": "Choisis une autre course pour {name}",
+    "pickRiderFor": "Choisis un coureur pour {race}",
+    "riderOption": "{name} · adéquation {fit}",
+    "riderOptionPayback": "{name} · adéquation {fit} · risque de contrecoup",
+    "riderOptionLocksNow": "{name} · adéquation {fit} · se verrouille tout de suite",
+    "pickedInstead": "Pic planifié pour {name} : {race}. L'assistant a mis à jour ses suggestions.",
+    "resetAllDone": "{count} suggestions pour {name} effacées. Choisis une course cible quand tu seras prêt.",
+    "lockAsk": {
+      "title": "Accepter {count, plural, one {# suggestion} other {les # suggestions}} ?",
+      "body": "{total, plural, =1 {Elle se verrouille} other {{count, plural, one {# d'entre elles se verrouille} other {# d'entre elles se verrouillent}}}} tout de suite, car le pic a déjà commencé. Tu ne pourras plus {count, plural, one {la modifier ni la retirer} other {les modifier ni les retirer}} ensuite.",
+      "cancel": "Annuler"
+    }
   },
   "filter": {
     "mine": "Mes courses",

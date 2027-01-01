@@ -73,17 +73,21 @@ test("stregen ved i dag går aldrig hen over et løbsnavn", async ({ page }) => 
   expect(new Set(alphas)).toEqual(new Set([255]));
 });
 
-test("tidslinjen bliver stående i alle fire visninger, og et løb åbner i Uge", async ({ page }) => {
+test("tidslinjen bliver stående i Udtagelser, Rutematch og Belastning, men ikke i Form, og et løb åbner i Uge", async ({ page }) => {
   await open(page);
   const line = page.getByTestId("season-timeline");
   const top = async () => Math.round((await line.boundingBox())!.y + await page.evaluate(() => window.scrollY));
   await expect(line).toBeVisible();
   const before = await top();
-  for (const name of ["Rutematch", "Form", "Belastning", "Udtagelser"]) {
+  for (const name of ["Rutematch", "Belastning", "Udtagelser"]) {
     await page.getByTestId("season-matrix-view").getByRole("button", { name, exact: true }).click();
     await expect(line).toBeVisible();
     expect(await top()).toBe(before);
   }
+  const lens = (name: string) => page.getByTestId("season-matrix-view").getByRole("button", { name, exact: true });
+  await lens("Form").click();
+  await expect(line).toHaveCount(0);
+  await lens("Udtagelser").click();
   await line.getByRole("button").first().click();
   await expect(page).toHaveURL(/race=/);
 });

@@ -23,6 +23,7 @@
   },
   "tabs": {
     "squad": "Selectie",
+    "race": "Koersen",
     "season": "Seizoen"
   },
   "board": {
@@ -93,6 +94,34 @@
     "reasonNoPeak": "De assistent stelt op dit moment geen volgende piek voor deze renner voor.",
     "noPeakTitle": "Geen verdere piek aanbevolen",
     "keepOnePeak": "Houd één piek"
+  },
+  "formPlan": {
+    "intro": "De assistent stelt {peaks, plural, one {# piek} other {# pieken}} voor bij {riders, plural, one {# renner} other {# renners}}",
+    "peakNumber": "Piek {n}",
+    "reset": "Leegmaken",
+    "fit": "Match {fit}",
+    "resetMany": "{count, plural, =2 {Beide leegmaken} other {Alle # leegmaken}}",
+    "pickRace": "Kies een koers",
+    "pickRider": "Kies een renner",
+    "pickRaceAndRider": "Kies een koers en een renner",
+    "otherRaces": "Andere koersen",
+    "locksNow": "Wordt direct vergrendeld",
+    "dip": "De dip raakt {race}",
+    "acceptFor": "Accepteer de suggestie voor {name}: {race}",
+    "resetFor": "Leegmaken: suggesties voor {name}",
+    "removeFor": "Verwijder de piek van {name}: {race}",
+    "changeRace": "Kies een andere koers voor {name}",
+    "pickRiderFor": "Kies een renner voor {race}",
+    "riderOption": "{name} · match {fit}",
+    "riderOptionPayback": "{name} · match {fit} · kans op terugval",
+    "riderOptionLocksNow": "{name} · match {fit} · wordt direct vergrendeld",
+    "pickedInstead": "Piek gepland voor {name}: {race}. De assistent heeft zijn suggesties bijgewerkt.",
+    "resetAllDone": "{count} suggesties voor {name} gewist. Kies een doelkoers wanneer je er klaar voor bent.",
+    "lockAsk": {
+      "title": "{count, plural, one {# suggestie} other {Alle # suggesties}} accepteren?",
+      "body": "{total, plural, =1 {Die wordt} other {{count, plural, one {# daarvan wordt} other {# daarvan worden}}}} direct vergrendeld, omdat de piek al is begonnen. Je kunt {count, plural, one {die} other {ze}} daarna niet meer wijzigen of verwijderen.",
+      "cancel": "Annuleren"
+    }
   },
   "filter": {
     "mine": "Mijn koersen",

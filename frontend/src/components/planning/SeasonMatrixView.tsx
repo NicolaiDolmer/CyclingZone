@@ -27,6 +27,8 @@ import {
   plannerDivisions as plannerDivisionsBase,
   defaultPlannerDivision as defaultPlannerDivisionBase,
   plannerBoardRaces as plannerBoardRacesBase,
+  dateToOrdinal as dateToOrdinalBase,
+  riderFullName as riderFullNameBase,
   nextPlannableSeason as nextPlannableSeasonBase,
 } from "../planner/plannerShared.js";
 import {
@@ -37,7 +39,6 @@ import {
 import MasterCanvasBase from "../planner/MasterCanvas.jsx";
 import MobileLanesBase from "../planner/MobileLanes.jsx";
 import PlannerDrawerBase from "../planner/PlannerDrawer.jsx";
-import PlannerSquadBase from "../planner/PlannerSquad.jsx";
 import PlannerStatusLineBase from "../planner/PlannerStatusLine.jsx";
 import PlannerAssistantCardBase from "../planner/PlannerAssistantCard.jsx";
 import NextSeasonNudge, { type NudgeSeason } from "../planner/NextSeasonNudge.tsx";
@@ -65,6 +66,9 @@ import {
   type SeasonLens,
   seasonMenu,
 } from "./seasonMatrixLenses.ts";
+import FormPlanViews from "./FormPlanViews.tsx";
+import AcceptAllDialog from "./AcceptAllDialog.tsx";
+import { FORM_VIEWS, isFormView, readStoredFormView, storeFormView, suggestionsLockingNow, type FormView } from "./formPlanModel.ts";
 import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts"; // #9435
 
 // De delte komponenter er .jsx og faar deres prop-typer udledt af default-vaerdier; samme greb som
@@ -77,7 +81,6 @@ const I18nReadyGate = I18nReadyGateBase as AnyComponent;
 const MasterCanvas = MasterCanvasBase as AnyComponent;
 const MobileLanes = MobileLanesBase as AnyComponent;
 const PlannerDrawer = PlannerDrawerBase as AnyComponent;
-const PlannerSquad = PlannerSquadBase as AnyComponent;
 const PlannerStatusLine = PlannerStatusLineBase as AnyComponent;
 const PlannerAssistantCard = PlannerAssistantCardBase as AnyComponent;
 const Segmented = ui.Segmented as AnyComponent;
@@ -99,7 +102,9 @@ const plannerDivisions = plannerDivisionsBase as (races: unknown[]) => number[];
 const defaultPlannerDivision = defaultPlannerDivisionBase as (races: unknown[], opts: Record<string, unknown>) => number | null;
 const plannerBoardRaces = plannerBoardRacesBase as (races: unknown[], opts: { division: number | null }) => unknown[];
 const nextPlannableSeason = nextPlannableSeasonBase as (seasons: unknown, viewing: number | null) => NudgeSeason | null;
-const plannerStatusSummary = plannerStatusSummaryBase as (args: Record<string, unknown>) => unknown;
+const riderFullName = riderFullNameBase as (rider: unknown) => string;
+const dateToOrdinal = dateToOrdinalBase as (date: unknown) => number | null;
+const plannerStatusSummary = plannerStatusSummaryBase as (args: Record<string, unknown>) => { peaksPlanned: number; needsAction: number; daysToNextLeadup: number | null };
 const pendingSuggestionPairs = pendingSuggestionPairsBase as (riders: unknown[]) => Array<{ riderId: string; raceId: string }>;
 const ridersWithSuggestions = ridersWithSuggestionsBase as (riders: unknown[]) => number;
 
@@ -164,7 +169,7 @@ export default function SeasonMatrixView({
 }) {
   const { t } = useTranslation(["races", "planner", "common"]);
   const { t: tRider, i18n } = useTranslation("rider");
-  const { t: tPlanner } = useTranslation("planner");
+  const { t: tPlanner, ready: plannerReady } = useTranslation("planner");
   const injuryNote = (riderId: string) => {
     const fitAgain = injuryFitAgainDate(riderDetails?.get(riderId)?.injuredUntil);
     return fitAgain ? tRider("condition.fitAgain", { date: formatShortDate(fitAgain, i18n.language, false) }) : null;
@@ -195,15 +200,21 @@ export default function SeasonMatrixView({
   const activeNumber = activeSeasonNumber(seasons);
   const current = viewedSeason(seasonChoice, seasons);
   const menu = useMemo(() => seasonMenu(seasons, activeNumber, current), [seasons, activeNumber, current]);
-  // Form: Trup (maalene) foerst, Saeson (kurven) ved siden af (ejer 24/12). I adressen, saa en genindlaesning og et
-  // skift af saeson bliver, hvor spilleren var, som paa den gamle Formplan.
-  const formView: FormView = params.get("form") === "season" ? "season" : "squad";
-  const setFormView = (view: FormView) => setParams((prev) => {
-    const next = new URLSearchParams(prev);
-    if (view === "squad") next.delete("form");
-    else next.set("form", view);
-    return next;
-  }, { replace: true });
+  // Form: Trup (rytter for rytter), Loeb (loeb for loeb) og Saeson (kurven), ejer 1/1. Valget huskes som linsen; et link
+  // kan bede om én (?form=season fra den gamle Formplan) uden at aendre det huskede valg.
+  const [formView, setFormViewState] = useState<FormView>(() => {
+    const asked = params.get("form");
+    return isFormView(asked) ? asked : readStoredFormView(safeLocalStorage());
+  });
+  const setFormView = (view: FormView) => {
+    setFormViewState(view);
+    storeFormView(safeLocalStorage(), view);
+    if (params.has("form")) setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("form");
+      return next;
+    }, { replace: true });
+  };
   // Codex P2 (#8871): Uge-visningen henter kun den aktive saeson, saa et loeb fra en anden saeson kan ikke
   // aabnes dér (det ville aabne et forkert loeb). Klik er kun aktive i den aktive saeson.
   const openRace = seasonChoice == null || seasonChoice === activeNumber ? onOpenRace : undefined;
@@ -274,11 +285,22 @@ export default function SeasonMatrixView({
   const shownDivision = shownSeason && planner.season?.number === shownSeason.seasonNumber
     ? defaultPlannerDivision(planner.races || [], { divisionPending: planner.divisionPending, expectedDivision: planner.expectedDivision })
     : null;
+  const metaText = shownSeason && seasonStart && seasonEnd && shownDivision != null
+    ? t("seasonView.meta", {
+        season: shownSeason.seasonNumber,
+        division: planner.divisionPending
+          ? t("common:expectedDivision.optionExpected", { n: shownDivision })
+          : t("seasonView.divisionLabel", { n: shownDivision }),
+        count: shownSeason.races.length,
+        start: formatShortDate(seasonStart, i18n.language),
+        end: formatShortDate(seasonEnd, i18n.language),
+      })
+    : null;
 
   return (
     <div data-testid="season-matrix-view" data-lens={lens}>
-      {/* #8419 (ejer 23/12): saesonens loeb paa en linje, ens for alle fire visninger. */}
-      <SeasonTimeline snapshot={snapshot} injured={injured} onOpenRace={openRace} />
+      {/* #8419 (ejer 23/12): saesonens loeb paa en linje. Ikke i Form (ejer 1/1): dér staar planen foerst. */}
+      {lens !== "form" && <SeasonTimeline snapshot={snapshot} injured={injured} onOpenRace={openRace} />}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented
           arrowKeys
@@ -288,15 +310,28 @@ export default function SeasonMatrixView({
           options={SEASON_LENSES.map((key) => ({ value: key, label: t(`matrix.lens.${key}`) }))}
           className="w-full sm:w-auto [&>button]:min-h-11 sm:[&>button]:min-h-8 [&>button]:flex-1 [&>button]:px-1.5 sm:[&>button]:flex-none sm:[&>button]:px-3"
         />
-        <Tooltip label={t(`matrix.lensHelp.${lens}`, { max: planner.maxPerRider ?? 2 })}>
-          <button
-            type="button"
-            aria-label={t("matrix.lensHelpAria")}
-            className="inline-flex h-11 w-11 items-center justify-center sm:h-8 sm:w-8 rounded-cz text-cz-3 hover:text-cz-1"
-          >
-            <InfoIcon size={14} aria-hidden="true" />
-          </button>
-        </Tooltip>
+        {lens === "form" && plannerReady && (
+          <Segmented
+            arrowKeys
+            label={t("matrix.lens.form")}
+            value={formView}
+            onChange={setFormView}
+            options={FORM_VIEWS.map((v) => ({ value: v, label: tPlanner(`tabs.${v}`) }))}
+            className="[&>button]:min-h-11 sm:[&>button]:min-h-8"
+          />
+        )}
+        {/* Form har sit eget i-ikon ved planen, saa valgene her staar paa samme plads i alle tre visninger. */}
+        {lens !== "form" && (
+          <Tooltip label={t(`matrix.lensHelp.${lens}`, { max: planner.maxPerRider ?? 2 })}>
+            <button
+              type="button"
+              aria-label={t("matrix.lensHelpAria")}
+              className="inline-flex h-11 w-11 items-center justify-center sm:h-8 sm:w-8 rounded-cz text-cz-3 hover:text-cz-1"
+            >
+              <InfoIcon size={14} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        )}
         {lensUsesProblemsFilter(lens) && (
           <button
             ref={problemsButton}
@@ -329,21 +364,9 @@ export default function SeasonMatrixView({
           </div>
         )}
       </div>
-      {/* Linjens plads holdes, til formplanens svar (divisionen) er kommet, saa matrixen ikke hopper. */}
-      {(snapshot === undefined || shownSeason) && planner.loading && shownDivision == null && <p aria-hidden="true" className="mb-1 text-xs">{"\u00a0"}</p>}
-      {shownSeason && seasonStart && seasonEnd && shownDivision != null && (
-        <p className="mb-1 text-xs tabular-nums text-cz-2" data-testid="season-meta">
-          {t("seasonView.meta", {
-            season: shownSeason.seasonNumber,
-            division: planner.divisionPending
-              ? t("common:expectedDivision.optionExpected", { n: shownDivision })
-              : t("seasonView.divisionLabel", { n: shownDivision }),
-            count: shownSeason.races.length,
-            start: formatShortDate(seasonStart, i18n.language),
-            end: formatShortDate(seasonEnd, i18n.language),
-          })}
-        </p>
-      )}
+      {/* Linjens plads holdes, til formplanens svar (divisionen) er kommet, saa matrixen ikke hopper. I Form staar den bag i-ikonet. */}
+      {lens !== "form" && (snapshot === undefined || shownSeason) && planner.loading && shownDivision == null && <p aria-hidden="true" className="mb-1 text-xs">{"\u00a0"}</p>}
+      {lens !== "form" && metaText && <p className="mb-1 text-xs tabular-nums text-cz-2" data-testid="season-meta">{metaText}</p>}
       {upcomingStart && (
         <p className="mb-1 text-xs font-semibold text-cz-1" data-testid="season-starts-on">
           {t("seasonView.startsOn", { date: formatShortDate(upcomingStart, i18n.language) })}
@@ -397,7 +420,7 @@ export default function SeasonMatrixView({
           {nextSeason && nextSeason.number !== dismissedNudge && (
             <NextSeasonNudge t={tPlanner as AnyComponent} nextSeason={nextSeason} onSwitch={() => { if (selectSeason(nextSeason.number)) setDismissedNudge(nextSeason.number); }} onDismiss={() => setDismissedNudge(nextSeason.number)} />
           )}
-          <FormLens planner={planner} seasonChoice={seasonChoice} view={formView} onView={setFormView} />
+          <FormLens planner={planner} seasonChoice={seasonChoice} view={formView} info={metaText} />
         </I18nReadyGate>
       )}
 
@@ -597,18 +620,20 @@ function LegendItem({ children }: { children: any }) {
   return <span className="flex items-center gap-1.5">{children}</span>;
 }
 
-// Formplanen for hele saesonen: samme komponenter, data og kald som Formplan-fanen
-// (SeasonPlannerPage.jsx). Dens to faner, Trup og Saeson, er et lille valg paa linjen (ejer 24/12); siden ejer URL'en.
-type FormView = "squad" | "season";
-const FORM_VIEWS: FormView[] = ["squad", "season"];
+const latestDay = (day: string | null) => (day && day < copenhagenToday() ? copenhagenToday() : day);
 
-function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seasonChoice: number | null; view: FormView; onView: (view: FormView) => void }) {
+// Formplanen for hele saesonen: Trup og Loeb er den samme plan i to raekkefoelger (FormPlanViews), Saeson er kurven fra
+// den gamle Formplan. Samme data og kald i alle tre.
+function FormLens({ planner, seasonChoice, view, info }: { planner: any; seasonChoice: number | null; view: FormView; info: string | null }) {
   const { t } = useTranslation(["planner", "races", "common"]);
-  const { enabled, loading, error, season, divisionPending, expectedDivision, riders, races, maxPerRider, today, leadupDays, paybackDays, busy } = planner;
+  const { enabled, loading, error, season, divisionPending, expectedDivision, riders, races, maxPerRider, today: fetchedToday, leadupDays, paybackDays, busy } = planner;
+  // Serveren laaser efter dagen lige nu. Har siden staaet aaben over midnat, er dagen fra sidste hentning for gammel.
+  const today = latestDay(fetchedToday);
   const [filter, setFilter] = useState("mine");
   // Valgt rytter og Mine loeb/Alle loeb foelger med til en anden saeson; et divisionsvalg goer aldrig (som Formplan).
   const [divisionChoice, setDivisionChoice] = useState<{ season: number | null; division: number | null } | null>(null);
-  const [selected, setSelected] = useState<{ mode: "race" | "rider"; id: string; fromList?: boolean } | null>(null);
+  const [selected, setSelected] = useState<{ mode: "race" | "rider"; id: string; rowKey?: string } | null>(null);
+  const [askAcceptAll, setAskAcceptAll] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
 
@@ -618,12 +643,23 @@ function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seaso
     return () => clearTimeout(h);
   }, [toast]);
 
-  // Trykkes der paa en rytter i listen, ligger detaljerne under listen (som foer), saa listen ikke flytter sig; de
-  // rulles i syne, for listen kan vaere laengere end skaermen.
-  const listPick = selected?.fromList ? selected.id : null;
+  // Trykkes der paa en rytter i listen, aabner ruden lige under ham, saa linjerne over ikke flytter sig; den rulles i syne.
+  const listPick = selected?.rowKey ?? null;
   useEffect(() => {
     if (listPick) drawerRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [listPick]);
+  // En raekke findes kun i sin egen visning. Mellem Trup og Saeson foelger rytteren med, som foer.
+  useEffect(() => {
+    setSelected((prev) => (prev?.mode !== "rider" || view === "race" ? null : { mode: "rider", id: prev.id, ...(view === "squad" && { rowKey: prev.id }) }));
+  }, [view]);
+  // Forsvinder linjen i Loeb (nulstillet eller fjernet), lukker ruden; ellers aabnede den af sig selv, hvis loebet kom igen.
+  useEffect(() => {
+    setSelected((prev) => {
+      if (!prev?.rowKey || prev.rowKey === prev.id) return prev;
+      const peaks = (riders || []).find((r: any) => r.id === prev.id)?.peaks ?? [];
+      return peaks.some((p: any) => prev.rowKey === `${p.targetRaceId}:${prev.id}`) ? prev : null;
+    });
+  }, [riders]);
 
   const viewFilter = effectivePlannerFilter(filter, divisionPending);
   const defaultDivision = useMemo(
@@ -663,7 +699,7 @@ function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seaso
         <span className="block font-semibold text-cz-1">{t("divisionPending.title", { number: pendingSeason })}</span>
         {/* Den lange saetning taler om kurven og divisionsvaelgeren, som kun staar i Saeson; Trup viser vej derhen. */}
         {hasRiders && <span className="block">
-          {view === "squad"
+          {view !== "season"
             ? t("divisionPending.routes")
             : expectedDivision != null
               ? t("planner:expectedDivision.plannerBody", { number: pendingSeason, n: expectedDivision })
@@ -683,6 +719,11 @@ function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seaso
     return res;
   };
   const onCreatePeak = (riderId: string, raceId: string) => runMutation(() => planner.createPeak(riderId, raceId));
+  // Serveren regner forslagene om efter et eget valg, saa det er ikke sikkert, at netop det forslag, pilen stod ved, forsvinder.
+  const onPickInstead = (rider: any, raceId: string) => runMutation(
+    () => planner.createPeak(rider.id, raceId),
+    t("formPlan.pickedInstead", { name: riderFullName(rider), race: (races || []).find((r: any) => r.id === raceId)?.name ?? "" }),
+  );
   const onRetarget = (planId: string, raceId: string) => runMutation(() => planner.retargetPeak(planId, raceId));
   const onRemovePeak = (planId: string) => runMutation(() => planner.deletePeak(planId));
   const onAccept = (planId: string, week: string, rider: any) => runMutation(
@@ -690,8 +731,20 @@ function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seaso
     t("drawer.rider.accepted", { week: week === "build" ? t("drawer.rider.build") : t("drawer.rider.taper"), name: rider?.lastname || "" }),
   );
   const onAcceptSuggestion = (riderId: string, raceId: string) => runMutation(() => planner.acceptSuggestion(riderId, raceId));
-  const onDismissSuggestion = (riderId: string) => runMutation(() => planner.dismissSuggestions(riderId), t("assistant.resetDone"));
-  const onAcceptAll = async () => {
+  // Nulstil fjerner alle rytterens forslag. Har han flere, siger svaret det: i Loeb staar det andet under et andet loeb.
+  const onDismissSuggestion = (riderId: string) => {
+    const rider = (riders || []).find((r: any) => r.id === riderId);
+    const count = pendingSuggestionCount([rider]);
+    return runMutation(
+      () => planner.dismissSuggestions(riderId),
+      count > 1 ? t("formPlan.resetAllDone", { count, name: riderFullName(rider) }) : t("assistant.resetDone"),
+    );
+  };
+  const lockingNow = () => suggestionsLockingNow({ riders, races, todayOrd: dateToOrdinal(latestDay(today)) });
+  const locking = lockingNow();
+  const onAcceptAll = () => (lockingNow().count > 0 ? setAskAcceptAll(true) : acceptAll());
+  const acceptAll = async () => {
+    setAskAcceptAll(false);
     const pairs = pendingSuggestionPairs(riders);
     if (!pairs.length) return;
     const res = await planner.createPeaksBulk(pairs);
@@ -714,7 +767,7 @@ function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seaso
       race={selectedRace} rider={selectedRider}
       riders={riders} races={races} maxPerRider={maxPerRider} months={months} today={today}
       paybackDays={paybackDays}
-      busy={busy} divisionPending={divisionPending}
+      busy={busy} divisionPending={divisionPending} showLoad={selected?.rowKey != null}
       onClose={() => setSelected(null)}
       onCreatePeak={onCreatePeak}
       onRemovePeak={onRemovePeak}
@@ -727,18 +780,9 @@ function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seaso
   return (
     // Samme bredde som den gamle Formplan (ejerens feedback 25/7): kurven bliver ikke forstoerret paa brede skaerme.
     <div data-testid="season-form-lens" className="max-w-6xl">
-      {/* Mine loeb/Alle loeb og divisionen vaelger loebene paa kurven; i Trup aendrer de intet og staar der derfor ikke. */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Segmented
-          arrowKeys
-          label={t("page.title")}
-          value={view}
-          onChange={onView}
-          options={FORM_VIEWS.map((v) => ({ value: v, label: t(`tabs.${v}`) }))}
-          className="[&>button]:min-h-11 sm:[&>button]:min-h-0"
-        />
-        {view === "season" && (
-        <>
+      {/* Mine loeb/Alle loeb og divisionen vaelger loebene paa kurven; i Trup og Loeb aendrer de intet og staar der derfor ikke. */}
+      {view === "season" && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           {!divisionPending && (
             <Segmented
               label={t("races:matrix.formRacesLabel")}
@@ -766,9 +810,13 @@ function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seaso
               ))}
             </Select>
           )}
-        </>
-        )}
-      </div>
+          <Tooltip label={<><span className="block">{t("races:matrix.lensHelp.form", { max: maxPerRider ?? 2 })}</span>{info && <span className="mt-1.5 block">{info}</span>}</>}>
+            <button type="button" aria-label={t("races:matrix.lensHelpAria")} className="inline-flex h-11 w-11 items-center justify-center rounded-cz text-cz-3 hover:text-cz-1 sm:h-8 sm:w-8">
+              <InfoIcon size={14} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        </div>
+      )}
 
       {pendingNotice}
 
@@ -782,7 +830,7 @@ function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seaso
         )}
       </div>
 
-      {suggestionCount > 0 && (
+      {view === "season" && suggestionCount > 0 && (
         <PlannerAssistantCard
           suggestionCount={suggestionCount}
           riderCount={ridersWithSuggestions(riders)}
@@ -792,10 +840,10 @@ function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seaso
         />
       )}
 
-      <PlannerStatusLine summary={statusSummary} />
-
       {view === "season" && (
       <>
+      <PlannerStatusLine summary={statusSummary} />
+
       {/* Formkurven: toppen og formhullet efter den ses paa kurven (ordet staar ikke paa fladen). */}
       <div className="mb-[14px] hidden overflow-hidden rounded-cz border border-cz-border bg-cz-card md:block">
         <div className="flex items-center justify-between gap-3 border-b border-cz-border px-4 py-2.5">
@@ -834,25 +882,30 @@ function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seaso
       </>
       )}
 
-      {/* Maalene: op til maxPerRider pr. rytter, assistentens udkast med acceptér og nulstil. */}
-      {view === "squad" && (
-      <div data-testid="season-form-list">
-        <PlannerSquad
+      {view !== "season" && (
+        <FormPlanViews
+          view={view}
           riders={riders} races={races} maxPerRider={maxPerRider} months={months}
           today={today} paybackDays={paybackDays} busy={busy} divisionPending={divisionPending}
-          selectedRiderId={selectedRiderId}
+          summary={statusSummary} suggestionCount={suggestionCount} riderCount={ridersWithSuggestions(riders)}
+          info={info}
+          onAcceptAll={onAcceptAll}
+          selectedKey={listPick}
+          onSelectRider={(id, rowKey) => setSelected((prev) => (prev?.rowKey === rowKey ? null : { mode: "rider", id, rowKey }))}
+          drawer={drawer && <div ref={drawerRef} data-testid="season-form-drawer" className="scroll-my-20">{drawer}</div>}
           onCreatePeak={onCreatePeak}
           onRetarget={onRetarget}
+          onPickInstead={onPickInstead}
           onRemovePeak={onRemovePeak}
-          onSelectRider={(id: string) => setSelected({ mode: "rider", id, fromList: true })}
           onAcceptSuggestion={onAcceptSuggestion}
           onDismissSuggestion={onDismissSuggestion}
         />
-      </div>
       )}
 
-      {/* Detaljerne lige under fladen, der trykkes paa, som paa den gamle Formplan. */}
-      {drawer && <div ref={drawerRef} data-testid="season-form-drawer" className="mt-[14px] scroll-my-20">{drawer}</div>}
+      {/* Kurvens detaljer staar lige under den, som paa den gamle Formplan. */}
+      {view === "season" && drawer && <div ref={drawerRef} data-testid="season-form-drawer" className="mt-[14px] scroll-my-20">{drawer}</div>}
+
+      <AcceptAllDialog open={askAcceptAll && locking.count > 0} total={suggestionCount} locking={locking} onConfirm={acceptAll} onCancel={() => setAskAcceptAll(false)} />
     </div>
   );
 }
