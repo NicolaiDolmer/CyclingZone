@@ -47,6 +47,7 @@ import {
 } from "./boardGoals.js";
 import { computeDnaSuggestions } from "./boardClubDna.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { readAllIn } from "./readAll.ts";
 import { deriveDefaultFocusFromIdentity } from "./boardIdentity.js";
 import { regenerateBoardMembersForTeam } from "./boardMembers.js";
 import { ensureMandateForTeamFormation } from "./boardMandateEngine.js";
@@ -312,16 +313,17 @@ async function loadLastSeenByUserId({ supabase, userIds }) {
   const map = new Map();
   if (!userIds?.length) return map;
 
-  const { data, error } = await supabase
-    .from("users")
-    .select("id, last_seen")
-    .in("id", userIds);
-
-  if (error) {
-    console.error("  ⚠️  board auto-accept: kunne ikke hente last_seen — alle hold falder tilbage til det korte vindue:", error.message);
+  // #10080: listen deles op. Ét .in() med alle managere fejler ved ca. 400, og så
+  // ville hver kørsel stille give alle det korte vindue.
+  let rows;
+  try {
+    rows = await readAllIn(userIds, "id", () => supabase.from("users").select("id, last_seen"));
+  } catch (error) {
+    // best-effort: bevidst degradering (#3579, se ovenfor); fejler én bid, bruges ingen af dem.
+    console.error("  ⚠️  board auto-accept: kunne ikke hente last_seen — alle hold falder tilbage til det korte vindue:", error?.message || error);
     return map;
   }
-  for (const row of data || []) map.set(row.id, row.last_seen ?? null);
+  for (const row of rows) map.set(row.id, row.last_seen ?? null);
   return map;
 }
 

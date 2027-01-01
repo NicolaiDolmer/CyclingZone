@@ -19,6 +19,7 @@
 // races" (fail-open = dagens adfaerd), skrivestien svarer 503.
 import { loadTrainNowLocksForRaces } from "./trainNowLock.js";
 import { loadLockedRaceIds } from "./raceStartLock.js";
+import { SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
 
 export const YOUTH_RACE_OPT_OUT_TABLE = "team_youth_race_opt_outs";
 export const OPT_OUT_SQUADS = ["u23", "junior"] as const;
@@ -59,6 +60,14 @@ export async function loadOptedOutKeys(
 ): Promise<Set<string>> {
   const keys = new Set<string>();
   if (teamIds && !teamIds.length) return keys;
+  // #10080: hold-id'erne deles op, ellers bliver adressen for lang ved ca. 400 hold.
+  if (teamIds && teamIds.length > SUPABASE_IN_CHUNK_SIZE) {
+    for (let i = 0; i < teamIds.length; i += SUPABASE_IN_CHUNK_SIZE) {
+      const part = await loadOptedOutKeys(supabase, { teamIds: teamIds.slice(i, i + SUPABASE_IN_CHUNK_SIZE) });
+      for (const key of part) keys.add(key);
+    }
+    return keys;
+  }
   const PAGE = 1000;
   for (let from = 0; ; from += PAGE) {
     let query = supabase.from(YOUTH_RACE_OPT_OUT_TABLE).select("team_id, squad");

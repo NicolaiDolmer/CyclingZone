@@ -2,17 +2,19 @@
 // #4348: bruger den KANONISKE authHeaders() (lib/supabase.ts) — enforced af
 // authHeadersCanonical.4348.test.js (ingen ny lokal kopi tilladt).
 import { authHeaders } from "../../lib/supabase";
+import { isTeamPausedResponse, TEAM_PAUSED } from "../../lib/boardReadError";
 
 const API = import.meta.env.VITE_API_URL;
 
 // GET /api/board/meeting — { available: false } eller det fulde forslag
 // (spec §4.8). Returnerer null ved manglende session/netværksfejl (route-
 // guarden falder tilbage til /board, samme sikre fallback som BoardroomRoute).
-export async function fetchBoardMeeting() {
+export async function fetchBoardMeeting({ includePaused = false } = {}) {
   const headers = await authHeaders({ json: false });
   if (!headers) return null;
   try {
     const res = await fetch(`${API}/api/board/meeting`, { headers });
+    if (includePaused && await isTeamPausedResponse(res)) return { errorCode: TEAM_PAUSED };
     if (!res.ok) return null;
     return await res.json().catch(() => null);
   } catch {
@@ -30,6 +32,7 @@ export async function fetchBoardRoom() {
   if (!headers) return null;
   try {
     const res = await fetch(`${API}/api/board/room`, { headers });
+    if (await isTeamPausedResponse(res)) return { errorCode: TEAM_PAUSED };
     if (!res.ok) return null;
     return await res.json().catch(() => null);
   } catch {

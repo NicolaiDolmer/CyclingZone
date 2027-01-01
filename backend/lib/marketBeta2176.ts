@@ -2,6 +2,7 @@
 // under its transaction locks; these reads are never the final money gate.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { evaluateFlagStage } from './featureStage.js';
+import { SUPABASE_IN_CHUNK_SIZE } from './supabasePagination.js';
 
 export type MarketClient2176 = Pick<SupabaseClient, 'from' | 'rpc'>;
 export type MarketActor2176 = { userId?: string | null; teamId?: string | null; isBetaTester?: boolean };
@@ -63,9 +64,10 @@ export async function isUserBeta2176(client: MarketClient2176, userId?: string |
 export async function betaTeamIds2176(client: MarketClient2176, teamIds: string[]): Promise<Set<string>> {
   const ids = [...new Set(teamIds.filter(Boolean))];
   const allowed = new Set<string>();
-  // Bound each query below PostgREST's row cap; the caller may pass a whole page.
-  for (let offset = 0; offset < ids.length; offset += 400) {
-    const { data: teams, error: teamError } = await client.from('teams').select('id,user_id').in('id', ids.slice(offset, offset + 400));
+  // Bound each query below PostgREST's row cap and the ~400-id URL limit (#10080);
+  // the caller may pass a whole page.
+  for (let offset = 0; offset < ids.length; offset += SUPABASE_IN_CHUNK_SIZE) {
+    const { data: teams, error: teamError } = await client.from('teams').select('id,user_id').in('id', ids.slice(offset, offset + SUPABASE_IN_CHUNK_SIZE));
     if (teamError) throw new Error(`marketBeta2176: team lookup failed: ${teamError.message}`);
     const owners = [...new Set((teams ?? []).map(row => row.user_id).filter((id): id is string => typeof id === 'string'))];
     if (!owners.length) continue;

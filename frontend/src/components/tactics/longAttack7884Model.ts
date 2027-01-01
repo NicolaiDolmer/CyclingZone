@@ -3,6 +3,7 @@
 // dem); planen med et sted bygges her af rytterens plan uden sted + det valgte sted, i rutens orden.
 // Serveren validerer den samme plan (tacticAttackTrigger7884.validateStagePlan7884) og afviser den
 // neutralt, hvis ruten er ændret siden (fingeraftrykket).
+import { skipsMore7417, withAttackZone7884 } from "./switchPlaces7417.ts"; // #7417
 import { STAGE_PLAN_FINAL_KM, triggerKm, type StagePlanLeg, type StagePlanRoute } from "../race/StagePlanModel.ts";
 
 export type AttackPlaceTrigger7884 = { at: "climb_start"; kom_index: number } | { at: "sector_start"; sector_index: number } | { at: "finale" };
@@ -96,6 +97,12 @@ export function planWithAttack7884(legs: readonly StagePlanLeg[], place: AttackP
     last = km;
   }
   return out;
+}
+
+/** Som planWithAttack7884, men null, når angrebet ville fjerne en anden opgave i stilhed (#7417: motorens egne skift). Den sidste del er undtaget: dér tager angrebet opgavens plads, og feltet viser det. */
+export function planWithRoom7884(legs: readonly StagePlanLeg[], place: AttackPlace7884 | null, route: StagePlanRoute): LegWithPlace[] | null {
+  const plan = planWithAttack7884(legs, place, route);
+  return plan && place && place.kind !== "finale" && skipsMore7417(plan as StagePlanLeg[], legs, withAttackZone7884(route, place)) ? null : plan;
 }
 
 /** Et angreb på de sidste 10 km er opgaven på de sidste 10 km: planen, som felterne viser den. Et andet sted: null. */

@@ -54,6 +54,7 @@ import { normalizeLanguage, translate } from "./i18nServer.js";
 import { getPendingInboxItems } from "./inboxPending.js";
 import { captureException } from "./sentry.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { readAllIn } from "./readAll.ts";
 import { readVapidConfig, sendWebPush, isValidPushEndpoint } from "./webPush.ts";
 
 export const PUSH_FLAG_KEY = "push_enabled";
@@ -904,6 +905,16 @@ export async function runPushSweepOnce(args) {
   }
 }
 
+// #10080: op til 500 id'er i ét .in() giver en for lang adresse ("fetch failed" ved ca. 400).
+// Selve opslaget deles op af readAllIn; her får fejlen kun tabellens navn på som før.
+async function withLabel(label, read) {
+  try {
+    return await read;
+  } catch (error) {
+    throw new Error(`${label}: ${error.message}`, { cause: error });
+  }
+}
+
 async function processFresh({ supabase, rows, stage, vapid, now, send, summary }) {
   const byUser = groupBy(rows, "user_id");
   const { users, subs, sentToday, deadlineLastAlert } = await loadRecipients(supabase, [...byUser.keys()], now, { deadlineTypes: true });
@@ -914,18 +925,18 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
   ];
   const auctions = new Map();
   if (auctionIds.length) {
-    const { data, error } = await supabase.from("auctions").select("id, calculated_end, status, current_bidder_id").in("id", auctionIds);
-    if (error) throw new Error(`auctions: ${error.message}`);
-    for (const a of data ?? []) auctions.set(a.id, a);
+    const auctionRows = await withLabel("auctions", readAllIn(auctionIds, "id", () =>
+      supabase.from("auctions").select("id, calculated_end, status, current_bidder_id")));
+    for (const a of auctionRows) auctions.set(a.id, a);
   }
   // Hvert overbudt holds id, saa beskeden kan se, om spilleren foerer igen (kontrol 18/12).
   const teamByUser = new Map();
   const outbidUserIds = [...new Set(rows.filter((r) => OUTBID_TYPES.has(r.type)).map((r) => r.user_id))];
   if (outbidUserIds.length) {
-    // Ét hold pr. spiller; loftet holder svaret under PostgREST's 1000 raekker (#3331).
-    const { data, error } = await supabase.from("teams").select("id, user_id").in("user_id", outbidUserIds).order("id").limit(outbidUserIds.length);
-    if (error) throw new Error(`teams: ${error.message}`);
-    for (const t of data ?? []) teamByUser.set(t.user_id, t.id);
+    // Ét hold pr. spiller.
+    const teamRows = await withLabel("teams", readAllIn(outbidUserIds, "user_id", () =>
+      supabase.from("teams").select("id, user_id")));
+    for (const t of teamRows) teamByUser.set(t.user_id, t.id);
   }
 
   // #9514: kontakten læses kun, når en af de to berørte typer er med. Kan den
@@ -1027,11 +1038,9 @@ async function flushDigests({ supabase, stage, vapid, now, send, summary }) {
       if (!mine.length) continue;
       // Kun det spilleren ikke allerede har set i appen kommer med.
       const notificationIds = mine.slice(0, DIGEST_LOOKUP_CAP).map((r) => r.notification_id);
-      const { data: notes, error: noteErr } = await supabase
-        // pagination-safe: hoejst DIGEST_LOOKUP_CAP (< 1000) id'er pr. spiller, slaaet op paa primaernoeglen.
-        .from("notifications").select("id, is_read").in("id", notificationIds);
-      if (noteErr) throw new Error(`notifications (digest): ${noteErr.message}`);
-      const unreadIds = new Set((notes ?? []).filter((n) => n.is_read === false).map((n) => n.id));
+      const notes = await withLabel("notifications (digest)", readAllIn(notificationIds, "id", () =>
+        supabase.from("notifications").select("id, is_read")));
+      const unreadIds = new Set(notes.filter((n) => n.is_read === false).map((n) => n.id));
       const prefs = resolveCategoryPrefs(user.push_prefs);
       const countsByCategory = {};
       const included = [];

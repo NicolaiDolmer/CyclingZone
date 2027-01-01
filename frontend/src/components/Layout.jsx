@@ -8,8 +8,7 @@ import { sharedApiFetch, TAB_SHARE_MS } from "../lib/tabShare.ts"; // #9369
 import { startPresenceHeartbeat, readOnlineCountFromPresence } from "../lib/presenceHeartbeat.ts"; // #6343
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej (afløser den lokale expireSessionIfRejected, se #5233 fund 2)
 import { subscribeAuthedChannel } from "../lib/realtimeChannel";
-import { formatNumber } from "../lib/intl";
-import { LockedSalesLine, LOCKED_SALES_REFRESH_EVENT } from "./finance/LockedSaleEscrows.tsx"; // #6181
+import { LOCKED_SALES_REFRESH_EVENT } from "./finance/LockedSaleEscrows.tsx"; // #6181
 import { refreshMarketBalance, useMarketBalance } from "../data/marketBalance.ts";
 import { ACTIVE_SURVEY_SLUG } from "../lib/survey.js"; // #4943
 import SetupWizardModal from "./SetupWizardModal";
@@ -22,6 +21,8 @@ import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 const FeedbackModal = lazyWithRetry(() => import("./FeedbackModal.jsx"));
 import MobileQuickNav from "./MobileQuickNav";
 import PhoneQuickNav from "./navigation/PhoneQuickNav.tsx"; // #9465
+import SidebarBalance from "./navigation/SidebarBalance.tsx"; // #9181
+import { useMenuHeader } from "../lib/menuHeader.ts"; // #9181
 import NavGroupSignal from "./navigation/NavGroupSignal.tsx"; // #9153
 import RaceControlBanner from "./RaceControlBanner";
 import PreviousDateSettlingNotice from "./PreviousDateSettlingNotice.tsx"; // #9435
@@ -39,7 +40,6 @@ import {
   SettingsIcon, CrownIcon, InfoIcon, BookOpenIcon, RoadIcon, RocketIcon, EditIcon, LockIcon,
   ArrowUpIcon, AlertTriangleIcon, CheckIcon, RefreshIcon,
 } from "./ui/icons";
-import Skeleton from "./ui/Skeleton";
 import { ToastViewport } from "./ui/Toast.jsx"; // #9504
 import { readAcademyMenuVisibility } from "../lib/featureFlagRequests.ts";
 import { readCachedAcademyNav, writeCachedAcademyNav } from "../lib/academyNavVisibility";
@@ -63,7 +63,6 @@ import { syncSeenMarkers } from "../lib/seenMarkers6515.ts"; // #6515: prikkerne
 import { setAccountFloor, clearAccountFloor } from "../lib/accountFloor8968.ts"; // #8968: intet fra før kontoen er ulæst
 import { clearDashboardReserveHints } from "../lib/dashboardReserveHints.ts"; // #9181
 import ProBadge from "./ProBadge";
-import { useSubscription } from "../lib/useSubscription";
 import { useActionSummary } from "../hooks/useActionSummary";
 import { useSelectionReminder } from "../hooks/useSelectionReminder.js"; // #4983
 import { resolveNavDotTone, NAV_DOT_TONE_CLASS } from "../lib/selectionReminder.js"; // #4983
@@ -74,7 +73,7 @@ import { useYouthSquadPages, useYouthSquadPagesSync } from "../lib/useYouthSquad
 import { loadFeatureFlagStages, isBetaStage } from "../lib/featureStage.ts"; // #5404
 import BetaBadge from "./ui/BetaBadge.tsx"; // #5404
 import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase, resolveSentenceCase, readCachedSentenceCase, writeCachedSentenceCase } from "../lib/sentenceCaseFlag.ts"; // #8725, #9156
-import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./ui/sentenceCase.ts"; // #8725, #9153
+import { SENTENCE_CASE } from "./ui/sentenceCase.ts"; // #8725, #9153
 import { isGroupOpen, openActiveGroup, summarizeGroupSignals, withoutQuickNavItems, movePlanningIntoClubhouse } from "../lib/navOpenGroups.ts"; // #8816, #9153
 import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
 import { countUnreadMessages } from "../data/unreadMessages.ts"; // #9514
@@ -205,9 +204,10 @@ function navIconElement(to) {
 // færdigtestet. Ejer-go 20/8 om at åbne indgangen selv (linket lander på
 // /pro-siden, som stadig viser sin egen pause-tilstand indtil CHECKOUT_PAUSED
 // flippes separat i backend/lib/billingCheckout.js — de to er bevidst afkoblet).
-function buildBottomItems(t, team) {
+function buildBottomItems(t, team, viewerId) {
   return [
-    ...(team?.id ? [{ to: `/managers/${team.id}`, label: t("nav.item.managerProfile") }] : []),
+    // #9181: punktets plads holdes fri, til holdet er hentet, så resten af gruppen står stille.
+    ...(team?.id || viewerId ? [{ to: `/managers/${team?.id ?? ""}`, label: t("nav.item.managerProfile"), waiting: !team?.id }] : []),
     { to: "/profile",     label: t("nav.item.profile") },
     ...(isPlayApp() ? [] : [{ to: "/pro", label: t("nav.item.pro") }]), // #6584: intet køb i Play-appen
     { to: "/help",        label: t("nav.item.help") },
@@ -422,7 +422,7 @@ async function fetchLatestRoadmapDate() {
   }
 }
 
-function NavItem({ to, label, badge, beta, dot, dotLabel, dotLabelUrgent, onClick, location, badgeCounts, dotFlags, dotTones, exact, excludeQuery, excludePaths, title }) {
+function NavItem({ to, label, waiting, badge, beta, dot, dotLabel, dotLabelUrgent, onClick, location, badgeCounts, dotFlags, dotTones, exact, excludeQuery, excludePaths, title }) {
   const isActive = pathMatchesNavItem(location, { to, exact, excludeQuery, excludePaths });
   // #3521: badge-tallet er nu item-specifikt (Indbakke ≠ Transfers) — se
   // navBadges.js. resolveNavBadgeCount returnerer 0 for items uden badge: true.
@@ -448,7 +448,7 @@ function NavItem({ to, label, badge, beta, dot, dotLabel, dotLabelUrgent, onClic
   // isActive her, så Link + vores eget aria-current er den ene sandhed.
   return (
     <Link to={to} state={to === "/finance" ? financeLinkState("menu") : undefined} onClick={onClick} title={title} aria-current={isActive ? "page" : undefined}
-      className={`group relative flex items-center justify-between mx-2 px-3 py-2 rounded-cz text-[13px] ${NAV_ITEM_TOUCH_9153} transition-all duration-150
+      className={`${waiting ? "invisible " : ""}group relative flex items-center justify-between mx-2 px-3 py-2 rounded-cz text-[13px] ${NAV_ITEM_TOUCH_9153} transition-all duration-150
         ${isActive
           ? "bg-cz-accent/12 text-cz-accent font-medium cursor-default"
           : "text-cz-sidebar-2 hover:text-cz-sidebar-1 hover:bg-cz-sidebar-hover"}`}>
@@ -514,9 +514,10 @@ function NavGroupHeader({ label, isOpen, onToggle, controlsId, signal, containsA
   );
 }
 
-function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, activeGroupKey, newMenu, signOut, location, badgeCounts, dotFlags, dotTones, logoutLabel, loginLabel, isAnonymous, onOpenFeedback, contactLabel }) {
-  const { t } = useTranslation(["common", "finance"]);
-  const { isPro, isFounder } = useSubscription(team?.id);
+function SidebarContent({ viewerId, onNav, navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, activeGroupKey, newMenu, signOut, location, badgeCounts, dotFlags, dotTones, logoutLabel, loginLabel, isAnonymous, onOpenFeedback, contactLabel }) {
+  const { t } = useTranslation("common");
+  const header = useMenuHeader({ viewerId, team, balance, marketBalance });
+  const proShown = header.pro ?? header.reservedPro; // #9181: pladsen holdes fri, til svaret er her
   // #9153 (ejer 4/12): søgefeltet står bag en lup og åbnes ved klik.
   const idPrefix = useId();
   const searchId = `${idPrefix}-search`;
@@ -579,49 +580,25 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
           <Wordmark forceDark className="w-full h-auto" alt="" />
           {/* Founder-badge er permanent status, selv efter subscription-udløb (#1903);
               plain Pro-badge kræver stadig aktiv Pro. */}
-          {(isPro || isFounder) && (
-            <div className="mt-2">
-              <ProBadge isFounder={isFounder} />
+          {proShown && (
+            <div className={header.pro ? "mt-2" : "invisible mt-2"}>
+              <ProBadge isFounder={proShown === "founder"} />
             </div>
           )}
         </div>
       </button>
 
       {/* Balance — guard mod undefined (jf. #446 bootstrap-race) */}
-      {marketBalance && (
-        <div className="px-4 py-3 border-b border-cz-sidebar-border">
-          {marketBalance.mode === "available" && (
-            <p className="text-cz-accent font-mono font-bold text-sm leading-tight tabular-nums" title={t("sidebar.balanceTooltip")}>
-              {t("finance:balance.available", { value: formatNumber(marketBalance.value) })}
-            </p>
-          )}
-          {marketBalance.mode === "balance" && (
-            <>
-              <p className={`text-3xs text-cz-sidebar-2 uppercase tracking-widest mb-0.5 ${SENTENCE_CASE} ${STAT_LABEL_SENTENCE_SIZE}`}>{t("sidebar.balance")}</p>
-              <p className="text-cz-accent font-mono font-bold text-sm leading-tight tabular-nums">{formatNumber(marketBalance.value)} CZ$</p>
-            </>
-          )}
-          {marketBalance.mode === "pending" && <Skeleton className="h-4 w-28 opacity-40" />}
-          {marketBalance.locked > 0 && (
-            <p className="text-cz-sidebar-2 font-mono tabular-nums text-3xs mt-0.5">
-              {t("finance:balance.lockedInBids", { value: formatNumber(marketBalance.locked) })}
-            </p>
-          )}
-          <LockedSalesLine refreshKey={balance} className="text-cz-sidebar-2 text-3xs mt-0.5" />
-          {team?.division != null && (
-            <p className="text-cz-sidebar-2 text-3xs mt-0.5" title={t("sidebar.divisionTooltip")}>{t("sidebar.division", { division: team.division })}</p>
-          )}
-        </div>
-      )}
+      <SidebarBalance header={header} marketBalance={marketBalance} division={team?.division} />
 
       {/* Online indicator. #9153 (ejer 4/12): lupen til søgningen står i samme
           række til højre, så søgefeltet kun fylder, når man har åbnet det. */}
-      {(onlineCount > 0 || showSearch) && (
+      {(onlineCount > 0 || showSearch || !isAnonymous) && (
         <div className={`px-4 border-b border-cz-sidebar-border ${showSearch ? "py-1 flex items-center justify-between gap-2" : "py-2"}`}>
-          {onlineCount > 0 ? (
-            <span className="inline-flex items-center gap-1.5">
+          {onlineCount > 0 || !showSearch ? (
+            <span className={`${onlineCount > 0 ? "" : "invisible "}inline-flex items-center gap-1.5`}>
               <span className="w-1.5 h-1.5 rounded-full bg-cz-success" />
-              <span className="text-cz-sidebar-2 text-3xs">{t("sidebar.onlineNow", { count: onlineCount })}</span>
+              <span className="text-cz-sidebar-2 text-3xs">{onlineCount > 0 ? t("sidebar.onlineNow", { count: onlineCount }) : "\u00a0"}</span>
             </span>
           ) : <span />}
           {showSearch && (
@@ -1180,7 +1157,9 @@ export default function Layout({ viewerId } = {}) {
   // #9007 (ejer 3/12): bag kontakten står Planlægning i Klubhus under Juniorhold.
   const baseGroups = sentenceCaseOn ? movePlanningIntoClubhouse(builtGroups) : builtGroups;
   const navGroups = isAdmin ? [...baseGroups, buildAdminGroup(t, isOwner)] : baseGroups;
-  const bottomItems = buildBottomItems(t, team);
+  // #9181: pladsen holdes kun fri, til holdet er hentet. Har spilleren intet hold, slippes den.
+  const waitingFor = team || !teamLoaded ? viewerId : undefined;
+  const bottomItems = buildBottomItems(t, team, waitingFor);
   // #8816/#9153: gruppen med siden man står på; Konto og hjælp tæller med bag kontakten.
   const activeGroupKey = navGroups.find(g => g.items.some(i => pathMatchesNavItem(location, i)))?.key
     ?? (sentenceCaseOn && bottomItems.some(i => pathMatchesNavItem(location, i)) ? ACCOUNT_GROUP_KEY : null);
@@ -1207,13 +1186,13 @@ export default function Layout({ viewerId } = {}) {
   // #4983: samme kort-recipe, men tonen (gul/rød) i stedet for kun "vis den".
   const dotTones = { "/planning": selectionReminder.tone };
   const sidebarProps = {
-    navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, signOut, location,
+    viewerId: waitingFor, navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, signOut, location,
     badgeCounts: sentenceCaseOn ? { ...badgeCounts, "/planning": selectionReminder.count } : badgeCounts,
     dotFlags, dotTones,
     activeGroupKey, newMenu: sentenceCaseOn, // #8816/#9153
     logoutLabel: t("nav.item.logout"),
     loginLabel: t("landing:nav.login"),
-    isAnonymous: !session,
+    isAnonymous: !session && !viewerId, // #9181: spilleren er kendt fra start, så rækken med søgning er der straks
     onOpenFeedback: () => setFeedbackOpen(true),
     contactLabel: t("nav.item.contact"),
   };

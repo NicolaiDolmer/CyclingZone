@@ -330,12 +330,19 @@ function makeDigestSupabase({ switchValue }) {
       }
       if (table === "discord_race_digest_log") {
         return {
-          select: () => ({ eq: () => ({ in: async () => ({ data: [], error: null }) }) }),
+          select: () => ({
+            eq: () => ({
+              in() { return this; }, order() { return this; }, limit: async () => ({ data: [], error: null }),
+            }),
+          }),
           insert: async (row) => { digestLogInserts.push(row); return { error: null }; },
         };
       }
       if (table === "users") {
-        return { select() { return this; }, in: async () => ({ data: [{ id: "u1", discord_id: "d1", discord_dm_enabled: true }], error: null }) };
+        return {
+          select() { return this; }, in() { return this; }, order() { return this; },
+          limit: async () => ({ data: [{ id: "u1", discord_id: "d1", discord_dm_enabled: true }], error: null }),
+        };
       }
       throw new Error(`uventet tabel: ${table}`);
     },

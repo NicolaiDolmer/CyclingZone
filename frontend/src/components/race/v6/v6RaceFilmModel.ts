@@ -327,10 +327,11 @@ function komNameNear(events: readonly SpanTimelineEvent[], km: number): string |
  * Den fulde tekstnøgle for en angrebslinje. Angrebet bruger den hidtidige films tekst
  * (races: detail.film.event.climb_attack_start*). Udfaldet siger KUN udfaldet
  * (raceFilm: climb.*): aldrig "angriber" i samme linje som tiden eller knækket.
+ * `afterWinner`: linjen står efter målet på filmens ur (#6350), så den siger, at det er længere tilbage i løbet.
  */
-export function v6ClimbAttackCopyKey(line: Pick<V6ClimbAttackLine, "phase" | "held" | "climbName">): string {
+export function v6ClimbAttackCopyKey(line: Pick<V6ClimbAttackLine, "phase" | "held" | "climbName">, afterWinner = false): string {
   if (line.phase === "attack") return line.climbName ? "detail.film.event.climb_attack_start_named" : "detail.film.event.climb_attack_start";
-  const outcome = line.held ? "gained" : "cracked";
+  const outcome = line.held ? (afterWinner ? "gainedLate" : "gained") : "cracked";
   return `raceFilm:climb.${outcome}${line.climbName ? "Named" : ""}`;
 }
 
