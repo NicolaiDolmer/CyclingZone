@@ -200,6 +200,13 @@
     "km": "{km} km",
     "gain": "{gain} m"
   },
+  "withdrawAsk": {
+    "title": "Retirer ton équipe ?",
+    "body": "Ton équipe ne prendra pas le départ de {race}.",
+    "unsaved": "Tu as des modifications non enregistrées sur cette course. Elles seront perdues.",
+    "confirm": "Retirer",
+    "cancel": "Annuler"
+  },
   "unsavedBar": {
     "label": "Modifications non enregistrées",
     "text": "Modifications non enregistrées dans {race}.",

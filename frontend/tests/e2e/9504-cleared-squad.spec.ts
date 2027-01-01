@@ -433,6 +433,7 @@ for (const withdraw of [true, false]) {
     else await expect(row).toContainText("Afmeldt");
     const bench = await openRace(page, RACE_NAME);
     await bench.getByTestId("planning-withdraw").click();
+    if (withdraw) await page.getByTestId("planning-withdraw-confirm").click();
     await expect(bench.getByRole("alert")).toBeVisible();
     if (isMobile()) await page.keyboard.press("Escape");
     if (withdraw) await expect(row).toContainText("Afmeldt");
@@ -454,6 +455,14 @@ test("Afmeld uden svar, og serveren har ikke afmeldt: løbet bliver i Handlinger
   expect(before).toContain("fjernet i");
   const bench = await openRace(page, RACE_NAME);
   await bench.getByTestId("planning-withdraw").click();
+  // Kladden fra Handlinger gaar tabt, saa spoergsmaalet siger det. Escape lukker kun spoergsmaalet, ikke arket bagved.
+  const ask = page.getByRole("dialog", { name: "Vil du afmelde holdet?" });
+  await expect(ask).toContainText("De forsvinder");
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  await expect(bench.getByTestId("planning-withdraw")).toBeVisible();
+  await bench.getByTestId("planning-withdraw").click();
+  await page.getByTestId("planning-withdraw-confirm").click();
   await expect(bench.getByRole("alert")).toBeVisible();
   if (isMobile()) await page.keyboard.press("Escape");
   // Serverens status er uaendret (ikke afmeldt): kladden og Fortryd skal stadig have loebet.

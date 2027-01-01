@@ -12,7 +12,7 @@
 // #8419 (ejer 26/11): ingen forklaringstekst over tabellen; hver kolonne har et ?-ikon med en kort forklaring
 // (resten staar i Hjaelp). Match kan gaelde én etape (vaelgeren over tabellen); overskriften siger hvilken.
 // Ingen smaa versaler (TASTE): overskrifter og maerker staar i almindelig skrift.
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { SortableTh, Select, StarIcon, AlertTriangleIcon, RiderNameCell, RiderBadges, Flag, isU23, injuryTimeLeft, statPlateStyle, RIDER_TYPE_KEYS } from "./primitives.ts";
 import { formatShortDate } from "./planningUi.tsx";
@@ -234,6 +234,8 @@ interface SquadTableProps {
   rows: SquadRow[];
   /** Saa mange af de foerste raekker er den valgte trup: en tydeligere streg skiller dem fra resten. */
   squadRows?: number;
+  /** Loebets handlinger i en raekke lige under den valgte trup. Kun naar truppen staar samlet oeverst (squadRows). */
+  squadActions?: ReactNode;
   /** En linje oeverst i truppen paa telefon, foer foerste rytter. */
   lead?: string | null;
   selection: Selection;
@@ -265,6 +267,7 @@ interface SquadTableProps {
 export default function SquadTable({
   rows,
   squadRows = 0,
+  squadActions = null,
   lead = null,
   selection,
   sort,
@@ -303,6 +306,13 @@ export default function SquadTable({
   // Sidste trin: kun naar tabellen stadig ville rulle vandret, bryder raekker med mange maerker.
   const [crowded, setCrowded] = useState(false);
   const tightWidth = useRef(0);
+  // Raekken med loebets handlinger spaender praecis over de kolonner, der vises (de skjules med CSS, saa de taelles).
+  const [visibleColumns, setVisibleColumns] = useState(1);
+  const countColumns = () => {
+    const heads = [...(wrapRef.current?.querySelectorAll("thead th") ?? [])];
+    setVisibleColumns(Math.max(1, heads.filter((h) => getComputedStyle(h).display !== "none").length));
+  };
+  useLayoutEffect(countColumns);
   const [helpOpen, setHelpOpen] = useState(false);
   const helpId = useId();
   const [optional, setOptional] = useState<OptionalColumn[]>(readColumnsPref);
@@ -330,6 +340,7 @@ export default function SquadTable({
       }
     }
     const check = () => {
+      countColumns();
       if (!compact) {
         if (table.scrollWidth > box.clientWidth + 1) {
           fullWidth.current = table.scrollWidth;
@@ -517,8 +528,8 @@ export default function SquadTable({
             const mark = formMarks?.get(row.id);
             const type = typeLabel(row.type);
             return (
+              <Fragment key={row.id}>
               <tr
-                key={row.id}
                 data-testid="planning-squad-row"
                 // 33 px paa pc med 26 px kontroller (TASTE), ens for raekker med og uden rollevaelger (ejer 14/11).
                 className={`border-t wide-table:h-[33px] ${squadRows > 0 && index === squadRows ? "border-cz-border-strong" : "border-cz-border"} ${checked ? "bg-cz-subtle" : ""} ${dim ? "text-cz-3" : ""}`}
@@ -645,6 +656,15 @@ export default function SquadTable({
                   <RouteMatchPlate value={row.routeMatch} />
                 </td>
               </tr>
+              {squadActions && index === squadRows - 1 && (
+                <tr className="border-t border-cz-border" data-testid="planning-squad-actions">
+                  {/* Bredde 0 med mindst 100 %: linjens tekst maa ikke flytte tabellens kolonner. */}
+                  <td colSpan={visibleColumns} className="!p-0 text-left">
+                    <div className="flex w-0 min-w-full flex-wrap items-center gap-x-3 gap-y-1 px-1 py-1.5">{squadActions}</div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             );
           })}
         </tbody>

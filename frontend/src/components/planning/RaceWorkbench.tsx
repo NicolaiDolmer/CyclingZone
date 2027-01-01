@@ -104,6 +104,7 @@ import {
 } from "../../lib/planningWorkbench.ts";
 import { BulkOpenRaceNote } from "./BulkActions.tsx";
 import { UnsavedAskBar } from "./UnsavedBar.tsx";
+import WithdrawDialog from "./WithdrawDialog.tsx";
 
 const RaceDayOverlapRow = RaceDayOverlapRowBase as unknown as (props: Record<string, unknown>) => any;
 
@@ -318,6 +319,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const [saveError, setSaveError] = useState<SaveError | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
+  // Spoergsmaalet hoerer til den adresse, det blev stillet paa: browserens Tilbage lukker det.
+  const [withdrawAsk, setWithdrawAsk] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<StageProfileRow[]>([]);
   const [profilesLoading, setProfilesLoading] = useState(true);
   const [lastStart, setLastStart] = useState<string | null>(null);
@@ -938,15 +941,36 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => toggleWithdrawal(!isWithdrawn)}
+          // Afmeld virker med det samme, saa den spoerger foerst (ejervalg 1/1, #8419). Deltag igen koster intet.
+          onClick={() => (isWithdrawn ? toggleWithdrawal(false) : setWithdrawAsk(search))}
           loading={withdrawBusy}
           disabled={locked}
           data-testid="planning-withdraw"
         >
           {isWithdrawn ? tr("racehub.column.reenter") : tr("racehub.column.withdraw")}
         </Button>
+        <WithdrawDialog
+          open={withdrawAsk === search && canWithdraw}
+          raceName={race.name}
+          // Alt ugemt i loebet gaar tabt: egne valg, taktik og en trup fra Handlinger-kladden.
+          unsaved={dirty || tacticsDirty || draftShown != null || (draftKind != null && draftKind !== "withdraw")}
+          busy={locked}
+          onCancel={() => setWithdrawAsk(null)}
+          onConfirm={() => {
+            setWithdrawAsk(null);
+            void toggleWithdrawal(true);
+          }}
+        />
       </div>
     ) : null;
+
+  const clearHintLine = (className: string) => clearHint && (
+    <p id={clearHintId} className={`text-xs text-cz-3 ${className}`} data-testid="planning-clear-hint">
+      {tr("selection.clearHint")}
+    </p>
+  );
+  // Ejervalg 31/12 (#8419): handlingerne staar lige under de udtagne. Er de ikke samlet oeverst, staar de under tabellen.
+  const actionsInTable = raceActions != null && sorted.top > 0;
 
   // Hovedets ENE guld-knap gemmer det, spilleren ser (ejervalg 16/11, punkt 8 B): Trup = "Gem trup";
   // Taktik = "Gem taktik" (fanens eget gem), eller "Gem trup og saet taktik" naar truppen er ugemt (truppen
@@ -1303,6 +1327,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             <SquadTable
               rows={sorted.rows}
               squadRows={sorted.top}
+              squadActions={actionsInTable ? <>{raceActions}{clearHintLine("min-w-0 px-2")}</> : null}
               selection={sel}
               sort={sort}
               onSort={(key: SquadSortKey) => onSort(nextSort(sort, key))}
@@ -1327,12 +1352,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                 {t("squad.count", { shown: rows.length, selected: sel.riderIds.length - injuredPicked, max: size.max })}
                 {injuredPicked > 0 && ` · ${t("status.injured", { count: injuredPicked })}`}
               </p>
-              {raceActions}
-              {clearHint && (
-                <p id={clearHintId} className="w-full pb-1 text-xs text-cz-3 sm:text-end" data-testid="planning-clear-hint">
-                  {tr("selection.clearHint")}
-                </p>
-              )}
+              {!actionsInTable && raceActions}
+              {!actionsInTable && clearHintLine("w-full pb-1 sm:text-end")}
             </div>
           </>
         )}
