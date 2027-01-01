@@ -294,7 +294,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 7884
     verified: 2026-11-26
-    # Fuld note: Nøgle long_attack_7884 uden række (off). Motor, vælger, jagt og pris bygget. Tændes kun sammen med breakaway_hold_6912, og kun når choose_when_7417 er tændt. Angreb fra brosten og grus er bygget i motoren, serveren og på siden (ejer 31/12); ejeren ser siden før tænding.
+    # Fuld note: Nøgle long_attack_7884 uden række (off). Motor, vælger, jagt og pris bygget. Tændes kun sammen med breakaway_hold_6912, og kun når choose_when_7417 er tændt for alle (on, ikke beta). Angreb fra brosten og grus er bygget i motoren, serveren og på siden (ejer 31/12); ejeren ser siden før tænding.
     note: "Nøgle long_attack_7884 (off)."
     decision: goer-faerdigt
     decide_by: 2026-11-30
