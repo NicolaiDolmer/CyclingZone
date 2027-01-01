@@ -9,6 +9,8 @@ import { ABILITY_STATS as STATS, ABILITY_SELECT, flattenAbilities } from "../lib
 import { CONDITION_SELECT, flattenCondition, isRiderInjured } from "../lib/training.js";
 import { supabase } from "../lib/supabase";
 import { readViewerTeam } from "../data/useDataScope.ts";
+import { leaveIfSessionLost } from "../lib/lostSession.ts";
+import TeamUnknown from "../components/TeamUnknown.tsx";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS, invalidateTransferListings2176 } from "../lib/sharedRequestCache.js";
 import { statPlateStyle } from "../lib/statColor";
 import AbilityValue from "../components/ui/AbilityValue.tsx";
@@ -1248,6 +1250,7 @@ export function TeamPage() {
   const squadFilter = useSquadGroupFilter();
   const [selectedRider, setSelectedRider] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [teamUnknown, setTeamUnknown] = useState(false);
   // #9074: motoren vælges samtidig med at data hentes (højst 800 ms, ellers den
   // gamle tabel), så Trup aldrig skifter tabel, efter rytterne står på skærmen.
   // #9329: computeren følger tabellens egen kontakt (table_team_9329). Telefonen beholder
@@ -1384,9 +1387,15 @@ export function TeamPage() {
     // #9021: sessionen ligger i browseren; et opslag på serveren kostede en hel ventetid.
     const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
-    // #1792: udløbet/ugyldig session → user=null; stop før user.id (auth-flow redirecter til /login)
-    if (!user) { setLoading(false); return; }
-    const myTeam = await readViewerTeam(user.id, { join: opts?.first === true });
+    // #1792: udløbet/ugyldig session → user=null. Er login væk, går siden til login. Kan holdet bare
+    // ikke læses lige nu, siger siden det i stedet for at vise en tom trup.
+    if (!user) await leaveIfSessionLost();
+    const answer = user && await readViewerTeam(user.id, { join: opts?.first === true })
+      .then((found) => ({ found }), (error) => { console.error("TeamPage team read failed", error); return null; });
+    // En stille genindlæsning beholder det, siden allerede viser.
+    if (!answer) { if (opts?.silent !== true) setTeamUnknown(true); setLoading(false); return; }
+    setTeamUnknown(false);
+    const myTeam = answer.found;
     if (!myTeam) { setLoading(false); return; }
     setTeam(myTeam);
 
@@ -1459,6 +1468,7 @@ export function TeamPage() {
   if (loading) return (
     <PageLoader />
   );
+  if (teamUnknown) return <TeamUnknown />;
 
   const tabs = [
     // #9447 (ejer 17/12, valg 3b): antallet mod truploftet, rødt når holdet er over det.

@@ -27,9 +27,10 @@ import { useTableSort } from "../lib/useTableSort.js";
 import SortableTh from "../components/ui/SortableTh.jsx";
 import { useBlockedAction } from "../lib/useBlockedAction.js";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
+import { leaveIfSessionLost } from "../lib/lostSession.ts";
 import {
   AmountInput, Tabs, TabList, Tab, TabPanel,
-  Card, Button, Select, ProgressMeter, PageLoader, BlockedNote,
+  Card, Button, ErrorState, Select, ProgressMeter, PageLoader, BlockedNote,
   ChevronRightIcon, XIcon, PageHeader, DataTable, BookOpenIcon,
 } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
@@ -269,10 +270,12 @@ export default function FinancePage() {
     setLoadError(false);
     try {
     const { data: { user } } = await supabase.auth.getUser();
-    // #1792: udløbet/ugyldig session → user=null; stop før user.id (finally rydder loading)
-    if (!user) { return; }
-    const { data: teamData } = await supabase.from("teams")
+    // #1792: udløbet/ugyldig session → user=null. Er login væk, går siden til login; kan det bare
+    // ikke fornyes lige nu, siger siden det i stedet for at vise 0 CZ$.
+    if (!user) { await leaveIfSessionLost(); throw new Error("no session"); }
+    const { data: teamData, error: teamError } = await supabase.from("teams")
       .select("id, name, balance, division").eq("user_id", user.id).maybeSingle();
+    if (teamError) throw teamError;
     if (!teamData) { return; }
     setTeam(teamData);
 
@@ -555,12 +558,11 @@ export default function FinancePage() {
   // #1350: terminal, retry-bar fejl ved fejlet initial load — aldrig en evig
   // spinner og aldrig en tom-state der ligner "ingen finansdata".
   if (loadError) return (
-    <div className="max-w-3xl mx-auto py-16">
-      <div className="bg-cz-danger-bg border border-cz-danger/30 rounded-cz p-4 flex items-center justify-between gap-3"
-        role="alert">
-        <p className="text-cz-danger text-sm">{t("loadError.message")}</p>
-        <Button variant="secondary" size="sm" onClick={loadAll}>{t("loadError.retry")}</Button>
-      </div>
+    <div className="mx-auto w-full max-w-4xl">
+      <ErrorState
+        title={t("loadError.message")}
+        action={<Button variant="secondary" size="sm" onClick={loadAll}>{t("loadError.retry")}</Button>}
+      />
     </div>
   );
 
