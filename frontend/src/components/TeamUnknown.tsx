@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import Button from "./ui/Button.jsx";
 import ErrorState from "./ui/ErrorState.jsx";
 
-/** Vises, mens spillerens hold ikke kan læses. Siden prøver selv igen i baggrunden. */
+/** Vises, mens spillerens hold ikke kan læses. Rammen (Layout) prøver selv igen; på Mit Hold trykker spilleren. */
 export default function TeamUnknown() {
   const { t } = useTranslation("common");
   return (
