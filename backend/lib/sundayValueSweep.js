@@ -187,6 +187,15 @@ async function defaultCompleteRun({ supabase, runDate, token, now, valueRefresh,
   return data;
 }
 
+// The answer can be lost after the commit. The log row is written in that same
+// transaction, so a completed row with our token proves the values are out.
+async function defaultReadPublished({ supabase, runDate, token }) {
+  const { data, error } = await supabase.from(RIDER_VALUE_SUNDAY_LOG_TABLE).select("written")
+    .eq("run_date", runDate).eq("claim_token", token).not("completed_at", "is", null).maybeSingle();
+  if (error) throw error;
+  return data?.written ?? null;
+}
+
 /**
  * Run one Copenhagen Sunday after the season gate. now is required so callers
  * and tests choose the window and the lease age explicitly.
@@ -198,6 +207,7 @@ export async function runSundayValueSweep({
   claimRunDate = defaultClaimRunDate,
   releaseRunDate = defaultReleaseRunDate,
   completeRun = defaultCompleteRun,
+  readPublished = defaultReadPublished,
   readPhaseStep = readPhaseStepStrict,
   loadTransitionState = defaultLoadTransitionState,
   log = noop,
@@ -268,16 +278,24 @@ export async function runSundayValueSweep({
       phaseStep: prepared.typefree ? phaseStep : null,
     });
   } catch (err) {
-    log(`value-refresh fejlede: ${err.message}`);
-    captureExceptionFn(err, { tags: { cron: "sunday-value-sweep", stage: "value-refresh" } });
-    let claimReleased = false;
+    let claimReleased = false, releaseError = null;
     try {
+      // Release first: it waits for a publication still in progress, so the check below sees its outcome.
       claimReleased = await releaseRunDate({ supabase, runDate, token });
+      if (!claimReleased && prepared) written = await readPublished({ supabase, runDate, token });
     } catch (releaseErr) {
-      log(`sunday-value-sweep kunne ikke frigive claim: ${releaseErr.message}`);
-      captureExceptionFn(releaseErr, { tags: { cron: "sunday-value-sweep", stage: "release-claim" } });
+      releaseError = releaseErr;
     }
-    return { ran: false, skipped: "value_refresh_failed", runDate, claimReleased };
+    if (written == null) {
+      log(`value-refresh fejlede: ${err.message}`);
+      captureExceptionFn(err, { tags: { cron: "sunday-value-sweep", stage: "value-refresh" } });
+      if (releaseError) {
+        log(`sunday-value-sweep kunne ikke frigive claim: ${releaseError.message}`);
+        captureExceptionFn(releaseError, { tags: { cron: "sunday-value-sweep", stage: "release-claim" } });
+      }
+      return { ran: false, skipped: "value_refresh_failed", runDate, claimReleased };
+    }
+    log(`sunday-value-sweep: svaret gik tabt, men vaerdierne er skrevet (${runDate})`);
   }
 
   if (written === null) {

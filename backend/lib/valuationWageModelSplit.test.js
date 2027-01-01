@@ -161,7 +161,7 @@ test("#5443: selectChangedValueUpdates fører løn-modellen helt igennem", () =>
 function stubSupabase({ config, riders, abilityRows }) {
   const writes = [];
   const configReads = [];
-  const page = (rows) => ({ range: async () => ({ data: rows, error: null }) });
+  const page = (rows) => ({ limit: async () => ({ data: rows, error: null }) });
   return {
     writes,
     configReads,

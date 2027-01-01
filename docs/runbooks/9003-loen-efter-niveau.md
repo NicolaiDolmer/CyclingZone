@@ -29,6 +29,12 @@ ufærdig lås. En afsluttet række uden lønmodel betyder ved den nye kørsel, a
 jobbet publicerede priser og sprang løn over. Dagen genkøres ikke automatisk.
 Sæt lønvalget tilbage, før skiftevinduet åbnes, hvis level1-publiceringen udebliver.
 
+**Sent nedbrud.** Låsen kan først overtages efter 30 minutter, og sidste forsøg er
+søndag kl. 23. Stopper processen hårdt under 30 minutter før det, eller under selve
+det sidste forsøg, udebliver ugens opdatering. Intet er halvt skrevet, og næste
+søndag tager det hele. Det er valgt frem for en kortere lås eller forsøg om
+mandagen: før #9003 spærrede et hårdt stop altid resten af søndagen.
+
 **Tilbagevej efter publicering.** Skift til `v4` i et tilsvarende søndagsvindue
 lige før kl. 14. Bekræft, at den forrige kørsel er afsluttet, og kontrollér den
 nye publicering med `wage_model = 'v4'`. Behold søndagens låserække. Aftaler

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { fetchAllRows } from "./supabasePagination.js";
+import { readAll } from "./readAll.ts";
 import { resolveRiderTypes } from "./riderTypes.js";
 import { selectTypesBaseline } from "./riderTypesBaselineSelect.js";
 import { predictBaseValue, VALUATION_ABILITY_COLUMNS } from "./riderValuation.js";
@@ -251,20 +251,21 @@ export async function refreshChangedRiderValues(supabase, { baseline, youthBasel
     // identitet, og uden den i rækken ville sweepen gætte typen forfra hver nat.
     let q = supabase.from("riders")
       // schema-columns-ok: best_role fields added by 2026-09-22-5443-best-role-data.sql; apply before refresh.
-      .select("id, primary_type, secondary_type, valuation_type, base_value, current_production_value, birthdate, potentiale, archetype_draw, best_role, best_role_rating")
-      .order("id");
+      .select("id, primary_type, secondary_type, valuation_type, base_value, current_production_value, birthdate, potentiale, archetype_draw, best_role, best_role_rating");
     if (teamId) q = q.eq("team_id", teamId);
     return q;
   };
-  const riders = await fetchAllRows(riderQuery);
+  // #9003: readAll læser videre fra sidste id. Med sidetal kom en rytter med to gange, når en ny
+  // blev oprettet imens, og så fejler hele søndagens samlede publicering (21000).
+  const riders = await readAll(riderQuery);
   for (const r of riders) r.age = ageForSeason(r.birthdate, seasonNumber);
   const riderIds = new Set(riders.map((r) => r.id));
   // #3325: ability_caps hentes med — typen klassificeres mod POTENTIALET, ikke
   // dagens form, så træning/progression ikke længere flytter type-labelen.
-  const abilities = await fetchAllRows(() =>
+  const abilities = await readAll(() =>
     // #5443: VALUATION_ABILITY_COLUMNS, ikke ABILITY_KEYS — positioning/tactics
     // skal med, ellers regner v5 på et andet evne-sæt end rating-tallet.
-    supabase.from("rider_derived_abilities").select(`rider_id, ability_caps, ${VALUATION_ABILITY_COLUMNS.join(", ")}`).order("rider_id"));
+    supabase.from("rider_derived_abilities").select(`rider_id, ability_caps, ${VALUATION_ABILITY_COLUMNS.join(", ")}`), { key: "rider_id" });
   const abilityByRider = new Map(abilities.filter((a) => riderIds.has(a.rider_id)).map((a) => [a.rider_id, a]));
   const capsByRider = new Map(abilities.filter((a) => riderIds.has(a.rider_id)).map((a) => [a.rider_id, a.ability_caps]));
 

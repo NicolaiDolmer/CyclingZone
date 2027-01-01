@@ -308,3 +308,55 @@ for (const [table, failingKey] of [["app_config", "rider_production_value_model"
     assert.ok(await basis() > 1);
   });
 }
+
+test("#9003: a rider created between two pages cannot make the publication fail", async (t) => {
+  const db = await setup(t);
+  await db.exec(`INSERT INTO riders (id, team_id) SELECT ('00000000-0000-0000-0001-' || lpad(n::text, 12, '0'))::uuid, '${SELLER}' FROM generate_series(1, 1000) n`);
+  // Den sidste rytter på første side skal have evner: så kommer netop han med to gange, når en ny id lander foran ham.
+  const last = (await one(db, "SELECT id FROM riders ORDER BY id OFFSET 999 LIMIT 1")).id;
+  await db.query(`INSERT INTO rider_derived_abilities (rider_id, ${VALUATION_ABILITY_COLUMNS.join(", ")})
+    VALUES ($1, ${VALUATION_ABILITY_COLUMNS.map(() => 50).join(", ")})`, [last]);
+  await db.query("UPDATE riders SET birthdate = '2007-05-01', potentiale = 4, valuation_type = 'gc' WHERE id = $1", [last]);
+  const original = pgSupabase(db);
+  let pages = 0;
+  const growing = { ...original, from(name) {
+    const query = original.from(name);
+    if (name !== "riders") return query;
+    const then = query.then.bind(query);
+    query.then = (ok, fail) => then(async (result) => {
+      pages += 1;
+      if (pages === 1) await db.query("INSERT INTO riders (id, team_id) VALUES ($1, $2)", [uuid(1), SELLER]);
+      return result;
+    }).then(ok, fail);
+    return query;
+  } };
+  const lines = [];
+  const result = await swept(db, SUNDAY, { supabase: growing, log: (line) => lines.push(line) });
+  assert.equal(result.ran, true, lines.join("\n"));
+  assert.ok(pages > 1);
+  assert.equal(result.valueRefresh.written, 3);
+  assert.ok((await one(db, "SELECT base_value FROM riders WHERE id = $1", [last])).base_value > 0);
+});
+
+for (const committed of [true, false]) {
+  test(`#9003: a lost publication answer is reported as ${committed ? "published when the values are written" : "failed when nothing is written"}`, async (t) => {
+    const db = await setup(t);
+    const original = pgSupabase(db);
+    const lossy = { ...original, async rpc(name, args) {
+      if (name !== "publish_sunday_values") return original.rpc(name, args);
+      if (committed) await original.rpc(name, args);
+      return { data: null, error: { message: "fetch failed" } };
+    } };
+    const alarms = [];
+    const result = await swept(db, SUNDAY, { supabase: lossy, captureExceptionFn: (error) => alarms.push(error.message) });
+    assert.equal(result.ran, committed);
+    if (committed) {
+      assert.equal(result.valueRefresh.written, 2);
+      assert.deepEqual(alarms, []);
+      assert.equal((await swept(db, "2026-06-21T19:00:00Z")).skipped, "already_ran_today");
+    } else {
+      assert.deepEqual([result.skipped, result.claimReleased, alarms.length], ["value_refresh_failed", true, 1]);
+      assert.equal((await swept(db, "2026-06-21T19:00:00Z")).ran, true);
+    }
+  });
+}
