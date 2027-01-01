@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase, authHeaders } from "../lib/supabase.ts";
 import { leaveIfSessionLost } from "../lib/lostSession.ts";
-import { readOwnTeam } from "../lib/ownTeamRead.ts";
+import { readOwnTeam, ERRORS_BEFORE_MESSAGE } from "../lib/ownTeamRead.ts";
+import TeamUnknown from "./TeamUnknown.tsx";
 import { apiFetch } from "../lib/apiFetch.ts";
 import { resolveSignupAttribution } from "../lib/attribution.js";
 import AuthLoading from "./ui/AuthLoading.tsx";
@@ -59,6 +60,7 @@ export default function TeamReadyGate({
       || hasTeamReadyMarker(safeLocalStorage(), viewerId) ? "ready" : "checking");
   const [progress, setProgress] = useState<TeamSetupProgress | null>(null);
   const [finished, setFinished] = useState(false);
+  const [teamUnknown, setTeamUnknown] = useState(false);
   const [prefill, setPrefill] = useState({ teamName: "", managerName: "" });
 
   useEffect(() => {
@@ -127,7 +129,10 @@ export default function TeamReadyGate({
         .from("teams")
         .select("id, name, manager_name, created_at, starter_squad_allocated_at")
         .eq("user_id", userId)
-        .maybeSingle(), () => cancelled, () => { void leaveIfSessionLost(() => !cancelled); }, sleep);
+        .maybeSingle(), () => cancelled, (errors) => {
+        if (errors >= ERRORS_BEFORE_MESSAGE) setTeamUnknown(true);
+        void leaveIfSessionLost(() => !cancelled);
+      }, sleep);
       if (cancelled) return;
 
       if (team?.manager_name) {
@@ -219,6 +224,7 @@ export default function TeamReadyGate({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, []);
 
+  if (phase === "checking" && teamUnknown) return <div className="min-h-screen bg-cz-body px-4 pt-7"><TeamUnknown /></div>;
   if (phase === "checking") return <AuthLoading fullPage />;
   if (phase === "creating") {
     return (

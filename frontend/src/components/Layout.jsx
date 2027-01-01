@@ -5,7 +5,9 @@ import { Outlet, Link, NavLink, useNavigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
 import { leaveIfSessionLost } from "../lib/lostSession.ts";
-import { readOwnTeam } from "../lib/ownTeamRead.ts";
+import { readOwnTeam, ERRORS_BEFORE_MESSAGE } from "../lib/ownTeamRead.ts";
+import { rememberAccountOnDevice } from "../lib/knownDevice.ts";
+import TeamUnknown from "./TeamUnknown.tsx";
 import { sharedApiFetch, TAB_SHARE_MS } from "../lib/tabShare.ts"; // #9369
 import { startPresenceHeartbeat, readOnlineCountFromPresence } from "../lib/presenceHeartbeat.ts"; // #6343
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej (afløser den lokale expireSessionIfRejected, se #5233 fund 2)
@@ -757,6 +759,8 @@ export default function Layout({ viewerId } = {}) {
   const [openGroups, setOpenGroups]         = useState({});
   const [onlineCount, setOnlineCount]       = useState(0);
   const [teamLoaded, setTeamLoaded]         = useState(false);
+  // Mens holdet ikke kan læses, ville siderne vise "intet" som en kendsgerning.
+  const [teamUnknown, setTeamUnknown]       = useState(false);
   // #2068: fallback-værdier til SetupWizardModal hvis auto-bootstrap (nedenfor)
   // ikke kan fuldføre stille (fx holdnavnet blev taget i mellemtiden) — modalen
   // skal så starte forudfyldt med det spilleren skrev ved signup, ikke tomt.
@@ -916,11 +920,12 @@ export default function Layout({ viewerId } = {}) {
       void readOwnTeam(
         () => supabase.from("teams").select("id, name, balance, division, manager_name").eq("user_id", session.user.id).maybeSingle(),
         () => unmounted,
-        () => { failed = true; void leaveIfSessionLost(() => !unmounted); },
+        (errors) => { failed = true; if (errors >= ERRORS_BEFORE_MESSAGE) setTeamUnknown(true); void leaveIfSessionLost(() => !unmounted); },
       ).then((teamData) => {
         if (teamData === undefined) return;
-        if (failed) refreshMarketBalance(); // siderne mangler også holdet og det låste beløb
+        if (failed) { setTeamUnknown(false); refreshMarketBalance(); } // siden hentes forfra med holdet
         if (teamData) {
+          rememberAccountOnDevice();
           setTeam(teamData);
           setBalance(teamData.balance);
         } else {
@@ -1332,7 +1337,7 @@ export default function Layout({ viewerId } = {}) {
           : `pt-4 px-4 pb-24 md:pt-7 md:px-8 md:pb-16 mx-auto ${isWideContent ? "max-w-full" : "max-w-6xl"}`}>
           {/* #5435: rating-kontakten — alle sider skifter model samtidig. */}
           <RiderRatingModeGate>
-            <Outlet />
+            {teamUnknown ? <TeamUnknown /> : <Outlet />}
           </RiderRatingModeGate>
         </div>
       </main>

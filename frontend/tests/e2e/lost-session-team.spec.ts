@@ -33,7 +33,10 @@ test("a team that cannot be read is tried again, and the player is never asked t
   await page.reload();
   await expect.poll(() => refusals).toBeGreaterThan(2);
   await expect(page.getByText(SETUP)).toHaveCount(0);
+  await expect(page.getByRole("alert").getByRole("button", { name: "Prøv igen" })).toBeVisible();
+  await expect(page.getByText("Kan ikke nå serveren lige nu")).toBeVisible();
   down = false;
+  await expect(page.getByText("Kan ikke nå serveren lige nu")).toHaveCount(0, { timeout: 15_000 });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.getByText("450.000 CZ$ til rådighed").first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(SETUP)).toHaveCount(0);
@@ -57,6 +60,16 @@ test("a login that is gone sends the player to login at the next page", async ({
   await expect(page.getByRole("button", { name: "Log ind", exact: true })).toBeVisible();
   await expect(page.locator("#auth-team-name")).toHaveCount(0);
   await expect(page.getByText("Opret en gratis manager for at fortsætte")).toHaveCount(0);
+  // Også efter en genindlæsning, hvor beskeden er væk.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Log ind", exact: true })).toBeVisible();
+  await expect(page.locator("#auth-team-name")).toHaveCount(0);
+});
+
+test("a visitor who has never played here still gets the sign-up form", async ({ page }) => {
+  await page.goto("/login?next=%2Ffinance");
+  await expect(page.locator("#auth-team-name")).toBeVisible();
+  await expect(page.getByText("Opret en gratis manager for at fortsætte")).toBeVisible();
 });
 
 test("a login that cannot be renewed right now does not sign the player out", async ({ page }) => {
