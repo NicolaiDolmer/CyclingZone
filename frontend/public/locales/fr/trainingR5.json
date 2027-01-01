@@ -352,7 +352,13 @@
       "emptyBody": "Un groupe partage un plan de semaine. Chaque coureur peut garder le sien.",
       "offTitle": "Les groupes ne sont pas encore ouverts",
       "offBody": "Planifie la semaine de chaque coureur dans Programme.",
-      "loadErrorTitle": "Impossible de charger les groupes"
+      "loadErrorTitle": "Impossible de charger les groupes",
+      "assistant": "Assistant",
+      "fixedChoice": "Choix fixe",
+      "add": "Ajouter",
+      "move": "Déplacer",
+      "type": "Type",
+      "nation": "Nation"
     },
     "lockedPass": "Verrouillée",
     "takenByRace": "Prise par la course :",

@@ -39,6 +39,25 @@ test("kun s5_profiles_v3, kun de valgte profiler, og endagsloeb er som uden kont
   }
 });
 
+test("ejer 31/12: i seniorens endagsloeb i bjergene faar udbruddet kortere snor; ungdom og etapeloeb er uaendret", () => {
+  const leash = { ...late, oneDayLeash: { share: 0.3, full: 1000 } }, most = (o: StageOutput) => Math.max(0, ...fieldGaps(o).map((x) => x.gap));
+  let shorter = 0;
+  for (const profileType of ["mountain", "high_mountain"] as const) for (const seed of SEEDS) {
+    const at = (over: Partial<HoldRunOptions>) => runHoldStage6912({ seed, profileType, oneDay: true, ...over });
+    const before = most(at({ late })), after = most(at({ late: leash }));
+    assert.ok(after <= before, `${profileType} ${seed}: ${after} mod ${before}`);
+    shorter += after < before ? 1 : 0;
+    for (const over of [{ squad: "u23" }, { squad: "junior" }, { oneDay: false }] as const) assert.deepEqual(at({ ...over, late: leash }), at({ ...over, late }), JSON.stringify(over));
+  }
+  assert.ok(shorter > 0);
+  assert.deepEqual(runHoldStage6912({ seed: "s0", profileType: "hilly", oneDay: true, late: leash }), runHoldStage6912({ seed: "s0", profileType: "hilly", oneDay: true, late }));
+  // Et mellembjerg med maal paa toppen koeres som bjerg i motoren, men er ikke et bjerg for denne regel.
+  for (const finale_type of ["long_climb", "breakaway"] as const) for (const seed of SEEDS) {
+    const at = (rules: typeof late) => { const input = holdStageInput6912({ seed, profileType: "mountain", oneDay: true, late: rules }); return simulateStageV4({ ...input, route: { ...input.route, profile_type: "medium_mountain", finale_type } }); };
+    assert.deepEqual(at(leash), at(late), `mellembjerg ${finale_type} ${seed}`);
+  }
+});
+
 test("har holdet en egen rytter i udbruddet, goer Jag ingen forskel (ejer 23/12: nej, aldrig)", () => {
   for (const profileType of PROFILES) for (const seed of SEEDS) {
     const calm = runHoldStage6912({ seed, profileType, late });
@@ -88,6 +107,8 @@ test("motorens egne tal: true er konstanten, og en etape med egne graenser arver
   const start = (t: LateCatchTuning, stages: number) => { const race = lateCatchForRace(t, stages); return race.startByKey?.["mountain"] ?? race.startSeconds; };
   assert.equal(start(of("medium_mountain"), 7), start(of("medium_mountain"), 21));
   assert.notEqual(start(of("mountain"), 7), start(of("mountain"), 21));
+  assert.ok(LATE_CATCH_6912_TUNING.oneDayLeash && LATE_CATCH_6912_TUNING.climbBeforeByKey?.["high_mountain:long_climb"], "ejerens to regler fra 31/12 er i motorens egne tal");
+  assert.equal(of("medium_mountain").oneDayLeash, undefined);
 });
 
 /** Hentningerne af dagens udbrud med hullet, da stykket begyndte. */

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { fetchAllRows } from "./supabasePagination.js";
+import { readAll } from "./readAll.ts";
 import { resolveRiderTypes } from "./riderTypes.js";
 import { selectTypesBaseline } from "./riderTypesBaselineSelect.js";
 import { predictBaseValue, VALUATION_ABILITY_COLUMNS } from "./riderValuation.js";
@@ -68,7 +68,7 @@ const noop = () => {};
 // Trin-tælleren (#5497): udeladt phaseStep ⇒ modellens current_phase_step
 // (loaderen lægger app_config-trinnet på), ellers 0. Et eksplicit phaseStep
 // vinder altid — søndagskørslen sender nøgle + 1, den ekstraordinære kørsel 0.
-export function recomputeRiderValue(riderRow, abilities, baseline, model, { typeAbilities, youthBaseline, productionModel, phaseStep, market } = {}) {
+export function recomputeRiderValue(riderRow, abilities, baseline, model, { typeAbilities, youthBaseline, productionModel, phaseStep, market, freezeProductionValue = false } = {}) {
   const typeSource = (typeAbilities && Object.keys(typeAbilities).length > 0) ? typeAbilities : abilities;
   const typeModel = selectTypesBaseline(riderRow?.age, baseline, youthBaseline);
   // #3570 (ejer-beslutning 10/8): bærer rytteren et PERSISTERET anlæg
@@ -88,7 +88,8 @@ export function recomputeRiderValue(riderRow, abilities, baseline, model, { type
   const withType = { ...riderRow, primary_type: primary.key, secondary_type: secondary.key };
   if (isTypefreeModel(model)) {
     const tf = valueTypefree(withType, abilities, model, { phaseStep, market });
-    const cpv = currentProductionValue(withType, abilities, productionModel || loadValuationModelById(DEFAULT_VALUATION_MODEL_ID));
+    const cpv = freezeProductionValue ? riderRow.current_production_value
+      : currentProductionValue(withType, abilities, productionModel || loadValuationModelById(DEFAULT_VALUATION_MODEL_ID));
     return {
       primary_type: primary.key,
       secondary_type: secondary.key,
@@ -106,7 +107,8 @@ export function recomputeRiderValue(riderRow, abilities, baseline, model, { type
     };
   }
   const raw = predictBaseValue(withType, abilities, model);
-  const cpv = currentProductionValue(withType, abilities, productionModel || model);
+  const cpv = freezeProductionValue ? riderRow.current_production_value
+    : currentProductionValue(withType, abilities, productionModel || model);
   return {
     primary_type: primary.key,
     secondary_type: secondary.key,
@@ -129,8 +131,9 @@ export function selectChangedValueUpdates(riders, abilityByRider, baseline, mode
   for (const r of riders) {
     const ab = abilityByRider.get(r.id);
     if (!ab) continue; // ingen abilities → spring over (kan ikke værdisættes)
-    const next = recomputeRiderValue(r, ab, baseline, model, { typeAbilities: capsByRider.get(r.id), youthBaseline, productionModel, phaseStep });
-    if (freezeProductionValue) next.current_production_value = r.current_production_value ?? null;
+    const next = recomputeRiderValue(r, ab, baseline, model, {
+      typeAbilities: capsByRider.get(r.id), youthBaseline, productionModel, phaseStep, freezeProductionValue,
+    });
     // #7560: the tie-break reads the types that will be ON THE ROW after this
     // run (what the frontend mirror reads back): the fresh classification when
     // the value is written below, the stored types when it is not.
@@ -183,7 +186,7 @@ export function selectChangedValueUpdates(riders, abilityByRider, baseline, mode
 // vælger selv sit trin (sundayValueSweep.js). v4/v5 ignorerer det.
 // #5443 `freezeProductionValue` (default false): se selectChangedValueUpdates.
 // Kun den ekstraordinære kørsel sætter den; søndagen er uændret.
-export async function refreshChangedRiderValues(supabase, { baseline, youthBaseline, model, productionModel, log = noop, teamId, seasonNumber: seasonNumberOverride, dryRun = false, phaseStep = 0, freezeProductionValue = false } = {}) {
+export async function refreshChangedRiderValues(supabase, { baseline, youthBaseline, model, productionModel, log = noop, teamId, seasonNumber: seasonNumberOverride, dryRun = false, phaseStep = 0, freezeProductionValue = false, onProductionModelError } = {}) {
   const bl = baseline || JSON.parse(readFileSync(TYPES_BASELINE_PATH, "utf8"));
   // #3570: OPT-IN via param, samme mønster som backfillCores.js — produktionens
   // CLI/sweep-callere sender ikke youthBaseline eksplicit og får derfor den
@@ -206,7 +209,19 @@ export async function refreshChangedRiderValues(supabase, { baseline, youthBasel
   // Har kalderen PINNET prismodellen, følger løngrundlaget den — som før de
   // to nøgler fandtes. Kun en kørsel der selv vælger model, slår begge op.
   // #5497 v3: en pinnet v6 trækker IKKE løngrundlaget med (løn følger ikke værdi).
-  const pm = productionModel || (isTypefreeModel(model) ? null : model) || await loadProductionValueModelStrict(supabase);
+  let pm = productionModel || (isTypefreeModel(model) ? null : model);
+  let productionSkipped = false;
+  if (!pm && !freezeProductionValue) {
+    try {
+      pm = await loadProductionValueModelStrict(supabase);
+    } catch (error) {
+      // En læsefejl går over: hele kørslen prøves igen næste time, som før #9003.
+      if (!onProductionModelError || error?.retryable) throw error;
+      onProductionModelError(error);
+      freezeProductionValue = true;
+      productionSkipped = true;
+    }
+  }
 
   // v4-alder forankres i den aktive sæson (samme ageForSeason som progression).
   // Cutover-fix 23/8: mellem "Afslut sæson" og transitionen er der INGEN aktiv
@@ -236,20 +251,21 @@ export async function refreshChangedRiderValues(supabase, { baseline, youthBasel
     // identitet, og uden den i rækken ville sweepen gætte typen forfra hver nat.
     let q = supabase.from("riders")
       // schema-columns-ok: best_role fields added by 2026-09-22-5443-best-role-data.sql; apply before refresh.
-      .select("id, primary_type, secondary_type, valuation_type, base_value, current_production_value, birthdate, potentiale, archetype_draw, best_role, best_role_rating")
-      .order("id");
+      .select("id, primary_type, secondary_type, valuation_type, base_value, current_production_value, birthdate, potentiale, archetype_draw, best_role, best_role_rating");
     if (teamId) q = q.eq("team_id", teamId);
     return q;
   };
-  const riders = await fetchAllRows(riderQuery);
+  // #9003: readAll læser videre fra sidste id. Med sidetal kom en rytter med to gange, når en ny
+  // blev oprettet imens, og så fejler hele søndagens samlede publicering (21000).
+  const riders = await readAll(riderQuery);
   for (const r of riders) r.age = ageForSeason(r.birthdate, seasonNumber);
   const riderIds = new Set(riders.map((r) => r.id));
   // #3325: ability_caps hentes med — typen klassificeres mod POTENTIALET, ikke
   // dagens form, så træning/progression ikke længere flytter type-labelen.
-  const abilities = await fetchAllRows(() =>
+  const abilities = await readAll(() =>
     // #5443: VALUATION_ABILITY_COLUMNS, ikke ABILITY_KEYS — positioning/tactics
     // skal med, ellers regner v5 på et andet evne-sæt end rating-tallet.
-    supabase.from("rider_derived_abilities").select(`rider_id, ability_caps, ${VALUATION_ABILITY_COLUMNS.join(", ")}`).order("rider_id"));
+    supabase.from("rider_derived_abilities").select(`rider_id, ability_caps, ${VALUATION_ABILITY_COLUMNS.join(", ")}`), { key: "rider_id" });
   const abilityByRider = new Map(abilities.filter((a) => riderIds.has(a.rider_id)).map((a) => [a.rider_id, a]));
   const capsByRider = new Map(abilities.filter((a) => riderIds.has(a.rider_id)).map((a) => [a.rider_id, a.ability_caps]));
 
@@ -257,8 +273,10 @@ export async function refreshChangedRiderValues(supabase, { baseline, youthBasel
   const productionChanged = countProductionValueChanges(updates, riders);
   const typefree = isTypefreeModel(m);
   const modelId = m?.model_id ?? (Number(m?.version) >= 4 ? DEFAULT_VALUATION_MODEL_ID : null);
-  log(`value-refresh${teamId ? ` (team ${teamId})` : ""}: ${riders.length} scannet · ${updates.length} ændret · model ${modelId ?? "?"}${typefree ? ` · phase step ${phaseStep}` : ""} · production_value changed: ${productionChanged}${freezeProductionValue ? " (frosset)" : ""}${dryRun ? " · TØRKØRSEL, intet skrevet" : ""}`);
-  const meta = { modelId, typefree, phaseStep: typefree ? phaseStep : null, productionChanged };
+  const wageModelId = pm?.model_id ?? (Number(pm?.version) >= 4 ? DEFAULT_VALUATION_MODEL_ID : null);
+  const wageStatus = productionSkipped ? "skipped" : wageModelId ?? (freezeProductionValue ? "frozen" : "?");
+  log(`value-refresh${teamId ? ` (team ${teamId})` : ""}: ${riders.length} scannet · ${updates.length} ændret · price model ${modelId ?? "?"} · wage model ${wageStatus}${typefree ? ` · phase step ${phaseStep}` : ""} · production_value changed: ${productionChanged}${freezeProductionValue ? " (frosset)" : ""}${dryRun ? " · TØRKØRSEL, intet skrevet" : ""}`);
+  const meta = { modelId, wageModelId, productionSkipped, typefree, phaseStep: typefree ? phaseStep : null, productionChanged };
   if (dryRun) {
     // `updates` returneres KUN i tørkørsel — den rigtige kørsel skal ikke bære
     // hele populationen tilbage til kalderen ved hver søndag.

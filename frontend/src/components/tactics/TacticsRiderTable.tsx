@@ -44,7 +44,7 @@ export interface TacticsPartCell {
   /** Dropdown'en (eller teksten på en låst etape). */
   control: ReactNode;
   /** #7417: navnet med "Vælg hvornår" i stedet for det rene navn. Udeladt = navnet som i dag. */
-  heading?: ReactNode;
+  heading?: (phone: boolean) => ReactNode;
 }
 
 export interface TacticsRiderRow {
@@ -81,7 +81,7 @@ export interface TacticsRiderRow {
   /** "Extra orders"-chips, eller null. */
   extra: ReactNode | null;
   /** "Hvis han bliver sat: Grupetto" o.l., eller null. */
-  note: string | null;
+  note: ReactNode;
   /** #9993: rollen har skiftet hans opgave (allerede oversat). Ligger oven på rækken og flytter intet. */
   roleNote?: string | null;
   /** Etapen, rollen gælder: et etapeskift må ikke åbne noten. */
@@ -238,7 +238,7 @@ function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTa
     <div data-tactics-orders={row.id} className={"flex flex-wrap items-start gap-y-2 px-1.5 py-2 text-xs " + gap}>
       {row.parts?.map((part, index) => ( // Nøglen er pladsen: navnet skifter, når spilleren vælger et andet sted (#7417).
         <div key={index} className="flex min-w-0 flex-col gap-1">
-          {part.heading ?? <span className={label}>{part.label}</span>}
+          {part.heading?.(false) ?? <span className={label}>{part.label}</span>}
           {part.control}
         </div>
       ))}
@@ -408,7 +408,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     {row.timeLimitMark}
                     {row.parts?.map((part, index) => (
                       <div key={index} className="flex flex-col gap-1">
-                        {part.heading ?? <span className="text-2xs text-cz-3">{part.label}</span>}
+                        {part.heading?.(false) ?? <span className="text-2xs text-cz-3">{part.label}</span>}
                         <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]]:justify-center">{part.control}</div>
                       </div>
                     ))}

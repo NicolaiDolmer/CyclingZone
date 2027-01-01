@@ -1364,15 +1364,8 @@ async function runMarketValueLevelCorrectionGateSweepCron() {
 // på skiftedagen først efter det fuldførte sæsonskifte.
 async function runSundayValueSweepCron() {
   try {
-    const r = await runSundayValueSweep({ supabase, now: new Date() });
-    if (r.ran) {
-      const v = r.valueRefresh;
-      console.log(
-        `💰 Søndags-værdier (${r.runDate}): ${v?.scanned ?? 0} scannet · ${v?.changed ?? 0} ændret` +
-        // #5497: post-verify af trin-tælleren og løngrundlaget, direkte i Railway.
-        ` · model ${v?.modelId ?? "?"} · phase step ${r.phase?.step ?? "-"} · production_value changed: ${v?.productionChanged ?? "?"}`
-      );
-    } else if (String(r.skipped || "").startsWith("transition")) {
+    const r = await runSundayValueSweep({ supabase, now: new Date(), log: console.log });
+    if (String(r.skipped || "").startsWith("transition")) {
       console.log(`💰 Søndags-værdier venter på sæsonskiftet (${r.runDate}): ${r.skipped}`); // #5842
     }
   } catch (err) {

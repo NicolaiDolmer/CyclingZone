@@ -20,6 +20,7 @@ export const TABLES = Object.freeze([
   { id: "team_profile", label: "Holdprofilen", flag: true },
   { id: "standings", label: "Stillinger", flag: true },
   { id: "global_rank", label: "Verdensranglisten", flag: true },
+  { id: "training_groups", label: "Træning: Grupper", flag: true }, // #9253
   // Senere tabeller: kolonnevalget kan gemmes; kontakten kommer med tabellens egen PR.
   { id: "academy_ledger", label: "Akademiets regnskab" },
   { id: "academy_talents", label: "Akademiets talenter" },

@@ -18,6 +18,8 @@ interface PopoverBaseProps {
   /** "card" = 384 px opslagskort (TASTE §5a), "auto" = så bredt som indholdet. */
   width?: "card" | "auto";
   defaultOpen?: boolean;
+  /** Lad lange lister rulle inden for React Arias beregnede højde. */
+  scrollable?: boolean;
 }
 
 /**
@@ -36,12 +38,13 @@ export default function Popover({
   placement = "bottom start",
   width = "card",
   defaultOpen,
+  scrollable = false,
   ...labels
 }: PopoverProps) {
   return (
     <DialogTrigger defaultOpen={defaultOpen}>
       {trigger}
-      <AriaPopover placement={placement} offset={8} className={popoverClass({ width })}>
+      <AriaPopover placement={placement} offset={8} className={popoverClass({ width }) + (scrollable ? " overflow-y-auto overscroll-contain" : "")}>
         <AriaDialog {...labels} className="outline-hidden">
           {({ close }) => (typeof children === "function" ? children({ close }) : children)}
         </AriaDialog>

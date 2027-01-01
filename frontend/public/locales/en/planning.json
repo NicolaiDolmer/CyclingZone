@@ -24,6 +24,7 @@
     "titleOn": "Assign riders · {date}",
     "back": "Back to the week",
     "backSeason": "Back to the season",
+    "backRace": "Back to the race",
     "unsaved": "You have unsaved changes on this race. Leave them and open the day?"
   },
   "match": {
@@ -104,6 +105,7 @@
     "discard": "Discard changes",
     "discardSquad": "Discard squad",
     "save": "Save squad",
+    "saveCount": "{picked} of {max}",
     "saved": "Squad saved.",
     "suggested": "Suggested squad. Review it and save when you are happy.",
     "copied": "Copied from {name}. {skipped, plural, one {# rider was skipped (busy, injured or unavailable).} other {# riders were skipped (busy, injured or unavailable).}}",

@@ -282,6 +282,8 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     training_race_slot_guard_9248: false, // #9248 binaert: "beta" = slukket
     auctions_cross_season_8875: false, // #8875 binaert: "beta" = slukket
     gradual_aging_8531: false, // #8531 binaert: "beta" = slukket
+    breakaway_hold_6912: false, // #6912 binaert
+    long_attack_7884: false, // #7884 binaert
   });
   assert.equal(f.betaLookups(), 0, "en anonym forespoergsel maa ikke slaa en bruger op");
 });
@@ -395,6 +397,8 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     training_race_slot_guard_9248: false, // #9248 binaert: "beta" = slukket
     auctions_cross_season_8875: false, // #8875 binaert: "beta" = slukket
     gradual_aging_8531: false, // #8531 binaert: "beta" = slukket
+    breakaway_hold_6912: false, // #6912 binaert
+    long_attack_7884: false, // #7884 binaert
   });
 });
 
@@ -516,6 +520,8 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_race_slot_guard_9248: false, // #9248 binaert: "beta" = slukket
     auctions_cross_season_8875: false, // #8875 binaert: "beta" = slukket
     gradual_aging_8531: false, // #8531 binaert: "beta" = slukket
+    breakaway_hold_6912: false, // #6912 binaert
+    long_attack_7884: false, // #7884 binaert
   });
   assert.deepEqual(await readPlayerFeatureFlags(supabase, { isBetaTester: true }), {
     auto_accept_enabled: false,
@@ -598,6 +604,8 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_race_slot_guard_9248: false, // #9248 binaert: "beta" = slukket
     auctions_cross_season_8875: false, // #8875 binaert: "beta" = slukket
     gradual_aging_8531: false, // #8531 binaert: "beta" = slukket
+    breakaway_hold_6912: false, // #6912 binaert
+    long_attack_7884: false, // #7884 binaert
   });
 });
 

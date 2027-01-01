@@ -24,6 +24,7 @@
     "titleOn": "Fordel ryttere · {date}",
     "back": "Tilbage til ugen",
     "backSeason": "Tilbage til sæsonen",
+    "backRace": "Tilbage til løbet",
     "unsaved": "Du har ugemte ændringer på dette løb. Vil du forlade dem og åbne dagen?"
   },
   "match": {
@@ -104,6 +105,7 @@
     "discard": "Kassér ændringer",
     "discardSquad": "Kassér trup",
     "save": "Gem trup",
+    "saveCount": "{picked} af {max}",
     "saved": "Truppen er gemt.",
     "suggested": "Forslag til trup. Gennemgå den og gem, når du er tilfreds.",
     "copied": "Kopieret fra {name}. {skipped, plural, one {# rytter blev sprunget over (optaget, skadet eller ikke tilgængelig).} other {# ryttere blev sprunget over (optaget, skadet eller ikke tilgængelige).}}",

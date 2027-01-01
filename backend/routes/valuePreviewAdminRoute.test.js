@@ -40,7 +40,7 @@ test("ruten validerer to/step og svarer 400 før der regnes", () => {
 test("tallene kommer fra adminValuePreview.js, ikke en formel i ruten", () => {
   assert.match(src, /import \{ createValuePreviewService, parseValuePreviewQuery \} from "\.\.\/lib\/adminValuePreview\.js"/);
   const block = routeBlock();
-  assert.match(block, /valuePreviewService\.getPreview\(supabase, \{ to: parsed\.to, step: parsed\.step \}\)/);
+  assert.match(block, /valuePreviewService\.getPreview\(supabase, \{ to: parsed\.to, step: parsed\.step, wage: parsed\.wage \}\)/);
   assert.doesNotMatch(block, /recomputeRiderValue|predictBaseValue|\.update\(|\.insert\(|\.upsert\(/);
 });
 

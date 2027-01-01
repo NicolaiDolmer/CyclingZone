@@ -49,7 +49,7 @@ function stubConfig(valueByKey, { onRead } = {}) {
             eq: (_col, key) => {
               asked.push(key);
               onRead?.(key);
-              return { maybeSingle: async () => ({ data: { value: valueByKey[key] ?? null } }) };
+              return { maybeSingle: async () => ({ data: Object.hasOwn(valueByKey, key) ? { value: valueByKey[key] } : null }) };
             },
           }),
         };
@@ -220,9 +220,9 @@ test("striks læsning behandler en MANGLENDE række som v4, ikke som en fejl", a
   assert.equal((await loadProductionValueModelStrict(supabase)).model_id, undefined);
 });
 
-test("striks læsning giver v4 på en ukendt værdi, og v5 på et eksplicit 'v5'", async () => {
+test("strict reads reject an unknown price model and accept an explicit v5", async () => {
   const skrald = stubConfig({ [RIDER_VALUATION_MODEL_KEY]: "v9" });
-  assert.equal((await loadValuationModelStrict(skrald.supabase)).model_id, undefined);
+  await assert.rejects(loadValuationModelStrict(skrald.supabase), /unknown model/);
   const flippet = stubConfig({ [RIDER_VALUATION_MODEL_KEY]: "v5" });
   assert.equal((await loadValuationModelStrict(flippet.supabase)).model_id, "v5");
 });
@@ -243,7 +243,7 @@ test("v6 er valgbar, men kun ved et eksplicit 'v6', og løn-nøglen afviser den"
   assert.equal(resolveProductionValueModelId("v6"), "v4");
   const { supabase } = stubConfig({ [RIDER_PRODUCTION_VALUE_MODEL_KEY]: "v6" });
   assert.equal((await loadProductionValueModel(supabase)).model_id, undefined);
-  assert.equal((await loadProductionValueModelStrict(supabase)).model_id, undefined);
+  await assert.rejects(loadProductionValueModelStrict(supabase), /unknown model/);
   resetValuationModelCache();
   assert.equal((await loadProductionValueModelCached(supabase)).model_id, undefined);
   resetValuationModelCache();

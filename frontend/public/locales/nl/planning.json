@@ -24,6 +24,7 @@
     "titleOn": "Renners verdelen · {date}",
     "back": "Terug naar de week",
     "backSeason": "Terug naar het seizoen",
+    "backRace": "Terug naar de koers",
     "unsaved": "Je hebt niet-opgeslagen wijzigingen in deze koers. Achterlaten en de dag openen?"
   },
   "match": {
@@ -104,6 +105,7 @@
     "discard": "Wijzigingen wissen",
     "discardSquad": "Ploegwijzigingen wissen",
     "save": "Selectie opslaan",
+    "saveCount": "{picked} van {max}",
     "saved": "Selectie opgeslagen.",
     "suggested": "Voorgestelde selectie. Bekijk haar en sla op als je tevreden bent.",
     "copied": "Gekopieerd van {name}. {skipped, plural, one {# renner is overgeslagen (bezet, geblesseerd of niet beschikbaar).} other {# renners zijn overgeslagen (bezet, geblesseerd of niet beschikbaar).}}",

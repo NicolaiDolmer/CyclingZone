@@ -1336,7 +1336,7 @@ export default function TrainingPage() {
       </TabPanel>
       {trainingW1 && <TabPanel value="groups">{/* #7947 W1 v2 (#8686): grupperne i deres egen fane */}
         <I18nReadyGate ns="trainingR5" fallback={<TabFallback />}><Suspense fallback={<TabFallback />}><GroupsTabV2 riders={riders} riderWeekPlans={riderWeekPlans}
-          programs={programs} groups={trainingGroups} fatigueRules={fatigueRules} mobile={isMobile}
+          programs={programs} groups={trainingGroups} fatigueRules={fatigueRules} mobile={isMobile} planFor={planFor}
           setDrafts={setProgramR5Drafts} setRotationDrafts={setRotationDrafts} setWeekDrafts={setWeekBlockDrafts}
           onOpenWeek={(s) => { setR5ProgramRequest((prev) => ({ kind: s.kind, id: s.id, n: (prev?.n ?? 0) + 1 })); setTab("weekplan"); }} /></Suspense></I18nReadyGate>
       </TabPanel>}

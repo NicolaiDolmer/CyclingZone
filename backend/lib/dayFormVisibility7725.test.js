@@ -200,3 +200,17 @@ test("klassementsholdets valg bag en reaktion sendes kun til holdet selv; det, f
   assert.deepEqual(out[3], events[3], "holdets egen er uaendret");
   assert.equal(supabase.calls.length, 0);
 });
+
+test("#6912: hvem i holdet der koerer forrest, og hvor langt, sendes kun til holdet selv; holdet og afstanden bliver", async () => {
+  const front = (team_id, rider) => [
+    ev(30, "front_chase_6912", { phase: "start", group_id: "g1", team_id, rider_ids: [rider], from_km: 30, gap_before_seconds: 200 }),
+    ev(90, "front_chase_6912", { phase: "end", group_id: "g1", team_id, from_km: 30, to_km: 90, gap_before_seconds: 200, gap_after_seconds: 60, front_km: { [rider]: 40 } }),
+    ev(95, "breakaway_hold_6912", { phase: "end", group_id: "g1", team_id, reason: "gc_protection", from_km: 60, to_km: 95, front_km: { [rider]: 12 } }),
+  ];
+  const mine = front("team-me", "mine-a"), theirs = front("team-rival", "rival");
+  const out = await ownDayFormEvents(fakeSupabase(OWNED), { ...INPUT, events: [...theirs, ...mine] });
+  assert.deepEqual(out.slice(3), mine);
+  assert.deepEqual(out.slice(0, 3).map((e) => [e.km, e.type, e.params.team_id]), theirs.map((e) => [e.km, e.type, "team-rival"]));
+  assert.equal(out[1].params.gap_after_seconds, 60);
+  assert.ok(!JSON.stringify(out.slice(0, 3)).includes('"rival"'));
+});

@@ -250,7 +250,7 @@ function teamListParams(teamIds, teamNameById) {
   return { teams: teams.join(", "), teamCount: teams.length, teamsHead: teams.slice(0, -1).join(", "), teamLast: teams[teams.length - 1] };
 }
 
-const TEAM_CAUSES = new Set(["own_riders_ahead", "reaction_spent", "no_free_riders", "gc_contained"]);
+const TEAM_CAUSES = new Set(["own_riders_ahead", "reaction_spent", "no_free_riders", "gc_contained", "distance_held"]);
 
 function describeCause(p, riderNameById, teamNameById) {
   const cause = String(p.cause ?? "");
@@ -266,6 +266,7 @@ function describeCause(p, riderNameById, teamNameById) {
     case "chase_outgunned":
     case "chase_too_few":
     case "gap_never_closed":
+    case "distance_unheld":
       return { key: `cause.${cause}`, params: {} };
     case "chase_faded":
       return p.climb_name ? { key: "cause.chase_faded_climb", params: { climb: p.climb_name } } : { key: "cause.chase_faded", params: {} };

@@ -1,0 +1,24 @@
+{
+  "version": "7.793",
+  "date": "2027-01-01",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "My Team and Finances",
+      "area": "interface",
+      "en": {
+        "title": "No more empty squad when the connection fails",
+        "body": "If My Team or Finances cannot load your team, the page now says so and lets you try again. Before, it could show an empty squad or a balance of 0 CZ$, even though nothing was wrong with your team."
+      },
+      "da": {
+        "title": "Ikke længere en tom trup, når forbindelsen svigter",
+        "body": "Kan Mit Hold eller Økonomi ikke hente dit hold, siger siden det nu, og du kan prøve igen. Før kunne den vise en tom trup eller en saldo på 0 CZ$, selv om der ikke var noget galt med dit hold."
+      },
+      "refs": [
+        8940
+      ]
+    }
+  ]
+}
