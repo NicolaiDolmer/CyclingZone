@@ -1905,7 +1905,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           levelText: stageLocked ? (legs ? null : t("intention.roleDefault")) : null,
           parts: orderParts,
           when: whenOn && shown ? {
-            skipped: attackPlace && !lastAttack ? skippedTasks7417(legsWithPlace, rideRoute) : skippedTasks7417(shown, planRoute),
+            skipped: attackPlace && legsWithPlace && !lastAttack ? skippedTasks7417(legsWithPlace, rideRoute) : skippedTasks7417(shown, planRoute),
             distanceKm: planRoute.distance_km,
             fields: parts.map((p, index) => {
               // Navn og afstand kommer fra motorens steder, også på en låst etape. Det sidste felt siger, hvor det begynder.
