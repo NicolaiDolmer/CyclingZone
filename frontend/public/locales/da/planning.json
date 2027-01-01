@@ -24,6 +24,7 @@
     "titleOn": "Fordel ryttere · {date}",
     "back": "Tilbage til ugen",
     "backSeason": "Tilbage til sæsonen",
+    "backRace": "Tilbage til løbet",
     "unsaved": "Du har ugemte ændringer på dette løb. Vil du forlade dem og åbne dagen?"
   },
   "match": {

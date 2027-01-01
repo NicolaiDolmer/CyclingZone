@@ -6,7 +6,7 @@
 //   - "Fordel ryttere" kun paa dage med mere end ét loeb (punkt 4), og dagens nummer i den gamle dags-tavle.
 //   - #8811: et skift vaek fra Saeson eller dags-tavlen med en ugemt kladde spoerger foerst.
 import { v6StageOpenForTactics } from "../race/v6/racePageV6Model.ts";
-import { WORKBENCH_VIEWS, isRacePast, type WorkbenchView, type SeasonRace } from "../../lib/planningWorkbench.ts";
+import { WORKBENCH_VIEWS, isRacePast, overlappingRaces, type WorkbenchView, type SeasonRace } from "../../lib/planningWorkbench.ts";
 
 export const PLANNING_MODES = ["week", "season", "month"] as const;
 export type PlanningMode = (typeof PLANNING_MODES)[number];
@@ -235,6 +235,31 @@ export function racesOnDate(
 /** "Fordel ryttere" staar kun paa en dag med mere end ét loeb (ejer 26/11, punkt 4). */
 export function canDistributeOn(date: string, races: SeasonRace[], dates: Map<number, string>, withdrawn: Set<string>): boolean {
   return racesOnDate(date, races, dates, withdrawn).length > 1;
+}
+
+/**
+ * "Fordel ryttere" ved det valgte loeb (#8419): den foerste dato fra i dag, hvor loebet deler loebsdag med et andet
+ * loeb, holdet koerer. null = intet at fordele: loebet er afsluttet eller meldt fra, dagene er forbi, eller begge
+ * trupper er laast (et loeb, der er gaaet i gang, er laast).
+ */
+export function firstSharedDate(
+  race: SeasonRace,
+  races: SeasonRace[],
+  dates: Map<number, string>,
+  withdrawn: Set<string>,
+  today: string,
+): string | null {
+  if (isRacePast(race) || withdrawn.has(race.id)) return null;
+  const shared: string[] = [];
+  for (const other of overlappingRaces(race, races, withdrawn)) {
+    if (race.lineupLocked && other.lineupLocked) continue;
+    const end = Math.min(race.gameDayEnd, other.gameDayEnd);
+    for (let day = Math.max(race.gameDayStart, other.gameDayStart); day <= end; day += 1) {
+      const date = dates.get(day);
+      if (date && date >= today) shared.push(date);
+    }
+  }
+  return shared.sort()[0] ?? null;
 }
 
 // ── Startlister (punkt 6) ──────────────────────────────────────────────────

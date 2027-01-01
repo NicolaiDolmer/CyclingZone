@@ -214,6 +214,8 @@ interface RaceWorkbenchProps {
   onSort: (sort: SquadSort) => void;
   /** Aabn et andet loeb (linjen om delte loebsdage). */
   onOpenRace?: (raceId: string) => void;
+  /** "Fordel ryttere" paa den foerste faelles dag. Mangler, naar der ingen kommende faelles dag er. */
+  onDistribute?: (() => void) | null;
   /** Mobil-arket: hovedet staar i arket selv, saa fladen viser ikke sit eget navn igen. */
   inSheet?: boolean;
   /** Kompakt, men direkte paa siden (telefonens visning Loeb): fanerne ruller med, og gem-linjen staar over bundmenuen. */
@@ -282,6 +284,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     sort,
     onSort,
     onOpenRace,
+    onDistribute = null,
     inSheet = false,
     onPage = false,
     ask = null,
@@ -852,6 +855,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     sharedStart: Math.max(race.gameDayStart, o.gameDayStart),
     sharedEnd: Math.min(race.gameDayEnd, o.gameDayEnd),
   }));
+  const showDistribute = !!onDistribute && overlaps.length > 0;
   const copySources = allRaces
     .filter((r) => r.id !== race.id && !withdrawn.has(r.id))
     .map((r) => ({ race: r, riders: entries.filter((e) => e.raceId === r.id) }))
@@ -1470,8 +1474,15 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
       {/* Delte loebsdage: hvilke dage og hvilket loeb; et tryk aabner det (samme linje som paa dags-tavlen). */}
       {onOpenRace && (
-        <div data-testid="planning-overlap-row" className="[&_button]:min-h-11 [&_button]:px-4 [&_summary]:min-h-11 [&_summary]:px-4 sm:[&_button]:min-h-8 sm:[&_summary]:min-h-8">
-          <RaceDayOverlapRow overlaps={overlaps} onFocusRace={onOpenRace} />
+        <div data-testid="planning-overlap-row" className={showDistribute ? "flex items-start gap-2 border-b border-cz-border py-1.5 pe-4" : undefined}>
+          <div className={`min-w-0 flex-1 ${showDistribute ? "[&_details]:border-b-0 [&>button]:border-b-0 [&_.truncate]:whitespace-normal" : ""} [&_button]:min-h-11 [&_button]:px-4 [&_summary]:min-h-11 [&_summary]:px-4 sm:[&_button]:min-h-8 sm:[&_summary]:min-h-8 `}>
+            <RaceDayOverlapRow overlaps={overlaps} onFocusRace={onOpenRace} />
+          </div>
+          {showDistribute && (
+            <Button variant="secondary" size="sm" className="min-h-11 shrink-0 whitespace-nowrap sm:min-h-8" onClick={() => onDistribute?.()} data-testid="planning-distribute-race">
+              {t("distribute.action")}
+            </Button>
+          )}
         </div>
       )}
 

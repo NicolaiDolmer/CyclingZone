@@ -24,6 +24,7 @@
     "titleOn": "Assign riders · {date}",
     "back": "Back to the week",
     "backSeason": "Back to the season",
+    "backRace": "Back to the race",
     "unsaved": "You have unsaved changes on this race. Leave them and open the day?"
   },
   "match": {

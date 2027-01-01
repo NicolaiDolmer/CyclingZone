@@ -64,6 +64,7 @@ import {
   phoneViewFrom,
   phoneViewOf,
   planningPlaceFrom,
+  firstSharedDate,
   showsDayBoard,
   shownMode,
   PHONE_VIEWS,
@@ -894,19 +895,23 @@ function Workbench() {
   };
   // "Fordel ryttere" paa en dag med flere loeb: den gamle dags-tavle for den dag. Med en ugemt trup eller
   // taktik paa det aabne loeb spoerges spilleren foerst (samme spoergsmaal som den gamle tavle stiller).
+  const raceScroll = useRef<number | null>(null);
   const openDistribute = useCallback(
-    (date: string) => {
+    (date: string, from: "week" | "race" = "week") => {
       const day = boardDayFor(date, dates);
       if (day == null) return;
       if (workbenchRef.current?.isDirty()) {
         if (!window.confirm(t("distribute.unsaved"))) return;
         passNextMove();
       }
+      raceScroll.current = from === "race" ? window.scrollY : null;
       setSearchParams(
         (prev) => {
           const p = new URLSearchParams(prev);
           p.set("day", String(day));
-          p.delete("returnView");
+          // Fra loebets egen knap foerer Tilbage til loebet, ikke bare til ugen.
+          if (from === "race") p.set("returnView", "race");
+          else p.delete("returnView");
           return p;
         },
         { replace: true },
@@ -914,6 +919,20 @@ function Workbench() {
     },
     [dates, setSearchParams, t],
   );
+  const fromRace = searchParams.get("returnView") === "race";
+  // Knappen staar nede ved loebet: dagen aabner oeverst, og Tilbage lander, hvor spilleren stod.
+  useEffect(() => {
+    if (raceScroll.current === null) return;
+    if (distributing) {
+      // Kun turen fra loebets egen knap har en plads at vende tilbage til.
+      if (fromRace) window.scrollTo(0, 0);
+      else raceScroll.current = null;
+    } else {
+      if (weekShown) window.scrollTo(0, raceScroll.current);
+      raceScroll.current = null;
+    }
+  }, [distributing, fromRace, weekShown]);
+  const sharedDate = selected ? firstSharedDate(selected, allRaces, dates, shownWithdrawn, today) : null;
   // #9504: alle veje vaek fra siden (links, menuen, knapper, browserens tilbage) spoerger foerst, naar noget er
   // ugemt: loebets trup eller taktik, en kladde fra Handlinger, Saeson-planen eller dags-tavlen.
   const mayLeave = () =>
@@ -1075,6 +1094,7 @@ function Workbench() {
           sort={squadSort}
           onSort={changeSquadSort}
           onOpenRace={hopToRace}
+          onDistribute={sharedDate ? () => openDistribute(sharedDate, "race") : null}
           inSheet={compact}
           onPage={!useSheet}
           ask={!compact || !(pendingRace || (closeAsk && useSheet)) ? null : {
@@ -1280,13 +1300,14 @@ function Workbench() {
   const loader = <SkeletonLines lines={6} />;
   let other: ReactNode = null;
   if (distributing) {
+    const returnView = searchParams.get("returnView");
     const firstDate = [...dates.values()].sort()[0];
     const dayDate = firstDate && Number.isFinite(boardDay) ? addDays(firstDate, boardDay - 1) : null;
     other = (
       <section aria-label={t("distribute.title")} data-testid="planning-distribute">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" onClick={closeDistribute} iconLeft={<ChevronLeftIcon size={14} aria-hidden="true" />}>
-            {searchParams.get("returnView") === "season" ? t("distribute.backSeason") : t("distribute.back")}
+            {t(returnView === "season" ? "distribute.backSeason" : returnView === "race" ? "distribute.backRace" : "distribute.back")}
           </Button>
           <h2 className="text-[15px] font-semibold text-cz-1">
             {browsingStartLists ? tr("browse.headingGeneric") : dayDate ? t("distribute.titleOn", { date: formatShortDate(dayDate, i18n.language) }) : t("distribute.title")}
