@@ -198,6 +198,13 @@
     "km": "{km} km",
     "gain": "{gain} m"
   },
+  "withdrawAsk": {
+    "title": "Je team terugtrekken?",
+    "body": "Je team start niet in {race}.",
+    "unsaved": "Je hebt niet-opgeslagen wijzigingen in deze koers. Die gaan verloren.",
+    "confirm": "Terugtrekken",
+    "cancel": "Annuleren"
+  },
   "unsavedBar": {
     "label": "Niet-opgeslagen wijzigingen",
     "text": "Niet-opgeslagen wijzigingen in {race}.",

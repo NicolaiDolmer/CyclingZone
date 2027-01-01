@@ -72,3 +72,38 @@ test("sorteret efter Udtaget står knapperne under tabellen som før", async ({ 
   await expect(page.getByTestId("planning-withdraw").locator("visible=true")).toBeVisible();
   expect(await top(page.getByTestId("planning-withdraw").locator("visible=true"))).toBeGreaterThan(await top(rows(page).last()));
 });
+
+// Ejervalg 1/1: Afmeld spoerger foerst, og siger til, naar noget ikke er gemt.
+for (const change of [false, true]) {
+  test(`Afmeld spørger først${change ? " og siger, at ugemte ændringer forsvinder" : ""}`, async ({ page }) => {
+    let sent = 0;
+    await open(page);
+    await page.route("**/api/races/*/withdrawal", (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+      sent += 1;
+      return json(route, { ok: true, withdrawn: true });
+    });
+    const first = rows(page).first().getByRole("checkbox").locator("visible=true").first();
+    if (change) await first.click();
+    const button = page.getByTestId("planning-withdraw").locator("visible=true");
+    const dialog = page.getByRole("dialog", { name: "Vil du afmelde holdet?" });
+    await button.click();
+    await expect(dialog).toContainText("Holdet stiller ikke op i");
+    await expect(dialog.getByText("De forsvinder")).toHaveCount(change ? 1 : 0);
+    const safe = dialog.getByRole("button", { name: "Fortryd", exact: true });
+    await expect(safe).toBeFocused();
+    await safe.click();
+    await expect(dialog).toHaveCount(0);
+    // Escape er også et nej: intet er sendt eller tabt.
+    await button.click();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(button).toBeVisible();
+    await expect(first).toBeChecked({ checked: !change });
+    expect(sent).toBe(0);
+    await button.click();
+    await dialog.getByRole("button", { name: "Afmeld", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => sent).toBe(1);
+  });
+}

@@ -198,6 +198,13 @@
     "km": "{km} km",
     "gain": "{gain} m"
   },
+  "withdrawAsk": {
+    "title": "¿Retirar a tu equipo?",
+    "body": "Tu equipo no tomará la salida en {race}.",
+    "unsaved": "Tienes cambios sin guardar en esta carrera. Se perderán.",
+    "confirm": "Retirarse",
+    "cancel": "Cancelar"
+  },
   "unsavedBar": {
     "label": "Cambios sin guardar",
     "text": "Cambios sin guardar en {race}.",

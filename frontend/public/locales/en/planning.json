@@ -198,6 +198,13 @@
     "km": "{km} km",
     "gain": "{gain} m"
   },
+  "withdrawAsk": {
+    "title": "Withdraw your team?",
+    "body": "Your team will not start {race}.",
+    "unsaved": "You have unsaved changes in this race. They will be lost.",
+    "confirm": "Withdraw",
+    "cancel": "Cancel"
+  },
   "unsavedBar": {
     "label": "Unsaved changes",
     "text": "Unsaved changes in {race}.",

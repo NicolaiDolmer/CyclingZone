@@ -104,6 +104,7 @@ import {
 } from "../../lib/planningWorkbench.ts";
 import { BulkOpenRaceNote } from "./BulkActions.tsx";
 import { UnsavedAskBar } from "./UnsavedBar.tsx";
+import WithdrawDialog from "./WithdrawDialog.tsx";
 
 const RaceDayOverlapRow = RaceDayOverlapRowBase as unknown as (props: Record<string, unknown>) => any;
 
@@ -315,6 +316,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const [saveError, setSaveError] = useState<SaveError | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
+  // Spoergsmaalet hoerer til den adresse, det blev stillet paa: browserens Tilbage lukker det.
+  const [withdrawAsk, setWithdrawAsk] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<StageProfileRow[]>([]);
   const [profilesLoading, setProfilesLoading] = useState(true);
   const [lastStart, setLastStart] = useState<string | null>(null);
@@ -930,13 +933,26 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => toggleWithdrawal(!isWithdrawn)}
+          // Afmeld virker med det samme, saa den spoerger foerst (ejervalg 1/1, #8419). Deltag igen koster intet.
+          onClick={() => (isWithdrawn ? toggleWithdrawal(false) : setWithdrawAsk(search))}
           loading={withdrawBusy}
           disabled={locked}
           data-testid="planning-withdraw"
         >
           {isWithdrawn ? tr("racehub.column.reenter") : tr("racehub.column.withdraw")}
         </Button>
+        <WithdrawDialog
+          open={withdrawAsk === search && canWithdraw}
+          raceName={race.name}
+          // Alt ugemt i loebet gaar tabt: egne valg, taktik og en trup fra Handlinger-kladden.
+          unsaved={dirty || tacticsDirty || draftShown != null || (draftKind != null && draftKind !== "withdraw")}
+          busy={locked}
+          onCancel={() => setWithdrawAsk(null)}
+          onConfirm={() => {
+            setWithdrawAsk(null);
+            void toggleWithdrawal(true);
+          }}
+        />
       </div>
     ) : null;
 

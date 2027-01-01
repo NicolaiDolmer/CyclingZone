@@ -198,6 +198,13 @@
     "km": "{km} km",
     "gain": "{gain} m"
   },
+  "withdrawAsk": {
+    "title": "Vil du afmelde holdet?",
+    "body": "Holdet stiller ikke op i {race}.",
+    "unsaved": "Du har ændringer i løbet, der ikke er gemt. De forsvinder.",
+    "confirm": "Afmeld",
+    "cancel": "Fortryd"
+  },
   "unsavedBar": {
     "label": "Ikke gemte ændringer",
     "text": "Ikke gemte ændringer i {race}.",
