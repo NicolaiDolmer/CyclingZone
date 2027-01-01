@@ -146,3 +146,37 @@ test('valid multi-target and qualified-role grants cannot bypass exposure checks
     'WITH x AS (SELECT 1) SELECT * INTO public.created FROM x;',
   ]) assert.ok(auditSource(sql).length, sql);
 });
+
+// PostgreSQL does not care where a line breaks, so the audit must not either.
+test('a grant is found wherever the line breaks', () => {
+  for (const sql of [
+    'GRANT SELECT\n  ON public.other TO anon;',
+    'GRANT SELECT (\n  id,\n  name\n) ON public.other TO anon;',
+    'GRANT SELECT (id,\r\n  name)\r\n  ON public.other\r\n  TO anon;',
+    'GRANT SELECT ON public.other\n  TO authenticated,\n     anon;',
+    'GRANT SELECT ON public.other TO authenticated, -- members\n  anon;',
+    'GRANT SELECT ON\n  public.a,\n  public.b\nTO PUBLIC;',
+    'GRANT SELECT ON public.other TO anon\n  WITH GRANT OPTION;',
+    'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO authenticated,\n  service_role;',
+    'ALTER DEFAULT PRIVILEGES IN SCHEMA public\n  GRANT SELECT ON TABLES TO service_role,\n  anon;',
+  ]) {
+    assert.ok(auditSource(sql).length, sql);
+    assert.ok(auditChangedSource('CREATE TABLE public.old(id uuid);\n' + sql, 'CREATE TABLE public.old(id uuid);\n').length, sql);
+  }
+});
+test('line breaks do not hide an undeclared grant on a new table', () => {
+  for (const sql of ['GRANT SELECT (id,\n owner_id) ON public.example TO anon;', 'GRANT SELECT ON public.example TO service_role,\n anon;']) {
+    assert.ok(auditSource(valid + sql).some(x => x.includes('undeclared anon')), sql);
+  }
+});
+test('the whole contract reads the same on one line and on many', () => {
+  const broken = valid.replaceAll(', ', ',\n  ').replaceAll(' TO ', '\n  TO ').replaceAll(' FROM ', '\n  FROM ').replace(declaration.replaceAll(', ', ',\n  '), declaration);
+  assert.ok(broken.startsWith(declaration) && broken.includes('PUBLIC,\n'));
+  assert.deepEqual(auditSource(broken), []);
+});
+test('recreating a table in a list over several lines still needs a review', () => {
+  assert.ok(auditChangedSource(valid + 'DROP TABLE public.other,\n  public.example; ' + create, valid).some(x => x.includes('recreation')));
+});
+test('grants that stay outside the audit are still outside it over several lines', () => {
+  for (const sql of ['GRANT SELECT (id,\n name) ON public.other TO authenticated;', 'GRANT EXECUTE\n  ON FUNCTION public.f(text)\n  TO anon,\n  authenticated;', 'REVOKE SELECT\n ON public.other\n FROM anon,\n authenticated;']) assert.deepEqual(auditSource(sql), [], sql);
+});
