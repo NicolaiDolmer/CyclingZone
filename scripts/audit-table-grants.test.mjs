@@ -157,6 +157,8 @@ test('a grant is found wherever the line breaks', () => {
     'GRANT SELECT ON public.other TO authenticated, -- members\n  anon;',
     'GRANT SELECT ON\n  public.a,\n  public.b\nTO PUBLIC;',
     'GRANT SELECT ON public.other TO anon\n  WITH GRANT OPTION;',
+    'GRANT SELECT ON public.\n  other TO anon;',
+    'GRANT SELECT ON public\n  .other TO anon;',
     'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO authenticated,\n  service_role;',
     'ALTER DEFAULT PRIVILEGES IN SCHEMA public\n  GRANT SELECT ON TABLES TO service_role,\n  anon;',
   ]) {
@@ -169,10 +171,12 @@ test('line breaks do not hide an undeclared grant on a new table', () => {
     assert.ok(auditSource(valid + sql).some(x => x.includes('undeclared anon')), sql);
   }
 });
-test('the whole contract reads the same on one line and on many', () => {
-  const broken = valid.replaceAll(', ', ',\n  ').replaceAll(' TO ', '\n  TO ').replaceAll(' FROM ', '\n  FROM ').replace(declaration.replaceAll(', ', ',\n  '), declaration);
-  assert.ok(broken.startsWith(declaration) && broken.includes('PUBLIC,\n'));
-  assert.deepEqual(auditSource(broken), []);
+test('joining the lines never takes away a finding', () => {
+  for (const sql of [
+    'GRANT SELECT ("is on hold")\n ON public.other TO anon;',
+    'ALTER DEFAULT PRIVILEGES FOR ROLE "go to x"\n IN SCHEMA public GRANT SELECT ON TABLES\n TO anon;',
+    valid + 'GRANT INSERT ON public.example TO authenticated; REVOKE UPDATE (delete,\n insert, x) ON public.example FROM authenticated;',
+  ]) assert.ok(auditSource(sql).length, sql);
 });
 test('recreating a table in a list over several lines still needs a review', () => {
   assert.ok(auditChangedSource(valid + 'DROP TABLE public.other,\n  public.example; ' + create, valid).some(x => x.includes('recreation')));

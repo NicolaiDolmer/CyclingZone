@@ -21,7 +21,8 @@ function name(raw, unchangedLegacy = false) {
 }
 // The patterns below read one line; PostgreSQL does not care where a line breaks. Only for matching:
 // whether a statement is unchanged is still decided on its exact text.
-const oneLine = text => text.replace(/\s+/g, ' ');
+const asWritten = text => text;
+const oneLine = text => text.replace(/\s+/g, ' ').replace(/ ?\. ?/g, '.');
 function freshAcl() { return new Map([...ROLES, 'public'].map(r => [r, new Set()])); }
 function createdTable(text, legacy = false) {
   const m = text.match(new RegExp(`^CREATE\\s+(?:UNLOGGED\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(${NAME})(?=\\s|\\()`, 'i'));
@@ -29,20 +30,25 @@ function createdTable(text, legacy = false) {
   return m ? name(m[1]) : null;
 }
 
-export function auditSource(source, { checkNewTables = true, existingTables = new Set(), existingStatements = new Set(), exposureSource = source } = {}) {
+// Both readings count: joining the lines can only add findings, never take one away.
+export function auditSource(source, options) {
+  return [...new Set([asWritten, oneLine].flatMap(read => auditReading(source, read, options)))];
+}
+
+function auditReading(source, read, { checkNewTables = true, existingTables = new Set(), existingStatements = new Set(), exposureSource = source } = {}) {
   const findings = [];
   const statements = splitStatements(source);
   const tables = new Map();
   for (const { text: raw } of statements) {
     if (existingStatements.has(raw)) continue;
-    const text = oneLine(raw);
+    const text = read(raw);
     const table = createdTable(text);
     if (checkNewTables && table?.startsWith('public.') && !existingTables.has(table)) tables.set(table, { text, rls: false, policies: [] });
     else if (checkNewTables && /\bCREATE\s+(?:UNLOGGED\s+)?TABLE\b/i.test(text) && !table) findings.push('Unsupported dynamic CREATE TABLE: use auditable top-level DDL.');
   }
   // Exposure checks apply even without a CREATE TABLE in the same file.
   for (const { text: raw } of splitStatements(exposureSource)) {
-    const text = oneLine(raw);
+    const text = read(raw);
     if (/^GRANT\b/i.test(text) || /^ALTER\s+DEFAULT\s+PRIVILEGES\b/i.test(text)) {
       const to = text.match(/\bTO\s+(.+)$/i);
       const clientRoles = to && /(?:^|,)\s*(?:GROUP\s+)?"?(?:anon|authenticated|public)"?(?=\s*(?:,|WITH\b|GRANTED\b|$))/i.test(to[1]);
@@ -83,7 +89,7 @@ export function auditSource(source, { checkNewTables = true, existingTables = ne
   const acls = new Map(), resets = new Map();
   const objectKey = (kind, table) => `${kind}:${table}`;
   for (const { text: original } of statements) {
-    const text = oneLine(original), unchanged = existingStatements.has(original);
+    const text = read(original), unchanged = existingStatements.has(original);
     // Unsupported unchanged objects cannot satisfy a new supported table's
     // contract. Ignore their names, while newly added forms still fail closed.
     const objectName = raw => name(raw, unchanged);
