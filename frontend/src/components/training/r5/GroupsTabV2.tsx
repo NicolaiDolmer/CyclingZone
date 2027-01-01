@@ -8,7 +8,7 @@
 //   - foelg gruppen igen (en rytter eller alle med egen plan);
 //   - aabn en gruppes eller rytters uge i Program.
 // Kun de eksisterende API'er (useTrainingGroups) og de samme dialoger som R5.
-import { useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../ui/Button.jsx";
 import EmptyState from "../../ui/EmptyState.jsx";
@@ -33,9 +33,11 @@ import {
 import { MoveRiderDialog } from "./ProgramR5.tsx";
 import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 import type { GroupSaveResult } from "../groups/TrainingGroupDialog.tsx";
+import { useRowsShownLock, useTableEngine } from "../../ui/dataTable/EngineDataTable.tsx";
+import GroupsTable from "./GroupsTable.tsx"; // #9253
 import { isPreviousDateSettlingError, unlessSettling } from "../../../lib/previousDateSettling.ts"; // #9435
 
-type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null };
+type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null; nationality_code?: string | null };
 type ProgramsLike = {
   catalog: CatalogProgram[];
   assigned: Record<string, string>;
@@ -49,7 +51,7 @@ type DraftSetter = Dispatch<SetStateAction<Record<string, unknown>>>;
 const GROUP_LIMIT_DEFAULTS = { threshold: 70, fallback: "light" };
 
 export default function GroupsTabV2({
-  riders: rawRiders, riderWeekPlans, programs, groups, fatigueRules, mobile, setDrafts, setRotationDrafts, setWeekDrafts, onOpenWeek,
+  riders: rawRiders, riderWeekPlans, programs, groups, fatigueRules, mobile, planFor, setDrafts, setRotationDrafts, setWeekDrafts, onOpenWeek,
 }: {
   riders: RawRider[];
   riderWeekPlans: Record<string, ProgramWeekDays | null | undefined>;
@@ -57,6 +59,8 @@ export default function GroupsTabV2({
   groups: TrainingGroupsClient;
   fatigueRules: FatigueRulesClient;
   mobile: boolean;
+  /** Rytterens faste valg (training_plans), hvis han har et. */
+  planFor: (riderId: string) => { focus?: string | null } | null;
   setDrafts: DraftSetter;
   setRotationDrafts: DraftSetter;
   setWeekDrafts: DraftSetter;
@@ -80,11 +84,22 @@ export default function GroupsTabV2({
     catalog: programs.catalog, groups: groupList, riders, ownPlanIds, assigned: programs.assigned,
   }), [programs.catalog, groupList, riders, ownPlanIds, programs.assigned]);
 
+  // #9253: Grupper som tabel (ejerens go 23/12) bag sin egen kontakt; slukket = som før.
+  const tableEngine = useTableEngine("training_groups");
+  const oldListShown = tableEngine.ready && !tableEngine.standard && groups.status !== "loading" && groups.status !== "error";
+  // Står den gamle liste på skærmen, kommer tabellen først ved næste indlæsning (TABLE_STANDARD §7).
+  useRowsShownLock(tableEngine, oldListShown);
+  const tableRiders = useMemo(() => rawRiders.map((r) => ({
+    id: r.id, firstname: r.firstname ?? "", lastname: r.lastname ?? "", name: `${r.firstname ?? ""} ${r.lastname ?? ""}`.trim(),
+    nation: r.nationality_code ?? null, type: r.primary_type ?? null,
+  })), [rawRiders]);
+  const hasFixedChoice = useCallback((id: string) => Boolean(planFor(id)?.focus), [planFor]);
+
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState(false);
   const [moveRider, setMoveRider] = useState<{ id: string; add: boolean } | null>(null);
-  const [groupDialog, setGroupDialog] = useState<{ group: TrainingGroup | null } | null>(null);
+  const [groupDialog, setGroupDialog] = useState<{ group: TrainingGroup | null; riderIds?: string[] } | null>(null);
   const [limitDraft, setLimitDraft] = useState<GroupLimitDraft>(() => groupLimitDraft(null, GROUP_LIMIT_DEFAULTS));
   const [deleting, setDeleting] = useState<TrainingGroup | null>(null);
   const busy = groups.busy || saving;
@@ -101,9 +116,9 @@ export default function GroupsTabV2({
     setWeekDrafts((prev) => dropDrafts(prev, keys));
   };
 
-  const openGroupDialog = (target: TrainingGroup | null) => {
+  const openGroupDialog = (target: TrainingGroup | null, riderIds?: string[]) => {
     setLimitDraft(groupLimitDraft(target?.fatigue, GROUP_LIMIT_DEFAULTS));
-    setGroupDialog({ group: target });
+    setGroupDialog({ group: target, riderIds });
   };
   const groupAction = (id: string, action: GroupMenuAction) => {
     const target = groups.groups.find((g) => g.id === id);
@@ -188,6 +203,13 @@ export default function GroupsTabV2({
   };
   const otherGroupsFor = (riderId: string) => groupList.filter((g) => !g.members.some((m) => m.riderId === riderId));
 
+  // Er der ingen (anden) gruppe at vælge, laves den nye gruppe med rytteren i.
+  const openMove = (riderId: string, add: boolean) => {
+    if (otherGroupsFor(riderId).length === 0) { openGroupDialog(null, [riderId]); return; }
+    setDialogError(false);
+    setMoveRider({ id: riderId, add });
+  };
+
   const tap = mobile ? "min-h-11" : "";
   const rowCls = "flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-cz-border px-3 py-2";
   const riderRow = (riderId: string, plan: string, actions: ReactNode) => {
@@ -215,7 +237,7 @@ export default function GroupsTabV2({
     </Button>
   );
 
-  if (groups.status === "loading") {
+  if (groups.status === "loading" || !tableEngine.ready) {
     return <div role="status" aria-busy="true" className="rounded-cz border border-cz-border bg-cz-card p-5"><SkeletonLines lines={5} /></div>;
   }
   if (groups.status === "error") {
@@ -233,6 +255,24 @@ export default function GroupsTabV2({
 
   return (
     <div className="flex flex-col gap-4" data-testid="groups-v2">
+      {tableEngine.standard ? (
+        <GroupsTable
+          engine={tableEngine}
+          riders={tableRiders}
+          library={library}
+          hasFixedChoice={hasFixedChoice}
+          programLabel={programLabel}
+          menuActions={menuActions}
+          followAllCount={(id) => followAgainTarget({ kind: "group", id }, groupList)?.riderIds.length ?? 0}
+          busy={busy}
+          onOpenWeek={onOpenWeek}
+          onNewGroup={() => openGroupDialog(null)}
+          onMembers={(id) => openGroupDialog(groups.groups.find((g) => g.id === id) ?? null)}
+          onGroupAction={groupAction}
+          onFollowAgain={followAgain}
+          onMove={openMove}
+        />
+      ) : <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-cz-2">{tR5("programR5.ownWins")}</p>
         <Button variant="secondary" size="md" className="min-h-11" disabled={busy} onClick={() => openGroupDialog(null)} data-testid="groups-v2-new">
@@ -322,12 +362,15 @@ export default function GroupsTabV2({
         </section>
       )}
 
+      </>}
+
       {note && <p role="status" className="text-xs text-cz-danger">{note}</p>}
 
       {groupDialog && (
         <TrainingGroupDialog
           open
           group={groupDialog.group}
+          initialRiderIds={groupDialog.riderIds}
           riders={riders}
           groups={groups.groups}
           busy={groups.busy}

@@ -307,17 +307,17 @@ test("D18: en stigning uden navn vises som kategori + km (toppens km); en navngi
   assert.deepEqual(places.map(placeLabel7884), [
     { key: "climbUnnamed", category: "3", km: 87, summit_finish: false },
     { key: "climb", name: "Côte X", summit_finish: false },
-    { key: "finale", from_km: 150 },
+    { key: "finale", from_km: 150, to_go_km: 10 },
   ]);
-  assert.deepEqual(PLACE_KINDS_7884, ["climb", "finale"]);
+  assert.deepEqual(PLACE_KINDS_7884, ["climb", "sector", "finale"]);
   assert.deepEqual(places.map((p) => p.kind), ["climb", "climb", "finale"]);
 });
 
 test("D19: fakta fra ruten: foden, antal stigninger efter, topankomst", () => {
   assert.deepEqual(PLACES.map((p) => placeFacts7884(p, PLACES)), [
-    { foot_km: 58, climbs_after: 2, summit_finish: false, valley_after_km: 53, category: "2" }, // #8828: dalen til naeste fod
-    { foot_km: 119, climbs_after: 1, summit_finish: false, valley_after_km: 32, category: "1" },
-    { foot_km: 160, climbs_after: 0, summit_finish: true, valley_after_km: null, category: "HC" },
+    { foot_km: 58, climbs_after: 2, summit_finish: false, valley_after_km: 53, category: "2", length_km: 8 }, // #8828: dalen til naeste fod
+    { foot_km: 119, climbs_after: 1, summit_finish: false, valley_after_km: 32, category: "1", length_km: 9 },
+    { foot_km: 160, climbs_after: 0, summit_finish: true, valley_after_km: null, category: "HC", length_km: 15 },
     { foot_km: 165, climbs_after: 0, summit_finish: false, valley_after_km: null, category: null },
   ]);
   const view = attackPlacesView7884(MOUNTAIN);
@@ -453,4 +453,236 @@ test("D27: slukket validerer og gemmer API'et praecis som merge-basen, ogsaa naa
     count += 1;
   }
   assert.deepEqual({ count, sha256: hash.digest("hex") }, FROZEN_API_DIGEST_8828);
+});
+
+// ── Brosten og grus (ejer 31/12) ────────────────────────────────────────────
+
+// Bakken foerst, saa brosten (Muur), brosten og bakke sammen (Bosberg), brosten foerst (Leberg), en bakke helt inde i et
+// stykke (Molenhoek) og et stykke for sig selv. Segmenterne er skrevet som rutegeneratoren goer det: den foerste vinder.
+const COBBLES = {
+  distance_km: 200,
+  profile_type: "cobbles",
+  climbs: [
+    { name: "Leberg", category: "4", crest_km: 120, length_km: 0.9 },
+    { name: "Berendries", category: "3", crest_km: 131, length_km: 0.9 },
+    { name: "Molenhoek", category: "4", crest_km: 150, length_km: 0.8 },
+    { name: "Muur", category: "3", crest_km: 186, length_km: 1.1 },
+    { name: "Bosberg", category: "4", crest_km: 190, length_km: 1 },
+  ],
+  sectors: [
+    { kind: "cobbles", name: "Haaghoek", start_km: 112, length_km: 2 },
+    { kind: "cobbles", name: "Leberg", start_km: 119, length_km: 0.9 },
+    { kind: "gravel", name: "Paddestraat", start_km: 148, length_km: 2.4 },
+    { kind: "cobbles", name: "Muur", start_km: 185, length_km: 1.1 },
+    { kind: "cobbles", name: "Bosberg", start_km: 189, length_km: 1 },
+  ],
+  segments: [
+    { kind: "flat", from_km: 0, to_km: 112 },
+    { kind: "cobbles", from_km: 112, to_km: 114, sector_name: "Haaghoek", stars: 2 },
+    { kind: "flat", from_km: 114, to_km: 119 },
+    { kind: "cobbles", from_km: 119, to_km: 119.9, sector_name: "Leberg", stars: 1 },
+    { kind: "climb", from_km: 119.9, to_km: 120, category: "4", avg_gradient: 6, top_elevation_m: 90 },
+    { kind: "flat", from_km: 120, to_km: 130.1 },
+    { kind: "climb", from_km: 130.1, to_km: 131, category: "3", avg_gradient: 7, top_elevation_m: 100 },
+    { kind: "flat", from_km: 131, to_km: 148 },
+    { kind: "cobbles", from_km: 148, to_km: 150.4, sector_name: "Paddestraat", stars: 5 },
+    { kind: "flat", from_km: 150.4, to_km: 184.9 },
+    { kind: "climb", from_km: 184.9, to_km: 186, category: "3", avg_gradient: 9, top_elevation_m: 110 },
+    { kind: "cobbles", from_km: 186, to_km: 186.1, sector_name: "Muur", stars: 4 },
+    { kind: "flat", from_km: 186.1, to_km: 189 },
+    { kind: "climb", from_km: 189, to_km: 190, category: "4", avg_gradient: 6, top_elevation_m: 90 },
+    { kind: "flat", from_km: 190, to_km: 200 },
+  ],
+};
+
+test("D28: hvert stykke brosten og grus er et sted, og en bakke sammen med et stykke er ét sted", () => {
+  const view = attackPlacesView7884(COBBLES);
+  assert.deepEqual(view.places.map((p) => [p.key, p.label.name ?? null, p.foot_km]), [
+    ["sector:0", "Haaghoek", 112],
+    ["sector:1", "Leberg", 119],
+    ["climb:1", "Berendries", 130.1],
+    ["sector:2", "Paddestraat", 148],
+    ["climb:3", "Muur", 184.9],
+    ["climb:4", "Bosberg", 189],
+    ["finale", null, 190],
+  ]);
+  assert.deepEqual(view.places[0].trigger, { at: "sector_start", sector_index: 0 });
+  assert.deepEqual(view.places[3].label, { key: "sector", name: "Paddestraat", surface: "gravel" });
+});
+
+test("D29: stedet siger, hvad det er: laengde, haardhed, bakken i stykket og underlaget paa en bakke", () => {
+  const facts = Object.fromEntries(attackPlacesView7884(COBBLES).places.map((p) => [p.key, p.facts]));
+  assert.deepEqual(facts["sector:0"], { foot_km: 112, climbs_after: 5, summit_finish: false, valley_after_km: null, category: null, length_km: 2, stars: 2 });
+  assert.equal(facts["sector:2"].climb_name, "Molenhoek");
+  assert.equal(facts["sector:2"].climbs_after, 2, "bakken i stykket er ikke efter stykket");
+  assert.equal(facts["climb:1"].length_km, 0.9);
+  assert.equal("surface" in facts["climb:1"], false);
+  assert.equal(facts["climb:3"].surface, "cobbles");
+  assert.equal(facts["climb:1"].valley_after_km, 17, "naeste bakke begynder med stykket, den ligger i");
+});
+
+test("D30: uden gemte segmenter eller uden stykker er stederne som foer, og en tidskoersel har ingen", () => {
+  const { segments: _segments, ...noSegments } = COBBLES;
+  assert.deepEqual(keys(attackPlaces7884(noSegments)), ["climb:0", "climb:1", "climb:2", "climb:3", "climb:4", "finale"]);
+  assert.deepEqual(keys(attackPlaces7884({ ...COBBLES, sectors: [] })), ["climb:0", "climb:1", "climb:2", "climb:3", "climb:4", "finale"]);
+  assert.deepEqual(attackPlaces7884({ ...COBBLES, profile_type: "itt" }), []);
+});
+
+test("D31: en bjergvej, der begynder hvor stykket slutter, er sit eget sted, medmindre det er samme bakke", () => {
+  const raw = (name) => ({
+    distance_km: 100, profile_type: "gravel",
+    climbs: [{ name, category: "1", crest_km: 60, length_km: 8 }],
+    sectors: [{ kind: "gravel", name: "Sterrato", start_km: 50, length_km: 2 }],
+    segments: [
+      { kind: "flat", from_km: 0, to_km: 50 }, { kind: "cobbles", from_km: 50, to_km: 52, sector_name: "Sterrato", stars: 3 },
+      { kind: "climb", from_km: 52, to_km: 60, category: "1", avg_gradient: 7, top_elevation_m: 900 }, { kind: "flat", from_km: 60, to_km: 100 },
+    ],
+  });
+  assert.deepEqual(keys(attackPlaces7884(raw("Col"))), ["sector:0", "climb:0", "finale"]);
+  assert.deepEqual(keys(attackPlaces7884(raw("Sterrato"))), ["sector:0", "finale"]);
+});
+
+test("D31b: et stykke og en bakke med samme navn lige efter hinanden er ét sted, men ikke langt fra hinanden", () => {
+  const raw = (foot) => ({
+    distance_km: 200, profile_type: "cobbles",
+    climbs: [{ name: "Paterhelling", category: "4", crest_km: foot + 0.4, length_km: 0.4 }],
+    sectors: [{ kind: "cobbles", name: "Paterhelling", start_km: 165, length_km: 0.4 }],
+    segments: [
+      { kind: "flat", from_km: 0, to_km: 165 }, { kind: "cobbles", from_km: 165, to_km: 165.4, sector_name: "Paterhelling", stars: 3 },
+      { kind: "flat", from_km: 165.4, to_km: foot }, { kind: "climb", from_km: foot, to_km: foot + 0.4, category: "4", avg_gradient: 12, top_elevation_m: 80 },
+      { kind: "flat", from_km: foot + 0.4, to_km: 200 },
+    ],
+  });
+  assert.deepEqual(keys(attackPlaces7884(raw(165.6))), ["sector:0", "finale"]);
+  assert.deepEqual(keys(attackPlaces7884(raw(170))), ["sector:0", "climb:0", "finale"]);
+});
+
+test("D32: et stykke kan vaelges, valideres og gemmes som en stigning, og en anden rute afvises", () => {
+  const places = attackPlaces7884(COBBLES);
+  const at = (sector_index, extra = {}) => [{ task: "stay_sheltered" }, { task: "attack", from: { at: "sector_start", sector_index, ...extra } }];
+  assert.equal(validateStagePlan7884(at(0), "captain", route(COBBLES), places), null);
+  assert.equal(validateStagePlan7884(at(3), "captain", route(COBBLES), places), "long_attack_unknown_place", "resten af stykket efter Muur er ikke et sted");
+  assert.equal(validateStagePlan7884(at(0, { kom_index: 0 }), "captain", route(COBBLES), places), "long_attack_unknown_place");
+  assert.equal(validateStagePlan7884([{ task: "stay_sheltered" }, { task: "tempo", from: { at: "sector_start", sector_index: 0 } }], "helper", route(COBBLES), places), "long_attack_needs_attack_task");
+  assert.equal(validateStagePlan7884([...at(2), { task: "attack", from: { at: "sector_start", sector_index: 0 } }], "captain", route(COBBLES), places), "stage_plan_not_chronological");
+  const saved = longAttackStorage7884(at(2, {}), "fp", stagePlan.legacyOrderFromPlan);
+  assert.deepEqual(saved.plan[1].from, { at: "sector_start", sector_index: 2 });
+  assert.deepEqual(saved.plan_no_long_attack, [{ task: "stay_sheltered" }]);
+  const longer = structuredClone(COBBLES);
+  longer.segments[1].to_km = 115; longer.segments[2].from_km = 115;
+  assert.notEqual(attackRouteFingerprint7884(places), attackRouteFingerprint7884(attackPlaces7884(longer)));
+});
+
+test("D33: API'et henter stykkerne og segmenterne, saa stederne naar frem", async () => {
+  const selects = [];
+  const supabase = { from: () => ({ select(columns) { selects.push(columns); return { eq: async () => ({ data: [{ stage_number: 1, ...COBBLES }], error: null }) }; } }) };
+  const byStage = await stagePlanApi.loadLongAttack7884Places({ supabase, raceId: "r" });
+  assert.equal(byStage[1].places[0].key, "sector:0");
+  assert.match(selects[0], /sectors/);
+  assert.match(selects[0], /segments/);
+});
+
+test("D34: en bakke, hvis fod ligger i et stykke, der ikke er et sted, er heller ikke et sted (motoren har den ikke)", () => {
+  // Stykket begynder inde i den foerste bakke, saa resten af det er skjult. Den naeste bakke begynder i den rest.
+  const raw = {
+    distance_km: 100, profile_type: "cobbles",
+    climbs: [{ name: "Foerste", category: "4", crest_km: 50, length_km: 2.1 }, { name: "Anden", category: "4", crest_km: 53, length_km: 1.5 }],
+    sectors: [{ kind: "cobbles", name: "Stenvej", start_km: 49, length_km: 4.1 }],
+    segments: [
+      { kind: "flat", from_km: 0, to_km: 47.9 }, { kind: "climb", from_km: 47.9, to_km: 50, category: "4", avg_gradient: 6, top_elevation_m: 90 },
+      { kind: "cobbles", from_km: 50, to_km: 53.1, sector_name: "Stenvej", stars: 3 }, { kind: "flat", from_km: 53.1, to_km: 100 },
+    ],
+  };
+  assert.deepEqual(keys(attackPlaces7884(raw)), ["climb:0", "finale"]);
+});
+
+test("D35: et stykke fra km 0 eller uden raekke i `sectors` er ikke et sted", () => {
+  const raw = (from, name) => ({
+    distance_km: 100, profile_type: "cobbles", climbs: [], sectors: [{ kind: "cobbles", name: "Stenvej", start_km: from, length_km: 2 }],
+    segments: [...(from > 0 ? [{ kind: "flat", from_km: 0, to_km: from }] : []), { kind: "cobbles", from_km: from, to_km: from + 2, sector_name: name, stars: 3 }, { kind: "flat", from_km: from + 2, to_km: 100 }],
+  });
+  assert.deepEqual(keys(attackPlaces7884(raw(40, "Stenvej"))), ["sector:0", "finale"]);
+  assert.deepEqual(keys(attackPlaces7884(raw(0, "Stenvej"))), ["finale"]);
+  assert.deepEqual(keys(attackPlaces7884(raw(40, "En anden vej"))), ["finale"]);
+});
+
+test("D36: underlaget er med i fingeraftrykket, og nummeret paa et stykke er et helt tal", () => {
+  const places = attackPlaces7884(COBBLES), other = structuredClone(COBBLES);
+  other.sectors[2].kind = "cobbles";
+  assert.notEqual(attackRouteFingerprint7884(places), attackRouteFingerprint7884(attackPlaces7884(other)));
+  for (const sector_index of ["0", 0.5, null]) {
+    const legs = [{ task: "stay_sheltered" }, { task: "attack", from: { at: "sector_start", sector_index } }];
+    assert.equal(validateStagePlan7884(legs, "captain", route(COBBLES), places), "long_attack_unknown_place");
+  }
+});
+
+test("D37: flere bakker i et stykke: den laengste giver navnet, og alle kan genkendes; underlaget naevnes kun ved mindst halvdelen", () => {
+  const raw = structuredClone(COBBLES);
+  raw.climbs.splice(2, 1, { name: "Kort", category: "4", crest_km: 148.6, length_km: 0.3 }, { name: "Lang", category: "4", crest_km: 150, length_km: 0.8 });
+  const sector = attackPlacesView7884(raw).places.find((p) => p.key === "sector:2");
+  assert.equal(sector.facts.climb_name, "Lang");
+  assert.deepEqual(sector.climb_indexes, [2, 3]);
+  const half = structuredClone(COBBLES);
+  half.sectors[3] = { ...half.sectors[3], start_km: 185.6, length_km: 0.5 };
+  assert.equal("surface" in attackPlacesView7884(half).places.find((p) => p.key === "climb:3").facts, false);
+});
+
+test("D38: begynder et stykke eller en stigning praecis ved de sidste 10 km, bliver opgaven der staaende og koeres bagefter", () => {
+  const raw = {
+    distance_km: 100, profile_type: "cobbles", climbs: [], sectors: [{ kind: "cobbles", name: "Stenvej", start_km: 90, length_km: 2 }],
+    segments: [{ kind: "flat", from_km: 0, to_km: 90 }, { kind: "cobbles", from_km: 90, to_km: 92, sector_name: "Stenvej", stars: 3 }, { kind: "flat", from_km: 92, to_km: 100 }],
+  };
+  const places = attackPlaces7884(raw), attack = { task: "attack", from: { at: "sector_start", sector_index: 0 } }, last = { task: "ride_for_result", from: { at: "final_km" } };
+  const check = (legs) => validateStagePlan7884([{ task: "stay_sheltered" }, ...legs], "captain", route(raw), places);
+  assert.equal(check([attack, last]), null);
+  assert.equal(check([last, attack]), "stage_plan_not_chronological", "opgaven kommer efter angrebet, aldrig foer");
+  assert.equal(check([{ task: "attack", from: { at: "finale" } }, last]), "stage_plan_not_chronological", "angrebet paa de sidste 10 km holder til maal");
+  assert.equal(check([attack, { task: "attack", from: { at: "finale" } }]), "stage_plan_not_chronological", "et forsoeg pr. sted");
+});
+
+test("D39: paa en nedkoersel mod maal begynder den sidste del dér, hvor motoren skifter: paa toppen eller ved naermeste graense", () => {
+  const raw = (name, crest = 121) => ({
+    distance_km: 140, profile_type: "high_mountain", sectors: [],
+    climbs: [{ name: "Foerste", category: "1", crest_km: 60, length_km: 10, avg_gradient: 7 }, { name, category: "2", crest_km: crest, length_km: 8, avg_gradient: 8.4 }],
+    segments: [{ kind: "flat", from_km: 0, to_km: 50 }, { kind: "climb", from_km: 50, to_km: 60, category: "1" }, { kind: "flat", from_km: 60, to_km: 113 }, { kind: "climb", from_km: 113, to_km: 121, category: "2" }, { kind: "descent", from_km: 121, to_km: 140 }],
+  });
+  // 10 km-graensen ligger i nedkoerslens foerste halvdel.
+  const finale = (r) => attackPlacesView7884(r).places.at(-1);
+  assert.deepEqual([finale(raw("Portet")).foot_km, finale(raw("Portet")).label], [121, { key: "finale", from_km: 121, to_go_km: 19, name: "Portet" }]);
+  assert.deepEqual(finale(raw("Portet", 100)).label, { key: "finale", from_km: 121, to_go_km: 19 });
+  assert.deepEqual(finale({ ...raw("Portet"), segments: null }).label, { key: "finale", from_km: 130, to_go_km: 10 });
+  assert.equal(attackPlacesView7884(raw("Portet")).places[1].facts.valley_after_km, 19, "dalen efter sidste top gaar til maal");
+  assert.equal(attackPlacesView7884(raw("Portet")).places[1].facts.gradient, 8.4);
+  const places = attackPlaces7884(raw("Portet")), attack = { task: "attack", from: { at: "finale" } };
+  const check = (legs) => validateStagePlan7884([{ task: "stay_sheltered" }, ...legs], "captain", route(raw("Portet")), places);
+  assert.equal(check([attack]), null);
+  assert.equal(check([attack, { task: "ride_for_result", from: { at: "final_km" } }]), "stage_plan_not_chronological", "angrebet holder til maal");
+  assert.equal(check([{ task: "ride_for_result", from: { at: "final_km" } }, attack]), "stage_plan_not_chronological");
+});
+
+test("D40: foden har én decimal som paa ruten, saa en bakke praecis ved de sidste 10 km ikke faar angrebet afvist i motoren", () => {
+  let floats = 0;
+  for (let tenths = 10; tenths < 90; tenths++) {
+    const length = tenths / 10, crest = Math.round((130.1 + length) * 10) / 10;
+    if (crest - length !== 130.1) floats++;
+    const [climb, finale] = attackPlaces7884({ distance_km: 140.1, profile_type: "hilly", climbs: [{ name: "A", category: "3", crest_km: crest, length_km: length }] });
+    assert.deepEqual([climb.key, climb.foot_km, finale.foot_km], ["climb:0", 130.1, 130.1], `${crest} minus ${length}`);
+  }
+  assert.ok(floats > 0, "proeven rammer mindst en afrundingsfejl");
+});
+
+test("D41: begynder den sidste del senere end 10 km foer maal, tager angrebet stadig opgaven dér (motoren regner planen fra 10 km)", () => {
+  const raw = { distance_km: 165, profile_type: "mountain", climbs: [{ name: "A", category: "1", crest_km: 140, length_km: 10 }], sectors: [],
+    segments: [{ kind: "flat", from_km: 0, to_km: 130 }, { kind: "climb", from_km: 130, to_km: 140, category: "1" }, { kind: "descent", from_km: 140, to_km: 156 }, { kind: "flat", from_km: 156, to_km: 165 }] };
+  const places = attackPlaces7884(raw), attack = { task: "attack", from: { at: "finale" } }, last = { task: "ride_for_result", from: { at: "final_km" } };
+  assert.equal(places.at(-1).foot_km, 156, "stedet er dér, hvor motoren skifter");
+  assert.equal(validateStagePlan7884([{ task: "stay_sheltered" }, attack], "captain", route(raw), places), null);
+  assert.equal(validateStagePlan7884([{ task: "stay_sheltered" }, last, attack], "captain", route(raw), places), "stage_plan_not_chronological");
+});
+
+test("D42: gaar en nedkoersel saa langt mod maal, at motoren foerst skifter i maal, er den sidste del ikke et sted", () => {
+  const raw = { distance_km: 165, profile_type: "mountain", climbs: [{ name: "A", category: "1", crest_km: 140, length_km: 10 }], sectors: [],
+    segments: [{ kind: "flat", from_km: 0, to_km: 130 }, { kind: "climb", from_km: 130, to_km: 140, category: "1" }, { kind: "descent", from_km: 140, to_km: 165 }] };
+  assert.deepEqual(attackPlaces7884(raw).map((p) => p.key), ["climb:0"]);
+  assert.deepEqual(attackPlaces7884({ ...raw, segments: null }).map((p) => p.key), ["climb:0", "finale"], "uden gemte segmenter som foer");
 });

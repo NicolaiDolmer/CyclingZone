@@ -1,5 +1,6 @@
 {
   "page": {
+    "look": "Look de l'équipe",
     "fallbackTitle": "Mon équipe",
     "managerLabel": "Manager : {name}",
     "seniorCapTooltip": "Le plafond d'effectif est de {cap} coureurs seniors. Les coureurs de l'académie n'y comptent pas.",

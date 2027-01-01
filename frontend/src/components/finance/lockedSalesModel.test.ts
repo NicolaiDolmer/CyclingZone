@@ -424,7 +424,10 @@ test("kontakten slukket: menu og Oekonomi viser kun det ekstra, naar noget er la
   const layout = src("../Layout.jsx");
   const dashboard = src("../../pages/DashboardPage.jsx");
   const finance = src("../../pages/FinancePage.jsx");
-  assert.match(layout, /<LockedSalesLine refreshKey=\{balance\}/);
+  // #9181: menuen læser status, så den kan holde linjens plads fri, til svaret er her.
+  assert.match(layout, /useMenuHeader\(\{ viewerId, team, balance, marketBalance \}\)/);
+  assert.match(src("../../lib/menuHeader.ts"), /const sales = useLockedSalesStatus\(balance\);/);
+  assert.match(src("../navigation/SidebarBalance.tsx"), /<LockedSalesAmount total=\{header\.salesTotal\}/);
   // #9447 (ejer 17/12 aften): paa telefon staar saldoen ogsaa paa dashboardet med linjen
   // under den, uden at vente paa resten af siden; fra md kun i menuen. Kontrol af
   // 9864365f, punkt 2: linjen vises sammen med saldoen, naar de laaste salg er kendt.
@@ -437,7 +440,7 @@ test("kontakten slukket: menu og Oekonomi viser kun det ekstra, naar noget er la
   assert.match(finance, /<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\}/);
   assert.match(finance, /<LockedSaleEscrows refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\} \/>/);
   // Saldo-tallet selv er uroert: det er stadig det, holdet kan bruge.
-  assert.match(layout, /t\("finance:balance\.available", \{ value: formatNumber\(marketBalance\.value\) \}\)/);
+  assert.match(src("../navigation/SidebarBalance.tsx"), /t\("finance:balance\.available", \{ value: formatNumber\(marketBalance\.value\) \}\)/);
   assert.match(finance, /\{formatNumber\(team\?\.balance \|\| 0\)\} CZ\$/);
 });
 

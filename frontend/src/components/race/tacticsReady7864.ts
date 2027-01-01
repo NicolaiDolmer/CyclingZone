@@ -73,7 +73,7 @@ export function buildTeamPlan(kind: TeamPlanKind, { riders, route, order, locked
   const attackFrom = (from: StagePlanLeg['from'] | null | undefined): StagePlanLeg[] | null => {
     if (!places) return null;
     const sheltered: StagePlanLeg[] = [{task:'stay_sheltered'}];
-    const climb = from?.at === 'kom' ? places.places.filter(p => p.kind === 'climb').at(-1) : null, finale = places.places.find(p => p.kind === 'finale');
+    const climb = from?.at === 'kom' ? places.places.filter(p => p.kind === 'climb' || p.facts.climb_name !== undefined).at(-1) : null, finale = places.places.find(p => p.kind === 'finale');
     return ((climb && planWithAttack7884(sheltered,climb,route)) ?? (finale && planWithAttack7884(sheltered,finale,route)) ?? null) as StagePlanLeg[] | null;
   };
   const storedIds = new Set((order.riders ?? []).map(r=>r.rider_id));

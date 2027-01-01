@@ -546,7 +546,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           : dirty && outlook.kind === "assistantFills"
             ? tr("selection.assistantFillsEmpty") // alle taget ud ét for ét: ikke ryddet, assistenten udtager
             : null;
-  const blockReason = squadUnsaved && clientErrors.length ? tr(`selection.errors.${clientErrors[0]}`, { min: size.min, max: size.max }) : null;
+  // Over pladsen: hvor mange der skal fjernes. Ogsaa skadede taeller med, som i graensen og i telefonens Gem-knap.
+  const tooMany = sel.riderIds.length > size.max
+    ? t("unsavedBar.tooMany", { picked: sel.riderIds.length, max: size.max, count: sel.riderIds.length - size.max })
+    : null;
+  const blockReason = squadUnsaved && clientErrors.length ? tooMany ?? tr(`selection.errors.${clientErrors[0]}`, { min: size.min, max: size.max }) : null;
 
   // Holdet koerer for sprinteren alene: siden siger, at der ikke mangler en kaptajn, mens valget er ugemt.
   const sprinterLeads = view === "squad" && dirty && !readOnly && sprintLeaderAllowed && !!sel.sprintCaptainId && !sel.captainId && !sel.coCaptainId
@@ -984,7 +988,15 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         disabled={!squadUnsaved || locked || clientErrors.length > 0}
         className={inSheet ? "w-full" : undefined}
       >
-        {t(saveLabelKey("squad"))}
+        {/* Telefonen: antallet foelger med ned i listen. Fylder teksten for meget, staar tallet samlet paa sin egen linje. */}
+        {inSheet ? (
+          <span className="flex flex-wrap items-center justify-center gap-x-1 leading-tight" data-testid="planning-save-count">
+            <span>{t(saveLabelKey("squad"))} ·</span>{" "}
+            <span className="whitespace-nowrap tabular-nums">{t("race.saveCount", { picked: sel.riderIds.length, max: size.max })}</span>
+          </span>
+        ) : (
+          t(saveLabelKey("squad"))
+        )}
       </Button>
     ) : null;
 
@@ -1487,10 +1499,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           nextName={ask.nextName}
           busy={locked}
           saving={saving}
-          // Over pladsen: hvor mange der skal fjernes. Ellers samme grund som ved Gem.
-          reason={!dirty || clientErrors.length === 0 ? null : sel.riderIds.length > size.max
-            ? t("unsavedBar.tooMany", { picked: sel.riderIds.length, max: size.max, count: sel.riderIds.length - size.max })
-            : blockReason}
+          // Samme grund som ved Gem.
+          reason={!dirty || clientErrors.length === 0 ? null : tooMany ?? blockReason}
           error={saveError ? tr([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params) : null}
           errorHeard={errorHeard}
           errorSlot={tacticsFailed ? setStatusSlot : null}

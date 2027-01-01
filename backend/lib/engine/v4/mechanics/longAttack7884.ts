@@ -13,7 +13,7 @@
 // Tilsluttet via stagePlanEngine.ts (afsaet, hentet, hold til toppen) og segmentLoop.ts (tillaegget
 // og reservens pris), kun for et loeb stemplet til kontakten ved foerste etape (longAttack7884Flag.js).
 
-import type { RaceGroup, RouteV2, StageInput } from "../types.ts";
+import type { CobblesSegment, RaceGroup, RouteV2, Segment, StageInput } from "../types.ts";
 import { splitGroup } from "../groups.ts";
 import { ATTACK_ENERGY_7884_TUNING, LONG_ATTACK_7884_TUNING, PHYSIOLOGY_WPRIME_DRAIN_TUNING } from "../tuning.ts";
 
@@ -27,7 +27,7 @@ export function longAttackGroupId7884(riderId: string, segmentIndex: number): st
 /** Er gruppen begyndt som et angreb fra et valgt sted? */
 export const isLongAttackGroup7884 = (groupId: string): boolean => groupId.startsWith("long-attack-7884-");
 
-/** Rytteren, der angreb. Gruppen kan have faaet flere med, og feltet kan have arvet navnet, da det hentede ham. Null = intet angreb. */
+/** Rytteren, der angreb. Navnet siger kun, at han HAR angrebet: gruppen kan have faaet flere med, og feltet kan have arvet navnet, da det hentede ham. Null = intet angreb. */
 export const longAttacker7884 = (groupId: string): string | null => /^long-attack-7884-\d+-(.+)$/.exec(groupId)?.[1] ?? null;
 
 /**
@@ -121,16 +121,36 @@ export function longAttackCaught7884(before: readonly RaceGroup[], after: readon
  * delt i flere stykker (#7383) har foden ved det foerste stykke. Uden et stigningssegment, der ender
  * ved toppen, kendes foden ikke, og stigningen er ikke et sted. `until_km` er hvor angrebet slutter
  * som angreb: toppen, eller maal ved topankomsten og finalen.
+ * Ejer 31/12: et stykke brosten eller grus er ogsaa et sted, fra hvor stykket begynder. Motoren kender alle stykker;
+ * API'et viser en bakke og et stykke, der ligger oven i hinanden, som ét sted.
  */
 export type EnginePlace7884 = {
   key: string;
-  kind: "climb" | "finale";
-  trigger: { at: "climb_start"; kom_index: number } | { at: "finale" };
+  kind: "climb" | "sector" | "finale";
+  trigger: { at: "climb_start"; kom_index: number } | { at: "sector_start"; sector_index: number } | { at: "finale" };
   foot_km: number;
   until_km: number;
 };
 
 const CREST_EPS_KM = 1e-6;
+/** Et stykke og en bakke med samme navn saa taet paa hinanden er det samme sted paa ruten. */
+export const SAME_PLACE_7884_KM = 0.5;
+
+/**
+ * Rutens stykker brosten og grus i koereraekkefoelge. Et stykke delt i flere (#7383) er stadig ét. Nummeret er noeglen
+ * til stedet, saa API'et og motoren regner det ud med den samme funktion paa de samme segmenter.
+ */
+export function sectorRuns7884(segments: readonly Segment[]): { from_km: number; to_km: number; name: string; stars: number }[] {
+  const runs: { from_km: number; to_km: number; name: string; stars: number }[] = [];
+  let last: CobblesSegment | null = null;
+  for (const s of segments) {
+    if (s.kind !== "cobbles") { last = null; continue; }
+    if (last && last.sector_name === s.sector_name && last.stars === s.stars) runs[runs.length - 1].to_km = s.to_km;
+    else runs.push({ from_km: s.from_km, to_km: s.to_km, name: s.sector_name, stars: s.stars });
+    last = s;
+  }
+  return runs;
+}
 
 export function enginePlaces7884(route: RouteV2, finalKm: number): EnginePlace7884[] {
   const distanceKm = route.distance_km;
@@ -156,8 +176,15 @@ export function enginePlaces7884(route: RouteV2, finalKm: number): EnginePlace78
       until_km: summit ? distanceKm : w.km,
     });
   }
+  sectorRuns7884(segments).forEach((run, index) => {
+    // Fortsaetter vejen op ad resten af en bakke, eller kommer bakken med stykkets navn lige efter, holder angrebet til toppen.
+    const same = places.find((p) => p.kind === "climb" && p.foot_km >= run.to_km - CREST_EPS_KM && p.foot_km <= run.to_km + SAME_PLACE_7884_KM && route.waypoints.some((w) => `climb:${w.index}` === p.key && w.kind === "kom" && w.name === run.name));
+    let until = same?.until_km ?? run.to_km;
+    for (const s of segments) if (s.kind === "climb" && Math.abs(s.from_km - until) <= CREST_EPS_KM) until = s.to_km;
+    places.push({ key: `sector:${index}`, kind: "sector", trigger: { at: "sector_start", sector_index: index }, foot_km: run.from_km, until_km: until });
+  });
   places.push({ key: "finale", kind: "finale", trigger: { at: "finale" }, foot_km: Math.max(0, distanceKm - finalKm), until_km: distanceKm });
-  const order = (p: EnginePlace7884) => (p.trigger.at === "finale" ? Number.MAX_SAFE_INTEGER : p.trigger.kom_index);
+  const order = (p: EnginePlace7884) => (p.trigger.at === "finale" ? Number.MAX_SAFE_INTEGER : p.trigger.at === "sector_start" ? 1e6 + p.trigger.sector_index : p.trigger.kom_index);
   return places.sort((a, b) => a.foot_km - b.foot_km || order(a) - order(b));
 }
 

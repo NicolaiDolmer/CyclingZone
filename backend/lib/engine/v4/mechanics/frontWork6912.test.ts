@@ -219,19 +219,60 @@ test("#6912 dagen efter: jo laengere en hjaelper koerer forrest, jo mere traet e
 const OTHER_STAGES = ["flat", "hilly"] as const;
 const lateRun = (profileType: HoldRunOptions["profileType"], options: Partial<HoldRunOptions> = {}): HoldRunOptions => ({ seed: "s0", profileType, late: LATE_TEST_6912, ...options });
 
-test("#6912 dagen efter: ogsaa paa flade og kuperede etaper er et holds hjaelpere paa Jag mere traette, og kun de hjaelpere", () => {
+test("#6912 dagen efter: ogsaa paa flade og kuperede etaper er de hjaelpere, der koerer forrest, mere traette, og kun de hjaelpere", () => {
   for (const profileType of OTHER_STAGES) for (const seed of SEEDS) {
     const { team, teamOf, output, without } = chased(lateRun(profileType, { seed }));
     const roles = new Map(holdStageInput6912(lateRun(profileType, { seed })).startlist.map((r) => [r.rider_id, r.role]));
-    const pulled = [...exposureOf(output, profileType)].filter(([, e]) => (e.pull6912 ?? 0) > 0);
-    assert.ok(pulled.length > 0, `${profileType} ${seed}: hjaelperne koerte forrest uden at blive traette af det`);
-    for (const [id, e] of pulled) {
-      assert.equal(teamOf.get(id), team, `${profileType} ${seed}: ${id} har ingen ordre om Jag`);
+    const pulledIn = (o: StageOutput) => [...exposureOf(o, profileType)].filter(([, e]) => (e.pull6912 ?? 0) > 0);
+    assert.ok(pulledIn(output).some(([id]) => teamOf.get(id) === team), `${profileType} ${seed}: hjaelperne koerte forrest uden at blive traette af det`);
+    for (const [id, e] of [...pulledIn(output), ...pulledIn(without)]) {
       assert.ok(!["captain", "sprint_captain", "co_captain", "free_role"].includes(roles.get(id)!), `${profileType} ${seed}: ${id} koerer aldrig forrest`);
       assert.ok(e.pull6912! < 1, `${profileType} ${seed}: foer udbruddet er dannet, jager ingen`);
     }
-    assert.ok([...exposureOf(without, profileType).values()].every((e) => !("pull6912" in e)), `${profileType} ${seed}: ingen hold har valgt Jag`);
   }
+});
+
+test("#6912 dagen efter: et hold, der jager uden ordre, betaler det samme pr. kilometer som et hold paa Jag", () => {
+  let seen = 0;
+  for (const profileType of OTHER_STAGES) for (const seed of SEEDS) {
+    const { team, teamOf, output, without } = chased(lateRun(profileType, { seed }));
+    for (const o of [output, without]) {
+      const exposure = exposureOf(o, profileType), distanceKm = o.groupSnapshots.at(-1)!.km, km = Object.entries(o.jag_front_km_6912 ?? {});
+      for (const [id, n] of km) assert.ok(Math.abs(exposure.get(id)!.pull6912! - n / distanceKm) < 0.002, `${profileType} ${seed}: ${id} betaler for ${n} km, med eller uden ordre`);
+      seen += km.filter(([id]) => o === without || teamOf.get(id) !== team).length;
+    }
+  }
+  assert.ok(seen > 0, "ingen hold jagede uden ordre, eller de slap for prisen");
+});
+
+test("#6912 dagen efter: i samme jagt faar en hjaelper uden ordre lige saa mange kilometer som en paa Jag", () => {
+  for (const profileType of OTHER_STAGES) {
+    let same = 0;
+    for (const seed of SEEDS) for (const team of TEAMS_6912.slice(0, 3)) {
+      const options = lateRun(profileType, { seed }), teamOf = new Map(holdStageInput6912(options).startlist.map((r) => [r.rider_id, r.team_id]));
+      const km = Object.entries(runHoldStage6912({ ...options, rows: jag(team) }).jag_front_km_6912 ?? {});
+      // En hjaelper paa Jag, der foerst kommer frem, da den rigtige jagt begynder, koerer samme stykke som de andre holds.
+      const without = km.filter(([id]) => teamOf.get(id) !== team).map(([, n]) => n);
+      if (km.some(([id, n]) => teamOf.get(id) === team && without.some((other) => Math.abs(other - n) < 1e-6))) same++;
+    }
+    assert.ok(same > 0, `${profileType}: samme stykke gav ikke samme pris`);
+  }
+});
+
+test("#6912 dagen efter: paa bjerg betaler hjaelperne ogsaa for den almindelige jagt, som ingen haendelse skriver, og aldrig to gange for en kilometer", () => {
+  let seen = 0;
+  for (const profileType of ["mountain", "high_mountain"] as const) for (const seed of SEEDS) for (const rows of [[], jag(...TEAMS_6912.slice(0, 2))]) {
+    const options = { seed, profileType, rows, late: LATE_TEST_6912 }, output = runHoldStage6912(options);
+    const roles = new Map(holdStageInput6912(options).startlist.map((r) => [r.rider_id, r.role])), told = pulledKm6912(output.timeline.events);
+    const formed = output.timeline.events.find((e) => e.type === "breakaway_formed")!.km, distanceKm = output.groupSnapshots.at(-1)!.km;
+    for (const [id, km] of Object.entries(output.jag_front_km_6912 ?? {})) {
+      seen++;
+      assert.ok(km > 0.02, `${id}: en afrunding er ikke arbejde`);
+      assert.ok(!["captain", "sprint_captain", "co_captain", "free_role"].includes(roles.get(id)!));
+      assert.ok(km + (told.get(id) ?? 0) <= distanceKm - formed + 0.05, `${profileType} ${seed}: ${id} betaler for flere kilometer, end der er`);
+    }
+  }
+  assert.ok(seen > 0, "ingen betalte for den almindelige jagt");
 });
 
 test("#6912 dagen efter: hele vejen taeller, baade mens holdet holder udbruddet kort, og mens det henter det", () => {
@@ -249,9 +290,9 @@ test("#6912 dagen efter: loebets log siger ikke paa de andre etaper, hvem der ha
   }
 });
 
-test("#6912 dagen efter: slukket er der intet nyt felt, og paa bjerg staar kilometrene kun i haendelserne", () => {
+test("#6912 dagen efter: slukket er der intet nyt felt", () => {
   for (const profileType of OTHER_STAGES) assert.ok(!("jag_front_km_6912" in chased({ seed: "s0", profileType, hold: false }).output));
-  assert.ok(!("jag_front_km_6912" in chased(lateRun("mountain")).output));
+  assert.ok(!("jag_front_km_6912" in chased({ seed: "s0", profileType: "mountain", hold: false }).output));
 });
 
 test("#6912 dagen efter: et hold med egen rytter i udbruddet staar stille og betaler intet", () => {
@@ -267,9 +308,9 @@ test("#6912 dagen efter: et hold med egen rytter i udbruddet staar stille og bet
 });
 
 test("#6912 pris: kilometrene i et stykke lagt sammen, aldrig flere end stykket er langt", () => {
-  const book = (state: Parameters<typeof bookJagKm6912>[0]["km"], parts: Array<Array<[string, number]>>, max: number) => bookJagKm6912({ km: state, parts: parts.map((p) => new Map(p)), maxKm: max, onJag: (id) => id.startsWith("A") });
+  const book = (state: Parameters<typeof bookJagKm6912>[0]["km"], parts: Array<Array<[string, number]>>, max: number) => bookJagKm6912({ km: state, parts: parts.map((p) => new Map(p)), maxKm: max, pays: (id) => id.startsWith("A") });
   assert.equal(book(undefined, [], 10), undefined);
-  assert.equal(book(undefined, [[["B1", 5]]], 10), undefined, "kun hold paa Jag");
+  assert.equal(book(undefined, [[["B1", 5]]], 10), undefined, "kun dem, der betaler");
   assert.deepEqual(book(undefined, [[["A1", 6]], [["A1", 4], ["A2", 4]]], 10), { A1: 10, A2: 4 }, "foerst holder de kort, saa jager de");
   assert.deepEqual(book({ A1: 10 }, [[["A1", 8]], [["A1", 8]]], 10), { A1: 20 }, "to maal i samme stykke koster én gang");
 });
@@ -288,17 +329,23 @@ function attacked(order: "chase" | "neutral") {
   const riders = [{ rider_id: attacker, ...legacyOrderFromPlan(off), plan, plan_no_long_attack: off, long_attack_route_7884: "fp" }] as unknown as NonNullable<HoldRunOptions["rows"]>[number]["riders"];
   const input = holdStageInput6912({ seed: "s0", profileType: "high_mountain", late: LATE_TEST_6912, rows: [{ team_id: mine, breakaway_stance: "neutral", riders }, { team_id: chaser, breakaway_stance: order, riders: [] }] });
   const route = routeFromStageProfileRow({ ...row, segments } as Parameters<typeof routeFromStageProfileRow>[0]);
-  return { chaser, teamOf: new Map(input.startlist.map((r) => [r.rider_id, r.team_id as string])), output: simulateStageV4({ ...input, route, long_attack_7884: true, attack_energy_7884: { gain: 0.05, cap: 0.2, drain: 1 } }) };
+  return { chaser, teamOf: new Map(input.startlist.map((r) => [r.rider_id, r.team_id as string])), roles: new Map(input.startlist.map((r) => [r.rider_id, r.role])), mine, output: simulateStageV4({ ...input, route, long_attack_7884: true, attack_energy_7884: { gain: 0.05, cap: 0.2, drain: 1 } }) };
 }
 
-test("#6912 dagen efter: jager et hold paa Jag et angreb paa bjerg, taeller de km ogsaa, men kun hos den, der ikke allerede koerte forrest dér", () => {
-  const { chaser, teamOf, output } = attacked("chase"), extra = Object.entries(output.jag_front_km_6912 ?? {}), events = pulledKm6912(output.timeline.events);
+test("#6912 dagen efter: jager et hold et angreb paa bjerg, taeller de km ogsaa, med og uden ordre, men kun hos den, der ikke allerede koerte forrest dér", () => {
+  const { chaser, teamOf, output } = attacked("chase"), events = pulledKm6912(output.timeline.events);
+  // Alle holdets hjaelpere jager op ad den sidste stigning. Den, der kom til for at jage angrebet, har flere km end de andre.
+  const own = Object.entries(output.jag_front_km_6912 ?? {}).filter(([id]) => teamOf.get(id) === chaser), climbKm = Math.min(...own.map(([, km]) => km));
+  const extra = own.filter(([, km]) => km > climbKm + 0.02);
   assert.equal(extra.length, 1, "én hjaelper kom til");
-  assert.ok(teamOf.get(extra[0][0]) === chaser && extra[0][1] > 0);
+  const started = output.timeline.events.find((e) => e.type === "breakaway_formed")!.km, room = output.groupSnapshots.at(-1)!.km - started;
+  for (const [id, km] of own) assert.ok(km + (events.get(id) ?? 0) <= room + 0.05, `${id}: ingen km koster to gange`);
   const already = [...events.keys()].filter((id) => teamOf.get(id) === chaser && id !== extra[0][0]);
   assert.ok(already.length > 0, "ellers proever testen ikke, at hver km kun taeller én gang");
   assert.ok(Math.abs(exposureOf(output, "high_mountain").get(extra[0][0])!.pull6912! - (extra[0][1] + (events.get(extra[0][0]) ?? 0)) / output.groupSnapshots.at(-1)!.km) < 0.002, "begge regnskaber laegges sammen");
-  assert.equal(attacked("neutral").output.jag_front_km_6912, undefined, "uden ordren er regnskabet tomt");
+  const free = attacked("neutral"), freeKm = Object.entries(free.output.jag_front_km_6912 ?? {});
+  assert.ok(freeKm.length > 0, "uden ordren koster de km det samme");
+  for (const [id, n] of freeKm) assert.ok(n > 0 && free.teamOf.get(id) !== free.mine && free.roles.get(id) === "helper", `${id}: kun hjaelpere, aldrig angriberens eget hold`);
 });
 
 test("#6912 pris: jager holdet et angreb samtidig med udbruddet, taeller kun de km, rytteren ikke allerede koerte forrest", () => {

@@ -104,6 +104,7 @@
     "discard": "Discard changes",
     "discardSquad": "Discard squad",
     "save": "Save squad",
+    "saveCount": "{picked} of {max}",
     "saved": "Squad saved.",
     "suggested": "Suggested squad. Review it and save when you are happy.",
     "copied": "Copied from {name}. {skipped, plural, one {# rider was skipped (busy, injured or unavailable).} other {# riders were skipped (busy, injured or unavailable).}}",

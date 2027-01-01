@@ -40,6 +40,7 @@ import {
 } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 // #5402: fanerne og deres sektioner (ren modul, testet i ProfilePage.test.tsx).
+import { useTeamIdentities } from "../lib/teamIdentities.ts"; // #5115
 import { SETTINGS_TABS, resolveSettingsTab, settingsSectionId } from "../lib/settingsTabs.ts";
 import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import PushNotificationsCard from "../pwa/push/PushNotificationsCard.tsx"; // #6590: usynlig mens push er slukket
@@ -54,6 +55,7 @@ export default function ProfilePage() {
   // #5013: forum-namespacet lånes til kategori-navnene — de skal hedde det
   // SAMME her og på forumsiden, så de må ikke oversættes to steder.
   const { t, i18n } = useTranslation(["profile", "errors", "forum"]);
+  const { enabled: teamLookEnabled } = useTeamIdentities();
   const [user, setUser] = useState(null);
   const [team, setTeam] = useState(null);
   const [discordId, setDiscordId] = useState("");
@@ -868,6 +870,12 @@ export default function ProfilePage() {
                 <Button onClick={saveTeamInfo} loading={savingTeam} fullWidth>
                   {savingTeam ? t("team.saving") : team ? t("team.save") : t("team.create")}
                 </Button>
+                {/* #5115: only while the page behind it is open for this player. */}
+                {team && teamLookEnabled && (
+                  <Link to="/team/look" className={`${buttonClass({ variant: "secondary", fullWidth: true })} no-underline`}>
+                    {t("team.look")}
+                  </Link>
+                )}
               </div>
             </Card>
           )}

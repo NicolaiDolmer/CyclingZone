@@ -1,5 +1,6 @@
 {
   "page": {
+    "look": "Holdets udseende",
     "fallbackTitle": "Mit Hold",
     "managerLabel": "Manager: {name}",
     "seniorCapTooltip": "Trup-cap er {cap} senior-ryttere. Akademiryttere tæller ikke med.",
