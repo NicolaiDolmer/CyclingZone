@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "interface",
+      "en": {
+        "title": "Assign riders asks before you withdraw",
+        "body": "Withdraw under Assign riders now asks you to confirm first, just like on a single race, so a stray click no longer takes your team out of a race."
+      },
+      "da": {
+        "title": "Fordel ryttere spørger, før du afmelder",
+        "body": "Afmeld under Fordel ryttere spørger dig nu først, ligesom på et enkelt løb, så et tryk ved siden af ikke længere tager dit hold ud af et løb."
+      },
+      "refs": [8419]
+    }
+  ]
+}

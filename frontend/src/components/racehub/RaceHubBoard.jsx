@@ -20,6 +20,7 @@ import TrainNowLockBanner from "./TrainNowLockBanner.tsx"; // #6383
 import { decodeDrag, dropAction } from "../../lib/raceHubDnd.js";
 import { resolveBoardRoles, withClearedMark } from "../../lib/raceSelectionLogic.js";
 import ClearAllDialog from "./ClearAllDialog.jsx";
+import WithdrawDialog from "../planning/WithdrawDialog.tsx";
 import { reportLoadFailure } from "../../lib/actionTelemetry.js";
 import { isJsonContentType, responseContentType } from "../../lib/raceHubResponseGuard.ts";
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../../lib/reloadGate.js";
@@ -76,6 +77,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false, co
   // kladden med det samme; den PUT'es kun når den er en GYLDIG udtagelse (auto-gem-
   // når-gyldig). En ugyldig mellemtilstand (5 eller 7 på en 6/6) lever lokalt uden at
   // gemmes, så manageren kan redigere/bytte frit uden den hårde 6-og-6-lås.
+  const [withdrawAsk, setWithdrawAsk] = useState(null); // raceId, mens "Vil du afmelde holdet?" er aaben (#8419)
   const [drafts, setDrafts] = useState({}); // raceId → { rider_ids, captain_id, sprint_captain_id, hunter_id }
   // #2195: er engangs-genbrugs-noten allerede afvist? (localStorage, tåler private mode)
   const [reuseNoteDismissed, setReuseNoteDismissed] = useState(() => {
@@ -186,7 +188,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false, co
   // Ugemte ændringer på board'et (afledt; delt af forlad-vagt + dag/scope-guard + UI-bar).
   const boardDirty = (data?.columns || []).some((col) => selectionDirty(drafts[col.id], col.selection) || (rememberClears && drafts[col.id]?.cleared === true));
   // Skift af dag/scope viser andre kolonner → ryd kladder (de hører til de gamle løb).
-  useEffect(() => { setDrafts({}); }, [dayParam, scope]);
+  useEffect(() => { setDrafts({}); setWithdrawAsk(null); }, [dayParam, scope]);
   // #5159 (B1): PORTEN, ikke forlad-dialogen. Boardets drag/drop lever i
   // `drafts` indtil de er en gyldig udtagelse. Et release-drevet reload maatte
   // foer dette enten kassere kladden eller — endnu vaerre — udloese sidens EGEN
@@ -544,6 +546,11 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false, co
         if (ok && withdraw) setDrafts((d) => { const next = { ...d }; delete next[raceId]; return next; });
       });
 
+  // #8419 (ejer 1/1): Afmeld spoerger foerst, med samme vindue som under loebet. Gen-deltag goer det straks.
+  // Forsvinder loebet, mens der spoerges (dagen skifter, det starter, er afmeldt andetsteds), lukker vinduet.
+  const askWithdraw = (raceId, withdraw) => (withdraw ? setWithdrawAsk(raceId) : toggleWithdraw(raceId, false));
+  const withdrawColumn = columns.find((c) => c.id === withdrawAsk && !c.withdrawn && !c.lineup_locked) ?? null;
+
   function regenerate(mode) {
     // "all" overskriver alle (også manuelle) → bekræft. "missing" bevarer manuelle.
     if (mode === "all") {
@@ -698,6 +705,14 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false, co
         onKeep={() => setClearAllPreview(null)}
         onClearAnyway={doClearAll}
       />
+      <WithdrawDialog
+        open={!!withdrawColumn}
+        raceName={withdrawColumn?.name ?? ""}
+        unsaved={!!withdrawColumn && columnDirty(withdrawColumn)}
+        busy={busy}
+        onCancel={() => setWithdrawAsk(null)}
+        onConfirm={() => { setWithdrawAsk(null); toggleWithdraw(withdrawColumn.id, true); }}
+      />
       <ContextBand scope={scope} day={day} currentDay={data.currentDay} timeline={data.timeline} onScopeChange={setScope} onDayChange={setDay} />
       {error && (
         <div role="alert" className="mb-3 flex items-start justify-between gap-3 rounded-cz border border-cz-danger/30 bg-cz-danger/10 px-3 py-2">
@@ -763,7 +778,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false, co
               <div className="grid sm:grid-cols-2 gap-3">
                 {g.columns.map((c, ci) => (
                   <RaceColumn key={c.id} column={c} busy={busy} onRemoveRider={removeRider} onClearSelection={clearColumnSelection} onSetRole={setRole}
-                    onToggleWithdraw={toggleWithdraw} onDropRider={(raw) => handleDrop("column", c.id, raw)}
+                    onToggleWithdraw={askWithdraw} onDropRider={(raw) => handleDrop("column", c.id, raw)}
                     clearedDraft={rememberClears && drafts[c.id]?.cleared === true && dirtyColumns.some((d) => d.id === c.id)}
                     countInjuredAsMissing={countInjuredAsMissing}
                     raceV3Enabled={!!data.race_v3_enabled} paybackFormPoints={data.paybackFormPoints ?? null}
