@@ -94,8 +94,9 @@ const PAGES = [
 test("/finance says so when only its own read of the team fails, and works again on a new try", async ({ page }) => {
   await login(page);
   let down = true;
-  // Rammen læser hele rækken; siden læser kun fire felter.
-  await page.route("**/rest/v1/teams**", (route) => (down && ownTeam(route) && !route.request().url().includes("select=*") ? refused(route) : route.fallback()));
+  // Kun sidens eget opslag fejler. Fejler rammens også, overtager rammens besked siden.
+  const own = (route: Route) => ownTeam(route) && new URL(route.request().url()).searchParams.get("select") === "id,name,balance,division";
+  await page.route("**/rest/v1/teams**", (route) => (down && own(route) ? refused(route) : route.fallback()));
   await goTo(page, "/finance");
   const alert = page.getByRole("alert").filter({ hasText: PAGES[0].message });
   await expect(alert).toBeVisible();
