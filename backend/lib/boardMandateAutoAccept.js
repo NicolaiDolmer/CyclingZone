@@ -24,6 +24,7 @@ import { MandateSignConflictError, signMandate } from "./boardMandateMeeting.js"
 import { isBoardMandateModelEnabled } from "./boardMandateFlag.js";
 import { MANDATE_OPENED_TITLE_CODE, buildDefaultBoardNotifier, loadMandateSeasonStatus, notifyMandateOpened } from "./boardMandateEngine.js";
 import { isParkedTeam } from "./managerParking.js";
+import { readAllIn } from "./readAll.ts";
 
 /**
  * Cron-entry: tjek alle `proposed` mandater og send reminders / auto-sign
@@ -62,13 +63,12 @@ export async function processMandateAutoAcceptCron({
   if (!proposedMandates?.length) return summary;
 
   const teamIds = [...new Set(proposedMandates.map((m) => m.team_id).filter(Boolean))];
-  const { data: fetchedTeams, error: teamsError } = await supabase
+  // #10080: listen deles op; ét .in() med alle hold fejler ved ca. 400. Fejl kastes som før.
+  const fetchedTeams = await readAllIn(teamIds, "id", () => supabase
     .from("teams")
     // #8110 · `parked_at` SKAL med: isParkedTeam læser et manglende felt som
     // "ikke parkeret", så uden kolonnen ville filteret nedenfor åbne igen.
-    .select("id, user_id, name, team_dna_key, parked_at")
-    .in("id", teamIds);
-  if (teamsError) throw teamsError;
+    .select("id, user_id, name, team_dna_key, parked_at"));
 
   // #8110 · Parkerede hold (#4592) er HELT ude af årsmødet: ingen påmindelse,
   // ingen underskrift på holdets vegne, ingen åbnings-notits og intet udløb af
@@ -250,12 +250,16 @@ async function lapseProposedMandate({ supabase, mandateId, now }) {
 async function loadLastSeenByUserId({ supabase, userIds }) {
   const map = new Map();
   if (!userIds?.length) return map;
-  const { data, error } = await supabase.from("users").select("id, last_seen").in("id", userIds);
-  if (error) {
-    console.error("  ⚠️  mandate auto-accept: kunne ikke hente last_seen — alle hold falder tilbage til det korte vindue:", error.message);
+  let rows;
+  try {
+    // #10080: deles op, ellers fejler opslaget altid ved ca. 400 managere.
+    rows = await readAllIn(userIds, "id", () => supabase.from("users").select("id, last_seen"));
+  } catch (error) {
+    // best-effort: bevidst degradering (se ovenfor); fejler én bid, bruges ingen af dem.
+    console.error("  ⚠️  mandate auto-accept: kunne ikke hente last_seen — alle hold falder tilbage til det korte vindue:", error?.message || error);
     return map;
   }
-  for (const row of data || []) map.set(row.id, row.last_seen ?? null);
+  for (const row of rows) map.set(row.id, row.last_seen ?? null);
   return map;
 }
 

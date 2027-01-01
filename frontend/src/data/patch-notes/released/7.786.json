@@ -1,0 +1,24 @@
+{
+  "version": "7.786",
+  "date": "2026-12-31",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "My Team",
+      "area": "interface",
+      "en": {
+        "title": "My Team opens faster",
+        "body": "You wait a little less when you open My Team, most of all on a slow phone. Everything on the page looks and works the same as before."
+      },
+      "da": {
+        "title": "Mit Hold åbner hurtigere",
+        "body": "Du venter lidt mindre, når du åbner Mit Hold, mest på en langsom telefon. Alt på siden ser ud og virker som før."
+      },
+      "refs": [
+        9021
+      ]
+    }
+  ]
+}

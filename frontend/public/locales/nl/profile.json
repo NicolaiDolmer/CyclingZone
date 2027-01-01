@@ -69,6 +69,7 @@
     "readTerms": "Lees de verkoopvoorwaarden"
   },
   "team": {
+    "look": "Look van het team",
     "title": "Team",
     "notInitialized": "Je team moet nog worden opgezet. Sla de teamgegevens op om het nu aan te maken.",
     "teamNameLabel": "Teamnaam",

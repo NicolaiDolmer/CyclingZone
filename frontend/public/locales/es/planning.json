@@ -104,6 +104,7 @@
     "discard": "Descartar cambios",
     "discardSquad": "Descartar equipo",
     "save": "Guardar equipo",
+    "saveCount": "{picked} de {max}",
     "saved": "Equipo guardado.",
     "suggested": "Equipo sugerido. Revísalo y guárdalo cuando estés conforme.",
     "copied": "Copiado de {name}. {skipped, plural, one {Se omitió # corredor (ocupado, lesionado o no disponible).} other {Se omitieron # corredores (ocupados, lesionados o no disponibles).}}",

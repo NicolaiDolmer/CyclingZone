@@ -320,6 +320,7 @@ import { createFirstRaceCardRouter } from "./firstRaceCard.js"; // #1140
 import { createRaceLibraryV2Router } from "../lib/raceLibraryV2Flag.js"; // #6514
 import { createPushRouter } from "./pushRoutes.ts"; // #6590
 import { createSeasonChangeRouter } from "./seasonChange.ts";
+import { createTeamIdentityRouter } from "./teamIdentityRoutes.ts"; // #5115
 import { createSpoilerShieldRouter } from "../lib/spoilerShield7859.ts"; // #7859
 import { TRAINING_MOBILE_TABLE_FLAG_KEY } from "../lib/trainingMobileTableFlag.js";
 import { TRAINING_DECISION_FLAG_KEY } from "../lib/trainingDecisionFlag.js"; // #6110 S26
@@ -341,6 +342,8 @@ import { loadTacticsStageCapability7864, writeTacticsStages7864, roleSnapshot786
 import { fillRaceTactics7864 } from "../lib/raceTacticsBulk7864.js";
 import { prepareOrdersWithRoles9993, writeTacticsPlan9993 } from "../lib/tacticsPlanSave9993.ts";
 import { isStagePlanEnabled, loadLongAttack7884Places, loadStagePlanContext, longAttack7884OpenForRaceApi, orderHasStagePlan, stagePlanRevisionOk } from "../lib/stagePlanApi.js"; // #7003, #8828
+import { chooseWhen7417Open, loadSwitchPlaces7417 } from "../lib/stageSwitchPlaces7417.ts"; // #7417
+import { surfaceRulesRevision } from "../lib/raceEngineRulesRevision.ts"; // #7417
 import { loadAbandonedRiderIds } from "../lib/raceIncidents.js"; // #9993
 import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #7855
 import { breakawayHold6912OpenForRace } from "../lib/breakawayHold6912Flag.js"; // #6912
@@ -674,6 +677,7 @@ import { fatigueByRiderNow, fatigueByRiderForRaces, fatigueOutlookForTeam, openi
 import { riderCardFatigueNow7801 } from "../lib/riderCardFatigueNow7801.js"; // #7801
 import { REGISTRY_ABILITY_KEYS } from "../lib/abilityRegistry.js";
 import { selectInChunks, fetchAllPaged } from "../lib/dbChunk.js";
+import { readAllIn } from "../lib/readAll.ts";
 import { terrainBucket, raceTerrainBucket } from "../lib/raceTerrain.js";
 import { loadTeamStrategy, bucketSuitabilities, diffAssignments } from "../lib/raceStrategy.js";
 import { pickLatestTeamRace, summarizeTeamRace, trimRecapRows, buildSeasonHistory, buildPrizeBreakdown, buildSponsorPayoutLine } from "../lib/myTeamLatestResult.js";
@@ -1132,6 +1136,7 @@ router.use("/season-change", createSeasonChangeRouter({ supabase, requireAuth, i
 router.use(createRaceLibraryV2Router({ supabase, requireAuth, isViewerBetaTester, readLimiter: pageLimiter, reportError: captureException })); // #6514
 router.use("/push", createPushRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: pageLimiter, writeLimiter: marketWriteLimiter, reportError: captureException })); // #6590
 router.use("/me/spoiler-shield", createSpoilerShieldRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: pageLimiter, writeLimiter: marketWriteLimiter, reportError: captureException })); // #7859
+router.use("/teams", createTeamIdentityRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: pageLimiter, writeLimiter: marketWriteLimiter, reportError: captureException })); // #5115, foer /teams/:id
 // #4629: traeningsprogrammer (beta). Monteret HER, foer `/training/:riderId`, saa
 // "programs" aldrig matches som et rytter-id.
 // #4847: efter et "Train now"-tryk er dagens traeningsfelter laast til aftenopgoerelsen.
@@ -1903,8 +1908,10 @@ router.get("/physiology/division-benchmark", requireAuth, cached({ namespace: "p
     // En division kan have >1000 ryttere (Div 3 ~1460 i prod) → PostgREST capper
     // stille ved 1000. Paginer rytter-loadet (stabil .order) så snittet ikke
     // beregnes på en tavst trunkeret delmængde.
-    const riderRows = await fetchAllRows(() =>
-      supabase.from("riders").select("id").in("team_id", teamIds)
+    // Holdene deles også op: over ca. 430 hold-id'er i én adresse fejler kaldet hver gang
+    // ("fetch failed", CYCLINGZONE-CC).
+    const riderRows = await fetchAllRowsChunkedIn(teamIds, (chunk) =>
+      supabase.from("riders").select("id").in("team_id", chunk)
         .or("is_retired.is.null,is_retired.eq.false").order("id"));
     const riderIds = riderRows.map((r) => r.id);
     if (riderIds.length === 0) return res.json({ division, sampleSize: 0, mean: null });
@@ -7069,6 +7076,11 @@ router.get("/races/:raceId/team-orders", requireAuth, async (req, res) => {
       jersey_hunt_7855: stagePlanRevisionOk(race) && await jerseyHunt7855OpenForRace({ supabase, race }),
       // #8828: "Angrib paa"-stederne pr. etape med rutens fingeraftryk, kun naar loebet tager imod dem. Ellers false.
       long_attack_7884: stagePlanRevisionOk(race) && await longAttack7884OpenForRaceApi({ supabase, race }) ? await loadLongAttack7884Places({ supabase, raceId: race.id }) : false,
+      // #7417: "Vaelg hvornaar": stederne, hvor motoren skifter opgave, pr. etape. Slukket, eller kan de ikke hentes: false.
+      choose_when_7417: stagePlanRevisionOk(race) && await loadSwitchPlaces7417({
+        supabase, race, rulesRevision: surfaceRulesRevision({ race, storedRevision: race.engine_rules_revision }), onError: captureException,
+        open: () => chooseWhen7417Open({ supabase, isBetaTester: async () => (await isViewerBetaTester(req)) === true }),
+      }),
       // #6912: loebet koerer med udbrudsreglerne, saa fladen forklarer holdets tre valg paa bjerg. Kun en boolean.
       breakaway_hold_6912: stagePlanRevisionOk(race) && await breakawayHold6912OpenForRace({ supabase, race }),
       // #5574, #9895: loebet koerer med reglen, saa fladen viser ordren og forklarer kaptajnens spurt. Kun booleans.
@@ -11144,12 +11156,11 @@ router.get("/admin/fairplay/flags", requireAdmin, async (req, res) => {
     const teamIds = [...new Set((rows || []).flatMap(r => [r.team_id_lo, r.team_id_hi]))];
     let teamsById = {};
     if (teamIds.length) {
-      const { data: teams, error: teamsErr } = await supabase
+      // #10080: id-listen deles op; ét .in() fejler ved ca. 400 id'er.
+      const teams = await readAllIn(teamIds, "id", () => supabase
         .from("teams")
-        .select("id, name")
-        .in("id", teamIds);
-      if (teamsErr) throw teamsErr;
-      teamsById = Object.fromEntries((teams || []).map(t => [t.id, t]));
+        .select("id, name"));
+      teamsById = Object.fromEntries(teams.map(t => [t.id, t]));
     }
 
     res.json({
@@ -12357,11 +12368,17 @@ router.get("/admin/auctions/active", requireAdmin, async (req, res) => {
   const auctionIds = (data || []).map(a => a.id);
   let bidCounts = {};
   if (auctionIds.length > 0) {
-    const { data: bids } = await supabase
-      .from("auction_bids")
-      .select("auction_id, team_id")
-      .in("auction_id", auctionIds);
-    bidCounts = (bids || []).reduce((acc, b) => {
+    // #10080: id-listen deles op, og alle sider hentes. En fejl svarer 500 i stedet for 0 bydere.
+    let bids;
+    try {
+      bids = await readAllIn(auctionIds, "auction_id", () => supabase
+        .from("auction_bids")
+        .select("id, auction_id, team_id"));
+    } catch (bidsError) {
+      captureApiRouteError(bidsError, req);
+      return res.status(500).json({ error: bidsError.message });
+    }
+    bidCounts = bids.reduce((acc, b) => {
       acc[b.auction_id] = acc[b.auction_id] || new Set();
       acc[b.auction_id].add(b.team_id);
       return acc;
@@ -14331,14 +14348,16 @@ router.get("/dashboard/recent-results", requireAuth, cached({
     // Kun vinder-rækker (rank=1, gc/stage) — lille datasæt. imported_at på disse
     // rækker afspejler import-batchen og bruges til recency-ordering (date_text er
     // en in-game-streng, ikke kronologisk sorterbar).
-    const winnerRows = await fetchAllRows(() => supabase
+    // #10080: løbene deles op. Bagefter sorteres på id, så rækkefølgen er den samme som før.
+    const winnerRows = await fetchAllRowsChunkedIn(raceIds, (chunk) => supabase
       .from("race_results")
-      .select("race_id, rider_id, result_type, stage_number, rank, imported_at, rider:rider_id(firstname, lastname, nationality_code, team:team_id(name, is_ai))")
-      .in("race_id", raceIds)
+      .select("id, race_id, rider_id, result_type, stage_number, rank, imported_at, rider:rider_id(firstname, lastname, nationality_code, team:team_id(name, is_ai))")
+      .in("race_id", chunk)
       .eq("rank", 1)
       .in("result_type", ["gc", "stage"])
       .not("rider_id", "is", null)
       .order("id", { ascending: true }));
+    winnerRows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
     const byRace = new Map();
     for (const row of winnerRows) {
@@ -14501,14 +14520,21 @@ router.get("/dashboard/my-latest-result", requireAuth, cached({
     // Udvælgelse: holdets nyeste import-batch. limit(200) er bevidst — selv hvis
     // batchen for ét stort etapeløb overstiger 200 rækker, er alle de nyeste
     // rækker fra samme løb, så pickLatestTeamRace vælger stadig korrekt.
-    const { data: participation, error: participationError } = await supabase
-      .from("race_results")
-      .select("race_id, imported_at")
-      .eq("team_id", req.team.id)
-      .in("race_id", races.map((r) => r.id))
-      .order("imported_at", { ascending: false })
-      .limit(200);
-    if (participationError) throw participationError;
+    // #10080: løbene deles op. Hver bid giver sine nyeste, og pickLatestTeamRace vælger
+    // den nyeste af dem alle.
+    const raceIds = races.map((r) => r.id);
+    const participation = [];
+    for (let i = 0; i < raceIds.length; i += SUPABASE_IN_CHUNK_SIZE) {
+      const { data, error: participationError } = await supabase
+        .from("race_results")
+        .select("race_id, imported_at")
+        .eq("team_id", req.team.id)
+        .in("race_id", raceIds.slice(i, i + SUPABASE_IN_CHUNK_SIZE))
+        .order("imported_at", { ascending: false })
+        .limit(200);
+      if (participationError) throw participationError;
+      participation.push(...(data || []));
+    }
     const raceId = pickLatestTeamRace(participation);
     if (!raceId || !raceMetaById.has(raceId)) return res.json({ race: null });
     const raceMeta = raceMetaById.get(raceId);
@@ -16494,9 +16520,11 @@ router.get("/admin/economy-overview", requireAdmin, async (req, res) => {
     const divisions = [...new Set(teams.map((t) => t.division))];
     const teamIds = teams.map((t) => t.id);
 
-    const [{ data: loanConfigs }, { data: activeLoans }] = await Promise.all([
+    // #10080: hold-id'erne deles op, og alle sider hentes. En fejl svarer 500 i stedet for gæld 0.
+    const [{ data: loanConfigs }, activeLoans] = await Promise.all([
       supabase.from("loan_config").select("division, debt_ceiling").in("division", divisions),
-      supabase.from("loans").select("team_id, amount_remaining").in("team_id", teamIds).eq("status", "active"),
+      readAllIn(teamIds, "team_id", () => supabase
+        .from("loans").select("id, team_id, amount_remaining").eq("status", "active")),
     ]);
 
     const ceilingByDivision = new Map();
@@ -16703,10 +16731,11 @@ router.get("/admin/economy-health", requireAdmin, async (req, res) => {
       // for menneskehold målt 25/7 (5,2x over 1000-loftet). Naivt .in() truncerede
       // stille drift-beregningen til kun de første 1000 rækker. Pagineret via
       // fetchAllRows; .order("id") som stabilt tiebreak.
-      const txRows = await fetchAllRows(() => supabase
+      // #10080: hold-id'erne deles op.
+      const txRows = await fetchAllRowsChunkedIn(teamIds, (chunk) => supabase
         .from("finance_transactions")
         .select("team_id, amount")
-        .in("team_id", teamIds)
+        .in("team_id", chunk)
         .order("id", { ascending: true }));
       const sumByTeam = new Map();
       for (const row of txRows || []) {
@@ -18101,6 +18130,15 @@ function requiresBoardDnaChoice(team = null) {
   return Boolean(team?.season_1_identity_basis && !team?.team_dna_key);
 }
 
+function boardReadForbidden(team) {
+  const error = "Bestyrelsen er kun for manager-hold";
+  // Samme skel som assertAccountMayTrade: kun begge mærker betyder, at holdets handler gennemgås.
+  if (team.is_frozen && team.transfer_frozen && !team.is_ai && !team.is_bank) {
+    return { error, errorCode: "team_paused" };
+  }
+  return { error };
+}
+
 // GET /api/board/status — alle tre parallelle planer for det autentificerede hold
 router.get("/board/status", requireAuth, async (req, res) => {
   try {
@@ -18108,7 +18146,7 @@ router.get("/board/status", requireAuth, async (req, res) => {
     if (!teamId) return res.status(404).json({ error: "No team" });
     // #1077 · bestyrelsen er kun for manager-hold — bank/AI/frosne hold afvises.
     if (req.team?.is_ai || req.team?.is_bank || req.team?.is_frozen) {
-      return res.status(403).json({ error: "Bestyrelsen er kun for manager-hold" });
+      return res.status(403).json(boardReadForbidden(req.team));
     }
 
     const [seasonRes, boardsRes, teamRes, ridersRes, standingRes, loansRes, windowRes, membersRes, reputationStage] = await Promise.all([
@@ -18594,7 +18632,7 @@ router.get("/board/room", requireAuth, pageLimiter, async (req, res) => {
     if (!teamId) return res.status(404).json({ error: "No team" });
     // #1077 · bestyrelsen er kun for manager-hold — bank/AI/frosne hold afvises.
     if (req.team?.is_ai || req.team?.is_bank || req.team?.is_frozen) {
-      return res.status(403).json({ error: "Bestyrelsen er kun for manager-hold" });
+      return res.status(403).json(boardReadForbidden(req.team));
     }
 
     const isBetaTester = await isViewerBetaTester(req);
@@ -18617,7 +18655,7 @@ router.get("/board/meeting", requireAuth, pageLimiter, async (req, res) => {
     const teamId = req.team?.id;
     if (!teamId) return res.status(404).json({ error: "No team" });
     if (req.team?.is_ai || req.team?.is_bank || req.team?.is_frozen) {
-      return res.status(403).json({ error: "Bestyrelsen er kun for manager-hold" });
+      return res.status(403).json(boardReadForbidden(req.team));
     }
 
     const isBetaTester = await isViewerBetaTester(req);

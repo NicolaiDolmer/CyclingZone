@@ -16,6 +16,7 @@ import OnboardingTour from "../components/OnboardingTour";
 import { startTour } from "../lib/onboardingTour";
 import { logEvent } from "../lib/logEvent";
 import { resolveApiError } from "../lib/apiError";
+import { isTeamPausedResponse } from "../lib/boardReadError";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
 import { renderBackendMessage } from "../lib/backendMessage";
 import { useModalA11y } from "../hooks/useModalA11y";
@@ -25,6 +26,7 @@ import Modal from "../components/ui/Modal";
 // (frontend/src/components/board/). Flyttet UAENDRET; denne side er visuelt
 // identisk med foer og forbliver fallback naar kill-switchen er slaaet fra.
 import { ClubDnaSelectionCard, ClubDnaRechoosePanel } from "../components/board/ClubDnaSelectionCard.jsx";
+import BoardPausedPage from "../components/board/BoardPausedPage";
 import BonusOfferCard from "../components/board/BonusOfferCard.jsx";
 import { getDnaCopy } from "../components/board/dnaCopy.js";
 import { postBonusOfferAction } from "../components/board/bonusOfferApi.js";
@@ -2165,6 +2167,9 @@ export default function BoardPage() {
   // #2307 · eksplicit fejl-tilstand med retry frem for stille tom side ved fejl
   // (samme mønster som StandingsPage #2175).
   const [loadError, setLoadError] = useState(false);
+  const [teamPaused, setTeamPaused] = useState(false);
+  // Stop genhentning med det samme, også før realtime-hooket har fået den næste render.
+  const teamPausedRef = useRef(false);
   // S-02a: sæson 1 = baseline observation. Window-state låser wizard.
   const [isBaselinePhase, setIsBaselinePhase] = useState(false);
   // S-02b: auto-accept countdown + board-feed
@@ -2235,7 +2240,7 @@ export default function BoardPage() {
   useRealtimeRefetch("board-live", BOARD_REALTIME_TABLES, loadAll);
 
   useEffect(() => {
-    if (!wizardPlanType) return;
+    if (!wizardPlanType || teamPaused) return;
     let ignore = false;
 
     async function loadPreview() {
@@ -2258,12 +2263,14 @@ export default function BoardPage() {
 
     loadPreview();
     return () => { ignore = true; };
-  }, [wizardPlanType, wizardFocus, loading]); // eslint-disable-line react-hooks/exhaustive-deps -- fetchBoardProposal/t bruges kun i fetch- og fejlstien — kun wizard-valget skal udløse refetch
+  }, [wizardPlanType, wizardFocus, loading, teamPaused]); // eslint-disable-line react-hooks/exhaustive-deps -- fetchBoardProposal/t bruges kun i fetch- og fejlstien — kun wizard-valget skal udløse refetch
 
   async function loadAll() {
+    if (teamPausedRef.current) return;
     setLoading(true);
     setLoadError(false);
     const { data: { session } } = await supabase.auth.getSession();
+    if (teamPausedRef.current) return;
     const token = session?.access_token;
     if (!token) { setLoading(false); return; }
 
@@ -2277,7 +2284,16 @@ export default function BoardPage() {
       setLoadError(true);
       return;
     }
-    if (!res.ok) { setLoading(false); setLoadError(true); return; }
+    if (!res.ok) {
+      if (await isTeamPausedResponse(res)) {
+        teamPausedRef.current = true;
+        setTeamPaused(true);
+      } else {
+        setLoadError(true);
+      }
+      setLoading(false);
+      return;
+    }
     const data = await res.json().catch(() => null);
     if (!data) { setLoading(false); setLoadError(true); return; }
 
@@ -2723,7 +2739,9 @@ export default function BoardPage() {
   // spilleren stå fanget i setup-wizarden med en fejlbesked og ingen knap ud.
   const wizardClosable = (!wizardIsSetup || !teamDna || Boolean(previewError))
     && !(renewalQueue.length > 1 && renewalQueueIdx > 0);
-  const wizardDialogRef = useModalA11y(wizardClosable ? closeWizard : null, Boolean(wizardPlanType));
+  const wizardDialogRef = useModalA11y(wizardClosable ? closeWizard : null, Boolean(wizardPlanType) && !teamPaused);
+
+  if (teamPaused) return <BoardPausedPage />;
 
   if (loading || !sponsorReady) return (
     <PageLoader />

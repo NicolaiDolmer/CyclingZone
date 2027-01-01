@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 // nogen fjerner tooltip-koblingerne på sidebaren.
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const src = readFileSync(join(__dirname, "Layout.jsx"), "utf8");
+const src = readFileSync(join(__dirname, "Layout.jsx"), "utf8")
+  + readFileSync(join(__dirname, "navigation/SidebarBalance.tsx"), "utf8"); // #9181
 
 test("sidebar-saldoen har en CZ$-forklarende tooltip (#1593)", () => {
   assert.match(

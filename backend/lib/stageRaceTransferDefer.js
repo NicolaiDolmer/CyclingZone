@@ -424,13 +424,18 @@ export async function flushDeferredTransfersForRace(supabase, race, { notifyTeam
   const riderIds = [...new Set((entries || []).map((e) => e.rider_id))];
   if (riderIds.length === 0) return empty;
 
-  const { data: parked, error: pErr } = await supabase
-    .from("riders")
-    .select("id, firstname, lastname, pending_team_id, squad")
-    .in("id", riderIds)
-    .not("pending_team_id", "is", null);
-  if (pErr) throw new Error(`flushDeferredTransfersForRace: parked riders lookup failed: ${pErr.message}`);
-  if (!parked || parked.length === 0) return empty;
+  // #10080: feltet deles op, så et stort felt ikke giver en for lang adresse.
+  const parked = [];
+  for (let i = 0; i < riderIds.length; i += SUPABASE_IN_CHUNK_SIZE) {
+    const { data, error: pErr } = await supabase
+      .from("riders")
+      .select("id, firstname, lastname, pending_team_id, squad")
+      .in("id", riderIds.slice(i, i + SUPABASE_IN_CHUNK_SIZE))
+      .not("pending_team_id", "is", null);
+    if (pErr) throw new Error(`flushDeferredTransfersForRace: parked riders lookup failed: ${pErr.message}`);
+    parked.push(...(data || []));
+  }
+  if (parked.length === 0) return empty;
 
   // Overlap-guard: en rytter i FLERE aktive etapeløb flushes først når det SIDSTE
   // finaliseres (ellers ville han skifte hold midt i det andet løb).

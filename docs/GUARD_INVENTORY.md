@@ -172,6 +172,7 @@ Regenerér efter staging med `node scripts/generate-guard-inventory.mjs`.
 | CI | [.github/workflows/reset-fk-audit.yml](../.github/workflows/reset-fk-audit.yml) | audit: audit | aldrig bevist |
 | CI | [.github/workflows/restore-drill.yml](../.github/workflows/restore-drill.yml) | drill: drill | aldrig bevist |
 | CI | [.github/workflows/rls-audit.yml](../.github/workflows/rls-audit.yml) | audit: audit | aldrig bevist |
+| CI | [.github/workflows/routine-run-watch.yml](../.github/workflows/routine-run-watch.yml) | watch: watch | aldrig bevist |
 | CI | [.github/workflows/season3-calendar-apply.yml](../.github/workflows/season3-calendar-apply.yml) | apply: apply | aldrig bevist |
 | CI | [.github/workflows/secret-scan.yml](../.github/workflows/secret-scan.yml) | gitleaks: gitleaks | aldrig bevist |
 | CI | [.github/workflows/security-grants-audit.yml](../.github/workflows/security-grants-audit.yml) | lint: Statisk REVOKE-lint (ændrede SQL-filer) | aldrig bevist |

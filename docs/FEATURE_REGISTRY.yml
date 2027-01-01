@@ -306,8 +306,8 @@ features:
     state: building
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 7417
-    verified: 2026-12-24
-    # Fuld note: Slukket. Kun taktiksiden.
+    verified: 2026-12-31
+    # Fuld note: Slukket. Taktiksiden viser de steder, serveren siger, motoren skifter ved. Ejeren har svaret, at det, der ikke kan ske, ikke skal kunne vælges (31/12). Det er bygget. Mangler: ejerens ja til de nye billeder, merge og tænding. Før long_attack_7884 også tændes: et angreb på de sidste 10 km må ikke skjule en opgave fra toppen, når de to skift falder sammen i en nedkørsel.
     decision: ejer-beslutning
     decide_by: 2026-12-30
 
@@ -2297,3 +2297,15 @@ features:
     note: 'On for alle 17/11 efter ejer-go (#7741), læst tilbage i prod. Beta 16/11 (migration #8268). Svartid målt før tændingen; måling efter tændingen og fejlrate mangler.'
     roadmap_en: "Press Train now yourself and get 15% extra development that day."
     roadmap_da: "Tryk selv på Træn nu, og få 15 % ekstra udvikling den dag."
+
+  - id: team-identity
+    area: club
+    title_en: Your team's look - logo, jersey and country
+    title_da: Holdets udseende - logo, trøje og land
+    state: building
+    ssot: docs/design/CYCLINGZONE_VISUALS.md
+    epic: 5115
+    verified: 2026-12-22
+    decision: goer-faerdigt
+    decide_by: 2027-01-31
+    note: "Del 1 (data og server) bag team_identity_5115, som migrationen opretter slukket. Del 2: siden /team/look. Mærket i lister, trøjen i løbet og landets skift ved ny sæson mangler, før kontakten tændes. Ejer 22/12: byg nu, slukket; merge efter sæsonskiftet 26/12."

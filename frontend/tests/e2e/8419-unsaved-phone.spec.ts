@@ -183,6 +183,40 @@ test("for mange ryttere: grunden står over knapperne, og Gem og luk er grå", a
   await inView(page);
 });
 
+// Ejer 31/12, tegning 5: antallet står på selve knappen, så det også ses langt nede i listen.
+const SAVE = { da: ["Gem trup", "af"], en: ["Save squad", "of"], es: ["Guardar equipo", "de"], fr: ["Enregistrer l'équipe", "sur"], nl: ["Selectie opslaan", "van"] } as const;
+const saveBar = (page: Page) => page.getByTestId("planning-sheet-save").filter({ visible: true });
+for (const lang of LANGS) test(`Gem viser antallet, og for mange siger, hvor mange der skal fjernes (${lang}, 360 px)`, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await open(page, { lang });
+  await openSheet(page);
+  const [label, of] = SAVE[lang];
+  const checked = bench(page).getByRole("checkbox", { checked: true }), save = saveBar(page).getByRole("button").last();
+  const picked = await checked.count(), max = PLANNING_SEASON_SEED.races.find((r) => r.id === RACE)!.sizeMax;
+  await expect(save).toHaveAccessibleName(`${label} · ${picked} ${of} ${max}`);
+  await removeRider(page);
+  await expect(save).toHaveAccessibleName(`${label} · ${picked - 1} ${of} ${max}`);
+  await expect(save).toBeEnabled();
+  // Tallet deles aldrig, og hele teksten kan være i knappen.
+  const number = saveBar(page).getByTestId("planning-save-count").locator("span").last();
+  expect(await number.evaluate((el) => el.getClientRects().length)).toBe(1);
+  expect(await save.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+  await addRiders(page, max + 1 - (picked - 1));
+  await expect(save).toHaveAccessibleName(`${label} · ${max + 1} ${of} ${max}`);
+  await expect(save).toBeDisabled();
+  if (lang === "da") await expect(saveBar(page)).toContainText(`${max + 1} valgt, plads til ${max}. Fjern 1 rytter, så kan du gemme.`);
+});
+
+test("computeren: linjen nederst siger det samme, og knappen er uden antal", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, { path: `/planning/workbench?race=${RACE}` });
+  const max = PLANNING_SEASON_SEED.races.find((r) => r.id === RACE)!.sizeMax;
+  await expect(bench(page).getByRole("checkbox").first()).toBeVisible();
+  await addRiders(page, max + 1 - (await bench(page).getByRole("checkbox", { checked: true }).count()));
+  await expect(bench(page).getByText(`${max + 1} valgt, plads til ${max}. Fjern 1 rytter, så kan du gemme.`).filter({ visible: true }).first()).toBeVisible();
+  await expect(bench(page).getByRole("button", { name: "Gem trup", exact: true }).first()).toBeDisabled();
+});
+
 test("Gem og luk gemmer også taktikken, også fra Trup og sammen med en ugemt trup", async ({ page }) => {
   const state = await open(page);
   await openSheet(page);
