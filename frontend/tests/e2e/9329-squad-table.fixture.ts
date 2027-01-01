@@ -33,7 +33,11 @@ function rider(i: number, over: Record<string, unknown> = {}): SquadRow {
     popularity: WORDS[i % 5], reputation: WORDS[i % 5],
     primary_type: ROLES[i % 7], secondary_type: i % 3 === 2 ? null : ROLES[(i + 3) % 7],
     best_role: ROLES[(i + 1) % 7], best_role_rating: 78 - i,
-    rider_derived_abilities: Object.fromEntries(ABILITY_KEYS.map((key: string, n: number) => [key, 34 + ((i * 7 + n * 11) % 58)])),
+    rider_derived_abilities: {
+      ...Object.fromEntries(ABILITY_KEYS.map((key: string, n: number) => [key, 34 + ((i * 7 + n * 11) % 58)])),
+      // Én klar etapeløbsrytter: det længste rollenavn på dansk skal med i breddeprøverne.
+      ...(i === 2 ? { time_trial: 64 } : {}),
+    },
     rider_condition: null,
     ...over,
   };

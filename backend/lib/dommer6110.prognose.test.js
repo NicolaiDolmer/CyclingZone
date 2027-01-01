@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import {
   kraev, xpParams, fingeraftryk, evner, RIGELIG_XP_RAA, UNG_KLATRER, SPRINTER,
 } from "./dommer6110.fixtures.mjs";
+import { forSwitch9006, ON_9006 } from "./__fixtures__/gcRatingOn9006.ts";
 
 const P = await xpParams();
 const RIGELIG = await xpParams(RIGELIG_XP_RAA);
@@ -29,7 +30,8 @@ const baand = (rytter, ekstra = {}) => ({
 
 // Taget af dommeren paa c8fe1c2a8 (6/11, foer den foerste XP-linje); det samme paa
 // origin/main 5401140f2 (13/11) med kontakten slukket.
-const PROGNOSE_FOER = "aabc40d977896a2775490912c57010e03c0d5ecd4a00639572de33ca7d472e5c";
+// #9006: er klassementskontakten tændt, er kun GC i den viste type-prognose anderledes.
+const PROGNOSE_FOER = forSwitch9006("aabc40d977896a2775490912c57010e03c0d5ecd4a00639572de33ca7d472e5c", ON_9006.typePrognosis);
 
 test("R1 prognose slukket: uden developmentXp er type-prognosen praecis som foer", () => {
   const nu = [UNG_KLATRER, SPRINTER].flatMap((r) => [0, 1, 3].map((level) => buildTypePrognosisBands(profil(r, { level }))));

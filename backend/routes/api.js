@@ -2825,6 +2825,7 @@ router.post("/scouting/estimates", requireAuth, pageLimiter, async (req, res) =>
             teamId: req.team.id,
             scout,
             developmentXp: prognosisXp,
+            forPotential: true,
           });
           // #6853: én regel for hvilken rolle der vises (potentialDisplayBand.js).
           const band = displayPotentialBand(bands, rider.primary_type);
@@ -2832,7 +2833,7 @@ router.post("/scouting/estimates", requireAuth, pageLimiter, async (req, res) =>
             estimate.role = band.key;
             // #6853: klienten viser typeboksen ved tallet.
             estimate.bestRole = true;
-            estimate.now = band.now;
+            estimate.now = ratingFromAbilities(ab, band.key);
             // #3746: `ceil` er en ALIAS for prognose-båndet (samme tal som `prog`)
             // — kun for at holde ældre klient-kald kompatible. Kilden er ikke
             // længere et loft; se `prog` for det navn der matcher betydningen.
@@ -3155,6 +3156,7 @@ router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
       types = buildTypePrognosisBands({
         nowAbilities: ab, age, primaryType: rider.primary_type, secondaryType: rider.secondary_type,
         potentiale: rider.potentiale, level, riderId: rider.id, teamId: req.team.id, scout, developmentXp: prognosisXp,
+        forPotential: true,
       }).map((t) => ({
         ...t,
         // #3746: `ceilLo/ceilHi` er en ALIAS for prognose-båndet (kompatibilitet
@@ -19801,13 +19803,14 @@ router.get("/academy/me", requireAuth, async (req, res) => {
           teamId,
           scout: prognosisScout,
           developmentXp: prognosisXp,
+          forPotential: true,
         });
         const band = bands.find((b) => b.key === potRow.primary_type) ?? null;
         if (band && band.progLo != null) {
           // #3746: `ceil` er en ALIAS for prognose-båndet (samme tal som `prog`)
           // — kompatibilitet for ældre klient-kald. Kilden er ikke længere et loft.
           potentialBand = {
-            role: band.key, now: band.now,
+            role: band.key, now: ratingFromAbilities(candidateAb, band.key),
             ceil: { lo: band.progLo, hi: band.progHi },
             prog: { lo: band.progLo, hi: band.progHi },
           };

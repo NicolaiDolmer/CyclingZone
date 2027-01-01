@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { createClient } from '@supabase/supabase-js';
 import { createHealthRouter, probeHealthDatabase } from './healthRoutes.ts';
+import { GC_RATING_WITHOUT_DESCENDING } from './weights/gcRatingSwitch9006.ts';
 
 const fixedNow = () => new Date('2026-10-04T00:00:00Z');
 
@@ -25,7 +26,9 @@ test('DB outage cannot prevent Railway liveness and does not make a DB request',
   const base = await serve(t, async () => { calls++; return new Response(null, { status: 503 }); });
   const response = await fetch(`${base}/health`);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: 'ok', timestamp: fixedNow().toISOString() });
+  assert.deepEqual(await response.json(), {
+    status: 'ok', timestamp: fixedNow().toISOString(), gcRatingWithoutDescending: GC_RATING_WITHOUT_DESCENDING,
+  });
   assert.equal(calls, 0);
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });

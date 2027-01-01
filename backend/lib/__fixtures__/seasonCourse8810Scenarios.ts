@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 import { VISIBLE_ABILITIES } from "../abilityDerivation.js";
 import { validateDevelopmentXpParams } from "../developmentXp.ts";
 import type { DevelopmentXpParams } from "../developmentXp.ts";
-import { expectedCareer } from "../developmentXpExpectedTop.ts";
+import { expectedPotentialCareer } from "../developmentXpExpectedTop.ts";
 import { computeTrendPrognosis, priorPotentialFromEstimate } from "../prognosisTrend8604.js";
 
 // Kommatal afrundes før hashen, så Windows og Linux giver samme hash (som developmentXpOffScenarios.js).
@@ -67,7 +67,7 @@ export function computeOffDigests8810(course: { seasonProgress?: number; gradual
     const prognoses: unknown[] = [];
     for (const params of PARAM_SETS) for (const age of ages) for (const [primaryType, secondaryType] of TYPES) for (const level of LEVELS) {
       const rider = { id: `r-${primaryType}-${level}`, abilities: abilitiesAt(level), primaryType, secondaryType };
-      for (const potentiale of [1, 3.5, 6]) careers.push(expectedCareer({ ...rider, age, potentiale, ...course }, params));
+      for (const potentiale of [1, 3.5, 6]) careers.push(expectedPotentialCareer({ ...rider, age, potentiale, ...course }, params));
       for (const above of [0, 4, 9]) {
         potentials.push(priorPotentialFromEstimate({ ...rider, seasonAge: age, ...course }, level + above, params));
       }

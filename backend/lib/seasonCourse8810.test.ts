@@ -6,9 +6,10 @@ import { readFileSync } from "node:fs";
 
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
 import type { DevelopmentXpParams } from "./developmentXp.ts";
-import { STANDARD_CAREER, expectedCareer, expectedTopRating, lowestTopRating } from "./developmentXpExpectedTop.ts";
+import { STANDARD_CAREER, expectedCareer, expectedPotentialTopRating, lowestPotentialTopRating } from "./developmentXpExpectedTop.ts";
 import { computeTrendPrognosis, expectedSeasonDrops, priorPotentialFromEstimate } from "./prognosisTrend8604.js";
 import { xpAgingConfig } from "./riderProgression.js";
+import { forSwitch9006, ON_9006 } from "./__fixtures__/gcRatingOn9006.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { clearFlagStageCache } from "./featureStage.js";
 import { FULL_SEASON, isSeasonAgingGradual, loadSeasonCourse, seasonProgressOn } from "./seasonCourse8810.ts";
@@ -56,11 +57,11 @@ test("samme rytter dag for dag: potentialet flytter sig højst 1 point gennem s�
     // Rytteren træner præcis som standardkarrieren: evnerne ved sæsonens slut, jævnt fordelt på dagene.
     const end = expectedCareer({ ...base, abilities: start, age }, params, { ...STANDARD_CAREER, endAge: age })!.abilities as Abilities;
     const on = (i: number) => Object.fromEntries(Object.entries(start).map(([a, v]) => [a, v + (end[a] - v) * (i / 28)]));
-    const tops = seasonDays.map((today, i) => expectedTopRating({ ...base, abilities: on(i), age, seasonProgress: seasonProgressOn(START, today) }, params)!);
-    tops.push(expectedTopRating({ ...base, abilities: end, age: age + 1, seasonProgress: seasonProgressOn(NEXT_START, NEXT_START) }, params)!);
+    const tops = seasonDays.map((today, i) => expectedPotentialTopRating({ ...base, abilities: on(i), age, seasonProgress: seasonProgressOn(START, today) }, params)!);
+    tops.push(expectedPotentialTopRating({ ...base, abilities: end, age: age + 1, seasonProgress: seasonProgressOn(NEXT_START, NEXT_START) }, params)!);
     assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `alder ${age}: ${tops.join(" ")}`);
     // Den gamle regning lagde altid en hel sæson til: samme rytter steg og faldt igen.
-    const old = seasonDays.map((_, i) => expectedTopRating({ ...base, abilities: on(i), age }, params)!);
+    const old = seasonDays.map((_, i) => expectedPotentialTopRating({ ...base, abilities: on(i), age }, params)!);
     sawtooth.push(Math.max(...old) - Math.min(...old));
   }
   assert.ok(Math.max(...sawtooth) >= 2, `før: ${sawtooth}`);
@@ -69,12 +70,12 @@ test("samme rytter dag for dag: potentialet flytter sig højst 1 point gennem s�
 test("skønnets bund og prognosens omregning bruger samme forløb som skønnet", () => {
   for (const seasonProgress of [0, 0.5, 0.9]) {
     const rider = { ...base, abilities: flat(50), age: 22, seasonProgress, gradualAging: true };
-    const estimate = expectedTopRating(rider, params)!;
-    assert.ok(lowestTopRating(rider, params)! <= estimate);
+    const estimate = expectedPotentialTopRating(rider, params)!;
+    assert.ok(lowestPotentialTopRating(rider, params)! <= estimate);
     const potentiale = priorPotentialFromEstimate({
       id: rider.id, abilities: rider.abilities, seasonAge: 22, primaryType: "climber", secondaryType: "puncheur", seasonProgress, gradualAging: true,
     }, estimate, params)!;
-    assert.equal(expectedTopRating({ ...rider, potentiale }, params), estimate, `fremdrift ${seasonProgress}`);
+    assert.equal(expectedPotentialTopRating({ ...rider, potentiale }, params), estimate, `fremdrift ${seasonProgress}`);
   }
 });
 
@@ -129,11 +130,11 @@ test("potentialet falder ikke på forhånd, når faldet sker gennem sæsonen", (
 
 test("toppen midt i en sæson tælles med, når evnerne falder dag for dag", () => {
   const rider = { ...base, potentiale: 6, abilities: flat(42), age: 30, gradualAging: true };
-  const full = expectedTopRating(rider, params)!;
+  const full = expectedPotentialTopRating(rider, params)!;
   // Karrieren stoppet efter hver dato i det første år med fald må aldrig nå højere end toppen.
   const before = expectedCareer(rider, params, { ...STANDARD_CAREER, endAge: 30 })!.abilities as Abilities;
   for (const seasonProgress of [0, 0.25, 0.5, 0.75]) {
-    const later = expectedTopRating({ ...rider, abilities: before, age: 31, seasonProgress }, params)!;
+    const later = expectedPotentialTopRating({ ...rider, abilities: before, age: 31, seasonProgress }, params)!;
     assert.ok(full >= later - 1, `${full} mod ${later}`);
   }
   assert.equal(full, 62, "tallet i prøven er toppen undervejs, ikke ved sæsonens slut (61)");
@@ -149,6 +150,7 @@ const client = (flag: string | null, plan: object[] = []) => {
 };
 
 // Frossen golden (#7587): digest skrevet af merge-basens kode (sourceCommit i filen), aldrig af den nye.
+// #9006: er klassementskontakten tændt, er kun trendvisningen anderledes.
 const golden = JSON.parse(readFileSync(new URL("./__fixtures__/seasonCourse8810Golden.json", import.meta.url), "utf8"));
 
 test("golden: slukket giver topniveauet, omregningen af skønnet og prognosen præcis som merge-basen", async () => {
@@ -157,7 +159,10 @@ test("golden: slukket giver topniveauet, omregningen af skønnet og prognosen pr
     const course = await loadSeasonCourse(client(flag, plan), { number: 7, start_date: START }, new Date("2026-12-20T12:00:00Z"));
     assert.deepEqual(course, FULL_SEASON, `kontakten ${flag}`);
   }
-  assert.deepEqual(computeOffDigests8810(FULL_SEASON), golden.digests);
+  const expected = Object.fromEntries(Object.entries(golden.digests as Record<string, Record<string, string>>).map(([ages, digests]) => [
+    ages, { ...digests, computeTrendPrognosis: forSwitch9006(digests.computeTrendPrognosis, ON_9006.seasonCourseTrend[ages]) },
+  ]));
+  assert.deepEqual(computeOffDigests8810(FULL_SEASON), expected);
 });
 
 test("gradvis aldring gælder kun, når den er tændt og sæsonens fald er lagt i en plan", async () => {

@@ -22,10 +22,10 @@ const WRITE_CONCURRENCY = 25;
 // must stay the same rule (riderBestRole.test.js + riderRating.test.js).
 /**
  * @param {Record<string, unknown> | null | undefined} abilities
- * @param {{ primaryType?: string | null, secondaryType?: string | null }} [types]
+ * @param {{ primaryType?: string | null, secondaryType?: string | null, forGameplay?: boolean }} [types]
  * @returns {{ best_role: string | null, best_role_rating: number | null }}
  */
-export function bestRoleForAbilities(abilities, { primaryType = null, secondaryType = null } = {}) {
+export function bestRoleForAbilities(abilities, { primaryType = null, secondaryType = null, forGameplay = false } = {}) {
   /** @type {string | null} */
   let best_role = null;
   /** @type {number | null} */
@@ -33,7 +33,7 @@ export function bestRoleForAbilities(abilities, { primaryType = null, secondaryT
   /** @type {Array<string | null>} */
   const tied = [];
   for (const role of DISPLAY_RECIPE_KEYS) {
-    const rating = ratingForRole(abilities, role);
+    const rating = ratingForRole(abilities, role, { forGameplay });
     if (rating === null) continue;
     if (best_role_rating === null || rating > best_role_rating) {
       best_role = role;

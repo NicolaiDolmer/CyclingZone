@@ -45,7 +45,7 @@
 // balance-internals/ (8604-trend-prognose.md).
 
 import { buyPoints, xpAgeShare, xpPerDate } from "./developmentXp.ts";
-import { STANDARD_CAREER, expectedTopRating, lowestTopRating, standardCareerRotation, standardCareerShares } from "./developmentXpExpectedTop.ts";
+import { STANDARD_CAREER, expectedPotentialTopRating, lowestPotentialTopRating, standardCareerRotation, standardCareerShares } from "./developmentXpExpectedTop.ts";
 import {
   AGING_V2_CONFIG, AGING_V2_DECLINING_ABILITIES, agingBrake, agingV2BaseDrop, signatureFactor, xpAgingConfig,
 } from "./riderProgression.js";
@@ -54,6 +54,7 @@ import { abilityMeta } from "./abilityRegistry.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { RACE_DATES_WITH_SUNDAY_TRANSITION } from "./calendarStartDate.js";
 import { DISPLAY_RECIPE_KEYS, abilityValue, roleOutputRaw } from "./weights/displayRecipes.js";
+import { GC_RATING_WITHOUT_DESCENDING } from "./weights/gcRatingSwitch9006.ts";
 import { ageForSeason } from "./riderSeasonAge.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
@@ -62,7 +63,8 @@ import { PROGNOSIS_TREND_FLAG_KEY, isPrognosisTrendEnabled } from "./prognosisTr
 export { PROGNOSIS_TREND_FLAG_KEY, isPrognosisTrendEnabled };
 export const PROGNOSIS_TREND_TABLE = "rider_prognosis_trend";
 // Hæves ved enhver ændring af beregningen: hashen ændrer sig, og alle rækker skrives om.
-export const PROGNOSIS_TREND_VERSION = "9230-types-v3";
+// #9006: the switch changes the calculation, so each side has its own version.
+export const PROGNOSIS_TREND_VERSION = GC_RATING_WITHOUT_DESCENDING ? "9006-types-v4" : "9230-types-v3";
 
 // Vinduet for "de seneste dage" og hvor meget en dato i det vejer mod en ældre dato.
 export const TREND_RECENT_DAYS = 30;
@@ -187,9 +189,9 @@ export function trendPace(dates, { today, params }) {
 const paceTotal = (pace) => Object.values(pace ?? {}).reduce((s, v) => s + (isNum(v) ? v : 0), 0);
 
 /**
- * Ejer 28/11: startfarten (A) bygger på det SYNLIGE potentiale-skøn, aldrig det skjulte, så
- * prognosen ikke kan afsløre det. Skønnet er rytterens forventede top (samme sande tal som
- * potentialEstimateWriter: expectedTopRating). Her findes det potentiale på motorens skala,
+ * Ejer 28/11: startfarten (A) bygger på holdets gemte potentialeskøn uden visningens ratinggulv.
+ * Skønnet er rytterens forventede top målt på potentialets faste målestok.
+ * Her findes det talent på motorens skala,
  * der giver netop den top, ved halvering: toppen stiger med potentialet. Deterministisk.
  * null uden skøn eller uden evner: så bruges laveste potentiale (aldrig det skjulte).
  *   rider  { id, abilities, seasonAge, primaryType, secondaryType, seasonProgress, gradualAging },
@@ -205,9 +207,9 @@ export function priorPotentialFromEstimate(rider, estimate, params) {
     primaryType: rider.primaryType ?? null, secondaryType: rider.secondaryType ?? null,
     seasonProgress: rider.seasonProgress ?? 0, gradualAging: rider.gradualAging === true,
   };
-  const topAt = (potentiale) => expectedTopRating({ ...input, potentiale }, params);
-  // Samme bund som det viste skøn (potentialEstimateWriter.js).
-  const low = lowestTopRating(input, params);
+  const topAt = (potentiale) => expectedPotentialTopRating({ ...input, potentiale }, params);
+  // Samme bund som det gemte skøn (potentialEstimateWriter.js).
+  const low = lowestPotentialTopRating(input, params);
   if (low == null) return null;
   if (estimate <= low) return lo;
   if (estimate >= (topAt(hi) ?? -Infinity)) return hi;

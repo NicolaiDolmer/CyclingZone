@@ -7,7 +7,7 @@ import { POTENTIAL_ESTIMATE_PARAMS_KEY, POTENTIAL_ESTIMATES_TABLE } from "./pote
 import { runPotentialEstimateTeamChangeSweep, runPotentialEstimateTeamChangeTick } from "./potentialEstimateTeamChangeSweep.js";
 import { createFakeSupabase } from "./testUtils/fakeSupabase.js";
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
-import { expectedTopRating } from "./developmentXpExpectedTop.ts";
+import { expectedPotentialTopRating } from "./developmentXpExpectedTop.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { ageForSeason } from "./riderSeasonAge.js";
 
@@ -129,7 +129,7 @@ test("XP: holdskiftet skriver over forventet topniveau, også uden talent_ceilin
     scout_actions: [{ id: "a1", team_id: "t1", rider_id: "r1" }],
   });
   assert.equal((await run(sb)).written, 1);
-  const truth = expectedTopRating({
+  const truth = expectedPotentialTopRating({
     id: "r1", abilities, age: ageForSeason("2005-06-01", 1), potentiale: 4, primaryType: "climber", secondaryType: "puncheur",
   }, validateDevelopmentXpParams(xpRaw));
   assert.equal(estimates(sb)[0].ceiling_at_write, truth);

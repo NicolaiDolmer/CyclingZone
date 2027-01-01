@@ -19,12 +19,13 @@
 //   - topniveauet er den bedste rating, rytteren når undervejs. Den nuværende rating
 //     er med som udgangspunkt, så tallet aldrig ligger under den.
 // Samme fordeling som 10-sæsoners-kørslen (scripts/dev/tenSeasonSim6110.mjs), så
-// det, kørslens gates måler, er det, skønnet og prognosen viser.
+// begge visninger bruger samme udviklingsforløb. Potentialet og prognosen måler
+// toppen af det forløb med hver sin ratingopskrift.
 //
 // ═══ HVEM BRUGER DET ═════════════════════════════════════════════════════════
 // potentialEstimateWriter.js (det sande tal, når development_xp_model er tændt for
-// datoen) og riderPrognosis.js (samme kilde under XP). Kontakten er slukket, så
-// intet i spillet ændrer sig af denne fil. Tallet forlader aldrig serveren.
+// datoen), prognosisTrend8604.js (omregning af et skøn) og riderPrognosis.js
+// (top-evner til typebånd). Det sande potentialetal forlader aldrig serveren.
 //
 // Ren funktion: ingen DB, ingen Date, ingen Math.random. Alle balance-tal kommer
 // fra `params` (privat, hard rule 17) eller fra motorens egne konfigurationer.
@@ -42,7 +43,7 @@ import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { bestRoleForAbilities } from "./riderBestRoleCache.js";
 import { SEASON_RACE_DAY_TARGET } from "./calendarRaceDayTargets.js";
 import { TRAINING_RACE_DAY_CONFIG } from "./trainingRaceDayTick.js";
-import { abilityValue } from "./weights/displayRecipes.js";
+import { abilityValue, POTENTIAL_RATING_OPTIONS } from "./weights/displayRecipes.js";
 
 const MENTAL_ABILITIES: ReadonlySet<string> = new Set(
   (VISIBLE_ABILITIES as readonly string[]).filter((a) => abilityMeta(a)?.category === "mental"),
@@ -151,24 +152,36 @@ export interface ExpectedCareer {
   atAge: number;
 }
 
-function ratingOf(abilities: Record<string, number>, primaryType: string | null, secondaryType: string | null): number | null {
-  const { best_role_rating: rating } = bestRoleForAbilities(abilities, { primaryType, secondaryType });
-  return isNum(rating) ? rating : null;
-}
-
 /**
- * Rytterens standardkarriere under XP-modellen. null når evnerne, alderen eller
+ * Rytterens standardkarriere under XP-modellen, målt med visningens rating.
+ * null når evnerne, alderen eller
  * ratingen mangler: så findes der intet sandt tal, og kalderen springer rytteren over.
  * Deterministisk: samme input giver altid samme svar.
  */
 export function expectedCareer(
   rider: ExpectedTopRider, params: DevelopmentXpParams, career: Readonly<StandardCareer> = STANDARD_CAREER,
 ): ExpectedCareer | null {
+  return simulateExpectedCareer(rider, params, career, {});
+}
+
+/** Samme karriere målt med potentialets faste målestok, også når vist rating ændres. */
+export function expectedPotentialCareer(
+  rider: ExpectedTopRider, params: DevelopmentXpParams, career: Readonly<StandardCareer> = STANDARD_CAREER,
+): ExpectedCareer | null {
+  return simulateExpectedCareer(rider, params, career, POTENTIAL_RATING_OPTIONS);
+}
+
+function simulateExpectedCareer(
+  rider: ExpectedTopRider, params: DevelopmentXpParams, career: Readonly<StandardCareer>,
+  ratingOptions: { forGameplay?: boolean },
+): ExpectedCareer | null {
   if (!rider || !rider.abilities) return null;
   if (!isNum(rider.age)) return null;
   const age = Math.round(rider.age);
   const primaryType = rider.primaryType ?? null;
   const secondaryType = rider.secondaryType ?? null;
+  const ratingOf = (abilities: Record<string, number>) =>
+    bestRoleForAbilities(abilities, { primaryType, secondaryType, ...ratingOptions }).best_role_rating;
 
   // Fælles normalisering (displayRecipes.abilityValue): SQL NULL forbliver en manglende
   // evne, aldrig et opdigtet nul. Er ingen brugbare evner tilbage, findes intet skøn.
@@ -178,7 +191,7 @@ export function expectedCareer(
     if (value !== null) state[ability] = value;
   }
   if (Object.keys(state).length === 0) return null;
-  const ratingNow = ratingOf(state, primaryType, secondaryType);
+  const ratingNow = ratingOf(state);
   if (ratingNow == null) return null;
 
   // G3a: den roterende plan i typens evner, én fordeling pr. plan, skiftet dato for dato
@@ -200,7 +213,7 @@ export function expectedCareer(
     state, newAge - 1, agingCfg ? { load: career.declineLoad, cfg: agingCfg } : { load: career.declineLoad },
   ).next as Record<string, number>;
   const notePeak = (a: number) => {
-    const rating = ratingOf(state, primaryType, secondaryType);
+    const rating = ratingOf(state);
     if (rating == null || rating <= top) return;
     top = rating;
     topAbilities = { ...state };
@@ -242,10 +255,10 @@ export function expectedCareer(
 }
 
 /** Det sande tal bag skønnet under XP: forventet topniveau i ratingskala, eller null. */
-export function expectedTopRating(
+export function expectedPotentialTopRating(
   rider: ExpectedTopRider, params: DevelopmentXpParams, career: Readonly<StandardCareer> = STANDARD_CAREER,
 ): number | null {
-  return expectedCareer(rider, params, career)?.rating ?? null;
+  return expectedPotentialCareer(rider, params, career)?.rating ?? null;
 }
 
 /**
@@ -253,6 +266,6 @@ export function expectedTopRating(
  * evner, alder og type, som alle kan se, så den røber intet om rytterens talent. Toppen stiger
  * med potentialet, så det sande tal ligger aldrig under den.
  */
-export function lowestTopRating(rider: Omit<ExpectedTopRider, "potentiale">, params: DevelopmentXpParams): number | null {
-  return expectedTopRating({ ...rider, potentiale: params.potentialXp[0].at }, params);
+export function lowestPotentialTopRating(rider: Omit<ExpectedTopRider, "potentiale">, params: DevelopmentXpParams): number | null {
+  return expectedPotentialTopRating({ ...rider, potentiale: params.potentialXp[0].at }, params);
 }

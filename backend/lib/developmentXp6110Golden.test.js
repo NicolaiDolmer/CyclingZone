@@ -3,6 +3,7 @@
 // merge-base-koden (alle tal afrundet til 12 betydende cifre, saa Windows og Linux
 // giver samme fingeraftryk; en aendring paa en milliardtedel fanges stadig). Fixturen er genereret af en separat checkout af basen (SHA i
 // fixturen) og maa ALDRIG genereres igen med den nye kode for at faa testen groen.
+// #9006: er klassementskontakten tændt, gælder en anden type-hash (kun GC er anderledes).
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -13,6 +14,7 @@ import { prognoseAbilities, prognoseAbilityBands, PROGNOSIS_ENVELOPES } from "./
 import { buildTypePrognosisBands } from "./scoutingReport.js";
 import { rosterPrognosis } from "./academyIntake2View.ts";
 import { tickAftryk, prognoseAftryk, rosterAftryk } from "./developmentXp6110Golden.mjs";
+import { forSwitch9006, ON_9006 } from "./__fixtures__/gcRatingOn9006.ts";
 
 const FROSSEN = JSON.parse(readFileSync(new URL("./developmentXp6110Golden.fixture.json", import.meta.url), "utf8"));
 
@@ -23,7 +25,7 @@ test("#6110 golden: dags-tick'et uden XP er identisk med merge-base (12 betydend
 test("#6110 golden: prognosen uden XP (evne, baand, type) er identisk med merge-base (12 betydende cifre)", () => {
   assert.deepEqual(
     prognoseAftryk({ prognoseAbilities, prognoseAbilityBands, PROGNOSIS_ENVELOPES, buildTypePrognosisBands }),
-    FROSSEN.prognose,
+    { ...FROSSEN.prognose, typer: forSwitch9006(FROSSEN.prognose.typer, ON_9006.developmentXpTypes) },
   );
 });
 

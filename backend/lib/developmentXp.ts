@@ -358,15 +358,14 @@ export function xpPriceForNextPoint(level: number, params: DevelopmentXpParams):
 }
 
 /**
- * Rytterens rating for sin bedste ryttertype: den højeste rolle-rating af evnerne, samme
- * tal som bedste-rolle-reglen (riderBestRoleCache.bestRoleForAbilities; typerne afgør kun
- * navnet ved lighed, aldrig tallet). null når ingen rolle kan regnes.
+ * Højeste rolle-rating til XP's afstandsfaktor. #9006 bevarer det hidtidige
+ * XP-grundlag for GC. null når ingen rolle kan regnes.
  */
 export function xpBestTypeRating(abilities: Record<string, unknown> | null | undefined): number | null {
   if (!abilities) return null;
   let best: number | null = null;
   for (const role of DISPLAY_RECIPE_KEYS as readonly string[]) {
-    const rating = ratingForRole(abilities, role);
+    const rating = ratingForRole(abilities, role, { forGameplay: true });
     if (isNum(rating) && (best === null || rating > best)) best = rating;
   }
   return best;

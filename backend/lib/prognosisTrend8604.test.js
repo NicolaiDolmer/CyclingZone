@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
-import { STANDARD_CAREER } from "./developmentXpExpectedTop.ts";
+import { STANDARD_CAREER, expectedCareer, expectedPotentialTopRating, lowestPotentialTopRating } from "./developmentXpExpectedTop.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { AGING_V2_CONFIG, xpAgingConfig } from "./riderProgression.js";
 import { clearFlagStageCache } from "./featureStage.js";
@@ -17,6 +17,7 @@ import {
 } from "./prognosisTrend8604.js";
 import { buildEstimatesFromViews, buildScoutingReportFromView } from "./potentialEstimateRead.js";
 import { DISPLAY_RECIPE_KEYS, roleOutputRaw } from "./weights/displayRecipes.js";
+import { forSwitch9006 } from "./__fixtures__/gcRatingOn9006.ts";
 import { auditPrognoses, publishTeam, runPrognosisTrendBatch, summarizeTeam, supabaseTrendIo, supabaseTrendStateStore } from "./prognosisTrendSweep.js";
 import { GOLDEN_STAGES, GOLDEN_TEAM, goldenDigests, goldenSupabase, goldenSurfaces, goldenTables } from "./prognosisTrend8604.golden.mjs";
 
@@ -376,6 +377,12 @@ test("overgangen: en række fra den gamle beregning viser det store tal, men ing
   const { report } = await reportFor({ value: 81, model_version: "8604-trend-v1" });
   assert.equal(report.prognosisView.value, 81);
   assert.equal(report.types, undefined);
+  const types = Object.fromEntries(DISPLAY_RECIPE_KEYS.map((type) => [type, type === "gc" ? 81 : 75]));
+  // #9006: types written with the switch the other way are never shown.
+  const otherSide = await reportFor({ value: 81, types, model_version: forSwitch9006("9006-types-v4", "9230-types-v3") });
+  assert.equal(otherSide.report.prognosisView.value, 81);
+  assert.equal(otherSide.report.types, undefined);
+  assert.equal(PROGNOSIS_TREND_VERSION, forSwitch9006("9230-types-v3", "9006-types-v4"));
   const early = await reportFor({ value: 81, model_version: "8604-trend-v1" }, { missingColumn: true });
   assert.equal(early.report.prognosisView.value, 81, "kolonnen mangler i minutterne før databaseændringen");
   assert.equal(early.report.types, undefined);
@@ -840,6 +847,17 @@ test("halveringen rammer midten af skønnets spænd, ikke den nedre kant (Fable 
   const pLow = priorPotentialFromEstimate(rider, 69, params);
   const pHigh = priorPotentialFromEstimate(rider, 71, params);
   assert.ok(pLow < p && p < pHigh, `${pLow} < ${p} < ${pHigh}`);
+});
+
+test("#9006: et gemt skøn udledes til startfart på potentialets målestok", () => {
+  const abilities = flat(15, { climbing: 50, time_trial: 50, recovery: 50, endurance: 50, tempo: 50, durability: 50 });
+  const rider = { id: "gc-prior", abilities, age: 22, primaryType: "gc" };
+  const minTalent = params.potentialXp[0].at;
+  const estimate = expectedCareer({ ...rider, potentiale: minTalent }, params).rating;
+  assert.equal(estimate > lowestPotentialTopRating(rider, params), forSwitch9006(false, true), "kun tændt dækker ratingen et højere tal ved samme talent");
+  const inferred = priorPotentialFromEstimate({ ...rider, seasonAge: rider.age }, estimate, params);
+  assert.equal(inferred > minTalent, forSwitch9006(false, true), "den tændte rating ville ellers fejlagtigt give minimumsfart");
+  assert.equal(expectedPotentialTopRating({ ...rider, potentiale: inferred }, params), estimate);
 });
 
 test("batchen: slukket kontakt læser intet ud over kontakten", async () => {

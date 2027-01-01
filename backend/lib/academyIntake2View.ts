@@ -112,6 +112,7 @@ export function rosterPrognosis({ rider, abilities, potRow, daysOnTeam, speed, s
     secondaryType: potRow.secondary_type,
     potentiale: potRow.potentiale,
     level: stage.level,
+    forPotential: true,
     riderId: rider.id,
     teamId,
     // scoutingReport.js er utypet JS: parametertypen er udledt af dens default

@@ -28,7 +28,7 @@ import {
   DEVELOPMENT_XP_FLAG_KEY, DEVELOPMENT_XP_PARAMS_KEY,
   isDevelopmentXpEnabled, readDevelopmentXpFromDate, readDevelopmentXpParams,
 } from "./developmentXpFlag.ts";
-import { expectedTopRating, lowestTopRating } from "./developmentXpExpectedTop.ts";
+import { expectedPotentialTopRating, lowestPotentialTopRating } from "./developmentXpExpectedTop.ts";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { ageForSeason } from "./riderSeasonAge.js";
 import { FULL_SEASON, loadSeasonCourse } from "./seasonCourse8810.ts";
@@ -340,9 +340,9 @@ export async function loadExpectedTops(supabase, riderIds, developmentXp, { cach
       secondaryType: rider.secondary_type,
       ...course,
     };
-    const top = expectedTopRating({ ...input, potentiale: rider.potentiale }, developmentXp);
+    const top = expectedPotentialTopRating({ ...input, potentiale: rider.potentiale }, developmentXp);
     // planEstimateWrite kræver 1-99; en rating på 0 er ikke et tal at skønne over.
-    truth.set(rider.id, top != null && top >= 1 ? { top, lowest: lowestTopRating(input, developmentXp) } : none);
+    truth.set(rider.id, top != null && top >= 1 ? { top, lowest: lowestPotentialTopRating(input, developmentXp) } : none);
   }
   return truth;
 }
@@ -489,7 +489,7 @@ export async function raiseEstimatesToLowest({ supabase, developmentXp, seasonNu
     const abilities = new Map(abilityRows.map((row) => [row.rider_id, row]));
     for (const rider of riders) {
       if (rider.is_retired === true) continue;
-      const lowest = lowestTopRating({
+      const lowest = lowestPotentialTopRating({
         id: rider.id, abilities: abilities.get(rider.id) ?? null, age: ageForSeason(rider.birthdate, seasonNumber),
         primaryType: rider.primary_type, secondaryType: rider.secondary_type, ...course,
       }, developmentXp);

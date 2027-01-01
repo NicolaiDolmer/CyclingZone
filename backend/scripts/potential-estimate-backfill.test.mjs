@@ -11,7 +11,7 @@ import { POTENTIAL_ESTIMATE_PARAMS_KEY, POTENTIAL_ESTIMATES_TABLE } from "../lib
 import { runSundayPotentialEstimateSweep } from "../lib/sundayPotentialEstimateSweep.js";
 import { createFakeSupabase } from "../lib/testUtils/fakeSupabase.js";
 import { validateDevelopmentXpParams } from "../lib/developmentXp.ts";
-import { expectedTopRating } from "../lib/developmentXpExpectedTop.ts";
+import { expectedPotentialTopRating } from "../lib/developmentXpExpectedTop.ts";
 import { VISIBLE_ABILITIES } from "../lib/abilityDerivation.js";
 import { ageForSeason } from "../lib/riderSeasonAge.js";
 import { publicEstimateView } from "../lib/potentialEstimate.js";
@@ -83,7 +83,7 @@ const client = ({ writes = "on", xp = "on", fromDate = "2026-11-08", params = PA
 const estimates = (sb) => sb.state[POTENTIAL_ESTIMATES_TABLE];
 const quiet = { error: () => {}, warn: () => {}, log: () => {} };
 const backfill = (sb, opts = {}) => runPotentialEstimateBackfill({ supabase: sb, now: NOW, log: quiet, ...opts });
-const truth = () => expectedTopRating({
+const truth = () => expectedPotentialTopRating({
   id: "r1", abilities: ABILITIES, age: ageForSeason("2005-06-01", 1), potentiale: 4, primaryType: "climber", secondaryType: "puncheur",
 }, validateDevelopmentXpParams(XP_RAW));
 

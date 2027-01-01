@@ -1,3 +1,5 @@
+import { GC_RATING_WITHOUT_DESCENDING } from "./gcRatingSwitch9006.ts";
+
 // displayRecipes — bestemmer RATING-TALLET SPILLEREN SER (#3665, spec §D3/§3).
 //
 // ═══ DEFINERET HER, TAGET I BRUG I #3666 ═══
@@ -67,6 +69,19 @@
 // Forward-guard mod at det sker igen: `ratingGolden.5321.json` fryser ratingen
 // pr. rolle på et fast fixture-sæt. Ændrer nogen opskriften eller regnestykket,
 // bliver testen rød — synlige ratings må aldrig flytte sig ubemærket.
+// #9006: the GC calculation from before the switch. XP, rider generation and the potential
+// scale always use it, and so does the shown rating while the switch is off.
+const GAMEPLAY_GC_WEIGHTS = Object.freeze({
+  climbing: 3, time_trial: 3, recovery: 2, endurance: 2, tempo: 2, durability: 1, descending: 1,
+});
+
+// #9006 (ejer 31/12): descending er ude. Klassementsrytteren har ingen særlig plads til
+// nedkørsel i sin udvikling, så den trak tallet ned, og mange stod som bjerg- eller
+// enkeltstartsryttere. Evnen og løbsmotoren er uændret.
+const GC_WEIGHTS_WITHOUT_DESCENDING = Object.freeze({
+  climbing: 3, time_trial: 3, recovery: 2, endurance: 2, tempo: 2, durability: 1,
+});
+
 export const DISPLAY_RECIPES = Object.freeze([
   { key: "sprinter", weights: Object.freeze({ sprint: 4, acceleration: 3, positioning: 2, flat: 2, durability: 1 }) },
   { key: "tt", weights: Object.freeze({ time_trial: 5, tempo: 2, endurance: 1, durability: 1, positioning: 1 }) },
@@ -81,10 +96,12 @@ export const DISPLAY_RECIPES = Object.freeze([
   { key: "brostensrytter", weights: Object.freeze({ cobblestone: 5, flat: 2, durability: 2, positioning: 1, punch: 1, endurance: 1 }) },
   { key: "rouleur", weights: Object.freeze({ flat: 4, endurance: 2, tempo: 2, durability: 1, positioning: 1, recovery: 1, sprint: 1 }) },
   { key: "baroudeur", weights: Object.freeze({ aggression: 4, endurance: 2, descending: 1, recovery: 1, punch: 1, flat: 1, tactics: 1 }) },
-  { key: "gc", weights: Object.freeze({ climbing: 3, time_trial: 3, recovery: 2, endurance: 2, tempo: 2, durability: 1, descending: 1 }) },
+  { key: "gc", weights: GC_RATING_WITHOUT_DESCENDING ? GC_WEIGHTS_WITHOUT_DESCENDING : GAMEPLAY_GC_WEIGHTS },
 ]);
 
 export const DISPLAY_RECIPE_KEYS = Object.freeze(DISPLAY_RECIPES.map((t) => t.key));
+
+export const POTENTIAL_RATING_OPTIONS = Object.freeze({ forGameplay: true });
 
 // Registry-evner der BEVIDST står uden for enhver visnings-opskrift, fordi de
 // endnu ikke har værdier på alle ryttere (#5321, ejer-go 17/9 kl. 19:35).
@@ -143,12 +160,14 @@ export function abilityValue(raw) {
  * fremtidig rettelse. `ratingForRole` er den afrundede, klampede visnings-form
  * af præcis det samme tal. Forward-guard: `valuationRatingParity.test.js`.
  */
-export function roleOutputRaw(abilities, roleKey) {
-  const recipe = DISPLAY_RECIPES.find((r) => r.key === roleKey);
-  if (!recipe) return null;
+export function roleOutputRaw(abilities, roleKey, { forGameplay = false } = {}) {
+  const weights = forGameplay && roleKey === "gc"
+    ? GAMEPLAY_GC_WEIGHTS
+    : DISPLAY_RECIPES.find((r) => r.key === roleKey)?.weights;
+  if (!weights) return null;
   let sum = 0;
   let wsum = 0;
-  for (const [ability, weight] of Object.entries(recipe.weights)) {
+  for (const [ability, weight] of Object.entries(weights)) {
     const v = abilityValue(abilities?.[ability]);
     if (v === null) continue;
     sum += v * weight;
@@ -162,8 +181,8 @@ export function roleOutputRaw(abilities, roleKey) {
  * Rating for ét sæt evner som én rolle. Vægtet snit, afrundet, klampet [0,99].
  * Ukendt rolle eller ingen brugbare evner → null (kalderen bestemmer visningen).
  */
-export function ratingForRole(abilities, roleKey) {
-  const raw = roleOutputRaw(abilities, roleKey);
+export function ratingForRole(abilities, roleKey, options = {}) {
+  const raw = roleOutputRaw(abilities, roleKey, options);
   if (raw === null) return null;
   return Math.max(0, Math.min(99, Math.round(raw)));
 }

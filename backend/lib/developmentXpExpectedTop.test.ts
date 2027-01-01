@@ -5,10 +5,11 @@ import assert from "node:assert/strict";
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
 import type { DevelopmentXpParams } from "./developmentXp.ts";
 import {
-  STANDARD_CAREER, expectedCareer, expectedTopRating, lowestTopRating, standardCareerShares,
+  STANDARD_CAREER, expectedCareer, expectedPotentialTopRating, lowestPotentialTopRating, standardCareerShares,
 } from "./developmentXpExpectedTop.ts";
 import type { ExpectedTopRider } from "./developmentXpExpectedTop.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
+import { forSwitch9006 } from "./__fixtures__/gcRatingOn9006.ts";
 import { bestRoleForAbilities } from "./riderBestRoleCache.js";
 
 const params = validateDevelopmentXpParams({
@@ -28,11 +29,19 @@ const rider = (patch: Partial<ExpectedTopRider> = {}): ExpectedTopRider => ({
   id: "r1", abilities: flat(50), age: 21, potentiale: 4, primaryType: "climber", secondaryType: "puncheur", ...patch,
 });
 const ratingNow = (r: ExpectedTopRider) => bestRoleForAbilities(r.abilities, {
-  primaryType: r.primaryType, secondaryType: r.secondaryType,
+  primaryType: r.primaryType, secondaryType: r.secondaryType, forGameplay: true,
 }).best_role_rating as number;
 
 test("params er gyldige (forudsætning for resten)", () => {
   assert.ok(params);
+});
+
+test("#9006: sandt potentiale og minimumstop bruger samme gamle målestok, og prognosen viser ny GC-rating, når kontakten er tændt", () => {
+  const abilities = { ...flat(40), climbing: 80, time_trial: 80, recovery: 80, endurance: 80, tempo: 80, durability: 80 };
+  const gc = rider({ age: 40, primaryType: "gc", secondaryType: null, abilities });
+  assert.equal(expectedPotentialTopRating(gc, params), 77);
+  assert.equal(lowestPotentialTopRating(gc, params), 77);
+  assert.equal(expectedCareer(gc, params)?.rating, forSwitch9006(77, 80));
 });
 
 test("standardkarrieren følger kalenderen og pensionsvinduet, ingen egne tal", () => {
@@ -59,7 +68,7 @@ test("aldrig under nuværende rating", () => {
     rider({ primaryType: "sprinter", secondaryType: null, potentiale: 6, age: 18 }),
   ];
   for (const r of cases) {
-    const top = expectedTopRating(r, params);
+    const top = expectedPotentialTopRating(r, params);
     assert.ok(top != null);
     assert.ok(top >= ratingNow(r), `top ${top} under nu ${ratingNow(r)} for ${JSON.stringify({ age: r.age, pot: r.potentiale })}`);
   }
@@ -93,7 +102,7 @@ test("monotont i potentiale: højere potentiale giver aldrig et lavere topniveau
   for (const r of base) {
     let previous = -Infinity;
     for (const potentiale of potentials) {
-      const top = expectedTopRating({ ...r, potentiale }, params) as number;
+      const top = expectedPotentialTopRating({ ...r, potentiale }, params) as number;
       assert.ok(top >= previous, `pot ${potentiale}: ${top} < ${previous} (alder ${r.age})`);
       previous = top;
     }
@@ -102,7 +111,7 @@ test("monotont i potentiale: højere potentiale giver aldrig et lavere topniveau
 
 test("potentialet skiller ryttere ad: toppen ligger over bunden", () => {
   const r = rider({ age: 18, abilities: flat(35) });
-  assert.ok((expectedTopRating({ ...r, potentiale: 6 }, params) as number) > (expectedTopRating({ ...r, potentiale: 1 }, params) as number));
+  assert.ok((expectedPotentialTopRating({ ...r, potentiale: 6 }, params) as number) > (expectedPotentialTopRating({ ...r, potentiale: 1 }, params) as number));
 });
 
 test("deterministisk: samme input giver samme svar, og input muteres ikke", () => {
@@ -123,9 +132,9 @@ test("evnerne ved toppen giver præcis topniveauet (én kilde for skøn og progn
 });
 
 test("manglende evner, alder eller rating giver intet sandt tal", () => {
-  assert.equal(expectedTopRating(rider({ abilities: null }), params), null);
-  assert.equal(expectedTopRating(rider({ age: null }), params), null);
-  assert.equal(expectedTopRating(rider({ abilities: {} }), params), null);
+  assert.equal(expectedPotentialTopRating(rider({ abilities: null }), params), null);
+  assert.equal(expectedPotentialTopRating(rider({ age: null }), params), null);
+  assert.equal(expectedPotentialTopRating(rider({ abilities: {} }), params), null);
 });
 
 // Codex-fund (PR #8044): SQL NULL er en manglende evne, aldrig et opdigtet nul.
@@ -134,10 +143,10 @@ const nullAll = () => Object.fromEntries((VISIBLE_ABILITIES as readonly string[]
 test("NULL-evner: lutter NULL giver intet sandt tal", () => {
   const r = rider({ abilities: nullAll() as unknown as Record<string, number> });
   assert.equal(expectedCareer(r, params), null);
-  assert.equal(expectedTopRating(r, params), null);
+  assert.equal(expectedPotentialTopRating(r, params), null);
   // Også tomme strenge og ikke-tal er manglende, som i displayRecipes.abilityValue.
   const junk = Object.fromEntries((VISIBLE_ABILITIES as readonly string[]).map((a, i) => [a, i % 2 ? "" : "x"]));
-  assert.equal(expectedTopRating(rider({ abilities: junk as unknown as Record<string, number> }), params), null);
+  assert.equal(expectedPotentialTopRating(rider({ abilities: junk as unknown as Record<string, number> }), params), null);
 });
 
 test("NULL-evner: delvist NULL regner kun på de rigtige evner", () => {
@@ -173,7 +182,7 @@ test("samme sande tal som 10-sæsoners-kørslen måler sine gates på", async ()
     const primary = types[i % types.length];
     const secondary = types[(i + 3) % types.length];
     assert.equal(
-      expectedTopRating({ ...input, primaryType: primary, secondaryType: secondary }, params),
+      expectedPotentialTopRating({ ...input, primaryType: primary, secondaryType: secondary }, params),
       simTop({ ...input, primary_type: primary, secondary_type: secondary }, params, { datesPerSeason: STANDARD_CAREER.datesPerSeason }),
       `rytter ${i}`,
     );
@@ -182,16 +191,16 @@ test("samme sande tal som 10-sæsoners-kørslen måler sine gates på", async ()
 
 test("ukendt potentiale giver aldrig mere end bundens potentiale", () => {
   const r = rider({ age: 19, abilities: flat(40) });
-  assert.equal(expectedTopRating({ ...r, potentiale: null }, params), expectedTopRating({ ...r, potentiale: 1 }, params));
+  assert.equal(expectedPotentialTopRating({ ...r, potentiale: null }, params), expectedPotentialTopRating({ ...r, potentiale: 1 }, params));
 });
 
 test("den lavest mulige top: aldrig over toppen for noget potentiale, og uafhængig af det skjulte (#9230)", () => {
   for (const age of [17, 21, 28, 34]) {
-    const low = lowestTopRating(rider({ age }), params) as number;
+    const low = lowestPotentialTopRating(rider({ age }), params) as number;
     assert.ok(low >= ratingNow(rider({ age })));
     for (const potentiale of [1, 2.5, 4, 6]) {
-      assert.ok((expectedTopRating(rider({ age, potentiale }), params) as number) >= low);
-      assert.equal(lowestTopRating(rider({ age, potentiale }), params), low);
+      assert.ok((expectedPotentialTopRating(rider({ age, potentiale }), params) as number) >= low);
+      assert.equal(lowestPotentialTopRating(rider({ age, potentiale }), params), low);
     }
   }
 });

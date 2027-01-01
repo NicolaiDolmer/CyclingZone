@@ -17,6 +17,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ratingFromAbilities } from "./scoutingReport.js";
+import { xpBestTypeRating } from "./developmentXp.ts";
+import { forSwitch9006, goldenRating9006 } from "./__fixtures__/gcRatingOn9006.ts";
 import { DISPLAY_RECIPE_KEYS, PENDING_DISPLAY_ABILITIES, abilityValue } from "./weights/displayRecipes.js";
 import { ratingForRole as frontendRatingForRole } from "../../frontend/src/lib/generated/displayRecipes.js";
 
@@ -28,6 +30,15 @@ const BASE = Object.freeze({
   climbing: 40, time_trial: 45, flat: 62, tempo: 50, sprint: 70, acceleration: 66,
   punch: 38, endurance: 48, recovery: 43, durability: 55, descending: 36,
   cobblestone: 41, positioning: 58, aggression: 34, tactics: 30,
+});
+
+test("#9006: descending always counts in XP's GC input, and in the displayed GC rating only while the switch is off", () => {
+  const low = { ...BASE, climbing: 80, time_trial: 80, recovery: 80, endurance: 80, tempo: 80, durability: 80, descending: 10, positioning: 0 };
+  const high = { ...low, descending: 80 };
+  assert.equal(ratingFromAbilities(low, "gc"), forSwitch9006(75, 80));
+  assert.equal(ratingFromAbilities(high, "gc"), 80);
+  assert.equal(xpBestTypeRating(low), 75);
+  assert.equal(xpBestTypeRating(high), 80);
 });
 
 // ── abilityValue: selve rodårsagen ───────────────────────────────────────────
@@ -83,8 +94,8 @@ test("#5321 golden: backendens rating pr. rolle er uændret for hele fixture-sæ
   for (const rider of GOLDEN.riders) {
     for (const role of GOLDEN.roles) {
       const faktisk = ratingFromAbilities(rider.abilities, role);
-      if (faktisk !== rider.ratings[role]) {
-        afvigelser.push(`${rider.id}/${role}: frosset ${rider.ratings[role]} → nu ${faktisk}`);
+      if (faktisk !== goldenRating9006(rider, role)) {
+        afvigelser.push(`${rider.id}/${role}: frosset ${goldenRating9006(rider, role)} → nu ${faktisk}`);
       }
     }
   }

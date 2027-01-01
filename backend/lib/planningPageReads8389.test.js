@@ -5,6 +5,7 @@ import { startPagePostgres } from "./__fixtures__/pageReads8389Pg.js";
 import { startFakePostgrest } from "./__fixtures__/pageReads8389Server.js";
 import { buildWorld, DIVISION, OLD_SEASON, SEASON, TEAM, USER } from "./__fixtures__/pageReads8389World.js";
 import { MAX_CONCURRENT_READS } from "./pageReads8389.js";
+import { forSwitch9006, ON_9006 } from "./__fixtures__/gcRatingOn9006.ts";
 
 const NOW = new Date("2026-12-15T13:10:00+01:00");
 const SEASON_PATH = "/races/selection/season";
@@ -62,12 +63,13 @@ async function view(path, { query = {}, fail = null, team = world.team } = {}) {
 }
 
 // Baseline: hele det serialiserede svar fra ffddf6b358 på samme PGlite-fixture.
+// #9006: er klassementskontakten tændt, har GC-rytteren på boardet en anden rating.
 for (const [path, query, baseline, budget, expectedDigest] of [
   [SEASON_PATH, {}, [14, 18], [10, 17], "be00790b726e31f7efe4a7b31bb96ecef1443572f5f00cce0510666e8af1693a"],
   [DAY_PATH, {}, [72, 98], [37, 80], "6beabec99c7dbf7319c791e263c9cf94b486899d71d88a4a6c51d4e5f3239bef"],
-  [PEAK_PATH, {}, [36, 49], [29, 42], "412916eb21cc821b0710c8b0669937208532623d3ce7669438b4e8cee10f333a"],
+  [PEAK_PATH, {}, [36, 49], [29, 42], forSwitch9006("412916eb21cc821b0710c8b0669937208532623d3ce7669438b4e8cee10f333a", ON_9006.peakBoard)],
   [SEASON_PATH, { season_number: "5" }, [10, 13], [8, 13], "75af4214580fbca7a8dfd8bd6cccd45d2c1b1d50e5fe4fe1852ae027c4055cf1"],
-  [PEAK_PATH, { season_number: "5" }, [34, 45], [29, 40], "9d2aedb2ad59a61eb4bf08e085dc89baff2ff0ee674e5f20c171189466b12b7d"],
+  [PEAK_PATH, { season_number: "5" }, [34, 45], [29, 40], forSwitch9006("9d2aedb2ad59a61eb4bf08e085dc89baff2ff0ee674e5f20c171189466b12b7d", ON_9006.peakBoardSeason5)],
 ]) {
   test(`${path} ${query.season_number ?? "active"}: full response and read budget`, async (t) => {
     const { code, body, chain, peak, log } = await view(path, { query });

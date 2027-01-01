@@ -106,7 +106,7 @@ import {
 import { abilityMeta } from "../../lib/abilityRegistry.js";
 import {
   abilityXpForTick, buyPoints, developmentXpAbilityDelta, validateDevelopmentXpParams, xpPerDate, xpPriceForNextPoint,
-  xpSessionShare, xpTypeShare, xpDistanceFactor, xpWearOf,
+  xpBestTypeRating, xpSessionShare, xpTypeShare, xpDistanceFactor, xpWearOf,
 } from "../../lib/developmentXp.ts";
 
 // G3a (spec 2026-11-20 §3, #8520): motoren har ingen grænse pr. evne pr. dato længere. Kørslens
@@ -1458,11 +1458,11 @@ export function expectedTopRating({ id, abilities, potentiale, age, primary_type
     rotatingProgram(primary_type, secondary_type, i), { primaryType: primary_type, secondaryType: secondary_type, xp }));
   let state = { ...abilities };
   const bars = {};
-  let top = bestRating(state) ?? 0;
+  let top = xpBestTypeRating(state) ?? 0;
   for (let a = age; a <= endAge; a++) {
     const rates = riderXpRates({ potentiale, age: a }, xp);
     for (let d = 0; d < datesPerSeason; d++) {
-      const factor = xpDistanceFactor({ ceiling, rating: xp.distance ? bestRating(state) : null, wear: xpWearOf({ wear }) }, xp);
+      const factor = xpDistanceFactor({ ceiling, rating: xp.distance ? xpBestTypeRating(state) : null, wear: xpWearOf({ wear }) }, xp);
       if (!(factor > 0)) continue;
       const shares = rotation[d % rotationLength];
       for (const ability of Object.keys(shares)) {
@@ -1474,7 +1474,7 @@ export function expectedTopRating({ id, abilities, potentiale, age, primary_type
         state[ability] = out.level;
       }
     }
-    top = Math.max(top, bestRating(state) ?? 0);
+    top = Math.max(top, xpBestTypeRating(state) ?? 0);
     const agingCfg = xpAgingConfig(xp); // #6110 F6: samme aldring som motoren under XP
     const dev = developRiderSeasonV2({ id, primary_type, potentiale, age: a + 1 }, state, a, agingCfg ? { load: { raceDays, hardDays: 0 }, cfg: agingCfg } : { load: { raceDays, hardDays: 0 } });
     state = { ...state, ...dev.next };

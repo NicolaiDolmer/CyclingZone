@@ -17,7 +17,7 @@
 //      Ændrer nogen opskriften eller regnestykket, bliver denne test rød.
 //
 // Paritetsdelen importerer backendens `displayRecipes.js` direkte. Den fil har
-// NUL imports (samme mønster som auctionValueUpdateWindow.parity.test.js), så
+// kun sin egen kontaktfil som import (#9006, samme mønster som auctionValueUpdateWindow.parity.test.js), så
 // den trækker ikke backend-afhængigheder ind i frontendens CI-job.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -30,6 +30,7 @@ import {
   PENDING_DISPLAY_ABILITIES,
   ratingForRole as backendRatingForRole,
 } from "../../../backend/lib/weights/displayRecipes.js";
+import { goldenRating9006 } from "../../../backend/lib/__fixtures__/gcRatingOn9006.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GOLDEN = JSON.parse(readFileSync(join(HERE, "__fixtures__", "ratingGolden.5321.json"), "utf8"));
@@ -115,8 +116,8 @@ test("#5321 golden: ratingen pr. rolle er uændret for hele fixture-sættet", ()
   for (const rider of GOLDEN.riders) {
     for (const role of GOLDEN.roles) {
       const faktisk = ratingForRole(rider.abilities, role);
-      if (faktisk !== rider.ratings[role]) {
-        afvigelser.push(`${rider.id}/${role}: frosset ${rider.ratings[role]} → nu ${faktisk}`);
+      if (faktisk !== goldenRating9006(rider, role)) {
+        afvigelser.push(`${rider.id}/${role}: frosset ${goldenRating9006(rider, role)} → nu ${faktisk}`);
       }
     }
   }
