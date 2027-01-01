@@ -2072,7 +2072,8 @@ function chasePower6912(state: EngineState, ctx: SegmentHookContext, fieldRiderI
   const works = (id: string) => state.riders[id]?.status === "racing" && !savesHimself6912(ctx.entrants[id]);
   const engineOf = (id: string) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), fieldEngine = collectiveAbility(fieldRiderIds, ctx.entrants, CHASE_ENGINE_KEYS);
   return {
-    canPull: (id) => works(id) && !CHASE_EXEMPT_ROLES.has(ctx.entrants[id]?.role) && !spared?.has(id),
+    // Koerer han alt ud for sig selv, arbejder han ikke for holdet: han er ikke en af dem forrest, hverken i dag eller i morgen.
+    canPull: (id) => works(id) && helperCostMultiplier(ctx.entrants[id]?.effort) > 0 && !CHASE_EXEMPT_ROLES.has(ctx.entrants[id]?.role) && !spared?.has(id),
     engineOf, fieldEngine,
     breakForceOf: (group) => breakForce(group.rider_ids.filter(works).map(engineOf), fieldEngine, t),
   };
@@ -2517,6 +2518,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       if (ctx.s5ProfilesV1 === true && gcContext?.status === "one_day") {
         maxGapSeconds *= S5_ONE_DAY_LET_GO_MAX_GAP_SCALE_BY_PROFILE[ctx.route.profile_type] ?? 1;
       }
+      if (ctx.oneDayLeash6912 !== undefined) maxGapSeconds *= ctx.oneDayLeash6912; // #6912 (slukket): ejer 31/12, lateCatch6912.ts
       // #5578 (KUN official_times_v2, udbrudsmaal 6): et farligt udbrud vokser aldrig
       // forbi det mindste forspring de bremsende hold tolererer. #5578 robust: ogsaa
       // troejens tolerance lofter (alle reagerende hold, ikke kun de farlige).

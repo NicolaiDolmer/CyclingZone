@@ -11,6 +11,7 @@ import type { ProfileType, RaceGroup, RouteV2, StageInput } from "../types.ts";
 import { LATE_CATCH_6912_TUNING } from "../tuning.ts";
 import { compareIds } from "../../../compareIds.ts";
 import { finalClimbStartIndex } from "./mountainSelection.ts";
+import { isS5ProfilesV3OrLater } from "../../../raceEngineRulesRevision.ts";
 
 export type LateCatchTuning = {
   profiles: readonly ProfileType[];
@@ -41,10 +42,19 @@ export type LateCatchTuning = {
   /** Kraft mod kraft (ejer 28/12): et udbrud paa `forceSize` jaevne ryttere har kraften 1. */
   forceSize: number; forceSizeExp: number; forceTeamMax: number; forceBounds: readonly [number, number];
   startByKeyWeek?: Record<string, number>; // i korte etapeloeb
+  /**
+   * Ejer 31/12, kun store etapeloeb: der er klatret meget foer finalestigningen, og feltet giver udbruddet mere plads; er der
+   * klatret lidt, giver det mindre. `full` km x procent er fuldt ud, og `mid` af det aendrer intet.
+   */
+  climbBeforeByKey?: Record<string, { seconds: number; mid: number; full: number }>;
+  /** Ejer 31/12, endagsloeb for senior i bjergene: er der intet at klatre foer den sidste stigning, er snoren `share` af i dag; fra `full` km x procent er den som i dag. */
+  oneDayLeash?: OneDayLeash6912;
   nearlyCaughtSeconds: number; // "naesten hentet": saa taet foran jagten skal holdets egen rytter vaere, foer dets Jag gaelder igen
   maxClosePerKm: number; // saa mange sekunder pr. km kan en gruppe hoejst hente paa de forreste, uanset hvem der jager
   dangerFloor: number; // farligt udbrud: aldrig over snoren, men heller ikke hentet under dette
 };
+
+export type OneDayLeash6912 = { share: number; full: number };
 
 /** Etapens tal for jagten: motorens egne, eller proevens. Null naar kontakten er slukket. */
 export function lateCatchOf(input: Pick<StageInput, "late_catch_6912">): LateCatchTuning | null {
@@ -58,6 +68,21 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 const round2 = (n: number) => Math.round(n * 100) / 100;
 type Route = Pick<RouteV2, "distance_km" | "segments" | "profile_type" | "finale_type">;
 const pick = (t: LateCatchTuning, r: Route) => t.startByKey?.[`${r.profile_type}:${r.finale_type}`] ?? t.startByKey?.[r.profile_type] ?? t.startSeconds;
+
+/** Klatring i km x procent paa et stykke af ruten. */
+const climbing = (segments: RouteV2["segments"]) => segments.reduce((sum, s) => sum + (s.kind === "climb" ? (s.to_km - s.from_km) * Math.max(0, s.avg_gradient) : 0), 0);
+
+/** Hvor meget af snoren udbruddet faar i et endagsloeb: mindre, naar der er lidt at klatre foer den sidste stigning. */
+export function oneDayLeashShare6912(route: Pick<RouteV2, "segments">, leash: OneDayLeash6912): number {
+  return leash.share + (1 - leash.share) * clamp(climbing(route.segments.slice(0, Math.max(0, finalClimbStartIndex(route.segments)))) / leash.full, 0, 1);
+}
+
+/** Hook-kontekstens felt: kun s5_profiles_v3 med kontakten, endagsloeb i bjergene, aldrig ungdom. Tomt objekt = uaendret. */
+export function oneDayLeash6912For(input: Pick<StageInput, "rules_revision" | "route" | "gc_context" | "squad" | "late_catch_6912">): { oneDayLeash6912?: number } {
+  const leash = lateCatchOf(input)?.oneDayLeash;
+  const applies = isS5ProfilesV3OrLater(input.rules_revision) && input.gc_context?.status === "one_day" && (input.squad ?? "senior") === "senior" && (input.route.profile_type === "mountain" || input.route.profile_type === "high_mountain");
+  return leash && applies ? { oneDayLeash6912: oneDayLeashShare6912(input.route, leash) } : {};
+}
 
 /** Kan en rytter i udbruddet snart true loebet? Saa jages der tidligere. */
 const isDanger = (tolerated: number | null, r: Route, t: LateCatchTuning): boolean => tolerated !== null && tolerated < Math.min(pick(t, r), t.dangerSeconds ?? Infinity);
@@ -83,8 +108,11 @@ export function lateCatchTarget(route: Route, km: number, tolerated: number | nu
   if (km > from + 1e-6) return null;
   const foot = finalClimbStartIndex(route.segments);
   let loss = 0;
-  const climbing = (from: number, to: number) => route.segments.slice(from, to).reduce((sum, s) => sum + (s.kind === "climb" ? (s.to_km - s.from_km) * Math.max(0, s.avg_gradient) : 0), 0);
-  if (foot >= 0 && /mountain/.test(route.profile_type)) loss = climbing(foot, route.segments.length) * t.climbLoss * (1 + (t.freshLoss ?? 0) * clamp(1 - climbing(0, foot) / (t.freshClimbing ?? 100), 0, 1));
+  if (foot >= 0 && /mountain/.test(route.profile_type)) {
+    const before = climbing(route.segments.slice(0, foot)), even = t.climbBeforeByKey?.[`${route.profile_type}:${route.finale_type}`];
+    loss = climbing(route.segments.slice(foot)) * t.climbLoss * (1 + (t.freshLoss ?? 0) * clamp(1 - before / (t.freshClimbing ?? 100), 0, 1));
+    if (even) loss += even.seconds * (clamp(before / even.full, 0, 1) - even.mid);
+  }
   const free = Math.min(t.capSeconds, pick(t, route) + loss + (from - km) * t.secondsPerKm);
   return tolerated === null ? free : Math.min(free, Math.max(t.dangerFloor, tolerated + climbAhead(route, km, t)));
 }
@@ -176,7 +204,8 @@ export function floorCap(input: { pull: number; floorKm: number; profile: Profil
 
 /** Korte etapeloeb har deres egne maal for forspringet, naar jagten begynder. */
 export function lateCatchForRace(t: LateCatchTuning, stages: number | undefined): LateCatchTuning {
-  return t.startByKeyWeek && (stages ?? Infinity) < GRAND_TOUR_STAGES ? { ...t, startByKey: { ...t.startByKey, ...t.startByKeyWeek } } : t;
+  if ((stages ?? Infinity) >= GRAND_TOUR_STAGES || !(t.startByKeyWeek || t.climbBeforeByKey)) return t;
+  return { ...t, startByKey: { ...t.startByKey, ...t.startByKeyWeek }, climbBeforeByKey: undefined };
 }
 
 /**
