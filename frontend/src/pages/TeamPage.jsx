@@ -1251,6 +1251,9 @@ export function TeamPage() {
   const [selectedRider, setSelectedRider] = useState(null);
   const [loading, setLoading] = useState(true);
   const [teamUnknown, setTeamUnknown] = useState(false);
+  const squadShownRef = useRef(false);
+  const mountedRef = useRef(false);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   // #9074: motoren vælges samtidig med at data hentes (højst 800 ms, ellers den
   // gamle tabel), så Trup aldrig skifter tabel, efter rytterne står på skærmen.
   // #9329: computeren følger tabellens egen kontakt (table_team_9329). Telefonen beholder
@@ -1389,11 +1392,12 @@ export function TeamPage() {
     const user = session?.user;
     // #1792: udløbet/ugyldig session → user=null. Er login væk, går siden til login. Kan holdet bare
     // ikke læses lige nu, siger siden det i stedet for at vise en tom trup.
-    if (!user) await leaveIfSessionLost();
+    // En trup, der allerede vises, bliver stående.
+    const failed = () => { if (!squadShownRef.current) setTeamUnknown(true); setLoading(false); };
+    if (!user) await leaveIfSessionLost(() => mountedRef.current);
     const answer = user && await readViewerTeam(user.id, { join: opts?.first === true })
       .then((found) => ({ found }), (error) => { console.error("TeamPage team read failed", error); return null; });
-    // En stille genindlæsning beholder det, siden allerede viser.
-    if (!answer) { if (opts?.silent !== true) setTeamUnknown(true); setLoading(false); return; }
+    if (!answer) { failed(); return; }
     setTeamUnknown(false);
     const myTeam = answer.found;
     if (!myTeam) { setLoading(false); return; }
@@ -1430,6 +1434,8 @@ export function TeamPage() {
         .order("market_value", { ascending: false }),
     ]);
 
+    if (ridersRes.error) { console.error("TeamPage riders read failed", ridersRes.error); failed(); return; }
+
     // #1529: evnerne kommer som joinet rider_derived_abilities-embed; flattenAbilities
     // løfter rider.climbing osv. op på rytter-objektet så render/sort virker uændret.
     // #1531: flattenCondition løfter rider_condition.injured_until op til skade-badget.
@@ -1453,6 +1459,7 @@ export function TeamPage() {
     clearTimeout(capTimer);
     setLeadingSeats(leadingSeatsNow);
     setRiders([...currentRiders, ...incomingRiders]);
+    squadShownRef.current = true;
     setLoading(false);
   }, [loadOwnAuctions, loadOwnTransferListings]);
 

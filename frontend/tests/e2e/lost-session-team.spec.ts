@@ -106,6 +106,32 @@ test("/finance says so when only its own read of the team fails, and works again
   await expect(page.getByRole("tablist").first()).toBeVisible();
 });
 
+test("/team says so when the riders cannot be read, instead of an empty squad", async ({ page }) => {
+  await login(page);
+  let down = true;
+  await page.route("**/rest/v1/riders**", (route) => (down && /team_id=eq\./.test(route.request().url()) ? json(route, { message: "nede" }, 500) : route.fallback()));
+  await goTo(page, "/team");
+  const alert = page.getByRole("alert").filter({ hasText: PAGES[1].message });
+  await expect(alert).toBeVisible();
+  await expect(page.getByText("Din trup er tom")).toHaveCount(0);
+  down = false;
+  await alert.getByRole("button", { name: "Prøv igen" }).click();
+  await expect(page.getByRole("tablist").first()).toBeVisible();
+  await expect(alert).toHaveCount(0);
+});
+
+test("/finance keeps the rest of the page when the loans cannot be read, and shows no debt of 0", async ({ page }) => {
+  await login(page);
+  await page.route("**/api/finance/loans**", (route) => json(route, { error: "nede" }, 500));
+  await goTo(page, "/finance");
+  const debt = page.locator('[data-tour="finance-debt-ceiling"]');
+  await expect(debt).toContainText("–");
+  await expect(debt).not.toContainText("CZ$");
+  await expect(page.getByText(PAGES[0].message)).toBeVisible();
+  await expect(page.getByText("Ingen aktive lån")).toHaveCount(0);
+  await expect(page.getByRole("tablist").first()).toBeVisible();
+});
+
 for (const { path, message } of PAGES) test(`a login that cannot be renewed right now does not sign the player out, and ${path} shows no empty numbers`, async ({ page }) => {
   await login(page);
   let tries = 0;

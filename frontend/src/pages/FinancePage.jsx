@@ -217,6 +217,9 @@ export default function FinancePage() {
   // #1350: terminal error-state for initial load — uden den kunne en rejected
   // request efterlade en permanent spinner. Settle altid loading i finally.
   const [loadError, setLoadError] = useState(false);
+  const financesShownRef = useRef(false);
+  const mountedRef = useRef(false);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   const [msg, setMsg] = useState({ text: "", type: "" });
 
   // Optag lån
@@ -272,9 +275,13 @@ export default function FinancePage() {
     const { data: { user } } = await supabase.auth.getUser();
     // #1792: udløbet/ugyldig session → user=null. Er login væk, går siden til login; kan det bare
     // ikke fornyes lige nu, siger siden det i stedet for at vise 0 CZ$.
-    if (!user) { await leaveIfSessionLost(); throw new Error("no session"); }
+    // Tal, der allerede vises, bliver stående.
+    if (!user) await leaveIfSessionLost(() => mountedRef.current);
+    if (!user && financesShownRef.current) return;
+    if (!user) throw new Error("no session");
     const { data: teamData, error: teamError } = await supabase.from("teams")
       .select("id, name, balance, division").eq("user_id", user.id).maybeSingle();
+    if (teamError && financesShownRef.current) return;
     if (teamError) throw teamError;
     if (!teamData) { return; }
     setTeam(teamData);
@@ -364,6 +371,7 @@ export default function FinancePage() {
         rows: prizes.rows || [],
       });
     }
+    financesShownRef.current = true;
     } catch (e) {
       // #1350: rejected request (netværk/auth) — vis retry-bar fejl i stedet for
       // at lade spinneren hænge for evigt.
@@ -664,7 +672,7 @@ export default function FinancePage() {
             <Card data-tour="finance-debt-ceiling" className="p-5">
               <p className="text-cz-3 text-xs uppercase tracking-wider mb-1">{t("debt.label")}</p>
               <p className={`font-mono font-bold text-2xl ${(loanData?.total_debt || 0) > 0 ? "text-cz-danger" : "text-cz-3"}`}>
-                {formatNumber(loanData?.total_debt || 0)} CZ$
+                {loanData ? `${formatNumber(loanData.total_debt || 0)} CZ$` : "–"}
               </p>
               {loanData?.debt_ceiling && (
                 <p className="text-cz-3 text-xs mt-1">
@@ -704,7 +712,7 @@ export default function FinancePage() {
           {/* #986: én-linjes lån-resumé — fuld lån-administration på Lån-fanen */}
           <Card className="p-4 mb-4 flex items-center justify-between gap-3">
             <p className="text-cz-2 text-sm">
-              {activeLoans.length === 0
+              {!loanData ? t("loadError.message") : activeLoans.length === 0
                 ? t("loanSummary.none")
                 : `${t("loanSummary.active", { count: activeLoans.length })} · ${t("loanSummary.owed", { value: formatNumber(loanData?.total_debt || 0) })}`}
             </p>
@@ -795,7 +803,7 @@ export default function FinancePage() {
           <Card className="p-5 mb-4">
             <h2 className="text-cz-1 font-semibold text-sm mb-4">{t("loans.active.title")}</h2>
             {activeLoans.length === 0 ? (
-              <p className="text-cz-3 text-sm">{t("loans.active.empty")}</p>
+              <p className="text-cz-3 text-sm">{t(loanData ? "loans.active.empty" : "loadError.message")}</p>
             ) : (
               <div className="flex flex-col gap-3">
                 {activeLoans.map(loan => {
