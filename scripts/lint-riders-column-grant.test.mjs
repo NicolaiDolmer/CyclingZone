@@ -171,6 +171,43 @@ GRANT SELECT (id, granted_col) ON public.riders TO anon, authenticated;
   assert.equal(findings[0].column, 'ungranted_col');
 });
 
+// --- tables read by logged-in users only -----------------------------------
+
+const LOGGED_IN_ONLY = { file: 'close.sql', source: 'REVOKE SELECT ON public.teams FROM PUBLIC, anon;' };
+const after = (source) => scanCorpus([LOGGED_IN_ONLY, { file: 'later.sql', source }]);
+
+test('a new column on a logged-in-only table needs no grant', () => {
+  const { findings, gatedTables, reopened } = after('ALTER TABLE public.teams ADD COLUMN foo text;');
+  assert.deepEqual([findings, [...gatedTables], reopened], [[], [], []]);
+});
+
+test('a logged-in-only table cannot be opened for guests again', () => {
+  for (const sql of [
+    'GRANT SELECT (foo) ON public.teams TO anon, authenticated;',
+    'GRANT SELECT\n  (foo, bar)\n  ON public.teams\n  TO anon;',
+    'GRANT SELECT ON teams TO PUBLIC;',
+    'GRANT ALL ON TABLE public.races, public.teams TO anon;',
+    'GRANT INSERT, SELECT ON "public"."teams" TO "anon";',
+    "DO $$ BEGIN EXECUTE 'GRANT SELECT ON public.teams TO anon'; END $$;",
+  ]) assert.deepEqual(after(sql).reopened, [{ file: 'later.sql', line: 1, table: 'teams' }], sql);
+});
+
+test('other roles, other tables and earlier grants are left alone', () => {
+  for (const sql of [
+    'GRANT SELECT (foo) ON public.teams TO authenticated;',
+    'GRANT SELECT ON public.teams TO service_role;',
+    'GRANT SELECT ON public.races TO anon;',
+    'GRANT INSERT ON public.teams TO anon;',
+  ]) assert.deepEqual(after(sql).reopened, [], sql);
+  const earlier = scanCorpus([{ file: 'a.sql', source: 'GRANT SELECT (id) ON public.teams TO anon;' }, LOGGED_IN_ONLY]);
+  assert.deepEqual(earlier.reopened, []);
+});
+
+test('a table closed for logged-in users too is still gated by column', () => {
+  const { findings } = scanCorpus([LOGGED_IN_ONLY, { file: 'b.sql', source: 'REVOKE SELECT ON public.teams FROM authenticated;' }, { file: 'c.sql', source: 'ALTER TABLE public.teams ADD COLUMN foo text;' }]);
+  assert.equal(findings.length, 1);
+});
+
 // --- unit-level helper coverage -------------------------------------------
 
 test('findTableRevokes ignores REVOKE that does not mention anon/authenticated', () => {

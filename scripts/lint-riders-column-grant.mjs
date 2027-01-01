@@ -37,6 +37,11 @@
 // SELECT from some other table to adopt the same fail-closed pattern, this
 // guard starts covering it with zero code changes.
 //
+// LOGGED-IN-ONLY TABLES: when the REVOKE names anon but not authenticated
+// (teams, 2027-01-01), authenticated keeps its table-level grant, so a new column
+// needs no grant. There the guard checks the opposite: no later migration may grant
+// SELECT on the table, or on any of its columns, to anon or PUBLIC.
+//
 // SCOPE BOUNDARY (documented, not a gap to "fix"): this guard only catches
 // the "new column on an ALREADY-gated table" class — the exact #2238/#1309
 // bug shape. It does NOT try to detect "a brand-new client-read table
@@ -161,10 +166,11 @@ function unquote(id) {
  * (NOT the column-scoped `REVOKE SELECT (col) ON ...` form — that revokes a
  * single already-granted column, e.g. #2098's ability_caps revoke, and does
  * not change the table's gated status). Only counts when the FROM clause
- * mentions anon or authenticated.
+ * mentions anon or authenticated. `loggedInOnly`: anon is revoked, and
+ * authenticated is not mentioned.
  *
  * @param {string} text
- * @returns {string[]} lowercased table names newly gated by this text
+ * @returns {Array<{table: string, loggedInOnly: boolean}>}
  */
 export function findTableRevokes(text) {
   const found = [];
@@ -176,10 +182,26 @@ export function findTableRevokes(text) {
   while ((m = re.exec(text)) !== null) {
     const roles = m[2].toLowerCase();
     if (roles.includes('anon') || roles.includes('authenticated')) {
-      found.push(unquote(m[1]).toLowerCase());
+      found.push({ table: unquote(m[1]).toLowerCase(), loggedInOnly: !roles.includes('authenticated') });
     }
   }
   return found;
+}
+
+/**
+ * Tables where this text lets anon or PUBLIC read: table-wide or column grants.
+ *
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function findGuestGrants(text) {
+  const re = new RegExp(
+    `GRANT\\s+([^;]*?)\\s*\\bON\\s+(?:TABLE\\s+)?([^;]*?)\\s+TO\\s+([^;]*)`,
+    'gi'
+  );
+  return [...text.matchAll(re)]
+    .filter(([, rights, , roles]) => /\b(select|all)\b/i.test(rights) && /\b(anon|public)\b/i.test(roles))
+    .flatMap(([, , tables]) => tables.split(',').map((name) => unquote(name.trim().replace(/^"?public"?\./i, '')).toLowerCase()));
 }
 
 /**
@@ -323,10 +345,12 @@ function hasOptOut(sourceLines, line) {
 
 /**
  * @param {Array<{file: string, source: string}>} sources - in intended scan order
- * @returns {{findings: Array<{file:string,line:number,table:string,column:string}>, gatedTables: Set<string>}}
+ * @returns {{findings: Array<{file:string,line:number,table:string,column:string}>, gatedTables: Set<string>, loggedInOnly: Set<string>, reopened: Array<{file:string,line:number,table:string}>}}
  */
 export function scanCorpus(sources) {
   const gatedTables = new Set();
+  const loggedInOnly = new Set();
+  const reopened = [];
   const findings = [];
 
   for (const { file, source } of sources) {
@@ -336,7 +360,12 @@ export function scanCorpus(sources) {
 
     // Pass 1: table-wide REVOKEs gate tables (same-file self-gating allowed).
     for (const stmt of statements) {
-      for (const table of findTableRevokes(stmt.text)) gatedTables.add(table);
+      for (const revoke of findTableRevokes(stmt.text)) {
+        (revoke.loggedInOnly ? loggedInOnly : gatedTables).add(revoke.table);
+      }
+      for (const table of findGuestGrants(stmt.text)) {
+        if (loggedInOnly.has(table) && !hasOptOut(sourceLines, stmt.line)) reopened.push({ file: base, line: stmt.line, table });
+      }
     }
 
     if (WHITELIST_FILES[base]) continue; // historical, already reconciled — see WHITELIST_FILES
@@ -365,7 +394,7 @@ export function scanCorpus(sources) {
     }
   }
 
-  return { findings, gatedTables };
+  return { findings, gatedTables, loggedInOnly, reopened };
 }
 
 // ---------------------------------------------------------------------------
@@ -420,7 +449,14 @@ function main() {
     }
   }
 
-  const { findings, gatedTables } = scanCorpus(sources);
+  const { findings, gatedTables, loggedInOnly, reopened } = scanCorpus(sources);
+
+  for (const { file, line, table } of reopened) {
+    process.stderr.write(
+      `${file}:${line}: ${table} is read by logged-in users only, but this statement grants SELECT to anon or PUBLIC. ` +
+        'Remove that role; authenticated already reads every column.\n'
+    );
+  }
 
   for (const fnd of findings) {
     process.stderr.write(
@@ -453,10 +489,12 @@ Refs #2241 #2238 #1309.
 `);
     process.exit(1);
   }
+  if (reopened.length > 0) process.exit(1);
 
   process.stdout.write(
     `✅ Riders column-grant guard: ${sources.length} migration(s) scanned, ` +
-      `${gatedTables.size} gated table(s) tracked (${[...gatedTables].sort().join(', ') || 'none'}), no ungranted new columns.\n`
+      `${gatedTables.size} gated table(s) tracked (${[...gatedTables].sort().join(', ') || 'none'}), no ungranted new columns. ` +
+      `Logged-in only: ${[...loggedInOnly].sort().join(', ') || 'none'}.\n`
   );
 }
 
