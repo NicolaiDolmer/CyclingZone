@@ -56,6 +56,13 @@ export interface TableEngine {
   rowsShown: MutableRefObject<boolean>;
 }
 
+/** Når rækker (tabellen eller en sides gamle liste) står på skærmen, skifter motoren først ved næste indlæsning. */
+export function useRowsShownLock(engine: Pick<TableEngine, "rowsShown">, shown: boolean): void {
+  useLayoutEffect(() => {
+    if (shown) engine.rowsShown.current = true; // eslint-disable-line react-hooks/immutability -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
+  }, [shown, engine.rowsShown]);
+}
+
 export function useTanstackTableEngine(enabled = true): TableEngine {
   // null = ikke valgt endnu. Husket "tændt" vælges først, når modulet er hentet.
   const [engine, setEngine] = useState<boolean | null>(() => {
@@ -231,9 +238,7 @@ export function EngineDataTable({
 } & AnyProps) {
   const hasRows = Array.isArray(props.rows) && props.rows.length > 0;
   // Låsen sættes i samme commit, som rækkerne tegnes i (før browseren maler).
-  useLayoutEffect(() => {
-    if (hasRows) engine.rowsShown.current = true; // eslint-disable-line react-hooks/immutability -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
-  }, [hasRows, engine.rowsShown]);
+  useRowsShownLock(engine, hasRows);
   const Standard = engine.standard ? LoadedStandardDataTable : null;
   if (Standard) return <Standard {...props} {...standardProps} />;
   const Tanstack = engine.on ? LoadedTanstackDataTable : null;
