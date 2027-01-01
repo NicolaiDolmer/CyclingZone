@@ -50,8 +50,13 @@ test("a login that is gone sends the player to login at the next page", async ({
   await login(page);
   await loseSession(page);
   await goTo(page, "/finance");
-  await expect(page).toHaveURL(/\/login\?next=%2Ffinance$/);
+  // Et kald fra forsiden kan opdage det først; så peger next på forsiden.
+  await expect(page).toHaveURL(/\/login\?next=%2F(finance|dashboard)$/);
   await expect(page.getByText("Din session er udløbet")).toBeVisible();
+  // Spilleren har en konto: login, ikke "Opret din managerkonto".
+  await expect(page.getByRole("button", { name: "Log ind", exact: true })).toBeVisible();
+  await expect(page.locator("#auth-team-name")).toHaveCount(0);
+  await expect(page.getByText("Opret en gratis manager for at fortsætte")).toHaveCount(0);
 });
 
 test("a login that cannot be renewed right now does not sign the player out", async ({ page }) => {

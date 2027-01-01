@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Login",
+      "area": "interface",
+      "en": {
+        "title": "Straight back in when your login has expired",
+        "body": "If your login has expired, you now get the login form right away, and you return to the page you came from. Before, the page could ask you to create a new account or a new team."
+      },
+      "da": {
+        "title": "Hurtigt ind igen, når dit login er udløbet",
+        "body": "Er dit login udløbet, får du nu login-formularen med det samme, og bagefter kommer du tilbage til den side, du var på. Før kunne siden bede dig om at oprette en ny konto eller et nyt hold."
+      },
+      "refs": [8940]
+    }
+  ]
+}

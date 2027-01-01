@@ -90,12 +90,13 @@ export default function LoginPage() {
   // #672: landing kan deep-linke til signup-mode via ?mode=signup (Opret bruger-CTA).
   const [searchParams] = useSearchParams();
   // #2042: cold deep-link-trafik ankommer med ?next= → default til signup-mode
-  // (de har sjældent en konto endnu), så CTA'en matcher intentionen.
+  // (de har sjældent en konto endnu), så CTA'en matcher intentionen. Er en session
+  // udløbet, har spilleren en konto og skal logge ind.
   const nextPath = safeNextPath(searchParams.get("next"));
   const [mode, setMode] = useState(() => {
     const requested = searchParams.get("mode");
     if (requested === "signup" || requested === "forgot" || requested === "login") return requested;
-    return nextPath ? "signup" : "login";
+    return nextPath && !sessionExpired ? "signup" : "login";
   });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -539,7 +540,7 @@ export default function LoginPage() {
             </Link>
           </h1>
           <p className="mt-4 text-sm text-cz-2">{subtitle}</p>
-          {nextPath && (
+          {nextPath && !sessionExpired && (
             <div className="mt-5 rounded-cz border border-cz-border bg-cz-subtle px-4 py-3 text-left">
               <p className="text-sm font-semibold text-cz-1">{t("auth:context.title")}</p>
               <p className="mt-1 text-xs text-cz-2">{t("auth:context.body")}</p>
