@@ -11,6 +11,8 @@ import {
   colouredSegments, elevationAt, gradePct, gradeBand, profileScale, sectorKindsOf,
   type Climb, type ElevationSeries, type GradeBand, type StageProfile,
 } from "./stagePageV2Model.ts";
+import ClimbLabel from "../ClimbLabel.tsx";
+import { climbLabelOrder, climbLabelVariants, finishClimbIndex, isFinishClimb, placeClimbLabels, sprintMarkBoxes, type ClimbLabelSpot, type LabelBox } from "../climbLabels.ts";
 
 export function bandFill(band: GradeBand): { fill: string; opacity: number } {
   if (band === "flat") return { fill: "var(--text-3)", opacity: 0.3 };
@@ -66,6 +68,8 @@ export interface ProfileGeometry {
   top: number;
   bottom: number;
   narrow: boolean;
+  /** Hoejdetallenes felter i venstre side; en etiket maa ikke staa oven i dem. */
+  axis: LabelBox[];
 }
 
 export default function StageProfileV2({ profile, series, climbs, selectedClimb, onSelectClimb, band = false, bandTall = false, progressKm = null, overlay, climbText = true }: StageProfileV2Props) {
@@ -76,6 +80,8 @@ export default function StageProfileV2({ profile, series, climbs, selectedClimb,
   const D = Number(profile.distance_km) || series.kms[series.kms.length - 1];
   const narrow = width > 0 && width < 640;
   const short = band && (narrow || !bandTall);
+  // Maal paa toppen: stigningens eget maerke baerer hoejden, saa maal-teksten udelades.
+  const summitFinish = climbs.length > 0 && isFinishClimb(Number(climbs[climbs.length - 1].crest_km), D);
   const H = short ? (narrow ? 130 : 170) : (narrow ? 220 : 320);
   const TOP = short ? 34 : (narrow ? 48 : 78);
   const BOT = 30;
@@ -109,8 +115,6 @@ export default function StageProfileV2({ profile, series, climbs, selectedClimb,
     .filter((s) => Number.isFinite(Number(s?.start_km)) && Number(s?.length_km) > 0);
   const patternId = `sec-${useId().replace(/:/g, "")}`;
   const finishH = Math.round(series.hs[series.hs.length - 1]);
-  // Maal paa toppen: stigningens eget maerke bærer hoejden, saa maal-teksten udelades.
-  const summitFinish = climbs.length > 0 && D - Number(climbs[climbs.length - 1].crest_km) < 1;
 
   function onPointer(e: ReactPointerEvent<SVGSVGElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -133,37 +137,31 @@ export default function StageProfileV2({ profile, series, climbs, selectedClimb,
   }
 
   const kmFmt = (v: number) => formatNumber(Math.round(v * 10) / 10, { maximumFractionDigits: 1 });
-  // Stigningsnavne maa ikke overlappe hinanden eller andre stigningers/spurtens
-  // maerker. Haardeste kategori placeres foerst (HC/1 foer 2 foer 3); hver tekst
-  // proever sin normale side, saa den anden; passer ingen, vises kun maerket.
-  // Bredde anslaas til ca. 7 px pr. tegn (navn, 12 px) og 6,2 px (tal, 11 px).
-  const catRank = (c: Climb) => { const k = categoryLabel(c.category); return k === "HC" ? 0 : Number(k) || 9; };
-  const climbTextSide: Array<"left" | "right" | null> = climbs.map(() => null);
-  {
-    const markers = [
-      ...climbs.map((c) => X(Number(c.crest_km))),
-      ...sprints.map((s) => X(Number(s.km))),
-    ];
-    const placed: Array<[number, number]> = [];
-    const order = climbs.map((_, i) => i).sort((a, b) => catRank(climbs[a]) - catRank(climbs[b]) || a - b);
-    for (const i of order) {
-      const c = climbs[i];
-      const tx = X(Number(c.crest_km));
-      const stats = `${kmFmt(Number(c.length_km))} km · ${kmFmt(Number(c.avg_gradient))} % · ${formatNumber(Math.round(elevationAt(series, Number(c.crest_km))))} m`;
-      const w = Math.max(String(c.name ?? "").length * 7, stats.length * 6.2);
-      const preferred: Array<"left" | "right"> = tx > W * 0.6 ? ["left", "right"] : ["right", "left"];
-      for (const side of preferred) {
-        const box: [number, number] = side === "right" ? [tx + 16, tx + 16 + w] : [tx - 16 - w, tx - 16];
-        const inside = box[0] >= 0 && box[1] <= W;
-        const hitsMarker = markers.some((m) => m !== tx && m + 14 > box[0] && m - 14 < box[1]);
-        const hitsLabel = placed.some(([a, b]) => a < box[1] + 8 && b > box[0] - 8);
-        if (inside && !hitsMarker && !hitsLabel) { climbTextSide[i] = side; placed.push(box); break; }
-      }
-    }
-  }
   const endLabelW =`${formatNumber(Math.round(D))} km`.length * 6;
   // Hoejde-maerker: kun hvert andet, naar linjerne ligger under 16 px fra hinanden (mobil, smalt baand).
   const gridLabelEvery = grid.length > 1 && Math.abs(Y(grid[0]) - Y(grid[1])) < 16 ? 2 : 1;
+  const gridLabels = grid.filter((_, gi) => (grid.length - 1 - gi) % gridLabelEvery === 0).map((v) => ({ v, text: `${formatNumber(v)} m` }));
+  const axisBoxes: LabelBox[] = gridLabels.map(({ v, text }) => ({ x0: 4, x1: 6 + text.length * 5.4, y0: Y(v) - 14, y1: Y(v) - 1 }));
+  // #8419: navnene foelger den faelles regel (climbLabels.ts). Smal tegning har kun navnet, uden tal.
+  const climbRank = (c: Climb) => { const k = categoryLabel(c.category); return k === "HC" ? 0 : Number(k) || 9; };
+  const climbStats = (c: Climb) => `${kmFmt(Number(c.length_km))} km · ${kmFmt(Number(c.avg_gradient))} % · ${formatNumber(Math.round(elevationAt(series, Number(c.crest_km))))} m`;
+  const climbSpots: Array<ClimbLabelSpot | null> = band || !climbText ? [] : placeClimbLabels({
+    width: W,
+    items: climbs.map((c) => ({
+      x: X(Number(c.crest_km)),
+      y: Y(elevationAt(series, Number(c.crest_km))),
+      variants: climbLabelVariants(String(c.name ?? ""), narrow ? null : climbStats(c)),
+    })),
+    order: climbLabelOrder(climbs.map((c) => ({ crestKm: Number(c.crest_km), rank: climbRank(c), lengthKm: Number(c.length_km), gradient: Number(c.avg_gradient) })), D),
+    finish: finishClimbIndex(climbs.map((c) => Number(c.crest_km)), D),
+    lineTop: TOP - 30,
+    blocked: [
+      ...axisBoxes,
+      ...sprints.flatMap((s) => sprintMarkBoxes(X(Number(s.km)), Y(elevationAt(series, Number(s.km))))),
+      ...(summitFinish ? [] : [{ x0: W - 6 - t("stagePageV2.profile.finish", { m: formatNumber(finishH) }).length * 6.7, x1: W, y0: TOP - 45, y1: TOP - 31 }]),
+    ],
+    curveY: (x) => Y(elevationAt(series, (x / W) * D)),
+  });
 
   return (
     <div ref={wrapRef} className="relative select-none">
@@ -233,9 +231,9 @@ export default function StageProfileV2({ profile, series, climbs, selectedClimb,
               </g>
             );
           })}
-          {grid.map((v, gi) => (grid.length - 1 - gi) % gridLabelEvery === 0 && (
+          {gridLabels.map(({ v, text }) => (
             // Tegnes efter profilen (#6643), med kortets baggrund som kontur, saa maerket kan laeses oven paa den.
-            <text key={`gl-${v}`} x={4} y={Y(v) - 4} fontSize={10} fill="var(--text-3)" stroke="var(--bg-card)" strokeWidth={3} paintOrder="stroke" className="font-data tabular-nums">{`${formatNumber(v)} m`}</text>
+            <text key={`gl-${v}`} x={4} y={Y(v) - 4} fontSize={10} fill="var(--text-3)" stroke="var(--bg-card)" strokeWidth={3} paintOrder="stroke" className="font-data tabular-nums">{text}</text>
           ))}
           <rect x={0} y={H - BOT + 6} width={W} height={3} fill="var(--bg-subtle)" />
           {climbs.map((c, i) => {
@@ -243,6 +241,7 @@ export default function StageProfileV2({ profile, series, climbs, selectedClimb,
             const start = Math.max(0, top - Number(c.length_km));
             const tx = X(top), ty = Y(elevationAt(series, top));
             const cat = categoryLabel(c.category);
+            const spot = climbSpots[i];
             return (
               <g key={`${c.name}-${i}`}>
                 <rect x={X(start)} y={H - BOT + 4} width={Math.max(2, tx - X(start))} height={7} rx={1} fill="rgb(var(--climb-grad-4))" />
@@ -258,14 +257,7 @@ export default function StageProfileV2({ profile, series, climbs, selectedClimb,
                     <line x1={tx} x2={tx} y1={ty} y2={ty - 26} stroke="var(--text-3)" strokeWidth={1} />
                     <rect x={tx - 11} y={ty - 48} width={22} height={20} rx={3} fill={cat === "HC" || cat === "1" ? "rgb(var(--climb-grad-4))" : "rgb(var(--climb-grad-3))"} />
                     <text x={tx} y={ty - 34} textAnchor="middle" fontSize={cat === "HC" ? 10 : 12} fontWeight={700} fill="white" className="font-data">{cat}</text>
-                    {climbText && !narrow && climbTextSide[i] && (
-                      <>
-                        <text x={tx + (climbTextSide[i] === "left" ? -16 : 16)} y={ty - 40} textAnchor={climbTextSide[i] === "left" ? "end" : "start"} fontSize={12} fontWeight={700} fill="var(--text-1)" className="font-data">{c.name}</text>
-                        <text x={tx + (climbTextSide[i] === "left" ? -16 : 16)} y={ty - 26} textAnchor={climbTextSide[i] === "left" ? "end" : "start"} fontSize={11} fill="var(--text-2)" className="font-data tabular-nums">
-                          {`${kmFmt(Number(c.length_km))} km · ${kmFmt(Number(c.avg_gradient))} % · ${formatNumber(Math.round(elevationAt(series, top)))} m`}
-                        </text>
-                      </>
-                    )}
+                    {spot && <ClimbLabel spot={spot} />}
                   </g>
                 )}
                 {(() => {
@@ -302,7 +294,7 @@ export default function StageProfileV2({ profile, series, climbs, selectedClimb,
           {progressKm != null && progressKm < D && (
             <rect x={X(Math.max(0, progressKm))} y={0} width={Math.max(0, W - X(Math.max(0, progressKm)))} height={H - BOT + 12} fill="var(--bg-card)" opacity={0.62} />
           )}
-          {overlay?.({ X, Y, elevation: (km) => elevationAt(series, Math.max(0, Math.min(D, km))), W, H, top: TOP, bottom: H - BOT, narrow })}
+          {overlay?.({ X, Y, elevation: (km) => elevationAt(series, Math.max(0, Math.min(D, km))), W, H, top: TOP, bottom: H - BOT, narrow, axis: axisBoxes })}
           {tip && <line x1={X(tip.km)} x2={X(tip.km)} y1={TOP - 30} y2={H - BOT} stroke="var(--text-1)" strokeOpacity={0.5} strokeWidth={1} />}
         </svg>
       )}

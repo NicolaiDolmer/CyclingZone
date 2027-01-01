@@ -85,11 +85,11 @@ test("#7003: stage_plan_v1 er slukket som default; on aabner for alle, beta kun 
   assert.equal(await isStagePlanEnabled(flagClient("beta"), { isBetaTester: true }), true);
 });
 
-function fakeSupabase({ profile, stageRoles }) {
+function fakeSupabase({ profile, stageRoles, selects = null }) {
   return {
     from(table) {
       const q = {
-        select() { return q; },
+        select(columns) { if (table === "race_stage_profiles") selects?.push(columns); return q; },
         eq() { return q; },
         in() { return Promise.resolve({ data: stageRoles, error: null }); },
         maybeSingle() { return Promise.resolve({ data: table === "race_stage_profiles" ? profile : null, error: null }); },
@@ -112,6 +112,15 @@ test("#7003: konteksten bruger etape-rollen foran holdudtagelsens rolle", async 
   assert.deepEqual([...ctx.roleByRider], [["h1", "hunter"], ["c1", "captain"], ["z", "free_role"]]);
   assert.equal(ctx.route.climbs.length, 1);
   assert.equal(ctx.hasRoute, true);
+});
+
+test("#7884: konteksten henter kun stykkerne brosten og grus, når løbet tager imod et angreb fra et sted", async () => {
+  for (const longAttack7884 of [false, true]) {
+    const selects = [];
+    await loadStagePlanContext({ supabase: fakeSupabase({ profile: { distance_km: 150, profile_type: "cobbles", climbs: [] }, stageRoles: [], selects }), raceId: "r", stageNumber: 1, baseRoleByRider: new Map(), longAttack7884 });
+    assert.equal(selects.length, 1);
+    assert.equal(/sectors, segments/.test(selects[0]), longAttack7884);
+  }
 });
 
 test("#8298: låsen pr. rytter følger etapeplanen, skal være boolean og gemmes kun når den er sat", () => {

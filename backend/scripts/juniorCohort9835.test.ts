@@ -5,6 +5,8 @@ import { join } from "node:path";
 import test from "node:test";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { FIXTURE_LEVEL_SALARY_MODEL } from "../lib/__fixtures__/salaryLevel9003.js";
+import { LEVEL_SALARY_CONFIG_KEY } from "../lib/salaryLevelModel.ts";
 import type { RiderNation } from "../lib/riderNations/riderNations.ts";
 import { tradition } from "../lib/riderNations/nameTradition.ts";
 import { approvedCohort, parseArgs, prepareCohort, saveList, sealCohort, writeCohort, type Cohort } from "./juniorCohort9835.ts";
@@ -69,6 +71,16 @@ test("kuldet har færdige rækker: evner, type, værdi og bedste rolle fra spill
     assert.ok(rider.best_role && rider.valuation_type);
     assert.deepEqual([rider.team_id, rider.is_academy, rider.acquired_at, rider.is_u25], [null, false, null, true]);
   });
+});
+
+test("#9003: level1 giver alle 120 nyfødte et positivt heltalsgrundlag", async () => {
+  const db = emptyDb();
+  db.tables.app_config!.push({ key: "rider_production_value_model", value: "level1" });
+  db.tables.private_config = [{ key: LEVEL_SALARY_CONFIG_KEY, value: FIXTURE_LEVEL_SALARY_MODEL }];
+  const { riders } = await prepare(db);
+  assert.equal(riders.length, 120);
+  assert.ok(riders.every((rider) => Number.isInteger(rider.current_production_value)
+    && Number(rider.current_production_value) > 0));
 });
 
 test("hver tørkørsel får sin egen tilfældige nøgle, og den står ikke i filen", async () => {

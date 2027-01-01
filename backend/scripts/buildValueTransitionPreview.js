@@ -33,7 +33,6 @@
 // TYPE_DAMPENING_ENABLED — det er hele pointen: forhåndsvise flippet før det
 // sker. Live-værdier påvirkes ikke.
 
-import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -77,6 +76,18 @@ export function buildExplicitlyDampenedModel(model) {
   };
 }
 
+export function transitionWageProjection(rider, abilities, damped) {
+  const raw = Number(rider.current_production_value);
+  const cpvNow = raw > 0 ? raw : null;
+  const cpvDamped = abilities ? currentProductionValue(rider, abilities, damped) : null;
+  return {
+    cpv_now: cpvNow,
+    cpv_damped: cpvDamped == null ? null : Math.round(cpvDamped),
+    salary_expected: cpvDamped == null ? null : computeFrozenSalary({ current_production_value: cpvDamped }),
+    salary_expected_no_damp: cpvNow == null ? null : computeFrozenSalary({ current_production_value: cpvNow }),
+  };
+}
+
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
   console.log("=== Bygger value_transition_preview (#3750/#4000) ===");
@@ -116,19 +127,14 @@ async function main() {
     const valueRider = { ...r, age: ageForSeason(r.birthdate, seasonNumber) };
     const isAcademy = !!r.is_academy;
     const valueDamped = ab ? predictBaseValue(valueRider, ab, damped) : null;
-    const cpvDamped = ab ? currentProductionValue(valueRider, ab, damped) : null;
     if (valueDamped == null) noAbilities++;
-    const cpvNow = Number(r.current_production_value) > 0 ? Number(r.current_production_value) : null;
     rows.push({
       rider_id: r.id,
       team_id: r.team_id,
       value_now: calculateRiderMarketValue(r),
       value_damped: valueDamped == null ? null : Math.round(valueDamped),
-      cpv_now: cpvNow,
-      cpv_damped: cpvDamped == null ? null : Math.round(cpvDamped),
       salary_now: Number(r.salary) > 0 ? Number(r.salary) : null,
-      salary_expected: cpvDamped == null ? null : computeFrozenSalary({ current_production_value: cpvDamped }),
-      salary_expected_no_damp: cpvNow == null ? null : computeFrozenSalary({ current_production_value: cpvNow }),
+      ...transitionWageProjection(valueRider, ab, damped),
       valuation_type: r.valuation_type ?? null,
       primary_type: r.primary_type ?? null,
       is_academy: isAcademy,
@@ -165,7 +171,7 @@ async function main() {
 }
 
 if (process.argv[1] && process.argv[1].endsWith("buildValueTransitionPreview.js")) {
-  main().catch((e) => {
+  import("dotenv/config").then(main).catch((e) => {
     console.error("FEJL:", e);
     process.exit(1);
   });

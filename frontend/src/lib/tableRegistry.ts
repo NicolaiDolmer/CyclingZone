@@ -5,6 +5,7 @@
 export const TABLE_FLAG_IDS = [
   "rider_database", "team", "auctions", "transfers", "rider_rankings",
   "watchlist", "team_profile", "standings", "global_rank",
+  "training_groups",
 ] as const;
 
 /** Tabeller, hvis kolonnevalg allerede kan gemmes, men som endnu ikke har en kontakt. */

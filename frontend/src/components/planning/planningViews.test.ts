@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import {
   boardDayFor,
   canDistributeOn,
+  firstSharedDate,
   isPlanningView,
   matchForScope,
   planningModeFrom,
@@ -69,6 +70,23 @@ test("punkt 4: Fordel ryttere kun paa en dato med mere end ét loeb (afmeldte og
   assert.equal(canDistributeOn("2026-11-23", races, dates, new Set(["a"])), false);
   assert.equal(canDistributeOn("2026-11-24", races, dates, new Set()), true); // etapeloebet b + c
   assert.equal(canDistributeOn("2026-11-25", races, dates, new Set()), false);
+});
+
+test("#8419: loebets egen knap aabner den foerste faelles dag, der ikke er koert", () => {
+  const races = [race("tour", 1, 4), race("a", 2, 2), race("b", 4, 4), race("alene", 6, 6), race("done", 1, 1, { status: "completed" })];
+  const on = (id: string, today: string, out: string[] = []) => firstSharedDate(races.find((r) => r.id === id)!, races, sharedDates, new Set(out), today);
+  const sharedDates = new Map([[1, "2026-11-23"], [2, "2026-11-24"], [3, "2026-11-25"], [4, "2026-11-26"], [6, "2026-11-28"]]);
+  assert.equal(on("tour", "2026-11-20"), "2026-11-24");
+  assert.equal(on("tour", "2026-11-24"), "2026-11-24"); // dagen i dag taeller med
+  assert.equal(on("tour", "2026-11-25"), "2026-11-26"); // den foerste er koert
+  assert.equal(on("tour", "2026-11-27"), null);
+  assert.equal(on("tour", "2026-11-20", ["a"]), "2026-11-26"); // et afmeldt loeb deler ikke dag
+  assert.equal(on("a", "2026-11-20", ["a"]), null);
+  assert.equal(on("alene", "2026-11-20"), null);
+  const locked = [race("x", 1, 3, { lineupLocked: true }), race("y", 1, 3, { lineupLocked: true }), race("z", 3, 3)];
+  assert.equal(firstSharedDate(locked[0], locked.slice(0, 2), sharedDates, new Set(), "2026-11-23"), null);
+  assert.equal(firstSharedDate(locked[0], locked, sharedDates, new Set(), "2026-11-23"), "2026-11-25"); // z kan stadig aendres
+  assert.equal(on("done", "2026-11-20"), null);
 });
 
 test("dags-tavlens dag er kalenderdage fra saesonens foerste dato, 1-baseret", () => {

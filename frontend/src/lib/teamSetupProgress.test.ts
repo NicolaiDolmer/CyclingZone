@@ -67,7 +67,7 @@ test("finished without sponsor hides the sponsor step instead of leaving it pend
   assert.deepEqual(deriveTeamSetupSteps(progress, { finished: false }).map((s) => s.key), ["team", "riders", "sponsor"]);
 });
 
-function fakeSupabase({ team, riderCount = 0, sponsorCount = 0, riderError = null }: { team: any; riderCount?: number; sponsorCount?: number; riderError?: unknown }) {
+function fakeSupabase({ team, riderCount = 0, sponsorCount = 0, riderError = null, teamError = null }: { team: any; teamError?: unknown; riderCount?: number; sponsorCount?: number; riderError?: unknown }) {
   return {
     from(table: string) {
       const q: any = {
@@ -77,7 +77,7 @@ function fakeSupabase({ team, riderCount = 0, sponsorCount = 0, riderError = nul
           if (table === "sponsor_contracts") return Promise.resolve({ count: sponsorCount, error: null });
           return q;
         },
-        maybeSingle() { return Promise.resolve({ data: team, error: null }); },
+        maybeSingle() { return Promise.resolve({ data: team, error: teamError }); },
       };
       return q;
     },
@@ -98,6 +98,10 @@ test("readTeamSetupProgress treats a failed sub-read as not done", async () => {
 
 test("readTeamSetupProgress without team", async () => {
   assert.deepEqual(await readTeamSetupProgress(fakeSupabase({ team: null }), "u"), { team: null, riderCount: 0, hasSponsor: false });
+});
+
+test("readTeamSetupProgress: a failed team read is not \"no team\"", async () => {
+  await assert.rejects(readTeamSetupProgress(fakeSupabase({ team: null, teamError: new Error("refused") }), "u"), /refused/);
 });
 
 test("ready marker is per user and survives blocked storage", () => {

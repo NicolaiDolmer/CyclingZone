@@ -22,7 +22,7 @@ export type WhyMain =
   | "unknown"
   | "abandonedCrash" | "abandonedMechanical" | "abandoned" | "timeLimit" | "timeLimitFatigue" | "withdrawal"
   | "won" | "wonSprint" | "wonAttack" | "survived" | "front" | "frontSprint"
-  | "dropEmpty" | "dropPace" | "dropGrupetto" | "dropCobbles" | "dropGeneric" | "dropFromBreak"
+  | "dropEmpty" | "dropPace" | "dropGrupetto" | "dropCobbles" | "dropGeneric" | "dropFromBreak" | "dropAfterAttack"
   | "crack" | "allOut" | "allOutGain" | "attackFailed" | "attackPartly" | "crashLoss" | "mechanicalLoss" | "incidentLoss" | "caught"
   | "badDayFatigue" | "badDayForm" | "badDayIllness" | "badDayRain" | "badDayWind" | "badDayHeat"
   | "attackBehind" | "bunchBehindSprint" | "pelotonBehindBreak" | "pelotonBehind"
@@ -153,7 +153,16 @@ function rejoinedField(events: RiderWhyInput["events"], riderId: string, km: num
     && Array.isArray(e.params?.rider_ids) && (e.params.rider_ids as unknown[]).includes(riderId));
 }
 
-type Setback = { main: WhyMain; moment: StoryMoment | null; sector: string | null; climbName: string | null };
+function plannedAttackBefore(events: RiderWhyInput["events"], riderId: string, dropKm: number): boolean {
+  return (events ?? []).some((event) => {
+    if (event?.type !== "stage_plan_leg" || event.params?.rider_id !== riderId ||
+        event.params.task !== "attack" || event.params.reason !== "long_attack") return false;
+    const attackKm = event.params.exact_km ?? event.km;
+    return typeof attackKm === "number" && attackKm < dropKm;
+  });
+}
+
+type Setback = { main: WhyMain; moment: StoryMoment | null; sector: string | null; climbName: string | null; dropKm?: number };
 
 /**
  * Det foerste tilbageslag der stod ved magt. Et uheld taeller kun bort, naar han
@@ -177,6 +186,7 @@ function firstSetback(input: RiderWhyInput, moments: StoryMoment[], backInField 
         moment,
         sector: entry.sectorName,
         climbName: entry.climbName,
+        dropKm: moment?.km_span?.from ?? moment?.km ?? entry.km,
       };
     }
     const type = entry.event.type;
@@ -188,7 +198,7 @@ function firstSetback(input: RiderWhyInput, moments: StoryMoment[], backInField 
     return { main: kind === "crash" ? "crashLoss" : kind === "mechanical" ? "mechanicalLoss" : "incidentLoss", moment, sector: null, climbName: null };
   }
   const dropped = moments.find((m) => m.type === "breakaway_dropped") ?? null;
-  return dropped ? { main: "dropFromBreak", moment: dropped, sector: null, climbName: null } : null;
+  return dropped ? { main: "dropFromBreak", moment: dropped, sector: null, climbName: null, dropKm: dropped.km_span?.from ?? dropped.km } : null;
 }
 
 function setbackPlace(setback: Setback, story: RaceStory, climbs: readonly Climb[]): WhyPlace {
@@ -321,6 +331,7 @@ function explain(input: RiderWhyInput): RiderWhy {
   if (allOut) return said("allOut", placeOf(allOut, story, climbs), leadFor());
   const setback = firstSetback(input, moments, gap.via_rest || finaleGroup);
   if (setback) {
+    if (setback.dropKm != null && plannedAttackBefore(input.events, riderId, setback.dropKm)) return said("dropAfterAttack");
     const lead = setback.main === "dropFromBreak" ? badDay?.lead ?? null : leadFor();
     return said(setback.main, setbackPlace(setback, story, climbs), lead);
   }

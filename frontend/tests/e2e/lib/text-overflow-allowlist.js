@@ -48,83 +48,8 @@ export const TEXT_OVERFLOW_ALLOWLIST = [
 // Kendt kontrast-gaeld pr. FARVEPAR. `pair` skal matche maalerens egen
 // formulering praecist: "tekst #xxxxxx paa #yyyyyy".
 export const KNOWN_CONTRAST_DEBT = [
-  {
-    pair: "tekst #9896b0 paa #fcfbf7",
-    ratio: 2.77,
-    token: "--text-3 paa --bg-card",
-    fix: "--text-3: #807ea0 giver 3.75:1 her og >=3.2:1 paa alle fire lyse flader",
-    pages: "akademi, auktioner, bestyrelse, dashboard, indstillinger, kalender, mit-hold, oekonomi, rytterdatabase, rytterprofil, traening",
-    reason:
-      "Lyst temas --text-3 er aldrig blevet kontrast-rettet. Moerkt tema ER (D-TEXT3, se index.css: " +
-      "'was #6b6d7e (3.75:1, FAILed AA)'), saa det er en kendt, halvt udfoert oprydning. At aendre " +
-      "tokenet er et palet-valg ejeren skal se, og det roerer hvert eneste pixel-snapshot i alle tre " +
-      "playwright-projekter — det hoerer hjemme i sin egen PR med snapshot-refresh, ikke i den PR der " +
-      "indfoerer vagten. Refs #5383.",
-    until: "2026-12-31",
-  },
-  {
-    pair: "tekst #9896b0 paa #f4f2ec",
-    ratio: 2.56,
-    token: "--text-3 paa --bg-body",
-    fix: "samme token-rettelse som ovenfor (--text-3: #807ea0 giver 3.47:1 her)",
-    pages: "auktioner, bestyrelse, hjaelp, indbakke, indstillinger, kalender, mit-hold, oekonomi, sponsorer, traening, transfers",
-    reason: "Samme token som posten ovenfor, maalt mod sidens canvas i stedet for kortet. Refs #5383.",
-    until: "2026-12-31",
-  },
-  {
-    pair: "tekst #9896b0 paa #ece9e1",
-    ratio: 2.36,
-    token: "--text-3 paa --bg-subtle",
-    fix: "samme token-rettelse som ovenfor (--text-3: #807ea0 giver 3.20:1 her — det daarligste af de fire)",
-    pages: "auktioner, bestyrelse, dashboard, indstillinger, kalender, oekonomi, rytterdatabase, rytterprofil, transfers",
-    reason: "Samme token som posten ovenfor, maalt mod den nedsaenkede flade. Refs #5383.",
-    until: "2026-12-31",
-  },
-  {
-    pair: "tekst #9896b0 paa #faf6e5",
-    ratio: 2.64,
-    token: "--text-3 paa guld-tonet flade",
-    fix: "samme token-rettelse som ovenfor (--text-3: #807ea0 giver 3.58:1 her)",
-    pages: "indstillinger",
-    reason: "Samme token som posten ovenfor, maalt mod den guld-tonede valgt-flade. Refs #5383.",
-    until: "2026-12-31",
-  },
-  {
-    pair: "tekst #b29231 paa #fcfbf7",
-    ratio: 2.87,
-    token: "--accent-t ved 80 % alfa paa --bg-card",
-    fix: "brug guld-tokenet ved fuld alfa i den aktive sorteringsoverskrift (#a07800 giver 3.91:1)",
-    pages: "mit-hold, rytterdatabase",
-    reason:
-      "Kun den AKTIVE sorterings-kolonneoverskrift i DataTable. Guld er brandfarve og staar i " +
-      "TASTE §6 som ejer-laast, saa selv en alfa-aendring er et synligt guld-valg — og den flytter " +
-      "pixels i tabel-snapshots paa tvaers af projekterne. Refs #5383.",
-    until: "2026-12-31",
-  },
-  {
-    pair: "tekst #53576a paa #1a1f38",
-    ratio: 2.27,
-    token: "--text-sidebar-3 (hvid ved 25 %) paa --bg-sidebar",
-    fix: "hvid ved 35 % giver 3.16:1",
-    pages: "app-skal",
-    reason:
-      "Sidebarens tertiaere tekst (saldo-label, division, online-taeller). Samme klasse som --text-3: " +
-      "een token-vaerdi, men den staar paa hver eneste side og dermed i hvert eneste snapshot. Refs #5383.",
-    until: "2026-12-31",
-  },
-  {
-    pair: "tekst #66637a paa #1a1f38",
-    ratio: 2.8,
-    token: "--text-2 (LYST temas) brugt paa den moerke topbar",
-    fix: "sprogvaelgeren skal bruge --text-sidebar-2, ikke --text-2",
-    pages: "app-skal",
-    reason:
-      "Sprogvaelgerens 'da'/'en' i topbaren bruger det lyse temas sekundaere tekstfarve paa den moerke " +
-      "bjaelke — en token-forveksling, ikke et palet-valg. Rettelsen er lille, men den flytter pixels i " +
-      "sidehovedet paa hvert eneste snapshot, saa den foelger med den samme snapshot-runde som resten " +
-      "af kontrast-gaelden. Refs #5383.",
-    until: "2026-12-31",
-  },
+  // De syv poster fra #5383 er slettet 1/1 2027, da de udloeb. Farverne er rettet
+  // (#6681, #8433), og ingen af farveparrene findes laengere paa siderne.
 ];
 
 const REQUIRED_FIELDS = ["page", "rule", "match", "reason", "until"];

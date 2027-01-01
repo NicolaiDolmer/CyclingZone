@@ -24,6 +24,7 @@
     "titleOn": "Repartir corredores · {date}",
     "back": "Volver a la semana",
     "backSeason": "Volver a la temporada",
+    "backRace": "Volver a la carrera",
     "unsaved": "Tienes cambios sin guardar en esta carrera. ¿Dejarlos y abrir el día?"
   },
   "match": {
@@ -104,6 +105,7 @@
     "discard": "Descartar cambios",
     "discardSquad": "Descartar equipo",
     "save": "Guardar equipo",
+    "saveCount": "{picked} de {max}",
     "saved": "Equipo guardado.",
     "suggested": "Equipo sugerido. Revísalo y guárdalo cuando estés conforme.",
     "copied": "Copiado de {name}. {skipped, plural, one {Se omitió # corredor (ocupado, lesionado o no disponible).} other {Se omitieron # corredores (ocupados, lesionados o no disponibles).}}",
