@@ -10,6 +10,7 @@ import DeferredCookieBanner from "./components/DeferredCookieBanner.tsx";
 // paa et sikkert punkt — aldrig oven i ugemt arbejde. Banneret er den manuelle
 // udvej naar det sikre punkt ikke er kommet endnu.
 import useReleaseWatch from "./hooks/useReleaseWatch.js";
+import { useLostSession } from "./lib/lostSession.ts";
 import ReleaseUpdateBanner from "./components/ReleaseUpdateBanner.jsx";
 // LandingPage er eager (ikke lazy): den prerendres ved build og hydreres på "/",
 // så komponenten SKAL være synkront tilgængelig ved klientens første render —
@@ -261,6 +262,7 @@ export default function App({ initialSession = undefined }) {
   const [mounted, setMounted] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  useLostSession(session?.user?.id, pathname);
 
   useEffect(() => installRouteCodePreload({ routes: PRELOAD_ROUTES }), []); // #8009
 
