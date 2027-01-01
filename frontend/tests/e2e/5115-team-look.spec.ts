@@ -61,10 +61,21 @@ async function chooseCountry(page: Page, field: string, typed: string, country: 
   }).toBe(true);
   await box.click();
   await box.fill(typed);
-  await expect.poll(() => page.getByRole("listbox").evaluate((list) => {
+  // Typing narrows the list, and it then moves to its new place. A click on a list in motion is tried again,
+  // and that second try scrolls the page, which closes the list. So wait until it has lain still for a moment.
+  await page.getByRole("listbox").evaluate((list) => new Promise<void>((resolve) => {
     const popover = list.parentElement!;
-    return getComputedStyle(popover).opacity === "1" && popover.getAnimations().length === 0;
-  })).toBe(true);
+    let place = "";
+    let since = 0;
+    const look = (now: number) => {
+      const { top, height } = popover.getBoundingClientRect();
+      const next = [top, height, getComputedStyle(popover).opacity, popover.getAnimations().length].join();
+      if (next !== place) [place, since] = [next, now];
+      if (now - since >= 200 && next.endsWith(",1,0")) resolve();
+      else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }));
   await page.getByRole("option", { name: country, exact: true }).click();
   await expect(box).toHaveValue(country);
 }
