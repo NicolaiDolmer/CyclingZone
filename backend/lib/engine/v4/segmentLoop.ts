@@ -109,7 +109,7 @@ import { inRacePassageWaypoints } from "./mechanics/bonusSeconds.ts";
 import { attackEffort7884, attackField7884, attackEnergyOf, longAttackStep7884 } from "./mechanics/longAttack7884.ts"; // #8828 (slukket)
 import { applyDayForm6649, dayForm6649Events, dayForm6649On } from "./mechanics/dayForm6649.ts"; // #6649
 import { breakawayCurve6912On } from "./mechanics/breakawayCurve6912.ts"; // #6912
-import { lateCatchOf } from "./mechanics/lateCatch6912.ts"; // #6912
+import { lateCatchOf, oneDayLeash6912For } from "./mechanics/lateCatch6912.ts"; // #6912
 import { breakawayHold6912For } from "./mechanics/breakawayHold6912.ts"; // #6912
 import { captainBunchSprint9895On } from "./mechanics/captainSprint9895.ts"; // #9895
 import { advanceOwnRace5574, createOwnRace5574, finishOwnRace5574, noteBeforeIncidents5574, ownRaceEfforts5574, ownRaceEntrants5574, ownRaceOrders5574, ownRacePaused5574, ownRaceTasks5574 } from "./mechanics/helperOwnRace5574.ts"; // #5574
@@ -1300,6 +1300,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       ...(dayForm6649On(input) ? { dayForm6649: true as const } : {}), // #6649
       ...(breakawayCurve6912On(input) ? { breakawayCurve6912: true as const } : {}), // #6912
       ...(lateCatch6912 && isS5ProfilesV3OrLater(rulesRevision) && lateCatch6912.profiles.includes(route.profile_type) && input.gc_context?.status !== "one_day" ? { lateCatch6912 } : {}),
+      ...oneDayLeash6912For(input), // #6912 (slukket = udeladt)
       ...breakawayHold6912For(input), // #6912 (slukket = udeladt)
       ...(teamChase7730On(input) ? { teamChase7730: true as const } : {}), // #7730
       ...(hillyFinish8189On(input) ? { hillyFinish8189: true as const } : {}), // #8189 (slukket)

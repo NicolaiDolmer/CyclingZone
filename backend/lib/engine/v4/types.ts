@@ -924,6 +924,8 @@ export type SegmentHookContext = {
   breakawayCurve6912?: true;
   // #6912 (ADDITIVT og VALGFRIT, KUN StageInput.late_catch_6912): som ovenfor. Udeladt = som foer.
   lateCatch6912?: import("./mechanics/lateCatch6912.ts").LateCatchTuning;
+  // #6912 (ADDITIVT og VALGFRIT, KUN StageInput.late_catch_6912 i seniorens endagsloeb i bjergene): udbruddets andel af snoren. Udeladt = som foer.
+  oneDayLeash6912?: number;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.breakaway_hold_6912 paa bjerg): udbrudsreglerne. Udeladt = som foer.
   breakawayHold6912?: import("./mechanics/breakawayHold6912.ts").HoldParts6912;
   // #9895 (ADDITIVT og VALGFRIT, KUN finalen + StageInput.captain_bunch_sprint_9895): etapeplanernes opgave ved maalstregen. Udeladt = som foer.
