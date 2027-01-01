@@ -4,9 +4,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  V6_ROUTE_NARROW_BELOW, v6ClimbTag, v6LayoutLabels, v6RouteCategory, v6RouteLabelPlan, v6RoutePoints,
-  v6RouteSize, v6SprintTag, v6SummitFinish, v6TextWidth, type V6LabelItem, type V6LabelMarker,
+  V6_ROUTE_NARROW_BELOW, v6ClimbTag, v6RouteCategory, v6RouteLabelPlan, v6RoutePoints,
+  v6RouteSize, v6SprintLabelBox, v6SprintTag, v6SummitFinish, v6TextWidth,
 } from "./v6RouteModel.ts";
+import { boxesHit, climbMarkBoxes, sprintMarkBoxes } from "../climbLabels.ts";
 import type { StageProfile } from "../stagePageV2/stagePageV2Model.ts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -65,30 +66,10 @@ test("teksten ved mærket: bred = nummer + km, smal = kun nummer (km i listen)",
   assert.equal(v6SprintTag({ km: 41.6 }, "narrow"), null);
 });
 
-function boxOf(it: V6LabelItem, side: "left" | "right"): [number, number] {
-  return side === "right" ? [it.x + it.gap, it.x + it.gap + it.width] : [it.x - it.gap - it.width, it.x - it.gap];
-}
-
-function assertNoOverlap(width: number, markers: V6LabelMarker[], items: V6LabelItem[], sides: Array<"left" | "right" | null>) {
-  const boxes: Array<[number, number]> = [];
-  items.forEach((it, i) => {
-    const side = sides[i];
-    if (!side) return;
-    const b = boxOf(it, side);
-    assert.ok(b[0] >= 0 && b[1] <= width, `etiket ${i} står uden for tegningen`);
-    for (const m of markers) {
-      if (Math.abs(m.x - it.x) <= 0.5) continue;
-      assert.ok(!(m.x + m.half > b[0] && m.x - m.half < b[1]), `etiket ${i} dækker et andet mærke`);
-    }
-    for (const o of boxes) assert.ok(!(o[0] < b[1] && o[1] > b[0]), `etiket ${i} overlapper en anden etiket`);
-    boxes.push(b);
-  });
-}
-
-test("smal regel: tætte stigninger overlapper aldrig; hårdeste kategori får pladsen først", () => {
+test("smal: kun numre, og målstigningen og den hårdeste får dem først", () => {
   const W = 400, D = 180;
   const x = (km: number) => (km / D) * W;
-  const profile: StageProfile = {
+  const points = v6RoutePoints({
     distance_km: D,
     climbs: [
       { name: "A", category: "3", crest_km: 100, length_km: 3, avg_gradient: 5 },
@@ -96,24 +77,21 @@ test("smal regel: tætte stigninger overlapper aldrig; hårdeste kategori får p
       { name: "B", category: "HC", crest_km: 108, length_km: 10, avg_gradient: 8 },
     ],
     sprints: [{ km: 102, kind: "intermediate" }],
-  };
-  const points = v6RoutePoints(profile);
-  const plan = v6RouteLabelPlan(points, "narrow", W, x);
-  assert.deepEqual(plan.climbs.map((c) => c.tag), ["#1", "#2", "#3"]);
-  assert.ok(plan.climbs[2].side, "HC-stigningen har sit nummer på profilen");
-  assert.equal(plan.climbs[1].side, null, "den klemte midterste etiket udelades (står i listen)");
+  });
+  const plan = v6RouteLabelPlan(points, "narrow", W, x, () => 120);
+  assert.deepEqual(plan.climbs.map((c) => [c.tag, c.name]), [["#1", null], ["#2", null], ["#3", null]]);
+  assert.ok(plan.climbs[2].spot, "HC-stigningen har sit nummer på profilen");
   assert.ok(plan.sprints.every((s) => s.side === null && s.tag === null), "smal: spurten har kun mærket");
 });
 
-test("reglen overlapper aldrig, heller ikke i tilfældige tætte ruter (smal og bred)", () => {
+test("etiketterne rammer aldrig hinanden, mærkerne eller målets tekst (smal og bred)", () => {
   let seed = 8253;
   const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   for (let run = 0; run < 300; run++) {
-    const narrow = run % 2 === 0;
-    const W = narrow ? 360 + Math.floor(rnd() * 270) : 640 + Math.floor(rnd() * 600);
+    const size = run % 2 === 0 ? "narrow" : "wide";
+    const W = size === "narrow" ? 360 + Math.floor(rnd() * 270) : 640 + Math.floor(rnd() * 600);
     const D = 40 + Math.floor(rnd() * 200);
-    const n = 1 + Math.floor(rnd() * 8);
-    const climbs = Array.from({ length: n }, (_, i) => ({
+    const climbs = Array.from({ length: 1 + Math.floor(rnd() * 8) }, (_, i) => ({
       name: `Climb ${i} ${"x".repeat(Math.floor(rnd() * 14))}`,
       category: ["HC", "1", "2", "3", "4"][Math.floor(rnd() * 5)],
       crest_km: Math.round(rnd() * D * 10) / 10,
@@ -123,59 +101,20 @@ test("reglen overlapper aldrig, heller ikke i tilfældige tætte ruter (smal og 
     const sprints = Array.from({ length: Math.floor(rnd() * 3) }, () => ({ km: Math.round(rnd() * D), kind: "intermediate" }));
     const points = v6RoutePoints({ distance_km: D, climbs, sprints });
     const x = (km: number) => (km / D) * W;
-    const size = narrow ? "narrow" : "wide";
-    const finishW = v6SummitFinish(points) ? 0 : v6TextWidth("Finish · 1,234 m", 11);
-    const plan = v6RouteLabelPlan(points, size, W, x, { finishLabelWidth: finishW });
-    // Genskab de samme intervaller som planen brugte, og tjek dem.
-    const markers = [
-      ...points.climbs.map((c) => ({ x: x(c.km), half: 11 })),
-      ...points.sprints.map((s) => ({ x: x(s.km), half: 8 })),
+    const y = (km: number) => 190 - 100 * Math.abs(Math.sin(km / 17));
+    const finish = { x0: W - 6 - v6TextWidth("Finish · 1,234 m", 11), x1: W, y0: 33, y1: 47 };
+    const plan = v6RouteLabelPlan(points, size, W, x, y, { blocked: [finish] });
+    const texts = [
+      ...plan.climbs.flatMap((c) => (c.spot ? [c.spot.box] : [])),
+      ...plan.sprints.flatMap((s, i) => (s.side && s.tag ? [v6SprintLabelBox(x(points.sprints[i].km), y(points.sprints[i].km), s.side, s.tag)] : [])),
     ];
-    const items: V6LabelItem[] = [];
-    const sides: Array<"left" | "right" | null> = [];
-    points.climbs.forEach((c, i) => {
-      const p = plan.climbs[i];
-      const w = Math.max(v6TextWidth(p.tag, 11), p.name ? v6TextWidth(p.name, 12) : 0);
-      items.push({ x: x(c.km), width: w, gap: narrow ? 13 : 16 });
-      sides.push(p.side);
-      if (narrow) assert.equal(p.name, null, "smal: intet navn på profilen");
+    const marks = [finish, ...points.climbs.flatMap((c) => climbMarkBoxes(x(c.km), y(c.km))), ...points.sprints.flatMap((s) => sprintMarkBoxes(x(s.km), y(s.km)))];
+    texts.forEach((box, i) => {
+      assert.ok(box.x0 >= 0 && box.x1 <= W, `etiket ${i} står uden for tegningen`);
+      for (const other of texts.slice(i + 1)) assert.ok(!boxesHit(box, other), `etiket ${i} overlapper en anden etiket`);
+      for (const mark of marks) assert.ok(!boxesHit(box, mark), `etiket ${i} dækker et mærke eller målets tekst`);
     });
-    points.sprints.forEach((s, i) => {
-      const p = plan.sprints[i];
-      items.push({ x: x(s.km), width: p.tag ? v6TextWidth(p.tag, 11) : 0, gap: 11 });
-      sides.push(p.side);
-    });
-    assertNoOverlap(W, markers, items, sides);
-    // Målets tekst øverst til højre får heller aldrig en etiket oven i sig.
-    if (finishW > 0) {
-      items.forEach((it, i) => {
-        const side = sides[i];
-        if (side) assert.ok(boxOf(it, side)[1] <= W - 6 - finishW, `etiket ${i} rører målets tekst`);
-      });
-    }
   }
-});
-
-test("målets tekst: en lav stigning under den får sin etiket, en høj ved siden af gør ikke", () => {
-  const W = 400, D = 180;
-  const x = (km: number) => (km / D) * W;
-  const points = v6RoutePoints({ distance_km: D, climbs: [{ name: "Low", category: "4", crest_km: 150, length_km: 2, avg_gradient: 4 }] });
-  const finish = { finishLabelWidth: v6TextWidth("Finish · 90 m", 11), finishLabelY: [3, 17] as [number, number] };
-  // Profilens top er y = 48 i den smalle tegning; en lav stigning ligger langt under målets tekst.
-  assert.ok(v6RouteLabelPlan(points, "narrow", W, x, { ...finish, y: () => 190 }).climbs[0].side, "lav stigning: plads under målets tekst");
-  assert.equal(v6RouteLabelPlan(points, "narrow", W, x, { ...finish, y: () => 50 }).climbs[0].side, null, "høj stigning: etiketten ville ramme målets tekst");
-  assert.equal(v6RouteLabelPlan(points, "narrow", W, x, { finishLabelWidth: finish.finishLabelWidth }).climbs[0].side, null, "uden højder regnes målets felt i hele højden");
-});
-
-test("v6LayoutLabels: prøver den anden side, og udelader hellere end at overlappe", () => {
-  const markers = [{ x: 100, half: 11 }, { x: 140, half: 11 }];
-  const items = [{ x: 100, width: 30, gap: 13 }, { x: 140, width: 30, gap: 13 }];
-  const sides = v6LayoutLabels({ width: 400, markers, items });
-  assert.deepEqual(sides, ["left", "right"]);
-  const crowded = v6LayoutLabels({ width: 400, markers: [{ x: 100, half: 11 }, { x: 115, half: 11 }, { x: 130, half: 11 }], items: [
-    { x: 115, width: 30, gap: 13 }, { x: 100, width: 30, gap: 13 }, { x: 130, width: 30, gap: 13 },
-  ] });
-  assert.equal(crowded[0], null, "midterste mærke har ingen plads på nogen side");
 });
 
 test("kontrakt: én rute i v6 bygget på Etape-fanens profil, ingen ny tekst", () => {
