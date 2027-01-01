@@ -123,7 +123,7 @@ export default function TeamReadyGate({
       const metaManagerName = String(meta.manager_name ?? "").trim();
       setPrefill({ teamName: metaTeamName, managerName: metaManagerName });
 
-      const team = await readOwnTeam<TeamRow>(() => supabase
+      const team = await readOwnTeam<TeamRow | null>(() => supabase
         .from("teams")
         .select("id, name, manager_name, created_at, starter_squad_allocated_at")
         .eq("user_id", userId)

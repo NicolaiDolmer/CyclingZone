@@ -1,4 +1,4 @@
-type OwnTeamRead<T> = PromiseLike<{ data: T | null; error: unknown }>;
+type OwnTeamRead<T> = PromiseLike<{ data: T; error: unknown }>;
 
 const FIRST_PAUSE_MS = 800;
 const LONGEST_PAUSE_MS = 15_000;
