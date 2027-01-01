@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 import express from "express";
+import { PGlite } from "@electric-sql/pglite";
 import { createClient } from "@supabase/supabase-js";
-import { createTeamNameCheckRouter } from "./teamNameCheck.ts";
+import { createTeamNameCheckRouter, wholeName } from "./teamNameCheck.ts";
 
 const TEAMS = ["Polder Cycling", "100% Racing", "Team_Nord"];
 
@@ -17,10 +18,8 @@ function supabase({ broken = false } = {}) {
         const url = new URL(String(input));
         asked.push(url);
         if (broken) return Response.json({ message: "boom" }, { status: 400 });
-        const pattern = url.searchParams.get("name")!.replace(/^ilike\./, "");
-        const source = pattern.replace(/\\(.)|([%*])|(_)|([^\\%*_])/g, (_all, escaped, many, one, plain) =>
-          many ? ".*" : one ? "." : (escaped ?? plain).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-        return Response.json(TEAMS.filter((name) => new RegExp(`^${source}$`, "i").test(name)).map((name) => ({ name })));
+        const pattern = new RegExp(url.searchParams.get("name")!.replace(/^imatch\./, ""), "i");
+        return Response.json(TEAMS.filter((name) => pattern.test(name)).slice(0, Number(url.searchParams.get("limit"))).map((_name, id) => ({ id })));
       },
     },
   });
@@ -54,9 +53,19 @@ test("answers only taken or free, whatever the case and the spaces around it", a
 test("wildcards are ordinary characters, so names cannot be searched for", async () => {
   const { client } = supabase();
   await serve({ supabase: client }, async (ask) => {
-    for (const name of ["%%%", "***", "Pol%", "Pol*", "Polder_Cycling", "TeamXNord"]) assert.deepEqual(await (await ask(name)).json(), { taken: false }, name);
+    for (const name of ["%%%", "***", "...", ".*.*", "Polder Cycling|x", "Pol%", "Pol*", "Polder_Cycling", "TeamXNord"]) assert.deepEqual(await (await ask(name)).json(), { taken: false }, name);
     assert.deepEqual(await (await ask("team_nord")).json(), { taken: true });
   });
+});
+
+test("the database reads every character in the name as itself", async () => {
+  const db = new PGlite();
+  const names = ["Polder Cycling", "***", "a.b", "100% Racing", "Team_Nord", "C:\\Team", "(A|B) [x]{2}^$?+", "Ærø Ådal", "O'Brien & Co #1"];
+  for (const name of names) {
+    const { rows } = await db.query<{ name: string }>("select name from unnest($1::text[]) name where name ~* $2", [[...names, "abc", "aXb"], wholeName(name.toUpperCase())]);
+    assert.deepEqual(rows.map((row) => row.name), [name]);
+  }
+  await db.close();
 });
 
 test("a missing, short or very long name is refused without asking the database", async () => {

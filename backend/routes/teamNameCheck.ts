@@ -7,12 +7,14 @@
 import express, { type Request, type Response } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { likeEscape } from "../lib/likeEscape.js";
 import { logRateLimited } from "../lib/rateLimitLog.ts";
 import { captureException } from "../lib/sentry.js";
 
 const MIN_LENGTH = 3; // som oprettelsen
 const MAX_LENGTH = 100;
+
+/** Hele navnet, uanset store bogstaver. Ikke ilike: dér læser PostgREST * som jokertegn, og det kan ikke escapes. */
+export const wholeName = (name: string) => `^${name.replace(/[^\p{L}\p{N}\s]/gu, "\\$&")}$`;
 
 export function createTeamNameCheckRouter({ supabase, limit = 20 }: { supabase: SupabaseClient; limit?: number }) {
   const router = express.Router();
@@ -35,11 +37,9 @@ export function createTeamNameCheckRouter({ supabase, limit = 20 }: { supabase: 
     const name = typeof req.query.name === "string" ? req.query.name.trim() : "";
     if (name.length < MIN_LENGTH || name.length > MAX_LENGTH) return res.status(400).json({ error: "invalid_team_name" });
     try {
-      const { data, error } = await supabase.from("teams").select("name").ilike("name", likeEscape(name));
+      const { data, error } = await supabase.from("teams").select("id").filter("name", "imatch", wholeName(name)).limit(1);
       if (error) throw new Error(error.message);
-      // PostgREST læser også * som jokertegn, og det kan ikke escapes: kun hele navnet tæller.
-      const wanted = name.toLowerCase();
-      return res.json({ taken: (data ?? []).some((team) => String(team.name).toLowerCase() === wanted) });
+      return res.json({ taken: (data ?? []).length > 0 });
     } catch (err) {
       captureException(err, { tags: { route: "public-team-name" } });
       console.error("[public-team-name] lookup failed", err instanceof Error ? err.message : err);
