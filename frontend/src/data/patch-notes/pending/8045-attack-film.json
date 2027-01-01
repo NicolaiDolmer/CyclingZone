@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race film",
+      "area": "races",
+      "en": {
+        "title": "Follow an attack while it happens",
+        "body": "The race film now shows an attack where the rider goes, how far clear he gets when the race takes a time check, and how it ends. An order alone no longer counts as an attack."
+      },
+      "da": {
+        "title": "Følg et angreb, mens det sker",
+        "body": "Løbsfilmen viser nu et angreb dér, hvor rytteren kører, hvor langt væk han kommer, når løbet måler tiden, og hvordan det ender. En ordre alene tæller ikke længere som et angreb."
+      },
+      "refs": [
+        8045
+      ]
+    }
+  ]
+}
