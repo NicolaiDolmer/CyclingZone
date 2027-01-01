@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
+import { isTeamNameTaken } from "../lib/teamNameCheck.ts";
 import { useLanguage } from "../lib/language";
 import { useDocumentHead } from "../hooks/useDocumentHead.js";
 import { documentLang } from "../i18n/languages.js";
@@ -88,14 +89,15 @@ export default function LoginPage() {
   // engangs-form som authLinkError ovenfor), så et reload ikke genopliver den.
   const [sessionExpired] = useState(() => peekSessionExpiredFlash());
   // #672: landing kan deep-linke til signup-mode via ?mode=signup (Opret bruger-CTA).
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   // #2042: cold deep-link-trafik ankommer med ?next= → default til signup-mode
-  // (de har sjældent en konto endnu), så CTA'en matcher intentionen.
+  // (de har sjældent en konto endnu), så CTA'en matcher intentionen. Er en
+  // session udløbet, har spilleren en konto og skal logge ind.
   const nextPath = safeNextPath(searchParams.get("next"));
   const [mode, setMode] = useState(() => {
     const requested = searchParams.get("mode");
     if (requested === "signup" || requested === "forgot" || requested === "login") return requested;
-    return nextPath ? "signup" : "login";
+    return nextPath && !sessionExpired ? "signup" : "login";
   });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -162,8 +164,14 @@ export default function LoginPage() {
   // dobbelt-kalder initializere for at afsløre bivirkninger — en rydning der
   // ligger der, spiser sin egen besked, og banneret vises aldrig.
   useEffect(() => {
-    if (sessionExpired) clearSessionExpiredFlash();
-  }, [sessionExpired]);
+    if (!sessionExpired) return;
+    clearSessionExpiredFlash();
+    // Flaget er væk efter en genindlæsning, så adressen husker, at det er login.
+    if (searchParams.get("mode") === "login") return;
+    const params = new URLSearchParams(searchParams);
+    params.set("mode", "login");
+    setSearchParams(params, { replace: true });
+  }, [sessionExpired, searchParams, setSearchParams]);
 
   // #2826: tik nedtællingen ned mens en cooldown er aktiv. Intervallet rydder
   // sig selv når der ikke er mere tilbage, så vi ikke holder en timer i live på
@@ -368,15 +376,7 @@ export default function LoginPage() {
         return;
       }
 
-      // #4869: .maybeSingle() — 0 rækker er det forventede/hyppige svar (navnet
-      // er ledigt); .single() gav 406 her 11 gange (edge_logs 4-5/9).
-      const { data: existing } = await supabase
-        .from("teams")
-        .select("id")
-        .ilike("name", teamName.trim())
-        .maybeSingle();
-
-      if (existing) {
+      if (await isTeamNameTaken(teamName.trim())) {
         setError(t("auth:error.teamNameTaken"));
         return;
       }
@@ -539,7 +539,7 @@ export default function LoginPage() {
             </Link>
           </h1>
           <p className="mt-4 text-sm text-cz-2">{subtitle}</p>
-          {nextPath && (
+          {nextPath && !sessionExpired && searchParams.get("mode") !== "login" && (
             <div className="mt-5 rounded-cz border border-cz-border bg-cz-subtle px-4 py-3 text-left">
               <p className="text-sm font-semibold text-cz-1">{t("auth:context.title")}</p>
               <p className="mt-1 text-xs text-cz-2">{t("auth:context.body")}</p>

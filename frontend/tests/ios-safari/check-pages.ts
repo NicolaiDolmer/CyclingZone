@@ -6,7 +6,7 @@ import type { Browser } from "./webdriver.ts";
 
 const MARK = "data-cz-safari-tap";
 
-export interface PageResult { name: string; path: string; seconds: number; problems: string[]; retried?: boolean }
+export interface PageResult { name: string; path: string; seconds: number; problems: string[]; retried?: boolean; /** Siden blev ikke prøvet færdig, så den er hverken god eller dårlig. */ unchecked?: boolean }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -89,8 +89,10 @@ async function checkPage(browser: Browser, base: string, page: PageSpec, screens
   return [...new Set([...problems, ...await browser.run(readErrors)])];
 }
 
-export async function checkPages({ browser, base, pages, screenshot, timeoutMs = 30_000, log = console.log }: {
-  browser: Browser; base: string; pages: readonly PageSpec[]; screenshot: (name: string) => Promise<void>; timeoutMs?: number; log?: (line: string) => void;
+export async function checkPages({ browser, base, pages, screenshot, timeoutMs = 30_000, endsAt = Infinity, save = () => {}, log = console.log }: {
+  browser: Browser; base: string; pages: readonly PageSpec[]; screenshot: (name: string) => Promise<void>; timeoutMs?: number;
+  /** Efter dette tidspunkt begyndes ingen ny side. */ endsAt?: number;
+  /** Kaldes efter hver side, så resultatet også findes, hvis kørslen bliver stoppet. */ save?: (results: readonly PageResult[]) => void; log?: (line: string) => void;
 }): Promise<PageResult[]> {
   const results: PageResult[] = [];
   let loggedIn = true;
@@ -99,7 +101,9 @@ export async function checkPages({ browser, base, pages, screenshot, timeoutMs =
     const slug = `${String(index + 1).padStart(2, "0")}-${page.name.toLowerCase().replace(/[^a-zæøå]+/g, "-")}`;
     let problems: string[];
     let retried = false;
-    if (page.nav && !loggedIn) problems = ["Ikke prøvet, fordi login ikke virkede"];
+    let unchecked = true;
+    if (Date.now() > endsAt) problems = ["Ikke prøvet, fordi tiden slap op"];
+    else if (page.nav && !loggedIn) problems = ["Ikke prøvet, fordi login ikke virkede"];
     else try {
       const check = () => checkPage(browser, base, page, (moment) => screenshot(`${slug}-${moment}`), timeoutMs);
       // En afbrudt prøve siger intet om siden: Mac'en kan gå i stå i flere minutter. Den får ét nyt
@@ -110,24 +114,47 @@ export async function checkPages({ browser, base, pages, screenshot, timeoutMs =
         if (!page.nav) await browser.run(forgetLogin);
         return check();
       });
+      unchecked = false;
     } catch (error) {
       problems = [`Prøven kunne ikke gennemføres: ${(error as Error).message.split("\n")[0]}`];
       await screenshot(`${slug}-afbrudt`).catch(() => {});
     }
     if (page.path === "/login") loggedIn = new RegExp("^/dashboard").test(await browser.run(currentUrl).catch(() => ""));
     const seconds = Math.round((Date.now() - started) / 1000);
-    results.push({ name: page.name, path: page.path, seconds, problems, retried });
-    log(`${problems.length ? "RØD  " : "GRØN "} ${page.name} (${seconds} s)${problems.map((p) => `\n       ${p}`).join("")}`);
+    results.push({ name: page.name, path: page.path, seconds, problems, retried, unchecked });
+    save(results);
+    log(`${unchecked ? "MANGLER" : problems.length ? "RØD  " : "GRØN "} ${page.name} (${seconds} s)${problems.map((p) => `\n       ${p}`).join("")}`);
   }
   return results;
 }
 
-export function report(results: readonly PageResult[], device: string): string {
-  const red = results.filter((r) => r.problems.length);
+/** Står på kørslen og i kommentaren, når Safari aldrig kom i gang. */
+export const NOT_STARTED = "prøven kom ikke i gang, ingen sider er tjekket";
+
+type Named = { name: string };
+const missing = (results: readonly PageResult[], pages: readonly Named[]) => pages.map((page) => page.name).filter((name) => !results.some((r) => r.name === name && !r.unchecked));
+
+/** Grøn kræver, at hver eneste side er prøvet færdig og er i orden. */
+export const passed = (results: readonly PageResult[], pages: readonly Named[]) => pages.length > 0 && !missing(results, pages).length && results.every((r) => !r.problems.length);
+
+/** Resultatet på én linje. Kun tal og sidernes navne, så den kan stå i jobbets navn. */
+export function status(results: readonly PageResult[], pages: readonly Named[]): string {
+  const left = missing(results, pages);
+  const red = results.filter((r) => !r.unchecked && r.problems.length).length;
+  if (!left.length) return red ? `${red} af ${pages.length} sider fejlede` : `alle ${pages.length} sider er i orden`;
+  return `${pages.length - left.length} af ${pages.length} sider er tjekket${red ? `, ${red} fejlede` : ""}. Ikke tjekket: ${left.join(", ")}`;
+}
+
+export function report(results: readonly PageResult[], device: string, pages: readonly Named[] = results, note = ""): string {
   const clean = (text: string) => text.replace(/[\r\n|`<>@]/g, " ").slice(0, 300);
   return [
-    `**Safari på ${device}:** ${red.length ? `${red.length} af ${results.length} sider fejlede` : `alle ${results.length} sider er i orden`}`,
+    `**Safari på ${device}:** ${status(results, pages)}`, ...(note ? ["", note] : []),
     "", "| Side | Resultat |", "|---|---|",
-    ...results.map((r) => `| ${r.name} | ${r.problems.length ? r.problems.map(clean).join("<br>") : r.retried ? "I orden (andet forsøg, fordi maskinen gik i stå)" : "I orden"} |`), "",
+    ...pages.map(({ name }) => {
+      const r = results.find((result) => result.name === name);
+      if (!r) return `| ${name} | Ikke tjekket |`;
+      if (r.problems.length) return `| ${name} | ${r.unchecked ? "Ikke tjekket: " : ""}${r.problems.map(clean).join("<br>")} |`;
+      return `| ${name} | ${r.retried ? "I orden (andet forsøg, fordi maskinen gik i stå)" : "I orden"} |`;
+    }), "",
   ].join("\n");
 }

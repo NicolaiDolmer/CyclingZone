@@ -3,16 +3,20 @@
 // dem); planen med et sted bygges her af rytterens plan uden sted + det valgte sted, i rutens orden.
 // Serveren validerer den samme plan (tacticAttackTrigger7884.validateStagePlan7884) og afviser den
 // neutralt, hvis ruten er ændret siden (fingeraftrykket).
+import { skipsMore7417, withAttackZone7884 } from "./switchPlaces7417.ts"; // #7417
 import { STAGE_PLAN_FINAL_KM, triggerKm, type StagePlanLeg, type StagePlanRoute } from "../race/StagePlanModel.ts";
 
-export type AttackPlaceTrigger7884 = { at: "climb_start"; kom_index: number } | { at: "finale" };
+export type AttackPlaceTrigger7884 = { at: "climb_start"; kom_index: number } | { at: "sector_start"; sector_index: number } | { at: "finale" };
 export type AttackPlaceLabel7884 =
   | { key: "climb"; name: string; summit_finish: boolean }
   | { key: "climbUnnamed"; category: string; km: number; summit_finish: boolean }
-  | { key: "finale"; from_km: number };
-export type AttackPlaceFacts7884 = { foot_km: number; climbs_after: number; summit_finish: boolean; valley_after_km?: number | null; category?: string | null };
-/** `foot_km` er den nøjagtige fod, planen bygges med; `facts.foot_km` er hele kilometer til siden. */
-export type AttackPlace7884 = { key: string; kind: "climb" | "finale"; trigger: AttackPlaceTrigger7884; label: AttackPlaceLabel7884; facts: AttackPlaceFacts7884; foot_km?: number };
+  /** Brosten eller grus. */
+  | { key: "sector"; name: string | null; surface: "cobbles" | "gravel" }
+  /** Den sidste del af etapen: 10 km, eller fra et andet sted. `name`: toppen, den begynder på. */
+  | { key: "finale"; from_km: number; to_go_km?: number; name?: string };
+export type AttackPlaceFacts7884 = { foot_km: number; climbs_after: number; summit_finish: boolean; valley_after_km?: number | null; category?: string | null; length_km?: number; stars?: number | null; climb_name?: string | null; gradient?: number; surface?: "cobbles" | "gravel" | null };
+/** `climb_indexes`: bakkerne i et stykke brosten eller grus. `foot_km` er den nøjagtige fod, planen bygges med; `facts.foot_km` er hele kilometer til siden. */
+export type AttackPlace7884 = { key: string; kind: "climb" | "sector" | "finale"; trigger: AttackPlaceTrigger7884; label: AttackPlaceLabel7884; facts: AttackPlaceFacts7884; foot_km?: number; climb_indexes?: number[] };
 export type StagePlaces7884 = { fingerprint: string; places: AttackPlace7884[] };
 
 /** Stederne for én etape fra serverens svar, eller null (løbet tager ikke imod dem). */
@@ -28,11 +32,13 @@ export function stagePlaces7884(raw: unknown, stage: number | null): StagePlaces
 type LegWithPlace = { task: StagePlanLeg["task"]; from?: StagePlanLeg["from"] | AttackPlaceTrigger7884; hunt?: StagePlanLeg["hunt"] };
 
 export function isPlaceTrigger7884(from: unknown): from is AttackPlaceTrigger7884 {
-  return !!from && typeof from === "object" && ((from as { at?: unknown }).at === "climb_start" || (from as { at?: unknown }).at === "finale");
+  const at = from && typeof from === "object" ? (from as { at?: unknown }).at : null;
+  return at === "climb_start" || at === "sector_start" || at === "finale";
 }
 
 export function placeKeyOf7884(trigger: AttackPlaceTrigger7884): string {
-  return trigger.at === "finale" ? "finale" : `climb:${trigger.kom_index}`;
+  if (trigger.at === "finale") return "finale";
+  return trigger.at === "sector_start" ? `sector:${trigger.sector_index}` : `climb:${trigger.kom_index}`;
 }
 
 /** Planen uden stederne (samme regel som serveren): leddet fjernes, to ens led i træk bliver til ét. Uden sted: samme array. */
@@ -55,8 +61,8 @@ export function attackPlaceKey7884(legs: readonly LegWithPlace[] | null | undefi
 }
 
 /**
- * Planen med det valgte sted: angrebsleddet sættes ind ved foden i rutens orden; et gammelt punkt på
- * samme km (finalen og "de sidste km") giver plads til angrebet. `place` null = planen uden sted.
+ * Planen med det valgte sted: angrebsleddet sættes ind ved foden i rutens orden. Angrebet på
+ * de sidste 10 km tager opgaven dér; begynder et andet sted samme sted, bliver opgaven stående efter angrebet. `place` null = planen uden sted.
  * Returnerer null, når stedet ikke kan ligge i planen (kronologien, fx foden før forrige punkt).
  */
 export function planWithAttack7884(legs: readonly StagePlanLeg[], place: AttackPlace7884 | null, route: StagePlanRoute): LegWithPlace[] | null {
@@ -72,22 +78,31 @@ export function planWithAttack7884(legs: readonly StagePlanLeg[], place: AttackP
     if (!placed && i > 0 && (leg.from?.at === "dropped" || (km !== null && km >= foot))) {
       out.push({ task: "attack", from: place.trigger });
       placed = true;
-      if (km !== null && Math.abs(km - foot) < 1e-9) return; // samme punkt: angrebet tager det
     }
+    // Angrebet på den sidste del holder til mål og tager alle opgaver derfra. Et andet sted slutter før, så opgaven kører bagefter.
+    if (placed && place.kind === "finale" && km !== null) return;
     out.push(leg);
   });
   if (!placed) out.push({ task: "attack", from: place.trigger });
   // Kronologi: strengt stigende km på tværs af gamle og nye punkter (sat-led tæller ikke).
+  // Undtagelsen er serverens: de sidste 10 km lige efter et angreb, der begynder samme sted.
   let last = -Infinity;
   for (let i = 1; i < out.length; i++) {
     const from = out[i].from;
     if (!from || (from as { at: string }).at === "dropped") continue;
     const km = isPlaceTrigger7884(from) ? foot : triggerKm(from as StagePlanLeg["from"], route);
     if (km === null) continue;
-    if (!(km > last)) return null;
+    const afterAttack = from.at === "final_km" && Math.abs(km - last) < 1e-9 && isPlaceTrigger7884(out[i - 1].from);
+    if (!(km > last) && !afterAttack) return null;
     last = km;
   }
   return out;
+}
+
+/** Som planWithAttack7884, men null, når angrebet ville fjerne en anden opgave i stilhed (#7417: motorens egne skift). Den sidste del er undtaget: dér tager angrebet opgavens plads, og feltet viser det. */
+export function planWithRoom7884(legs: readonly StagePlanLeg[], place: AttackPlace7884 | null, route: StagePlanRoute): LegWithPlace[] | null {
+  const plan = planWithAttack7884(legs, place, route);
+  return plan && place && place.kind !== "finale" && skipsMore7417(plan as StagePlanLeg[], legs, withAttackZone7884(route, place)) ? null : plan;
 }
 
 /** Et angreb på de sidste 10 km er opgaven på de sidste 10 km: planen, som felterne viser den. Et andet sted: null. */
@@ -133,16 +148,16 @@ export function attackFromFoot7884(legs: readonly StagePlanLeg[], places: readon
   const at = legs.findIndex((leg, i) => i > 0 && leg.task === "attack" && leg.from?.at === "kom");
   if (at < 0) return null;
   const komIndex = (legs[at].from as { kom_index?: number }).kom_index;
-  const place = places.find((p) => p.trigger.at === "climb_start" && p.trigger.kom_index === komIndex) ?? null;
+  const place = places.find((p) => (p.trigger.at === "climb_start" && p.trigger.kom_index === komIndex) || (komIndex !== undefined && p.climb_indexes?.includes(komIndex) === true)) ?? null;
   const foot = place && footKm7884(place, route);
   const before = at === 1 ? 0 : triggerKm(legs[at - 1].from, route);
   if (!place || foot === null || before === null || !(foot > before)) return { legs: planWithoutOldAttack7884(legs as LegWithPlace[], "stay_sheltered"), place: null };
   return { legs: legs.map((leg, i): LegWithPlace => (i === at ? { ...leg, from: place.trigger } : leg)), place: place.key };
 }
 
-/** Foden i km. Finalen ligger hvor "de sidste km" begynder; en stigning ved sin fod (serverens fakta). */
+/** Hvor angrebet står i planen, i km: en stigning ved sin fod, et stykke, hvor det begynder, og den sidste del senest 10 km før mål, som motoren regner den. */
 export function footKm7884(place: AttackPlace7884, route: StagePlanRoute): number | null {
-  if (place.kind === "finale") return Math.max(0, route.distance_km - STAGE_PLAN_FINAL_KM);
+  if (place.kind === "finale") return Math.min(place.foot_km ?? Infinity, Math.max(0, route.distance_km - STAGE_PLAN_FINAL_KM));
   const foot = place.foot_km ?? place.facts?.foot_km;
   return Number.isFinite(foot) ? foot : null;
 }

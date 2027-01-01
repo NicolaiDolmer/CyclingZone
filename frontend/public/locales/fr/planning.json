@@ -24,6 +24,7 @@
     "titleOn": "Répartir les coureurs · {date}",
     "back": "Retour à la semaine",
     "backSeason": "Retour à la saison",
+    "backRace": "Retour à la course",
     "unsaved": "Tu as des modifications non enregistrées sur cette course. Les abandonner et ouvrir la journée ?"
   },
   "match": {
@@ -104,6 +105,7 @@
     "discard": "Effacer les modifications",
     "discardSquad": "Effacer les modifications d'équipe",
     "save": "Enregistrer l'équipe",
+    "saveCount": "{picked} sur {max}",
     "saved": "Équipe enregistrée.",
     "suggested": "Équipe proposée. Relis-la et enregistre-la quand elle te convient.",
     "copied": "Copié depuis {name}. {skipped, plural, one {# coureur a été ignoré (occupé, blessé ou indisponible).} other {# coureurs ont été ignorés (occupés, blessés ou indisponibles).}}",

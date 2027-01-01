@@ -9,7 +9,7 @@ import { PlaceContent, placeRowClass, useWhenList, WhenHeader } from "./WhenPick
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
 const XIcon = XIconJs as unknown as (props: IconProps) => ReactNode;
 
-export interface AttackPlaceRow { key: string; label: string; /** Hvad valget betyder, under navnet. */ sub?: string; category: string | null; km: string; reason: string | null }
+export interface AttackPlaceRow { key: string; label: string; /** Hvad valget betyder, under navnet. */ sub?: string; /** Sætningen om ét forsøg står i `sub` ("Fra start"). */ ownRule?: boolean; ground?: "cobbles" | "gravel"; category: string | null; km: string; reason: string | null }
 
 export interface AttackPickerProps {
   /** Feltets navn, og rytterens til skærmlæseren. */
@@ -63,7 +63,7 @@ function Rule({ id, price, rule, className = "" }: { id: string; price: string; 
 }
 
 /** Prisen gælder alle steder, sætningen om ét forsøg kun et sted uden sin egen forklaring ("Fra start" har én). */
-const describedBy = (place: AttackPlaceRow, ruleId: string) => (place.sub ? `${ruleId}-price` : ruleId);
+const describedBy = (place: AttackPlaceRow, ruleId: string) => (place.ownRule ? `${ruleId}-price` : ruleId);
 
 /** Telefon: én række, indtil der er valgt noget. */
 export function AttackField7884({ label, name, chosen, top, places, placesLabel, price, rule, removeLabel, editable, clearKey, onPick }: AttackPickerProps): ReactNode {
@@ -90,7 +90,7 @@ export function AttackField7884({ label, name, chosen, top, places, placesLabel,
             {places.map((p) => (
               <li key={p.key} className="border-b border-cz-border last:border-b-0">
                 <button type="button" data-attack-choice={p.key} aria-pressed={isChosen(chosen, p.key)} aria-describedby={describedBy(p, ruleId)} aria-disabled={p.reason ? true : undefined} onClick={() => { if (!p.reason) pick(p.key); }} className={placeRowClass(isChosen(chosen, p.key), !!p.reason) + RING}>
-                  <PlaceContent on={isChosen(chosen, p.key)} category={p.category} label={p.label} sub={p.sub} reason={p.reason} km={p.km} />
+                  <PlaceContent on={isChosen(chosen, p.key)} category={p.category} ground={p.ground} label={p.label} sub={p.sub} reason={p.reason} km={p.km} />
                 </button>
               </li>
             ))}
@@ -134,7 +134,7 @@ export function AttackMenu7884({ label, name, chosen, top, places, placesLabel, 
           <div id={headId} className={PLACES_HEAD + " border-t-0"}>{placesLabel}</div>
           {places.map((p) => (
             <button key={p.key} type="button" role="menuitemradio" tabIndex={-1} data-task-choice={p.key} data-attack-choice={p.key} aria-checked={isChosen(chosen, p.key)} aria-describedby={describedBy(p, ruleId)} aria-disabled={p.reason ? true : undefined} onClick={() => { if (!p.reason) pick(p.key); }} className={placeRowClass(isChosen(chosen, p.key), !!p.reason) + RING + " border-b border-cz-border"}>
-              <PlaceContent on={isChosen(chosen, p.key)} category={p.category} label={p.label} sub={p.sub} reason={p.reason} km={p.km} />
+              <PlaceContent on={isChosen(chosen, p.key)} category={p.category} ground={p.ground} label={p.label} sub={p.sub} reason={p.reason} km={p.km} />
             </button>
           ))}
           <Rule id={ruleId} price={price} rule={rule} className="px-2.5 py-2" />

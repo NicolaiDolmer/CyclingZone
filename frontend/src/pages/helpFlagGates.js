@@ -207,6 +207,9 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     seasonOverview: NEW_PLANNING_OFF,
     scouting: NEW_PLANNING_OFF,
     scoutingNewPlanning: NEW_PLANNING_ON,
+    // #6912: Jag og jagten uden ordre følger udbrudsreglerne. Off = dagens tekst.
+    ordersGc: Object.freeze({ flag: "breakaway_hold_6912", when: false }),
+    ordersGcHeld: Object.freeze({ flag: "breakaway_hold_6912", when: true }),
   }),
   facilities: Object.freeze({
     hireChiefScout: POTENTIAL_ESTIMATE_OFF,
@@ -271,6 +274,7 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   dayWordsFaq: Object.freeze({ flag: "day_words_7725", when: true }),
   // #8045: svaret om angrebets forløb i løbsfilmen findes kun, når kontakten er on.
   chooseWhenFaq: Object.freeze({ flag: "choose_when_7417", when: true }), // #7417
+  attackPlaceFaq: Object.freeze({ flag: "long_attack_7884", when: true }), // #7884
   // #5574 og #9895: svarene findes kun, når hver sin kontakt er on.
   ifCaptainDroppedFaq: Object.freeze({ flag: "helper_if_captain_dropped_5574", when: true }),
   captainBunchSprintFaq: Object.freeze({ flag: "captain_bunch_sprint_9895", when: true }),

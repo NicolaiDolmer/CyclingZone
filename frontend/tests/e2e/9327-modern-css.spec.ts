@@ -2,7 +2,7 @@
 // Kun Chromium: Safari og Firefox kender ikke stregerne og skal se det samme som før.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
-import { corsHeaders, installNetworkMocks, json, login, RIDERS, stabilizePage } from "./fixtures.js";
+import { corsHeaders, installNetworkMocks, json, login, RIDERS, stabilizePage, TEST_TEAM } from "./fixtures.js";
 
 const EVENTS = [{ event_kind: "stage_win", form_points: 0.6, race: { name: "Tour de Preview" } }];
 
@@ -30,7 +30,9 @@ async function openRider(page: Page) {
 const scrollable = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
 
 test("nøgletal får streger på telefon og ingen på computer", async ({ page }) => {
-  await openRider(page);
+  // Managersiden: rytterprofilens række er delt i store og stille felter uden gitterstreger (#8281).
+  await login(page);
+  await page.goto(`/managers/${TEST_TEAM.id}`);
   const row = page.locator(".cz-field-rules").first();
   const rules = () => row.evaluate((el) => {
     const style = getComputedStyle(el);

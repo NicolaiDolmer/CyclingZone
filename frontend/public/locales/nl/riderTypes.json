@@ -1,6 +1,7 @@
 {
   "natural": {
     "label": "Natuurlijk",
+    "help": "De rol waarvoor hij gemaakt is. Zijn potentieel wordt daarin gemeten.",
     "roleLabel": "Natuurlijke rol",
     "filterAll": "Natuurlijke rol: alle",
     "ariaLabel": "Natuurlijke rol: {primary} / {secondary}",

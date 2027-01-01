@@ -10,6 +10,7 @@ import DeferredCookieBanner from "./components/DeferredCookieBanner.tsx";
 // paa et sikkert punkt — aldrig oven i ugemt arbejde. Banneret er den manuelle
 // udvej naar det sikre punkt ikke er kommet endnu.
 import useReleaseWatch from "./hooks/useReleaseWatch.js";
+import { useLostSession } from "./lib/lostSession.ts";
 import ReleaseUpdateBanner from "./components/ReleaseUpdateBanner.jsx";
 // LandingPage er eager (ikke lazy): den prerendres ved build og hydreres på "/",
 // så komponenten SKAL være synkront tilgængelig ved klientens første render —
@@ -152,6 +153,7 @@ const ManagerProfilePage = lazy(() => import("./pages/ManagerProfilePage"));
 const FinancePage = lazy(() => import("./pages/FinancePage"));
 const SeasonFinanceReport = lazy(() => import("./pages/SeasonFinanceReport"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const TeamLookPage = lazy(() => import("./pages/TeamLookPage.tsx")); // #5115
 const TrainingPage = lazy(() => import("./pages/TrainingPage"));
 const AcademyPage = lazy(() => import("./pages/AcademyPage"));
 // #2491: Graduation Day er sin egen T1-side, ikke en blok paa Academy.
@@ -176,7 +178,7 @@ const StaffProfilePage = lazy(() => import("./pages/StaffProfilePage"));
 const PRELOAD_TABLE = [
   ["/dashboard", DashboardPage], ["/riders", RidersPage], ["/riders/:id", RiderStatsPage],
   ["/staff/:id", StaffProfilePage], ["/auctions", AuctionsPage], ["/auctions/history", AuctionHistoryPage],
-  ["/transfers", TransfersPage], ["/team", TeamPage], ["/teams/:id", TeamProfilePage],
+  ["/transfers", TransfersPage], ["/team", TeamPage], ["/team/look", TeamLookPage], ["/teams/:id", TeamProfilePage],
   ["/standings", RankingsHubPage], ["/board", BoardroomRoute], ["/board/meeting", AnnualMeetingRoute],
   ["/sponsors", SponsorsPage], ["/notifications", NotificationsPage], ["/forum", ForumPage],
   ["/forum/:postId", ForumPostPage], ["/compare", RiderComparePage], ["/profile", ProfilePage],
@@ -260,6 +262,7 @@ export default function App({ initialSession = undefined }) {
   const [mounted, setMounted] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  useLostSession(session?.user?.id, pathname);
 
   useEffect(() => installRouteCodePreload({ routes: PRELOAD_ROUTES }), []); // #8009
 
@@ -412,6 +415,7 @@ export default function App({ initialSession = undefined }) {
             <Route path="auctions/history" element={<AuctionHistoryPage />} />
             <Route path="transfers" element={<TransfersPage />} />
             <Route path="team" element={<TeamPage />} />
+            <Route path="team/look" element={<I18nReadyGate ns="teamLook"><TeamLookPage /></I18nReadyGate>} />
             {/* #1609: Teams/H2H/Season-Preview konsolideret ind i Standings-hub'en.
                 Bevarer dybe links via redirect (eget hold som Compare-A på H2H). */}
             <Route path="teams" element={<Navigate to="/standings" replace />} />

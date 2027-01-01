@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { RIDER_TYPE_KEYS } from "../../lib/riderTypeKeys";
 import { SENTENCE_CASE } from "../ui/sentenceCase.ts"; // #8816
 import TwoLines from "../ui/TwoLines.tsx"; // #9329
+import HelpLabel from "../ui/HelpLabel.tsx";
 
 // Ryttertype-badge (#49) — viser en rytters primær + sekundær type (top-2).
 // Læser de persisterede riders.primary_type/secondary_type-kolonner (beregnet
@@ -70,11 +71,14 @@ export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm"
 
   // #9329: begge roller på én linje i den færdige tabel, så en rytter med to roller
   // ikke gør rækken højere end 33 px. Telefonen må bryde mellem rollerne.
+  // #8281: i detalje-størrelsen (profilens top) står ordet "Natural" foran, som i pillen.
   if (appearance === "line") {
     return (
-      <span title={full} className={`text-cz-2 ${className}`}>
-        <span className="sr-only">{full}</span>
-        <span aria-hidden="true">
+      <span title={size === "md" ? undefined : full} className={`text-cz-2 ${className}`}>
+        {size === "md" && <span className="font-medium" data-testid="rider-type-natural-label"><HelpLabel label={t("natural.label")} help={t("natural.help")} />{" "}</span>}
+        {/* "Natural" læses allerede op som knap i detalje-størrelsen; ellers hører man det to gange. */}
+        {size !== "md" && <span className="sr-only">{full}</span>}
+        <span aria-hidden={size === "md" ? undefined : "true"}>
           {primaryLabel}
           {secondaryLabel && <span className="text-cz-3"> / {secondaryLabel}</span>}
         </span>

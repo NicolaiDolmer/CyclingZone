@@ -1,0 +1,131 @@
+{
+  "title": "Holdets udseende",
+  "save": "Gem",
+  "saving": "Gemmer",
+  "saved": "Gemt",
+  "undo": "Fortryd",
+  "leave": "Du har ikke gemt holdets nye udseende. Vil du forlade siden alligevel?",
+  "division": "Division {division}",
+  "standings": "I ranglisten",
+  "loadFailed": "Holdets udseende kunne ikke hentes",
+  "loadFailedText": "Intet er gået tabt. Prøv igen om lidt.",
+  "tryAgain": "Prøv igen",
+  "goBack": "Gå tilbage",
+  "tab": {
+    "colours": "Farver",
+    "name": "Navn",
+    "mark": "Bogstavmærke",
+    "jersey": "Trøje",
+    "country": "Land"
+  },
+  "suggestions": {
+    "title": "Færdige forslag",
+    "hint": "Start her, og ret bagefter",
+    "one": "Forslag {n}",
+    "use": "Brug forslag {n}"
+  },
+  "colours": {
+    "main": "Hovedfarve",
+    "name": "Navnets farve",
+    "nameHint": "Kun farver, der kan læses på hovedfarven",
+    "accent": "Ekstra farve"
+  },
+  "colour": {
+    "white": "Hvid",
+    "sand": "Sand",
+    "silver": "Sølv",
+    "grey": "Grå",
+    "black": "Sort",
+    "yellow": "Gul",
+    "amber": "Rav",
+    "orange": "Orange",
+    "red": "Rød",
+    "burgundy": "Vinrød",
+    "coral": "Koral",
+    "light_pink": "Lyserød",
+    "pink": "Pink",
+    "purple": "Lilla",
+    "lavender": "Lavendel",
+    "light_blue": "Lyseblå",
+    "blue": "Blå",
+    "navy": "Marineblå",
+    "petrol": "Petrol",
+    "mint": "Mint",
+    "lime": "Lime",
+    "green": "Grøn",
+    "forest": "Skovgrøn",
+    "brown": "Brun"
+  },
+  "name": {
+    "style": "Skriftstil",
+    "hint": "Holdets navn på holdsiden og i løbet. Selve navnet ændrer du i Indstillinger."
+  },
+  "wordmark": {
+    "italic": "Kursiv",
+    "lowercase": "Små bogstaver",
+    "wide": "Luftig",
+    "narrow": "Smal",
+    "stripes": "Striber",
+    "cut": "Skåret",
+    "box": "Kasse",
+    "two_colour": "To farver"
+  },
+  "mark": {
+    "letters": "Bogstaver",
+    "style": "Stil",
+    "hint": "Bruges i lister, hvor der er lidt plads"
+  },
+  "markStyle": {
+    "plain": "Ren",
+    "split": "Delt",
+    "cut": "Skåret",
+    "speed": "Fart",
+    "narrow": "Smal",
+    "line": "Linje",
+    "ring": "Ring",
+    "field": "Felt"
+  },
+  "jersey": {
+    "pattern": "Mønster",
+    "order": "Rækkefølge på farverne",
+    "orderOne": "Rækkefølge {n}"
+  },
+  "kit": {
+    "plain": "Ensfarvet",
+    "chest_band": "Brystbånd",
+    "shoulder_band": "Skulderbånd",
+    "diagonal": "Diagonal",
+    "halves": "Halveret",
+    "contrast_sleeves": "Kontrastærmer"
+  },
+  "glasses": {
+    "model": "Briller",
+    "hint": "Alle dine ryttere har de samme. Stellet har holdets ekstra farve.",
+    "lens": "Glas"
+  },
+  "glassesModel": {
+    "shield": "Ét stort glas",
+    "full_frame": "Helt stel",
+    "half_frame": "Halvt stel"
+  },
+  "lens": {
+    "smoke": "Røg",
+    "gold": "Guld",
+    "blue": "Blå",
+    "green": "Grøn",
+    "red": "Rød",
+    "clear": "Klar",
+    "purple": "Lilla",
+    "orange": "Orange"
+  },
+  "country": {
+    "team": "Holdets land",
+    "teamHint": "Det første valg gælder med det samme. Skifter du senere, gælder det fra næste sæson.",
+    "teamWaiting": "Skifter til {country} i sæson {season}",
+    "manager": "Dit eget land",
+    "managerHint": "Det kan du altid skifte",
+    "choose": "Vælg et land",
+    "none": "Intet land passer",
+    "failed": "Landene kunne ikke hentes"
+  }
+}

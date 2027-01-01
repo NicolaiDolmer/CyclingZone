@@ -1,0 +1,24 @@
+{
+  "version": "7.790",
+  "date": "2027-01-01",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "interface",
+      "en": {
+        "title": "Assign riders straight from the race",
+        "body": "When a race shares a race day with another, Assign riders now sits right by the race. One tap shows both races together, and Back to the race returns you to where you were."
+      },
+      "da": {
+        "title": "Fordel ryttere direkte fra løbet",
+        "body": "Når et løb deler løbsdag med et andet, står Fordel ryttere nu lige ved løbet. Med ét tryk ser du begge løb samtidig, og Tilbage til løbet fører dig tilbage til det løb, du kom fra."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

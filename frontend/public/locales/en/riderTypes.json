@@ -1,6 +1,7 @@
 {
   "natural": {
     "label": "Natural",
+    "help": "The role he is built for. His potential is measured in it.",
     "roleLabel": "Natural role",
     "filterAll": "Natural role: all",
     "ariaLabel": "Natural role: {primary} / {secondary}",

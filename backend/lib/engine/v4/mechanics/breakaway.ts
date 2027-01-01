@@ -2072,7 +2072,8 @@ function chasePower6912(state: EngineState, ctx: SegmentHookContext, fieldRiderI
   const works = (id: string) => state.riders[id]?.status === "racing" && !savesHimself6912(ctx.entrants[id]);
   const engineOf = (id: string) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), fieldEngine = collectiveAbility(fieldRiderIds, ctx.entrants, CHASE_ENGINE_KEYS);
   return {
-    canPull: (id) => works(id) && !CHASE_EXEMPT_ROLES.has(ctx.entrants[id]?.role) && !spared?.has(id),
+    // Koerer han alt ud for sig selv, arbejder han ikke for holdet: han er ikke en af dem forrest, hverken i dag eller i morgen.
+    canPull: (id) => works(id) && helperCostMultiplier(ctx.entrants[id]?.effort) > 0 && !CHASE_EXEMPT_ROLES.has(ctx.entrants[id]?.role) && !spared?.has(id),
     engineOf, fieldEngine,
     breakForceOf: (group) => breakForce(group.rider_ids.filter(works).map(engineOf), fieldEngine, t),
   };
@@ -2213,6 +2214,7 @@ function leadingTeams6912(finals: ReadonlyMap<string, number>, group: RaceGroup,
 }
 
 function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHookResult {
+  const entryState = state;
   // #6818 (KUN s5_profiles_v2, ejer 21/10 "Ja, med A"): loebsspecifik klassementsevne i jagt og snor.
   const normalizedGc = ctx.s5ProfilesV2 === true ? normalizeGcContext(ctx.gcContext) : null;
   const gcAbilityOf = normalizedGc ? raceGcAbilityModel(normalizedGc) : null;
@@ -2516,6 +2518,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       if (ctx.s5ProfilesV1 === true && gcContext?.status === "one_day") {
         maxGapSeconds *= S5_ONE_DAY_LET_GO_MAX_GAP_SCALE_BY_PROFILE[ctx.route.profile_type] ?? 1;
       }
+      if (ctx.oneDayLeash6912 !== undefined) maxGapSeconds *= ctx.oneDayLeash6912; // #6912 (slukket): ejer 31/12, lateCatch6912.ts
       // #5578 (KUN official_times_v2, udbrudsmaal 6): et farligt udbrud vokser aldrig
       // forbi det mindste forspring de bremsende hold tolererer. #5578 robust: ogsaa
       // troejens tolerance lofter (alle reagerende hold, ikke kun de farlige).
@@ -2980,14 +2983,6 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     const owed = new Map([...byRider].map(([id, w]) => [id, Math.max(0, w - ((booked?.plan.chaserWork.get(id) ?? 0) * (booked?.km ?? 0)) / km)]));
     updatedRiders = applyChaseCost(updatedRiders, owed, ctx.route.distance_km > 0 ? clamp(km / ctx.route.distance_km, 0, 1) : 0) ?? updatedRiders;
   }
-  // #6912 (ejer 30/12: "Ja, på alle etaper"): paa bjerg skriver haendelserne kilometrene. Paa de andre etaper staar de her.
-  // Ja'et gaelder hjaelperne: en rytter i fri rolle koerer for sig selv.
-  if (late6912 && !rules6912) {
-    const ordered = orderedChase6912(teamOrders);
-    const chasedKm = [...workByChaseGroup.values()].map(({ plan, km }) => new Map([...plan.chaserWork].filter(([, w]) => w > 0).map(([id]) => [id, km])));
-    const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [kmAtFront6912, ...chasedKm], maxKm: Math.max(0, ctx.segment.to_km - Math.max(ctx.segment.from_km, formationKm)), onJag: (id) => ctx.entrants[id]?.role !== "free_role" && ordered.has(teamIdOf(ctx.entrants[id]) ?? "") });
-    if (jagKm !== state.jag_front_km_6912) state = { ...state, jag_front_km_6912: jagKm };
-  }
   // #5955: bremsen er arbejde — de bremsende betaler for de bremsede lad-gaa-km,
   // aldrig for km der allerede er betalt som jagt-km i samme segment.
   for (const [chaseId, { work, km }] of brakeByChaseGroup) {
@@ -3027,6 +3022,18 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     const closed = closeHold6912(state.breakaway_hold_6912);
     state = { ...state, breakaway_hold_6912: closed.state };
     events.push(...closed.events);
+  }
+  // #6912 (ejer 30/12: "Ja, på alle etaper", ejer 31/12: "Ja, samme pris"): dagen efter betaler hjaelperne for hver kilometer, de
+  // jagede, ogsaa for hold uden ordre. Paa bjerg skriver haendelserne de fleste af dem; her staar kun resten. En rytter i fri
+  // rolle koerer for sig selv.
+  if (late6912) {
+    const maxKm = Math.max(0, ctx.segment.to_km - Math.max(ctx.segment.from_km, formationKm));
+    const chasedKm = [...workByChaseGroup.values()].map(({ plan, km }) => {
+      const ids = [...plan.chaserWork].filter(([, w]) => w > 0).map(([id]) => id);
+      return rules6912 ? kmLeft6912({ riderIds: ids, km: Math.min(km, maxKm), before: entryState, after: state, events }) : new Map(ids.map((id) => [id, km]));
+    });
+    const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [...(rules6912 ? [] : [kmAtFront6912]), ...chasedKm], maxKm, pays: (id) => ctx.entrants[id]?.role !== "free_role" });
+    if (jagKm !== state.jag_front_km_6912) state = { ...state, jag_front_km_6912: jagKm };
   }
 
   if (!changed && !riders && !teamReactions && !ownAheadTeams) return { state, events };
@@ -3093,9 +3100,9 @@ function chaseLongAttack7884(entry: EngineState, result: SegmentHookResult, ctx:
   if (!(closed > 0) || !(most > 0)) return result;
   const work = new Map([...crews.values()].flat().map((id) => [id, workOf(id) * (closed / most) * effort]));
   const riders = applyChaseCost(state.riders, work, ctx.route.distance_km > 0 ? clamp(km / ctx.route.distance_km, 0, 1) : 0) ?? state.riders;
-  // Dagen efter: hold paa Jag betaler ogsaa for de km, men kun for dem, de ikke allerede koerte forrest i stykket.
-  const onJag = new Set(jag), left = kmLeft6912({ riderIds: [...crews.values()].flat(), km, before: entry, after: state, events: result.events });
-  const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [left], maxKm: km, onJag: (id) => onJag.has(teamIdOf(ctx.entrants[id]) ?? "") });
+  // Dagen efter: hjaelperne betaler ogsaa for de km, med og uden ordre, men kun for dem, de ikke allerede koerte forrest i stykket.
+  const left = kmLeft6912({ riderIds: [...crews.values()].flat(), km, before: entry, after: state, events: result.events });
+  const jagKm = bookJagKm6912({ km: state.jag_front_km_6912, parts: [left], maxKm: km, pays: () => true });
   return { ...result, state: { ...state, ...(jagKm ? { jag_front_km_6912: jagKm } : {}), riders, groups: state.groups.map((g) => (g.gap_seconds >= field.gap_seconds ? { ...g, gap_seconds: g.gap_seconds - closed } : g)) } };
 }
 

@@ -26,6 +26,14 @@ test("HeroStats holder T3-stat-opskriften (10px label, 20px/650 tabular vaerdi)"
   assert.match(heroStats, /font-data text-\[20px\] font-\[650\][^"]*tabular-nums/);
 });
 
+// #8281 (ejer 31/12, udgave 4): stille felter er lille skrift i egen gruppe; kun rækker,
+// der selv beder om det, ændrer sig.
+test("HeroStats viser stille felter i en egen gruppe, to kolonner på mobil", () => {
+  assert.match(heroStats, /if \(quiet\.length > 0\)/);
+  assert.match(heroStats, /max-sm:grid-cols-2 max-sm:border-t/);
+  assert.match(heroStats, /item\.quiet\s*\? "font-data text-sm font-semibold[^"]*tabular-nums/);
+});
+
 // TASTE fork 3 (guld): aktivt segment er guld-TEKST paa 10% guld-flade, ikke en
 // udfyldt knap. Og #3188: det aktive segment maa ikke se klikbart ud.
 test("Segmented er en hairline-gruppe med guld-tekst paa det aktive segment", () => {
