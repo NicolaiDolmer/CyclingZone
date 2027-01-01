@@ -19,6 +19,7 @@ import { formatNumber } from "../../../lib/intl.js";
 import StageProfileV2, { GradientLegend, type ProfileGeometry } from "../stagePageV2/StageProfileV2.tsx";
 import { elevationSeries, sortedClimbs, type StageProfile } from "../stagePageV2/stagePageV2Model.ts";
 import StageClimbList from "../../planning/StageClimbList.tsx"; // #8857
+import ClimbLabel from "../ClimbLabel.tsx";
 import { FlagIcon } from "./v6Ui.ts";
 import {
   v6RouteKm, v6RouteLabelPlan, v6RoutePoints, v6SummitFinish, v6TextWidth,
@@ -36,10 +37,12 @@ function RouteLabels({ geo, points, finishText }: { geo: ProfileGeometry; points
   const size = geo.narrow ? "narrow" : "wide";
   const D = points.finishKm;
   // Målets tekst står som i StageProfileV2: grundlinje 34 px over profilens top.
-  const plan = v6RouteLabelPlan(points, size, geo.W, geo.X, {
-    finishLabelWidth: finishText ? v6TextWidth(finishText, 11) : 0,
-    finishLabelY: [geo.top - 45, geo.top - 31],
-    y: (km) => geo.Y(geo.elevation(km)),
+  const plan = v6RouteLabelPlan(points, size, geo.W, geo.X, (km) => geo.Y(geo.elevation(km)), {
+    lineTop: geo.top - 30,
+    blocked: [
+      ...geo.axis,
+      ...(finishText ? [{ x0: geo.W - 6 - v6TextWidth(finishText, 11), x1: geo.W, y0: geo.top - 45, y1: geo.top - 31 }] : []),
+    ],
   });
   const halo = { stroke: "var(--bg-card)", strokeWidth: 3, paintOrder: "stroke" as const };
   return (
@@ -48,24 +51,8 @@ function RouteLabels({ geo, points, finishText }: { geo: ProfileGeometry; points
         <rect data-route-final-km x={geo.X(points.finalKmFrom)} y={geo.bottom + 13} width={Math.max(1, geo.X(D) - geo.X(points.finalKmFrom))} height={2} fill="var(--text-2)" />
       )}
       {points.climbs.map((c, i) => {
-        const p = plan.climbs[i];
-        if (!p.side) return null;
-        const tx = geo.X(c.km), ty = geo.Y(geo.elevation(c.km));
-        const left = p.side === "left";
-        const anchor = left ? "end" : "start";
-        if (size === "narrow") {
-          return (
-            <text key={`c-${c.number}`} data-route-label="climb" x={tx + (left ? -13 : 13)} y={ty - 34} textAnchor={anchor} fontSize={11} fontWeight={700} fill="var(--text-1)" className="font-data tabular-nums" {...halo}>{p.tag}</text>
-          );
-        }
-        return (
-          <g key={`c-${c.number}`} data-route-label="climb">
-            {p.name && (
-              <text x={tx + (left ? -16 : 16)} y={ty - 40} textAnchor={anchor} fontSize={12} fontWeight={700} fill="var(--text-1)" className="font-data" {...halo}>{p.name}</text>
-            )}
-            <text x={tx + (left ? -16 : 16)} y={p.name ? ty - 26 : ty - 34} textAnchor={anchor} fontSize={11} fill="var(--text-2)" className="font-data tabular-nums" {...halo}>{p.tag}</text>
-          </g>
-        );
+        const { spot } = plan.climbs[i];
+        return spot && <ClimbLabel key={`c-${c.number}`} spot={spot} />;
       })}
       {points.sprints.map((s, i) => {
         const p = plan.sprints[i];
