@@ -16,6 +16,7 @@
 // endnu; se designnoten i PR'en. Telefonen (#8547, ejer 21/11) er ProgramR5Phone: en skifter
 // Dag/Uge, Gem fast i bunden; data, kladder og gemme-kald er de samme som her.
 import { useEffect, useMemo, useRef, useState, type ComponentType, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import SmallSelectText, { UNDER_SMALL_TEXT } from "../../ui/SmallSelectText.tsx";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import Button from "../../ui/Button.jsx";
@@ -1440,13 +1441,14 @@ function Row({
               <div className="relative min-w-0 flex-1">
                 {/* Kittets felt-stil (controlClass, som Select) med en smal chevron, saa sessionsnavnet
                     kan laeses i en syvendedel af ugen; Select's faste pr-9 afkortede det. #9447: skriften
-                    bliver 12 px ogsaa paa beroering; telefonen har sin egen visning (ProgramR5Phone). */}
+                    tegnes i 12 px ogsaa paa beroering; telefonen har sin egen visning (ProgramR5Phone). */}
                 <select value={cell.session ?? ""} onChange={(e) => onEdit(weekday, slot, e.target.value)}
                   aria-label={label} title={cell.session ? sessionLabel(cell.session) : undefined} data-testid="program-r5-cell"
-                  className={`${controlClass({ size: "sm" })} pointer-coarse:text-xs! min-h-11 cursor-pointer appearance-none truncate border-transparent bg-transparent pe-5 ps-1.5 hover:border-cz-border ${cell.session ? "text-cz-1" : "text-cz-3"}`}>
+                  className={`${controlClass({ size: "sm" })} min-h-11 cursor-pointer appearance-none truncate border-transparent bg-transparent pe-5 ps-1.5 hover:border-cz-border ${UNDER_SMALL_TEXT} ${cell.session ? "text-cz-1" : "text-cz-3"}`}>
                   {!cell.session && <option value="" disabled>–</option>}
                   {sessionOrder.map((s) => <option key={s} value={s}>{sessionLabel(s)}</option>)}
                 </select>
+                <SmallSelectText className={`pe-5 ps-[7px] ${cell.session ? "text-cz-1" : "text-cz-3"}`}>{cell.session ? sessionLabel(cell.session) : "–"}</SmallSelectText>
                 <ChevronDownIcon size={12} aria-hidden="true" className="pointer-events-none absolute end-1 top-1/2 -translate-y-1/2 text-cz-3" />
               </div>
               {dot}

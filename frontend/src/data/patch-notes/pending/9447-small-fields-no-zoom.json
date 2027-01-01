@@ -1,0 +1,19 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "area": "interface",
+      "en": {
+        "title": "No more zooming in on small fields on iPhone",
+        "body": "The page stays put when you tap a field or menu in Training, Planning and Finance."
+      },
+      "da": {
+        "title": "iPhone zoomer ikke længere ind på de små felter",
+        "body": "Siden bliver stående, når du trykker på et felt eller en menu i Træning, Planlægning og Økonomi."
+      },
+      "refs": [9447]
+    }
+  ]
+}
