@@ -4,6 +4,9 @@ import { useState, useEffect, useLayoutEffect, useId, useRef, useCallback, Suspe
 import { Outlet, Link, NavLink, useNavigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
+import { leaveIfSessionLost } from "../lib/lostSession.ts";
+import { readOwnTeam, ERRORS_BEFORE_MESSAGE } from "../lib/ownTeamRead.ts";
+import TeamUnknown from "./TeamUnknown.tsx";
 import { sharedApiFetch, TAB_SHARE_MS } from "../lib/tabShare.ts"; // #9369
 import { startPresenceHeartbeat, readOnlineCountFromPresence } from "../lib/presenceHeartbeat.ts"; // #6343
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej (afløser den lokale expireSessionIfRejected, se #5233 fund 2)
@@ -755,6 +758,8 @@ export default function Layout({ viewerId } = {}) {
   const [openGroups, setOpenGroups]         = useState({});
   const [onlineCount, setOnlineCount]       = useState(0);
   const [teamLoaded, setTeamLoaded]         = useState(false);
+  // Mens holdet ikke kan læses, ville siderne vise "intet" som en kendsgerning.
+  const [teamUnknown, setTeamUnknown]       = useState(false);
   // #2068: fallback-værdier til SetupWizardModal hvis auto-bootstrap (nedenfor)
   // ikke kan fuldføre stille (fx holdnavnet blev taget i mellemtiden) — modalen
   // skal så starte forudfyldt med det spilleren skrev ved signup, ikke tomt.
@@ -901,6 +906,7 @@ export default function Layout({ viewerId } = {}) {
   }, [isAdmin, session]);
 
   useEffect(() => {
+    let unmounted = false;
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) return;
       setLegacyAcademyViewer((viewer) => viewer ?? session.user.id);
@@ -908,23 +914,32 @@ export default function Layout({ viewerId } = {}) {
       setSeenSync((n) => n + 1); // genberegn prikkerne med gulvet
       setSession(session);
 
-      const { data: teamData } = await supabase.from("teams").select("id, name, balance, division, manager_name").eq("user_id", session.user.id).maybeSingle();
-      if (teamData) {
-        setTeam(teamData);
-        setBalance(teamData.balance);
-      } else {
-        // #8940: holdet oprettes nu af TeamReadyGate (App.jsx), FØR Layout
-        // monteres, så siderne og Layouts egne hooks (Klub/Scouting-nav m.fl.)
-        // aldrig kører uden hold, og #2102's hårde reload er væk. Når vi alligevel
-        // står her uden hold (fx holdrækken blev slettet), vises SetupWizard
-        // forudfyldt fra signup-metadata som før.
-        const meta = session.user.user_metadata || {};
-        setSetupPrefill({
-          teamName: (meta.team_name || "").trim(),
-          managerName: (meta.manager_name || "").trim(),
-        });
-      }
-      setTeamLoaded(true);
+      // Holdet hentes for sig selv: fejler opslaget, prøves det igen, mens resten af menuen går videre.
+      let failed = false;
+      void readOwnTeam(
+        () => supabase.from("teams").select("id, name, balance, division, manager_name").eq("user_id", session.user.id).maybeSingle(),
+        () => unmounted,
+        (errors) => { failed = true; if (errors >= ERRORS_BEFORE_MESSAGE) setTeamUnknown(true); void leaveIfSessionLost(() => !unmounted); },
+      ).then((teamData) => {
+        if (teamData === undefined) return;
+        if (failed) { setTeamUnknown(false); refreshMarketBalance(); } // siden hentes forfra med holdet
+        if (teamData) {
+          setTeam(teamData);
+          setBalance(teamData.balance);
+        } else {
+          // #8940: holdet oprettes nu af TeamReadyGate (App.jsx), FØR Layout
+          // monteres, så siderne og Layouts egne hooks (Klub/Scouting-nav m.fl.)
+          // aldrig kører uden hold, og #2102's hårde reload er væk. Når vi alligevel
+          // står her uden hold (fx holdrækken blev slettet), vises SetupWizard
+          // forudfyldt fra signup-metadata som før.
+          const meta = session.user.user_metadata || {};
+          setSetupPrefill({
+            teamName: (meta.team_name || "").trim(),
+            managerName: (meta.manager_name || "").trim(),
+          });
+        }
+        setTeamLoaded(true);
+      });
       applyUnread(session.user.id, await fetchUnreadCount(session.user.id), setUnread);
 
       if (!API) { console.error("VITE_API_URL is not set — presence/streak calls skipped"); return; }
@@ -945,6 +960,7 @@ export default function Layout({ viewerId } = {}) {
         body: JSON.stringify({ context: "team_update", data: {} }),
       }, { name: "achievements-team-update", maxAgeMs: TAB_SHARE_MS.achievements }).catch(() => {});
     });
+    return () => { unmounted = true; };
   }, []);
 
   useEffect(() => {
@@ -1314,12 +1330,12 @@ export default function Layout({ viewerId } = {}) {
             pb-16 på desktop, 16px sider på mobil. pb-24 på mobil er IKKE spec-drift:
             den clearer den fixede MobileQuickNav-bar. T3-full-bleed-ruter får ingen
             padding/cap — siden ejer selv hero-bleed + indre containere. */}
-        <div className={isFullBleedRoute(location.pathname)
+        <div className={isFullBleedRoute(location.pathname) && !teamUnknown
           ? ""
           : `pt-4 px-4 pb-24 md:pt-7 md:px-8 md:pb-16 mx-auto ${isWideContent ? "max-w-full" : "max-w-6xl"}`}>
           {/* #5435: rating-kontakten — alle sider skifter model samtidig. */}
           <RiderRatingModeGate>
-            <Outlet />
+            {teamUnknown ? <TeamUnknown /> : <Outlet />}
           </RiderRatingModeGate>
         </div>
       </main>
