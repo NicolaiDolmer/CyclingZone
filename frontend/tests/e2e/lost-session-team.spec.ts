@@ -61,13 +61,20 @@ test("a login that is gone sends the player to login at the next page", async ({
 
 test("a login that cannot be renewed right now does not sign the player out", async ({ page }) => {
   await login(page);
-  await page.route("**/auth/v1/token?**", (route) => json(route, { message: "upstream" }, 503));
+  let tries = 0;
+  await page.route("**/auth/v1/token?**", (route) => { tries += 1; return json(route, { message: "upstream" }, 503); });
+  await page.clock.install();
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find((name) => /^sb-.*-auth-token$/.test(name))!;
     localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), expires_at: 1, expires_in: 0 }));
   });
   await goTo(page, "/finance");
-  await page.waitForTimeout(3000);
+  // Klienten prøver i op til 30 sekunder, før den svarer, at login ikke kan fornyes.
+  for (let seconds = 0; seconds < 40; seconds += 1) {
+    await page.clock.runFor(1000);
+    await page.evaluate(() => fetch("/favicon.ico").catch(() => {})); // giv svarene tid til at nå frem
+  }
+  expect(tries).toBeGreaterThan(5);
   await expect(page).toHaveURL(/\/finance$/);
   expect(await page.evaluate(() => Object.keys(localStorage).some((name) => /^sb-.*-auth-token$/.test(name)))).toBe(true);
 });
