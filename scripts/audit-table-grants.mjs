@@ -19,6 +19,10 @@ function name(raw, unchangedLegacy = false) {
   const value = raw.trim().replaceAll('"', '').toLowerCase();
   return value.includes('.') ? value : `public.${value}`;
 }
+// The patterns below read one line; PostgreSQL does not care where a line breaks. Only for matching:
+// whether a statement is unchanged is still decided on its exact text.
+const asWritten = text => text;
+const oneLine = text => text.replace(/\s+/g, ' ').replace(/ ?\. ?/g, '.');
 function freshAcl() { return new Map([...ROLES, 'public'].map(r => [r, new Set()])); }
 function createdTable(text, legacy = false) {
   const m = text.match(new RegExp(`^CREATE\\s+(?:UNLOGGED\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(${NAME})(?=\\s|\\()`, 'i'));
@@ -26,18 +30,25 @@ function createdTable(text, legacy = false) {
   return m ? name(m[1]) : null;
 }
 
-export function auditSource(source, { checkNewTables = true, existingTables = new Set(), existingStatements = new Set(), exposureSource = source } = {}) {
+// Both readings count: joining the lines can only add findings, never take one away.
+export function auditSource(source, options) {
+  return [...new Set([asWritten, oneLine].flatMap(read => auditReading(source, read, options)))];
+}
+
+function auditReading(source, read, { checkNewTables = true, existingTables = new Set(), existingStatements = new Set(), exposureSource = source } = {}) {
   const findings = [];
   const statements = splitStatements(source);
   const tables = new Map();
-  for (const { text } of statements) {
-    if (existingStatements.has(text)) continue;
+  for (const { text: raw } of statements) {
+    if (existingStatements.has(raw)) continue;
+    const text = read(raw);
     const table = createdTable(text);
     if (checkNewTables && table?.startsWith('public.') && !existingTables.has(table)) tables.set(table, { text, rls: false, policies: [] });
-    else if (checkNewTables && !existingStatements.has(text) && /\bCREATE\s+(?:UNLOGGED\s+)?TABLE\b/i.test(text) && !table) findings.push('Unsupported dynamic CREATE TABLE: use auditable top-level DDL.');
+    else if (checkNewTables && /\bCREATE\s+(?:UNLOGGED\s+)?TABLE\b/i.test(text) && !table) findings.push('Unsupported dynamic CREATE TABLE: use auditable top-level DDL.');
   }
   // Exposure checks apply even without a CREATE TABLE in the same file.
-  for (const { text } of splitStatements(exposureSource)) {
+  for (const { text: raw } of splitStatements(exposureSource)) {
+    const text = read(raw);
     if (/^GRANT\b/i.test(text) || /^ALTER\s+DEFAULT\s+PRIVILEGES\b/i.test(text)) {
       const to = text.match(/\bTO\s+(.+)$/i);
       const clientRoles = to && /(?:^|,)\s*(?:GROUP\s+)?"?(?:anon|authenticated|public)"?(?=\s*(?:,|WITH\b|GRANTED\b|$))/i.test(to[1]);
@@ -77,10 +88,11 @@ export function auditSource(source, { checkNewTables = true, existingTables = ne
   }
   const acls = new Map(), resets = new Map();
   const objectKey = (kind, table) => `${kind}:${table}`;
-  for (const { text } of statements) {
+  for (const { text: original } of statements) {
+    const text = read(original), unchanged = existingStatements.has(original);
     // Unsupported unchanged objects cannot satisfy a new supported table's
     // contract. Ignore their names, while newly added forms still fail closed.
-    const objectName = raw => name(raw, existingStatements.has(text));
+    const objectName = raw => name(raw, unchanged);
     const rls = text.match(new RegExp(`^ALTER\\s+TABLE\\s+(?:ONLY\\s+)?(${NAME})\\s+(ENABLE|DISABLE)\\s+ROW\\s+LEVEL\\s+SECURITY$`, 'i'));
     if (rls && tables.has(objectName(rls[1]))) tables.get(objectName(rls[1])).rls = rls[2].toUpperCase() === 'ENABLE';
     const policy = text.match(new RegExp(`^CREATE\\s+POLICY\\s+(?:"[^"]+"|\\w+)\\s+ON\\s+(${NAME})(?:\\s+AS\\s+(?:PERMISSIVE|RESTRICTIVE))?(?:\\s+FOR\\s+(SELECT|INSERT|UPDATE|DELETE|ALL))?(?:\\s+TO\\s+(.+?))?\\s+(?:USING|WITH\\s+CHECK)\\b`, 'i'));
@@ -112,7 +124,7 @@ export function auditSource(source, { checkNewTables = true, existingTables = ne
         }
       }
     }
-    if (!existingStatements.has(text) && /^(?:DO|CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION)\b/i.test(text) && /\b(?:GRANT|REVOKE|CREATE\s+POLICY|DISABLE\s+ROW)\b/i.test(text)) findings.push('Unsupported dynamic privilege/policy DDL: verify it explicitly; do not broaden grants to silence this audit.');
+    if (!unchanged && /^(?:DO|CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION)\b/i.test(text) && /\b(?:GRANT|REVOKE|CREATE\s+POLICY|DISABLE\s+ROW)\b/i.test(text)) findings.push('Unsupported dynamic privilege/policy DDL: verify it explicitly; do not broaden grants to silence this audit.');
   }
   function checkAccess(kind, object, roles) {
     const key = objectKey(kind, object), acl = acls.get(key) || freshAcl();
@@ -170,7 +182,7 @@ export function auditChangedSource(source, previousSource = null) {
   const recreations = [];
   for (const [index, { text }] of currentStatements.entries()) {
     if (previous.has(text)) continue;
-    const drop = text.match(/^DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(.+?)(?:\s+(?:CASCADE|RESTRICT))?$/i);
+    const drop = oneLine(text).match(/^DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(.+?)(?:\s+(?:CASCADE|RESTRICT))?$/i);
     if (!drop) continue;
     for (const raw of drop[1].split(',')) {
       const table = name(raw);
