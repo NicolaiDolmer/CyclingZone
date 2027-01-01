@@ -342,6 +342,8 @@ import { loadTacticsStageCapability7864, writeTacticsStages7864, roleSnapshot786
 import { fillRaceTactics7864 } from "../lib/raceTacticsBulk7864.js";
 import { prepareOrdersWithRoles9993, writeTacticsPlan9993 } from "../lib/tacticsPlanSave9993.ts";
 import { isStagePlanEnabled, loadLongAttack7884Places, loadStagePlanContext, longAttack7884OpenForRaceApi, orderHasStagePlan, stagePlanRevisionOk } from "../lib/stagePlanApi.js"; // #7003, #8828
+import { chooseWhen7417Open, loadSwitchPlaces7417 } from "../lib/stageSwitchPlaces7417.ts"; // #7417
+import { surfaceRulesRevision } from "../lib/raceEngineRulesRevision.ts"; // #7417
 import { loadAbandonedRiderIds } from "../lib/raceIncidents.js"; // #9993
 import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #7855
 import { breakawayHold6912OpenForRace } from "../lib/breakawayHold6912Flag.js"; // #6912
@@ -7076,6 +7078,11 @@ router.get("/races/:raceId/team-orders", requireAuth, async (req, res) => {
       jersey_hunt_7855: stagePlanRevisionOk(race) && await jerseyHunt7855OpenForRace({ supabase, race }),
       // #8828: "Angrib paa"-stederne pr. etape med rutens fingeraftryk, kun naar loebet tager imod dem. Ellers false.
       long_attack_7884: stagePlanRevisionOk(race) && await longAttack7884OpenForRaceApi({ supabase, race }) ? await loadLongAttack7884Places({ supabase, raceId: race.id }) : false,
+      // #7417: "Vaelg hvornaar": stederne, hvor motoren skifter opgave, pr. etape. Slukket, eller kan de ikke hentes: false.
+      choose_when_7417: stagePlanRevisionOk(race) && await loadSwitchPlaces7417({
+        supabase, race, rulesRevision: surfaceRulesRevision({ race, storedRevision: race.engine_rules_revision }), onError: captureException,
+        open: () => chooseWhen7417Open({ supabase, isBetaTester: async () => (await isViewerBetaTester(req)) === true }),
+      }),
       // #6912: loebet koerer med udbrudsreglerne, saa fladen forklarer holdets tre valg paa bjerg. Kun en boolean.
       breakaway_hold_6912: stagePlanRevisionOk(race) && await breakawayHold6912OpenForRace({ supabase, race }),
       // #5574, #9895: loebet koerer med reglen, saa fladen viser ordren og forklarer kaptajnens spurt. Kun booleans.
@@ -15448,7 +15455,7 @@ router.get("/admin/value-transition", requireOwner, async (req, res) => {
   }
 });
 
-// GET /api/admin/value-preview?to=<model>&step=<0-4> — #5686: EJER-forhåndsvisning
+// GET /api/admin/value-preview?to=<model>&step=<0-4>&wage=<model> — #5686: EJER-forhåndsvisning
 // af hele populationens rytterværdi FØR (modellen app_config peger på nu) og
 // EFTER (`to`, et id fra VALUATION_MODEL_IDS) ved trin `step`. Samme
 // beregningssti som søndagskørslen (recomputeRiderValue); se
@@ -15459,7 +15466,7 @@ router.get("/admin/value-preview", requireOwner, async (req, res) => {
   const parsed = parseValuePreviewQuery(req.query);
   if (!parsed.ok) return res.status(400).json({ error: parsed.error });
   try {
-    res.json(await valuePreviewService.getPreview(supabase, { to: parsed.to, step: parsed.step }));
+    res.json(await valuePreviewService.getPreview(supabase, { to: parsed.to, step: parsed.step, wage: parsed.wage }));
   } catch (e) { captureApiRouteError(e, req); res.status(500).json({ error: e.message }); }
 });
 

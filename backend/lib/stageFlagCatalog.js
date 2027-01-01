@@ -541,6 +541,9 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "auctions_cross_season_8875",
   // #8531: Hjaelp skifter aldringens tekst paa denne kontakt (binaert som motoren: "beta" = slukket).
   "gradual_aging_8531",
+  // #6912/#7884: Hjaelp skifter teksten om Jag og viser angrebsstederne paa disse (binaert som motoren: "beta" = slukket).
+  "breakaway_hold_6912",
+  "long_attack_7884",
 ]);
 
 // #3564: spiller-synlige flag som serveren selv laeser binaert (kun "on" taender,
@@ -553,4 +556,4 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
 //  - training_midnight_settlement: dagens dato afregnes kl. 24 (training_midnight_from naaet).
 export const PLAYER_DERIVED_FLAG_KEYS = Object.freeze(["training_midnight_settlement"]);
 
-export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248", "auctions_cross_season_8875", "gradual_aging_8531"]);
+export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248", "auctions_cross_season_8875", "gradual_aging_8531", "breakaway_hold_6912", "long_attack_7884"]);

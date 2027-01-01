@@ -21,13 +21,8 @@ test.beforeEach(async ({ page }) => {
   await installNetworkMocks(page);
   await stabilizePage(page);
 
-  // Holdnavnet skal være ledigt: LoginPage slår op med .single() før signUp,
-  // og fixtures' generiske rest-mock ville ellers svare med et eksisterende hold.
-  await page.route("**/rest/v1/teams**", route => {
-    const request = route.request();
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
-    return json(route, null);
-  });
+  // Holdnavnet er ledigt: LoginPage spørger serveren før signUp.
+  await page.route("**/api/public/team-name?**", route => json(route, { taken: false }));
 
   // GoTrue svarer med et rent user-objekt (ingen access_token) når email-
   // bekræftelse er slået til. supabase-js oversætter det til session: null,

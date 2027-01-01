@@ -57,6 +57,23 @@ test("hver aarsag faar sin egen saetning; en blandet aarsag paastaar ingen grund
   assert.equal(mainFor("noget_nyt"), "dropGeneric");
 });
 
+test("#7884: losing contact after the rider's planned attack has its own explanation", () => {
+  const attack: Ev = { type: "stage_plan_leg", km: 60, params: { rider_id: "a", task: "attack", reason: "long_attack" } };
+  const loss = split(75, "mixed");
+  const story = storyOf([splitMoment(75, "mixed")], behind);
+  const mainFor = (...events: Ev[]) => riderWhy(input("a", 12, [...events, loss], story)).main;
+  assert.equal(mainFor(attack), "dropAfterAttack");
+  assert.equal(mainFor(), "dropGeneric");
+  assert.equal(mainFor({ ...attack, km: 80 }), "dropGeneric");
+  assert.equal(mainFor({ ...attack, params: { ...attack.params, rider_id: "b" } }), "dropGeneric");
+  assert.equal(mainFor({ ...attack, params: { ...attack.params, task: "save" } }), "dropGeneric");
+  assert.equal(mainFor({ ...attack, params: { ...attack.params, reason: "trigger" } }), "dropGeneric");
+  for (const [lang, text] of [["en", "Is dropped after the attack"], ["da", "Bliver sat efter angrebet"]]) {
+    const locale = JSON.parse(readFileSync(new URL(`../../public/locales/${lang}/races.json`, import.meta.url), "utf8"));
+    assert.equal(locale.stagePageV2.why.main.dropAfterAttack, text);
+  }
+});
+
 test("hvad der foerte til det: en dag i udbruddet og den daarlige dag", () => {
   const caught: Ev = { km: 60, type: "breakaway_caught", params: { group_id: "breakaway-0", rider_ids: ["a"] } };
   const breakaway = { morning_rider_ids: ["a"], outcomes: { a: "caught" as const } };

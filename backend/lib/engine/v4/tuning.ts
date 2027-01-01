@@ -511,6 +511,8 @@ export const LATE_CATCH_6912_TUNING: LateCatchTuning = deepFreeze({
     hilly: 190, "hilly:flat_sprint": 300, "hilly:descent": 130, "hilly:long_climb": 240,
   },
   startByKeyWeek: { flat: 160, rolling: -30, mountain: 200 },
+  climbBeforeByKey: { "high_mountain:long_climb": { seconds: 150, mid: 0.4, full: 200 } },
+  oneDayLeash: { share: 0.6, full: 150 },
   secondsPerKm: 4,
   capSeconds: 480,
   easePerKm: 12,

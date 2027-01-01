@@ -57,11 +57,12 @@
 // 31/8) om at no_active_season ikke måtte være en gate: ejeren har siden
 // besluttet, at én værdiskrivning efter skiftet vejer tungere end en uge uden.
 
+import { randomUUID } from "node:crypto";
 import { copenhagenDateString, copenhagenHour, copenhagenWeekdayKey } from "./copenhagenTime.js";
 import { refreshChangedRiderValues } from "./riderValueRefresh.js";
 import { captureException } from "./sentry.js";
 import { ADMIN_ACTION_TYPE, SUNDAY_VALUE_FROM_HOUR } from "./economyConstants.js";
-import { nextPhaseStep, readPhaseStepStrict, writePhaseStep } from "./riderValuationModelSelect.js";
+import { nextPhaseStep, readPhaseStepStrict } from "./riderValuationModelSelect.js";
 import { TRANSITION_PHASE_LOG_SOURCE, TRANSITION_PHASE_STATUS } from "./seasonTransitionPhaseLog.js";
 
 // Genudstilles her, men bor i economyConstants.js: den fil har ingen imports,
@@ -157,58 +158,47 @@ function isMissingTableError(error) {
   return new RegExp(`(relation|table) \\S*${RIDER_VALUE_SUNDAY_LOG_TABLE}\\S* does not exist`, "i").test(msg);
 }
 
-// Atomisk dato-CLAIM. UNIQUE(run_date) gør INSERT'et til den naturlige mutex:
-// vinder vi rækken, ejer vi dagen; taber vi den (23505), har en anden proces
-// (eller en tidligere tick samme søndag) allerede kørt, og vi må IKKE mutere.
-async function defaultClaimRunDate({ supabase, runDate }) {
-  const { error } = await supabase.from(RIDER_VALUE_SUNDAY_LOG_TABLE).insert({ run_date: runDate });
-  if (!error) return { claimed: true, tableMissing: false };
+// Each retry gets its own token. The RPC only replaces stale unfinished claims.
+async function defaultClaimRunDate({ supabase, runDate, now, token }) {
+  const { data, error } = await supabase.rpc("claim_sunday_value_run", {
+    p_run_date: runDate, p_now: now.toISOString(), p_token: token,
+  });
+  if (!error) return { claimed: data === true, tableMissing: false };
   if (isMissingTableError(error)) return { claimed: false, tableMissing: true };
-  if (error.code === "23505" || /duplicate key|unique constraint/i.test(String(error.message || ""))) {
-    return { claimed: false, tableMissing: false };
-  }
   throw new Error(`sunday-value-sweep claim: ${error.message}`);
 }
 
-// FRIGIV dagens claim igen. Kaldes KUN når v4-refresh'en fejlede: uden den ville et enkelt 8-sekunders
-// statement-timeout koste hele ugens værdiopdatering, fordi næste tick blot
-// fandt claim-rækken og svarede already_ran_today. Før #4419 lå refresh'en i
-// trainingSweep, som cron kaldte hvert 5. minut, så en transient fejl helede
-// sig selv; det loft må omlægningen ikke fjerne.
-async function defaultReleaseRunDate({ supabase, runDate }) {
-  const { error } = await supabase.from(RIDER_VALUE_SUNDAY_LOG_TABLE).delete().eq("run_date", runDate);
+async function defaultReleaseRunDate({ supabase, runDate, token }) {
+  const { data, error } = await supabase.from(RIDER_VALUE_SUNDAY_LOG_TABLE).delete()
+    .eq("run_date", runDate).eq("claim_token", token).is("completed_at", null).select("run_date");
   if (error) throw error;
+  return data?.length === 1;
 }
 
-// Efter-skrivning: fyld claim-rækken med resultatet. Fejler DENNE, beholder vi
-// claim'et (rækken findes), værdierne er skrevet, og en manglende opsummering
-// må aldrig kunne udløse en gentagelse af selve mutationen.
-async function defaultCompleteRun({ supabase, runDate, summary }) {
-  const { error } = await supabase
-    .from(RIDER_VALUE_SUNDAY_LOG_TABLE)
-    .update({
-      scanned: summary.scanned ?? null,
-      changed: summary.changed ?? null,
-      written: summary.written ?? null,
-      completed_at: new Date().toISOString(),
-    })
-    .eq("run_date", runDate);
+// The RPC takes the same row lock as claim and writes all fields in one transaction.
+async function defaultCompleteRun({ supabase, runDate, token, now, valueRefresh, phaseStep }) {
+  const { data, error } = await supabase.rpc("publish_sunday_values", {
+    p_run_date: runDate, p_token: token, p_now: now.toISOString(),
+    p_updates: valueRefresh.updates, p_scanned: valueRefresh.scanned,
+    p_price_model: valueRefresh.modelId, p_wage_model: valueRefresh.wageModelId,
+    p_phase_step: phaseStep,
+  });
+  if (error) throw new Error(`sunday-value-sweep publication failed (${error.code ?? "unknown"})`);
+  return data;
+}
+
+// The answer can be lost after the commit. The log row is written in that same
+// transaction, so a completed row with our token proves the values are out.
+async function defaultReadPublished({ supabase, runDate, token }) {
+  const { data, error } = await supabase.from(RIDER_VALUE_SUNDAY_LOG_TABLE).select("written")
+    .eq("run_date", runDate).eq("claim_token", token).not("completed_at", "is", null).maybeSingle();
   if (error) throw error;
+  return data?.written ?? null;
 }
 
 /**
- * Kør søndagens værdi-pipeline. No-op hvis: ikke søndag (dansk tid), før
- * SUNDAY_VALUE_FROM_HOUR, sæsonskiftet kører eller står for døren (#5842),
- * log-tabellen mangler, eller dagen allerede er kørt. Fejler v4-refresh'en, frigives dagens claim igen, og
- * jobbet svarer skipped:"value_refresh_failed", så næste tick prøver forfra.
- *
- * @param {object} args
- * @param {object} args.supabase, service-role Supabase-client
- * @param {Date} args.now, PÅKRÆVET (AGENTS.md hard rule 16): en default ville
- *   lade tests læse vægur-tiden, og et søndags-gated job ville så bestå eller
- *   fejle afhængigt af hvilken ugedag suiten kører.
- * @returns {Promise<{ran: boolean, skipped?: string, runDate?: string,
- *   claimReleased?: boolean, valueRefresh?: object|null}>}
+ * Run one Copenhagen Sunday after the season gate. now is required so callers
+ * and tests choose the window and the lease age explicitly.
  */
 export async function runSundayValueSweep({
   supabase,
@@ -217,8 +207,8 @@ export async function runSundayValueSweep({
   claimRunDate = defaultClaimRunDate,
   releaseRunDate = defaultReleaseRunDate,
   completeRun = defaultCompleteRun,
+  readPublished = defaultReadPublished,
   readPhaseStep = readPhaseStepStrict,
-  advancePhaseStep = writePhaseStep,
   loadTransitionState = defaultLoadTransitionState,
   log = noop,
   captureExceptionFn = captureException,
@@ -258,7 +248,8 @@ export async function runSundayValueSweep({
     return { ran: false, skipped: transitionGate.reason, runDate };
   }
 
-  const { claimed, tableMissing } = await claimRunDate({ supabase, runDate });
+  const token = randomUUID();
+  const { claimed, tableMissing } = await claimRunDate({ supabase, runDate, now, token });
   if (tableMissing) {
     // Fail-safe'en er korrekt (ingen mutation uden dedup-anker), men den må
     // ikke være tavs: cron-wrapperen logger kun når ran er true, så et
@@ -272,75 +263,49 @@ export async function runSundayValueSweep({
   }
   if (!claimed) return { ran: false, skipped: "already_ran_today" };
 
-  // ── 1. v4-refresh: base_value/CPV/typer følger de udviklede evner ──
-  // #5497 TRIN-TÆLLEREN: app_config.rider_value_phase_step er det trin der
-  // SIDST er skrevet (0 = kørselsdagen). Søndagen regner med næste trin
-  // (loft 4) og skriver det tilbage, når kørslen er fuldført og prisen er v6.
-  // Læses STRIKST inde i try'en: en DB-fejl frigiver dagen som enhver anden
-  // refresh-fejl, i stedet for at regne hele populationen på et gættet trin.
-  // Under v4/v5 regnes trinnet ud, men modellerne læser det ikke, og nøglen
-  // røres ikke (se trin 3 nedenfor).
-  let valueRefresh = null;
-  let phaseStep = null;
+  let prepared, phaseStep, written;
   try {
     phaseStep = nextPhaseStep(await readPhaseStep(supabase));
-    valueRefresh = await refreshValues(supabase, { log, phaseStep });
-  } catch (err) {
-    // FEJLET REFRESH ⇒ FRIGIV DAGEN OG PRØV IGEN. Retry er sikker, også når refresh'en nåede at
-    // skrive nogle ryttere: den genberegner rent fra v4 og skriver kun diffs.
-    // Loftet er cadencen selv: det timelige tick giver et forsøg pr. time fra
-    // SUNDAY_VALUE_FROM_HOUR til midnat (#5842: ca. 10 med kl. 14).
-    log(`value-refresh fejlede: ${err.message}`);
-    captureExceptionFn(err, { tags: { cron: "sunday-value-sweep", stage: "value-refresh" } });
-    try {
-      await releaseRunDate({ supabase, runDate });
-    } catch (releaseErr) {
-      // Kan vi ikke frigive, står claim'et, og næste tick svarer
-      // already_ran_today — den gamle adfærd. Så det skal ses.
-      log(`sunday-value-sweep kunne ikke frigive claim: ${releaseErr.message}`);
-      captureExceptionFn(releaseErr, { tags: { cron: "sunday-value-sweep", stage: "release-claim" } });
-      return { ran: false, skipped: "value_refresh_failed", runDate, claimReleased: false };
-    }
-    return { ran: false, skipped: "value_refresh_failed", runDate, claimReleased: true };
-  }
-
-  // ── 2. Opsummering (markedsblendet, der lå her, er fjernet i #6642) ──
-  try {
-    await completeRun({
-      supabase,
-      runDate,
-      summary: {
-        scanned: valueRefresh?.scanned,
-        changed: valueRefresh?.changed,
-        written: valueRefresh?.written,
+    prepared = await refreshValues(supabase, {
+      dryRun: true, log, phaseStep,
+      onProductionModelError(error) {
+        log(`sunday-value-sweep ALARM: wage basis skipped; prices can still be published: ${error.message}`);
+        captureExceptionFn(error, { tags: { cron: "sunday-value-sweep", stage: "wage-model" } });
       },
     });
+    written = await completeRun({
+      supabase, runDate, now, token, valueRefresh: prepared,
+      phaseStep: prepared.typefree ? phaseStep : null,
+    });
   } catch (err) {
-    // Opsummeringen er bogføring, ikke mutation, claim'et står, så en fejl her
-    // må ikke se ud som om søndagen ikke kørte.
-    log(`sunday-value-sweep opsummering fejlede: ${err.message}`);
-    captureExceptionFn(err, { tags: { cron: "sunday-value-sweep", stage: "complete-run" } });
-  }
-
-  // ── 3. Trin-tælleren tælles op (#5497), samme afslutnings-sti som completed_at ──
-  // KUN når prisen er v6 (refresh'en melder typefree) og refresh'en er
-  // fuldført — vi er kun nået hertil, hvis den ikke kastede. Der skrives det
-  // trin kørslen FAKTISK regnede med, ikke "læs + 1" igen, så en gentaget
-  // afslutning aldrig kan tælle to gange. Fejler skrivningen, står nøglen på
-  // forrige trin, og næste søndag regner det samme trin igen: præmien bliver
-  // et trin længere, aldrig et trin for tidligt væk.
-  let phase = { step: valueRefresh?.typefree ? phaseStep : null, advanced: false };
-  if (valueRefresh?.typefree === true) {
+    let claimReleased = false, releaseError = null;
     try {
-      await advancePhaseStep(supabase, phaseStep);
-      phase = { step: phaseStep, advanced: true };
-    } catch (err) {
-      log(`sunday-value-sweep kunne ikke taelle trin-taelleren op: ${err.message}`);
-      captureExceptionFn(err, { tags: { cron: "sunday-value-sweep", stage: "phase-step" } });
+      // Release first: it waits for a publication still in progress, so the check below sees its outcome.
+      claimReleased = await releaseRunDate({ supabase, runDate, token });
+      if (!claimReleased && prepared) written = await readPublished({ supabase, runDate, token });
+    } catch (releaseErr) {
+      releaseError = releaseErr; // best-effort: reported right below, after the original error
     }
+    if (written == null) {
+      log(`value-refresh fejlede: ${err.message}`);
+      captureExceptionFn(err, { tags: { cron: "sunday-value-sweep", stage: "value-refresh" } });
+      if (releaseError) {
+        log(`sunday-value-sweep kunne ikke frigive claim: ${releaseError.message}`);
+        captureExceptionFn(releaseError, { tags: { cron: "sunday-value-sweep", stage: "release-claim" } });
+      }
+      return { ran: false, skipped: "value_refresh_failed", runDate, claimReleased };
+    }
+    log(`sunday-value-sweep: svaret gik tabt, men vaerdierne er skrevet (${runDate})`);
   }
-  log(sundaySweepSummaryLine({ valueRefresh, phase }));
 
+  if (written === null) {
+    log(`sunday-value-sweep skrev intet (${runDate}): en anden kørsel har overtaget`);
+    return { ran: false, skipped: "claim_lost", runDate };
+  }
+  const { updates: _updates, before: _before, dryRun: _dryRun, ...result } = prepared;
+  const valueRefresh = { ...result, written };
+  const phase = { step: prepared.typefree ? phaseStep : null, advanced: prepared.typefree === true };
+  log(sundaySweepSummaryLine({ valueRefresh, phase }));
   return { ran: true, runDate, valueRefresh, phase };
 }
 
@@ -352,8 +317,9 @@ export async function runSundayValueSweep({
 export function sundaySweepSummaryLine({ valueRefresh, phase } = {}) {
   const model = valueRefresh?.modelId ?? "?";
   const step = phase?.step == null ? "-" : `${phase.step}${phase.advanced ? "" : " (ikke gemt)"}`;
+  const wage = valueRefresh?.productionSkipped ? "skipped" : valueRefresh?.wageModelId ?? "?";
   const cpv = valueRefresh?.productionChanged ?? "?";
-  return `sunday-value-sweep: model ${model} · phase step ${step} · production_value changed: ${cpv}`;
+  return `sunday-value-sweep: price model ${model} / wage model ${wage} · phase step ${step} · production_value changed: ${cpv}`;
 }
 
 /**

@@ -301,6 +301,7 @@ export function planEstimateWrite(input, params) {
 // Det eneste der må forlade serveren (gate H4): tal + ord og "ændret siden sidst"
 // for holdets eget skøn. Aldrig usikkerheden, vidensniveauet eller loftet bag.
 // Skønnet vises aldrig under rytterens nuværende rating (§3.2).
+/** @param {any} row @param {{ currentRating?: number|null }} [options] */
 export function publicEstimateView(row, { currentRating } = {}) {
   if (!row || row.value == null || !CERTAINTY_WORDS.includes(row.certainty)) return { hidden: true };
   const floor = ratingFloor(currentRating);

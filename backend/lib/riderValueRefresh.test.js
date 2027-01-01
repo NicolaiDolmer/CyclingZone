@@ -230,7 +230,7 @@ function refreshSupabase(riderRow) {
   const page = (rows) => ({
     eq() { return this; },
     order() { return this; },
-    range: async (from) => ({ data: from === 0 ? rows.map((r) => ({ ...r })) : [], error: null }),
+    limit: async () => ({ data: rows.map((r) => ({ ...r })), error: null }),
   });
   return {
     writes,
