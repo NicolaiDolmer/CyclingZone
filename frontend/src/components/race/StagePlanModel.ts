@@ -607,7 +607,7 @@ export type StagePlanSwitchNote =
 
 const NOTE_EPS_KM = 0.01;
 /** Holdarbejde skifter ved sidste segments start (stagePlanEngine.ts SEGMENT_WORK_TASKS). */
-const SEGMENT_WORK_TASKS: ReadonlySet<StagePlanTask> = new Set<StagePlanTask>(["tempo", "shelter_leader"]);
+export const SEGMENT_WORK_TASKS: ReadonlySet<StagePlanTask> = new Set<StagePlanTask>(["tempo", "shelter_leader"]);
 
 /**
  * Rutens stykker der er eet segment i motoren, ud fra profilens egne felter: stigninger

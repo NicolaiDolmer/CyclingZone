@@ -47,6 +47,7 @@ import { captainRulesPreviewActive } from "./captainRules5574PreviewMock.ts"; //
 import { breakawayRulesPreviewActive } from "./breakawayRules6912PreviewMock.ts"; // #6912
 import { attackStory8045Profiles, attackStory8045Results, attackStory8045Timeline } from "./attackStory8045PreviewMock.ts"; // #8045
 import { withSponsor7928Preview } from "./sponsorBoard7928PreviewMock.ts"; // #7928
+import { teamLookPreviewRoute } from "./teamLook5115PreviewMock.ts"; // #5115
 import { withRaceCancelled9205Preview } from "./raceCancelled9205PreviewMock.ts"; // #9205
 
 // [epic #4592 del 3] "Tilmeld dig næste sæson" (#452) — statefuld in-memory
@@ -199,6 +200,8 @@ export function installPreviewMock() {
     const accept = readAccept(input, init);
 
     try {
+      const teamLook = teamLookPreviewRoute(url, method, init); // #5115: ?teamLook=on
+      if (teamLook) return teamLook;
       if (method === "GET" || (method === "POST" && url.includes("/rest/v1/rpc/founder_public_list"))) {
         const club = clubPreview(window.location, url, wantsObject(accept));
         if (club !== undefined) return jsonResponse(club);

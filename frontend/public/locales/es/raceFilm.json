@@ -46,6 +46,8 @@
   "climb": {
     "gained": "{rider} gana tiempo en la subida.",
     "gainedNamed": "{rider} gana tiempo en {climb}.",
+    "gainedLate": "Más atrás en la carrera, {rider} gana tiempo en la subida.",
+    "gainedLateNamed": "Más atrás en la carrera, {rider} gana tiempo en {climb}.",
     "cracked": "{rider} se rompe en la subida y se descuelga.",
     "crackedNamed": "{rider} se rompe en {climb} y se descuelga."
   },

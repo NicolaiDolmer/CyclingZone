@@ -61,13 +61,14 @@ import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
 import { fetchLeadingSeats } from "../data/leadingSeats.ts"; // #9492
 import { activeSquadAction, averageAge, clubRiderCount, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
-import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
+import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, JerseyIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
 import { EngineDataTable, useTableEngine, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import TableTitleBar from "../components/ui/TableTitleBar.tsx"; // #9329
 import TwoLines from "../components/ui/TwoLines.tsx"; // #9329
 import { SQUAD_ABILITIES_VIEW_HIDDEN, standardSquadColumns } from "../components/team/squadStandardColumns.ts"; // #9329
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import { useTeamIdentities } from "../lib/teamIdentities.ts"; // #5115
 
 // #9156: højst så længe venter Mit hold på auktion-/transferliste-opslagene før visning.
 const OWN_LISTINGS_FIRST_WAIT_MS = 1_500;
@@ -1222,6 +1223,7 @@ const TEAM_TABS = ["squad", "contracts", "development", "stats", "transfers"]; /
 
 export function TeamPage() {
   const { t } = useTranslation("team");
+  const { enabled: teamLookEnabled } = useTeamIdentities(); // #5115
   const scouting = useScouting();
   const reputationOn = useRiderReputation();
   // #3071: sæson-referenceår til alders-visning/badges/filtre (se riderAge.js).
@@ -1494,7 +1496,7 @@ export function TeamPage() {
         // ikke bare en affordance at fjerne. Samme <TeamLink>-mønster som
         // RiderProfileHero (#3068/#2227).
         title={team?.id
-          ? <TeamLink id={team.id} className="hover:text-cz-accent-t transition-colors">{team.name || t("page.fallbackTitle")}</TeamLink>
+          ? <TeamLink id={team.id} className="hover:text-cz-accent-t transition-colors [overflow-wrap:anywhere]">{team.name || t("page.fallbackTitle")}</TeamLink>
           : (team?.name || t("page.fallbackTitle"))}
         // #9447: divisionen flyttede herop, da rækken med store tal udgik. Saldoen står kun i menuen.
         subtitle={[
@@ -1502,6 +1504,17 @@ export function TeamPage() {
           team?.division && t("manager.division", { n: team.division }),
           team && t("page.clubCount", { count: clubCount, cap: CLUB_RIDER_CAP }),
         ].filter(Boolean).join(" · ") || undefined}
+        // #5115: only while the page behind it is open for this player. The taller title row takes its 14 px
+        // from the space around it, so the squad stands where it did, also if the button arrives late.
+        // On a phone the button is a jersey alone, so a long team name keeps its one line.
+        actionsInTitleRow={teamLookEnabled}
+        className={teamLookEnabled ? "-mt-[7px] !mb-[17px]" : ""}
+        actions={team && teamLookEnabled && (
+          <Link to="/team/look" aria-label={t("page.look")} className={`${buttonClass({ variant: "secondary", size: "sm" })} no-underline max-sm:w-11 max-sm:!px-0`}>
+            <JerseyIcon size={20} aria-hidden="true" className="sm:hidden" />
+            <span className="max-sm:hidden">{t("page.look")}</span>
+          </Link>
+        )}
       />
       {/* #2183: egne ryttere på auktion skal stadig kunne ses uden at gå til
           /auctions. #8278 (rettelse 8): men som én stille linje, ikke et guld-

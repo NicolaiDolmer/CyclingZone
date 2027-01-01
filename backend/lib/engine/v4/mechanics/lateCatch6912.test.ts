@@ -1,12 +1,12 @@
 // #6912: feltet holder dagens udbrud paa afstand og henter det sent (lateCatch6912.ts). Runde proevetal, ikke spillets.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { breakForce, breakRoomSeconds, capClosing, catchPlaceKm, finishCatchPlaces6912, chaseForce, easeField, floorCap, followField, holdKm, lateCatchForRace, lateCatchStartKm, lateCatchTarget, paidShare, roomCeiling, tightened, type LateCatchTuning } from "./lateCatch6912.ts";
+import { breakForce, breakRoomSeconds, capClosing, catchPlaceKm, finishCatchPlaces6912, chaseForce, easeField, floorCap, followField, holdKm, lateCatchForRace, lateCatchStartKm, oneDayLeash6912For, oneDayLeashShare6912, lateCatchTarget, paidShare, roomCeiling, tightened, type LateCatchTuning } from "./lateCatch6912.ts";
 import { LATE_TEST_6912 } from "../testUtils/holdField6912.ts";
 import { finaleHook } from "../finale.ts";
 import { makeHookCtx } from "../testUtils/makeHookCtx.ts";
 import { RACE_V4_TUNING } from "../tuning.ts";
-import type { EngineState, Entrant, RaceGroup, RouteV2, Segment, SegmentHookContext } from "../types.ts";
+import type { EngineState, Entrant, RaceGroup, RouteV2, Segment, SegmentHookContext, StageInput } from "../types.ts";
 
 const T: LateCatchTuning = LATE_TEST_6912;
 const ROUTE = { distance_km: 180, profile_type: "hilly", finale_type: "flat_sprint", segments: [{ index: 0, kind: "flat", from_km: 0, to_km: 180, avg_gradient: 0 }] } as unknown as RouteV2;
@@ -101,6 +101,40 @@ test("sprinterholdene henter hurtigere, jo flere de er, og langsommere mod et st
   assert.equal(cap(10, 2), cap(10, 1) / 2);
   assert.equal(cap(0, 1), 0);
   assert.equal(cap(10, 1, "hilly"), Infinity, "kun hvor der er en graense");
+});
+
+const climbs = (...before: number[]) => {
+  const segments: Segment[] = [];
+  let km = 0;
+  for (const [i, length] of [...before, 10].entries()) {
+    segments.push({ kind: "flat", from_km: km, to_km: km + 20 } as Segment, { kind: "climb", from_km: km + 20, to_km: km + 20 + length, avg_gradient: i === before.length ? 8 : 5 } as Segment);
+    km += 20 + length;
+  }
+  return { distance_km: km, profile_type: "high_mountain", finale_type: "long_climb", segments } as unknown as RouteV2;
+};
+
+test("ejer 31/12: i et stort etapeloeb faar udbruddet mere plads, naar der er klatret meget foer den sidste stigning, og mindre, naar der er klatret lidt", () => {
+  const t = { ...T, climbBeforeByKey: { "high_mountain:long_climb": { seconds: 100, mid: 0.5, full: 100 } } }, at = (route: RouteV2, tuning: LateCatchTuning) => lateCatchTarget(route, lateCatchStartKm(route, tuning), null, tuning)!;
+  const change = (...before: number[]) => at(climbs(...before), t) - at(climbs(...before), T);
+  assert.deepEqual([change(), change(10), change(10, 10), change(20, 20)], [-50, 0, 50, 50], "under, paa og over midten, og aldrig mere end fuldt");
+  for (const other of [{ profile_type: "mountain" }, { finale_type: "descent" }]) {
+    const route = { ...climbs(10, 10), ...other } as RouteV2;
+    assert.equal(at(route, t), at(route, T), JSON.stringify(other));
+  }
+  assert.equal(lateCatchForRace(t, 7).climbBeforeByKey, undefined, "ikke i korte etapeloeb");
+  assert.equal(lateCatchForRace(t, 21), t);
+});
+
+test("ejer 31/12: i et endagsloeb for senior i bjergene faar udbruddet kortere snor, naar der er lidt at klatre foer den sidste stigning", () => {
+  const leash = { share: 0.5, full: 100 }, t = { ...T, oneDayLeash: leash };
+  assert.deepEqual([climbs(), climbs(10), climbs(10, 10), climbs(20, 20)].map((r) => oneDayLeashShare6912(r, leash)), [0.5, 0.75, 1, 1]);
+  assert.equal(oneDayLeashShare6912(ROUTE, leash), 0.5, "ingen stigning er ogsaa lidt at klatre");
+  const on = (over: Record<string, unknown> = {}, route: Record<string, unknown> = {}) =>
+    oneDayLeash6912For({ rules_revision: "s5_profiles_v3", gc_context: { status: "one_day" }, route: { ...climbs(10), ...route }, late_catch_6912: t, ...over } as unknown as StageInput);
+  assert.deepEqual(on(), { oneDayLeash6912: 0.75 });
+  assert.deepEqual(on({}, { profile_type: "mountain" }), { oneDayLeash6912: 0.75 });
+  for (const over of [{ squad: "u23" }, { squad: "junior" }, { gc_context: { status: "standings" } }, { gc_context: undefined }, { rules_revision: "s5_profiles_v2" }, { late_catch_6912: null }, { late_catch_6912: T }]) assert.deepEqual(on(over), {}, JSON.stringify(over));
+  for (const profile_type of ["hilly", "medium_mountain", "cobbles", "flat"]) assert.deepEqual(on({}, { profile_type }), {}, profile_type);
 });
 
 test("korte etapeloeb har egne maal, et stort etapeloeb og et ukendt antal etaper har ikke", () => {

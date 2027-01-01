@@ -17,6 +17,8 @@ import {
   STAGE_PLAN_TASKS, TASK_ROLES, TERMINAL_TASKS, hardestPlanEffort, legHuntTask, repairLegs, taskChoiceKey, taskChoiceOptions, triggerKm, validateStagePlanLegs,
   type StagePlanEffort, type StagePlanLeg, type StagePlanRole, type StagePlanRoute, type StagePlanTask, type StagePlanTaskChoice, type StagePlanTrigger,
 } from "../race/StagePlanModel.ts";
+import { isPlaceTrigger7884, placeKeyOf7884 } from "./longAttack7884Model.ts";
+import { placeError7417, withoutSharedSwitch7417 } from "./switchPlaces7417.ts"; // #7417
 
 // ── Rutedelene ───────────────────────────────────────────────────────────────
 
@@ -171,11 +173,12 @@ export type PartTaskChoice = { choice: StagePlanTaskChoice; error: string | null
 
 export function partTaskChoices(
   tasks: readonly StagePlanTask[], index: number, parts: readonly RoutePart[], role: StagePlanRole,
-  route: StagePlanRoute, original: readonly StagePlanLeg[] | null = null,
+  route: StagePlanRoute, saved: readonly StagePlanLeg[] | null = null,
   /** #9352: vis ogsaa de opgaver, der ikke passer i planen, med grunden. Udeladt = de er vaek som i dag. */
   /** #7884: kun ét angreb. Et senere stykke, der også er angreb, får den valgte opgave, før planen prøves. */
   { explain = false, oneAttack = false }: { explain?: boolean; oneAttack?: boolean } = {},
 ): PartTaskChoice[] {
+  const original = withoutSharedSwitch7417(saved, route); // #7417
   const current = partChoices(original, route, parts)?.[index] ?? { task: tasks[index] };
   const key = taskChoiceKey(current);
   const candidates: StagePlanTaskChoice[] = PICKABLE.flatMap((task): StagePlanTaskChoice[] => {
@@ -193,7 +196,7 @@ export function partTaskChoices(
   return candidates.flatMap((choice): PartTaskChoice[] => {
     const { task, hunt } = choice;
     if (task === "hunt_kom") return [{ choice, error: "stage_plan_hunt_needs_breakaway", legs: [] }];
-    if (taskChoiceKey(choice) === key) return [{ choice, error: null, legs: [...(original ?? [])] }];
+    if (taskChoiceKey(choice) === key) return [{ choice, error: null, legs: [...(saved ?? [])] }];
     const isHunt = hunt || task === "hunt_points";
     if (!isHunt && !TASK_ROLES[task].includes(role)) return [];
     // A displayed breakaway on a later part can only be inherited from the opening leg.
@@ -209,7 +212,7 @@ export function partTaskChoices(
       else legs[0] = { task };
     }
     if (keepExact && dropped) legs.push(dropped);
-    let error = validateStagePlanLegs(legs, role, route);
+    let error = validateStagePlanLegs(legs, role, route) ?? placeError7417(legs, original, route);
     const part = parts[index];
     const end = parts[index + 1]?.km ?? Infinity;
     if (keepExact && !error) {
@@ -327,8 +330,8 @@ export function todayTasks(legs: readonly StagePlanLeg[], climbs: StagePlanRoute
     switch (task) {
       case "attack": {
         const at = (from as { at?: string } | undefined)?.at;
-        if (at === "climb_start") return { key: "attackPlace", place: `climb:${(from as unknown as { kom_index: number }).kom_index}` }; // #7884
         if (at === "final_km" || at === "finale") return { key: "attackFinale" };
+        if (isPlaceTrigger7884(from)) return { key: "attackPlace", place: placeKeyOf7884(from) }; // #7884
         const climb = from?.at === "kom" ? climbs.find(c => c.index === from.kom_index)?.name : null;
         return climb ? { key: "attack", climb } : { key: "attackUnspecified" };
       }

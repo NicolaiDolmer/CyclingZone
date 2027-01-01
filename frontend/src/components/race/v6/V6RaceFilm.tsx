@@ -44,7 +44,7 @@ import {
 } from "./v6RaceFilmModel.ts";
 import { ChevronDownIcon } from "./v6Ui.ts"; // #6350
 import { groupAhead, v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts"; // #6350
-import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts"; // #6350
+import { v6MarkedGroup, v6OwnTimeHighlights, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts"; // #6350
 import { FilmPlace, FilmStamp } from "./V6FilmStamp.tsx"; // #6350
 import V6OwnTimeDetails, { aloneText, useFilmOwnTime6350Enabled } from "./V6OwnTimeDetails.tsx"; // #6350
 
@@ -212,7 +212,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const highlights = useMemo(() => {
     if (timeTrial) return [];
     const source = attackStoryOn ? attackReportSource(story, attackStory, narrative.events) : story;
-    return curateMoments(clock ? v6OwnTimeStory(source) : source, cast, undefined, narrative);
+    return clock ? v6OwnTimeHighlights(source, cast, narrative) : curateMoments(source, cast, undefined, narrative);
   }, [timeTrial, attackStoryOn, clock, story, attackStory, cast, narrative]);
   const earlyAttacks = useMemo(() => (attackStoryOn ? earlyAttackFilmLines(narrative.events, highlights, {
     timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null, mine: cast.mine,
@@ -247,9 +247,10 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   // #7859: med spoiler-skjoldet åbner filmen etapen, når den er spillet (eller trukket) i mål,
   // samme regel som den hidtidige film. Filmen starter altid ved start, så referatet allerede
   // stopper ved positionen; vinderen står først, når filmen er i mål.
-  // #8343: mellemtiderne er linjer i det ene referat. Med skjoldet står de ikke (som før): de følger
-  // filmen, og målet er ikke en af dem, så de åbnes, når filmen er i mål.
-  const splitLines = useMemo(() => (timeTrial || spoiler.active ? [] : v6SplitLines(story, cast.mine)), [timeTrial, spoiler.active, story, cast.mine]);
+  // #6350: mellemtider følger filmens ur også med skjold. Ellers ville de flytte tidligere
+  // linjer, når skjoldet åbner i mål. Den hidtidige film viser dem stadig først efter åbningen.
+  const hideSplitLines = timeTrial || (spoiler.active && !clock);
+  const splitLines = useMemo(() => (hideSplitLines ? [] : v6SplitLines(story, cast.mine)), [hideSplitLines, story, cast.mine]);
   // #8824: hvem der har kørt i spidsen af jagten. Kun løb, hvor loggen har skrevet det; ellers er listen tom og filmen som før.
   const turns = useMemo(() => (timeTrial ? [] : chaseLines(narrative.events, cast, timelineVersion, D)), [timeTrial, narrative.events, cast, timelineVersion, D]);
   const lines = useMemo<FilmReportLine[]>(() => {
@@ -533,14 +534,14 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
             <p className="m-0 border-t border-cz-border py-3 text-sm text-cz-2">{t("raceFilm:report.empty")}</p>
           ) : (
             <ol className="m-0 list-none p-0">
-              {visible.map((l) => (isChaseLine(l)
+              {visible.map((l, i) => (isChaseLine(l)
                 ? <ChaseReportLine key={l.id} line={l} current={current?.id === l.id} onJump={() => jumpToLine(l)} />
                 : isAttackStoryLine(l)
                 ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jumpToLine(l)} />
                 : isSplitTimeLine(l)
                 ? <SplitTimeReportLine key={l.id} line={l} showOwnGap={ownGapShown(l)} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l, ownGapShown(l))} />
                 : isClimbAttackLine(l)
-                ? <ClimbAttackReportLine key={l.id} ownMark={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
+                ? <ClimbAttackReportLine key={l.id} afterWinner={report != null && visible.slice(0, i).some((before) => before.kind === "finish")} ownMark={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
                 : <ReportLine key={l.id} attackStoryOn={attackStoryOn} ownTime={report != null} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />))}
             </ol>
           )}
@@ -607,8 +608,9 @@ function FilmRoute({ profile, km, groups, marked }: { profile: StageProfile; km:
 const OWN_MARK_TODAY = "rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body";
 
 /** #7965: angrebet ved foden og dets udfald (to linjer), eller én linje uden topankomst. */
-function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark }: {
+function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark, afterWinner }: {
   ownMark: string;
+  afterWinner: boolean;
   line: V6ClimbAttackLine;
   current: boolean;
   cast: ReturnType<typeof castFrom>;
@@ -629,7 +631,7 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark }: {
       >
         <FilmStamp line={line} label={t("stagePageV2.story.kmAt", { km: text.km(line.km) })} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1">
-          {t(v6ClimbAttackCopyKey(line), { rider, climb: line.climbName ?? "" })}
+          {t(v6ClimbAttackCopyKey(line, afterWinner), { rider, climb: line.climbName ?? "" })}
           {line.mineIds.length > 0 && (
             <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">
               <span className={ownMark}>{t("stagePageV2.story.you")}</span>

@@ -1,5 +1,6 @@
 {
   "page": {
+    "look": "Team look",
     "fallbackTitle": "My Team",
     "managerLabel": "Manager: {name}",
     "seniorCapTooltip": "Squad cap is {cap} senior riders. Academy riders don't count toward it.",

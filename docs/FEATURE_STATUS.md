@@ -32,7 +32,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |-|-|-|-|-|-|-|
 |Attacks in the race film (`race-film-attack-story-8045`)|building|-|[doc](superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md)|#8045|2026-12-23|-|
 |Race film on group time (`race-film-own-time-6350`)|building|-|[doc](superpowers/specs/2026-12-23-6350-gruppens-eget-tidspunkt-design.md)|#6350|2026-12-23|-|
-|Timed task changes (`tactics-choose-when-7417`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7417|2026-12-24|-|
+|Timed task changes (`tactics-choose-when-7417`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7417|2026-12-31|-|
 
 ## market
 
@@ -111,7 +111,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Your team's look - logo, jersey and country (`team-identity`)|building|-|[doc](design/CYCLINGZONE_VISUALS.md)|#5115|2026-12-22|Del 1 (data og server) bag team_identity_5115, som migrationen opretter slukket. Siden, mærket i lister og trøjen pr. løb mangler. Ejer 22/12: byg nu, slukket; merge efter sæsonskiftet 26/12.|
+|Your team's look - logo, jersey and country (`team-identity`)|building|-|[doc](design/CYCLINGZONE_VISUALS.md)|#5115|2026-12-22|Del 1 (data og server) bag team_identity_5115, som migrationen opretter slukket. Del 2: siden /team/look. Mærket i lister, trøjen i løbet og landets skift ved ny sæson mangler, før kontakten tændes. Ejer 22/12: byg nu, slukket; merge efter sæsonskiftet 26/12.|
 
 ## board
 

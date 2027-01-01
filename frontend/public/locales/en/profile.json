@@ -69,6 +69,7 @@
     "readTerms": "Read terms of sale"
   },
   "team": {
+    "look": "Team look",
     "title": "Team",
     "notInitialized": "Your team still needs to be initialised. Save team info to create it now.",
     "teamNameLabel": "Team name",

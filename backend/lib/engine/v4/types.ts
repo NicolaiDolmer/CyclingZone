@@ -583,8 +583,8 @@ export type StageOutput = {
   // #7003 (ADDITIVT, valgfrit, KUN s5_profiles_v3 med en etapeplan): indsatsen etapens
   // traethed bagefter regnes paa for ryttere med en plan. Udeladt uden plan.
   stage_plan_load_efforts?: Record<string, EffortLevel>;
-  // #6912 (ADDITIVT, valgfrit, KUN kontakten): km forrest for hold paa Jag, som haendelserne ikke skriver. Kun til
-  // traetheden dagen efter (raceFatigue.js); maa aldrig i loggen eller et svar, for den viser, hvem der havde ordren.
+  // #6912 (ADDITIVT, valgfrit, KUN kontakten): km forrest for hold, der jager, med og uden ordre, som haendelserne
+  // ikke skriver. Kun til traetheden dagen efter (raceFatigue.js); maa aldrig i loggen eller et svar, for den kan roebe en ordre.
   jag_front_km_6912?: Record<string, number>;
 };
 
@@ -751,7 +751,7 @@ export type RiderState = {
 export type EngineState = {
   /** #6912 (KUN kontakten breakaway_hold_6912): hvem der holder afstanden, og hvem der er brugt. Udeladt = som foer. */
   breakaway_hold_6912?: import("./mechanics/breakawayHold6912.ts").HoldState6912;
-  /** #6912 (KUN kontakten): km forrest for et hold paa Jag, hvor haendelserne ikke skriver dem (mechanics/frontWork6912.ts). Udeladt = ingen. */
+  /** #6912 (KUN kontakten): km forrest for et hold, der jager, hvor haendelserne ikke skriver dem (mechanics/frontWork6912.ts). Udeladt = ingen. */
   jag_front_km_6912?: Readonly<Record<string, number>>;
   /** #6912 (KUN kontakten): jagten i sidste stykke, saa afslutningen kan sige, hvor feltet naaede udbruddet. Noeglen er udbruddets gruppe. */
   finish_catch_6912?: Readonly<Record<string, import("./mechanics/lateCatch6912.ts").CatchMoves6912>>;
@@ -924,6 +924,8 @@ export type SegmentHookContext = {
   breakawayCurve6912?: true;
   // #6912 (ADDITIVT og VALGFRIT, KUN StageInput.late_catch_6912): som ovenfor. Udeladt = som foer.
   lateCatch6912?: import("./mechanics/lateCatch6912.ts").LateCatchTuning;
+  // #6912 (ADDITIVT og VALGFRIT, KUN StageInput.late_catch_6912 i seniorens endagsloeb i bjergene): udbruddets andel af snoren. Udeladt = som foer.
+  oneDayLeash6912?: number;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.breakaway_hold_6912 paa bjerg): udbrudsreglerne. Udeladt = som foer.
   breakawayHold6912?: import("./mechanics/breakawayHold6912.ts").HoldParts6912;
   // #9895 (ADDITIVT og VALGFRIT, KUN finalen + StageInput.captain_bunch_sprint_9895): etapeplanernes opgave ved maalstregen. Udeladt = som foer.
