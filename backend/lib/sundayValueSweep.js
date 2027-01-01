@@ -284,7 +284,7 @@ export async function runSundayValueSweep({
       claimReleased = await releaseRunDate({ supabase, runDate, token });
       if (!claimReleased && prepared) written = await readPublished({ supabase, runDate, token });
     } catch (releaseErr) {
-      releaseError = releaseErr;
+      releaseError = releaseErr; // best-effort: reported right below, after the original error
     }
     if (written == null) {
       log(`value-refresh fejlede: ${err.message}`);
