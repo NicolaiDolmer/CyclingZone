@@ -10,7 +10,7 @@ export default function RiderProfileTabs({ tabs, activeTab, onSelect }) {
   return (
     <div
       role="tablist"
-      className="-mx-4 md:mx-0 px-4 md:px-0 mt-5 flex gap-1 overflow-x-auto border-b border-cz-border scrollbar-none [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+      className="-mx-4 md:mx-0 px-4 md:px-0 mt-3 sm:mt-5 flex gap-1 overflow-x-auto border-b border-cz-border scrollbar-none [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
     >
       {tabs.map((tab) => {
         const active = tab.key === activeTab;

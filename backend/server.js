@@ -30,6 +30,7 @@ import apiRoutes from "./routes/api.js";
 import { createComebackRouter } from "./routes/comeback.js"; // #5643
 import { createBoardVerdictRouter } from "./routes/boardVerdict.js"; // #5753
 import { createPublicStageRouteRouter } from "./routes/publicStageRoute.js"; // #6574
+import { createTeamNameCheckRouter } from "./routes/teamNameCheck.ts";
 import { startCron, awaitCronsIdle, getCronInFlight, stopCronScheduling } from "./cron.js";
 import { createActionTimingMiddleware, flushActionTimingOnShutdown } from "./lib/actionTimingMonitor8101.js"; // #8101
 import { flushRateLimitLog } from "./lib/rateLimitLog.ts";
@@ -105,6 +106,13 @@ app.use("/api/board/verdict", createBoardVerdictRouter({
 // #6574: GET /api/public/stage-route/:stageId (etapens rute til road book-billedet).
 // Offentlig og read-only, whitelistet udsnit. Samme mønster: egen fil, FØR apiRoutes.
 app.use("/api/public/stage-route", createPublicStageRouteRouter({
+  supabase: createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
+    auth: { persistSession: false },
+    global: { fetch: createSupabaseFetchWithRetry() }, // #7917
+  }),
+}));
+// GET /api/public/team-name (er holdnavnet optaget?). Oprettelsen spørger før login. Samme mønster.
+app.use("/api/public/team-name", createTeamNameCheckRouter({
   supabase: createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
     auth: { persistSession: false },
     global: { fetch: createSupabaseFetchWithRetry() }, // #7917

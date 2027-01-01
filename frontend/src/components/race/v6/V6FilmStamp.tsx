@@ -7,15 +7,16 @@ import type { V6RaceStamp } from "./v6OwnTimeReport.ts";
 const oneDecimal = (km: number) => formatNumber(km, { maximumFractionDigits: 1 });
 const stampOf = (line: object): V6RaceStamp | null => (line as { race?: V6RaceStamp }).race ?? null;
 
-/** Står linjen samme sted i løbet som den før, står kilometeren kun på den første. Tiden står altid, når den er kendt.
- * Er den ukendt, siger linjen det, så feltet aldrig er tomt. */
+/** Kilometeren gentages kun for skærmlæsere. En ukendt tid står visuelt tomt. */
 export function FilmStamp({ line, label, time }: { line: object; label: string; time: string | null }) {
   const { t } = useTranslation(["races", "raceFilm"]);
   const race = stampOf(line);
+  const place = race ? t("stagePageV2.story.kmAt", { km: oneDecimal(race.km) }) : label;
+  const position = race?.joined && time === null && !race.earlier ? `${place}, ${t("raceFilm:notTimed")}.` : place;
   return (
     <span data-film-stamp className="flex flex-col font-data text-xs font-semibold tabular-nums text-cz-1">
-      <span className={race?.joined ? "sr-only" : undefined}>{race ? t("stagePageV2.story.kmAt", { km: oneDecimal(race.km) }) : label}</span>
-      {time !== null ? <span className="font-normal text-cz-3">{time}</span> : race?.joined && <span className="font-normal text-cz-3">{t("raceFilm:notTimed")}</span>}
+      <span className={race?.joined ? "sr-only" : undefined}>{position}</span>
+      {time !== null && <span className="font-normal text-cz-3">{time}</span>}
     </span>
   );
 }

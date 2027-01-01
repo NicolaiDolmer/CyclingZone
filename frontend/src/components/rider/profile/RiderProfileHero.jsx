@@ -39,10 +39,9 @@ import ValueDeltaBadge from "../ValueDeltaBadge.jsx";
 import { retirementRiskBadgeKey, seasonNumberFromReferenceYear } from "../../../lib/riderAge";
 import { contractOfferEligibility, CONTRACT_STATE } from "../../../../../backend/lib/contractOfferEligibility.js";
 import { useRiderReputation } from "../../../lib/useRiderReputation.ts";
-import { riderReputationBand, riderReputationProgress, riderReputationValue } from "../../../lib/riderReputationView.ts";
-import { formatNumber } from "../../../lib/intl.js";
+import { riderReputationBand, riderReputationValue } from "../../../lib/riderReputationView.ts";
 import { squadBadgeKey } from "../../../lib/squadBadge.ts";
-import { AlertTriangleIcon, CategoryTag, HeroStats, StarIcon, ChevronRightIcon, Portal } from "../../ui";
+import { AlertTriangleIcon, CategoryTag, HeroStats, StarIcon, ChevronRightIcon, ExchangeIcon, Portal } from "../../ui";
 import { SENTENCE_CASE } from "../../ui/sentenceCase.ts"; // #8816
 
 // Division-chip — ENESTE rå-hex-undtagelse (spec): brand-uafhængig divisions-blå.
@@ -137,10 +136,9 @@ function ReputationEventList({ events = [], open, onClose, dialogRef, position }
               });
               const raceName = event.race?.name || t("profile.reputation.unknownRace");
               return (
-                <li key={`${event.dedupe_key || event.event_kind || "event"}-${index}`} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 text-xs">
-                  <span className="font-data tabular-nums text-cz-1">+{formatNumber(Number(event.form_points || 0), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
-                  <span className="min-w-0 truncate text-cz-2">{label}</span>
-                  <span className={`col-start-2 min-w-0 truncate font-data text-3xs uppercase tracking-[.06em] text-cz-3 ${SENTENCE_CASE}`}>{raceName}</span>
+                <li key={`${event.dedupe_key || event.event_kind || "event"}-${index}`} className="text-xs">
+                  <span className="block truncate text-cz-1">{label}</span>
+                  <span className={`block truncate font-data text-3xs uppercase tracking-[.06em] text-cz-3 ${SENTENCE_CASE}`}>{raceName}</span>
                 </li>
               );
             })}
@@ -152,6 +150,38 @@ function ReputationEventList({ events = [], open, onClose, dialogRef, position }
         <Link to="/help?section=riders" onClick={onClose} className="mt-1 inline-block text-xs text-cz-accent-t underline underline-offset-2">{t("profile.reputation.help")}</Link>
       </div>
     </Portal>
+  );
+}
+
+// Ønskeliste og Sammenlign. På telefon viser siden dem ved Tilbage (#8281), så toppen
+// bliver kortere; fra sm står de i kortets øverste højre hjørne.
+export function RiderHeroShortcuts({ onWatchlist = false, onToggleWatchlist, onCompare, className = "" }) {
+  const { t } = useTranslation("rider");
+  return (
+    <div className={`flex items-center gap-1 flex-none ${className}`}>
+      {onToggleWatchlist && (
+        <button
+          type="button"
+          onClick={onToggleWatchlist}
+          title={onWatchlist ? t("header.watchlistRemove") : t("header.watchlistAdd")}
+          className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-cz border transition-colors
+            ${onWatchlist ? "border-cz-accent/40 text-cz-accent-t bg-cz-accent/5" : "border-cz-border text-cz-3 hover:text-cz-2"}`}
+        >
+          <StarIcon size={16} aria-hidden="true" fill={onWatchlist ? "currentColor" : "none"} />
+        </button>
+      )}
+      {onCompare && (
+        <button
+          type="button"
+          onClick={onCompare}
+          title={t("header.compareTitle")}
+          className="min-h-[44px] px-3 flex items-center justify-center gap-1.5 rounded-cz border border-cz-border text-xs font-semibold text-cz-3 hover:text-cz-2 transition-colors"
+        >
+          <ExchangeIcon size={16} aria-hidden="true" className="shrink-0" />
+          {t("header.compare")}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -294,32 +324,16 @@ export default function RiderProfileHero({
   const reputationValue = riderReputationValue(rider, reputationOn);
   // Niveauet (Ukendt..Legende) hører kun til omdømmet: off/shadow viser popularitet uden label.
   const reputationBand = reputationOn ? riderReputationBand(reputationValue) : null;
-  const reputationProgress = reputationOn ? riderReputationProgress(reputationValue) : null;
-  const reputationSub = (
-    <>
-      {reputationProgress && (
-        <span className="mt-1 block max-w-28">
-          <span className="block h-1 overflow-hidden rounded-cz bg-cz-subtle" aria-hidden="true">
-            <span className="block h-full bg-cz-2" style={{ width: `${reputationProgress.percent}%` }} />
-          </span>
-          <span className="mt-1 block font-data text-2xs text-cz-3 tabular-nums">
-            <span className="inline-flex items-center gap-0.5">
-            {t("profile.reputation.progressTo", { value: reputationProgress.current, target: reputationProgress.target, band: t(`profile.reputation.band.${reputationProgress.nextBand}`) })}
-              <ChevronRightIcon size={12} aria-hidden="true" className="shrink-0 text-cz-3" />
-            </span>
-          </span>
-        </span>
-      )}
-    </>
-  );
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
-        <div className="flex items-start gap-4 sm:gap-5 min-w-0">
+      <div className="flex items-start justify-between gap-4 sm:max-lg:gap-2 flex-wrap sm:flex-nowrap">
+        {/* #8281: på telefon står mærkerne i fuld bredde under billedfeltet, så to mærker
+            kan stå på én linje; fra sm står alt til højre for feltet som før. */}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 lg:gap-x-5 sm:grid-rows-[auto_auto_1fr] min-w-0">
           {/* Foto-slot (ejer-feedback bølge 5: cirkel-avataren var for lille som
               anker) — kvadratisk ramme m. initialer, klar til rigtige fotos. */}
-          <div className="mt-1 w-20 h-20 sm:w-24 sm:h-24 flex-none bg-cz-subtle border border-cz-border rounded-cz flex flex-col items-center justify-center gap-0.5">
+          <div className="mt-1 sm:row-span-3 w-20 h-20 sm:w-24 sm:h-24 flex-none bg-cz-subtle border border-cz-border rounded-cz flex flex-col items-center justify-center gap-0.5">
             <span aria-hidden="true" className="font-display text-[26px] sm:text-[30px] leading-none text-cz-2">
               {(rider.firstname?.[0] ?? "")}{(rider.lastname?.[0] ?? "")}
             </span>
@@ -334,7 +348,7 @@ export default function RiderProfileHero({
             {/* CategoryTags + data-font meta-linje — UNDER navnet */}
             <div className="flex items-center gap-2 mt-2.5 flex-wrap">
               {rider.primary_type
-                ? <RiderTypeBadge primaryType={rider.primary_type} secondaryType={rider.secondary_type} size="md" />
+                ? <RiderTypeBadge primaryType={rider.primary_type} secondaryType={rider.secondary_type} size="md" appearance="line" className="text-xs" />
                 : <CategoryTag>{typeLabel}</CategoryTag>}
               {divisionLabel && (
                 <span
@@ -357,14 +371,16 @@ export default function RiderProfileHero({
                   en spærre. Uafhængig af U23-tagget ovenfor (aldrig begge). */}
               <RiderBadges badges={[retirementRiskBadgeKey(rider, seasonYear)]} />
             </div>
+          </div>
             {/* #7951: mærker er ikon + ét ord; forklaringen står i tooltippen og i Hjælp. */}
-            <div className="mt-1 flex flex-wrap items-center gap-x-4 empty:hidden sm:mt-2.5 sm:gap-y-1" data-testid="rider-hero-marks">
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 empty:hidden max-sm:col-span-2 sm:col-start-2 sm:mt-2.5 sm:gap-y-1" data-testid="rider-hero-marks">
               <RiderChampionJersey riderId={rider.id} variant="profile" />
               <RiderTalentMark riderId={rider.id} variant="profile" />
             </div>
 
             {/* Hold (+ AI-tag) — kun når switcher-baren ikke allerede bærer
                 holdnavnet i toppen (ejer-runde 3: navnet må aldrig stå dobbelt) */}
+            {(showTeam || pendingTeam) && <div className="min-w-0 max-sm:col-span-2 sm:col-start-2">
             {showTeam && (
               <p className="text-cz-2 text-sm font-semibold mt-2 inline-flex items-center gap-1.5">
                 <TeamLink id={rider.team?.id} className="hover:text-cz-accent-t transition-colors">{teamName}</TeamLink>
@@ -384,93 +400,79 @@ export default function RiderProfileHero({
                 <TeamLink id={pendingTeam.id} className="font-semibold text-cz-accent-t hover:underline">{pendingTeam.name}</TeamLink>
               </p>
             )}
-          </div>
+            </div>}
         </div>
 
-        {/* Actions right — sekundære ikon-knapper (T3: "one secondary + the view's
-            one primary"). Den store handlings-klynge (bud/salg/auktion) sidder
+        {/* Sekundære genveje (T3). Den store handlings-klynge (bud/salg/auktion) sidder
             under stat-rækken, da den ikke passer T3's kompakte header-actions-slot. */}
-        <div className="flex items-center gap-1 flex-none">
-          {onToggleWatchlist && (
-            <button
-              onClick={onToggleWatchlist}
-              title={onWatchlist ? t("header.watchlistRemove") : t("header.watchlistAdd")}
-              className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-cz border transition-colors
-                ${onWatchlist ? "border-cz-accent/40 text-cz-accent-t bg-cz-accent/5" : "border-cz-border text-cz-3 hover:text-cz-2"}`}
-            >
-              <StarIcon size={16} aria-hidden="true" fill={onWatchlist ? "currentColor" : "none"} />
-            </button>
-          )}
-          {onCompare && (
-            <button
-              onClick={onCompare}
-              title={t("header.compareTitle")}
-              className="min-h-[44px] px-3 flex items-center justify-center rounded-cz border border-cz-border text-xs font-semibold text-cz-3 hover:text-cz-2 transition-colors"
-            >
-              {t("header.compare")}
-            </button>
-          )}
-        </div>
+        <RiderHeroShortcuts onWatchlist={onWatchlist} onToggleWatchlist={onToggleWatchlist} onCompare={onCompare} className="max-sm:hidden" />
       </div>
 
-
-      {/* Stat-række: T3's HeroStats. To kolonner på mobil (seks tal = tre rækker, ingen
-          klippede beløb), og fra sm brydes rækken hellere end at scrolle inde i kortet.
-          #3622: værdien i Omdømme/Popularitet er bevidst uden ability-farveplade;
+      {/* Stat-række: T3's HeroStats, ejer 31/12 (#8281, udgave 4): tre store tal om rytteren;
+          værdi, løn, kontrakt og omdømme er stille fakta. Fra sm brydes rækken hellere end at
+          scrolle inde i kortet. #3622: Omdømme/Popularitet er bevidst uden ability-farveplade;
           populationen er ikke evne-kalibreret (statColor.js). */}
       <HeroStats
-        className="max-sm:grid-cols-2 max-sm:gap-x-3 sm:flex-wrap sm:gap-y-4 sm:overflow-visible"
+        className="max-sm:mt-3 max-sm:pt-3"
         items={[
           {
             label: t("profile.hero.bestRoleEyebrow"),
+            help: hasRating && bestRoleKey ? t("riderTypes:bestRole.title", { role: t("riderTypes:types." + bestRoleKey) }) : undefined,
             /* Farveplade (statColor) + rollenavnet som samme chip som i tabellerne (#5435). */
             value: hasRating ? (
               bestRoleKey ? (
                 <span className="inline-flex items-center gap-2 min-w-0 max-w-full">
                   {ratingPlate}
-                  <BestRoleTag role={bestRoleKey} variant="full" className="truncate" testId="rider-hero-best-role" />
+                  <BestRoleTag role={bestRoleKey} variant="full" appearance="text" className="truncate" testId="rider-hero-best-role" />
                 </span>
               ) : ratingPlate
             ) : "—",
           },
           {
             label: potentialEyebrow,
+            // "Spejderens skøn" står kun i forklaringen (ejer 31/12, #8281; før en undertitel, #8523).
+            help: potentialViewOf(scouting?.estimateFor?.(rider?.id)) ? t("riders:potentialNumber.potentialTitle") : undefined,
             value: scouting ? (
               <span className="inline-block max-w-56 whitespace-normal text-[15px] font-semibold">
-                {/* Ejer 20/11 (#8523): navnet er Potentiale, undertitlen er "spejderens skøn". */}
-                {potentialViewOf(scouting?.estimateFor?.(rider?.id)) && (
-                  <span className="mb-0.5 block text-2xs font-normal text-cz-3" data-testid="potential-subtitle">
-                    {t("riders:potentialNumber.potentialSubtitle")}
-                  </span>
-                )}
                 <ScoutablePotentiale rider={rider} scouting={scouting} showScout={viewer === "scouting"} labelAsTitle hideLevel estimateSize="hero" showLooks={viewer === "scouting"} />
-                {/* #8523: den samlede prognose for egne ryttere som dæmpet linje under
-                    potentialet, så stat-rækken ikke får et syvende tal og brydes. */}
-                {heroPrognosis && (
-                  <span className="mt-1 flex items-baseline gap-1.5 text-2xs font-normal text-cz-3" data-testid="rider-hero-prognosis">
-                    <span title={t(prognosisTitleKey(heroPrognosis))}>{t(prognosisLabelKey(heroPrognosis))}</span>
-                    <PrognosisValue view={heroPrognosis} />
-                  </span>
-                )}
               </span>
             ) : "—",
           },
+          // Ejer 31/12 (#8281): prognosen har sit eget felt (afløser linjen under potentialet, #8523).
+          ...(heroPrognosis ? [{
+            label: t(prognosisLabelKey(heroPrognosis)),
+            help: t(prognosisTitleKey(heroPrognosis)),
+            value: (
+              <span data-testid="rider-hero-prognosis">
+                <PrognosisValue view={heroPrognosis} size="hero" />
+              </span>
+            ),
+          }] : []),
           {
             label: t("profile.hero.valueEyebrow"),
+            quiet: true,
             value: <span className="block wrap-break-word" title={valueLabel} data-testid="rider-value-amount">{valueLabel}</span>,
           },
           {
             label: t("profile.hero.salary"),
+            quiet: true,
             value: <span className="block wrap-break-word">{salaryText ?? "—"}</span>,
           },
           {
+            label: t("profile.hero.contract"),
+            quiet: true,
+            value: contractText,
+            sub: contractSub,
+          },
+          {
             label: t(reputationOn ? "profile.hero.reputationEyebrow" : "profile.hero.popularityEyebrow"),
+            quiet: true,
             value: reputationOn ? (
               <>
                 <button
                   type="button"
                   ref={reputationTriggerRef}
-                  className="block min-h-11 cursor-pointer whitespace-normal rounded-cz text-left transition-colors hover:text-cz-2 hover:underline hover:decoration-cz-border hover:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cz-2"
+                  className="-my-2 flex min-h-11 min-w-11 cursor-pointer items-center whitespace-normal rounded-cz text-left transition-colors hover:text-cz-2 hover:underline hover:decoration-cz-border hover:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cz-2"
                   onClick={() => setReputationOpen((isOpen) => {
                     if (isOpen) setReputationPosition(null);
                     return !isOpen;
@@ -485,24 +487,22 @@ export default function RiderProfileHero({
                   aria-controls="rider-reputation-details"
                   aria-haspopup="dialog"
                 >
-                  {reputationBand ? t(`profile.reputation.band.${reputationBand}`) : reputationValue == null ? "—" : Math.round(reputationValue)}
-                  {reputationSub}
+                  {/* Ejer 31/12 (#8281): kun ordet, aldrig tallet eller en bjælke. */}
+                  <span className="inline-flex items-center gap-1">
+                    {reputationBand ? t(`profile.reputation.band.${reputationBand}`) : "—"}
+                    <ChevronRightIcon size={14} aria-hidden="true" className="shrink-0 text-cz-3" />
+                  </span>
                 </button>
                 <ReputationEventList events={reputationEvents} open={reputationOpen} onClose={() => { setReputationOpen(false); setReputationPosition(null); }} dialogRef={reputationDetailsRef} position={reputationPosition} />
               </>
             ) : reputationValue == null ? "—" : Math.round(reputationValue),
-          },
-          {
-            label: t("profile.hero.contract"),
-            value: contractText,
-            sub: contractSub,
           },
         ]}
       />
 
       {/* Action-række: injiceres af parent. #7951: salget står til højre for knapperne. */}
       {(actions || banner?.kind === "finalSeason" || banner?.kind === "listed") && (
-        <div className="mt-5 flex flex-wrap items-start gap-x-6 gap-y-3 border-t border-cz-border pt-5">
+        <div className="mt-3 flex flex-wrap items-start gap-x-6 gap-y-3 border-t border-cz-border pt-3.5 sm:mt-5 sm:pt-5">
           {actions && <div className="min-w-0 flex-1 basis-64">{actions}</div>}
           {banner?.kind === "listed" && <ForSaleStatus price={banner.price} valueDelta={banner.valueDelta} />}
           <StatusBanner banner={banner} />

@@ -214,6 +214,8 @@ interface RaceWorkbenchProps {
   onSort: (sort: SquadSort) => void;
   /** Aabn et andet loeb (linjen om delte loebsdage). */
   onOpenRace?: (raceId: string) => void;
+  /** "Fordel ryttere" paa den foerste faelles dag. Mangler, naar der ingen kommende faelles dag er. */
+  onDistribute?: (() => void) | null;
   /** Mobil-arket: hovedet staar i arket selv, saa fladen viser ikke sit eget navn igen. */
   inSheet?: boolean;
   /** Kompakt, men direkte paa siden (telefonens visning Loeb): fanerne ruller med, og gem-linjen staar over bundmenuen. */
@@ -282,6 +284,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     sort,
     onSort,
     onOpenRace,
+    onDistribute = null,
     inSheet = false,
     onPage = false,
     ask = null,
@@ -546,7 +549,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           : dirty && outlook.kind === "assistantFills"
             ? tr("selection.assistantFillsEmpty") // alle taget ud ét for ét: ikke ryddet, assistenten udtager
             : null;
-  const blockReason = squadUnsaved && clientErrors.length ? tr(`selection.errors.${clientErrors[0]}`, { min: size.min, max: size.max }) : null;
+  // Over pladsen: hvor mange der skal fjernes. Ogsaa skadede taeller med, som i graensen og i telefonens Gem-knap.
+  const tooMany = sel.riderIds.length > size.max
+    ? t("unsavedBar.tooMany", { picked: sel.riderIds.length, max: size.max, count: sel.riderIds.length - size.max })
+    : null;
+  const blockReason = squadUnsaved && clientErrors.length ? tooMany ?? tr(`selection.errors.${clientErrors[0]}`, { min: size.min, max: size.max }) : null;
 
   // Holdet koerer for sprinteren alene: siden siger, at der ikke mangler en kaptajn, mens valget er ugemt.
   const sprinterLeads = view === "squad" && dirty && !readOnly && sprintLeaderAllowed && !!sel.sprintCaptainId && !sel.captainId && !sel.coCaptainId
@@ -848,6 +855,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     sharedStart: Math.max(race.gameDayStart, o.gameDayStart),
     sharedEnd: Math.min(race.gameDayEnd, o.gameDayEnd),
   }));
+  const showDistribute = !!onDistribute && overlaps.length > 0;
   const copySources = allRaces
     .filter((r) => r.id !== race.id && !withdrawn.has(r.id))
     .map((r) => ({ race: r, riders: entries.filter((e) => e.raceId === r.id) }))
@@ -984,7 +992,15 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         disabled={!squadUnsaved || locked || clientErrors.length > 0}
         className={inSheet ? "w-full" : undefined}
       >
-        {t(saveLabelKey("squad"))}
+        {/* Telefonen: antallet foelger med ned i listen. Fylder teksten for meget, staar tallet samlet paa sin egen linje. */}
+        {inSheet ? (
+          <span className="flex flex-wrap items-center justify-center gap-x-1 leading-tight" data-testid="planning-save-count">
+            <span>{t(saveLabelKey("squad"))} ·</span>{" "}
+            <span className="whitespace-nowrap tabular-nums">{t("race.saveCount", { picked: sel.riderIds.length, max: size.max })}</span>
+          </span>
+        ) : (
+          t(saveLabelKey("squad"))
+        )}
       </Button>
     ) : null;
 
@@ -1458,8 +1474,15 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
       {/* Delte loebsdage: hvilke dage og hvilket loeb; et tryk aabner det (samme linje som paa dags-tavlen). */}
       {onOpenRace && (
-        <div data-testid="planning-overlap-row" className="[&_button]:min-h-11 [&_button]:px-4 [&_summary]:min-h-11 [&_summary]:px-4 sm:[&_button]:min-h-8 sm:[&_summary]:min-h-8">
-          <RaceDayOverlapRow overlaps={overlaps} onFocusRace={onOpenRace} />
+        <div data-testid="planning-overlap-row" className={showDistribute ? "flex items-start gap-2 border-b border-cz-border py-1.5 pe-4" : undefined}>
+          <div className={`min-w-0 flex-1 ${showDistribute ? "[&_details]:border-b-0 [&>button]:border-b-0 [&_.truncate]:whitespace-normal" : ""} [&_button]:min-h-11 [&_button]:px-4 [&_summary]:min-h-11 [&_summary]:px-4 sm:[&_button]:min-h-8 sm:[&_summary]:min-h-8 `}>
+            <RaceDayOverlapRow overlaps={overlaps} onFocusRace={onOpenRace} />
+          </div>
+          {showDistribute && (
+            <Button variant="secondary" size="sm" className="min-h-11 shrink-0 whitespace-nowrap sm:min-h-8" onClick={() => onDistribute?.()} data-testid="planning-distribute-race">
+              {t("distribute.action")}
+            </Button>
+          )}
         </div>
       )}
 
@@ -1487,10 +1510,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           nextName={ask.nextName}
           busy={locked}
           saving={saving}
-          // Over pladsen: hvor mange der skal fjernes. Ellers samme grund som ved Gem.
-          reason={!dirty || clientErrors.length === 0 ? null : sel.riderIds.length > size.max
-            ? t("unsavedBar.tooMany", { picked: sel.riderIds.length, max: size.max, count: sel.riderIds.length - size.max })
-            : blockReason}
+          // Samme grund som ved Gem.
+          reason={!dirty || clientErrors.length === 0 ? null : tooMany ?? blockReason}
           error={saveError ? tr([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params) : null}
           errorHeard={errorHeard}
           errorSlot={tacticsFailed ? setStatusSlot : null}

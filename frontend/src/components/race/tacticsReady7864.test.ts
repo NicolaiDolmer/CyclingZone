@@ -225,6 +225,11 @@ test('#7884: with attack places open, the stage-win attack starts at the foot of
   const two={...route,summit_finish:false,climbs:[...route.climbs,{index:1,km:130,name:'Last',category:'1'}]};
   const both={...places,places:[places!.places[0],place('climb:1','climb',{at:'climb_start',kom_index:1},121),places!.places[1]]} as typeof places;
   assert.deepEqual(rowOf({riders,route:two,order,places:both})?.plan?.[1],{task:'attack',from:{at:'climb_start',kom_index:1}});
+  // The last climb lies inside a stretch of cobbles: the stretch is the place. A stretch without a climb is not a climb.
+  const paved=(climb_name?:string)=>({...place('sector:0','sector',{at:'sector_start',sector_index:0},125),facts:{foot_km:125,climbs_after:0,summit_finish:false,...(climb_name?{climb_name}:{})}});
+  const withSector=(climb?:string)=>({...places,places:[places!.places[0],paved(climb),places!.places[1]]}) as typeof places;
+  assert.deepEqual(rowOf({riders,route:two,order,places:withSector('Last')})?.plan?.[1],{task:'attack',from:{at:'sector_start',sector_index:0}});
+  assert.deepEqual(rowOf({riders,route:two,order,places:withSector()})?.plan?.[1],{task:'attack',from:{at:'climb_start',kom_index:0}});
   const flat=rowOf({riders,route:{...route,profile_type:'flat',summit_finish:false,climbs:[]},order,places});
   assert.deepEqual(flat?.plan,[{task:'stay_sheltered'},{task:'attack',from:{at:'finale'}}]);
   const closed=rowOf({riders,route,order});

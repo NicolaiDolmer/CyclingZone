@@ -15,6 +15,8 @@ interface CellOptions {
   pin: Pin;
   slot?: string;
   numeric?: boolean;
+  /** Højrestillet uden talskrift. */
+  alignEnd?: boolean;
   /** `matrix`: evnerne. `beforeMatrix`: tæt, men med 8 px frem til den første evne. */
   tight?: boolean | "matrix" | "beforeMatrix";
   /** Telefonen med lange overskrifter: lidt mindre luft, så tre kolonner kan være der. */
@@ -28,7 +30,7 @@ interface CellOptions {
 
 const join = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
-const align = ({ numeric, tight }: CellOptions) => (tight === "matrix" ? "text-center" : numeric ? "text-right" : "text-left");
+const align = ({ numeric, alignEnd, tight }: CellOptions) => (tight === "matrix" ? "text-center" : numeric || alignEnd ? "text-right" : "text-left");
 
 // Telefonens tabel går helt ud til skærmens kanter, så første og sidste kolonne får
 // sidens egen luft (16 px).
@@ -122,5 +124,14 @@ export function bodyCellClass(o: CellOptions & { zone?: string | null; edgeTop?:
     z ? (opaque ? z.stickyCell : z.cell) : opaque ? "bg-cz-card group-hover:bg-cz-subtle" : "",
     z && o.edgeTop ? z.edgeTop : "border-t border-cz-border",
     z && o.edgeBottom ? z.edgeBottom : "",
+  );
+}
+
+/** Afsnittets linje (fx en træningsgruppe): navnet til venstre, dets knapper til højre. */
+export function sectionHeadClass({ form, end = false }: { form: TableForm; end?: boolean }): string {
+  return join(
+    "border-t border-cz-border bg-cz-subtle align-middle font-normal",
+    form === "phone" ? "h-[53px] py-1" : "h-[37px] py-0.5 pointer-coarse:h-[53px]",
+    end ? "pl-2 pr-4 text-right" : "pl-4 pr-2 text-left",
   );
 }

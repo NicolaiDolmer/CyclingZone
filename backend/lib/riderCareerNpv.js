@@ -23,6 +23,8 @@
 
 import { ABILITY_KEYS, riderOverall, valuationOutput, valuationTypeFor } from "./riderValuation.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
+import { LEVEL_SALARY_MODEL_ID, levelSalaryBasis } from "./salaryLevelModel.ts";
+import { DISPLAY_RECIPE_KEYS, roleOutputRaw } from "./weights/displayRecipes.js";
 import {
   PROGRESSION_CONFIG,
   abilityCap,
@@ -263,6 +265,14 @@ export function careerTrajectory(rider, abilities, model) {
 // ved rytterens NUVÆRENDE evner (ingen diskontering, survival=1, ingen fremskrivning).
 // Samme kald-form + null-kontrakt som predictBaseValueV4. Ren funktion.
 export function currentProductionValue(rider, abilities, model) {
+  if (model?.model_id === LEVEL_SALARY_MODEL_ID) {
+    const outputs = DISPLAY_RECIPE_KEYS.map((role) => roleOutputRaw(abilities, role))
+      .filter((output) => output !== null);
+    if (outputs.length === 0) return null;
+    // Both database columns are integers. Round the wage first so the shared
+    // contract calculation recovers exactly that wage from the stored basis.
+    return levelSalaryBasis(Math.max(...outputs), model);
+  }
   const traj = careerTrajectory(rider, abilities, model);
   if (!traj.length) return null;
   const scale = Number.isFinite(Number(model?.scale)) ? Number(model.scale) : 1;

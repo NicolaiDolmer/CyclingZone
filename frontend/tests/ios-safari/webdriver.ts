@@ -1,5 +1,5 @@
-// Lille WebDriver-klient til Appium (#10064). node:http og ikke fetch: at bygge styreprogrammet
-// og starte Safari kan tage længere end fetchs faste ventetid på fem minutter.
+// Lille WebDriver-klient til Appium (#10064). node:http og ikke fetch: at starte Safari på
+// GitHubs Mac kan tage længere end fetchs faste ventetid på fem minutter.
 import { request } from "node:http";
 
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
@@ -38,8 +38,8 @@ export class AppiumSafari implements Browser {
   private readonly base: string;
   private constructor(base: string) { this.base = base; }
 
-  static async start(server: string, capabilities: Record<string, unknown>): Promise<AppiumSafari> {
-    const session = await call("POST", `${server}/session`, { capabilities: { alwaysMatch: capabilities, firstMatch: [{}] } }, 15 * 60_000) as { sessionId: string };
+  static async start(server: string, capabilities: Record<string, unknown>, timeoutMs = 15 * 60_000): Promise<AppiumSafari> {
+    const session = await call("POST", `${server}/session`, { capabilities: { alwaysMatch: capabilities, firstMatch: [{}] } }, timeoutMs) as { sessionId: string };
     return new AppiumSafari(`${server}/session/${session.sessionId}`);
   }
 
@@ -69,5 +69,4 @@ export class AppiumSafari implements Browser {
       catch (error) { if (attempt === 3 || !/calibration overlay/.test((error as Error).message)) throw error; }
     }
   }
-  async stop() { await this.send("DELETE", ""); }
 }
