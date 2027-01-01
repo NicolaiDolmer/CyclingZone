@@ -62,13 +62,17 @@
     "29/12: lane 2 af mobile-chromium (448 proever, 10 min 35 s) og lane 3 af mobile-webkit",
     "(273 proever, 10 min 12 s og 10 min 25 s) faeldede to PR'er uden en fejlet test, og",
     "lane 2 af mobile-webkit tog 9,9 min. Loeftet til 8 og 10, saa graenserne mellem lanerne",
-    "skaerer de tunge stykker over; een lane mere havde kun flyttet dem lidt."
+    "skaerer de tunge stykker over; een lane mere havde kun flyttet dem lidt.",
+    "1/1: lane 4 af mobile-webkit tog 9 min 53 s paa een PR og 10 min 5 s paa den naeste,",
+    "uden en fejlet test. mobile-webkit maalte 60 min 23 s samlet; loeftet til 11 som",
+    "anbefalet. Talt med --list: 11 laner skiller planlaegningens 8419-proever fra top 10",
+    "(8501-). 12 og 13 laner samler dem igen i een lane, saa tael foer naeste loeft."
   ],
   "targetSecondsPerShard": 360,
   "ceilingSecondsPerShard": 600,
   "projects": [
     { "project": "desktop-chromium", "browser": "chromium", "shards": 7 },
     { "project": "mobile-chromium", "browser": "chromium", "shards": 8 },
-    { "project": "mobile-webkit", "browser": "webkit", "shards": 10 }
+    { "project": "mobile-webkit", "browser": "webkit", "shards": 11 }
   ]
 }
