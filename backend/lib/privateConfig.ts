@@ -28,6 +28,7 @@ import { validateTalentMarksParams } from "./talentMarksParams.js";
 import { validatePlanningExpectedLoadThresholds } from "./planningExpectedLoad7535Params.js";
 import { parseWeeklyEngineDriftThresholds, type WeeklyEngineDriftThresholds } from "./weeklyEngineDriftThresholds.ts";
 import { validatePotentialPParams } from "./potentialP6110.js";
+import { LEVEL_SALARY_CONFIG_KEY, parseLevelSalaryModel } from "./salaryLevelModel.ts";
 
 export interface TalentMarksParams {
   topTalentShare: number;
@@ -51,6 +52,11 @@ export interface PrivateConfigKeySpec<T> {
 }
 
 export const PRIVATE_CONFIG_KEYS = Object.freeze({
+  [LEVEL_SALARY_CONFIG_KEY]: Object.freeze({
+    description: "Private calibration for the level1 wage model (#9003).",
+    private: true,
+    parse: parseLevelSalaryModel,
+  }),
   smart_signup_capacity_alert_threshold: Object.freeze({
     description: "Privat kapacitetsvarsel for atomar ligaplacering (#9307).",
     private: true,

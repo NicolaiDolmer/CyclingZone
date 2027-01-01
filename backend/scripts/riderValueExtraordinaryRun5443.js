@@ -80,6 +80,7 @@ import {
   RIDER_VALUE_PHASE_STEP_KEY,
   TYPEFREE_MARKET_APP_CONFIG,
   loadValuationModelById,
+  LEVEL_SALARY_MODEL_ID,
   readProductionValueModelId,
   readValuationModelId,
   withMarketFit,
@@ -154,10 +155,9 @@ export function applyBlockers({ apply, confirm, ownerAck, modelId, wageModelId, 
   // v4, ville netop denne koersel ogsaa flytte fremtidige loenkrav - det
   // modsatte af beslutningen. En advarsel er ikke nok, for koerslen er
   // engangs og backuppen er allerede brugt naar man opdager det.
-  if (wageModelId !== DEFAULT_WAGE_MODEL_ID) {
+  if (wageModelId !== DEFAULT_WAGE_MODEL_ID && wageModelId !== LEVEL_SALARY_MODEL_ID) {
     blockers.push(
-      `app_config.rider_production_value_model staar paa '${wageModelId}', ikke '${DEFAULT_WAGE_MODEL_ID}'`
-      + " - ejer-beslutning 2 (20/9) var at loengrundlaget bliver paa v4 indtil forlaengelserne er overstaaet"
+      `app_config.rider_production_value_model staar paa '${wageModelId}'. Tilladt: '${DEFAULT_WAGE_MODEL_ID}' og '${LEVEL_SALARY_MODEL_ID}'.`
     );
   }
   // Soendagen har sin EGEN koersel og sit eget claim. Deler de to dato, kan

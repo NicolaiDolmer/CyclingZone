@@ -548,7 +548,8 @@ H-numrene er handlingernes numre i #5506. Handling 10 er delt i 10a (backfill) o
     ```sql
     insert into public.rider_value_sunday_log (run_date) values ('2026-09-27');
     ```
-    Ingen evidens for, at en tom claim-række ikke udløser en alarm.
+    Historisk kommando for S3. Efter #9003 kan en ufærdig lås overtages efter udløb,
+    så en tom claim-række spærrer kun midlertidigt.
 - **Kontrol bagefter:**
   ```sql
   select run_date, scanned, changed, written, completed_at from rider_value_sunday_log where run_date = '2026-09-27';
