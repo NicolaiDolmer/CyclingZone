@@ -73,7 +73,8 @@ export async function readViewerTeam(viewerId: string, { join }: { join: boolean
       } catch { /* the direct read below decides, as before */ }
     }
   }
-  const { data } = await supabase.from("teams").select("*").eq("user_id", viewerId).maybeSingle();
+  const { data, error } = await supabase.from("teams").select("*").eq("user_id", viewerId).maybeSingle();
+  if (error) throw error; // et opslag, der fejler, er ikke "intet hold"
   return data;
 }
 
