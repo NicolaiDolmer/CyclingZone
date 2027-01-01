@@ -57,8 +57,9 @@ import {
   viewColumnsShown,
   type StandardSlot,
 } from "./standardColumns.ts";
+import { sectionLayout, type SectionLayout } from "./sectionLayout.ts";
 import TwoLines from "../TwoLines.tsx";
-import { HEAD_TEXT, headWrap, bodyCellClass, gutter, headCellClass, pinStyle, type Pin, type TableForm } from "./standardStyles.ts";
+import { HEAD_TEXT, headWrap, bodyCellClass, gutter, headCellClass, pinStyle, sectionHeadClass, type Pin, type TableForm } from "./standardStyles.ts";
 import { SCROLL_BOX_QUERY, ariaRowCount, assertUniqueSortKeys, frameBoxed, sortingStateFor } from "./tanstackTableModel.ts";
 import { useColumnWidths } from "./useColumnWidths.ts";
 import { useReorderDrag } from "./useReorderDrag.ts";
@@ -111,6 +112,12 @@ function showFocused(target: HTMLElement, table: HTMLTableElement | null, frame:
 type Row = any;
 type RowProps = Record<string, any>;
 
+/** `fit`: hvor trang telefonens form er. 0 = god plads, 1 = mindre luft, 2 og 3 = en kolonne færre. */
+export interface CellContext {
+  form: TableForm;
+  fit: 0 | 1 | 2 | 3;
+}
+
 export interface StandardColumn {
   key: string;
   /** Hvad kolonnen er. Afgør pladsen i standardrækkefølgen; udeladt = efter Status, før Evner. */
@@ -120,7 +127,7 @@ export interface StandardColumn {
   header?: ReactNode;
   /** Overskriften ved siden af navnet på telefonen, hvor der er plads til hele ordet. */
   phoneHeader?: string;
-  render?: (row: Row, index: number, ctx: { form: TableForm }) => ReactNode;
+  render?: (row: Row, index: number, ctx: CellContext) => ReactNode;
   sortKey?: string;
   numeric?: boolean;
   compact?: boolean;
@@ -138,6 +145,10 @@ export interface StandardColumn {
   wasHidden?: boolean;
   /** false: telefonen viser værdien i en anden celle (fx mærket under beløbet), så kolonnen er kun i Fuld tabel. */
   phoneColumn?: boolean;
+  /** true: telefonen viser altid kolonnen (rækkens handling). Mangler der plads, viger en anden. */
+  phoneAlways?: boolean;
+  /** Højrestillet uden talskrift (rækkens knap). Tal bruger `numeric`. */
+  alignEnd?: boolean;
   /** Gruppe med fælles «Vis alle» / «Skjul alle» i kolonnevælgeren. */
   group?: string;
   /** Kolonnens tal i sumlinjen, regnet på de viste rækker. Kræver `summaryLabel` på tabellen. */
@@ -147,6 +158,25 @@ export interface StandardColumn {
   /** Egen overskrift (fx to sorterbare ord). */
   renderHeader?: (ctx: { sort?: string; sortDir?: string; onSort?: (sortKey: string) => void; form: TableForm }) => ReactNode;
   [extra: string]: any;
+}
+
+/**
+ * Et afsnit af rækker med sin egen linje øverst (fx en træningsgruppe). Rækkerne i `rows` står
+ * i afsnittenes orden, og hvert afsnit tager de næste `rows` af dem. Hvert afsnit er sin egen
+ * `<tbody>`, så skærmlæsere hører afsnittets navn sammen med rækken.
+ */
+export interface StandardSection {
+  key: string;
+  /** Afsnittets navn som tekst: det korte navn, skærmlæseren siger. */
+  label: string;
+  /** Antal rækker i afsnittet. */
+  rows: number;
+  header: (ctx: { form: TableForm }) => ReactNode;
+  /** Afsnittets egne knapper, i linjens højre side. */
+  actions?: ((ctx: { form: TableForm }) => ReactNode) | null;
+  /** Vises, når afsnittet ingen rækker har. */
+  empty?: ReactNode;
+  testId?: string;
 }
 
 export interface StandardDataTableProps {
@@ -188,6 +218,8 @@ export interface StandardDataTableProps {
   label?: string;
   count?: ReactNode;
   empty?: ReactNode;
+  /** Rækkerne delt i afsnit med hver sin linje. Uden «Fuld tabel» og uden virtualisering. */
+  sections?: readonly StandardSection[] | null;
   className?: string;
   /** Titellinjen: props til TableTitleBar, eller en funktion der får kolonnevælgeren. */
   titleBar?: ((columns: TitleBarColumns) => ReactNode) | Record<string, any> | null;
@@ -307,10 +339,10 @@ function useFontsReady(): boolean {
  * brydes, får også den mindre luft, før det brydes.
  */
 const PHONE_STEPS = [
-  { count: PHONE_COLUMNS, dense: false },
-  { count: PHONE_COLUMNS, dense: true },
-  { count: PHONE_COLUMNS - 1, dense: true },
-  { count: 1, dense: true },
+  { count: PHONE_COLUMNS, dense: false, fit: 0 },
+  { count: PHONE_COLUMNS, dense: true, fit: 1 },
+  { count: PHONE_COLUMNS - 1, dense: true, fit: 2 },
+  { count: 1, dense: true, fit: 3 },
 ] as const;
 
 function usePhoneFit(frameRef: RefObject<HTMLElement | null>, active: boolean, resetKey: string): (typeof PHONE_STEPS)[number] {
@@ -320,7 +352,7 @@ function usePhoneFit(frameRef: RefObject<HTMLElement | null>, active: boolean, r
   useLayoutEffect(() => {
     const el = frameRef.current;
     if (!active || !el || step >= PHONE_STEPS.length - 1) return;
-    const broken = () => Array.from(el.querySelectorAll<HTMLElement>("[data-name-stack]")).some((name) => name.offsetHeight > 24);
+    const broken = () => Array.from(el.querySelectorAll<HTMLElement>("[data-name-stack]")).some((name) => (name.querySelector<HTMLElement>("[data-name-line]") ?? name).offsetHeight > 24);
     if (el.scrollWidth > el.clientWidth + 1 || (step === 0 && broken())) setFit({ resetKey, step: step + 1 });
   });
   return PHONE_STEPS[step];
@@ -360,6 +392,7 @@ export function StandardDataTable({
   label,
   count = null,
   empty = null,
+  sections: pageSections = null,
   className = "",
   titleBar = null,
   columnGroups = [],
@@ -377,7 +410,7 @@ export function StandardDataTable({
   const { narrow, width: frameWidth } = useFrame(outerRef, frameMin);
   const touch = useMediaQuery("(pointer: coarse)");
   const [fullTable, setFullTable] = useState(false);
-  const form: TableForm = !narrow ? "table" : fullTable ? "full" : "phone";
+  const form: TableForm = !narrow ? "table" : fullTable && !pageSections?.length ? "full" : "phone";
 
   const columns = inStandardOrder(pageColumns);
   const signature = columns.map((c) => `${c.key}:${c.sortKey ?? ""}:${c.slot ?? ""}:${c.stickyEnd ? 1 : 0}`).join("|");
@@ -464,6 +497,8 @@ export function StandardDataTable({
     .filter((c): c is StandardColumn => Boolean(c));
   const modelRows = table.getRowModel().rows;
   const hasRows = modelRows.length > 0;
+  const sections = pageSections?.length ? pageSections : null;
+  const layout = sections ? sectionLayout(sections) : null;
   const hasSummary = form === "table" && summaryShown(summaryLabel, modelRows.length);
   const zones = modelRows.map((row) => (rowZone ? rowZone(row.original, row.index) : null));
 
@@ -472,8 +507,12 @@ export function StandardDataTable({
   const fonts = useFontsReady();
   const nameLayerRef = useRef<HTMLDivElement | null>(null);
   const nameRoom = useNameRoom(nameLayerRef, form === "full", `${frameWidth}|${fonts}|${hasRows}`);
-  const { count: phoneCount, dense } = usePhoneFit(phoneFrameRef, form === "phone", `${orderKey}|${hiddenKey}|${i18n.language}|${hasRows}|${frameWidth}|${fonts}`);
-  const onPhone = new Set(phoneKeys(order, hiddenNow, phoneCount));
+  const { count: phoneCount, dense, fit } = usePhoneFit(phoneFrameRef, form === "phone", `${orderKey}|${hiddenKey}|${i18n.language}|${hasRows}|${frameWidth}|${fonts}`);
+  const phoneFixed = shownCols.filter((c) => c.phoneAlways).map((c) => c.key);
+  const onPhone = new Set([
+    ...phoneFixed,
+    ...phoneKeys(order.filter((key) => !phoneFixed.includes(key)), hiddenNow, Math.max(0, phoneCount - phoneFixed.length)),
+  ]);
   const lead = shownCols.filter(isLead);
   const data = shownCols.filter((c) => !lead.includes(c));
   const visibleCols = form === "phone" ? [...lead, ...data.filter((c) => onPhone.has(c.key))] : shownCols;
@@ -576,12 +615,18 @@ export function StandardDataTable({
   // #9329 (ejer 20/12): kan Nation sorteres, står dens egen trykflade over flagene som i den
   // gamle tabel, og «Navn» begynder over navnet.
   const nationSortable = typeof onSort === "function" && lead.some((c) => c.slot === "nation" && c.sortKey != null);
-  const overFlag = form === "table" || nationSortable || !lead.some((c) => c.slot === "nation") ? "" : dense && form === "phone" ? "relative -left-[25px]" : "relative -left-[27px]";
+  // Har flaget ingen egen overskrift (`header` udeladt), gælder det samme på computeren.
+  const flagCol = lead.find((c) => c.slot === "nation");
+  const flagSilent = flagCol != null && flagCol.header == null;
+  const overFlag =
+    !flagCol || nationSortable || (form === "table" && !flagSilent) ? ""
+    : form === "table" ? "relative -left-[31px]"
+    : dense && form === "phone" ? "relative -left-[25px]" : "relative -left-[27px]";
   const keepEdge = (c: StandardColumn, step: -1 | 1) => {
     const next = visibleCols[visibleCols.indexOf(c) + step];
     return keeps(c) && !(next && keeps(next));
   };
-  const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), keep: keeps(c) ? c.key : undefined, keepStart: keepEdge(c, -1), keepEnd: keepEdge(c, 1), slot: c.slot, numeric: c.numeric, tight: c.tight, dense: form === "phone" && dense });
+  const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), keep: keeps(c) ? c.key : undefined, keepStart: keepEdge(c, -1), keepEnd: keepEdge(c, 1), slot: c.slot, numeric: c.numeric, alignEnd: c.alignEnd, tight: c.tight, dense: form === "phone" && dense });
 
   const arrowBelow = (c: StandardColumn, active: boolean) => c.tight === "matrix" || form === "phone" || (tightHeads && !active);
 
@@ -620,7 +665,7 @@ export function StandardDataTable({
                 : undefined
             }
           >
-            {col.slot === "nation" && form !== "table" ? (
+            {col.slot === "nation" && (form !== "table" || (flagSilent && !sortable)) ? (
               // Telefonen: flaget er hele kolonnen, så ordet er kun for skærmlæsere. Kan kolonnen
               // sorteres, er hele overskriften en trykflade med pilen, som i den gamle tabel.
               sortable ? (
@@ -681,12 +726,12 @@ export function StandardDataTable({
         data-row-index={index}
         data-index={measure ? index : undefined}
         ref={measure}
-        aria-rowindex={index + 2}
+        aria-rowindex={layout ? layout.rowIndex(index) : index + 2}
         aria-labelledby={part === "data" ? `${nameId}-${index}` : undefined}
         {...mergeRowProps(zone as never, (rowProps ? rowProps(row.original, row.index) : null) as never)}
       >
         {cols.map((col) => {
-          const content = col.render ? col.render(row.original, row.index, { form }) : row.original[col.key];
+          const content = col.render ? col.render(row.original, row.index, { form, fit: form === "phone" ? fit : 0 }) : row.original[col.key];
           const isName = col.slot === "name";
           return (
             <td
@@ -724,8 +769,9 @@ export function StandardDataTable({
     if (target.closest("input, select, textarea, [contenteditable], [role='menu'], [role='listbox']")) return;
     const cell = target.closest("td");
     const tr = cell?.closest<HTMLTableRowElement>("tr[data-row-index]");
-    const body = event.currentTarget;
-    if (!cell || !tr) return;
+    // Hele tabellen, så piletasterne også går fra ét afsnit til det næste.
+    const root = event.currentTarget.closest("table");
+    if (!root || !cell || !tr) return;
     const from = Number(tr.dataset.rowIndex);
     const last = modelRows.length - 1;
     const to = event.key === "Home" ? 0 : event.key === "End" ? last : from + (event.key === "ArrowDown" ? 1 : -1);
@@ -734,7 +780,7 @@ export function StandardDataTable({
     const column = Array.from(tr.children).indexOf(cell);
     let tries = 0;
     const focusRow = () => {
-      const row = body.querySelector<HTMLTableRowElement>(`tr[data-row-index="${to}"]`);
+      const row = root.querySelector<HTMLTableRowElement>(`tr[data-row-index="${to}"]`);
       if (!row) {
         // Rækken er ikke tegnet endnu: rul til den og vent på netop den.
         if (tries === 0) virtualApi.current?.scrollToIndex(to);
@@ -751,15 +797,44 @@ export function StandardDataTable({
       row.scrollIntoView({ block: "nearest" });
       // Den faste overskrift dækker toppen: rul rækken fri af den. Det er <th>, der står
       // fast; <thead> selv ruller med væk.
-      const head = body.parentElement?.querySelector("thead th")?.getBoundingClientRect().bottom ?? 0;
+      const head = root.querySelector("thead th")?.getBoundingClientRect().bottom ?? 0;
       const top = row.getBoundingClientRect().top;
       if (top < head) (boxed ? scrollerRef.current : window)?.scrollBy(0, top - head);
     };
     focusRow();
   };
 
+  const sectionBodies = (cols: StandardColumn[], list: readonly StandardSection[], at: SectionLayout) => {
+    const renderRow = rowRenderer(cols, "all");
+    // Knapperne står over de to sidste kolonner; navnet får resten.
+    const actionSpan = Math.min(2, Math.max(1, cols.length - 1));
+    return (
+      <TableRowContext.Provider value={true}>
+        {list.map((section, i) => {
+          const actions = section.actions?.({ form });
+          return (
+            <tbody key={section.key} onKeyDown={onKeyDown} className={FOCUS_RING} data-testid={section.testId}>
+              <tr aria-rowindex={at.headIndex[i]} data-section={section.key}>
+                <th scope="rowgroup" abbr={section.label} colSpan={cols.length - (actions ? actionSpan : 0)} className={sectionHeadClass({ form })}>
+                  {section.header({ form })}
+                </th>
+                {actions && <td colSpan={actionSpan} className={sectionHeadClass({ form, end: true })}>{actions}</td>}
+              </tr>
+              {section.rows === 0 && section.empty && (
+                <tr aria-rowindex={at.headIndex[i] + 1}>
+                  <td colSpan={cols.length} className="border-t border-cz-border px-4 py-2 text-xs text-cz-3">{section.empty}</td>
+                </tr>
+              )}
+              {Array.from({ length: section.rows }, (_, n) => renderRow(at.start[i] + n))}
+            </tbody>
+          );
+        })}
+      </TableRowContext.Provider>
+    );
+  };
+
   const always = widest && virtualize && modelRows.length > VIRTUAL_ROWS_OVER ? longestRows(modelRows.map((row) => widest(row.original))) : [];
-  const body = (cols: StandardColumn[], part: Part) => (
+  const body = (cols: StandardColumn[], part: Part) => sections && layout ? sectionBodies(cols, sections, layout) : (
     <StandardBody
       key={form}
       cols={Math.max(1, cols.length)}
@@ -831,7 +906,8 @@ export function StandardDataTable({
         onRetry={choice.retry}
       />
     ),
-    footer: narrow
+    // «Fuld tabel» er to lag, og en afsnitslinje kan ikke deles mellem dem.
+    footer: narrow && !sections
       ? { label: t("table.fullTable"), checked: fullTable, onToggle: () => setFullTable((on) => !on) }
       : null,
     view: narrow && views ? { label: views.label, value: views.value, options: views.options, onChange: views.onChange } : null,
@@ -848,7 +924,7 @@ export function StandardDataTable({
   // rulleområdet. Uden den gør den siden bredere end skærmen i Safari.
   const tableProps = {
     "aria-label": label,
-    "aria-rowcount": ariaRowCount(modelRows.length, Boolean(empty), hasSummary),
+    "aria-rowcount": layout ? layout.total : ariaRowCount(modelRows.length, Boolean(empty), hasSummary),
   };
   const layoutKey = `${visibleKeys}|${modelRows.length}`;
   const pageHead = frameMode === "page";

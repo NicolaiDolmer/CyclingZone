@@ -166,7 +166,8 @@ test("G: rytterne tegnes først når flagene er læst (ingen motorskift med ræk
   assert.match(engineTable, /clearTimeout\(cap\)/);
   // Låsen: svar efter at rytterne er tegnet ændrer ikke motoren, kun det huskede svar.
   assert.match(engineTable, /setEngine\(\(prev\) => decideEngine\(prev, on, rowsShown\.current\)\)/);
-  assert.match(engineTable, /useLayoutEffect\(\(\) => \{\s*if \(hasRows\) engine\.rowsShown\.current = true;/);
+  assert.match(engineTable, /useRowsShownLock\(engine, hasRows\);/);
+  assert.match(engineTable, /useLayoutEffect\(\(\) => \{\s*if \(shown\) engine\.rowsShown\.current = true;/);
   assert.match(engineTable, /writeCachedEngine\(defaultEngineStorage\(\), on\);/);
   // Tændt: motoren er hentet, før den vælges, og det nyeste bud vinder.
   assert.match(engineTable, /\(\) => \{ if \(mine === latest\) choose\(true\); \}/);
