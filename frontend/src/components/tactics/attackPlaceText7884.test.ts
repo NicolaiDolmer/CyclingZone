@@ -53,3 +53,7 @@ test("grus hedder det samme i listen og i rutens farveforklaring lige over den, 
 test("fransk skriver ikke Côte to gange, når bakken selv hedder Côte", () => {
   assert.doesNotMatch(words("fr", "tactics").attack7884.sectorClimb, /côte \{climb\}/i);
 });
+
+test("hårdt grus er bøjet rigtigt på hollandsk: grind er et het-ord", () => {
+  assert.equal(words("nl", "tactics").attack7884.ground.gravelHard, "Zwaar grind");
+});

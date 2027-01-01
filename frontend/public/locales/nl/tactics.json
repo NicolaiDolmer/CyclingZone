@@ -194,7 +194,7 @@
     "unnamed": "Categorie {category} bij km {km}",
     "summit": "{name} (finish)",
     "factFoot": "voet km {km}",
-    "ground": { "cobbles": "Kasseien", "cobblesHard": "Zware kasseien", "gravel": "Grind", "gravelHard": "Zware grind" },
+    "ground": { "cobbles": "Kasseien", "cobblesHard": "Zware kasseien", "gravel": "Grind", "gravelHard": "Zwaar grind" },
     "sector": "{ground}, {km} km",
     "sectorUphill": "{ground} bergop, {km} km",
     "sectorClimb": "{ground} en de klim {climb}, {km} km",
