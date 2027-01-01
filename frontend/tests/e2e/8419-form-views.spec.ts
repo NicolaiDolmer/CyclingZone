@@ -244,28 +244,32 @@ for (const width of [360, 390]) {
   }
 }
 
-for (const lang of ["nl", "fr", "es", "da"]) {
-  test(`telefon 360 px på ${lang}: et forslag over et månedsskifte rører ikke knapperne, og intet ord deles`, async ({ page }) => {
+for (const [lang, squad, races] of [["nl", "Selectie", "Koersen"], ["fr", "Effectif", "Courses"], ["es", "Plantilla", "Carreras"], ["da", "Trup", "Løb"]]) {
+  test(`telefon 360 px på ${lang}: et forslag rører ikke knapperne, og intet ord deles, i Trup og Løb`, async ({ page }) => {
     test.skip(!isPhone(), "computeren måles for sig");
     await page.setViewportSize({ width: 360, height: 844 });
-    const { list } = await setup(page, { lang, overMonth: true });
-    await expect(list.getByTestId("form-suggestion").first()).toBeVisible();
-    await noSideScroll(page);
-    const found = await list.evaluate((el) => [...el.querySelectorAll('[data-testid="form-suggestion"]')].flatMap((row) => {
-      const buttons = [...row.querySelectorAll("button, select")].map((b) => b.getBoundingClientRect()).filter((b) => b.width > 0);
-      const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT), range = document.createRange(), bad: string[] = [];
-      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-        if (node.parentElement!.closest("button, select")) continue;
-        for (const word of node.textContent!.matchAll(/\S+/g)) {
-          range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
-          const rects = [...range.getClientRects()];
-          if (new Set(rects.map((t) => Math.round(t.top))).size > 1) bad.push(`delt: ${word[0]}`);
-          if (rects.some((t) => buttons.some((b) => t.left < b.right - 1 && b.left < t.right - 1 && t.top < b.bottom - 1 && b.top < t.bottom - 1))) bad.push(`rører: ${word[0]}`);
+    const { list, pick } = await setup(page, { lang, overMonth: true });
+    for (const name of [squad, races]) {
+      await pick(name);
+      await expect(list.getByTestId("form-suggestion").first()).toBeVisible();
+      await noSideScroll(page);
+      const found = await list.evaluate((el) => [...el.querySelectorAll('[data-testid="form-suggestion"]')].flatMap((row) => {
+        const buttons = [...row.querySelectorAll("button, select")].filter((b) => b.getBoundingClientRect().width > 0);
+        const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT), range = document.createRange(), bad: string[] = [];
+        for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+          if (node.parentElement!.closest("select")) continue;
+          const others = buttons.filter((b) => !b.contains(node)).map((b) => b.getBoundingClientRect());
+          for (const word of node.textContent!.matchAll(/\S+/g)) {
+            range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+            const rects = [...range.getClientRects()];
+            if (new Set(rects.map((t) => Math.round(t.top))).size > 1) bad.push(`delt: ${word[0]}`);
+            if (rects.some((t) => others.some((b) => t.left < b.right - 1 && b.left < t.right - 1 && t.top < b.bottom - 1 && b.top < t.bottom - 1))) bad.push(`rører: ${word[0]}`);
+          }
         }
-      }
-      return bad;
-    }));
-    expect(found).toEqual([]);
+        return bad;
+      }));
+      expect(found, name).toEqual([]);
+    }
   });
 }
 

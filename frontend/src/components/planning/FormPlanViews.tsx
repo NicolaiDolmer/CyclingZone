@@ -364,12 +364,13 @@ function RaceBlock({ block, senior, ctx }: { block: PlanRaceBlock; senior: PlanR
         const form = t("squad.formInline", { value: rider.form ?? "-" });
         return (
           <div key={rider.id} data-testid={own ? "form-peak" : "form-suggestion"} data-rider={rider.id} className="xl:py-0.5">
-            <div className="flex items-center gap-1.5 xl:gap-3">
+            {/* Som i Trup: naar hele navnet ikke kan staa ved siden af, rykker knapperne ned. */}
+            <div className={`flex items-center gap-1.5 xl:gap-3 ${own ? "" : "flex-wrap xl:flex-nowrap"}`}>
               {own ? <FlagIcon size={13} aria-hidden="true" className="shrink-0 text-cz-accent-t" /> : <StarIcon size={13} aria-hidden="true" className="shrink-0 text-cz-accent-t" />}
               <Rating value={rider.rating} />
-              <RiderButton rider={rider} rowKey={rowKey} ctx={ctx} sub={<span className="flex flex-wrap gap-x-2 font-data text-2xs font-normal tabular-nums text-cz-3 xl:hidden">{form}{own && <><PeakWorth entry={entry} className="text-2xs" /><LocksOn entry={entry} ctx={ctx} /></>}</span>} />
+              <span className={`flex flex-1 ${own ? "min-w-0" : "min-w-30 xl:min-w-0"}`}><RiderButton rider={rider} rowKey={rowKey} ctx={ctx} sub={<span className="flex flex-wrap gap-x-2 font-data text-2xs font-normal tabular-nums text-cz-3 xl:hidden">{form}{own && <><PeakWorth entry={entry} className="text-2xs" /><LocksOn entry={entry} ctx={ctx} /></>}</span>} /></span>
               <span className="hidden shrink-0 whitespace-nowrap font-data text-[12.5px] tabular-nums text-cz-3 xl:inline">{form}</span>
-              {own ? <><PeakWorth entry={entry} className="hidden shrink-0 text-[13px] xl:inline" /><LocksOn entry={entry} ctx={ctx} className="hidden shrink-0 xl:inline" /><RemovePeak rider={rider} entry={entry} ctx={ctx} /></> : <SuggestionActions rider={rider} entry={entry} ctx={ctx} resetCount={riderEntries(rider).filter((e) => e.kind === "suggestion").length} />}
+              {own ? <><PeakWorth entry={entry} className="hidden shrink-0 text-[13px] xl:inline" /><LocksOn entry={entry} ctx={ctx} className="hidden shrink-0 xl:inline" /><RemovePeak rider={rider} entry={entry} ctx={ctx} /></> : <span className="ms-auto flex shrink-0 items-center gap-1.5 xl:gap-3"><SuggestionActions rider={rider} entry={entry} ctx={ctx} resetCount={riderEntries(rider).filter((e) => e.kind === "suggestion").length} /></span>}
             </div>
             <PeakProblems entry={entry} />
             {ctx.selectedKey === rowKey && ctx.drawer && <div className="pb-3">{ctx.drawer}</div>}

@@ -17,6 +17,7 @@ import {
   Section, StarIcon, ExternalLinkIcon, ChartLineIcon, ChevronUpIcon, ChevronDownIcon,
   XIcon, CheckIcon, ArrowUpIcon, ArrowDownIcon, BlockedNote,
 } from "../ui";
+import RiderNameCell from "../rider/RiderNameCell.jsx";
 import { formatOrdinalShort, formatRaceDateLabel, riderFullName, dateToOrdinal } from "./plannerShared";
 // #4212/#4271 "kortet som kontrakt": genbrug PRÆCIS samme værdi-linje som
 // Trup-fanen (effekt/dip/vindue/lås) — to formler for samme tal er
@@ -247,7 +248,7 @@ function RiderDrawer({ rider, load, races, maxPerRider, months, today, paybackDa
       <div className="flex justify-between items-center border-b border-cz-border pb-2 mb-3 pe-8">
         <div>
           <div className="text-[15px] font-semibold text-cz-1">
-            {load ? <Link to={`/riders/${rider.id}`} className="inline-flex items-center hover:text-cz-accent-t pointer-coarse:min-h-11">{riderFullName(rider)}</Link> : riderFullName(rider)}
+            {load ? <RiderNameCell id={rider.id} name={riderFullName(rider)} wrap className="inline-flex items-center hover:text-cz-accent-t pointer-coarse:min-h-11" /> : riderFullName(rider)}
           </div>
           <div className="flex items-center gap-2 mt-1.5">
             {rider.primaryType && <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} size="sm" />}
