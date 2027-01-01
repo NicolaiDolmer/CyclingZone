@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "interface",
+      "en": {
+        "title": "Climb names on the stage profile",
+        "body": "The climb to the finish now gets its name first on the stage profile, then the hardest climbs. Names use the free space above the route, so more of them fit. On a phone you also see them on the profile in Planning."
+      },
+      "da": {
+        "title": "Navne på stigningerne i ruteprofilen",
+        "body": "Stigningen op til mål får nu sit navn først på ruteprofilen, og derefter de hårdeste stigninger. Navnene bruger den ledige plads over ruten, så der er plads til flere. På telefonen står de nu også på profilen i Planlægning."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}
