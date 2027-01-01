@@ -335,7 +335,7 @@ Navnelisterne i `lib/riderNations/names/` bruges kun af dette kuld. Akademiet og
 
 ### 8b6. Nye talenter er bedst til deres type ([#9868](https://github.com/NicolaiDolmer/CyclingZone/issues/9868), ejer 27/12)
 
-**Klassementsrating (#9006):** Fødselsvalget for juniorer og akademitalenter, fyld-klemmen for starttrupper og potentialeskønnet bruger den hidtidige klassementsberegning. Evner, talent og potentiale følger de hidtidige regler. Det bedste-rolle-mærke, prognosen og værdien kan ændre sig med den nye rating. Værdien kan flytte sig lidt, når ratingen gør det. Visningen hæver fortsat potentialet, hvis rytterens bedste aktuelle rating er højere end skønnet (se [PROGRESSION_RULES §6](PROGRESSION_RULES.md#6-rating-og-scouting)).
+**Klassementsrating (#9006, kontakten er slukket):** Fødselsvalget for juniorer og akademitalenter, fyld-klemmen for starttrupper og potentialeskønnet bruger den hidtidige klassementsberegning. Evner, talent og potentiale følger de hidtidige regler. Det bedste-rolle-mærke, prognosen og værdien kan ændre sig med den nye rating. Værdien kan flytte sig lidt, når ratingen gør det. Visningen hæver fortsat potentialet, hvis rytterens bedste aktuelle rating er højere end skønnet (se [PROGRESSION_RULES §6](PROGRESSION_RULES.md#6-rating-og-scouting)).
 
 Reglen gælder nye talenter, som `generateAcademyCandidates` føder med egne priorer: akademiets optag, ugens ungdomshold og bestyrelsens gave. Ryttere, der allerede findes, ændres ikke. Computerholdenes ungdomsryttere er ikke sikret: `youthSeasonRiders8931.ts` og `generateYouthSquadsS4.js` begynder med samme generator, men vælger fødslen om bagefter.
 

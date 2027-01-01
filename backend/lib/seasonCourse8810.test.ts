@@ -9,6 +9,7 @@ import type { DevelopmentXpParams } from "./developmentXp.ts";
 import { STANDARD_CAREER, expectedCareer, expectedPotentialTopRating, lowestPotentialTopRating } from "./developmentXpExpectedTop.ts";
 import { computeTrendPrognosis, expectedSeasonDrops, priorPotentialFromEstimate } from "./prognosisTrend8604.js";
 import { xpAgingConfig } from "./riderProgression.js";
+import { forSwitch9006, ON_9006 } from "./__fixtures__/gcRatingOn9006.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { clearFlagStageCache } from "./featureStage.js";
 import { FULL_SEASON, isSeasonAgingGradual, loadSeasonCourse, seasonProgressOn } from "./seasonCourse8810.ts";
@@ -148,7 +149,8 @@ const client = (flag: string | null, plan: object[] = []) => {
   });
 };
 
-// Frossen golden (#7587): digests fra merge-basen; #9006 opdaterer kun trendvisningen.
+// Frossen golden (#7587): digest skrevet af merge-basens kode (sourceCommit i filen), aldrig af den nye.
+// #9006: er klassementskontakten tændt, er kun trendvisningen anderledes.
 const golden = JSON.parse(readFileSync(new URL("./__fixtures__/seasonCourse8810Golden.json", import.meta.url), "utf8"));
 
 test("golden: slukket giver topniveauet, omregningen af skønnet og prognosen præcis som merge-basen", async () => {
@@ -157,7 +159,10 @@ test("golden: slukket giver topniveauet, omregningen af skønnet og prognosen pr
     const course = await loadSeasonCourse(client(flag, plan), { number: 7, start_date: START }, new Date("2026-12-20T12:00:00Z"));
     assert.deepEqual(course, FULL_SEASON, `kontakten ${flag}`);
   }
-  assert.deepEqual(computeOffDigests8810(FULL_SEASON), golden.digests);
+  const expected = Object.fromEntries(Object.entries(golden.digests as Record<string, Record<string, string>>).map(([ages, digests]) => [
+    ages, { ...digests, computeTrendPrognosis: forSwitch9006(digests.computeTrendPrognosis, ON_9006.seasonCourseTrend[ages]) },
+  ]));
+  assert.deepEqual(computeOffDigests8810(FULL_SEASON), expected);
 });
 
 test("gradvis aldring gælder kun, når den er tændt og sæsonens fald er lagt i en plan", async () => {

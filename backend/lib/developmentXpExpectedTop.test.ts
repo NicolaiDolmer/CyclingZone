@@ -9,6 +9,7 @@ import {
 } from "./developmentXpExpectedTop.ts";
 import type { ExpectedTopRider } from "./developmentXpExpectedTop.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
+import { forSwitch9006 } from "./__fixtures__/gcRatingOn9006.ts";
 import { bestRoleForAbilities } from "./riderBestRoleCache.js";
 
 const params = validateDevelopmentXpParams({
@@ -35,12 +36,12 @@ test("params er gyldige (forudsætning for resten)", () => {
   assert.ok(params);
 });
 
-test("#9006: sandt potentiale og minimumstop bruger samme gamle målestok, mens prognosen viser ny GC-rating", () => {
+test("#9006: sandt potentiale og minimumstop bruger samme gamle målestok, og prognosen viser ny GC-rating, når kontakten er tændt", () => {
   const abilities = { ...flat(40), climbing: 80, time_trial: 80, recovery: 80, endurance: 80, tempo: 80, durability: 80 };
   const gc = rider({ age: 40, primaryType: "gc", secondaryType: null, abilities });
   assert.equal(expectedPotentialTopRating(gc, params), 77);
   assert.equal(lowestPotentialTopRating(gc, params), 77);
-  assert.equal(expectedCareer(gc, params)?.rating, 80);
+  assert.equal(expectedCareer(gc, params)?.rating, forSwitch9006(77, 80));
 });
 
 test("standardkarrieren følger kalenderen og pensionsvinduet, ingen egne tal", () => {

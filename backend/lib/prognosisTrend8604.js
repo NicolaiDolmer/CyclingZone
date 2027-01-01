@@ -54,6 +54,7 @@ import { abilityMeta } from "./abilityRegistry.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { RACE_DATES_WITH_SUNDAY_TRANSITION } from "./calendarStartDate.js";
 import { DISPLAY_RECIPE_KEYS, abilityValue, roleOutputRaw } from "./weights/displayRecipes.js";
+import { GC_RATING_WITHOUT_DESCENDING } from "./weights/gcRatingSwitch9006.ts";
 import { ageForSeason } from "./riderSeasonAge.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
@@ -62,7 +63,8 @@ import { PROGNOSIS_TREND_FLAG_KEY, isPrognosisTrendEnabled } from "./prognosisTr
 export { PROGNOSIS_TREND_FLAG_KEY, isPrognosisTrendEnabled };
 export const PROGNOSIS_TREND_TABLE = "rider_prognosis_trend";
 // Hæves ved enhver ændring af beregningen: hashen ændrer sig, og alle rækker skrives om.
-export const PROGNOSIS_TREND_VERSION = "9006-types-v4";
+// #9006: the switch changes the calculation, so each side has its own version.
+export const PROGNOSIS_TREND_VERSION = GC_RATING_WITHOUT_DESCENDING ? "9006-types-v4" : "9230-types-v3";
 
 // Vinduet for "de seneste dage" og hvor meget en dato i det vejer mod en ældre dato.
 export const TREND_RECENT_DAYS = 30;

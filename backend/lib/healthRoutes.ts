@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { GC_RATING_WITHOUT_DESCENDING } from './weights/gcRatingSwitch9006.ts';
 
 type HealthClient = Pick<SupabaseClient, 'from'>;
 
@@ -37,7 +38,10 @@ export function createHealthRouter({
 }) {
   const router = Router();
   router.get('/health', (_req, res) => {
-    res.set('Cache-Control', 'no-store').json({ status: 'ok', timestamp: now().toISOString() });
+    // #9006: lets bestRoleRefresh9006.mjs see which GC rating the running server uses.
+    res.set('Cache-Control', 'no-store').json({
+      status: 'ok', timestamp: now().toISOString(), gcRatingWithoutDescending: GC_RATING_WITHOUT_DESCENDING,
+    });
   });
   router.get('/health/ready', async (_req, res) => {
     const ready = await probeHealthDatabase(supabase, dbTimeoutMs);

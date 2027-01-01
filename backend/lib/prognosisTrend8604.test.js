@@ -17,6 +17,7 @@ import {
 } from "./prognosisTrend8604.js";
 import { buildEstimatesFromViews, buildScoutingReportFromView } from "./potentialEstimateRead.js";
 import { DISPLAY_RECIPE_KEYS, roleOutputRaw } from "./weights/displayRecipes.js";
+import { forSwitch9006 } from "./__fixtures__/gcRatingOn9006.ts";
 import { auditPrognoses, publishTeam, runPrognosisTrendBatch, summarizeTeam, supabaseTrendIo, supabaseTrendStateStore } from "./prognosisTrendSweep.js";
 import { GOLDEN_STAGES, GOLDEN_TEAM, goldenDigests, goldenSupabase, goldenSurfaces, goldenTables } from "./prognosisTrend8604.golden.mjs";
 
@@ -377,9 +378,11 @@ test("overgangen: en række fra den gamle beregning viser det store tal, men ing
   assert.equal(report.prognosisView.value, 81);
   assert.equal(report.types, undefined);
   const types = Object.fromEntries(DISPLAY_RECIPE_KEYS.map((type) => [type, type === "gc" ? 81 : 75]));
-  const before9006 = await reportFor({ value: 81, types, model_version: "9230-types-v3" });
-  assert.equal(before9006.report.prognosisView.value, 81);
-  assert.equal(before9006.report.types, undefined);
+  // #9006: types written with the switch the other way are never shown.
+  const otherSide = await reportFor({ value: 81, types, model_version: forSwitch9006("9006-types-v4", "9230-types-v3") });
+  assert.equal(otherSide.report.prognosisView.value, 81);
+  assert.equal(otherSide.report.types, undefined);
+  assert.equal(PROGNOSIS_TREND_VERSION, forSwitch9006("9230-types-v3", "9006-types-v4"));
   const early = await reportFor({ value: 81, model_version: "8604-trend-v1" }, { missingColumn: true });
   assert.equal(early.report.prognosisView.value, 81, "kolonnen mangler i minutterne før databaseændringen");
   assert.equal(early.report.types, undefined);
@@ -851,9 +854,9 @@ test("#9006: et gemt skøn udledes til startfart på potentialets målestok", ()
   const rider = { id: "gc-prior", abilities, age: 22, primaryType: "gc" };
   const minTalent = params.potentialXp[0].at;
   const estimate = expectedCareer({ ...rider, potentiale: minTalent }, params).rating;
-  assert.ok(estimate > lowestPotentialTopRating(rider, params), "ny rating dækker et højere tal ved samme talent");
+  assert.equal(estimate > lowestPotentialTopRating(rider, params), forSwitch9006(false, true), "kun tændt dækker ratingen et højere tal ved samme talent");
   const inferred = priorPotentialFromEstimate({ ...rider, seasonAge: rider.age }, estimate, params);
-  assert.ok(inferred > minTalent, "den nye rating ville fejlagtigt give minimumsfart");
+  assert.equal(inferred > minTalent, forSwitch9006(false, true), "den tændte rating ville ellers fejlagtigt give minimumsfart");
   assert.equal(expectedPotentialTopRating({ ...rider, potentiale: inferred }, params), estimate);
 });
 

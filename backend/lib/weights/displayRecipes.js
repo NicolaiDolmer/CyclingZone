@@ -1,3 +1,5 @@
+import { GC_RATING_WITHOUT_DESCENDING } from "./gcRatingSwitch9006.ts";
+
 // displayRecipes — bestemmer RATING-TALLET SPILLEREN SER (#3665, spec §D3/§3).
 //
 // ═══ DEFINERET HER, TAGET I BRUG I #3666 ═══
@@ -67,6 +69,19 @@
 // Forward-guard mod at det sker igen: `ratingGolden.5321.json` fryser ratingen
 // pr. rolle på et fast fixture-sæt. Ændrer nogen opskriften eller regnestykket,
 // bliver testen rød — synlige ratings må aldrig flytte sig ubemærket.
+// #9006: the GC calculation from before the switch. XP, rider generation and the potential
+// scale always use it, and so does the shown rating while the switch is off.
+const GAMEPLAY_GC_WEIGHTS = Object.freeze({
+  climbing: 3, time_trial: 3, recovery: 2, endurance: 2, tempo: 2, durability: 1, descending: 1,
+});
+
+// #9006 (ejer 31/12): descending er ude. Klassementsrytteren har ingen særlig plads til
+// nedkørsel i sin udvikling, så den trak tallet ned, og mange stod som bjerg- eller
+// enkeltstartsryttere. Evnen og løbsmotoren er uændret.
+const GC_WEIGHTS_WITHOUT_DESCENDING = Object.freeze({
+  climbing: 3, time_trial: 3, recovery: 2, endurance: 2, tempo: 2, durability: 1,
+});
+
 export const DISPLAY_RECIPES = Object.freeze([
   { key: "sprinter", weights: Object.freeze({ sprint: 4, acceleration: 3, positioning: 2, flat: 2, durability: 1 }) },
   { key: "tt", weights: Object.freeze({ time_trial: 5, tempo: 2, endurance: 1, durability: 1, positioning: 1 }) },
@@ -81,18 +96,10 @@ export const DISPLAY_RECIPES = Object.freeze([
   { key: "brostensrytter", weights: Object.freeze({ cobblestone: 5, flat: 2, durability: 2, positioning: 1, punch: 1, endurance: 1 }) },
   { key: "rouleur", weights: Object.freeze({ flat: 4, endurance: 2, tempo: 2, durability: 1, positioning: 1, recovery: 1, sprint: 1 }) },
   { key: "baroudeur", weights: Object.freeze({ aggression: 4, endurance: 2, descending: 1, recovery: 1, punch: 1, flat: 1, tactics: 1 }) },
-  // #9006 (ejer 31/12): descending er ude. Klassementsrytteren har ingen særlig
-  // plads til nedkørsel i sin udvikling, så den trak tallet ned, og mange stod som
-  // bjerg- eller enkeltstartsryttere. Evnen og løbsmotoren er uændret.
-  { key: "gc", weights: Object.freeze({ climbing: 3, time_trial: 3, recovery: 2, endurance: 2, tempo: 2, durability: 1 }) },
+  { key: "gc", weights: GC_RATING_WITHOUT_DESCENDING ? GC_WEIGHTS_WITHOUT_DESCENDING : GAMEPLAY_GC_WEIGHTS },
 ]);
 
 export const DISPLAY_RECIPE_KEYS = Object.freeze(DISPLAY_RECIPES.map((t) => t.key));
-
-// #9006: XP, rider generation and the potential scale keep the pre-change GC calculation.
-const GAMEPLAY_GC_WEIGHTS = Object.freeze({
-  climbing: 3, time_trial: 3, recovery: 2, endurance: 2, tempo: 2, durability: 1, descending: 1,
-});
 
 export const POTENTIAL_RATING_OPTIONS = Object.freeze({ forGameplay: true });
 

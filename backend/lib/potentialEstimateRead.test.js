@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 
 import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
 import { buildTypePrognosisBands } from "./scoutingReport.js";
+import { forSwitch9006 } from "./__fixtures__/gcRatingOn9006.ts";
 import {
   buildAcademyFromViews,
   buildEstimatesFromViews,
@@ -322,7 +323,8 @@ test("#9006: en fri rytters potentiale pr. type måles på den gamle skala med n
   };
   const expected = buildTypePotentials({ bands: buildTypePrognosisBands({ ...bandInput, forPotential: true }), estimate: 90, age: input.age });
   const onDisplayScale = buildTypePotentials({ bands: buildTypePrognosisBands(bandInput), estimate: 90, age: input.age });
-  assert.notDeepEqual(expected.map(({ prog }) => prog), onDisplayScale.map(({ prog }) => prog));
+  const same = JSON.stringify(expected.map(({ prog }) => prog)) === JSON.stringify(onDisplayScale.map(({ prog }) => prog));
+  assert.equal(same, forSwitch9006(true, false));
   const makeWorld = (value) => world({
     riders: [rider],
     rider_derived_abilities: [{ rider_id: rider.id, ...abilities }],
@@ -331,11 +333,11 @@ test("#9006: en fri rytters potentiale pr. type måles på den gamle skala med n
   const report = await buildScoutingReportFromView(makeWorld(90), input);
   assert.equal(report.potentialView.value, 90);
   assert.deepEqual(report.types.map(({ prog }) => prog), expected.map(({ prog }) => prog));
-  assert.equal(report.types.find(({ key }) => key === "gc")?.now, 80);
+  assert.equal(report.types.find(({ key }) => key === "gc")?.now, forSwitch9006(77, 80));
 
   const atFloor = await buildScoutingReportFromView(makeWorld(77), input);
-  assert.equal(atFloor.potentialView.value, 80);
-  assert.equal(atFloor.types.find(({ key }) => key === "gc")?.prog, 80);
+  assert.equal(atFloor.potentialView.value, forSwitch9006(77, 80));
+  assert.equal(atFloor.types.find(({ key }) => key === "gc")?.prog, forSwitch9006(77, 80));
 });
 
 test("scouting-rapporten: egen rytter får hele listen", async () => {

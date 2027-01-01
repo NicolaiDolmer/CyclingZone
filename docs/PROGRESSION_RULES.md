@@ -184,11 +184,11 @@ Ejer-beslutning 13/8, "tredje vej" (**historisk: potentialet vises nu altid som 
 
 ## 6. Rating og scouting
 
-**Klassementsrating (#9006, ejer 31/12):** Nedkørsel udgår af den viste klassementsrating. Bedste rolle, prognosen og værdimodellen følger den nye opskrift. Rytterens evner, talent og potentiale følger de hidtidige regler. Værdien kan flytte sig lidt, når ratingen gør det.
+**Klassementsrating (#9006, ejer 31/12), slukket:** Kontakten er `GC_RATING_WITHOUT_DESCENDING` i `backend/lib/weights/gcRatingSwitch9006.ts`. Så længe den er `false`, tæller nedkørsel med, og alt er som før. Tændes den, udgår nedkørsel af den viste klassementsrating, og bedste rolle, prognosen og værdimodellen følger den nye opskrift. Tænding, slukning og rækkefølge: [runbook](runbooks/9006-klassementsrating.md). Resten af dette afsnit beskriver den tændte kontakt. Rytterens evner, talent og potentiale følger de hidtidige regler. Værdien kan flytte sig lidt, når ratingen gør det.
 
 Potentialets faste målestok bruger den hidtidige klassementsopskrift til det sande topniveau, den lavest mulige top, potentiale pr. type og omregningen fra gemt skøn til prognosens startfart. Det gælder skøn ved ny viden, holdskifte, første visning, søndagskørsel og det daglige løft. Visning og sortering bevarer det hidtidige potentialetal og løfter det, hvis den bedste aktuelle rating efter den nye opskrift er højere. Visningsgulvet ændrer aldrig det gemte skøn.
 
-Den næste berettigede timekørsel genberegner prognosen for alle omfattede hold. Indtil den nye række er klar, kan den gemte samlede prognose stadig vises. Typelisten kommer med den nye række.
+Når kontakten skifter, genberegner den næste berettigede timekørsel prognosen for alle omfattede hold. Indtil den nye række er klar, kan den gemte samlede prognose stadig vises. Typelisten kommer med den nye række.
 
 **Scoutingrapportens liste pr. ryttertype (#9106, ejer 3/12, retning B; afløser #8900-særreglen):** Andres ryttere og frie ryttere viser **potentiale pr. type**: holdets skøn flyttet med typens afstand til den type, der har det højeste skøn, så intet typetal overstiger potentialet. Tallet vises aldrig under niveauet i dag. Efter peak-alderen bruges alene gulvet fra den hidtidige og den aktuelle rating. Egne ryttere viser **prognose pr. type** fra samme beregning og samme gemte række som den samlede prognose (#9230, ejer 17/12), så den højeste type altid er det store tal, fra første dag på holdet. (Kun med `prognosis_trend_8604` slukket gælder den tidligere regel: samme anker som potentialet, og uden træningsgrundlag potentiale pr. type med en forklaringslinje.) En fri rytter er altid "en andens", så tilfældet med frie ryttere fra parkerede hold (#8900) kræver ingen særregel.
 
