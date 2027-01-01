@@ -21,10 +21,13 @@ function harness(overrides = {}) {
     supabase,
     refreshValues: async (_sb, opts) => { calls.refresh++; calls.refreshOpts.push(opts); return { scanned: 10, changed: 3, written: 3 }; },
     readPhaseStep: async () => 0,
-    advancePhaseStep: async (_sb, step) => { calls.phaseWrites.push(step); },
     claimRunDate: async () => { calls.claim++; return { claimed: true, tableMissing: false }; },
-    releaseRunDate: async () => { calls.release++; },
-    completeRun: async ({ summary }) => { calls.complete.push(summary); },
+    releaseRunDate: async () => { calls.release++; return true; },
+    completeRun: async ({ valueRefresh, phaseStep }) => {
+      calls.complete.push(valueRefresh);
+      if (phaseStep != null) calls.phaseWrites.push(phaseStep);
+      return valueRefresh.changed;
+    },
     // #5842: normal uge, aktiv sæson med løb langt frem, intet skifte i gang.
     loadTransitionState: async () => {
       calls.transitionChecks = (calls.transitionChecks ?? 0) + 1;
@@ -37,18 +40,28 @@ function harness(overrides = {}) {
 
 // Minimal PostgREST-agtig mock, KUN til de default-implementationer af claim/
 // release/complete der ellers ville køre første gang i prod (review 31/8).
-function mockSupabase({ insertError = null, deleteError = null } = {}) {
-  const seen = { table: null, inserts: [], deletes: [] };
+function mockSupabase({ claimed = true, claimError = null, deleteError = null } = {}) {
+  const seen = { table: null, claims: [], deletes: [] };
   return {
     seen,
+    async rpc(name, args) {
+      seen.claims.push([name, args]);
+      return { data: claimed, error: claimError };
+    },
     from(table) {
       seen.table = table;
       return {
-        insert(row) { seen.inserts.push(row); return Promise.resolve({ error: insertError }); },
         delete() {
-          return { eq(col, val) { seen.deletes.push([col, val]); return Promise.resolve({ error: deleteError }); } };
+          const query = {
+            eq(col, val) { seen.deletes.push([col, val]); return query; },
+            is(col, val) {
+              seen.deletes.push([col, val]);
+              return query;
+            },
+            select() { return Promise.resolve({ data: [{ run_date: "2026-06-21" }], error: deleteError }); },
+          };
+          return query;
         },
-        update() { return { eq() { return Promise.resolve({ error: null }); } }; },
       };
     },
   };
@@ -164,20 +177,23 @@ describe("runSundayValueSweep, dato-claim", () => {
 
 describe("runSundayValueSweep, default-claim mod PostgREST-fejlkoder", () => {
   // Alle øvrige tests injicerer claimRunDate som stub; DISSE kører den rigtige
-  // defaultClaimRunDate gennem sweepen, så 23505-detektionen og
+  // defaultClaimRunDate gennem sweepen, saa RPC-resultatet og
   // tabel-fravær-genkendelsen ikke debuterer i prod (review 31/8, punkt 2).
-  it("frisk dato → INSERT af run_date, dagen er claimet", async () => {
+  it("frisk dato → RPC med dato og token, dagen er claimet", async () => {
     const sb = mockSupabase();
     const { args } = harness();
     delete args.claimRunDate;
     const r = await runSundayValueSweep({ ...args, supabase: sb, now: SUNDAY_IN_WINDOW });
     assert.equal(r.ran, true);
-    assert.equal(sb.seen.table, RIDER_VALUE_SUNDAY_LOG_TABLE);
-    assert.deepEqual(sb.seen.inserts, [{ run_date: "2026-06-21" }]);
+    const [[name, claim]] = sb.seen.claims;
+    assert.equal(name, "claim_sunday_value_run");
+    assert.equal(claim.p_run_date, "2026-06-21");
+    assert.equal(claim.p_now, SUNDAY_IN_WINDOW.toISOString());
+    assert.match(claim.p_token, /^[0-9a-f-]{36}$/u);
   });
 
-  it("23505 (UNIQUE) → already_ran_today, ingen mutation", async () => {
-    const sb = mockSupabase({ insertError: { code: "23505", message: "duplicate key value violates unique constraint" } });
+  it("RPC false → already_ran_today, ingen mutation", async () => {
+    const sb = mockSupabase({ claimed: false });
     const { calls, args } = harness();
     delete args.claimRunDate;
     const r = await runSundayValueSweep({ ...args, supabase: sb, now: SUNDAY_IN_WINDOW });
@@ -190,7 +206,7 @@ describe("runSundayValueSweep, default-claim mod PostgREST-fejlkoder", () => {
       { code: "42P01", message: 'relation "public.rider_value_sunday_log" does not exist' },
       { code: "PGRST205", message: "Could not find the table 'public.rider_value_sunday_log' in the schema cache" },
     ]) {
-      const sb = mockSupabase({ insertError: error });
+      const sb = mockSupabase({ claimError: error });
       const { args } = harness();
       delete args.claimRunDate;
       const r = await runSundayValueSweep({ ...args, supabase: sb, now: SUNDAY_IN_WINDOW });
@@ -203,7 +219,7 @@ describe("runSundayValueSweep, default-claim mod PostgREST-fejlkoder", () => {
     // omdøbt kolonne ville have stoppet værdi-opdateringer uge efter uge uden
     // log, uden Sentry og uden monitor-udslag (review 31/8, fund 5).
     const sb = mockSupabase({
-      insertError: {
+      claimError: {
         code: "PGRST204",
         message: "Could not find the 'scanned' column of 'rider_value_sunday_log' in the schema cache",
       },
@@ -255,7 +271,7 @@ describe("runSundayValueSweep, rækkefølge og fejlhåndtering", () => {
         claimedDate = runDate;
         return { claimed: true, tableMissing: false };
       },
-      releaseRunDate: async () => { calls.release++; claimedDate = null; },
+      releaseRunDate: async () => { calls.release++; claimedDate = null; return true; },
       refreshValues: async () => {
         calls.refresh++;
         if (++attempt === 1) throw new Error("statement timeout");
@@ -276,7 +292,10 @@ describe("runSundayValueSweep, rækkefølge og fejlhåndtering", () => {
     delete args.releaseRunDate;
     const r = await runSundayValueSweep({ ...args, supabase: sb, now: SUNDAY_IN_WINDOW });
     assert.equal(r.claimReleased, true);
-    assert.deepEqual(sb.seen.deletes, [["run_date", "2026-06-21"]]);
+    assert.equal(sb.seen.table, RIDER_VALUE_SUNDAY_LOG_TABLE);
+    assert.deepEqual(sb.seen.deletes, [
+      ["run_date", "2026-06-21"], ["claim_token", sb.seen.claims[0][1].p_token], ["completed_at", null],
+    ]);
   });
 
   it("en fejlende frigivelse rapporteres, så den tabte uge kan ses", async () => {
@@ -298,13 +317,15 @@ describe("runSundayValueSweep, rækkefølge og fejlhåndtering", () => {
     assert.deepEqual(calls.complete[0], { scanned: 10, changed: 3, written: 3 });
   });
 
-  it("en fejlende opsummering rapporterer stadig kørslen som kørt", async () => {
+  it("a publication error releases the claim for retry", async () => {
     const { args } = harness({
-      completeRun: async () => { throw new Error("update fejlede"); },
+      completeRun: async () => { throw new Error("publication failed"); },
     });
     const r = await runSundayValueSweep({ ...args, now: SUNDAY_IN_WINDOW });
-    assert.equal(r.ran, true, "claim'et står, dagen må ikke fremstå som ikke-kørt");
+    assert.equal(r.skipped, "value_refresh_failed");
+    assert.equal(r.claimReleased, true);
   });
+
 });
 
 // #5497 · trin-tælleren for elitepræmiens udfasning (indfasningsplan §5).
@@ -363,17 +384,12 @@ describe("runSundayValueSweep, trin-tælleren (#5497)", () => {
     assert.deepEqual(calls.phaseWrites, []);
   });
 
-  it("en fejlende op-tælling vælter ikke kørslen og rapporteres", async () => {
-    const captured = [];
-    const { calls, args } = harness({
-      advancePhaseStep: async () => { throw new Error("upsert nede"); },
-      captureExceptionFn: (err, ctx) => captured.push(ctx?.tags?.stage),
-    });
+  it("v6 publication failure cannot report the phase as advanced", async () => {
+    const { calls, args } = harness({ completeRun: async () => { throw new Error("phase commit failed"); } });
     args.refreshValues = v6Refresh(calls);
     const r = await runSundayValueSweep({ ...args, now: SUNDAY_IN_WINDOW });
-    assert.equal(r.ran, true);
-    assert.deepEqual(r.phase, { step: 1, advanced: false });
-    assert.deepEqual(captured, ["phase-step"]);
+    assert.equal(r.ran, false);
+    assert.equal(r.phase, undefined);
   });
 
   it("log-linjen viser trin og løngrundlag til post-verify i Railway", async () => {
@@ -381,10 +397,10 @@ describe("runSundayValueSweep, trin-tælleren (#5497)", () => {
     const { calls, args } = harness({ log: (l) => lines.push(l) });
     args.refreshValues = v6Refresh(calls);
     await runSundayValueSweep({ ...args, now: SUNDAY_IN_WINDOW });
-    assert.ok(lines.includes("sunday-value-sweep: model v6 · phase step 1 · production_value changed: 0"), lines.join("\n"));
+    assert.ok(lines.includes("sunday-value-sweep: price model v6 / wage model ? · phase step 1 · production_value changed: 0"), lines.join("\n"));
     assert.equal(
       sundaySweepSummaryLine({ valueRefresh: { modelId: "v4", productionChanged: 2 }, phase: { step: null } }),
-      "sunday-value-sweep: model v4 · phase step - · production_value changed: 2"
+      "sunday-value-sweep: price model v4 / wage model ? · phase step - · production_value changed: 2"
     );
   });
 });

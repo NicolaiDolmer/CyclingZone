@@ -22,7 +22,7 @@ import { readAll, readAllIn } from "../lib/readAll.ts";
 import { ageForSeason } from "../lib/riderSeasonAge.js";
 import { YOUTH_GROUP_SIZE } from "../lib/youthPoolAssignment.js";
 import {
-  DEFAULT_VALUATION_MODEL_ID, loadProductionValueModel, loadValuationModel, loadValuationModelById,
+  DEFAULT_VALUATION_MODEL_ID, loadProductionValueModelStrict, loadValuationModel, loadValuationModelById,
 } from "../lib/riderValuationModelSelect.js";
 import { loadYouthSeasonState, planYouthSeason } from "../lib/youthSeasonState8931.ts";
 import { buildHumanLevelProfile, buildLevelCeilings, loadLevelInputs } from "./generateYouthSquadsS4.js";
@@ -88,7 +88,7 @@ export function groupsWithoutRaces(groups, races) {
 export async function loadModels(supabase) {
   return {
     valuationModel: await loadValuationModel(supabase) ?? loadValuationModelById(DEFAULT_VALUATION_MODEL_ID),
-    productionValuationModel: await loadProductionValueModel(supabase),
+    productionValuationModel: await loadProductionValueModelStrict(supabase),
   };
 }
 

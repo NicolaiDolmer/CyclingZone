@@ -27,6 +27,7 @@ import { dimensionOf } from "./staffAbilityConstants.js";
 // specialisering = dimension×niveau-match (varierer pr. rytter-evne).
 // Nul regression: facilityTier null/0 → base 0 → multiplikator PRÆCIS 1.0.
 // Caps udvides ALDRIG: leddet skalerer kun daglig delta; cap-loopet klipper stadig.
+/** @param {{ facilityTier?: number|null, staff?: any }} [args] */
 export function facilityTrainingMultiplier({ facilityTier, staff } = {}) {
   return 1 + effectiveBonus("training", facilityTier ?? 0, staff ?? null);
 }
@@ -43,17 +44,17 @@ export const STAFF_TRAINING_BONUS_CONFIG = Object.freeze({
 /**
  * Trænings-multiplikator for én (rytter-evne, rytter-niveau) givet holdets trænings-chef.
  *
- * @param {object}      args
- * @param {number|null} args.facilityTier — holdets trænings-facilitets-tier (0/null = ingen).
- * @param {object|null} args.staff        — den afledte staff-profil (dimensions/levels/overall) el. null.
- * @param {string}      args.ability      — rytter-evnen der trænes (fx "climbing").
- * @param {string}      args.riderLevel   — rytterens niveau-bånd ("u23"|"senior", #2529).
+ * @param {object}      [args]
+ * @param {number|null} [args.facilityTier] - holdets trænings-facilitets-tier (0/null = ingen).
+ * @param {any} [args.staff]        - den afledte staff-profil (dimensions/levels/overall) el. null.
+ * @param {string}      [args.ability]      - rytter-evnen der trænes (fx "climbing").
+ * @param {string}      [args.riderLevel]   - rytterens niveau-bånd ("u23"|"senior", #2529).
  * @returns {number} multiplikator ≥ 1.0 (1.0 = ingen effekt / nul regression).
  */
 export function staffTrainingBonus({ facilityTier, staff, ability, riderLevel } = {}) {
   // (1) Nul regression: ingen chef ELLER ingen trænings-facilitet → ingen effekt.
   if (staff == null) return 1.0;
-  const scale = STAFF_TRAINING_BONUS_CONFIG.facilityScale[facilityTier] ?? 0;
+  const scale = STAFF_TRAINING_BONUS_CONFIG.facilityScale[facilityTier ?? 0] ?? 0;
   if (scale <= 0) return 1.0;
 
   // dimension×niveau-match fra Task 6-primitiven. Generalist / manglende akse → 1.0.

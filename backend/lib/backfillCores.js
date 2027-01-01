@@ -25,8 +25,9 @@ import { predictBaseValue } from "./riderValuation.js";
 import { currentProductionValue } from "./riderCareerNpv.js";
 import { ageForSeason } from "./riderProgressionEngine.js";
 import { calculateRiderMarketValue } from "./marketUtils.js";
-import { computeFrozenSalary } from "./contractSeed.js";
-import { loadValuationModel, loadProductionValueModel } from "./riderValuationModelSelect.js";
+import {
+  loadValuationModel, loadProductionValueModelStrict,
+} from "./riderValuationModelSelect.js";
 import { isTypefreeModel } from "./valuationTypefree/typefreeValuation.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -250,7 +251,7 @@ export async function runRiderTypesBackfill(supabase, { dryRun = true, baseline,
  * typesBaseline?: ReturnType<typeof JSON.parse>,
  * youthTypesBaseline?: ReturnType<typeof JSON.parse>,
  * valuationModel?: Awaited<ReturnType<typeof loadValuationModel>>,
- * productionValuationModel?: Awaited<ReturnType<typeof loadProductionValueModel>>
+ * productionValuationModel?: Awaited<ReturnType<typeof loadProductionValueModelStrict>>
  * }} RiderDeriveModels */
 
 /**
@@ -275,7 +276,7 @@ async function loadRiderDeriveModels(supabase, {
   // #5443 ejer-beslutning 2: løngrundlaget har sin egen nøgle (default v4), så
   // en ny rytter får en v5-PRIS og et v4-LØNGRUNDLAG, præcis som en rytter der
   // er blevet genberegnet af søndagskørslen.
-  const prodModel = productionValuationModel || await loadProductionValueModel(supabase);
+  const prodModel = productionValuationModel || await loadProductionValueModelStrict(supabase);
   // #1673's egentlige beskyttelses-objekt, flyttet FØR skrivningerne (CYCLINGZONE-51):
   // en UBRUGELIG værdi-model (koefficienter der ikke er endelige tal) efterlader HELE
   // batchet uden base_value. Den klasse skal fejle hårdt ved kilden — og den kan
@@ -607,7 +608,8 @@ export async function runBaseValueBackfill(supabase, { dryRun = true, model, pro
   // dæmpnings-behandlingen sker inde i loaderen. Løngrundlaget har sin egen
   // nøgle (ejer-beslutning 2, 20/9 aften) — derfor to opslag, ikke ét.
   const m = model || await loadValuationModel(supabase);
-  const pm = productionModel || await loadProductionValueModel(supabase);
+  // Only the basis for future contracts is recalculated.
+  const pm = productionModel || await loadProductionValueModelStrict(supabase);
   // #3345: valuation_type (den FROSNE type) skal med i selectet — predictBaseValue/
   // currentProductionValue læser den FØR primary_type (se riderValuation.js). Uden
   // den ville denne sweep stille revaluere hele populationen efter enhver
@@ -615,7 +617,7 @@ export async function runBaseValueBackfill(supabase, { dryRun = true, model, pro
   // #3989: teams-tabellen blev kun læst for at slå `division` op til løn-satsen.
   // Satsen er global, så hele det fulde tabel-scan er droppet.
   const [riders, abilities, seasonNumber] = await Promise.all([
-    fetchAllRows(() => supabase.from("riders").select("id, primary_type, valuation_type, base_value, market_value, prize_earnings_bonus, is_academy, salary, birthdate, potentiale, team_id").order("id")),
+    fetchAllRows(() => supabase.from("riders").select("id, primary_type, valuation_type, base_value, market_value, prize_earnings_bonus, birthdate, potentiale, team_id").order("id")),
     fetchAllRows(() => supabase.from("rider_derived_abilities").select("*").order("rider_id")),
     activeSeasonNumber(supabase),
   ]);
@@ -623,7 +625,6 @@ export async function runBaseValueBackfill(supabase, { dryRun = true, model, pro
 
   const updates = [];
   let noAbilities = 0;
-  let salariesRecomputed = 0;
   const oldVals = [];
   const newVals = [];
   for (const r of riders) {
@@ -632,30 +633,20 @@ export async function runBaseValueBackfill(supabase, { dryRun = true, model, pro
     const bv = predictBaseValue(valueRider, ab, m);
     if (bv == null) { noAbilities++; continue; }
     const cpv = currentProductionValue(valueRider, ab, pm);
-    const update = { id: r.id, base_value: bv, ...(cpv != null ? { current_production_value: cpv } : {}) };
-    // #2083 forward-guard: hold in-academy-rytteres frosne løn i sync med den
-    // genberegnede værdi. #2594: løn-basen er nu current_production_value ×
-    // per-division-sats. Seniorer (is_academy=false) røres ALDRIG — deres
-    // kontrakt-løn er bevidst frossen ved signering. Kun akademiryttere med en
-    // eksisterende løn re-synkes.
-    if (r.is_academy && r.salary != null && cpv != null) {
-      update.salary = computeFrozenSalary({ current_production_value: cpv });
-      salariesRecomputed++;
-    }
-    updates.push(update);
+    updates.push({ id: r.id, base_value: bv, ...(cpv != null ? { current_production_value: cpv } : {}) });
     oldVals.push(calculateRiderMarketValue(r));
     newVals.push(bv);
   }
   oldVals.sort((a, b) => a - b);
   newVals.sort((a, b) => a - b);
-  log(`base_value: ${riders.length} ryttere · værdisat ${updates.length} · uden abilities ${noAbilities} · akademi-løn re-synket ${salariesRecomputed}`);
+  log(`base_value: ${riders.length} ryttere · værdisat ${updates.length} · uden abilities ${noAbilities}`);
   if (updates.length > 0) {
     log("Fordeling (CZ$):           p10        median        p90          max");
     log(`  GAMMEL (uci): ${fmt(pct(oldVals, 0.1)).padStart(12)} ${fmt(pct(oldVals, 0.5)).padStart(12)} ${fmt(pct(oldVals, 0.9)).padStart(12)} ${fmt(oldVals[oldVals.length - 1]).padStart(12)}`);
     log(`  NY  (base):   ${fmt(pct(newVals, 0.1)).padStart(12)} ${fmt(pct(newVals, 0.5)).padStart(12)} ${fmt(pct(newVals, 0.9)).padStart(12)} ${fmt(newVals[newVals.length - 1]).padStart(12)}`);
   }
 
-  if (dryRun) return { riders: riders.length, valued: updates.length, noAbilities, salariesRecomputed, written: 0 };
+  if (dryRun) return { riders: riders.length, valued: updates.length, noAbilities, written: 0 };
   const written = await updateRidersConcurrent(supabase, updates);
-  return { riders: riders.length, valued: updates.length, noAbilities, salariesRecomputed, written };
+  return { riders: riders.length, valued: updates.length, noAbilities, written };
 }

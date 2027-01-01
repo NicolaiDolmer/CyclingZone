@@ -51,7 +51,8 @@ import { recomputeRiderValue } from "../../lib/riderValueRefresh.js";
 import {
   loadValuationModelById,
   loadValuationModelByIdWithMarket,
-  readProductionValueModelId,
+  loadProductionValueModelById,
+  readProductionValueModelIdStrict,
   readValuationModelId,
   withMarketFit,
 } from "../../lib/riderValuationModelSelect.js";
@@ -260,7 +261,7 @@ function typefreeStepReport({ perRider, humanTeamIds, baseline, youthBaseline, t
 
 async function main() {
   const liveId = await readValuationModelId(sb);
-  const liveWageId = await readProductionValueModelId(sb);
+  const liveWageId = await readProductionValueModelIdStrict(sb);
   const fromId = arg("from", liveId);
   const toId = arg("to", "v5");
   // Løngrundlaget EFTER skiftet. Default er app_config-valget, altså v4 så
@@ -280,8 +281,8 @@ async function main() {
   if (isTypefreeModel(to)) console.log(`elitepræmie-trin: ${phaseStep}`);
   // FØR-billedet skal være prod som den er LIGE NU: pris fra `fromId`,
   // løngrundlag fra den nøgle der faktisk gælder i dag.
-  const wageBefore = loadValuationModelById(liveWageId);
-  const wageAfter = loadValuationModelById(wageId);
+  const wageBefore = await loadProductionValueModelById(sb, liveWageId);
+  const wageAfter = wageId === liveWageId ? wageBefore : await loadProductionValueModelById(sb, wageId);
   console.log(`tørkørsel pris:        ${fromId} -> ${toId} (app_config i dag: '${liveId}')`);
   console.log(`tørkørsel løngrundlag: ${liveWageId} -> ${wageId} (app_config i dag: '${liveWageId}')`);
   if (fromId === toId) console.log("ADVARSEL: samme prismodel i begge ender — diffen bliver tom.");

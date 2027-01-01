@@ -144,6 +144,7 @@ export function resolveCommonRaceDayTarget({ axisByTier = {}, season = null, ove
   // pakkeren til at bygge noget andet end det der blev bedt om. Fanget af CodeRabbit 15/9.
   const eksplicit = Number.isSafeInteger(Number(override)) && Number(override) > 0 ? Number(override) : null;
 
+  /** @type {number|null} */
   let target = null;
   let source = "ingen";
   if (eksplicit != null) { target = eksplicit; source = "override"; }
@@ -171,7 +172,7 @@ export function resolveCommonRaceDayTarget({ axisByTier = {}, season = null, ove
  * `target = null` betyder "intet maal sat" — da doemmes kun LIGHEDEN mellem divisionerne,
  * ikke afstanden til et tal vi ikke har.
  *
- * @param {{ axisByTier?: object|Map, target?: number|null, tiers?: Array<number> }} args
+ * @param {{ axisByTier?: object|Map, target?: number|null, tiers?: ReadonlyArray<number> }} args
  * @returns {string[]}
  */
 export function detectRaceDayEqualityViolations({ axisByTier = {}, target = null, tiers = EQUAL_RACE_DAY_TIERS } = {}) {
@@ -236,7 +237,7 @@ export const MAX_DATES_WITHOUT_TRAINING_DAY = 2;
  * §1e/#5267: laengste raekke af kalenderdatoer i traek HELT uden en traeningsdag.
  * Stimer i begyndelsen og slutningen af saesonen taeller med.
  *
- * @param {{ days:number, trainingRealDays?:Array<number> }} args
+ * @param {{ days?:number, trainingRealDays?:Array<number> }} args
  * @returns {number}
  */
 export function longestDateStreakWithoutTraining({ days = 0, trainingRealDays = [] } = {}) {

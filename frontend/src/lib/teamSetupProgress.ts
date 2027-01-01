@@ -122,14 +122,16 @@ export type TeamSetupClient = {
 /**
  * Læser fremskridtet direkte fra databasen (RLS: teams og riders er offentlige,
  * sponsor_contracts kun for ejeren). En fejl i et delkald tæller som "ikke
- * færdig endnu", aldrig som færdig.
+ * færdig endnu", aldrig som færdig. Fejler selve holdopslaget, kastes fejlen:
+ * den må aldrig læses som "intet hold".
  */
 export async function readTeamSetupProgress(supabase: TeamSetupClient, userId: string): Promise<TeamSetupProgress> {
-  const { data: team } = await supabase
+  const { data: team, error } = await supabase
     .from("teams")
     .select("id, name, created_at, starter_squad_allocated_at")
     .eq("user_id", userId)
     .maybeSingle();
+  if (error) throw error;
   if (!team?.id) return { team: null, riderCount: 0, hasSponsor: false };
 
   const [riders, sponsor]: [CountResult, CountResult] = await Promise.all([
