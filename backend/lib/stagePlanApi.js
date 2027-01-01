@@ -60,7 +60,7 @@ export async function loadStagePlanContext({ supabase, raceId, stageNumber, base
   const [profileRes, rolesRes] = await Promise.all([
     supabase
       .from("race_stage_profiles")
-      .select("distance_km, profile_type, climbs, sprints") // #7855: spurterne til troejejagten
+      .select(longAttack7884 === true ? "distance_km, profile_type, climbs, sprints, sectors, segments" : "distance_km, profile_type, climbs, sprints") // #7855: spurterne til troejejagten. #7884: stykkerne brosten og grus
       .eq("race_id", raceId)
       .eq("stage_number", stageNumber)
       .maybeSingle(),
@@ -104,7 +104,7 @@ export async function longAttack7884OpenForRaceApi({ supabase, race, readStage =
 export async function loadLongAttack7884Places({ supabase, raceId }) {
   const { data, error } = await supabase
     .from("race_stage_profiles")
-    .select("stage_number, distance_km, profile_type, climbs")
+    .select("stage_number, distance_km, profile_type, climbs, sectors, segments")
     .eq("race_id", raceId); // pagination-safe: eet loebs etaper (maks en grand tour)
   if (error) throw new Error(`race_stage_profiles: ${error.message}`);
   const byStage = {};

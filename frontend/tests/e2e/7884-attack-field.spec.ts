@@ -2,6 +2,7 @@
 // Bag løbets regler (long_attack_7884 og own_late_attack_7884): uden dem er panelet som før.
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
+import { attackPlacesView7884 } from "../../../backend/lib/tacticAttackTrigger7884.js";
 import { evidenceShotPath, installNetworkMocks, json, login, raceResultsRoute, stabilizePage } from "./fixtures.js";
 
 const RACE_ID = "00000000-0000-4000-8000-000000007884";
@@ -37,7 +38,7 @@ const PLAN: Order = { breakaway_stance: "let_go", riders: [
   { rider_id: "r3", plan: [{ task: "breakaway" }] },
 ] };
 
-async function openTactics(page: Page, { language = "da", plan = PLAN, own = true, places = true, when = true, fill = false }: { language?: string; plan?: Order; own?: boolean; places?: boolean; when?: boolean; fill?: boolean } = {}) {
+async function openTactics(page: Page, { language = "da", plan = PLAN, own = true, places = true, when = true, fill = false, profile = null }: { language?: string; plan?: Order; own?: boolean; places?: boolean; when?: boolean; fill?: boolean; profile?: Record<string, unknown> | null } = {}) {
   const race = {
     id: RACE_ID, name: "Tour des Alpes", race_type: "stage_race", race_class: "OtherWorldTourA", stages: 3, stages_completed: 1,
     edition_year: 2026, status: "active", engine_rules_revision: "s5_profiles_v3", season: { id: "season-e2e", number: 1 },
@@ -53,8 +54,9 @@ async function openTactics(page: Page, { language = "da", plan = PLAN, own = tru
   await page.route("**/rest/v1/race_results**", raceResultsRoute([]));
   await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, [1, 2, 3].map((stage_number) => ({
     race_id: RACE_ID, stage_number, profile_type: "high_mountain", finale_type: "descent_finish", distance_km: 150, elevation_gain_m: 3400,
-    climbs: CLIMBS, sprints: [], sectors: [], segments: [{ kind: "flat", from_km: 0, to_km: 150 }],
+    climbs: CLIMBS, sprints: [], sectors: [], segments: [{ kind: "flat", from_km: 0, to_km: 150 }], ...profile,
   }))));
+  const stagePlaces = profile ? attackPlacesView7884(profile) : PLACES; // en anden rute: serverens egne steder
   await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
   let overrides: Array<{ stage_number: number }> = [];
   await page.route(`**/api/races/${RACE_ID}/stage-roles`, (route) => {
@@ -80,7 +82,7 @@ async function openTactics(page: Page, { language = "da", plan = PLAN, own = tru
     }
     return json(route, {
       stages_completed: 1, stage_count: 3, riders, stage_plan_enabled: true, atomic_stage_save: fill,
-      long_attack_7884: places ? { 2: PLACES, 3: PLACES } : false, own_late_attack_7884: own ? [2, 3] : false,
+      long_attack_7884: places ? { 2: stagePlaces, 3: stagePlaces } : false, own_late_attack_7884: own ? [2, 3] : false,
       stages: [1, 2, 3].map((n) => ({ stage_number: n, locked: n === 1, scheduled_at: new Date(NOW.getTime() + (n - 1) * 86_400_000).toISOString() })),
       orders: [{ stage_number: STAGE, ...order }, ...[...filled].map(([stage_number, row]) => ({ stage_number, ...row }))],
     });
@@ -778,3 +780,75 @@ test("#7884: på en 1366 px bred og lav skærm kan hele listen ses, og et valgt 
   expect(await line()).toBe(0);
   expect(Math.abs(((await extra.boundingBox())?.x ?? 0) - (before?.x ?? 0))).toBeLessThan(6);
 });
+
+const PAVED = {
+  profile_type: "cobbles", finale_type: "breakaway", distance_km: 200, elevation_gain_m: 1400,
+  climbs: [
+    { name: "Berendries", category: "3", crest_km: 131, length_km: 0.9, avg_gradient: 7 },
+    { name: "Molenhoek", category: "4", crest_km: 150, length_km: 0.8, avg_gradient: 6 },
+    { name: "Muur van Geraardsbergen", category: "3", crest_km: 186, length_km: 1.1, avg_gradient: 9.3 },
+  ],
+  sectors: [
+    { kind: "cobbles", name: "Haaghoek", start_km: 112, length_km: 2 },
+    { kind: "cobbles", name: "Paddestraat", start_km: 148, length_km: 2.4 },
+    { kind: "gravel", name: "Holleweg", start_km: 160, length_km: 1.3 },
+    { kind: "cobbles", name: "Muur van Geraardsbergen", start_km: 185, length_km: 1.1 },
+  ],
+  segments: [
+    { kind: "flat", from_km: 0, to_km: 112 }, { kind: "cobbles", from_km: 112, to_km: 114, sector_name: "Haaghoek", stars: 2 },
+    { kind: "flat", from_km: 114, to_km: 130.1 }, { kind: "climb", from_km: 130.1, to_km: 131, category: "3", avg_gradient: 7, top_elevation_m: 100 },
+    { kind: "flat", from_km: 131, to_km: 148 }, { kind: "cobbles", from_km: 148, to_km: 150.4, sector_name: "Paddestraat", stars: 5 },
+    { kind: "flat", from_km: 150.4, to_km: 160 }, { kind: "cobbles", from_km: 160, to_km: 161.3, sector_name: "Holleweg", stars: 3 },
+    { kind: "flat", from_km: 161.3, to_km: 184.9 }, { kind: "climb", from_km: 184.9, to_km: 186, category: "3", avg_gradient: 9.3, top_elevation_m: 110 }, { kind: "flat", from_km: 186, to_km: 200 },
+  ],
+};
+const DESCENT = {
+  profile_type: "high_mountain", finale_type: "descent_finish", distance_km: 140,
+  climbs: [{ name: "Col de Vence", category: "1", crest_km: 60, length_km: 10, avg_gradient: 7 }, { name: "Côte de Portet", category: "2", crest_km: 121, length_km: 8, avg_gradient: 8.4 }],
+  segments: [{ kind: "flat", from_km: 0, to_km: 50 }, { kind: "climb", from_km: 50, to_km: 60, category: "1" }, { kind: "flat", from_km: 60, to_km: 113 }, { kind: "climb", from_km: 113, to_km: 121, category: "2" }, { kind: "descent", from_km: 121, to_km: 140 }],
+};
+
+test("#7884: et stykke brosten eller grus er et sted med navn, underlag og længde, og angrebet bliver gemt dér", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page, { own: false, profile: PAVED }); // som ved tænding: egne sene angreb er en anden kontakt
+  const orders = await openRider(page, panel, phone, "r1");
+  await opener(orders, phone).click();
+  for (const [key, text] of [
+    ["sector:0", /Haaghoek\s*Brosten, 2 km\s*km 112/], ["climb:0", /Berendries\s*Kort bakke, 0,9 km\s*fod km 130/], ["sector:1", /Paddestraat\s*Hårde brosten og bakken Molenhoek, 2,4 km\s*km 148/],
+    ["sector:2", /Holleweg\s*Grus, 1,3 km\s*km 160/], ["climb:2", /Muur van Geraardsbergen\s*Stejl bakke på brosten, 1,1 km\s*fod km 185/], ["finale", /De sidste 10 km\s*km 190/],
+  ] as const) await expect(choice(orders, key)).toHaveText(text);
+  await expect(choice(orders, "climb:1")).toHaveCount(0); // Molenhoek ligger i Paddestraat
+  await expect(choice(orders, "sector:0")).toHaveAccessibleDescription(/^Meget hård\. Ét forsøg\./);
+  if (phone) expect((await choice(orders, "sector:0").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await shot(page, "brosten-aaben", phone, choice(orders, "sector:1"));
+  await choice(orders, "sector:1").click();
+  await expect(opener(orders, phone)).toHaveAccessibleDescription(phone ? "Paddestraat, fra km 148 Meget hård" : "Paddestraat Meget hård");
+  await expect(today(panel, orders, phone)).toContainText("Angriber på Paddestraat");
+  await shot(page, "brosten-valgt", phone, opener(orders, phone));
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan?.find((l) => l.task === "attack")?.from).toEqual({ at: "sector_start", sector_index: 1 });
+});
+
+test("#7884: begynder den sidste del på en top, siger siden toppen og afstanden, ikke 10 km", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page, { own: false, profile: DESCENT });
+  const orders = await openRider(page, panel, phone, "r1");
+  await opener(orders, phone).click();
+  await expect(choice(orders, "finale")).toHaveText(/Toppen af Côte de Portet\s*19 km til mål\s*km 121/);
+  await shot(page, "sidste-del-aaben", phone, choice(orders, "finale"));
+  await choice(orders, "finale").click();
+  if (phone) await expect(opener(orders, phone)).toHaveAccessibleDescription("Toppen af Côte de Portet, 19 km til mål Meget hård");
+  await saveButton(panel, orders, phone).click();
+  await expect.poll(() => saved.at(-1)?.riders.find((r) => r.rider_id === "r1")?.plan?.at(-1)).toEqual({ task: "attack", from: { at: "finale" } });
+});
+
+for (const language of ["en", "es", "fr", "nl"]) {
+  test(`#7884: stederne på brosten og grus er oversat og bliver inde på skærmen (${language})`, async ({ page }) => {
+    const { panel, phone } = await openTactics(page, { language, profile: PAVED });
+    const orders = await openRider(page, panel, phone, "r1");
+    await (phone ? opener(orders, phone) : orders.getByRole("button", { name: /^(Attack|Ataque|Attaque|Aanval): / })).click();
+    await expect(choice(orders, "sector:1")).toBeVisible();
+    expect((await orders.innerText()).toLowerCase()).not.toContain("attack7884");
+    const width = page.viewportSize()!.width;
+    for (const key of ["sector:0", "sector:1", "sector:2", "climb:2"]) { const box = (await choice(orders, key).boundingBox())!; expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width); }
+    await shot(page, `brosten-${language}`, phone, choice(orders, "sector:1"));
+  });
+}

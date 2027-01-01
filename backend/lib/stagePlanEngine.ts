@@ -583,7 +583,7 @@ export function advanceStagePlan(
         if (candidate.fromKm === null || !switchesNow(candidate) || holdsForHunt(legs[next], candidate.fromKm) || holdsForLongAttack(riderId, next, legs[next])) break;
         if (la?.launch && candidate.longAttack) {
           // Et forpasset sted kan aldrig udløses senere. Forrige opgave gælder fortsat.
-          const foot = candidate.longAttack.kind === "climb" ? candidate.fromKm : round2(candidate.fromKm);
+          const foot = candidate.longAttack.kind !== "finale" ? candidate.fromKm : round2(candidate.fromKm);
           // Ruten genbruger en nærliggende finalegrænse på begge sider af punktet (#7383).
           const atFinale = candidate.longAttack.kind === "finale" && isFinalKmBoundary7383(segment.from_km, foot);
           if (!atFinale && foot > segment.from_km) break;
@@ -758,7 +758,7 @@ export function stagePlanLaunch8828(
   const plan = la.launch!;
   const follow = takeWheel8828(plan, state, entrants, id =>
     !la.active.has(id) && !!rt.legs.get(id)?.some((leg, index) =>
-      index > (rt.current.get(id) ?? 0) && leg.longAttack?.kind === "climb" && (leg.fromKm ?? 0) > km));
+      index > (rt.current.get(id) ?? 0) && leg.longAttack !== undefined && leg.longAttack.kind !== "finale" && (leg.fromKm ?? 0) > km));
   const { groups, starts, follower } = launchAtFoot8828(state.groups, plan, segmentIndex, km, frontSeconds, follow);
   const events: TimelineEvent[] = [];
   for (const { id, leg, event } of starts) {

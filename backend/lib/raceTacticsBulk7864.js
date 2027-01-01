@@ -38,10 +38,11 @@ export function prepareFillStage7864({plan,rolesCtx,ordersCtx,profile,race,coCap
   roles:roleSnapshot7864(plan.overrides,stage),order:normalizeTeamOrder(order),expected_profile:{distance_km,profile_type,climbs,sprints}};
 }
 
+export const FILL_PROFILE_COLUMNS_7864='stage_number,distance_km,profile_type,climbs,sprints,sectors,segments';
 async function loadFillContexts7864({supabase,race,teamId,now}){
  const [rolesCtx,ordersCtx,profiles,jerseyHunt,longAttack7884]=await Promise.all([
   getStageRolesContext({supabase,race,teamId,now,forWrite:true}),getTeamOrdersContext({supabase,race,teamId}),
-  fetchAllRows(()=>supabase.from('race_stage_profiles').select('stage_number,distance_km,profile_type,climbs,sprints').eq('race_id',race.id).order('stage_number',{ascending:true})),
+  fetchAllRows(()=>supabase.from('race_stage_profiles').select(FILL_PROFILE_COLUMNS_7864).eq('race_id',race.id).order('stage_number',{ascending:true})),
   jerseyHunt7855OpenForRace({supabase,race}),longAttack7884OpenForRaceApi({supabase,race}),
  ]);
  return {rolesCtx,ordersCtx,profiles,jerseyHunt,longAttack7884};
