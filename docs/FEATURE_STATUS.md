@@ -102,6 +102,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |Youth squad upkeep switch at season change (`academy-drift-kill-switch`)|dormant|`academy_drift_enabled`|[doc](SEASON_CUTOVER_RUNBOOK.md)|#5741|2026-10-26|Hjælp må ikke love drift.|
+|Rider salary by best role (`rider-salary-by-level`)|dormant|-|[doc](ECONOMY_RULES.md)|#9003|2026-12-31|Modelnøglen rider_production_value_model seedes v4. Kun ejeren godkender skiftet til level1.|
 
 ## club
 

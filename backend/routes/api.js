@@ -15453,7 +15453,7 @@ router.get("/admin/value-transition", requireOwner, async (req, res) => {
   }
 });
 
-// GET /api/admin/value-preview?to=<model>&step=<0-4> — #5686: EJER-forhåndsvisning
+// GET /api/admin/value-preview?to=<model>&step=<0-4>&wage=<model> — #5686: EJER-forhåndsvisning
 // af hele populationens rytterværdi FØR (modellen app_config peger på nu) og
 // EFTER (`to`, et id fra VALUATION_MODEL_IDS) ved trin `step`. Samme
 // beregningssti som søndagskørslen (recomputeRiderValue); se
@@ -15464,7 +15464,7 @@ router.get("/admin/value-preview", requireOwner, async (req, res) => {
   const parsed = parseValuePreviewQuery(req.query);
   if (!parsed.ok) return res.status(400).json({ error: parsed.error });
   try {
-    res.json(await valuePreviewService.getPreview(supabase, { to: parsed.to, step: parsed.step }));
+    res.json(await valuePreviewService.getPreview(supabase, { to: parsed.to, step: parsed.step, wage: parsed.wage }));
   } catch (e) { captureApiRouteError(e, req); res.status(500).json({ error: e.message }); }
 });
 
