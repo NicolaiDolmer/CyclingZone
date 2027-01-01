@@ -86,7 +86,53 @@ test("a visitor who has never played here still gets the sign-up form", async ({
   await expect(page.getByText("Opret en gratis manager for at fortsætte")).toBeVisible();
 });
 
-test("a login that cannot be renewed right now does not sign the player out", async ({ page }) => {
+const PAGES = [
+  { path: "/finance", message: "Kunne ikke hente dine finanser. Prøv igen." },
+  { path: "/team", message: "Kan ikke nå serveren lige nu. Tjek din forbindelse og prøv igen." },
+] as const;
+
+test("/finance says so when only its own read of the team fails, and works again on a new try", async ({ page }) => {
+  await login(page);
+  let down = true;
+  // Kun sidens eget opslag fejler. Fejler rammens også, overtager rammens besked siden.
+  const own = (route: Route) => ownTeam(route) && new URL(route.request().url()).searchParams.get("select") === "id,name,balance,division";
+  await page.route("**/rest/v1/teams**", (route) => (down && own(route) ? refused(route) : route.fallback()));
+  await goTo(page, "/finance");
+  const alert = page.getByRole("alert").filter({ hasText: PAGES[0].message });
+  await expect(alert).toBeVisible();
+  down = false;
+  await alert.getByRole("button", { name: "Prøv igen" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole("tablist").first()).toBeVisible();
+});
+
+test("/team says so when the riders cannot be read, instead of an empty squad", async ({ page }) => {
+  await login(page);
+  let down = true;
+  await page.route("**/rest/v1/riders**", (route) => (down && /team_id=eq\./.test(route.request().url()) ? json(route, { message: "nede" }, 500) : route.fallback()));
+  await goTo(page, "/team");
+  const alert = page.getByRole("alert").filter({ hasText: PAGES[1].message });
+  await expect(alert).toBeVisible();
+  await expect(page.getByText("Din trup er tom")).toHaveCount(0);
+  down = false;
+  await alert.getByRole("button", { name: "Prøv igen" }).click();
+  await expect(page.getByRole("tablist").first()).toBeVisible();
+  await expect(alert).toHaveCount(0);
+});
+
+test("/finance keeps the rest of the page when the loans cannot be read, and shows no debt of 0", async ({ page }) => {
+  await login(page);
+  await page.route("**/api/finance/loans**", (route) => json(route, { error: "nede" }, 500));
+  await goTo(page, "/finance");
+  const debt = page.locator('[data-tour="finance-debt-ceiling"]');
+  await expect(debt).toContainText("–");
+  await expect(debt).not.toContainText("CZ$");
+  await expect(page.getByText(PAGES[0].message)).toBeVisible();
+  await expect(page.getByText("Ingen aktive lån")).toHaveCount(0);
+  await expect(page.getByRole("tablist").first()).toBeVisible();
+});
+
+for (const { path, message } of PAGES) test(`a login that cannot be renewed right now does not sign the player out, and ${path} shows no empty numbers`, async ({ page }) => {
   await login(page);
   let tries = 0;
   await page.route("**/auth/v1/token?**", (route) => { tries += 1; return json(route, { message: "upstream" }, 503); });
@@ -95,14 +141,15 @@ test("a login that cannot be renewed right now does not sign the player out", as
     const key = Object.keys(localStorage).find((name) => /^sb-.*-auth-token$/.test(name))!;
     localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), expires_at: 1, expires_in: 0 }));
   });
-  await goTo(page, "/finance");
+  await goTo(page, path);
   // Klienten prøver i op til 30 sekunder, før den svarer, at login ikke kan fornyes.
   for (let seconds = 0; seconds < 40; seconds += 1) {
     await page.clock.runFor(1000);
     await page.evaluate(() => fetch("/favicon.ico").catch(() => {})); // giv svarene tid til at nå frem
   }
   expect(tries).toBeGreaterThan(5);
-  await expect(page).toHaveURL(/\/finance$/);
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
   expect(await page.evaluate(() => Object.keys(localStorage).some((name) => /^sb-.*-auth-token$/.test(name)))).toBe(true);
 });
 

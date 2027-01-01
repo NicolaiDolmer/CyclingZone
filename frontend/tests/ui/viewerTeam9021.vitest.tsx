@@ -31,6 +31,12 @@ beforeEach(() => {
 });
 
 describe("readViewerTeam", () => {
+  it("giver fejlen videre, så siden ikke tror, at spilleren intet hold har", async () => {
+    const id = await viewer();
+    server.use(http.get(`${DB}/rest/v1/teams`, () => HttpResponse.json({ code: "42501", message: "afvist" }, { status: 401 })));
+    await expect(readViewerTeam(id, { join: false })).rejects.toMatchObject({ code: "42501" });
+  });
+
   it("deler det opslag, rammen har i gang", async () => {
     const id = await viewer();
     const frame = renderHook(() => useDataScope());
