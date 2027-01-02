@@ -65,7 +65,10 @@ async function run(definition, { date = DATES[0], riders = ROSTER, now = NOW, te
     if (twice) { await db.exec("DELETE FROM race_entries; DELETE FROM race_simulation_runs"); assert.deepEqual((await call()).rows[0].r, answer); }
     const scans = Number(await scalar("SELECT COALESCE(seq_scan,0)+COALESCE(idx_scan,0) FROM pg_stat_xact_user_tables WHERE relname='race_stage_schedule'")) - before;
     const rows = (await db.query("SELECT to_jsonb(l) AS row FROM training_train_now_locks l ORDER BY rider_id")).rows.map((x) => x.row);
-    return { same: { answer, rows }, scans };
+    // Låsene er en del af reglen: hold- og rytternøgler, og at en urørt (frosset) række også er låst.
+    const keys = (await db.query("SELECT classid::text,objid::text,mode FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid() ORDER BY 1,2")).rows;
+    const held = (await db.query("SELECT rider_id,xmax::text=pg_current_xact_id()::text AS held FROM training_train_now_locks ORDER BY rider_id")).rows;
+    return { same: { answer, rows, keys, held }, scans };
   } catch (error) {
     return { same: { raised: error.message } };
   } finally { await db.exec("ROLLBACK"); }
@@ -135,7 +138,25 @@ test("et nyt tryk ændrer aldrig en frosset rytter", async () => {
   await seed({ stages: [{ race: R(1), stage: 1, day: 41, at: NOON, list: ROSTER }], frozen: { [A]: kept } });
   const result = await bothGive({ twice: true });
   assert.deepEqual(slotsOf(result, A), ["807/3"]);
+  assert.equal(result.held.find((x) => x.rider_id === A).held, true);
+  assert.equal(result.keys.length, 1 + ROSTER.length);
   assert.deepEqual(slotsOf(result, B), ["801/1"]);
+});
+
+test("frysningen gemmer også udtagelser for et andet hold og løb andre dage", async () => {
+  await seed({ stages: [{ race: R(1), stage: 1, day: 41, at: NOON }, { race: R(2), stage: 1, day: 42, at: "2026-11-12T12:00:00Z" }], entries: [[R(2), A]] });
+  await insert("race_entries", { race_id: R(1), rider_id: A, team_id: OTHER_TEAM });
+  const result = await bothGive();
+  assert.deepEqual(result.rows.find((x) => x.rider_id === A).instant_entry_snapshot.raceIds, [R(1), R(2)]);
+  assert.deepEqual(slotsOf(result, A), ["801/1"]);
+});
+
+test("en lås fra et andet hold eller en anden sæson tæller ikke", async () => {
+  for (const change of [`team_id='${OTHER_TEAM}'`, `season_id='${OTHER_SEASON}'`]) {
+    await seed({});
+    await db.exec(`UPDATE training_train_now_locks SET ${change} WHERE rider_id='${B}'`);
+    assert.match((await bothGive()).raised, /Registered press rider required/);
+  }
 });
 
 test("samme fejl: ukendt rytter, manglende lås, manglende tid, tomt og dobbelt udvalg", async () => {
@@ -182,4 +203,5 @@ test("kun serveren må kalde funktionen", async () => {
   await db.exec(newFreeze);
   const may = (role) => scalar(`SELECT has_function_privilege('${role}','freeze_train_now_date_entries(uuid,uuid,date,uuid[],timestamptz)','EXECUTE')`);
   assert.deepEqual([await may("anon"), await may("authenticated"), await may("service_role")], [false, false, true]);
+  assert.equal(await scalar("SELECT prosecdef FROM pg_proc WHERE proname='freeze_train_now_date_entries'"), false);
 });
